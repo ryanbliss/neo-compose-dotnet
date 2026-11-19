@@ -1,0 +1,145 @@
+{
+  "format": "t627-helloworld-sample/1",
+  "task": "T627",
+  "base": {
+    "commit": "25a6dd85c15a46f59114472022149647e39ab37d",
+    "path": "samples/HelloWorld/neo",
+    "tree": "e11eb946b45951ec4e5711635cd4f0e8ae660312",
+    "record": "evidence/task-625/record.json"
+  },
+  "evidence": "evidence/task-627",
+  "rule": "T625's rule, an edit's old text allowed to span lines. Each edit gives a 1-based line and column of the base's text, its old text and its new text; an old text that does not match the text at that place refuses the record. A file's edits are laid from its last line and column to its first, so every line and column is the base's; of two edits at one place, the later entry's is laid first, so the earlier's text comes first. An edit whose old text ends in a newline deletes whole lines. The commit's samples/HelloWorld/neo tree must be the result exactly, every path outside that folder and the evidence directory must be the base's, no non-system @id may be declared twice in the result's .neo and .neoflow source, and no dialogue may bind one value under two names.",
+  "sources": {
+    "export": {
+      "repository": "neo-compose-dotnet",
+      "commit": "25a6dd85c15a46f59114472022149647e39ab37d",
+      "files": {
+        "samples/HelloWorld/Assets/Resources/Neo/Partitions/main.json": {
+          "blob": "d0c3f58f3e85b421120e8e0ec2c428f2317db2a4",
+          "sha256": "1b5bdc4772e8705adda0a70134224d56bc15b5ef2ff144b6fe4ddd24579d1072"
+        },
+        "samples/HelloWorld/Assets/Resources/Neo/project.json": {
+          "blob": "a7c804292ced0771a06274b0e7a6ef942bc669e6",
+          "sha256": "41920cbd15d2d337f04fb59303130b2913232080cd813ac712a3cd719d3b03da"
+        }
+      },
+      "taken": "What the root Assets value holds as SortingLayers, and which list the system member SortingLayers names as its default. Unchanged since 598c4a77."
+    },
+    "pin": {
+      "repository": "neo-graph-object-db",
+      "path": "docs/evidence/task-626/blocker-2.md",
+      "commit": "ae0870732d39e2184c88cb8e6a515fabbc4d522e",
+      "blob": "4f2cba184cf77d0b2bfd79a40c6382ff1bd530e4",
+      "sha256": "2dce78f4edb33b10db9874a825c746999abadf7090505dcd1f10059747e8c77a",
+      "taken": "CLI 0.93.7's refusals of the sample at this record's base (T626 attempt task-626-a1, through the pin probe, items 1 and 2), and the scratch variant that cleared item 2."
+    },
+    "review": {
+      "repository": "neo-graph-object-db",
+      "path": "docs/evidence/task-626/review-2026-11-19.md",
+      "commit": "3ef3abe715f1b4d0996c7c91fbd9a1b591fc83af",
+      "blob": "c485d3ba2b0344e27c2b73755d10b940a2e57080",
+      "sha256": "6a1d3d349d01fd5c8fa7f0891818cfe21583e304569251993bd9d4a8a2dbdb82",
+      "taken": "The owner's choice of fix for each form (its Resolution, 2026-11-19), and the export's sorting-layer rows checked against blocker-2's suggestion."
+    }
+  },
+  "entries": [
+    {
+      "source": {
+        "export": {
+          "heldBy": {
+            "member": "Assets",
+            "memberId": "8f1dbf20-8d7c-49e0-9e0f-5e172da6f684",
+            "value": "f619095f-3a90-57ed-b087-3a68a3e1ce63",
+            "classId": "dd0bbe5a-47ef-4164-9421-caea07f6f56f",
+            "SortingLayers": "6358a3e1-c95e-5a0c-a650-ce555da9c4c6"
+          },
+          "defaultOf": {
+            "member": "SortingLayers",
+            "memberId": "system_7ec79ef8-a216-407f-8886-9f770bc9895b",
+            "valueId": "6358a3e1-c95e-5a0c-a650-ce555da9c4c6",
+            "defaultValue": [
+              "88c0d53b-94ee-4f48-839b-9148d07828fb"
+            ]
+          },
+          "list": {
+            "value": "6358a3e1-c95e-5a0c-a650-ce555da9c4c6",
+            "holds": [
+              "88c0d53b-94ee-4f48-839b-9148d07828fb"
+            ]
+          },
+          "entry": {
+            "value": "88c0d53b-94ee-4f48-839b-9148d07828fb",
+            "classId": "system_b3a94a53-8cb8-4df1-95f4-597bca10dac2"
+          }
+        },
+        "pin": {
+          "item": 1,
+          "refusal": "Root.neo:385:9 — Value root.Assets claims identity 88c0d53b-94ee-4f48-839b-9148d07828fb, which another value created by this push already owns. Two new rows cannot share one @id."
+        }
+      },
+      "kind": "sorting-layers-default",
+      "path": "Root.neo",
+      "why": "Root.neo restates Assets.SortingLayers with the class default's one entry and its @id, which Classes/Assets.neo:43 also declares, so the pin sees two new rows with one @id. The export's root Assets value holds the member's default list 6358a3e1 as its SortingLayers, the list that holds 88c0d53b, so the faithful source gives the root no list of its own and keeps the class default and its @id.",
+      "edits": [
+        {
+          "line": 383,
+          "column": 1,
+          "old": "      SortingLayers = [\n        @id(\"88c0d53b-94ee-4f48-839b-9148d07828fb\")\n        new NeoSortingLayer() {\n          Name = \"Default\"\n        }\n      ],\n",
+          "new": ""
+        }
+      ]
+    },
+    {
+      "source": {
+        "pin": {
+          "item": 2,
+          "refusal": "Convex project document field \"dialogues\" has an invalid shape at index 7: id=3e842799-4859-4fbc-a317-8640bc6875e5 name=\"Capitol OG Intro\" keys=createdAt,description,id,linkedValues,name,nodes,primaryLinkedValueId,projectId,settings,sourceName,triggerNode,updatedAt.",
+          "cleared": "One binding, read by both functions: neo status then reports no diagnostic (diagnostics: [])."
+        },
+        "t625": {
+          "entries": [
+            {
+              "list": "T607",
+              "index": 10,
+              "name": "EarthOGSouvenirHat",
+              "function": "Action1"
+            },
+            {
+              "list": "T607",
+              "index": 11,
+              "name": "EarthOGSouvenirHat_IfCanAfford",
+              "function": "Condition1"
+            }
+          ]
+        }
+      },
+      "kind": "one-binding",
+      "path": "Dialogues/CapitolOGIntro.neoflow",
+      "dialogue": {
+        "name": "CapitolOGIntro",
+        "id": "3e842799-4859-4fbc-a317-8640bc6875e5"
+      },
+      "value": {
+        "type": "Item",
+        "id": "ca105d9d-2885-4f33-80d4-206d5e207173"
+      },
+      "kept": "EarthOGSouvenirHat",
+      "removed": "EarthOGSouvenirHat_IfCanAfford",
+      "why": "T607's rebindings of Action1 and Condition1 (T625's entries with T607 indices 10 and 11) both bind Item ca105d9d, the second under the naming rule's _IfCanAfford suffix, so the dialogue binds one value twice and the pin refuses its shape. One binding, EarthOGSouvenirHat, read by both functions, is the variant the pin accepted.",
+      "edits": [
+        {
+          "line": 10,
+          "column": 1,
+          "old": "  Item EarthOGSouvenirHat_IfCanAfford = Reference<Item>(id: \"ca105d9d-2885-4f33-80d4-206d5e207173\");\n",
+          "new": ""
+        },
+        {
+          "line": 20,
+          "column": 30,
+          "old": "EarthOGSouvenirHat_IfCanAfford",
+          "new": "EarthOGSouvenirHat"
+        }
+      ]
+    }
+  ]
+}
