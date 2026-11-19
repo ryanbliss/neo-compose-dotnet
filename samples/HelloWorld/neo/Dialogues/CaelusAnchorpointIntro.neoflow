@@ -7,15 +7,17 @@
 sealed class CaelusAnchorpointIntro : NeoDialogue {
   @primary
   Outpost CaelusAnchorpoint = Reference<Outpost>(id: "0bfa8e27-27e0-41b2-b90b-6d3c9442905a");
+  Item GyroStabilizer = Reference<Item>(id: "73a11098-70fa-4608-bfb6-0ab25571e576");
+  Outpost GyreCollective = Reference<Outpost>(id: "763b50d2-c0b2-4346-b8fb-a092e7337af3");
 
   @id("8028c6aa-5f4e-55c2-91d8-29a320b7058b")
   void Action1() {
-    root.Save.Inventory.Add(CaelusAnchorpoint);
+    root.Save.Inventory.Add(GyroStabilizer);
   }
 
   @id("d4903d53-600a-5d4a-a092-3fec63f7a93e")
   void Action2() {
-    CaelusAnchorpoint.Save.Unlocked = true;
+    GyreCollective.Save.Unlocked = true;
   }
 
   @id("3e2cb735-460d-4893-a1ff-de3dc0e21d14")

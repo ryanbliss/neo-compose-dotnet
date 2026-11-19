@@ -6,10 +6,11 @@
 sealed class CaelusTheRelayKey : NeoDialogue {
   @primary
   Outpost CaelusAnchorpoint = Reference<Outpost>(id: "0bfa8e27-27e0-41b2-b90b-6d3c9442905a");
+  Item SmugglersManifest = Reference<Item>(id: "0c962c81-359a-4f8b-9263-7b6bb33b42b7");
 
   @id("2d28ad1e-f4e2-5885-b325-b2d888d0fb1a")
   void Action1() {
-    root.Save.Inventory.Remove(CaelusAnchorpoint);
+    root.Save.Inventory.Remove(SmugglersManifest);
   }
 
   @id("787ad654-fd22-5f34-bbe2-a77b681ac11a")

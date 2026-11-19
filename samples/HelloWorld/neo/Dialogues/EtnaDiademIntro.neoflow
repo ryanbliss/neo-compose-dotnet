@@ -7,10 +7,11 @@
 sealed class EtnaDiademIntro : NeoDialogue {
   @primary
   Outpost Outpost = Reference<Outpost>(id: "bb2dca5c-ab35-4ca5-82ec-a236f0de0a6f");
+  Item CryoSalve = Reference<Item>(id: "a840747f-9d6b-4d71-af3a-16b294ec436d");
 
   @id("d6f163cb-e9ff-50b9-95bd-3aff33dcb2a9")
   void Action1() {
-    root.Save.Inventory.Add(Outpost);
+    root.Save.Inventory.Add(CryoSalve);
   }
 
   @id("0cf0dcad-45e9-4d95-9584-ebb62fe735b8")

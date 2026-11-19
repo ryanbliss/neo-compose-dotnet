@@ -11,7 +11,7 @@ abstract class ExitPromptObject : ConsoleObject {
   public override string Name = "Exit Prompt";
 
   @id("de93c887-ea29-49bd-bfea-a6255b8b9a54")
-  public override List<NeoObjectBase> Children = [
+  protected override List<NeoObjectBase> Children = [
     @id("6dbdfc93-1071-4e62-85f4-eb6d0cc33f73")
     new NeoSpriteObject {
       FlipX = false,

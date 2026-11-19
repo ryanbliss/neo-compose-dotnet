@@ -6,6 +6,7 @@
 sealed class MercurialTheCountdownVerses : NeoDialogue {
   @primary
   Outpost Mercurial = Reference<Outpost>(id: "88cacaa9-25d2-4cfd-bd10-55db71139608");
+  Item CryoSalve = Reference<Item>(id: "a840747f-9d6b-4d71-af3a-16b294ec436d");
 
   @id("d5e0c186-0500-5f1e-be57-c988d784dab6")
   void Action1() {
@@ -34,7 +35,7 @@ sealed class MercurialTheCountdownVerses : NeoDialogue {
 
   @id("d95c73df-d91a-5d99-b4f7-d8b767b6d80d")
   void Action5() {
-    root.Save.Inventory.Remove(Mercurial);
+    root.Save.Inventory.Remove(CryoSalve);
   }
 
   @id("f9707091-5cdc-5bee-a08b-e3c697e433e5")

@@ -6,10 +6,11 @@
 sealed class PourLordsMoneyOlderThanLight : NeoDialogue {
   @primary
   Outpost Outpost = Reference<Outpost>(id: "1c9e473a-3616-4c1c-82f7-461e080c9785");
+  Item Helium3Flask = Reference<Item>(id: "18b9a621-ea41-4ac7-8a46-9cc443f2b480");
 
   @id("ec99a707-f72e-5223-93bd-9947ab7fbbb2")
   void Action1() {
-    root.Save.Inventory.Remove(Outpost);
+    root.Save.Inventory.Remove(Helium3Flask);
   }
 
   @id("37fd3378-2891-5466-90a8-1dbc1758b1a1")

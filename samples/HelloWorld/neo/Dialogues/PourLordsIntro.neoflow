@@ -7,15 +7,17 @@
 sealed class PourLordsIntro : NeoDialogue {
   @primary
   Outpost Outpost = Reference<Outpost>(id: "1c9e473a-3616-4c1c-82f7-461e080c9785");
+  Item Helium3Flask = Reference<Item>(id: "18b9a621-ea41-4ac7-8a46-9cc443f2b480");
+  Outpost Outpost_2 = Reference<Outpost>(id: "c9cbef1c-4660-432c-83e1-0e9c10c897e0");
 
   @id("bf3d2967-dc54-5454-84e4-a442c8d4be33")
   void Action1() {
-    root.Save.Inventory.Add(Outpost);
+    root.Save.Inventory.Add(Helium3Flask);
   }
 
   @id("5621fbd1-3998-5538-93a7-7a3ee18cb346")
   void Action2() {
-    Outpost.Save.Unlocked = true;
+    Outpost_2.Save.Unlocked = true;
   }
 
   @id("e27ab43e-b0d2-4bc3-a0df-1bbe28cbb101")

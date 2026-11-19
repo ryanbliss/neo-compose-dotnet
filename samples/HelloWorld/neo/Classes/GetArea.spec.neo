@@ -4,7 +4,7 @@ describe("GetArea", () => {
     expect(layer is BackgroundTileLayerLink).toBe(true);
 
     if (layer is BackgroundTileLayerLink) {
-      var area = layer.Tiles[8].GetArea<OldConsoleLandingGrid>();
+      var area = layer.ToList()[8].GetArea<OldConsoleLandingGrid>();
       expect(area?.DisplayName).toBe(root.Assets.Worlds.OldConsoleLanding.DisplayName);
     }
   });

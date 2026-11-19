@@ -7,10 +7,11 @@
 sealed class PlutocracyIntro : NeoDialogue {
   @primary
   Outpost Plutocracy = Reference<Outpost>(id: "18154c7e-8f9a-4767-b44c-a25b0e1ca234");
+  Item PlutonianSignet = Reference<Item>(id: "e812e95c-d4dc-4f5d-8f42-ce57e5501eab");
 
   @id("ea568c94-3bc2-538f-8030-ff46ea5660f3")
   void Action1() {
-    root.Save.Inventory.Add(Plutocracy);
+    root.Save.Inventory.Add(PlutonianSignet);
   }
 
   @id("fbdcb434-7860-50d0-a00f-2a43545db3a3")

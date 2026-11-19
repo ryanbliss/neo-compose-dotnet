@@ -7,15 +7,17 @@
 sealed class OlympicMonsIntro : NeoDialogue {
   @primary
   Outpost OlympicMons = Reference<Outpost>(id: "424019cd-8b46-4dd9-9aac-3721331179bb");
+  Outpost Outpost = Reference<Outpost>(id: "7a91f55f-a90e-4a80-80f4-43ad6386891a");
+  Item LowGPitons = Reference<Item>(id: "c8eb381b-9c3f-4120-b8c3-3872cdde5148");
 
   @id("a5564a94-77d7-5fe9-90fd-bbe5d1ddd4c9")
   void Action1() {
-    OlympicMons.Save.Unlocked = true;
+    Outpost.Save.Unlocked = true;
   }
 
   @id("ca107d1d-c9eb-5295-a84a-bf9cea42f1cb")
   void Action2() {
-    root.Save.Inventory.Add(OlympicMons);
+    root.Save.Inventory.Add(LowGPitons);
   }
 
   @id("3d3ec0f5-9fa7-43d4-8c78-d80af7fb9cc1")

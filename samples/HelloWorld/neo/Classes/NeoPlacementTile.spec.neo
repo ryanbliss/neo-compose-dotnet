@@ -23,7 +23,7 @@ describe("Raw tile placements", () => {
     expect(layer is BackgroundTileLayerLink).toBe(true);
 
     if (layer is BackgroundTileLayerLink) {
-      NeoTile tile = layer.Tiles[8];
+      NeoTile tile = layer.ToList()[8];
       var initialCell = tile.Cell;
 
       expect(tile is GlassFloorTile).toBe(true);

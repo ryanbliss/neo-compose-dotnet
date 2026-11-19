@@ -7,15 +7,17 @@
 sealed class VenusianIntro : NeoDialogue {
   @primary
   Outpost Venusian = Reference<Outpost>(id: "ed141cc4-304c-40cd-8229-105f1ee9b99c");
+  Outpost Outpost = Reference<Outpost>(id: "7a91f55f-a90e-4a80-80f4-43ad6386891a");
+  Item CloudsilkParasol = Reference<Item>(id: "c263523c-352c-4273-885c-934bb35f5d16");
 
   @id("586db42e-af9c-5453-8895-ae859ff2629e")
   void Action1() {
-    Venusian.Save.Unlocked = true;
+    Outpost.Save.Unlocked = true;
   }
 
   @id("fe7817ec-0dc1-5093-b12f-a61038e1894f")
   void Action2() {
-    root.Save.Inventory.Add(Venusian);
+    root.Save.Inventory.Add(CloudsilkParasol);
   }
 
   @id("3cc8a43f-1701-4988-86e6-199a06111f7d")

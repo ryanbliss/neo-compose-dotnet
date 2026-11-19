@@ -120,7 +120,7 @@ Root root = new() {
       LookupContainer = new LookupContainer() {
         Lookup = Reference<LookupEntry>(id: "33d1c6b5-1310-4565-83c3-3c090f0c768c"),
         LookupList = {
-          "Item1": new LookupEntry() {
+          "Item1": @id("33d1c6b5-1310-4565-83c3-3c090f0c768c") new LookupEntry() {
             Name = "Hello World!"
           },
           "Item2": new LookupEntry() {
@@ -387,7 +387,7 @@ Root root = new() {
         }
       ],
       Worlds = new Worlds {
-        OldConsoleLanding = new OldConsoleLandingGrid {
+        OldConsoleLanding = @id("8f96912d-5bbb-428c-84eb-8932ef588161") new OldConsoleLandingGrid {
           DisplayName = "The Old Console Landing",
           Children = [
             @id("7ae2813f-432a-468e-829d-fe3e6ddc559d")

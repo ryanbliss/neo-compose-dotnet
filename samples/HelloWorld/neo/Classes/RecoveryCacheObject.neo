@@ -10,7 +10,7 @@
 )
 class RecoveryCacheObject : ConsoleObject {
   @id("32be897f-be96-4ab7-a586-a9a6fdfff8b7")
-  public override List<NeoObjectBase> Children = [
+  protected override List<NeoObjectBase> Children = [
     @id("4d4d8a22-92e0-457d-8e86-0a41c6193259")
     new NeoSpriteObject {
       FlipX = false,

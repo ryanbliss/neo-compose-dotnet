@@ -6,6 +6,7 @@
 sealed class UrsaMajorTheStarsDontMove : NeoDialogue {
   @primary
   Outpost Outpost = Reference<Outpost>(id: "b81df7d3-be41-4685-9111-3cdc1821e693");
+  Item LowGPitons = Reference<Item>(id: "c8eb381b-9c3f-4120-b8c3-3872cdde5148");
 
   @id("a1d925ba-9aa1-59e0-bd7c-d70c2da06fce")
   void Action1() {
@@ -19,7 +20,7 @@ sealed class UrsaMajorTheStarsDontMove : NeoDialogue {
 
   @id("d49556c7-c35b-5314-8def-3fbe8f004593")
   void Action3() {
-    root.Save.Inventory.Remove(Outpost);
+    root.Save.Inventory.Remove(LowGPitons);
   }
 
   @id("f6fd85dc-c219-53db-a36e-450eca23e226")

@@ -6,6 +6,7 @@
 sealed class EtnaTheHymnsWereLogs : NeoDialogue {
   @primary
   Outpost Outpost = Reference<Outpost>(id: "bb2dca5c-ab35-4ca5-82ec-a236f0de0a6f");
+  Item StormCorn = Reference<Item>(id: "0e9655ec-dc98-477c-b0ff-90d8f203040a");
 
   @id("a50310d3-59ea-5f50-83c2-d7ffbd1daa88")
   void Action1() {
@@ -14,7 +15,7 @@ sealed class EtnaTheHymnsWereLogs : NeoDialogue {
 
   @id("5afaf79f-f1cd-59f2-a6eb-6b53708d286b")
   void Action2() {
-    root.Save.Inventory.Remove(Outpost);
+    root.Save.Inventory.Remove(StormCorn);
   }
 
   @id("af2d9978-6576-56d7-99fa-615aa4d77892")

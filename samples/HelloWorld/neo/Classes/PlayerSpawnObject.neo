@@ -14,7 +14,7 @@ class PlayerSpawnObject : ConsoleObject {
   public override string Name = "Player Spawn";
 
   @id("35275ba0-4a3f-4b83-8b09-fccb7bd7a515")
-  public override List<NeoObjectBase> Children = [
+  protected override List<NeoObjectBase> Children = [
     @id("d0d48343-8748-40bf-b35a-3e88cdd7e3a5")
     new NeoSpriteObject {
       FlipX = false,
