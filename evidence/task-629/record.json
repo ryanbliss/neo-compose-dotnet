@@ -1,0 +1,161 @@
+{
+  "format": "t629-helloworld-sample/1",
+  "task": "T629",
+  "base": {
+    "commit": "35038aa95021fba90a03bbaae6bdac57cc766215",
+    "path": "samples/HelloWorld/neo",
+    "tree": "025de6b75757c9b5ef3654d1eaf72597ad7e56db",
+    "record": "evidence/task-627/record.json"
+  },
+  "evidence": "evidence/task-629",
+  "rule": "T627's rule (evidence/task-627/replay.mjs applyEntries), unchanged: each edit gives a 1-based line and column of the base's text, its old text and its new text; an old text that does not match the text at that place refuses the record; a file's edits are laid from its last line and column to its first; an empty old text inserts. The commit's samples/HelloWorld/neo tree must be the result exactly, every path outside that folder and the evidence directory must be the base's, no id reference may dangle, no non-system @id may be declared twice and no dialogue may bind one value under two names (T627's verify). Then the class default in Classes/Assets.neo must hold exactly the entry classDefault names, the root value's SortingLayers in Root.neo must hold exactly the entries rootEntries names, and every layer lookup (a Reference<NeoSortingLayer> member scoped by collectionValue: Reference(root.Assets.SortingLayers)) outside Classes/System/ must name an entry the root's SortingLayers holds.",
+  "classDefault": {
+    "path": "Classes/Assets.neo",
+    "member": "system_7ec79ef8-a216-407f-8886-9f770bc9895b",
+    "entries": ["88c0d53b-94ee-4f48-839b-9148d07828fb"]
+  },
+  "rootEntries": ["4089fea4-93bb-4a6a-8746-cb1078328783"],
+  "lookups": {
+    "excluded": "Classes/System/",
+    "why": "The converter replaces Classes/System/*.neo with the target's system text (language.html rule system-sources), so the pin never reads the sample's copies. In that text NeoTileLayer's and NeoObjectLayer's SortingLayer are scoped by collection only, with no collectionValue and no default (the host's new-project copies of that text, below)."
+  },
+  "sources": {
+    "blocker3": {
+      "repository": "neo-graph-object-db",
+      "path": "docs/evidence/task-626/blocker-3.md",
+      "commit": "99f84f7a46b49b349f724ac426bde5935a0a791f",
+      "blob": "e20fd5219054fe6fb0857090fedebf8bbc74bb52",
+      "sha256": "941d1f275bb34cf48658775b032503dc4e505dd5c86d63433e548e99989bcfbe",
+      "taken": "CLI 0.93.7's refusal of T627's form: a lookup scoped to root.Assets.SortingLayers naming the class default's entry is not a member of the list the pin gives the root; the scratch variant in which the root keeps the corpus's own ids, looked up, exports."
+    },
+    "review": {
+      "repository": "neo-graph-object-db",
+      "path": "docs/evidence/task-626/review-2026-11-19.md",
+      "commit": "0a7b3c934e3cab7e94532fc2ee247fc7df842e3f",
+      "blob": "5955e4c54dd0753b1b0075ad7d1c97dd949d3305",
+      "sha256": "e3862ea25a154147a3302646cdfe8853a586fa7ed4a58be01040e272b2e9cc50",
+      "taken": "Its correction after blocker 3: any edit to the class default is refused as protected, so it keeps @id(\"88c0d53b-94ee-4f48-839b-9148d07828fb\"); the root needs a list of its own; lookup overrides can be retargeted. Its revised resolution names the root's entry 4089fea4-93bb-4a6a-8746-cb1078328783."
+    },
+    "t627": {
+      "repository": "neo-compose-dotnet",
+      "path": "evidence/task-627/record.json",
+      "commit": "35038aa95021fba90a03bbaae6bdac57cc766215",
+      "entry": "sorting-layers-default",
+      "taken": "The SortingLayers text T627 removed from Root.neo at line 383, which this record restores with the entry's id replaced."
+    },
+    "systemText": {
+      "repository": "neo-graph-object-db",
+      "commit": "0a7b3c934e3cab7e94532fc2ee247fc7df842e3f",
+      "files": {
+        "docs/neo-authoring/language.html": {
+          "blob": "c3065080a5d6da5eddf590624d65dbb81d2953e5",
+          "sha256": "65856996d4213e79e855ffb28f6379320b6d563bde9d26020c384fabe0abd621",
+          "taken": "rule system-sources"
+        },
+        "packages/neo-host/src/service/new-project/source/Classes/System/NeoTileLayer.neo": {
+          "blob": "f38b1c437ec73eee539c76341c330fa777c5de0e",
+          "sha256": "62a895a92ee47deaf756e6a0f171f8f1f902a346642f9f2fe339b2648ae8f309",
+          "taken": "line 13: public virtual Reference<NeoSortingLayer> SortingLayer;"
+        },
+        "packages/neo-host/src/service/new-project/source/Classes/System/NeoObjectLayer.neo": {
+          "blob": "f4e61662957d765baabff81d00301e17037ef87f",
+          "sha256": "ebb62ffd9bb9aa0896db2b6837064061b928d1a61176820ebb8d3df6cc268d59",
+          "taken": "line 13: public virtual Reference<NeoSortingLayer> SortingLayer;"
+        }
+      }
+    }
+  },
+  "entries": [
+    {
+      "source": {
+        "t627": {
+          "entry": "sorting-layers-default",
+          "edit": 0
+        },
+        "review": {
+          "resolution": "Revised resolution (user decision, 2026-11-19): T629 gives HelloWorld's root the entry 4089fea4-93bb-4a6a-8746-cb1078328783."
+        }
+      },
+      "kind": "root-entry",
+      "path": "Root.neo",
+      "why": "The pin gives a value that takes the class default a list copy with ids of its own, so the root restates SortingLayers, as the corpus does, with its one NeoSortingLayer \"Default\" under an id no class default repeats. The text is the one T627 removed, at the place T627 removed it, with 88c0d53b-94ee-4f48-839b-9148d07828fb replaced by 4089fea4-93bb-4a6a-8746-cb1078328783.",
+      "edits": [
+        {
+          "line": 383,
+          "column": 1,
+          "old": "",
+          "new": "      SortingLayers = [\n        @id(\"4089fea4-93bb-4a6a-8746-cb1078328783\")\n        new NeoSortingLayer() {\n          Name = \"Default\"\n        }\n      ],\n"
+        }
+      ]
+    },
+    {
+      "source": {
+        "blocker3": {
+          "refusal": "Lookup member SortingLayer target 88c0d53b… is not a member of collection Assets.SortingLayers",
+          "seen": "blocker 2 recorded it three times over HelloWorld with Root's restatement removed; blocker 3 reproduced it over the corpus (Classes/World/Layers.neo:10:63, :26:63)."
+        },
+        "review": {
+          "resolution": "Revised resolution (user decision, 2026-11-19): T629 points the three layer lookups at 4089fea4-93bb-4a6a-8746-cb1078328783."
+        }
+      },
+      "kind": "lookup",
+      "path": "Classes/BackgroundTileLayer.neo",
+      "class": "BackgroundTileLayer",
+      "why": "The lookup is scoped by @settings(collection: Assets.SortingLayers, collectionValue: Reference(root.Assets.SortingLayers)) to the list the root value holds, which now holds 4089fea4-93bb-4a6a-8746-cb1078328783 and not the class default's 88c0d53b-94ee-4f48-839b-9148d07828fb. Only the target id changes; the member's @id, @settings and @system(kind: .WorldAuthoring) stay, as the review's probe retargeting a tile-grid lookup override with a reserved id and @system stored the new target.",
+      "edits": [
+        {
+          "line": 15,
+          "column": 93,
+          "old": "88c0d53b-94ee-4f48-839b-9148d07828fb",
+          "new": "4089fea4-93bb-4a6a-8746-cb1078328783"
+        }
+      ]
+    },
+    {
+      "source": {
+        "blocker3": {
+          "refusal": "Lookup member SortingLayer target 88c0d53b… is not a member of collection Assets.SortingLayers",
+          "seen": "blocker 2 recorded it three times over HelloWorld with Root's restatement removed; blocker 3 reproduced it over the corpus (Classes/World/Layers.neo:10:63, :26:63)."
+        },
+        "review": {
+          "resolution": "Revised resolution (user decision, 2026-11-19): T629 points the three layer lookups at 4089fea4-93bb-4a6a-8746-cb1078328783."
+        }
+      },
+      "kind": "lookup",
+      "path": "Classes/CollisionTileLayer.neo",
+      "class": "CollisionTileLayer",
+      "why": "The lookup is scoped by @settings(collection: Assets.SortingLayers, collectionValue: Reference(root.Assets.SortingLayers)) to the list the root value holds, which now holds 4089fea4-93bb-4a6a-8746-cb1078328783 and not the class default's 88c0d53b-94ee-4f48-839b-9148d07828fb. Only the target id changes; the member's @id, @settings and @system(kind: .WorldAuthoring) stay, as the review's probe retargeting a tile-grid lookup override with a reserved id and @system stored the new target.",
+      "edits": [
+        {
+          "line": 15,
+          "column": 93,
+          "old": "88c0d53b-94ee-4f48-839b-9148d07828fb",
+          "new": "4089fea4-93bb-4a6a-8746-cb1078328783"
+        }
+      ]
+    },
+    {
+      "source": {
+        "blocker3": {
+          "refusal": "Lookup member SortingLayer target 88c0d53b… is not a member of collection Assets.SortingLayers",
+          "seen": "blocker 2 recorded it three times over HelloWorld with Root's restatement removed; blocker 3 reproduced it over the corpus (Classes/World/Layers.neo:10:63, :26:63)."
+        },
+        "review": {
+          "resolution": "Revised resolution (user decision, 2026-11-19): T629 points the three layer lookups at 4089fea4-93bb-4a6a-8746-cb1078328783."
+        }
+      },
+      "kind": "lookup",
+      "path": "Classes/DefaultObjectLayer.neo",
+      "class": "DefaultObjectLayer",
+      "why": "The lookup is scoped by @settings(collection: Assets.SortingLayers, collectionValue: Reference(root.Assets.SortingLayers)) to the list the root value holds, which now holds 4089fea4-93bb-4a6a-8746-cb1078328783 and not the class default's 88c0d53b-94ee-4f48-839b-9148d07828fb. Only the target id changes; the member's @id, @settings and @system(kind: .WorldAuthoring) stay, as the review's probe retargeting a tile-grid lookup override with a reserved id and @system stored the new target.",
+      "edits": [
+        {
+          "line": 15,
+          "column": 93,
+          "old": "88c0d53b-94ee-4f48-839b-9148d07828fb",
+          "new": "4089fea4-93bb-4a6a-8746-cb1078328783"
+        }
+      ]
+    }
+  ]
+}

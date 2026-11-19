@@ -380,6 +380,12 @@ Root root = new() {
       ScreenshotEmptyGrid = new OldConsoleLandingGrid {
         DisplayName = "Screenshot Empty Grid"
       },
+      SortingLayers = [
+        @id("4089fea4-93bb-4a6a-8746-cb1078328783")
+        new NeoSortingLayer() {
+          Name = "Default"
+        }
+      ],
       Worlds = new Worlds {
         OldConsoleLanding = @id("8f96912d-5bbb-428c-84eb-8932ef588161") new OldConsoleLandingGrid {
           DisplayName = "The Old Console Landing",
