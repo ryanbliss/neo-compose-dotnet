@@ -1,0 +1,5 @@
+26a27,28
+>             {
+>                 root.GetComponent<NeoTileGridAuthoringBinding>()?.ClearPreview();
+27a30
+>             }

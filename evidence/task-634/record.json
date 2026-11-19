@@ -1,0 +1,41 @@
+{
+  "format": "t634-helloworld-teardown/1",
+  "task": "T634",
+  "base": {
+    "commit": "6977018971c64ac741282a5b12b15b03b451ae68",
+    "neo": {
+      "path": "samples/HelloWorld/neo",
+      "tree": "736675ea6d0816824d6f4837562683928da53e19"
+    }
+  },
+  "evidence": "evidence/task-634",
+  "path": "samples/HelloWorld/Assets/Tests/PlayMode/NeoTileGridAuthoringBindingIntegrationTests.cs",
+  "edit": {
+    "diff": "evidence/task-634/teardown.diff",
+    "sha256": "91b4458b2b7a50694a8817cf74234732d60d06c47b3215e088977bc232d00959",
+    "format": "diff(1) normal format against the base's text of path: 'LaR' appends the '> ' lines after base line L, 'LcR' replaces base lines L with them, 'LdR' deletes base lines L; every '< ' line must be the base's line it names",
+    "reason": "TearDown disposes the preview a test published before destroying the root. The binding's GameObject in RefreshPreviewAsync_PaintsAndPublishesTheReturnedResult and NewRefreshSupersedesThePriorRefreshAndPublishesOnlyNewest is never active, so Unity never calls its OnDisable or OnDestroy and its ClearPreview() never runs; the preview's HelloWorldNeo stays alive, and the C# CLI 0.93.7 generates refuses every later client."
+  },
+  "order": {
+    "method": "TearDown",
+    "first": "root.GetComponent<NeoTileGridAuthoringBinding>()?.ClearPreview();",
+    "then": "UnityEngine.Object.DestroyImmediate(root);"
+  },
+  "sources": [
+    {
+      "what": "the diff, T590 blocker 4's scratch edit against 69770189, copied byte for byte as edit.diff",
+      "repository": "neo-compose",
+      "path": "evidence/task-590/diagnostic-4/teardown.diff",
+      "worktree": "ralph/20261116T175402Z-43716/task-590-a1 at ff294fab, uncommitted",
+      "sha256": "91b4458b2b7a50694a8817cf74234732d60d06c47b3215e088977bc232d00959"
+    },
+    {
+      "what": "T590 blocker 4, which records the leak, the scratch run (15 of 15 with this TearDown) and the recommended fix",
+      "repository": "neo-graph-object-db",
+      "path": "docs/evidence/task-590/blocker-4.md",
+      "commit": "c6a3d851",
+      "blob": "db507b06c88a5139895a4019fc08b5106555e088",
+      "sha256": "1c4ec03a6f0648dc6a2d894967afe5d813e3a2d557e9992c6fd1a873f34afd69"
+    }
+  ]
+}

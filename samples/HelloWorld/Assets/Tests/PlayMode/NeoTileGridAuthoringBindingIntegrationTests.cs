@@ -24,7 +24,10 @@ namespace HelloWorld.Assets.Tests
         public void TearDown()
         {
             if (root != null)
+            {
+                root.GetComponent<NeoTileGridAuthoringBinding>()?.ClearPreview();
                 UnityEngine.Object.DestroyImmediate(root);
+            }
         }
 
         [Test]
