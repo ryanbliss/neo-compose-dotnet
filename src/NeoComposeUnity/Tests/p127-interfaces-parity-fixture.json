@@ -1096,7 +1096,7 @@
     "  public static string NullableBindingListK() { var b = new NullableListK<string?>(); b.Write(); return b.L.Count.ToString() + (b.L[0] == null ? \"null\" : \"set\"); }",
     "  public static string NullableBindingFieldK() { var b = new NullableListK<string?>(); b.Write(); return b.F == null ? \"null\" : \"set\"; }",
     "  public static string NullableBindingDictionaryK() { var b = new NullableListK<string?>(); b.Write(); return b.D.Count.ToString() + (b.D[\"a\"] == null ? \"null\" : \"set\"); }",
-    "  public static string NullableSlotValueK() { var n = new NullableSlotK<string>(); n.Write(); var i = new NullableSlotK<int>(); i.Write(); return (n.N == null ? \"null\" : \"set\") + i.N.ToString(); }",
+    "  public static string NullableSlotValueK() { var n = new NullableSlotK<string>(); n.Write(); var i = new NullableSlotK<int>(); i.Write(); return (n.N == null ? \"null\" : \"set\") + (i.N?.ToString() ?? \"null\"); }",
     "  public static string CtorCollectionNullK() { try { new CtorListK().Write(); return \"no\"; } catch (NeoError error) { return error.Message; } }",
     "  public static string NestedListNullK() { try { new NestedListK().Write(); return \"no\"; } catch (NeoError error) { return error.Message; } }",
     "  public static string NestedDictionaryNullK() { try { new NestedDictionaryK().Write(); return \"no\"; } catch (NeoError error) { return error.Message; } }",

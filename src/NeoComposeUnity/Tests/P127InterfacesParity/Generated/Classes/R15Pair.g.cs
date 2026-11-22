@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class R15Pair : NeoGeneratedClassValue, IReadOnlyR15Pair
     {
         internal R15Pair(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "1640caf9-eb45-49b8-b022-1b0ad2baf801", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "60679a13-80c9-4a87-9bfc-5f2744d03d5b", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,7 +46,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "1640caf9-eb45-49b8-b022-1b0ad2baf801");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "60679a13-80c9-4a87-9bfc-5f2744d03d5b");
         }
 
         internal static R15Pair Create(NeoClient client, NeoMemberClass node)
@@ -102,13 +102,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         public int Set(int v)
         {
-            var result = InvokeFunction("Set#df6f56da-a3b6-4ddf-8663-cf61081338f3", (object?)(v));
+            var result = InvokeFunction("Set#b9a72d12-1b14-470e-9174-03920c03305f", (object?)(v));
             return Convert.ToInt32(result);
         }
 
         public int Set(string v)
         {
-            var result = InvokeFunction("Set#2b854bdb-c2a1-41d9-a81c-964cbff4bea9", (object?)(v));
+            var result = InvokeFunction("Set#48253660-0e20-40f9-a254-96e183cd18ab", (object?)(v));
             return Convert.ToInt32(result);
         }
 

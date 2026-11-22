@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class Naught : NeoGeneratedClassValue, IReadOnlyNaught
     {
         internal Naught(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "cebc56ec-030e-4545-a0b3-ec7462c3da1d", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "102a2629-41d2-4025-8670-d59c5922d7ca", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,7 +39,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var node = NeoMemberNSProperty.GetOrCreateStatic(client, "242bc3f0-1045-4e19-8dfd-796f6a05cbe9");
+                var node = NeoMemberNSProperty.GetOrCreateStatic(client, "d431f491-e242-4980-a657-e5f9c17426f3");
                 var result = node.Compute();
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
@@ -54,7 +54,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "cebc56ec-030e-4545-a0b3-ec7462c3da1d");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "102a2629-41d2-4025-8670-d59c5922d7ca");
         }
 
         internal static Naught Create(NeoClient client, NeoMemberClass node)

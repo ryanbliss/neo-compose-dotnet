@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class InitCounted : NeoGeneratedClassValue, IReadOnlyInitCounted
     {
         internal InitCounted(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "966d10ef-c995-458d-b33f-f77f43dcc3b3", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "0b47c79d-a4f1-4b5a-affc-fe914087a7ef", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -48,9 +48,9 @@ namespace NeoCompose.Tests.P127InterfacesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "966d10ef-c995-458d-b33f-f77f43dcc3b3",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Id", "9393c429-7afa-4607-87e3-b9f0a27b55bc", Id),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Seen", "6141edf5-f956-4304-8d37-15e75150ab12", Seen)
+                "0b47c79d-a4f1-4b5a-affc-fe914087a7ef",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Id", "b2083ce0-2a3e-4960-825b-7baae0557741", Id),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Seen", "b0c104d9-062c-4f36-9c1a-92bb14b37fec", Seen)
             );
         }
 

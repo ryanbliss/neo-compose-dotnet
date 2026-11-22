@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class McGb : NeoGeneratedClassValue, IReadOnlyMcGb
     {
         internal McGb(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "12e480a7-0c3a-41f4-990a-f4d22666bc19", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "c2e7ae2a-8b63-4e15-affc-cb0d56180b47", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "12e480a7-0c3a-41f4-990a-f4d22666bc19");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "c2e7ae2a-8b63-4e15-affc-cb0d56180b47");
         }
 
         internal static McGb Create(NeoClient client, NeoMemberClass node)
@@ -96,25 +96,25 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         int IMcGet<int>.Get()
         {
-            var result = InvokeFunction("Get#eceab7c7-86a8-43c1-bcdb-4969589e3ef9");
+            var result = InvokeFunction("Get#a678ddcd-33b1-4a77-b73d-bbf0db219140");
             return Convert.ToInt32(result);
         }
 
         string IMcGet<string>.Get()
         {
-            var result = InvokeFunction("Get#75781886-713c-4bfa-8bf7-96bf451b0cbc");
+            var result = InvokeFunction("Get#f1da9e9a-f0d5-47c7-a98d-ba4010cae3b2");
             return (string)result!;
         }
 
         int IMcSet<int>.Set(int v)
         {
-            var result = InvokeFunction("Set#e6e18481-fd99-41f6-bb65-3425447ab485", (object?)(v));
+            var result = InvokeFunction("Set#e6aee0a0-a559-4993-bebd-cc0033f50bd2", (object?)(v));
             return Convert.ToInt32(result);
         }
 
         int IMcSet<string>.Set(string v)
         {
-            var result = InvokeFunction("Set#2cb11ba4-65be-4b21-b49b-7afd04b176f1", (object?)(v));
+            var result = InvokeFunction("Set#5633fde3-89c4-41ad-b49a-5e31ce1a622e", (object?)(v));
             return Convert.ToInt32(result);
         }
 

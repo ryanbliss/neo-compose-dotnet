@@ -46,7 +46,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "0bcbf345-474d-4bdd-9c8c-341c5a93521e");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "666a3721-f6ab-4b01-be4a-43b5f508a420");
         }
 
         internal new static R27O7AP Create(NeoClient client, NeoMemberClass node)
@@ -122,7 +122,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         string IR27O7J<IR27O7Q<R27O7Ba>>.M()
         {
-            var result = InvokeFunction("M#e586e3a7-5a21-4902-bc58-4cd12b9aef7d");
+            var result = InvokeFunction("M#a6b827fb-ad88-4469-bec0-66687c7b5451");
             return (string)result!;
         }
 
@@ -130,13 +130,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#8c197714-a93a-4d28-8cd0-5373a71e7835");
+                var result = ComputeProperty("V#1c9f3aaa-267a-4e36-af20-0b979dbe5c23");
                 result.ThrowIfFailed();
                 return (string)result.value!;
             }
             set
             {
-                var result = writableNode.Get<NeoMemberNSProperty>("V#8c197714-a93a-4d28-8cd0-5373a71e7835").Set(valueId!, value);
+                var result = writableNode.Get<NeoMemberNSProperty>("V#1c9f3aaa-267a-4e36-af20-0b979dbe5c23").Set(valueId!, value);
                 if (!result.ok) throw new InvalidOperationException(result.error ?? "NSProperty setter failed.");
             }
         }

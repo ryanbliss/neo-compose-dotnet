@@ -42,13 +42,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "365ed055-c300-4c2b-b742-ce9212701596" => (R27iM<T, U>)(object)new R27iX25Hd(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "4e48192f-049f-4a6c-88fd-9b217cda4eb4" => (R27iM<T, U>)(object)new R27iX25Pd(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "9e3eec3e-62cc-4705-9a6a-2e560eb774c9" => (R27iM<T, U>)(object)new R27iX325(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "b8a45613-bd5c-42f6-8250-f5c746bc22a7" => (R27iM<T, U>)(object)new R27iX325Hd(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "d9118d3a-5175-4dc9-a22a-f5e9cb50c9c0" => (R27iM<T, U>)(object)new R27iX25(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "e271148d-ee62-4eeb-ad08-b82a69ecd8f7" => (R27iM<T, U>)(object)new R27iX325Pd(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "449fd899-182c-4b3c-a27c-42b1093cb207" => new R27iM<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "22187b16-097a-4a18-878f-634471783524" => (R27iM<T, U>)(object)new R27iX25Pd(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "385d70b9-d398-432a-a2ea-83512b1d549b" => (R27iM<T, U>)(object)new R27iX25(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "3922f4ed-0030-4013-8fee-a6fdd3a730fa" => (R27iM<T, U>)(object)new R27iX25Hd(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "5053cd2d-194c-4553-9ef7-17f989b907b4" => (R27iM<T, U>)(object)new R27iX325Hd(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "63154fda-60e5-48d7-bdd9-94dba2f5ef74" => (R27iM<T, U>)(object)new R27iX325(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "6fa7900e-d3b1-46f7-a139-8f8c8e27895e" => (R27iM<T, U>)(object)new R27iX325Pd(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "3830ddaa-7201-4065-956f-319cac11403d" => new R27iM<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R27iM' without a concrete client type id."),
                 };
             });
@@ -61,13 +61,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "365ed055-c300-4c2b-b742-ce9212701596" => (R27iM<T, U>)(object)new R27iX25Hd(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "4e48192f-049f-4a6c-88fd-9b217cda4eb4" => (R27iM<T, U>)(object)new R27iX25Pd(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "9e3eec3e-62cc-4705-9a6a-2e560eb774c9" => (R27iM<T, U>)(object)new R27iX325(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "b8a45613-bd5c-42f6-8250-f5c746bc22a7" => (R27iM<T, U>)(object)new R27iX325Hd(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "d9118d3a-5175-4dc9-a22a-f5e9cb50c9c0" => (R27iM<T, U>)(object)new R27iX25(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "e271148d-ee62-4eeb-ad08-b82a69ecd8f7" => (R27iM<T, U>)(object)new R27iX325Pd(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "449fd899-182c-4b3c-a27c-42b1093cb207" => new R27iM<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "22187b16-097a-4a18-878f-634471783524" => (R27iM<T, U>)(object)new R27iX25Pd(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "385d70b9-d398-432a-a2ea-83512b1d549b" => (R27iM<T, U>)(object)new R27iX25(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "3922f4ed-0030-4013-8fee-a6fdd3a730fa" => (R27iM<T, U>)(object)new R27iX25Hd(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "5053cd2d-194c-4553-9ef7-17f989b907b4" => (R27iM<T, U>)(object)new R27iX325Hd(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "63154fda-60e5-48d7-bdd9-94dba2f5ef74" => (R27iM<T, U>)(object)new R27iX325(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "6fa7900e-d3b1-46f7-a139-8f8c8e27895e" => (R27iM<T, U>)(object)new R27iX325Pd(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "3830ddaa-7201-4065-956f-319cac11403d" => new R27iM<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R27iM' without a concrete client type id."),
                 };
             });

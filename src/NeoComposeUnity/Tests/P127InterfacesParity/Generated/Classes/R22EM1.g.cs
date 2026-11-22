@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "308083f1-ed25-4bbd-b014-1c2284e51924");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "4883f5fd-eebc-4925-b749-7d38677daa1f");
         }
 
         internal new static R22EM1 Create(NeoClient client, NeoMemberClass node)
@@ -52,7 +52,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "39e90af4-6ea3-47ca-a159-0f083eb1547d" => new R22EM2(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "bcd3ad00-f2c1-490d-80a8-37acce030e48" => new R22EM2(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new R22EM1(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -65,7 +65,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "39e90af4-6ea3-47ca-a159-0f083eb1547d" => new R22EM2(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "bcd3ad00-f2c1-490d-80a8-37acce030e48" => new R22EM2(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new R22EM1(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
@@ -75,8 +75,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "39e90af4-6ea3-47ca-a159-0f083eb1547d" => new R22EM2(client, value, !saved),
-                "308083f1-ed25-4bbd-b014-1c2284e51924" => new R22EM1(client, value, !saved),
+                "bcd3ad00-f2c1-490d-80a8-37acce030e48" => new R22EM2(client, value, !saved),
+                "4883f5fd-eebc-4925-b749-7d38677daa1f" => new R22EM1(client, value, !saved),
                 _ => null,
             };
         }

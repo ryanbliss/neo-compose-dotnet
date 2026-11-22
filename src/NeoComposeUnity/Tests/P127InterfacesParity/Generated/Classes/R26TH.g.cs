@@ -33,20 +33,20 @@ namespace NeoCompose.Tests.P127InterfacesParity
             {
                 if (typeof(IR26F<T>) == typeof(IR26F<U>))
                 {
-                    var result = ComputeProperty("V#66a8f1de-11ea-4712-ae10-bcd3323f98cf");
+                    var result = ComputeProperty("V#62210ea6-ed37-4bb4-94a2-94343b17b507");
                     result.ThrowIfFailed();
                     return (string)result.value!;
                 }
                 else if (typeof(IR26F<T>).IsAssignableFrom(typeof(IR26F<U>)))
                 {
-                    var result = ComputeProperty("V#66a8f1de-11ea-4712-ae10-bcd3323f98cf");
+                    var result = ComputeProperty("V#62210ea6-ed37-4bb4-94a2-94343b17b507");
                     result.ThrowIfFailed();
                     return (string)result.value!;
                 }
                 else
                 {
                     var client = TestProjectNeo.RequireInstance().Client;
-                    var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "2926fc05-6538-4b82-bd12-cdb340de067e", NeoInterfaceBody.Get, client.TypeArguments.Of<IR26F<T>>(), "2926fc05-6538-4b82-bd12-cdb340de067e", client.TypeArguments.Of<IR26F<T>>(), Array.Empty<object?>());
+                    var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "b529cf75-d2f0-4288-bb07-17c3f5c79e75", NeoInterfaceBody.Get, client.TypeArguments.Of<IR26F<T>>(), "b529cf75-d2f0-4288-bb07-17c3f5c79e75", client.TypeArguments.Of<IR26F<T>>(), Array.Empty<object?>());
                     return (string)result!;
                 }
             }
@@ -64,7 +64,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#66a8f1de-11ea-4712-ae10-bcd3323f98cf");
+                var result = ComputeProperty("V#62210ea6-ed37-4bb4-94a2-94343b17b507");
                 result.ThrowIfFailed();
                 return (string)result.value!;
             }
@@ -90,7 +90,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "662b16eb-f510-4568-a904-f29c3cf15f48" => new R26TH<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "525758be-3186-447e-a9ac-3bc7b3921b30" => new R26TH<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R26TH' without a concrete client type id."),
                 };
             });
@@ -103,7 +103,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "662b16eb-f510-4568-a904-f29c3cf15f48" => new R26TH<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "525758be-3186-447e-a9ac-3bc7b3921b30" => new R26TH<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R26TH' without a concrete client type id."),
                 };
             });

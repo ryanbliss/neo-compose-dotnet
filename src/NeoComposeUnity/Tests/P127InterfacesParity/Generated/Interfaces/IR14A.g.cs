@@ -18,7 +18,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "263d5cf5-8574-4d1f-b12b-b0b60af465e6", NeoInterfaceBody.Get, client.TypeArguments.Of<IR14A>(), "263d5cf5-8574-4d1f-b12b-b0b60af465e6", client.TypeArguments.Of<IR14A>(), Array.Empty<object?>());
+                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "75486709-6bc0-4026-a7e4-47b6497220bd", NeoInterfaceBody.Get, client.TypeArguments.Of<IR14A>(), "75486709-6bc0-4026-a7e4-47b6497220bd", client.TypeArguments.Of<IR14A>(), Array.Empty<object?>());
                 return Convert.ToInt32(result);
             }
         }

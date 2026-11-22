@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class R23VE0 : NeoGeneratedClassValue, IReadOnlyR23VE0
     {
         internal R23VE0(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "2f8fd24f-9c98-49fe-af85-a40f617c9e2a", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "a4e2ac53-c23e-4918-bdeb-d6ccb171c7a9", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "2f8fd24f-9c98-49fe-af85-a40f617c9e2a");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a4e2ac53-c23e-4918-bdeb-d6ccb171c7a9");
         }
 
         internal static R23VE0 Create(NeoClient client, NeoMemberClass node)
@@ -52,11 +52,11 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "2b542078-7e32-43c8-a79e-831dc7118188" => new R23VA5(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "8a78f17e-7ebe-46e9-ad8a-20f5273d7efa" => new R23VM4(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "a4064605-ef7b-41d5-be56-b8b4b3ffbc9a" => new R23VA4(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "b3fc4ec7-cb86-411f-a58f-ddd806ed5ea6" => new R23VA6(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "f55647e3-b819-482f-87b1-1d7689f23204" => new R23VA7(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "01fbee4a-373a-46bd-82d5-46e7b212501c" => new R23VA7(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "241ad1fd-e7d2-47d3-8287-3d047bcc1dda" => new R23VM4(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "7f8530e7-3dc2-43ca-809f-c834df5a3194" => new R23VA5(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "9d460aaa-cd02-4f39-b277-5e32365457cd" => new R23VA4(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "fa23a843-6159-4a2a-afdf-b8992057727c" => new R23VA6(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new R23VE0(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -69,11 +69,11 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "2b542078-7e32-43c8-a79e-831dc7118188" => new R23VA5(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "8a78f17e-7ebe-46e9-ad8a-20f5273d7efa" => new R23VM4(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "a4064605-ef7b-41d5-be56-b8b4b3ffbc9a" => new R23VA4(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "b3fc4ec7-cb86-411f-a58f-ddd806ed5ea6" => new R23VA6(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "f55647e3-b819-482f-87b1-1d7689f23204" => new R23VA7(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "01fbee4a-373a-46bd-82d5-46e7b212501c" => new R23VA7(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "241ad1fd-e7d2-47d3-8287-3d047bcc1dda" => new R23VM4(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "7f8530e7-3dc2-43ca-809f-c834df5a3194" => new R23VA5(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "9d460aaa-cd02-4f39-b277-5e32365457cd" => new R23VA4(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "fa23a843-6159-4a2a-afdf-b8992057727c" => new R23VA6(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new R23VE0(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
@@ -83,12 +83,12 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "2b542078-7e32-43c8-a79e-831dc7118188" => new R23VA5(client, value, !saved),
-                "8a78f17e-7ebe-46e9-ad8a-20f5273d7efa" => new R23VM4(client, value, !saved),
-                "a4064605-ef7b-41d5-be56-b8b4b3ffbc9a" => new R23VA4(client, value, !saved),
-                "b3fc4ec7-cb86-411f-a58f-ddd806ed5ea6" => new R23VA6(client, value, !saved),
-                "f55647e3-b819-482f-87b1-1d7689f23204" => new R23VA7(client, value, !saved),
-                "2f8fd24f-9c98-49fe-af85-a40f617c9e2a" => new R23VE0(client, value, !saved),
+                "01fbee4a-373a-46bd-82d5-46e7b212501c" => new R23VA7(client, value, !saved),
+                "241ad1fd-e7d2-47d3-8287-3d047bcc1dda" => new R23VM4(client, value, !saved),
+                "7f8530e7-3dc2-43ca-809f-c834df5a3194" => new R23VA5(client, value, !saved),
+                "9d460aaa-cd02-4f39-b277-5e32365457cd" => new R23VA4(client, value, !saved),
+                "fa23a843-6159-4a2a-afdf-b8992057727c" => new R23VA6(client, value, !saved),
+                "a4e2ac53-c23e-4918-bdeb-d6ccb171c7a9" => new R23VE0(client, value, !saved),
                 _ => null,
             };
         }
@@ -117,7 +117,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#71919508-ed1d-43ae-a146-590c00822b1f");
+                var result = ComputeProperty("V#26e91f1d-6437-41e2-a798-321864acae67");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }

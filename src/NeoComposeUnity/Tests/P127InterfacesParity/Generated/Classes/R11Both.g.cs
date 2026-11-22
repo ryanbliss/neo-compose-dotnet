@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class R11Both : NeoGeneratedClassValue, IReadOnlyR11Both
     {
         internal R11Both(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "99471d6e-8656-4f2d-8fbf-c971418d340e", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "54e3ca3c-19c3-41bf-a170-f21638beafad", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         public static int M(int x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "827eddd4-92e2-4161-ab74-87362fc47912");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "661b91ef-a2c4-4ea3-bccb-8db12db5f220");
             var result = node.InvokeStatic((object?)(x));
             return Convert.ToInt32(result);
         }
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         public static int M(string x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "21a0a665-c878-44e9-8ada-aba761d92f84");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "987f37c2-3a95-46a7-bf61-6482c280cbe7");
             var result = node.InvokeStatic((object?)(x));
             return Convert.ToInt32(result);
         }
@@ -58,7 +58,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "99471d6e-8656-4f2d-8fbf-c971418d340e");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "54e3ca3c-19c3-41bf-a170-f21638beafad");
         }
 
         internal static R11Both Create(NeoClient client, NeoMemberClass node)

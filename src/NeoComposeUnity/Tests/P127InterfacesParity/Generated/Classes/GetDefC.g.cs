@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class GetDefC : NeoGeneratedClassValue, IReadOnlyGetDefC
     {
         internal GetDefC(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "d17de6bf-9400-45fc-acb0-c927460bbe1c", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "77650f03-7104-48d3-8995-24ffc108e433", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,9 +46,9 @@ namespace NeoCompose.Tests.P127InterfacesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "d17de6bf-9400-45fc-acb0-c927460bbe1c",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Q", "7c3f0ad4-90da-4fc6-b4ae-ef6683d1d8ed", Q),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Stored", "a81e3ec9-42b5-4acd-a86a-b4914d780fc9", Stored)
+                "77650f03-7104-48d3-8995-24ffc108e433",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Q", "79774ed0-295d-4bab-a5d2-83146873bd3c", Q),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Stored", "217b2d86-8398-4ddb-8d0e-e9a6aa5294fb", Stored)
             );
         }
 
@@ -132,7 +132,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "063f3484-f6fc-41d2-a74b-a430382f9b29", NeoInterfaceBody.Get, client.TypeArguments.Of<IGetDef>(), "063f3484-f6fc-41d2-a74b-a430382f9b29", client.TypeArguments.Of<IGetDef>(), Array.Empty<object?>());
+                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "805c917a-78f8-4719-943d-1cc1eb4b6f66", NeoInterfaceBody.Get, client.TypeArguments.Of<IGetDef>(), "805c917a-78f8-4719-943d-1cc1eb4b6f66", client.TypeArguments.Of<IGetDef>(), Array.Empty<object?>());
                 return Convert.ToInt32(result);
             }
             set

@@ -18,14 +18,14 @@ namespace NeoCompose.Tests.P127InterfacesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "07b64a8f-51a8-4715-9154-d4f1f187b083", NeoValueOwnership.Session, client.TypeArguments.Of<IDef>());
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "1fed6f87-00cf-4ec4-89e7-28f251998ae0", NeoValueOwnership.Session, client.TypeArguments.Of<IDef>());
                 var child = binding.GetRequiredNode<NeoMemberInt>();
                 return NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Log' has no value.");
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "07b64a8f-51a8-4715-9154-d4f1f187b083", NeoValueOwnership.Session, client.TypeArguments.Of<IDef>());
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "1fed6f87-00cf-4ec4-89e7-28f251998ae0", NeoValueOwnership.Session, client.TypeArguments.Of<IDef>());
                 binding.SetValue(NeoGeneratedTypesSupport.Value(value));
             }
         }
@@ -34,13 +34,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "7725e74e-5bf8-4586-ace8-b9290c2ce258", NeoInterfaceBody.Get, client.TypeArguments.Of<IDef>(), "7725e74e-5bf8-4586-ace8-b9290c2ce258", client.TypeArguments.Of<IDef>(), Array.Empty<object?>());
+                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "2aa06730-100f-4f48-8905-6fdd74186ebe", NeoInterfaceBody.Get, client.TypeArguments.Of<IDef>(), "2aa06730-100f-4f48-8905-6fdd74186ebe", client.TypeArguments.Of<IDef>(), Array.Empty<object?>());
                 return Convert.ToInt32(result);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "7725e74e-5bf8-4586-ace8-b9290c2ce258", NeoInterfaceBody.Set, client.TypeArguments.Of<IDef>(), "7725e74e-5bf8-4586-ace8-b9290c2ce258", client.TypeArguments.Of<IDef>(), new object?[] { value });
+                NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "2aa06730-100f-4f48-8905-6fdd74186ebe", NeoInterfaceBody.Set, client.TypeArguments.Of<IDef>(), "2aa06730-100f-4f48-8905-6fdd74186ebe", client.TypeArguments.Of<IDef>(), new object?[] { value });
             }
         }
     }

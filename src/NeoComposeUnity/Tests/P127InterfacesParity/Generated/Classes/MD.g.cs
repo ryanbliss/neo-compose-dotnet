@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "ccb29bf6-dded-40e7-87c5-a25cf78ca840");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "c8aba2f7-8be3-47c0-bf30-f18f0eb637b5");
         }
 
         internal new static MD Create(NeoClient client, NeoMemberClass node)

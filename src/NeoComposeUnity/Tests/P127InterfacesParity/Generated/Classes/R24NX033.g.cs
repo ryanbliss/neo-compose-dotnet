@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "4c195712-49c0-45f9-aaec-9a3efbfd7840");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "f979acde-f13d-4773-b145-2f066aab77d7");
         }
 
         internal new static R24NX033 Create(NeoClient client, NeoMemberClass node)
@@ -52,7 +52,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "46ddc4f7-b5c8-41ab-8d42-bba6c0156f6a" => new R24NY033(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "a8098a59-cb51-4ad3-993f-2c9ad7650138" => new R24NY033(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new R24NX033(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -65,7 +65,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "46ddc4f7-b5c8-41ab-8d42-bba6c0156f6a" => new R24NY033(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "a8098a59-cb51-4ad3-993f-2c9ad7650138" => new R24NY033(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new R24NX033(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
@@ -75,8 +75,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "46ddc4f7-b5c8-41ab-8d42-bba6c0156f6a" => new R24NY033(client, value, !saved),
-                "4c195712-49c0-45f9-aaec-9a3efbfd7840" => new R24NX033(client, value, !saved),
+                "a8098a59-cb51-4ad3-993f-2c9ad7650138" => new R24NY033(client, value, !saved),
+                "f979acde-f13d-4773-b145-2f066aab77d7" => new R24NX033(client, value, !saved),
                 _ => null,
             };
         }
@@ -105,13 +105,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("P#e9eac8c7-51c0-481a-a868-9c69efc5e73f");
+                var result = ComputeProperty("P#948b515e-2088-42a8-b119-b227c94b3d36");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }
             set
             {
-                var result = writableNode.Get<NeoMemberNSProperty>("P#e9eac8c7-51c0-481a-a868-9c69efc5e73f").Set(valueId!, value);
+                var result = writableNode.Get<NeoMemberNSProperty>("P#948b515e-2088-42a8-b119-b227c94b3d36").Set(valueId!, value);
                 if (!result.ok) throw new InvalidOperationException(result.error ?? "NSProperty setter failed.");
             }
         }

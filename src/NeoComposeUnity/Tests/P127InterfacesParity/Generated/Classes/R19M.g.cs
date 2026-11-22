@@ -58,8 +58,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "6fe78ab5-794b-4392-ad2d-518a81e9f508" => (R19M<T, U>)(object)new R19Closed(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "b46105c0-ab8b-4eef-b64c-e031d9488003" => new R19M<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "30d9facd-2ca0-4742-8445-a072760a496e" => (R19M<T, U>)(object)new R19Closed(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "399c55dd-3984-4925-adc9-2afd090a1a3b" => new R19M<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R19M' without a concrete client type id."),
                 };
             });
@@ -72,8 +72,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "6fe78ab5-794b-4392-ad2d-518a81e9f508" => (R19M<T, U>)(object)new R19Closed(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "b46105c0-ab8b-4eef-b64c-e031d9488003" => new R19M<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "30d9facd-2ca0-4742-8445-a072760a496e" => (R19M<T, U>)(object)new R19Closed(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "399c55dd-3984-4925-adc9-2afd090a1a3b" => new R19M<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R19M' without a concrete client type id."),
                 };
             });
@@ -111,7 +111,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 }
                 else
                 {
-                    var result = ComputeProperty("V#a97d73e3-f064-4a37-ad80-55e9be005437");
+                    var result = ComputeProperty("V#a3069e80-ae2c-416b-a110-fb09c7732041");
                     result.ThrowIfFailed();
                     return Convert.ToInt32(result.value);
                 }
@@ -127,7 +127,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             }
             else
             {
-                var result = InvokeFunction("F#ad1c5c31-549a-4485-aca2-6efc60489b41");
+                var result = InvokeFunction("F#198668f8-21fa-476f-a67e-e9f54e591cfd");
                 return Convert.ToInt32(result);
             }
         }

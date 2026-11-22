@@ -31,13 +31,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             if (typeof(IR20I<U>) == typeof(IR20I<T>))
             {
-                var result = InvokeGenericFunction("G#2deddde7-fd6f-4dbe-baf0-de8666907851", client.TypeArguments.Table<System.ValueTuple<X>>(), new object?[] { });
+                var result = InvokeGenericFunction("G#142f38b3-4bfb-4659-89e7-746ed9878851", client.TypeArguments.Table<System.ValueTuple<X>>(), new object?[] { });
                 return Convert.ToInt32(result);
             }
             else
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "f2a71459-4f3b-4dc8-96a8-dc616cd6e3a8", NeoInterfaceBody.Function, client.TypeArguments.Of<IR20I<U>>(), "f2a71459-4f3b-4dc8-96a8-dc616cd6e3a8", client.TypeArguments.Of<IR20I<U>>(), Array.Empty<object?>(), client.TypeArguments.Table<System.ValueTuple<X>>());
+                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "40e7def3-90e6-49fb-b561-3a31998e3eac", NeoInterfaceBody.Function, client.TypeArguments.Of<IR20I<U>>(), "40e7def3-90e6-49fb-b561-3a31998e3eac", client.TypeArguments.Of<IR20I<U>>(), Array.Empty<object?>(), client.TypeArguments.Table<System.ValueTuple<X>>());
                 return Convert.ToInt32(result);
             }
         }
@@ -57,7 +57,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "9124f9f2-edf6-4e9f-95c0-da784feac0f8" => new R20MK<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "42a51e59-78e7-4056-95eb-cb6b6acd1437" => new R20MK<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R20MK' without a concrete client type id."),
                 };
             });
@@ -70,7 +70,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "9124f9f2-edf6-4e9f-95c0-da784feac0f8" => new R20MK<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "42a51e59-78e7-4056-95eb-cb6b6acd1437" => new R20MK<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R20MK' without a concrete client type id."),
                 };
             });

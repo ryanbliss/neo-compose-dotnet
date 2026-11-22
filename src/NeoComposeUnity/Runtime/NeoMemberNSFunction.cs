@@ -1427,7 +1427,10 @@ namespace NeoCompose.Runtime
                     bindingMember,
                     NeoGenericResolution.BindingEnv(genericEnv, binding),
                     visitingMembers, projection);
-                resolved.required = NeoGeneratedTypesSupport.ClosedSlotRequired(resolved, declaredNullable: !typeInfo.required);
+                resolved.required = NeoGeneratedTypesSupport.ClosedSlotRequired(
+                    resolved,
+                    declaredNullable: !typeInfo.required,
+                    genericParamId);
                 return resolved;
             }
 

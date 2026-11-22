@@ -23,7 +23,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class GE2C<T> : NeoGeneratedClassValue, IReadOnlyGE2C<T>
     {
         internal GE2C(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "ec9584d0-d9a4-4b21-a2e2-37fee3d477cd", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "f9d7ff65-8224-498a-9e07-b251f2bd7e63", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -34,7 +34,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "ec9584d0-d9a4-4b21-a2e2-37fee3d477cd" => new GE2C<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "f9d7ff65-8224-498a-9e07-b251f2bd7e63" => new GE2C<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GE2C' without a concrete client type id."),
                 };
             });
@@ -47,7 +47,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "ec9584d0-d9a4-4b21-a2e2-37fee3d477cd" => new GE2C<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "f9d7ff65-8224-498a-9e07-b251f2bd7e63" => new GE2C<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GE2C' without a concrete client type id."),
                 };
             });
@@ -79,7 +79,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var child = node.Get<NeoMember>("V#19be007c-1b69-47d5-8c50-1ff80687d86c");
+                var child = node.Get<NeoMember>("V#332bf395-1f2d-48df-b75a-274d9c68863c");
                 _vIPvCBinding ??= NeoGenericBindings.Resolve<NeoList<T>>(client, child);
                 return _vIPvCBinding.Read(child);
             }

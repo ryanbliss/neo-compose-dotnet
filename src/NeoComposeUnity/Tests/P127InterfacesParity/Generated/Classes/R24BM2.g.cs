@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "0fafaa76-0d1d-4071-89f7-dfa3e97d27e9");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "19633698-f602-43ac-b4fb-b45bdf43e0cb");
         }
 
         internal new static R24BM2 Create(NeoClient client, NeoMemberClass node)
@@ -52,7 +52,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "1cc3ba7f-15c4-4434-8d44-0d8b4d60d2c2" => new R24BM2c(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "826779b2-435e-4adf-a5ae-4bbf892c0aeb" => new R24BM2c(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new R24BM2(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -65,7 +65,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "1cc3ba7f-15c4-4434-8d44-0d8b4d60d2c2" => new R24BM2c(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "826779b2-435e-4adf-a5ae-4bbf892c0aeb" => new R24BM2c(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new R24BM2(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
@@ -95,7 +95,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#82ceda89-eb65-4c62-9295-2d39f94198ff");
+                var result = ComputeProperty("V#d23dce25-9145-4259-9532-552d987657aa");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }

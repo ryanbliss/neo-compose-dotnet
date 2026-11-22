@@ -36,7 +36,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "c7a58e26-4beb-4ff1-b21b-6d73c218b7ca" => new R23LLD<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "17ce79e8-47df-4c0c-9117-49bf12e9b452" => new R23LLD<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R23LLD' without a concrete client type id."),
                 };
             });
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "c7a58e26-4beb-4ff1-b21b-6d73c218b7ca" => new R23LLD<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "17ce79e8-47df-4c0c-9117-49bf12e9b452" => new R23LLD<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R23LLD' without a concrete client type id."),
                 };
             });
@@ -89,7 +89,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#b661f145-f117-4638-8817-b9bbadead4d7");
+                var result = ComputeProperty("V#6ed094e8-c3ed-4ddc-ab97-d805277a1407");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }

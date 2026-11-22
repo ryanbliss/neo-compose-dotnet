@@ -18,20 +18,20 @@ namespace NeoCompose.Tests.P127InterfacesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "63dbd561-f0ef-468f-a285-97639438b5b9", NeoInterfaceBody.Get, client.TypeArguments.Of<IR20I<T>>(), "63dbd561-f0ef-468f-a285-97639438b5b9", client.TypeArguments.Of<IR20I<T>>(), Array.Empty<object?>());
+                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "190d3c13-3a97-4a9a-8984-54f70b9eabe8", NeoInterfaceBody.Get, client.TypeArguments.Of<IR20I<T>>(), "190d3c13-3a97-4a9a-8984-54f70b9eabe8", client.TypeArguments.Of<IR20I<T>>(), Array.Empty<object?>());
                 return Convert.ToInt32(result);
             }
         }
         int F()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "14720314-f2e6-4501-8a8b-c055a911de16", NeoInterfaceBody.Function, client.TypeArguments.Of<IR20I<T>>(), "14720314-f2e6-4501-8a8b-c055a911de16", client.TypeArguments.Of<IR20I<T>>(), Array.Empty<object?>());
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "c7052ad7-dd77-4d9c-9e4e-3bc786c8f448", NeoInterfaceBody.Function, client.TypeArguments.Of<IR20I<T>>(), "c7052ad7-dd77-4d9c-9e4e-3bc786c8f448", client.TypeArguments.Of<IR20I<T>>(), Array.Empty<object?>());
             return Convert.ToInt32(result);
         }
         int G<X>()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "f2a71459-4f3b-4dc8-96a8-dc616cd6e3a8", NeoInterfaceBody.Function, client.TypeArguments.Of<IR20I<T>>(), "f2a71459-4f3b-4dc8-96a8-dc616cd6e3a8", client.TypeArguments.Of<IR20I<T>>(), Array.Empty<object?>(), client.TypeArguments.Table<System.ValueTuple<X>>());
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "40e7def3-90e6-49fb-b561-3a31998e3eac", NeoInterfaceBody.Function, client.TypeArguments.Of<IR20I<T>>(), "40e7def3-90e6-49fb-b561-3a31998e3eac", client.TypeArguments.Of<IR20I<T>>(), Array.Empty<object?>(), client.TypeArguments.Table<System.ValueTuple<X>>());
             return Convert.ToInt32(result);
         }
     }

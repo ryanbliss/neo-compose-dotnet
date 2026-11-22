@@ -31,13 +31,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             if (typeof(IR27O7I<R27O7D1>) == typeof(IR27O7I<T>))
             {
-                var result = InvokeFunction("M#992f84c4-ae39-4802-ae31-ef3d95ed2ca7");
+                var result = InvokeFunction("M#9671f294-e0ed-4a55-9ef1-3dcf0b81caf1");
                 return (string)result!;
             }
             else
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "81f72f05-44e6-40ec-87ef-cd03cbfeea58", NeoInterfaceBody.Function, client.TypeArguments.Of<IR27O7I<R27O7D1>>(), "81f72f05-44e6-40ec-87ef-cd03cbfeea58", client.TypeArguments.Of<IR27O7I<R27O7D1>>(), Array.Empty<object?>());
+                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "3dcdc268-178c-4e27-9c71-0190466dc4d8", NeoInterfaceBody.Function, client.TypeArguments.Of<IR27O7I<R27O7D1>>(), "3dcdc268-178c-4e27-9c71-0190466dc4d8", client.TypeArguments.Of<IR27O7I<R27O7D1>>(), Array.Empty<object?>());
                 return (string)result!;
             }
         }
@@ -48,14 +48,14 @@ namespace NeoCompose.Tests.P127InterfacesParity
             {
                 if (typeof(IR27O7I<R27O7D1>) == typeof(IR27O7I<T>))
                 {
-                    var result = ComputeProperty("V#4ab379c2-6dcd-435e-8fa7-2576a438cd49");
+                    var result = ComputeProperty("V#da5209b2-7e9d-4ad0-8154-8911cd8bfc16");
                     result.ThrowIfFailed();
                     return (string)result.value!;
                 }
                 else
                 {
                     var client = TestProjectNeo.RequireInstance().Client;
-                    var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "c332a008-dd67-4d59-a832-82b26d4edc0c", NeoInterfaceBody.Get, client.TypeArguments.Of<IR27O7I<R27O7D1>>(), "c332a008-dd67-4d59-a832-82b26d4edc0c", client.TypeArguments.Of<IR27O7I<R27O7D1>>(), Array.Empty<object?>());
+                    var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "5b3fdfd6-8ff6-4ff7-a8f4-01b2afac7d87", NeoInterfaceBody.Get, client.TypeArguments.Of<IR27O7I<R27O7D1>>(), "5b3fdfd6-8ff6-4ff7-a8f4-01b2afac7d87", client.TypeArguments.Of<IR27O7I<R27O7D1>>(), Array.Empty<object?>());
                     return (string)result!;
                 }
             }
@@ -63,13 +63,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
             {
                 if (typeof(IR27O7I<R27O7D1>) == typeof(IR27O7I<T>))
                 {
-                    var result = writableNode.Get<NeoMemberNSProperty>("V#4ab379c2-6dcd-435e-8fa7-2576a438cd49").Set(valueId!, value);
+                    var result = writableNode.Get<NeoMemberNSProperty>("V#da5209b2-7e9d-4ad0-8154-8911cd8bfc16").Set(valueId!, value);
                     if (!result.ok) throw new InvalidOperationException(result.error ?? "NSProperty setter failed.");
                 }
                 else
                 {
                     var client = TestProjectNeo.RequireInstance().Client;
-                    NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "c332a008-dd67-4d59-a832-82b26d4edc0c", NeoInterfaceBody.Set, client.TypeArguments.Of<IR27O7I<R27O7D1>>(), "c332a008-dd67-4d59-a832-82b26d4edc0c", client.TypeArguments.Of<IR27O7I<R27O7D1>>(), new object?[] { value });
+                    NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "5b3fdfd6-8ff6-4ff7-a8f4-01b2afac7d87", NeoInterfaceBody.Set, client.TypeArguments.Of<IR27O7I<R27O7D1>>(), "5b3fdfd6-8ff6-4ff7-a8f4-01b2afac7d87", client.TypeArguments.Of<IR27O7I<R27O7D1>>(), new object?[] { value });
                 }
             }
         }
@@ -94,7 +94,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "0b9e801c-7f51-4401-8346-ce6ae7732d8e" => new R27O7Wi<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "e3a201bd-e31f-4e5c-a661-19c7c32a832e" => new R27O7Wi<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R27O7Wi' without a concrete client type id."),
                 };
             });
@@ -107,7 +107,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "0b9e801c-7f51-4401-8346-ce6ae7732d8e" => new R27O7Wi<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "e3a201bd-e31f-4e5c-a661-19c7c32a832e" => new R27O7Wi<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R27O7Wi' without a concrete client type id."),
                 };
             });
@@ -135,7 +135,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         string IR27O7I<T>.M()
         {
-            var result = InvokeFunction("M#992f84c4-ae39-4802-ae31-ef3d95ed2ca7");
+            var result = InvokeFunction("M#9671f294-e0ed-4a55-9ef1-3dcf0b81caf1");
             return (string)result!;
         }
 
@@ -143,13 +143,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#4ab379c2-6dcd-435e-8fa7-2576a438cd49");
+                var result = ComputeProperty("V#da5209b2-7e9d-4ad0-8154-8911cd8bfc16");
                 result.ThrowIfFailed();
                 return (string)result.value!;
             }
             set
             {
-                var result = writableNode.Get<NeoMemberNSProperty>("V#4ab379c2-6dcd-435e-8fa7-2576a438cd49").Set(valueId!, value);
+                var result = writableNode.Get<NeoMemberNSProperty>("V#da5209b2-7e9d-4ad0-8154-8911cd8bfc16").Set(valueId!, value);
                 if (!result.ok) throw new InvalidOperationException(result.error ?? "NSProperty setter failed.");
             }
         }

@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "6719e082-ee15-43c5-b1e5-ae956bfac89d");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "f7861587-b8a0-442e-a64d-7ef1805f7621");
         }
 
         internal new static R23WWO Create(NeoClient client, NeoMemberClass node)
@@ -54,7 +54,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "e487ec0c-2151-4332-984b-e0628f963ed2" => new R23WW7(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "d55a90f7-8729-48f1-8d15-3e3219f9e685" => new R23WW7(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new R23WWO(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -67,7 +67,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "e487ec0c-2151-4332-984b-e0628f963ed2" => new R23WW7(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "d55a90f7-8729-48f1-8d15-3e3219f9e685" => new R23WW7(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new R23WWO(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
@@ -77,8 +77,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "e487ec0c-2151-4332-984b-e0628f963ed2" => new R23WW7(client, value, !saved),
-                "6719e082-ee15-43c5-b1e5-ae956bfac89d" => new R23WWO(client, value, !saved),
+                "d55a90f7-8729-48f1-8d15-3e3219f9e685" => new R23WW7(client, value, !saved),
+                "f7861587-b8a0-442e-a64d-7ef1805f7621" => new R23WWO(client, value, !saved),
                 _ => null,
             };
         }
@@ -117,7 +117,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#cdebef41-5eeb-419d-ac4c-82ba935be8e0");
+                var result = ComputeProperty("V#4ee35646-5c92-4886-a06d-f2988e55af8c");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }

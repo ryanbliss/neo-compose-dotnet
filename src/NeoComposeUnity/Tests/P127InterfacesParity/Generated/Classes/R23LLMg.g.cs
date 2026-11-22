@@ -31,7 +31,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#9ee33439-0918-4188-976a-ced99de817c5");
+                var result = ComputeProperty("V#021ee6fa-9c56-4c9d-a70f-1265169c7558");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }
@@ -52,7 +52,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "d6d4bde2-019c-46e7-8c1d-a716b6d8cef2" => new R23LLMg<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "717a225a-d3af-4219-84a3-2cf73dcc020a" => new R23LLMg<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R23LLMg' without a concrete client type id."),
                 };
             });
@@ -65,7 +65,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "d6d4bde2-019c-46e7-8c1d-a716b6d8cef2" => new R23LLMg<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "717a225a-d3af-4219-84a3-2cf73dcc020a" => new R23LLMg<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R23LLMg' without a concrete client type id."),
                 };
             });
@@ -97,7 +97,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             {
                 if (typeof(R23LJ<R23LTag, T>) == typeof(R23LJ<R23LTag, U>))
                 {
-                    var result = ComputeProperty("V#9ee33439-0918-4188-976a-ced99de817c5");
+                    var result = ComputeProperty("V#021ee6fa-9c56-4c9d-a70f-1265169c7558");
                     result.ThrowIfFailed();
                     return Convert.ToInt32(result.value);
                 }

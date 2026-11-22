@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class R13Del : NeoGeneratedClassValue, IReadOnlyR13Del
     {
         internal R13Del(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "f862ff82-2026-43ef-b364-899e1ff0b574", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "3821a9c2-fce1-4aa5-81fb-d33019768ff2", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "f862ff82-2026-43ef-b364-899e1ff0b574");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "3821a9c2-fce1-4aa5-81fb-d33019768ff2");
         }
 
         internal static R13Del Create(NeoClient client, NeoMemberClass node)

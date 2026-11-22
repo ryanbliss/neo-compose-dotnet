@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         string IR27O7I<U>.M()
         {
-            var result = InvokeFunction("M#079f6fda-f349-43b7-99a5-ab0f626ca4cd");
+            var result = InvokeFunction("M#30f7f54b-d197-471f-a3fb-911e9f340cf5");
             return (string)result!;
         }
 
@@ -37,13 +37,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#770dabc0-843c-446f-806e-3a85b44e3756");
+                var result = ComputeProperty("V#768db0c8-c373-44c3-a2df-55b4ec552099");
                 result.ThrowIfFailed();
                 return (string)result.value!;
             }
             set
             {
-                var result = writableNode.Get<NeoMemberNSProperty>("V#770dabc0-843c-446f-806e-3a85b44e3756").Set(valueId!, value);
+                var result = writableNode.Get<NeoMemberNSProperty>("V#768db0c8-c373-44c3-a2df-55b4ec552099").Set(valueId!, value);
                 if (!result.ok) throw new InvalidOperationException(result.error ?? "NSProperty setter failed.");
             }
         }
@@ -68,7 +68,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "2f1cd99b-2eba-4d2c-8120-8954ae737843" => new R27O7Hi<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "baae0f2a-10b1-4330-aab3-8cae8422574f" => new R27O7Hi<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R27O7Hi' without a concrete client type id."),
                 };
             });
@@ -81,7 +81,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "2f1cd99b-2eba-4d2c-8120-8954ae737843" => new R27O7Hi<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "baae0f2a-10b1-4330-aab3-8cae8422574f" => new R27O7Hi<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R27O7Hi' without a concrete client type id."),
                 };
             });
@@ -111,13 +111,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             if (typeof(IR27O7I<T>) == typeof(IR27O7I<U>))
             {
-                var result = InvokeFunction("M#079f6fda-f349-43b7-99a5-ab0f626ca4cd");
+                var result = InvokeFunction("M#30f7f54b-d197-471f-a3fb-911e9f340cf5");
                 return (string)result!;
             }
             else
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "81f72f05-44e6-40ec-87ef-cd03cbfeea58", NeoInterfaceBody.Function, client.TypeArguments.Of<IR27O7I<T>>(), "81f72f05-44e6-40ec-87ef-cd03cbfeea58", client.TypeArguments.Of<IR27O7I<T>>(), Array.Empty<object?>());
+                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "3dcdc268-178c-4e27-9c71-0190466dc4d8", NeoInterfaceBody.Function, client.TypeArguments.Of<IR27O7I<T>>(), "3dcdc268-178c-4e27-9c71-0190466dc4d8", client.TypeArguments.Of<IR27O7I<T>>(), Array.Empty<object?>());
                 return (string)result!;
             }
         }
@@ -128,14 +128,14 @@ namespace NeoCompose.Tests.P127InterfacesParity
             {
                 if (typeof(IR27O7I<T>) == typeof(IR27O7I<U>))
                 {
-                    var result = ComputeProperty("V#770dabc0-843c-446f-806e-3a85b44e3756");
+                    var result = ComputeProperty("V#768db0c8-c373-44c3-a2df-55b4ec552099");
                     result.ThrowIfFailed();
                     return (string)result.value!;
                 }
                 else
                 {
                     var client = TestProjectNeo.RequireInstance().Client;
-                    var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "c332a008-dd67-4d59-a832-82b26d4edc0c", NeoInterfaceBody.Get, client.TypeArguments.Of<IR27O7I<T>>(), "c332a008-dd67-4d59-a832-82b26d4edc0c", client.TypeArguments.Of<IR27O7I<T>>(), Array.Empty<object?>());
+                    var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "5b3fdfd6-8ff6-4ff7-a8f4-01b2afac7d87", NeoInterfaceBody.Get, client.TypeArguments.Of<IR27O7I<T>>(), "5b3fdfd6-8ff6-4ff7-a8f4-01b2afac7d87", client.TypeArguments.Of<IR27O7I<T>>(), Array.Empty<object?>());
                     return (string)result!;
                 }
             }
@@ -143,13 +143,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
             {
                 if (typeof(IR27O7I<T>) == typeof(IR27O7I<U>))
                 {
-                    var result = writableNode.Get<NeoMemberNSProperty>("V#770dabc0-843c-446f-806e-3a85b44e3756").Set(valueId!, value);
+                    var result = writableNode.Get<NeoMemberNSProperty>("V#768db0c8-c373-44c3-a2df-55b4ec552099").Set(valueId!, value);
                     if (!result.ok) throw new InvalidOperationException(result.error ?? "NSProperty setter failed.");
                 }
                 else
                 {
                     var client = TestProjectNeo.RequireInstance().Client;
-                    NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "c332a008-dd67-4d59-a832-82b26d4edc0c", NeoInterfaceBody.Set, client.TypeArguments.Of<IR27O7I<T>>(), "c332a008-dd67-4d59-a832-82b26d4edc0c", client.TypeArguments.Of<IR27O7I<T>>(), new object?[] { value });
+                    NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "5b3fdfd6-8ff6-4ff7-a8f4-01b2afac7d87", NeoInterfaceBody.Set, client.TypeArguments.Of<IR27O7I<T>>(), "5b3fdfd6-8ff6-4ff7-a8f4-01b2afac7d87", client.TypeArguments.Of<IR27O7I<T>>(), new object?[] { value });
                 }
             }
         }

@@ -34,7 +34,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "30bf501e-2a63-4dc9-a058-70698eaef883" => new R24VY<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "cc387843-e44e-4401-80b9-94fa996f529a" => new R24VY<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R24VY' without a concrete client type id."),
                 };
             });
@@ -47,7 +47,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "30bf501e-2a63-4dc9-a058-70698eaef883" => new R24VY<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "cc387843-e44e-4401-80b9-94fa996f529a" => new R24VY<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R24VY' without a concrete client type id."),
                 };
             });
@@ -77,13 +77,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("P#31170da1-2af1-4944-8016-e8b3044251a1");
+                var result = ComputeProperty("P#fc504ae7-9d63-4e60-86cc-a5fbc434c37b");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }
             set
             {
-                var result = writableNode.Get<NeoMemberNSProperty>("P#31170da1-2af1-4944-8016-e8b3044251a1").Set(valueId!, value);
+                var result = writableNode.Get<NeoMemberNSProperty>("P#fc504ae7-9d63-4e60-86cc-a5fbc434c37b").Set(valueId!, value);
                 if (!result.ok) throw new InvalidOperationException(result.error ?? "NSProperty setter failed.");
             }
         }
@@ -100,7 +100,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             {
                 if (typeof(R24VIPV<R24VIQ<R24VBa>>).IsAssignableFrom(typeof(R24VIPV<R24VG<T>>)))
                 {
-                    var result = writableNode.Get<NeoMemberNSProperty>("P#31170da1-2af1-4944-8016-e8b3044251a1").Set(valueId!, value);
+                    var result = writableNode.Get<NeoMemberNSProperty>("P#fc504ae7-9d63-4e60-86cc-a5fbc434c37b").Set(valueId!, value);
                     if (!result.ok) throw new InvalidOperationException(result.error ?? "NSProperty setter failed.");
                 }
                 else

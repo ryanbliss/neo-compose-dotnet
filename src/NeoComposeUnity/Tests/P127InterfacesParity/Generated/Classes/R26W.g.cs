@@ -32,7 +32,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "2926fc05-6538-4b82-bd12-cdb340de067e", NeoInterfaceBody.Get, client.TypeArguments.Of<IR26F<R26D1>>(), "2926fc05-6538-4b82-bd12-cdb340de067e", client.TypeArguments.Of<IR26F<R26D1>>(), Array.Empty<object?>());
+                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "b529cf75-d2f0-4288-bb07-17c3f5c79e75", NeoInterfaceBody.Get, client.TypeArguments.Of<IR26F<R26D1>>(), "b529cf75-d2f0-4288-bb07-17c3f5c79e75", client.TypeArguments.Of<IR26F<R26D1>>(), Array.Empty<object?>());
                 return (string)result!;
             }
         }
@@ -52,7 +52,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "b5a446c4-7ba6-43bf-ba0b-bca8d4d65221" => new R26W<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "62337e36-8587-4e25-8755-56525622a637" => new R26W<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R26W' without a concrete client type id."),
                 };
             });
@@ -65,7 +65,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "b5a446c4-7ba6-43bf-ba0b-bca8d4d65221" => new R26W<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "62337e36-8587-4e25-8755-56525622a637" => new R26W<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R26W' without a concrete client type id."),
                 };
             });

@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class R11D : NeoGeneratedClassValue, IReadOnlyR11D
     {
         internal R11D(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "9718046f-896b-4951-9385-313854d35910", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "96550279-99f5-40a3-b312-4ff4397e3397", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "9718046f-896b-4951-9385-313854d35910");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "96550279-99f5-40a3-b312-4ff4397e3397");
         }
 
         internal static R11D Create(NeoClient client, NeoMemberClass node)
@@ -105,7 +105,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         string IR11B1.Get()
         {
-            var result = InvokeFunction("Get#eff6bd37-745b-4423-a2b8-3ac9fa701e9d");
+            var result = InvokeFunction("Get#800f00da-2780-499b-a159-43d29903b83f");
             return (string)result!;
         }
 

@@ -28,7 +28,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         }
 
         internal R24EC0(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "475f7073-db46-414a-a9d0-dd2c3e6d8575", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "3b3db685-1931-4730-a9d3-2cafa67d3826", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,7 +39,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "475f7073-db46-414a-a9d0-dd2c3e6d8575" => new R24EC0<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "3b3db685-1931-4730-a9d3-2cafa67d3826" => new R24EC0<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R24EC0' without a concrete client type id."),
                 };
             });
@@ -52,7 +52,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "475f7073-db46-414a-a9d0-dd2c3e6d8575" => new R24EC0<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "3b3db685-1931-4730-a9d3-2cafa67d3826" => new R24EC0<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R24EC0' without a concrete client type id."),
                 };
             });
@@ -82,7 +82,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#6d2da41b-3450-4423-ad0e-c2477bbee1c8");
+                var result = ComputeProperty("V#5c00cd9b-9b71-4353-949d-3aa6a25c220a");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }

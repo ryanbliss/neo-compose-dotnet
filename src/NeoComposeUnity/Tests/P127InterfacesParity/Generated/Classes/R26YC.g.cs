@@ -34,7 +34,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "052db551-0b36-4666-bba4-bcc53a859524" => new R26YC<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "97e616e9-02bb-4e45-816a-7170bc6c6231" => new R26YC<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R26YC' without a concrete client type id."),
                 };
             });
@@ -47,7 +47,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "052db551-0b36-4666-bba4-bcc53a859524" => new R26YC<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "97e616e9-02bb-4e45-816a-7170bc6c6231" => new R26YC<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R26YC' without a concrete client type id."),
                 };
             });

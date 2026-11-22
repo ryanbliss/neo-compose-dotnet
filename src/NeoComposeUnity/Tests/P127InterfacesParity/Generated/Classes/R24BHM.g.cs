@@ -36,8 +36,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "6a06c094-264b-4428-8f15-a4f2d389e0a0" => (R24BHM<T>)(object)new R24BM4(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "0284e0cd-9eeb-4022-992c-cfc981541acf" => new R24BHM<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "4858704d-f0a0-4723-873e-1c3f35651540" => (R24BHM<T>)(object)new R24BM4(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "faf36020-595a-4727-bf87-a40b284805ea" => new R24BHM<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R24BHM' without a concrete client type id."),
                 };
             });
@@ -50,8 +50,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "6a06c094-264b-4428-8f15-a4f2d389e0a0" => (R24BHM<T>)(object)new R24BM4(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "0284e0cd-9eeb-4022-992c-cfc981541acf" => new R24BHM<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "4858704d-f0a0-4723-873e-1c3f35651540" => (R24BHM<T>)(object)new R24BM4(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "faf36020-595a-4727-bf87-a40b284805ea" => new R24BHM<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R24BHM' without a concrete client type id."),
                 };
             });
@@ -91,7 +91,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#7f847079-4f41-436d-8eaa-676e4471af30");
+                var result = ComputeProperty("V#3f8566ea-4c80-4907-a382-80843a12fce6");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }

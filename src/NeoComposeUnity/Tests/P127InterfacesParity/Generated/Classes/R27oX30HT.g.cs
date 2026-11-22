@@ -39,7 +39,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "12064729-9c88-458c-8f6e-58de05dba0db" => new R27oX30HT<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "23c81448-9125-425a-b4e7-73e922b97a6c" => new R27oX30HT<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R27oX30HT' without a concrete client type id."),
                 };
             });
@@ -52,7 +52,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "12064729-9c88-458c-8f6e-58de05dba0db" => new R27oX30HT<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "23c81448-9125-425a-b4e7-73e922b97a6c" => new R27oX30HT<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R27oX30HT' without a concrete client type id."),
                 };
             });
@@ -80,7 +80,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         string IR27OJ<T>.M()
         {
-            var result = InvokeFunction("M#9745bbfc-7bc4-492d-ae35-00e64c16f66b");
+            var result = InvokeFunction("M#6c4f25c2-6377-45d4-ae53-c11a3c53c552");
             return (string)result!;
         }
 
@@ -88,13 +88,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#ed8eafcf-7f7a-4fd7-9fc2-2066f8691a2e");
+                var result = ComputeProperty("V#808e5a80-f215-4a80-b90c-52ca78980051");
                 result.ThrowIfFailed();
                 return (string)result.value!;
             }
             set
             {
-                var result = writableNode.Get<NeoMemberNSProperty>("V#ed8eafcf-7f7a-4fd7-9fc2-2066f8691a2e").Set(valueId!, value);
+                var result = writableNode.Get<NeoMemberNSProperty>("V#808e5a80-f215-4a80-b90c-52ca78980051").Set(valueId!, value);
                 if (!result.ok) throw new InvalidOperationException(result.error ?? "NSProperty setter failed.");
             }
         }

@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class R15StaticOwn : NeoGeneratedClassValue, IReadOnlyR15StaticOwn
     {
         internal R15StaticOwn(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "bb40e395-eed2-43b9-96ff-6905edbf5932", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "a18a2f3f-ddd4-4ae4-bac9-12e95b6acf63", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,7 +39,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var node = NeoMemberNSProperty.GetOrCreateStatic(client, "3622c8b5-83cb-4346-a60b-2c374c5979e4");
+                var node = NeoMemberNSProperty.GetOrCreateStatic(client, "d6e72467-e274-4357-8e5f-8c398a5e5e34");
                 var result = node.Compute();
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
@@ -54,7 +54,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "bb40e395-eed2-43b9-96ff-6905edbf5932");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a18a2f3f-ddd4-4ae4-bac9-12e95b6acf63");
         }
 
         internal static R15StaticOwn Create(NeoClient client, NeoMemberClass node)
@@ -110,7 +110,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#baab170f-08e3-4b59-90e6-001946eb793d");
+                var result = ComputeProperty("V#e17b3811-666d-449d-aad7-337d8500854c");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }

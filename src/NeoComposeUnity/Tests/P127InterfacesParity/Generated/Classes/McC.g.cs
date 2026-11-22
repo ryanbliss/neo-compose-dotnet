@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class McC : NeoGeneratedClassValue, IReadOnlyMcC
     {
         internal McC(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "75bef574-fc4e-4418-ab16-2db2cb1fc10c", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "1a002a56-6c9c-42ca-8071-6a4119807160", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "75bef574-fc4e-4418-ab16-2db2cb1fc10c");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "1a002a56-6c9c-42ca-8071-6a4119807160");
         }
 
         internal static McC Create(NeoClient client, NeoMemberClass node)
@@ -96,25 +96,25 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         int IMcA1.Get()
         {
-            var result = InvokeFunction("Get#1db3b454-9550-4e1c-bcef-0ab51a6628ac");
+            var result = InvokeFunction("Get#bd20ec31-fdf1-43bf-828d-0d5314a68346");
             return Convert.ToInt32(result);
         }
 
         string IMcB1.Get()
         {
-            var result = InvokeFunction("Get#be514a7a-459c-4aa5-833d-3c5ee48f7fcc");
+            var result = InvokeFunction("Get#834aba9d-b829-43a2-b963-c64005f092a8");
             return (string)result!;
         }
 
         int IMcA1.Put(int x)
         {
-            var result = InvokeFunction("Put#ce112254-8c9a-4edf-bbaf-3cba984190b8", (object?)(x));
+            var result = InvokeFunction("Put#721fdc5c-8ea5-4ee5-a6d9-c6231bc7df87", (object?)(x));
             return Convert.ToInt32(result);
         }
 
         int IMcB1.Put(string x)
         {
-            var result = InvokeFunction("Put#dc0cb2ce-2067-42be-81f9-4374afb3cf50", (object?)(x));
+            var result = InvokeFunction("Put#bbee4d6b-81e5-42fd-b27c-36050ef80945", (object?)(x));
             return Convert.ToInt32(result);
         }
 
@@ -122,7 +122,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#f073e456-13a4-4cd9-90b4-418edd253d4c");
+                var result = ComputeProperty("V#aa7c864d-1df1-42ad-91de-5630b5a9e599");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }
@@ -132,7 +132,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#78afc276-9459-45b8-9520-26d4a8bb3fae");
+                var result = ComputeProperty("V#38be4673-fc21-4e1c-a64f-ac5238028c63");
                 result.ThrowIfFailed();
                 return (string)result.value!;
             }

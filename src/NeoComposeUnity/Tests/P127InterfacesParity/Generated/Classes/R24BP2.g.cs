@@ -28,7 +28,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         }
 
         internal R24BP2(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "4416359d-21fd-483f-943f-36f332bb5ab4", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "9d58fa85-8205-412d-ac84-d0e39e9a0d6e", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,8 +39,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "d1417b82-c026-48c1-b792-3e8415add030" => (R24BP2<A, B>)(object)new R24BPQ(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "4416359d-21fd-483f-943f-36f332bb5ab4" => new R24BP2<A, B>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "46a0e646-ec77-4f23-a76f-d6473d201760" => (R24BP2<A, B>)(object)new R24BPQ(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "9d58fa85-8205-412d-ac84-d0e39e9a0d6e" => new R24BP2<A, B>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R24BP2' without a concrete client type id."),
                 };
             });
@@ -53,8 +53,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "d1417b82-c026-48c1-b792-3e8415add030" => (R24BP2<A, B>)(object)new R24BPQ(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "4416359d-21fd-483f-943f-36f332bb5ab4" => new R24BP2<A, B>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "46a0e646-ec77-4f23-a76f-d6473d201760" => (R24BP2<A, B>)(object)new R24BPQ(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "9d58fa85-8205-412d-ac84-d0e39e9a0d6e" => new R24BP2<A, B>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R24BP2' without a concrete client type id."),
                 };
             });
@@ -84,7 +84,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#2293f2f4-6342-4f03-af7f-d1fbb9243c29");
+                var result = ComputeProperty("V#cbc640d5-00f6-4f15-b607-71c3381b2051");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }

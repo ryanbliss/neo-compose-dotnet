@@ -28,7 +28,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         }
 
         internal R27O7DG(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "4728aa58-aa6d-42f9-bc96-ca28bee26df0", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "cb0d535f-aa66-484b-88a6-6834d6841362", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,8 +39,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "3a609419-3c32-448e-8554-d80fa78adb34" => (R27O7DG<T>)(object)new R27O7DUc(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "4728aa58-aa6d-42f9-bc96-ca28bee26df0" => new R27O7DG<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "c2e735fc-c3c1-4f7f-9c95-18a308a77187" => (R27O7DG<T>)(object)new R27O7DUc(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "cb0d535f-aa66-484b-88a6-6834d6841362" => new R27O7DG<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R27O7DG' without a concrete client type id."),
                 };
             });
@@ -53,8 +53,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "3a609419-3c32-448e-8554-d80fa78adb34" => (R27O7DG<T>)(object)new R27O7DUc(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "4728aa58-aa6d-42f9-bc96-ca28bee26df0" => new R27O7DG<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "c2e735fc-c3c1-4f7f-9c95-18a308a77187" => (R27O7DG<T>)(object)new R27O7DUc(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "cb0d535f-aa66-484b-88a6-6834d6841362" => new R27O7DG<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R27O7DG' without a concrete client type id."),
                 };
             });
@@ -82,7 +82,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         string IR27O7J<T>.M()
         {
-            var result = InvokeFunction("M#503423ec-4fbd-4eaf-b5e0-4e4a425e8a36");
+            var result = InvokeFunction("M#3882e3e9-001f-46e7-8fab-6497af5cbed6");
             return (string)result!;
         }
 
@@ -90,13 +90,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#62670083-3289-42c8-a386-59a433a993df");
+                var result = ComputeProperty("V#5fd7b17f-28d2-41ee-9d59-90e42177a1ce");
                 result.ThrowIfFailed();
                 return (string)result.value!;
             }
             set
             {
-                var result = writableNode.Get<NeoMemberNSProperty>("V#62670083-3289-42c8-a386-59a433a993df").Set(valueId!, value);
+                var result = writableNode.Get<NeoMemberNSProperty>("V#5fd7b17f-28d2-41ee-9d59-90e42177a1ce").Set(valueId!, value);
                 if (!result.ok) throw new InvalidOperationException(result.error ?? "NSProperty setter failed.");
             }
         }

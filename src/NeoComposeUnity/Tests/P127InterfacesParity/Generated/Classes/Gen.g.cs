@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class Gen : NeoGeneratedClassValue, IReadOnlyGen
     {
         internal Gen(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "ee6c74ee-7655-4253-afa8-c8330fccda46", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "48142ec0-c8b6-4728-a9b7-e80085c9410e", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         public static IReadOnlyBag<NeoList<T>> G<T>(T x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "78d5a134-4b87-46d3-a0ae-ef0fb912378b");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "b95e177f-49a5-469d-82b8-515c64caee03");
             var result = node.InvokeGenericStatic(new object?[] { x }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => Bag<NeoList<T>>.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => Bag<NeoList<T>>.CreateWritable(factoryClient, factoryNode));
         }
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         public static bool Wrap<T>(T x, int n)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "34209ef5-add6-432c-b7ee-3666886f72ab");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "60df7e58-4951-42b5-8e9b-6edeed9653c7");
             var result = node.InvokeGenericStatic(new object?[] { x, n }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return (bool)result!;
         }
@@ -58,7 +58,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "ee6c74ee-7655-4253-afa8-c8330fccda46");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "48142ec0-c8b6-4728-a9b7-e80085c9410e");
         }
 
         internal static Gen Create(NeoClient client, NeoMemberClass node)

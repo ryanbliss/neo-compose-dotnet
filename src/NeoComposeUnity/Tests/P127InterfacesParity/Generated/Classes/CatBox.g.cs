@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class CatBox : NeoGeneratedClassValue, IReadOnlyCatBox
     {
         internal CatBox(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "576e9feb-ed2d-4fe4-80d3-90caf55f46e7", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "9ff63502-f930-476f-896c-2d166dc425f3", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "576e9feb-ed2d-4fe4-80d3-90caf55f46e7");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "9ff63502-f930-476f-896c-2d166dc425f3");
         }
 
         internal static CatBox Create(NeoClient client, NeoMemberClass node)

@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class R14Mixed : NeoGeneratedClassValue, IReadOnlyR14Mixed
     {
         internal R14Mixed(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "bf2c39be-7f16-4fd4-8565-e4ffb9be8c93", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "84dbf014-568d-4f65-9e7f-ae6fc00fee5c", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "bf2c39be-7f16-4fd4-8565-e4ffb9be8c93");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "84dbf014-568d-4f65-9e7f-ae6fc00fee5c");
         }
 
         internal static R14Mixed Create(NeoClient client, NeoMemberClass node)

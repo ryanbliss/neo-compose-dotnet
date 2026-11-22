@@ -23,7 +23,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class R20B<T, U> : NeoGeneratedClassValue, IReadOnlyR20B<T, U>
     {
         internal R20B(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "ab420d60-ab5f-4fb0-a4aa-957ffcb4c674", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "9f221b31-6b5c-4113-9d20-0df72e173ab4", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -34,7 +34,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "ab420d60-ab5f-4fb0-a4aa-957ffcb4c674" => new R20B<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "9f221b31-6b5c-4113-9d20-0df72e173ab4" => new R20B<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R20B' without a concrete client type id."),
                 };
             });
@@ -47,7 +47,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "ab420d60-ab5f-4fb0-a4aa-957ffcb4c674" => new R20B<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "9f221b31-6b5c-4113-9d20-0df72e173ab4" => new R20B<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R20B' without a concrete client type id."),
                 };
             });
@@ -75,13 +75,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         int IR20I<T>.F()
         {
-            var result = InvokeFunction("F#60b918da-5b3d-4b04-9244-06bebde9f530");
+            var result = InvokeFunction("F#2457a2ba-b62d-441d-a537-2159be989036");
             return Convert.ToInt32(result);
         }
 
         int IR20I<T>.G<X>()
         {
-            var result = InvokeGenericFunction("G#2deddde7-fd6f-4dbe-baf0-de8666907851", client.TypeArguments.Table<System.ValueTuple<X>>(), new object?[] { });
+            var result = InvokeGenericFunction("G#142f38b3-4bfb-4659-89e7-746ed9878851", client.TypeArguments.Table<System.ValueTuple<X>>(), new object?[] { });
             return Convert.ToInt32(result);
         }
 
@@ -89,13 +89,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("P#18a1d43f-39dc-4376-8e1d-deb79cdf3f81");
+                var result = ComputeProperty("P#96429928-bb23-428c-9685-512bfa9f9cfc");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }
             set
             {
-                var result = writableNode.Get<NeoMemberNSProperty>("P#18a1d43f-39dc-4376-8e1d-deb79cdf3f81").Set(valueId!, value);
+                var result = writableNode.Get<NeoMemberNSProperty>("P#96429928-bb23-428c-9685-512bfa9f9cfc").Set(valueId!, value);
                 if (!result.ok) throw new InvalidOperationException(result.error ?? "NSProperty setter failed.");
             }
         }
@@ -104,7 +104,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#e225070a-8bcd-4541-a3e5-81e766021e57");
+                var result = ComputeProperty("V#77a35662-36e8-41ce-930f-ae8acab90535");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }

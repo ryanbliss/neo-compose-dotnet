@@ -28,7 +28,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         }
 
         internal R24HC0(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "df78074d-c51f-46a8-9ec8-9f8ef05dac45", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "b03c7418-2867-4ffc-a0aa-fd49eeb35a9d", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,7 +39,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "df78074d-c51f-46a8-9ec8-9f8ef05dac45" => new R24HC0<TP0>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "b03c7418-2867-4ffc-a0aa-fd49eeb35a9d" => new R24HC0<TP0>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R24HC0' without a concrete client type id."),
                 };
             });
@@ -52,7 +52,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "df78074d-c51f-46a8-9ec8-9f8ef05dac45" => new R24HC0<TP0>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "b03c7418-2867-4ffc-a0aa-fd49eeb35a9d" => new R24HC0<TP0>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R24HC0' without a concrete client type id."),
                 };
             });
@@ -80,7 +80,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         int R24HIF<TP0>.G(TP0 t)
         {
-            var result = InvokeFunction("G#afde341c-4e20-4c14-884d-1e4f9c3ee4ce", (object?)(t));
+            var result = InvokeFunction("G#74099ad9-c61e-4be5-9369-beafbe89935c", (object?)(t));
             return Convert.ToInt32(result);
         }
 

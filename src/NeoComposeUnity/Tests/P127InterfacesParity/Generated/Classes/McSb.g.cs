@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class McSb : NeoGeneratedClassValue, IReadOnlyMcSb
     {
         internal McSb(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "a1018d57-b1e3-4d13-a42b-0b6c5fd9e7c0", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "6b96bda0-9397-4d4e-b7e8-4db4c72f85a2", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a1018d57-b1e3-4d13-a42b-0b6c5fd9e7c0");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "6b96bda0-9397-4d4e-b7e8-4db4c72f85a2");
         }
 
         internal static McSb Create(NeoClient client, NeoMemberClass node)
@@ -96,13 +96,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         int IMcSet<int>.Set(int v)
         {
-            var result = InvokeFunction("Set#6ca8c647-5c8a-4905-991b-24130a1f91b7", (object?)(v));
+            var result = InvokeFunction("Set#c70369bd-0191-4e92-b90f-e3ab8e50c47a", (object?)(v));
             return Convert.ToInt32(result);
         }
 
         int IMcSet<string>.Set(string v)
         {
-            var result = InvokeFunction("Set#0fcb8d86-f87d-46f9-b915-90b1e176214d", (object?)(v));
+            var result = InvokeFunction("Set#abdd41ac-3efe-4b66-a8b6-206a8c58f755", (object?)(v));
             return Convert.ToInt32(result);
         }
 

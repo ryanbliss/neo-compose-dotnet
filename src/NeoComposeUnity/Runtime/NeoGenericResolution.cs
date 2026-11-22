@@ -453,7 +453,7 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// A forward's owner entry, its <c>U?</c> kept: a reference type reads
+        /// A forward's owner entry, its <c>U?</c> kept: the argument reads
         /// nullable, including one whose entry carries closed bindings.
         /// </summary>
         private static NeoGenericEnvEntry? ForwardedEntry(NeoClient client, TypeBinding forward, NeoGenericEnvEntry? entry)
@@ -461,7 +461,7 @@ namespace NeoCompose.Runtime
             if (!forward.Nullable || entry is not { IsBound: true })
                 return entry;
             TypeBinding argument = NeoTypeBindings.ArgumentOfEntry(client, entry, EmptyEnv);
-            TypeBinding nullable = argument.AsNullableArgument();
+            TypeBinding nullable = argument.AsNullableArgument(forward.Param!);
             return ReferenceEquals(nullable, argument) ? entry : NeoTypeBindings.Entry(nullable);
         }
 
@@ -1220,7 +1220,10 @@ namespace NeoCompose.Runtime
                 // from another member. Bake their resolved shape before
                 // detaching the substituted member from that inheritance
                 // graph, preserving absent versus explicit ordinal zero.
-                substituted.DeclaredRequirement = NeoTypeRules.ClosedRequirement(generic.Requirement, binding);
+                substituted.DeclaredRequirement = NeoTypeRules.ClosedRequirement(
+                    generic.Requirement,
+                    binding,
+                    generic.genericParamId);
                 switch (substituted)
                 {
                     case StringMember stringValue when binding is StringMember bindingString:
@@ -1326,7 +1329,7 @@ namespace NeoCompose.Runtime
                         continue;
                     }
                     TypeBinding bound = NeoTypeBindings.ArgumentOfEntry(client, entry, env);
-                    substitutedArgs[pair.Key] = arg.Nullable ? bound.AsNullableArgument() : bound;
+                    substitutedArgs[pair.Key] = arg.Nullable ? bound.AsNullableArgument(arg.Param!) : bound;
                     changed = true;
                 }
                 if (!changed)
@@ -1475,7 +1478,10 @@ namespace NeoCompose.Runtime
                 resolved.mode = argument.mode;
                 resolved.flow = argument.flow;
                 resolved.defaultValue = argument.defaultValue;
-                resolved.required = NeoGeneratedTypesSupport.ClosedSlotRequired(resolved, declaredNullable: !argument.required);
+                resolved.required = NeoGeneratedTypesSupport.ClosedSlotRequired(
+                    resolved,
+                    declaredNullable: !argument.required,
+                    argument.genericParamId);
                 return resolved;
             }
             if (argument.type == MemberKind.Tuple)
@@ -1590,7 +1596,10 @@ namespace NeoCompose.Runtime
                     "callable type");
                 if (resolved is null)
                     return typeInfo;
-                resolved.required = NeoGeneratedTypesSupport.ClosedSlotRequired(resolved, declaredNullable: !generic.required);
+                resolved.required = NeoGeneratedTypesSupport.ClosedSlotRequired(
+                    resolved,
+                    declaredNullable: !generic.required,
+                    generic.genericParamId);
                 return resolved;
             }
             if (typeInfo is TupleTypeInfo tuple)

@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "9de38294-6a95-40a4-915f-d17710a80478" => new R21M2<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "b9bb8df7-1955-45e1-863d-c4e97d0e3b50" => new R21M2<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R21M2' without a concrete client type id."),
                 };
             });
@@ -55,7 +55,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "9de38294-6a95-40a4-915f-d17710a80478" => new R21M2<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "b9bb8df7-1955-45e1-863d-c4e97d0e3b50" => new R21M2<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R21M2' without a concrete client type id."),
                 };
             });

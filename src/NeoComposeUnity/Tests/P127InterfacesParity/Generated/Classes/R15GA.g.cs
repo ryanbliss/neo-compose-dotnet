@@ -28,7 +28,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         }
 
         internal R15GA(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "86cf1ee6-aeb8-49af-80f1-b36d2dd1efb6", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "642a3f8c-5ded-41dd-8452-6ea7218d9c94", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,8 +39,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "387dfea5-5b83-499d-ac27-0ef0d0d0e582" => (R15GA<T>)(object)new R15GWrong(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "86cf1ee6-aeb8-49af-80f1-b36d2dd1efb6" => new R15GA<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "d4c108d1-eb65-4b0d-a14e-1074de865423" => (R15GA<T>)(object)new R15GWrong(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "642a3f8c-5ded-41dd-8452-6ea7218d9c94" => new R15GA<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R15GA' without a concrete client type id."),
                 };
             });
@@ -53,8 +53,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "387dfea5-5b83-499d-ac27-0ef0d0d0e582" => (R15GA<T>)(object)new R15GWrong(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "86cf1ee6-aeb8-49af-80f1-b36d2dd1efb6" => new R15GA<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "d4c108d1-eb65-4b0d-a14e-1074de865423" => (R15GA<T>)(object)new R15GWrong(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "642a3f8c-5ded-41dd-8452-6ea7218d9c94" => new R15GA<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R15GA' without a concrete client type id."),
                 };
             });
@@ -84,7 +84,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#6cf5e443-3395-4a12-aff2-2107e2667407");
+                var result = ComputeProperty("V#38e1c44a-5c0f-4ff6-96a9-9c41eb79dc00");
                 result.ThrowIfFailed();
                 return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, result.value, "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
             }

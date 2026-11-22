@@ -36,9 +36,9 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "76ccaa08-5d4b-483f-81d1-25b698eeb8ff" => (R24BGM<T>)(object)new R24BG1(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "c94a25b2-c773-44c6-8401-4934585f8268" => (R24BGM<T>)(object)new R24BM1(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "2e19f800-a78d-4c61-a010-3c45348bf008" => new R24BGM<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "2057ed2f-0059-49ce-b2a8-3f5bd97cfa3f" => (R24BGM<T>)(object)new R24BG1(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "af89b555-c009-48c7-9e5a-3b88e66bf993" => (R24BGM<T>)(object)new R24BM1(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "b75ed80f-c6a2-48d8-aa15-8f978f9cd89d" => new R24BGM<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R24BGM' without a concrete client type id."),
                 };
             });
@@ -51,9 +51,9 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "76ccaa08-5d4b-483f-81d1-25b698eeb8ff" => (R24BGM<T>)(object)new R24BG1(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "c94a25b2-c773-44c6-8401-4934585f8268" => (R24BGM<T>)(object)new R24BM1(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "2e19f800-a78d-4c61-a010-3c45348bf008" => new R24BGM<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "2057ed2f-0059-49ce-b2a8-3f5bd97cfa3f" => (R24BGM<T>)(object)new R24BG1(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "af89b555-c009-48c7-9e5a-3b88e66bf993" => (R24BGM<T>)(object)new R24BM1(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "b75ed80f-c6a2-48d8-aa15-8f978f9cd89d" => new R24BGM<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R24BGM' without a concrete client type id."),
                 };
             });
@@ -93,7 +93,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#bd4a095e-319c-4c4c-abc8-5410cf08ee43");
+                var result = ComputeProperty("V#b51dc55d-9a56-4e71-a621-6898b9f5810f");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }

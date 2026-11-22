@@ -23,7 +23,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class R29SB<T> : NeoGeneratedClassValue, IReadOnlyR29SB<T>
     {
         internal R29SB(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "01b9fd87-ab23-435f-9103-ccbc88778020", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "02d92196-0dce-4f08-a278-697183b7887e", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -34,8 +34,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "fe3fca12-22f6-4af5-ad29-19772f866295" => (R29SB<T>)(object)new R29PB(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "01b9fd87-ab23-435f-9103-ccbc88778020" => new R29SB<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "d2a1a25a-75e1-40a0-bbb1-7b8d7ff6561a" => (R29SB<T>)(object)new R29PB(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "02d92196-0dce-4f08-a278-697183b7887e" => new R29SB<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R29SB' without a concrete client type id."),
                 };
             });
@@ -48,8 +48,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "fe3fca12-22f6-4af5-ad29-19772f866295" => (R29SB<T>)(object)new R29PB(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "01b9fd87-ab23-435f-9103-ccbc88778020" => new R29SB<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "d2a1a25a-75e1-40a0-bbb1-7b8d7ff6561a" => (R29SB<T>)(object)new R29PB(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "02d92196-0dce-4f08-a278-697183b7887e" => new R29SB<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R29SB' without a concrete client type id."),
                 };
             });

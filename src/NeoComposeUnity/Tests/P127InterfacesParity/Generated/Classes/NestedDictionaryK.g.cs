@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class NestedDictionaryK : NeoGeneratedClassValue, IReadOnlyNestedDictionaryK
     {
         internal NestedDictionaryK(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "140b609d-cd63-4448-89f3-435423087caf", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "58145d1d-5312-4452-a008-b02d07f2449b", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,7 +39,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         }
 
         public NestedDictionaryK()
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "140b609d-cd63-4448-89f3-435423087caf", "9b132846-9bea-42cd-9345-09a238734b30", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "58145d1d-5312-4452-a008-b02d07f2449b", "6b37b8b3-7f60-404a-9370-3afcc51a367b", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
         {
         }
 
@@ -113,7 +113,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         }
 
 
-        [NeoMemberMethod("934e089a-0f4f-4e1c-a0c7-5772045037ef")]
+        [NeoMemberMethod("9c87c34e-4740-47b9-b9aa-8d8190b841c3")]
         public void Write()
         {
             InvokeFunction("Write");

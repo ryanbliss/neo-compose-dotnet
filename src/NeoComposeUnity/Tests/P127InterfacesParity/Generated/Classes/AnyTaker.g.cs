@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class AnyTaker : NeoGeneratedClassValue, IReadOnlyAnyTaker
     {
         internal AnyTaker(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "ebca68d6-530f-43ae-9403-c0f03518369b", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "9ab5486e-a06f-4039-afc9-0e4be27b110f", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "ebca68d6-530f-43ae-9403-c0f03518369b");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "9ab5486e-a06f-4039-afc9-0e4be27b110f");
         }
 
         internal static AnyTaker Create(NeoClient client, NeoMemberClass node)

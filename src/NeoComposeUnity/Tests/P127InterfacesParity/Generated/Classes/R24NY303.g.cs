@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "7f348700-5f01-4a34-8ebd-4ef46e46d5bb");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "d4014cff-4072-4213-8540-ad1042f76f07");
         }
 
         internal new static R24NY303 Create(NeoClient client, NeoMemberClass node)
@@ -115,13 +115,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("P#26ab436c-d3e1-4bff-bcea-4e3487425933");
+                var result = ComputeProperty("P#1af3b407-5e0d-431b-9672-c1245b90f6d6");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }
             set
             {
-                var result = writableNode.Get<NeoMemberNSProperty>("P#26ab436c-d3e1-4bff-bcea-4e3487425933").Set(valueId!, value);
+                var result = writableNode.Get<NeoMemberNSProperty>("P#1af3b407-5e0d-431b-9672-c1245b90f6d6").Set(valueId!, value);
                 if (!result.ok) throw new InvalidOperationException(result.error ?? "NSProperty setter failed.");
             }
         }
@@ -130,13 +130,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("P#26ab436c-d3e1-4bff-bcea-4e3487425933");
+                var result = ComputeProperty("P#1af3b407-5e0d-431b-9672-c1245b90f6d6");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }
             set
             {
-                var result = writableNode.Get<NeoMemberNSProperty>("P#26ab436c-d3e1-4bff-bcea-4e3487425933").Set(valueId!, value);
+                var result = writableNode.Get<NeoMemberNSProperty>("P#1af3b407-5e0d-431b-9672-c1245b90f6d6").Set(valueId!, value);
                 if (!result.ok) throw new InvalidOperationException(result.error ?? "NSProperty setter failed.");
             }
         }

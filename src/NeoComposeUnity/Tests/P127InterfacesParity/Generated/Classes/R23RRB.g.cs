@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class R23RRB<T> : NeoGeneratedClassValue, IReadOnlyR23RRB<T>
     {
         internal R23RRB(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "0434a0b4-6dee-4eb1-b4dc-4d2be4d8cf50", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "f9a1bbeb-4e52-4156-ae1b-5ab887464e5c", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -36,9 +36,9 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "8161406e-a1a3-4472-9361-8218a5489269" => (R23RRB<T>)(object)new R23RRM(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "d44ad1c1-bf57-4d0a-a71d-bf715bfad1bf" => (R23RRB<T>)(object)new R23RR3(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "0434a0b4-6dee-4eb1-b4dc-4d2be4d8cf50" => new R23RRB<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "b2fde325-cd89-4441-835d-af9528d1a44b" => (R23RRB<T>)(object)new R23RRM(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "e4e2ec8b-9591-4ad2-bc38-9658fc4b9b87" => (R23RRB<T>)(object)new R23RR3(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "f9a1bbeb-4e52-4156-ae1b-5ab887464e5c" => new R23RRB<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R23RRB' without a concrete client type id."),
                 };
             });
@@ -51,9 +51,9 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "8161406e-a1a3-4472-9361-8218a5489269" => (R23RRB<T>)(object)new R23RRM(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "d44ad1c1-bf57-4d0a-a71d-bf715bfad1bf" => (R23RRB<T>)(object)new R23RR3(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "0434a0b4-6dee-4eb1-b4dc-4d2be4d8cf50" => new R23RRB<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "b2fde325-cd89-4441-835d-af9528d1a44b" => (R23RRB<T>)(object)new R23RRM(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "e4e2ec8b-9591-4ad2-bc38-9658fc4b9b87" => (R23RRB<T>)(object)new R23RR3(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "f9a1bbeb-4e52-4156-ae1b-5ab887464e5c" => new R23RRB<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R23RRB' without a concrete client type id."),
                 };
             });

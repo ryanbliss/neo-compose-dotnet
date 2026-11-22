@@ -31,7 +31,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class McImpP : NeoGeneratedClassValue, IReadOnlyMcImpP
     {
         internal McImpP(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "3b1ca565-bf9d-4e25-a2d1-1e552381debc", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "bd286245-a6ea-4cde-9e92-3aa58a4ce08a", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -48,7 +48,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "3b1ca565-bf9d-4e25-a2d1-1e552381debc");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "bd286245-a6ea-4cde-9e92-3aa58a4ce08a");
         }
 
         internal static McImpP Create(NeoClient client, NeoMemberClass node)
@@ -105,19 +105,19 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         public int Set(bool v)
         {
-            var result = InvokeFunction("Set#24b1102c-0e68-4e28-8944-42df107beeef", (object?)(v));
+            var result = InvokeFunction("Set#ecf24699-4e73-4e81-8dd9-142d1ffbf6df", (object?)(v));
             return Convert.ToInt32(result);
         }
 
         public int Set(int v)
         {
-            var result = InvokeFunction("Set#866bcf74-445f-4bd0-8cfb-0295b1c38033", (object?)(v));
+            var result = InvokeFunction("Set#4f1487b4-f8fe-4e63-a6ab-0779ba672c07", (object?)(v));
             return Convert.ToInt32(result);
         }
 
         public int Set(string v)
         {
-            var result = InvokeFunction("Set#3093b9d9-cdaa-488d-9db7-f53a18769ac1", (object?)(v));
+            var result = InvokeFunction("Set#13eef6d2-f27d-4367-857e-3f02a0080bd7", (object?)(v));
             return Convert.ToInt32(result);
         }
 

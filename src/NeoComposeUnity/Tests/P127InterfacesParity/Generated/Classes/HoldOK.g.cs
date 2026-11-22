@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class HoldOK : NeoGeneratedClassValue, IReadOnlyHoldOK
     {
         internal HoldOK(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "1f267ef0-32d8-459d-a1d6-526f92146510", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "943c2212-0197-447b-84b1-a7e78d09a6e8", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "1f267ef0-32d8-459d-a1d6-526f92146510",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("V", "e0dadc85-0d27-4cbd-a32a-75a20b419bf1", V)
+                "943c2212-0197-447b-84b1-a7e78d09a6e8",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("V", "5b0159f8-d61a-442c-a464-bbc279bc028d", V)
             );
         }
 

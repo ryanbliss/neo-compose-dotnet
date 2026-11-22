@@ -16,13 +16,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
         NeoDelegateValue PutInt()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "08e2acfd-2555-4304-8e22-52dabd4ee7d0", NeoInterfaceBody.Function, client.TypeArguments.Of<IMcC>(), "08e2acfd-2555-4304-8e22-52dabd4ee7d0", client.TypeArguments.Of<IMcC>(), Array.Empty<object?>());
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "39dde2ae-85ad-4cf4-87a8-74ca1a445664", NeoInterfaceBody.Function, client.TypeArguments.Of<IMcC>(), "39dde2ae-85ad-4cf4-87a8-74ca1a445664", client.TypeArguments.Of<IMcC>(), Array.Empty<object?>());
             return (NeoDelegateValue)result!;
         }
         NeoDelegateValue PutText()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "7e0ff923-370d-48b6-a0eb-7b3bd8d3baf2", NeoInterfaceBody.Function, client.TypeArguments.Of<IMcC>(), "7e0ff923-370d-48b6-a0eb-7b3bd8d3baf2", client.TypeArguments.Of<IMcC>(), Array.Empty<object?>());
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "40ab7cd6-25d5-495d-998a-4ba8163a7f3e", NeoInterfaceBody.Function, client.TypeArguments.Of<IMcC>(), "40ab7cd6-25d5-495d-998a-4ba8163a7f3e", client.TypeArguments.Of<IMcC>(), Array.Empty<object?>());
             return (NeoDelegateValue)result!;
         }
     }

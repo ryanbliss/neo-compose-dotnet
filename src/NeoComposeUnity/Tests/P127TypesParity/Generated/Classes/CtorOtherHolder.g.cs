@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class CtorOtherHolder : NeoGeneratedClassValue, IReadOnlyCtorOtherHolder
     {
         internal CtorOtherHolder(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "2b469b64-8351-423f-b18f-66a0c712b70c", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "b927739f-461d-4ed2-988e-65b15f53ea16", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "2b469b64-8351-423f-b18f-66a0c712b70c",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Val", "a9ee62fc-a884-4e11-ac89-527433892ec7", Val)
+                "b927739f-461d-4ed2-988e-65b15f53ea16",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Val", "d1154d19-3c45-43a8-b1f6-0330eeab2aa1", Val)
             );
         }
 

@@ -16,7 +16,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         U Echo(U x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "4b6e3647-edc9-4441-a61a-f3291536b0ca", NeoInterfaceBody.Function, client.TypeArguments.Of<IEY<U>>(), "4b6e3647-edc9-4441-a61a-f3291536b0ca", client.TypeArguments.Of<IEY<U>>(), new object?[] { x });
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "78ce6057-90b2-43ab-a915-ed22f8fbe766", NeoInterfaceBody.Function, client.TypeArguments.Of<IEY<U>>(), "78ce6057-90b2-43ab-a915-ed22f8fbe766", client.TypeArguments.Of<IEY<U>>(), new object?[] { x });
             return NeoGeneratedTypesSupport.ReadTypeArgument<U>(client, result, "U", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
         }
     }

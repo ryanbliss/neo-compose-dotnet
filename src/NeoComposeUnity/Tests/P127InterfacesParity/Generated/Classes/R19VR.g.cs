@@ -31,7 +31,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#1097ee03-dafc-4791-949f-788fa38d02f3");
+                var result = ComputeProperty("V#9b799d0f-09c1-4fda-ace1-d4c20fba4eb2");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }
@@ -52,7 +52,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "17f7654c-777b-41d3-a1ab-faf8bc0bd55e" => new R19VR<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "a1c70a7d-7e02-42ca-8435-ec8182a630ac" => new R19VR<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R19VR' without a concrete client type id."),
                 };
             });
@@ -65,7 +65,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "17f7654c-777b-41d3-a1ab-faf8bc0bd55e" => new R19VR<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "a1c70a7d-7e02-42ca-8435-ec8182a630ac" => new R19VR<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R19VR' without a concrete client type id."),
                 };
             });

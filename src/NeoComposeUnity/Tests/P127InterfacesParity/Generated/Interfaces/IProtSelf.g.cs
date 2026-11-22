@@ -16,31 +16,31 @@ namespace NeoCompose.Tests.P127InterfacesParity
         protected static int S()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceMember(client, null, "ef422036-6faf-400e-9af8-ec6277c8883e", NeoInterfaceBody.Function, client.TypeArguments.Of<IProtSelf>(), Array.Empty<object?>());
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceMember(client, null, "c05e93f3-43fd-4991-b11c-3a56dd1c6d4f", NeoInterfaceBody.Function, client.TypeArguments.Of<IProtSelf>(), Array.Empty<object?>());
             return Convert.ToInt32(result);
         }
         int Plain()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "79faedea-0acc-46bc-b8e3-93334f80c7c8", NeoInterfaceBody.Function, client.TypeArguments.Of<IProtSelf>(), "79faedea-0acc-46bc-b8e3-93334f80c7c8", client.TypeArguments.Of<IProtSelf>(), Array.Empty<object?>());
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "1ca7cb13-63e5-4fd2-9a70-db5aa9482bc4", NeoInterfaceBody.Function, client.TypeArguments.Of<IProtSelf>(), "1ca7cb13-63e5-4fd2-9a70-db5aa9482bc4", client.TypeArguments.Of<IProtSelf>(), Array.Empty<object?>());
             return Convert.ToInt32(result);
         }
         int Self()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "0ba30df0-28e0-47c9-9562-bc164ecb862c", NeoInterfaceBody.Function, client.TypeArguments.Of<IProtSelf>(), "0ba30df0-28e0-47c9-9562-bc164ecb862c", client.TypeArguments.Of<IProtSelf>(), Array.Empty<object?>());
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "8a4f01bb-c00f-4ef3-a87d-653117652e3c", NeoInterfaceBody.Function, client.TypeArguments.Of<IProtSelf>(), "8a4f01bb-c00f-4ef3-a87d-653117652e3c", client.TypeArguments.Of<IProtSelf>(), Array.Empty<object?>());
             return Convert.ToInt32(result);
         }
         static int ViaT<T>() where T : class, IProtSelf
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceMember(client, null, "c079eaf8-bca9-4933-86ce-fbf8b83fa019", NeoInterfaceBody.Function, client.TypeArguments.Of<IProtSelf>(), Array.Empty<object?>(), client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceMember(client, null, "4a7cef72-f252-4c1f-8876-2615af33d535", NeoInterfaceBody.Function, client.TypeArguments.Of<IProtSelf>(), Array.Empty<object?>(), client.TypeArguments.Table<System.ValueTuple<T>>());
             return Convert.ToInt32(result);
         }
         static int SumSA()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceMember(client, null, "a838630f-f5df-4c9d-8017-774d65e95129", NeoInterfaceBody.Function, client.TypeArguments.Of<IProtSelf>(), Array.Empty<object?>());
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceMember(client, null, "9e4457e6-fb97-446f-8e2c-6be1c6a03b88", NeoInterfaceBody.Function, client.TypeArguments.Of<IProtSelf>(), Array.Empty<object?>());
             return Convert.ToInt32(result);
         }
     }

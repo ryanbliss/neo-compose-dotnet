@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "d9118d3a-5175-4dc9-a22a-f5e9cb50c9c0");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "385d70b9-d398-432a-a2ea-83512b1d549b");
         }
 
         internal new static R27iX25 Create(NeoClient client, NeoMemberClass node)
@@ -47,8 +47,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "365ed055-c300-4c2b-b742-ce9212701596" => new R27iX25Hd(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "4e48192f-049f-4a6c-88fd-9b217cda4eb4" => new R27iX25Pd(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "22187b16-097a-4a18-878f-634471783524" => new R27iX25Pd(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "3922f4ed-0030-4013-8fee-a6fdd3a730fa" => new R27iX25Hd(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new R27iX25(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -61,8 +61,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "365ed055-c300-4c2b-b742-ce9212701596" => new R27iX25Hd(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "4e48192f-049f-4a6c-88fd-9b217cda4eb4" => new R27iX25Pd(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "22187b16-097a-4a18-878f-634471783524" => new R27iX25Pd(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "3922f4ed-0030-4013-8fee-a6fdd3a730fa" => new R27iX25Hd(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new R27iX25(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });

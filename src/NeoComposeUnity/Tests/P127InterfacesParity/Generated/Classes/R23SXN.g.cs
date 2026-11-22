@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "7c470130-3926-4f72-a3ee-59127d32c551");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "2ae6007a-5ec3-47b6-a05e-4c9558db9808");
         }
 
         internal new static R23SXN Create(NeoClient client, NeoMemberClass node)
@@ -52,7 +52,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "7e403ca9-e716-47e5-8769-2cfb9a28bf31" => new R23SX2(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "cb78c12b-3609-4a6a-a763-fbae6bbc4a1f" => new R23SX2(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new R23SXN(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -65,7 +65,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "7e403ca9-e716-47e5-8769-2cfb9a28bf31" => new R23SX2(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "cb78c12b-3609-4a6a-a763-fbae6bbc4a1f" => new R23SX2(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new R23SXN(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
@@ -75,8 +75,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "7e403ca9-e716-47e5-8769-2cfb9a28bf31" => new R23SX2(client, value, !saved),
-                "7c470130-3926-4f72-a3ee-59127d32c551" => new R23SXN(client, value, !saved),
+                "cb78c12b-3609-4a6a-a763-fbae6bbc4a1f" => new R23SX2(client, value, !saved),
+                "2ae6007a-5ec3-47b6-a05e-4c9558db9808" => new R23SXN(client, value, !saved),
                 _ => null,
             };
         }

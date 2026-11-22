@@ -16,13 +16,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
         T Plain(T x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "f875e7cc-9ccc-4a00-af16-675bfec9866d", NeoInterfaceBody.Function, client.TypeArguments.Of<IProtSelfGen<T>>(), "f875e7cc-9ccc-4a00-af16-675bfec9866d", client.TypeArguments.Of<IProtSelfGen<T>>(), new object?[] { x });
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "cd77015e-6286-4017-97d1-7b74d4d2d3ae", NeoInterfaceBody.Function, client.TypeArguments.Of<IProtSelfGen<T>>(), "cd77015e-6286-4017-97d1-7b74d4d2d3ae", client.TypeArguments.Of<IProtSelfGen<T>>(), new object?[] { x });
             return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, result, "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
         }
         T Self(T x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "4547d2e2-a2a8-4678-8a34-08d0aaee2f85", NeoInterfaceBody.Function, client.TypeArguments.Of<IProtSelfGen<T>>(), "4547d2e2-a2a8-4678-8a34-08d0aaee2f85", client.TypeArguments.Of<IProtSelfGen<T>>(), new object?[] { x });
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "f872f154-a002-4d40-a10e-b7cbbb0afcaf", NeoInterfaceBody.Function, client.TypeArguments.Of<IProtSelfGen<T>>(), "f872f154-a002-4d40-a10e-b7cbbb0afcaf", client.TypeArguments.Of<IProtSelfGen<T>>(), new object?[] { x });
             return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, result, "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
         }
     }

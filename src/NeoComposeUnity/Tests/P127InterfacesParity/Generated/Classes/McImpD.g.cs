@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "db354c89-8069-4f79-8346-287683c2f00e");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "0986bd32-f71e-4190-9dc1-45ce3a81b49b");
         }
 
         internal new static McImpD Create(NeoClient client, NeoMemberClass node)
@@ -99,7 +99,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         public int Set(string v)
         {
-            var result = InvokeFunction("Set#c5f66f2e-fb04-4400-8227-0670eeb92381", (object?)(v));
+            var result = InvokeFunction("Set#847f1f29-e15a-49ae-ab8a-fc98ecc909c7", (object?)(v));
             return Convert.ToInt32(result);
         }
 

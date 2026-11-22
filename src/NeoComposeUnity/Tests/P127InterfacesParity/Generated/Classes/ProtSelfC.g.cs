@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class ProtSelfC : NeoGeneratedClassValue, IReadOnlyProtSelfC
     {
         internal ProtSelfC(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "38a2efb6-8046-4ae7-989d-c7177bf615da", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "0cb7167d-d081-4e69-9370-02f4198ec78f", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "38a2efb6-8046-4ae7-989d-c7177bf615da");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "0cb7167d-d081-4e69-9370-02f4198ec78f");
         }
 
         internal static ProtSelfC Create(NeoClient client, NeoMemberClass node)

@@ -2029,14 +2029,27 @@ namespace NeoCompose.Runtime
             text.Length > 0 && "AEIOUaeiou".IndexOf(text[0]) >= 0 ? $"an {text}" : $"a {text}";
 
         /// <summary>
-        /// <see cref="NeoGeneratedTypesSupport.ClosedSlotRequired(TypeInfo, bool)"/>
+        /// <see cref="NeoGeneratedTypesSupport.ClosedSlotRequired(TypeInfo, bool, string?)"/>
         /// for a slot member closed over a binding member.
         /// </summary>
-        internal static NeoMemberRequirementKind ClosedRequirement(NeoMemberRequirementKind declared, Member bound) =>
+        internal static NeoMemberRequirementKind ClosedRequirement(
+            NeoMemberRequirementKind declared,
+            Member bound,
+            string genericParamId) =>
             bound.Requirement == NeoMemberRequirementKind.Required
-                && (declared == NeoMemberRequirementKind.Required || IsValueType(bound))
+                && (declared == NeoMemberRequirementKind.Required
+                    || (IsSystemTypeParameter(genericParamId) && IsValueType(bound)))
                 ? NeoMemberRequirementKind.Required
                 : NeoMemberRequirementKind.Optional;
+
+        /// <summary>
+        /// P127 §4.2. Whether the type parameter <paramref name="parameterId"/>
+        /// names is a system one, whose <c>T?</c> keeps C# 9's "T or
+        /// default". An authored <c>T?</c> is always nullable. A function's
+        /// own parameter goes by its declaring member's id.
+        /// </summary>
+        internal static bool IsSystemTypeParameter(string? parameterId) =>
+            parameterId is not null && parameterId.StartsWith("system_", StringComparison.Ordinal);
 
         /// <summary>The value kinds of a closed type info; its enums are single-select.</summary>
         internal static bool IsValueKind(MemberKind kind) => kind is MemberKind.Int

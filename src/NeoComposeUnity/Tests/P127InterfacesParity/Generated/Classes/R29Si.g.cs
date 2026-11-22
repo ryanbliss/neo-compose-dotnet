@@ -23,7 +23,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class R29Si<T> : NeoGeneratedClassValue, IReadOnlyR29Si<T>
     {
         internal R29Si(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "3be69423-29d2-4243-8c64-58a25430799a", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "7f25f112-9ec8-4c70-827f-010eea32175b", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -34,8 +34,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "792ff882-e72d-44b1-bc8d-fb8398a89982" => (R29Si<T>)(object)new R29N6i(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "3be69423-29d2-4243-8c64-58a25430799a" => new R29Si<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "7252e600-a0d7-4b4d-841a-913c5259814c" => (R29Si<T>)(object)new R29N6i(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "7f25f112-9ec8-4c70-827f-010eea32175b" => new R29Si<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R29Si' without a concrete client type id."),
                 };
             });
@@ -48,8 +48,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "792ff882-e72d-44b1-bc8d-fb8398a89982" => (R29Si<T>)(object)new R29N6i(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "3be69423-29d2-4243-8c64-58a25430799a" => new R29Si<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "7252e600-a0d7-4b4d-841a-913c5259814c" => (R29Si<T>)(object)new R29N6i(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "7f25f112-9ec8-4c70-827f-010eea32175b" => new R29Si<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R29Si' without a concrete client type id."),
                 };
             });

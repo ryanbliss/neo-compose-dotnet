@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class PsCO : NeoGeneratedClassValue, IReadOnlyPsCO
     {
         internal PsCO(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "bf7056ca-5c01-4808-b3e2-5589e77825e1", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "b6a8b518-9d8a-4d73-93e5-dfe9db20538e", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "bf7056ca-5c01-4808-b3e2-5589e77825e1");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "b6a8b518-9d8a-4d73-93e5-dfe9db20538e");
         }
 
         internal static PsCO Create(NeoClient client, NeoMemberClass node)

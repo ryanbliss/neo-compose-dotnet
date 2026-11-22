@@ -30,7 +30,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         }
 
         internal R16GB(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "4d8a8cec-d1e8-4c8f-a800-e46f03c7f25a", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "624697d6-4db5-49be-8dd3-35d84f1087f6", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -41,8 +41,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "1ed06241-518b-4c9c-b0a6-55d8be8af0b5" => (R16GB<T>)(object)new R16GGetOnly(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "4d8a8cec-d1e8-4c8f-a800-e46f03c7f25a" => new R16GB<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "64a52e23-11bf-486d-bd58-448826fa6aef" => (R16GB<T>)(object)new R16GGetOnly(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "624697d6-4db5-49be-8dd3-35d84f1087f6" => new R16GB<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R16GB' without a concrete client type id."),
                 };
             });
@@ -55,8 +55,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "1ed06241-518b-4c9c-b0a6-55d8be8af0b5" => (R16GB<T>)(object)new R16GGetOnly(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "4d8a8cec-d1e8-4c8f-a800-e46f03c7f25a" => new R16GB<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "64a52e23-11bf-486d-bd58-448826fa6aef" => (R16GB<T>)(object)new R16GGetOnly(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "624697d6-4db5-49be-8dd3-35d84f1087f6" => new R16GB<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R16GB' without a concrete client type id."),
                 };
             });
@@ -99,13 +99,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#4bd31e13-6c70-480f-a9f9-392bb9a28c59");
+                var result = ComputeProperty("V#9cd9c004-204d-4c0e-a762-dcc3301606d2");
                 result.ThrowIfFailed();
                 return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, result.value, "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
             }
             set
             {
-                var result = writableNode.Get<NeoMemberNSProperty>("V#4bd31e13-6c70-480f-a9f9-392bb9a28c59").Set(valueId!, value);
+                var result = writableNode.Get<NeoMemberNSProperty>("V#9cd9c004-204d-4c0e-a762-dcc3301606d2").Set(valueId!, value);
                 if (!result.ok) throw new InvalidOperationException(result.error ?? "NSProperty setter failed.");
             }
         }

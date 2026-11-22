@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class CSW : NeoGeneratedClassValue, IReadOnlyCSW
     {
         internal CSW(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "3cc99fa9-fdbb-463a-962f-83a499f0cb6c", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "d9b17a0d-8df1-498f-b7fc-0068c574fc43", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "3cc99fa9-fdbb-463a-962f-83a499f0cb6c");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "d9b17a0d-8df1-498f-b7fc-0068c574fc43");
         }
 
         internal static CSW Create(NeoClient client, NeoMemberClass node)

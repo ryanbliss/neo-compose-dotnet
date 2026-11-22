@@ -23,14 +23,14 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class GNA<T> : NeoGeneratedClassValue, IReadOnlyGNA<T>
     {
         internal GNA(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "b44e2c86-1b20-4f32-a737-cd417ec2c39d", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "850db92a-8853-42c6-823f-2363385cb26c", isReadOnly, inheritedStorageOwnership)
         {
         }
 
         public static string Nm()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "b83aaa15-9ef6-42ed-bb16-3fe65647d871", client.TypeArguments.Of<GNA<T>>());
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "0ea62b58-f9ec-40a9-ab4e-8981276bba81", client.TypeArguments.Of<GNA<T>>());
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -42,8 +42,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "0be6bb2f-2150-4b38-9b08-65e95e74ceca" => (GNA<T>)(object)new GNDA(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "b44e2c86-1b20-4f32-a737-cd417ec2c39d" => new GNA<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "00460f5b-e506-47f6-8e07-e02c5a2b96b4" => (GNA<T>)(object)new GNDA(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "850db92a-8853-42c6-823f-2363385cb26c" => new GNA<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GNA' without a concrete client type id."),
                 };
             });
@@ -56,8 +56,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "0be6bb2f-2150-4b38-9b08-65e95e74ceca" => (GNA<T>)(object)new GNDA(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "b44e2c86-1b20-4f32-a737-cd417ec2c39d" => new GNA<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "00460f5b-e506-47f6-8e07-e02c5a2b96b4" => (GNA<T>)(object)new GNDA(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "850db92a-8853-42c6-823f-2363385cb26c" => new GNA<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GNA' without a concrete client type id."),
                 };
             });

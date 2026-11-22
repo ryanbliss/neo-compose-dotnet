@@ -41,7 +41,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "792ff882-e72d-44b1-bc8d-fb8398a89982");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "7252e600-a0d7-4b4d-841a-913c5259814c");
         }
 
         internal new static R29N6i Create(NeoClient client, NeoMemberClass node)
@@ -118,7 +118,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         string IR29I<R29Ba>.M()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "1f10c36f-b09d-447f-87a6-7199ec7985e2", NeoInterfaceBody.Function, client.TypeArguments.Of<IR29I<R29Ba>>(), "1f10c36f-b09d-447f-87a6-7199ec7985e2", client.TypeArguments.Of<IR29I<R29Ba>>(), Array.Empty<object?>());
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "e76fa970-bc69-4285-b880-e0631f6742bb", NeoInterfaceBody.Function, client.TypeArguments.Of<IR29I<R29Ba>>(), "e76fa970-bc69-4285-b880-e0631f6742bb", client.TypeArguments.Of<IR29I<R29Ba>>(), Array.Empty<object?>());
             return (string)result!;
         }
 
@@ -127,7 +127,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "e38e3106-ed06-42d1-bac8-4cc7cb665fac", NeoInterfaceBody.Get, client.TypeArguments.Of<IR29I<R29Ba>>(), "e38e3106-ed06-42d1-bac8-4cc7cb665fac", client.TypeArguments.Of<IR29I<R29Ba>>(), Array.Empty<object?>());
+                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "364cb352-c2aa-490f-ba76-8a86efc46b82", NeoInterfaceBody.Get, client.TypeArguments.Of<IR29I<R29Ba>>(), "364cb352-c2aa-490f-ba76-8a86efc46b82", client.TypeArguments.Of<IR29I<R29Ba>>(), Array.Empty<object?>());
                 return (string)result!;
             }
         }

@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class Money : NeoGeneratedClassValue, IReadOnlyMoney
     {
         internal Money(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "8ed50e8e-f356-4edf-9145-aa5b50aa2e85", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "7ba1cbeb-f8e2-43b2-aad6-990b99367a47", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "8ed50e8e-f356-4edf-9145-aa5b50aa2e85");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "7ba1cbeb-f8e2-43b2-aad6-990b99367a47");
         }
 
         internal static Money Create(NeoClient client, NeoMemberClass node)
@@ -96,7 +96,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         string IDescribed<string>.Describe()
         {
-            var result = InvokeFunction("Describe#2678bb12-7046-4456-b521-d6733cb12628");
+            var result = InvokeFunction("Describe#55197a2f-8618-4971-86e7-aedf519cb453");
             return (string)result!;
         }
 

@@ -94,7 +94,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "c941d4bc-e273-41f6-9181-b5b7d2f851b4" => new R20Z9<T, U, W>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "f1b064f8-3992-43a4-b40d-ffe63ec362e1" => new R20Z9<T, U, W>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R20Z9' without a concrete client type id."),
                 };
             });
@@ -107,7 +107,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "c941d4bc-e273-41f6-9181-b5b7d2f851b4" => new R20Z9<T, U, W>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "f1b064f8-3992-43a4-b40d-ffe63ec362e1" => new R20Z9<T, U, W>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R20Z9' without a concrete client type id."),
                 };
             });
@@ -147,7 +147,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             }
             else
             {
-                var result = InvokeFunction("F#924cf70a-a09d-495e-88ed-8bb3b27fd818");
+                var result = InvokeFunction("F#e764b192-7054-4c87-b9aa-b65f70db0662");
                 return Convert.ToInt32(result);
             }
         }
@@ -166,7 +166,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             }
             else
             {
-                var result = InvokeGenericFunction("G#4fb805a6-343d-48a8-aae4-e1046f2b0dc6", client.TypeArguments.Table<System.ValueTuple<X>>(), new object?[] { });
+                var result = InvokeGenericFunction("G#6f6aaaf2-97b6-4dce-ac89-26b431e4adf1", client.TypeArguments.Table<System.ValueTuple<X>>(), new object?[] { });
                 return Convert.ToInt32(result);
             }
         }
@@ -189,7 +189,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 }
                 else
                 {
-                    var result = ComputeProperty("V#040d75cb-1fbe-4326-8cf0-537399f61c5a");
+                    var result = ComputeProperty("V#90e0f392-9822-47ec-8bfa-cc48a09a3009");
                     result.ThrowIfFailed();
                     return Convert.ToInt32(result.value);
                 }

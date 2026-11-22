@@ -18,19 +18,19 @@ namespace NeoCompose.Tests.P127InterfacesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "8c16f50f-233c-401e-adeb-a137ebff4f55", NeoInterfaceBody.Get, client.TypeArguments.Of<IPsO>(), "8c16f50f-233c-401e-adeb-a137ebff4f55", client.TypeArguments.Of<IPsO>(), Array.Empty<object?>());
+                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "cd805c19-a5df-41bb-a34c-c0be8052d1f2", NeoInterfaceBody.Get, client.TypeArguments.Of<IPsO>(), "cd805c19-a5df-41bb-a34c-c0be8052d1f2", client.TypeArguments.Of<IPsO>(), Array.Empty<object?>());
                 return Convert.ToInt32(result);
             }
             private set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "8c16f50f-233c-401e-adeb-a137ebff4f55", NeoInterfaceBody.Set, client.TypeArguments.Of<IPsO>(), "8c16f50f-233c-401e-adeb-a137ebff4f55", client.TypeArguments.Of<IPsO>(), new object?[] { value });
+                NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "cd805c19-a5df-41bb-a34c-c0be8052d1f2", NeoInterfaceBody.Set, client.TypeArguments.Of<IPsO>(), "cd805c19-a5df-41bb-a34c-c0be8052d1f2", client.TypeArguments.Of<IPsO>(), new object?[] { value });
             }
         }
         int Read()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "22811af2-a250-47fa-8944-7ceb2b7d43e2", NeoInterfaceBody.Function, client.TypeArguments.Of<IPsO>(), "22811af2-a250-47fa-8944-7ceb2b7d43e2", client.TypeArguments.Of<IPsO>(), Array.Empty<object?>());
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "87d6fb33-a87a-46ae-a998-d4b4817b700d", NeoInterfaceBody.Function, client.TypeArguments.Of<IPsO>(), "87d6fb33-a87a-46ae-a998-d4b4817b700d", client.TypeArguments.Of<IPsO>(), Array.Empty<object?>());
             return Convert.ToInt32(result);
         }
     }

@@ -30,12 +30,12 @@ namespace NeoCompose.Runtime
         /// A sequence's element type: <typeparamref name="T"/> closed in a
         /// slot declared <c>T?</c> when <paramref name="declaredNullable"/>
         /// is true, and <c>T</c> otherwise (P127 §4.2, through
-        /// <see cref="NeoGeneratedTypesSupport.ClosedSlotRequired(TypeInfo, bool)"/>).
+        /// <see cref="NeoGeneratedTypesSupport.ClosedSlotRequired{T}(NeoClient, bool)"/>).
         /// </summary>
         public static TypeInfo ElementType<T>(NeoClient client, bool declaredNullable, params TypeInfo[] arguments)
         {
             TypeInfo type = client.TypeArguments.Of<T>();
-            bool slotRequired = NeoGeneratedTypesSupport.ClosedSlotRequired(type, declaredNullable);
+            bool slotRequired = NeoGeneratedTypesSupport.ClosedSlotRequired<T>(client, declaredNullable);
             if (arguments.Length == 0 && type.required == slotRequired)
                 return type;
             type = type.ShallowClone();

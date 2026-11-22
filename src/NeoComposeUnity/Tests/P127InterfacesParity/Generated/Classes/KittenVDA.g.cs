@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class KittenVDA : NeoGeneratedClassValue, IReadOnlyKittenVDA
     {
         internal KittenVDA(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "aa6dc47d-d6d1-4c48-96b8-b1b0905a0764", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "ffb7e9a5-c65d-4384-a68a-9397bef5348c", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "aa6dc47d-d6d1-4c48-96b8-b1b0905a0764");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "ffb7e9a5-c65d-4384-a68a-9397bef5348c");
         }
 
         internal static KittenVDA Create(NeoClient client, NeoMemberClass node)

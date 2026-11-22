@@ -3476,10 +3476,9 @@ namespace NeoCompose.Tests
             baseCall.dispatch = "base";
             baseCall.args = new Pointer[] { Variable("__arg_0__") };
             // A closed subclass compiles its override against the bound
-            // type. P127 §4.2: a value-kind binding keeps its own
-            // nullability, so `T?` over `int` is `int` and `T` over `int?`
-            // is `int?`.
-            bool boundRequired = bindingRequired;
+            // type. An authored `T?` is always nullable, so `T?` over `int`
+            // is `int?`, and so is `T` over `int?`.
+            bool boundRequired = useRequired && bindingRequired;
             FunctionArgumentTypeInfo boundArgument = Argument("value", MemberKind.Int, boundRequired);
             var derivedFunction = ScriptFunction("nullable-derived", "Echo", false, genericType,
                 new[] { argument }, Action(IntType(boundRequired), new[] { boundArgument }, Return(baseCall)));

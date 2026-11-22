@@ -269,8 +269,8 @@ namespace NeoCompose.Tests
             {
                 var closed = (TupleTypeInfo)NeoNSFunctionRuntime.ResolveInvocationTypeInfo(client, input, env);
                 Assert.AreEqual(MemberKind.Int, closed.elements[0].typeInfo.type);
-                // P127 §4.2: `T?` bound to `int` closes to `int`.
-                Assert.IsTrue(closed.elements[0].typeInfo.required);
+                // An authored `T?` is always nullable: bound to `int`, it closes to `int?`.
+                Assert.IsFalse(closed.elements[0].typeInfo.required);
                 Assert.AreEqual("First", closed.elements[0].name);
                 Assert.IsFalse(NeoNSFunctionRuntime.ContainsGeneric(closed));
             }

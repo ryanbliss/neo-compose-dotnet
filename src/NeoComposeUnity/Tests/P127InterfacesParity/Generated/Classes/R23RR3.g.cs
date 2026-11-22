@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "d44ad1c1-bf57-4d0a-a71d-bf715bfad1bf");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "e4e2ec8b-9591-4ad2-bc38-9658fc4b9b87");
         }
 
         internal new static R23RR3 Create(NeoClient client, NeoMemberClass node)
@@ -88,7 +88,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#b479eebb-5192-46ae-bc1f-76e6e0752c17");
+                var result = ComputeProperty("V#93ff110a-47e9-4f94-9705-ae1b635017f9");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }
@@ -98,7 +98,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#b479eebb-5192-46ae-bc1f-76e6e0752c17");
+                var result = ComputeProperty("V#93ff110a-47e9-4f94-9705-ae1b635017f9");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }

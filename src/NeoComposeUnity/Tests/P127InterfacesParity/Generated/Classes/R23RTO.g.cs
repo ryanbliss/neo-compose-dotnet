@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a4188cc7-c792-41e6-92a0-e7f24126abde");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "8be366d3-77b7-4135-aa88-27a67b45ca59");
         }
 
         internal new static R23RTO Create(NeoClient client, NeoMemberClass node)
@@ -54,7 +54,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "bffb4b70-8314-4a8c-bf18-8ecc7ebbdb7f" => new R23RT8(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "aeec7b6a-7943-4c03-a1ff-ab485af8ff53" => new R23RT8(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new R23RTO(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -67,7 +67,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "bffb4b70-8314-4a8c-bf18-8ecc7ebbdb7f" => new R23RT8(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "aeec7b6a-7943-4c03-a1ff-ab485af8ff53" => new R23RT8(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new R23RTO(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
@@ -77,8 +77,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "bffb4b70-8314-4a8c-bf18-8ecc7ebbdb7f" => new R23RT8(client, value, !saved),
-                "a4188cc7-c792-41e6-92a0-e7f24126abde" => new R23RTO(client, value, !saved),
+                "aeec7b6a-7943-4c03-a1ff-ab485af8ff53" => new R23RT8(client, value, !saved),
+                "8be366d3-77b7-4135-aa88-27a67b45ca59" => new R23RTO(client, value, !saved),
                 _ => null,
             };
         }

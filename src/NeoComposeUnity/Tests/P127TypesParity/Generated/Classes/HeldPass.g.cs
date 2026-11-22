@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class HeldPass : NeoGeneratedClassValue, IReadOnlyHeldPass
     {
         internal HeldPass(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "2d1ec413-940d-453f-bab1-020226d7e290", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "adafc4bf-5b75-4cef-b52f-254bf4aa0542", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127TypesParity
         public static string SetGet(INeoReadOnlySet<IReadOnlyCastCat> l)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "bc7286e2-41b2-471e-a144-18164fe18925");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "b9239867-ad82-46b0-877e-3379f1de9b84");
             var result = node.InvokeStatic((object?)(l));
             return (string)result!;
         }
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127TypesParity
         public static string SetName(INeoReadOnlySet<IReadOnlyCastCat> l)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "815f2a14-a031-4011-a86d-962089abc5ff");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "dc8463b9-120a-44ea-893a-4eb5302cd784");
             var result = node.InvokeStatic((object?)(l));
             return (string)result!;
         }
@@ -58,7 +58,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "2d1ec413-940d-453f-bab1-020226d7e290");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "adafc4bf-5b75-4cef-b52f-254bf4aa0542");
         }
 
         internal static HeldPass Create(NeoClient client, NeoMemberClass node)

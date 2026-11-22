@@ -141,7 +141,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (typeInfo is FunctionArgumentTypeInfo argument)
                 return BindArgument(argument, table);
             if (typeInfo is FunctionGenericTypeInfo generic)
-                return Required(Lookup(table, generic.index), typeInfo.required);
+                return Required(Lookup(table, generic.index), typeInfo.required, generic.ownerMemberId);
             switch (typeInfo)
             {
                 case TupleTypeInfo tuple:
@@ -236,7 +236,10 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 TypeInfo resolved = Lookup(table, Index(argument));
                 FunctionArgumentTypeInfo bound = AsArgument(resolved, argument.name);
-                bound.required = NeoGeneratedTypesSupport.ClosedSlotRequired(resolved, declaredNullable: !argument.required);
+                bound.required = NeoGeneratedTypesSupport.ClosedSlotRequired(
+                    resolved,
+                    declaredNullable: !argument.required,
+                    argument.ownerMemberId);
                 // Keep a type-default marker distinct from an explicit null:
                 // default(T) must use the closed type, including value types.
                 bound.defaultValue = argument.defaultValue;
@@ -370,10 +373,10 @@ namespace NeoCompose.Runtime.NeoScript
             return table[index];
         }
 
-        /// <summary>A nullable use of a type parameter is nullable whatever it binds to.</summary>
-        private static TypeInfo Required(TypeInfo bound, bool required)
+        /// <summary>A use of a type parameter closed over <paramref name="bound"/>; see <see cref="NeoGeneratedTypesSupport.ClosedSlotRequired(TypeInfo, bool, string?)"/>.</summary>
+        private static TypeInfo Required(TypeInfo bound, bool required, string ownerMemberId)
         {
-            if (NeoGeneratedTypesSupport.ClosedSlotRequired(bound, declaredNullable: !required) == bound.required)
+            if (NeoGeneratedTypesSupport.ClosedSlotRequired(bound, declaredNullable: !required, ownerMemberId) == bound.required)
                 return bound;
             TypeInfo nullable = bound.ShallowClone();
             nullable.required = false;

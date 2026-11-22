@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class NCA : NeoGeneratedClassValue, IReadOnlyNCA
     {
         internal NCA(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "7cb459dd-f0fc-43f7-bba1-b8d1f55aa9d2", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "361f4794-5831-403c-a48a-91debf696570", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         public static string Nm()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "e64520cd-0335-4bb1-b22a-a666fc831167");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "78850002-6018-4c18-b1a0-652ea2d98166");
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -50,7 +50,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "7cb459dd-f0fc-43f7-bba1-b8d1f55aa9d2");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "361f4794-5831-403c-a48a-91debf696570");
         }
 
         internal static NCA Create(NeoClient client, NeoMemberClass node)

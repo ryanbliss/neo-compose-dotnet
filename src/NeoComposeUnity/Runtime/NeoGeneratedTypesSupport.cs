@@ -2247,20 +2247,27 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// P127 §4.2. Whether a generic slot closed over
+        /// P127 §4.2. Whether a generated slot closed over
         /// <typeparamref name="T"/> refuses null. A slot declared <c>T</c>
-        /// takes <typeparamref name="T"/>'s own nullability. A slot declared
-        /// <c>T?</c> is nullable, unless <typeparamref name="T"/> is a
-        /// non-nullable value type: <c>T?</c> over <c>int</c> holds an
-        /// <c>int</c>, and <c>int?</c> is <c>Nullable&lt;int&gt;</c>, which
-        /// is optional either way.
+        /// takes <typeparamref name="T"/>'s own nullability, and one
+        /// declared <c>T?</c> is always nullable: generated code names only
+        /// authored type parameters.
         /// </summary>
         public static bool ClosedSlotRequired<T>(NeoClient client, bool declaredNullable) =>
-            ClosedSlotRequired(client.TypeArguments.Of<T>(), declaredNullable);
+            ClosedSlotRequired(client.TypeArguments.Of<T>(), declaredNullable, parameterId: null);
 
-        /// <inheritdoc cref="ClosedSlotRequired{T}(NeoClient, bool)"/>
-        public static bool ClosedSlotRequired(TypeInfo bound, bool declaredNullable) =>
-            bound.required && (!declaredNullable || NeoTypeRules.IsValueKind(bound.type));
+        /// <summary>
+        /// P127 §4.2. Whether a generic slot closed over
+        /// <paramref name="bound"/> refuses null. A slot declared <c>T</c>
+        /// takes the bound type's own nullability. A slot declared <c>T?</c>
+        /// on an authored type parameter is always nullable: <c>T?</c> over
+        /// <c>int</c> is <c>int?</c>. On a system one it keeps C# 9's "T or
+        /// default", so over a non-nullable value type it holds that type.
+        /// </summary>
+        public static bool ClosedSlotRequired(TypeInfo bound, bool declaredNullable, string? parameterId) =>
+            bound.required
+                && (!declaredNullable
+                    || (NeoTypeRules.IsSystemTypeParameter(parameterId) && NeoTypeRules.IsValueKind(bound.type)));
 
         /// <summary>
         /// P110 §7.1. Narrows a generic function's result to its type argument

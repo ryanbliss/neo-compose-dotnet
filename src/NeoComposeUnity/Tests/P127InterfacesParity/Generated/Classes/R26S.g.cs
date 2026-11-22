@@ -23,7 +23,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class R26S<T> : NeoGeneratedClassValue, IReadOnlyR26S<T>
     {
         internal R26S(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "7f7936ca-1ace-4ee8-bbe2-ad5c50bca7da", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "888ddad1-7813-4b2e-b0cc-0a2ab4ae544c", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -34,7 +34,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "7f7936ca-1ace-4ee8-bbe2-ad5c50bca7da" => new R26S<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "888ddad1-7813-4b2e-b0cc-0a2ab4ae544c" => new R26S<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R26S' without a concrete client type id."),
                 };
             });
@@ -47,7 +47,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "7f7936ca-1ace-4ee8-bbe2-ad5c50bca7da" => new R26S<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "888ddad1-7813-4b2e-b0cc-0a2ab4ae544c" => new R26S<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R26S' without a concrete client type id."),
                 };
             });

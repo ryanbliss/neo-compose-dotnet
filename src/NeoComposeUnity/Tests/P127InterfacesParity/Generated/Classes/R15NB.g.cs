@@ -39,8 +39,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "9acceb6b-83d0-4c14-bfbf-318330b48900" => (R15NB<T>)(object)new R15NC(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "4fdc036a-e654-49b4-9f16-3f7b32a42c50" => new R15NB<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "1fd676ba-bbe5-48b7-93b3-29488bc8e922" => (R15NB<T>)(object)new R15NC(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "64b3e105-0110-4346-9653-e759575fbcbf" => new R15NB<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R15NB' without a concrete client type id."),
                 };
             });
@@ -53,8 +53,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "9acceb6b-83d0-4c14-bfbf-318330b48900" => (R15NB<T>)(object)new R15NC(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "4fdc036a-e654-49b4-9f16-3f7b32a42c50" => new R15NB<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "1fd676ba-bbe5-48b7-93b3-29488bc8e922" => (R15NB<T>)(object)new R15NC(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "64b3e105-0110-4346-9653-e759575fbcbf" => new R15NB<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R15NB' without a concrete client type id."),
                 };
             });
@@ -84,7 +84,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#004040ad-1b9d-4257-91be-33c16c9fc39d");
+                var result = ComputeProperty("V#e301b0ab-5e65-4f11-8734-9f0c08ac2444");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }

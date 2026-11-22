@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class R23LTag : NeoGeneratedClassValue, IReadOnlyR23LTag
     {
         internal R23LTag(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "ebfa6725-21fa-4552-85eb-f89d8f7ebd7f", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "e4386da6-63b0-4a5c-bcac-d3f4fc76c0d8", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "ebfa6725-21fa-4552-85eb-f89d8f7ebd7f");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "e4386da6-63b0-4a5c-bcac-d3f4fc76c0d8");
         }
 
         internal static R23LTag Create(NeoClient client, NeoMemberClass node)

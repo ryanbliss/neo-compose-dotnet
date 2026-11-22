@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class NestedTK<T> : NeoGeneratedClassValue, IReadOnlyNestedTK<T>
     {
         internal NestedTK(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "249a3c82-f919-4e01-b221-73805283cc71", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "177eccbb-0a95-4a07-b008-3938403aa033", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -38,7 +38,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "249a3c82-f919-4e01-b221-73805283cc71" => new NestedTK<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "177eccbb-0a95-4a07-b008-3938403aa033" => new NestedTK<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'NestedTK' without a concrete client type id."),
                 };
             });
@@ -51,7 +51,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "249a3c82-f919-4e01-b221-73805283cc71" => new NestedTK<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "177eccbb-0a95-4a07-b008-3938403aa033" => new NestedTK<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'NestedTK' without a concrete client type id."),
                 };
             });
@@ -98,7 +98,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         }
 
 
-        [NeoMemberMethod("caedfc93-3e29-460f-a66a-16b05469bf5b")]
+        [NeoMemberMethod("c8b2055b-f9bb-4e1c-9266-f37c621a9d15")]
         public void Write()
         {
             InvokeFunction("Write");

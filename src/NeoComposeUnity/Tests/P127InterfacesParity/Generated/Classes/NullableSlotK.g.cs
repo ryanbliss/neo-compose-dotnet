@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class NullableSlotK<T> : NeoGeneratedClassValue, IReadOnlyNullableSlotK<T>
     {
         internal NullableSlotK(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "bcf8dea2-dba2-46e6-87b7-75c61f3a4be3", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "05ce48a1-d703-4b4e-b333-ffd5bf26277d", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -38,7 +38,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "bcf8dea2-dba2-46e6-87b7-75c61f3a4be3" => new NullableSlotK<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "05ce48a1-d703-4b4e-b333-ffd5bf26277d" => new NullableSlotK<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'NullableSlotK' without a concrete client type id."),
                 };
             });
@@ -51,7 +51,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "bcf8dea2-dba2-46e6-87b7-75c61f3a4be3" => new NullableSlotK<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "05ce48a1-d703-4b4e-b333-ffd5bf26277d" => new NullableSlotK<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'NullableSlotK' without a concrete client type id."),
                 };
             });
@@ -97,7 +97,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         }
 
 
-        [NeoMemberMethod("d02fc4a1-9052-4343-8624-10f022b2564b")]
+        [NeoMemberMethod("df685e6b-fd37-46ff-831f-ab2c9e6f9ac1")]
         public void Write()
         {
             InvokeFunction("Write");

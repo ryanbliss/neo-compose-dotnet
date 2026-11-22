@@ -16,7 +16,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         int Count(IReadOnlyList<U> xs)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "c3a9b6e3-d3aa-456f-b93e-fbafe28f55fe", NeoInterfaceBody.Function, client.TypeArguments.Of<ILY<U>>(), "c3a9b6e3-d3aa-456f-b93e-fbafe28f55fe", client.TypeArguments.Of<ILY<U>>(), new object?[] { xs });
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "55be7528-d444-446c-8b49-48d4be60c611", NeoInterfaceBody.Function, client.TypeArguments.Of<ILY<U>>(), "55be7528-d444-446c-8b49-48d4be60c611", client.TypeArguments.Of<ILY<U>>(), new object?[] { xs });
             return Convert.ToInt32(result);
         }
     }

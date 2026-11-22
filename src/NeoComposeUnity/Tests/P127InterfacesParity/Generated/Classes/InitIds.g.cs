@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class InitIds : NeoGeneratedClassValue, IReadOnlyInitIds
     {
         internal InitIds(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "e6dd109e-338f-43fd-9cac-f3d560e7c898", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "480c6d9e-02a7-45da-b310-0a615718b10c", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,14 +39,14 @@ namespace NeoCompose.Tests.P127InterfacesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "6a274598-8d32-4bb9-b9cc-26d4fe6091fe", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "229a3efd-ab56-4de5-b683-0fd58d38e9c6", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberInt>();
                 return NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Counter' has no value.");
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "6a274598-8d32-4bb9-b9cc-26d4fe6091fe", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "229a3efd-ab56-4de5-b683-0fd58d38e9c6", NeoValueOwnership.Session);
                 binding.SetValue(NeoGeneratedTypesSupport.Value(value));
             }
         }
@@ -54,7 +54,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         public static int Next()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "1b8913d0-0b93-4f3e-9a64-11cd4b64adec");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ddc35cd4-169f-4ae8-b7b0-7674e99c7cfa");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -67,7 +67,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "e6dd109e-338f-43fd-9cac-f3d560e7c898");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "480c6d9e-02a7-45da-b310-0a615718b10c");
         }
 
         internal static InitIds Create(NeoClient client, NeoMemberClass node)

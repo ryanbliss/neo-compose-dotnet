@@ -323,14 +323,18 @@ namespace NeoCompose.Runtime.Json
                 : new TypeBinding(TypeBindingKind.Closed, Head.WithRequired(required), Bindings, null, null);
 
         /// <summary>
-        /// This type argument spelled <c>?</c>: a forward marks it, a
-        /// reference type reads nullable, a value type stays itself.
+        /// This type argument read through a forwarded <c>U?</c>: a forward
+        /// marks it, and a closed type reads nullable. Under a system
+        /// <paramref name="forwardedParamId"/> a value type stays itself, as
+        /// C# 9's "T or default" does.
         /// </summary>
-        public TypeBinding AsNullableArgument()
+        public TypeBinding AsNullableArgument(string forwardedParamId)
         {
             if (IsOpen)
                 return Nullable ? this : Open(Definition!, Param!, nullable: true);
-            if (Kind != TypeBindingKind.Closed || TypeBindings.IsValueType(Head!))
+            if (Kind != TypeBindingKind.Closed)
+                return this;
+            if (NeoTypeRules.IsSystemTypeParameter(forwardedParamId) && TypeBindings.IsValueType(Head!))
                 return this;
             return WithRequired(false);
         }

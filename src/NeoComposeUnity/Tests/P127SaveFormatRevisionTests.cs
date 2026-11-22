@@ -481,26 +481,30 @@ namespace NeoCompose.Tests
         [Test]
         public void RevisionThreeSavesRefuseNullInANonNullableSlot()
         {
-            JObject save = SaveWith(NeoSaveFormat.P127Revision, new NullMemberValue { id = "box-item" });
-            var error = Assert.Throws<NeoUnsupportedSaveFormatException>(() => BuildClient(save));
+            System.Action<ProjectData> required = data => data.members["box-item-field"].Requirement = NeoMemberRequirementKind.Required;
+            JObject save = SaveWith(NeoSaveFormat.P127Revision, required, new NullMemberValue { id = "box-item" });
+            var error = Assert.Throws<NeoUnsupportedSaveFormatException>(() => BuildClient(save, required));
             StringAssert.Contains("Save value 'box-item' (Item) holds null in a non-nullable slot.", error!.Message);
+        }
+
+        /// <summary>An authored <c>T?</c> is always nullable: <c>Box&lt;int&gt;</c>'s <c>T? Item</c> is an <c>int?</c>.</summary>
+        [Test]
+        public void RevisionThreeSavesLoadNullInAnAuthoredNullableTypeParameterSlot()
+        {
+            JObject save = SaveWith(NeoSaveFormat.P127Revision, new NullMemberValue { id = "box-item" });
+            using NeoClient client = BuildClient(save);
+            Assert.That(Row<MemberValue>(client, "box-item"), Is.InstanceOf<NullMemberValue>());
         }
 
         [TestCase(true)]
         [TestCase(false)]
-        public void AForwardedNullableArgumentAdmitsNullOnlyForAReferenceType(bool reference)
+        public void AForwardedNullableArgumentAdmitsNull(bool reference)
         {
-            // Holder<U> { Pair<U?> B }: U = Item makes B.Value an Item?, U = int keeps it int.
+            // Holder<U> { Pair<U?> B }: an authored U? is always nullable, so B.Value is an Item? or an int?.
             System.Action<ProjectData> configure = data => AddForwardedNullable(data, reference);
             JObject save = SaveWith(NeoSaveFormat.P127Revision, configure, new NullMemberValue { id = "pair-value" });
-            if (reference)
-            {
-                using NeoClient client = BuildClient(save, configure);
-                Assert.That(Row<MemberValue>(client, "pair-value"), Is.InstanceOf<NullMemberValue>());
-                return;
-            }
-            var error = Assert.Throws<NeoUnsupportedSaveFormatException>(() => BuildClient(save, configure));
-            StringAssert.Contains("Save value 'pair-value' (Value) holds null in a non-nullable slot.", error!.Message);
+            using NeoClient client = BuildClient(save, configure);
+            Assert.That(Row<MemberValue>(client, "pair-value"), Is.InstanceOf<NullMemberValue>());
         }
 
         [Test]

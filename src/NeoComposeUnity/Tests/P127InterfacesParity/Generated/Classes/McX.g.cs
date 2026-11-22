@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class McX : NeoGeneratedClassValue, IReadOnlyMcX
     {
         internal McX(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "71665f4e-3b0c-423e-b235-ec39e1fad913", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "dd7b78bd-6d17-4bfb-90ef-62040c55b299", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         public static int M()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "72432109-edf8-4843-8155-845c90ffcd5b");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "cc44fb99-c717-4cfd-b0a9-4463b25a4c4a");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -50,7 +50,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "71665f4e-3b0c-423e-b235-ec39e1fad913");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "dd7b78bd-6d17-4bfb-90ef-62040c55b299");
         }
 
         internal static McX Create(NeoClient client, NeoMemberClass node)

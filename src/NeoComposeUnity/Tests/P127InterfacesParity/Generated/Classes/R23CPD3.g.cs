@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "68f04757-4ed7-4020-8926-d76543c1e5cb");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "398882c4-dd04-46eb-84be-d0d4df9a3a0c");
         }
 
         internal new static R23CPD3 Create(NeoClient client, NeoMemberClass node)
@@ -54,7 +54,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "c960780c-dfc4-483b-9cba-636496e859ee" => new R23CY(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "d7bf3463-35e0-4882-b11b-51f616e2874b" => new R23CY(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new R23CPD3(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -67,7 +67,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "c960780c-dfc4-483b-9cba-636496e859ee" => new R23CY(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "d7bf3463-35e0-4882-b11b-51f616e2874b" => new R23CY(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new R23CPD3(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
@@ -77,8 +77,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "c960780c-dfc4-483b-9cba-636496e859ee" => new R23CY(client, value, !saved),
-                "68f04757-4ed7-4020-8926-d76543c1e5cb" => new R23CPD3(client, value, !saved),
+                "d7bf3463-35e0-4882-b11b-51f616e2874b" => new R23CY(client, value, !saved),
+                "398882c4-dd04-46eb-84be-d0d4df9a3a0c" => new R23CPD3(client, value, !saved),
                 _ => null,
             };
         }

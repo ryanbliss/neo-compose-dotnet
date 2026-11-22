@@ -18,14 +18,14 @@ namespace NeoCompose.Tests.P127InterfacesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "1e988c05-5d1f-49fd-a23f-286dd181de73", NeoInterfaceBody.Get, client.TypeArguments.Of<IR22NI<T>>(), "f59870ed-f170-4a59-822b-f0bc2d228ea0", client.TypeArguments.Of<IR22NL<T>>(), Array.Empty<object?>());
+                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "d0513062-c230-44c2-bc58-038b2c80188d", NeoInterfaceBody.Get, client.TypeArguments.Of<IR22NI<T>>(), "06ab6d5d-534b-4973-84ff-340f76fa5b8a", client.TypeArguments.Of<IR22NL<T>>(), Array.Empty<object?>());
                 return Convert.ToInt32(result);
             }
         }
         int IR22NI<T>.F<X>()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "2d495289-c461-4c39-a6d9-b662bbbbd6df", NeoInterfaceBody.Function, client.TypeArguments.Of<IR22NI<T>>(), "23d1f053-967d-4b77-862d-d0108281f018", client.TypeArguments.Of<IR22NL<T>>(), Array.Empty<object?>(), client.TypeArguments.Table<System.ValueTuple<X>>());
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "b6a60dd2-fb42-4890-812b-996a39c16283", NeoInterfaceBody.Function, client.TypeArguments.Of<IR22NI<T>>(), "0af1433a-b6d6-425e-b14b-bbfc532da031", client.TypeArguments.Of<IR22NL<T>>(), Array.Empty<object?>(), client.TypeArguments.Table<System.ValueTuple<X>>());
             return Convert.ToInt32(result);
         }
         int IR22NI<T>.P
@@ -33,13 +33,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "dc899743-9777-4ac4-98d4-30a5bb596a5e", NeoInterfaceBody.Get, client.TypeArguments.Of<IR22NI<T>>(), "7cae3fc3-a006-4cef-8960-7ade39b505f3", client.TypeArguments.Of<IR22NL<T>>(), Array.Empty<object?>());
+                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "c97b8846-32c9-4f07-a57c-988a25204ce3", NeoInterfaceBody.Get, client.TypeArguments.Of<IR22NI<T>>(), "75374606-c775-4f8d-b3b7-1b83b1f03b95", client.TypeArguments.Of<IR22NL<T>>(), Array.Empty<object?>());
                 return Convert.ToInt32(result);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "dc899743-9777-4ac4-98d4-30a5bb596a5e", NeoInterfaceBody.Set, client.TypeArguments.Of<IR22NI<T>>(), "7cae3fc3-a006-4cef-8960-7ade39b505f3", client.TypeArguments.Of<IR22NL<T>>(), new object?[] { value });
+                NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "c97b8846-32c9-4f07-a57c-988a25204ce3", NeoInterfaceBody.Set, client.TypeArguments.Of<IR22NI<T>>(), "75374606-c775-4f8d-b3b7-1b83b1f03b95", client.TypeArguments.Of<IR22NL<T>>(), new object?[] { value });
             }
         }
     }

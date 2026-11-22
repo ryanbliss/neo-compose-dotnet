@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class NestedNullableK : NeoGeneratedClassValue, IReadOnlyNestedNullableK
     {
         internal NestedNullableK(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "9c1c5e7a-adb5-4bae-9465-4a9943f182b8", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "e52d69f2-b604-47cc-bc42-dfc60ce26278", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,7 +39,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         }
 
         public NestedNullableK()
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "9c1c5e7a-adb5-4bae-9465-4a9943f182b8", "16b3bede-0156-4203-848b-7e68373bd3a6", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "e52d69f2-b604-47cc-bc42-dfc60ce26278", "5a4bd074-3321-4c4c-b3f6-ac8fea5100f3", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
         {
         }
 
@@ -113,7 +113,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         }
 
 
-        [NeoMemberMethod("6d08e5df-690d-4a8e-98dc-55a2b0881e70")]
+        [NeoMemberMethod("2a273e64-be9e-4bff-8bcf-a5b12cd6fe72")]
         public void Write()
         {
             InvokeFunction("Write");

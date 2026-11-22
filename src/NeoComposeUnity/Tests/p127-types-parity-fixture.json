@@ -293,6 +293,9 @@
     "class I56Bg<T> : I56A { public List<T> Xs = []; }",
     "class I56H<U> { public I56A S = new I56Bg<U>(); }",
     "class I56Store { public static I56Pen<I56A> A = new I56Pen<I56A> { Value = new I56Bx<int> { V = 3 } }; public static I56A S = new I56Bx<int> { V = 3 }; public static I56Bx<I56A> B = new I56Bx<I56A> { V = new I56Bx<int> { V = 3 } }; public static I56H<int> H = new I56H<int>(); }",
+    "enum NtSeason { Spring, Summer }",
+    "extension<TEntry> Dictionary<NtSeason, TEntry> { TEntry? TryGet(NtSeason key) { try { return this[key]; } catch (string err) {} return null; } }",
+    "class NtDescending : IComparer<int> { public int Compare(int x, int y) => y - x; }",
     "class Probe {",
     "  public static int CountPets(IEnumerable<CastPet> pets) { int n = 0; foreach (CastPet p in pets) { n += 1; } return n; }",
     "  public static int CountPetCursor(IEnumerator<CastPet> pets) { int n = 0; while (pets.MoveNext()) { n += 1; } return n; }",
@@ -734,8 +737,8 @@
     "  public static string ConcatDecimal() { return \"x\" + 1.50m; }",
     "  public static string ConcatList() { List<int> l = [1]; return \"\" + l; }",
     "  public static string ConcatEnum() { return Planet.Venus + \"!\"; }",
-    "  public static T Echo<T>(T? value) => value;",
-    "  public static int MaybeDefaultWarns() { return Echo<int>(5) + (Echo<string>(\"ab\") ?? \"\").Length; }",
+    "  public static T? Echo<T>(T? value) => value;",
+    "  public static int NullableEcho() { return (Echo<int>(5) ?? 0) + (Echo<string>(\"ab\") ?? \"\").Length; }",
     "  public static int ZeroOr(int x = default) => x;",
     "  public static int? Zeroed(int? x = default(int)) => x;",
     "  public static int? Nulled(int? x = default) => x;",
@@ -1734,6 +1737,8 @@
     "  public static string I56_B4S() { return $\"int{((I56Bx<int>)I56Store.S).V}\"; }",
     "  public static string I56_B5S() { if (I56Store.B.V is I56Bx<int> a) { return $\"int{a.V}\"; } return \"none\"; }",
     "  public static string I56_HS() { return $\"{I56Store.H.S is I56Bg<int>}{I56Store.H.S is I56Bg<string>}{new I56H<string>().S is I56Bg<string>}\"; }",
+    "  public static string NtTryGet() { Dictionary<NtSeason, int> counts = {}; counts[.Spring] = 4; string found = counts.TryGet(.Spring) is int n ? n.ToString() : \"none\"; string missing = counts.TryGet(.Summer) is int m ? m.ToString() : \"none\"; int? raw = counts.TryGet(.Summer); return $\"{found}{missing}{raw == null}\"; }",
+    "  public static int NtComparer() { IComparer<int> c = new NtDescending(); return c.Compare(1, 2) + new NtDescending().Compare(5, 3); }",
     "}"
   ],
   "returns": {
@@ -1864,7 +1869,7 @@
     "ConcatDecimal": "x1.50",
     "ConcatList": "List<int>",
     "ConcatEnum": "Venus!",
-    "MaybeDefaultWarns": 7,
+    "NullableEcho": 7,
     "DefaultParam": 0,
     "NullableUnderlyingParam": 0,
     "NullableDefaultParam": -1,
@@ -2555,7 +2560,9 @@
     "I56_A7S": "int3",
     "I56_B4S": "int3",
     "I56_B5S": "int3",
-    "I56_HS": "TrueFalseTrue"
+    "I56_HS": "TrueFalseTrue",
+    "NtTryGet": "4noneTrue",
+    "NtComparer": -1
   },
   "refuses": {
     "CheckedAdd": "Arithmetic operation resulted in an overflow.",

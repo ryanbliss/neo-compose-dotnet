@@ -23,14 +23,14 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class GNMA<T> : NeoGeneratedClassValue, IReadOnlyGNMA<T>
     {
         internal GNMA(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "9aa060dd-5c21-43e6-a318-8b6c608370a5", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "abb1dd76-0098-4ce7-bb1b-27b9e3b88a20", isReadOnly, inheritedStorageOwnership)
         {
         }
 
         public static string Nm()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "6f962823-1338-4eea-97c0-a607a8904be9", client.TypeArguments.Of<GNMA<T>>());
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "1168b836-9862-4de7-8cfd-7bae5d3597f4", client.TypeArguments.Of<GNMA<T>>());
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "9aa060dd-5c21-43e6-a318-8b6c608370a5" => new GNMA<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "abb1dd76-0098-4ce7-bb1b-27b9e3b88a20" => new GNMA<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GNMA' without a concrete client type id."),
                 };
             });
@@ -55,7 +55,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "9aa060dd-5c21-43e6-a318-8b6c608370a5" => new GNMA<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "abb1dd76-0098-4ce7-bb1b-27b9e3b88a20" => new GNMA<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GNMA' without a concrete client type id."),
                 };
             });

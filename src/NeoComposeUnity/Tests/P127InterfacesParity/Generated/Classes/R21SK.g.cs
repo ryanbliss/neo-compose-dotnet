@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class R21SK : NeoGeneratedClassValue, IReadOnlyR21SK
     {
         internal R21SK(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "a2b71e35-442a-419c-97d0-7137d8952dd0", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "9ec23381-c964-49bd-b2c5-881d9b174364", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a2b71e35-442a-419c-97d0-7137d8952dd0");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "9ec23381-c964-49bd-b2c5-881d9b174364");
         }
 
         internal static R21SK Create(NeoClient client, NeoMemberClass node)

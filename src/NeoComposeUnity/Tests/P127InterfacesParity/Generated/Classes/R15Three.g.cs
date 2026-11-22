@@ -31,7 +31,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class R15Three : NeoGeneratedClassValue, IReadOnlyR15Three
     {
         internal R15Three(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "154a8e49-b148-4eb6-b685-d1b982a78cae", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "ac485401-eb47-485d-a38d-386a8db175fa", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -48,7 +48,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "154a8e49-b148-4eb6-b685-d1b982a78cae");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "ac485401-eb47-485d-a38d-386a8db175fa");
         }
 
         internal static R15Three Create(NeoClient client, NeoMemberClass node)
@@ -105,19 +105,19 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         public int Set(bool v)
         {
-            var result = InvokeFunction("Set#439fbc37-4dde-43e4-bea0-0503c6ee9e69", (object?)(v));
+            var result = InvokeFunction("Set#ddada7c5-9691-4b70-a1bc-bec99b3f53db", (object?)(v));
             return Convert.ToInt32(result);
         }
 
         public int Set(int v)
         {
-            var result = InvokeFunction("Set#46650867-8fd6-4714-9a36-1af2b8818060", (object?)(v));
+            var result = InvokeFunction("Set#98d419ca-ff80-424f-b549-c122eb8b29cf", (object?)(v));
             return Convert.ToInt32(result);
         }
 
         public int Set(string v)
         {
-            var result = InvokeFunction("Set#ce23eb63-f131-4a80-925c-0cb253ca2274", (object?)(v));
+            var result = InvokeFunction("Set#e630c0b8-d50c-4f9f-ab9a-07a968aa0399", (object?)(v));
             return Convert.ToInt32(result);
         }
 

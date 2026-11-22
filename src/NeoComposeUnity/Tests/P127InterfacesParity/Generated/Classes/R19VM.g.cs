@@ -31,7 +31,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#1097ee03-dafc-4791-949f-788fa38d02f3");
+                var result = ComputeProperty("V#9b799d0f-09c1-4fda-ace1-d4c20fba4eb2");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }
@@ -52,7 +52,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "56d27cad-f15d-4a1e-b8ce-2f779f8f9dfa" => new R19VM<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "63e51bd0-b262-41db-afce-f0d9e472fe7a" => new R19VM<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R19VM' without a concrete client type id."),
                 };
             });
@@ -65,7 +65,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "56d27cad-f15d-4a1e-b8ce-2f779f8f9dfa" => new R19VM<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "63e51bd0-b262-41db-afce-f0d9e472fe7a" => new R19VM<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R19VM' without a concrete client type id."),
                 };
             });
@@ -97,7 +97,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             {
                 if (typeof(IR19J<R19Tag, T>) == typeof(IR19J<R19Tag, U>))
                 {
-                    var result = ComputeProperty("V#1097ee03-dafc-4791-949f-788fa38d02f3");
+                    var result = ComputeProperty("V#9b799d0f-09c1-4fda-ace1-d4c20fba4eb2");
                     result.ThrowIfFailed();
                     return Convert.ToInt32(result.value);
                 }

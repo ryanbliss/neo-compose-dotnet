@@ -41,7 +41,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "e70f0837-3ee9-4f8f-85ed-b885062881e8" => new R24HC1<TP1>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "644f5f40-18cb-4561-8353-1cdacd29196f" => new R24HC1<TP1>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R24HC1' without a concrete client type id."),
                 };
             });
@@ -54,7 +54,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "e70f0837-3ee9-4f8f-85ed-b885062881e8" => new R24HC1<TP1>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "644f5f40-18cb-4561-8353-1cdacd29196f" => new R24HC1<TP1>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R24HC1' without a concrete client type id."),
                 };
             });
@@ -89,13 +89,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         int R24HIE<TP1>.E(TP1 t)
         {
-            var result = InvokeFunction("E#8cbb23c1-8ccc-420b-92d4-6114600e8571", (object?)(t));
+            var result = InvokeFunction("E#a98cdb67-0686-4c88-bf4d-bf8eda81badd", (object?)(t));
             return Convert.ToInt32(result);
         }
 
         int R24HIF<TP1>.G(TP1 t)
         {
-            var result = InvokeFunction("G#afde341c-4e20-4c14-884d-1e4f9c3ee4ce", (object?)(t));
+            var result = InvokeFunction("G#74099ad9-c61e-4be5-9369-beafbe89935c", (object?)(t));
             return Convert.ToInt32(result);
         }
 

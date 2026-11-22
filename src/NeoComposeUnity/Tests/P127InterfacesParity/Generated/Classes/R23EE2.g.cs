@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class R23EE2 : NeoGeneratedClassValue, IReadOnlyR23EE2
     {
         internal R23EE2(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "5c22932e-d1f9-4fa8-bc01-f77e9de2f4ad", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "73ca9794-6f66-4848-b746-08f912fc45fa", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "5c22932e-d1f9-4fa8-bc01-f77e9de2f4ad");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "73ca9794-6f66-4848-b746-08f912fc45fa");
         }
 
         internal static R23EE2 Create(NeoClient client, NeoMemberClass node)
@@ -98,7 +98,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#6ffa4461-e696-48f6-9192-2b6f928fc2d7");
+                var result = ComputeProperty("V#39a37cdc-d9a2-4e1c-865c-cfd7b585766c");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }
@@ -108,7 +108,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#0c47ea2c-b024-41f7-823e-57da2ecb21aa");
+                var result = ComputeProperty("V#5fabb7d3-9846-4b6d-b36c-c130c38393c1");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }

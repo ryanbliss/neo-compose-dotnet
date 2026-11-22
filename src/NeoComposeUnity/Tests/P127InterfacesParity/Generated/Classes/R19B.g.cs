@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class R19B<T, U> : NeoGeneratedClassValue, IReadOnlyR19B<T, U>
     {
         internal R19B(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "115ef918-3df2-4ccf-9e0d-8d8518911ea0", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "49da489a-8087-47b3-b32f-c9d44af6d817", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -38,9 +38,9 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "69034a7d-9041-44c0-9b57-437c43bf410d" => (R19B<T, U>)(object)new R19ClosedTop(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "6fe78ab5-794b-4392-ad2d-518a81e9f508" => (R19B<T, U>)(object)new R19Closed(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "115ef918-3df2-4ccf-9e0d-8d8518911ea0" => new R19B<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "30d9facd-2ca0-4742-8445-a072760a496e" => (R19B<T, U>)(object)new R19Closed(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "665504ee-0ecf-4bac-8b9d-4f74e1e253e0" => (R19B<T, U>)(object)new R19ClosedTop(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "49da489a-8087-47b3-b32f-c9d44af6d817" => new R19B<T, U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R19B' without a concrete client type id."),
                 };
             });
@@ -53,9 +53,9 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "69034a7d-9041-44c0-9b57-437c43bf410d" => (R19B<T, U>)(object)new R19ClosedTop(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "6fe78ab5-794b-4392-ad2d-518a81e9f508" => (R19B<T, U>)(object)new R19Closed(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "115ef918-3df2-4ccf-9e0d-8d8518911ea0" => new R19B<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "30d9facd-2ca0-4742-8445-a072760a496e" => (R19B<T, U>)(object)new R19Closed(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "665504ee-0ecf-4bac-8b9d-4f74e1e253e0" => (R19B<T, U>)(object)new R19ClosedTop(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "49da489a-8087-47b3-b32f-c9d44af6d817" => new R19B<T, U>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'R19B' without a concrete client type id."),
                 };
             });
@@ -100,7 +100,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         int IR19F<R19Tag, T>.F()
         {
-            var result = InvokeFunction("F#ad1c5c31-549a-4485-aca2-6efc60489b41");
+            var result = InvokeFunction("F#198668f8-21fa-476f-a67e-e9f54e591cfd");
             return Convert.ToInt32(result);
         }
 
@@ -108,7 +108,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             get
             {
-                var result = ComputeProperty("V#a97d73e3-f064-4a37-ad80-55e9be005437");
+                var result = ComputeProperty("V#a3069e80-ae2c-416b-a110-fb09c7732041");
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
             }
