@@ -47,7 +47,7 @@ namespace NeoCompose.Tests
                 new PrimitiveTypeInfo { type = MemberKind.Int, required = true }, item => item), Is.EqualTo("Set<int>,True,False"));
             Assert.That(Kinds("12500000-0000-4000-8000-000000000083", children,
                 new ClassTypeInfo { type = MemberKind.Class, required = true, classId = "12500000-0000-4000-8000-000000000069" }, item => item),
-                Is.EqualTo("List<SequenceChild>,True,False"));
+                Is.EqualTo("List<SequenceChild>,True,True"));
             Assert.That(Kinds("12500000-0000-4000-8000-000000000093", moods,
                 new EnumTypeInfo { type = MemberKind.Enum, required = true, enumId = "12500000-0000-4000-8000-000000000088" }, SequenceGenerated.SequenceMoodOptions.OptionId),
                 Is.EqualTo("Set<SequenceMood>,True,False"));
@@ -71,13 +71,14 @@ namespace NeoCompose.Tests
         [TestCase("CastPet", "CastCat", false)]
         [TestCase("int", "object", false)]
         // Nested: a collection element converts through the same rule, and
-        // List, Set and Dictionary stay invariant themselves.
+        // List, Set and Dictionary are covariant in a reference element too.
         [TestCase("List<CastCat>", "IEnumerable<CastPet>", true)]
         [TestCase("List<CastCat>", "IEnumerable<CastCat>", true)]
         [TestCase("Set<CastCat>", "IEnumerable<CastPet>", true)]
         [TestCase("Dictionary<CastCat>", "IEnumerable<CastPet>", true)]
         [TestCase("IEnumerable<CastCat>", "IEnumerable<CastPet>", true)]
-        [TestCase("List<CastCat>", "List<CastPet>", false)]
+        [TestCase("List<CastCat>", "List<CastPet>", true)]
+        [TestCase("List<CastPet>", "List<CastCat>", false)]
         [TestCase("List<CastPet>", "IEnumerable<CastCat>", false)]
         [TestCase("List<int>", "IEnumerable<object>", false)]
         public void ACollectionIsAnEnumerableOfAConvertibleElement(string element, string expected, bool converts)
@@ -136,19 +137,22 @@ namespace NeoCompose.Tests
             Assert.That(NeoScriptValueMarshaller.Normalize(client, ctx.valueOwnership, element, expected, ctx, "argument"), Is.SameAs(element));
         }
 
-        // List, Set and Dictionary are invariant: a List<CastCat> held as
-        // IEnumerable<CastPet> isn't a List<CastPet>, so `is`, `as` and a
-        // cast all refuse it, and its own element still matches.
-        [TestCase("List", "CastPet", false)]
-        [TestCase("List", "CastCat", true)]
-        [TestCase("Set", "CastPet", false)]
-        [TestCase("Set", "CastCat", true)]
-        [TestCase("Dictionary", "CastPet", false)]
-        [TestCase("Dictionary", "CastCat", true)]
-        public void ACollectionThroughAnEnumerableMatchesOnlyItsOwnElement(string collection, string element, bool matches)
+        // List, Set and Dictionary are covariant in a reference element: a
+        // List<CastCat> held as IEnumerable<CastPet> is a List<CastPet>, so
+        // `is`, `as` and a cast accept it, and a List<CastPet> isn't a List<CastCat>.
+        [TestCase("List", "CastCat", "CastPet", true)]
+        [TestCase("List", "CastCat", "CastCat", true)]
+        [TestCase("List", "CastPet", "CastCat", false)]
+        [TestCase("Set", "CastCat", "CastPet", true)]
+        [TestCase("Set", "CastCat", "CastCat", true)]
+        [TestCase("Set", "CastPet", "CastCat", false)]
+        [TestCase("Dictionary", "CastCat", "CastPet", true)]
+        [TestCase("Dictionary", "CastCat", "CastCat", true)]
+        [TestCase("Dictionary", "CastPet", "CastCat", false)]
+        public void ACollectionThroughAnEnumerableMatchesAConvertibleElement(string collection, string held, string element, bool matches)
         {
             object value = collection == "Dictionary" ? new Dictionary<string, object?>() : new object?[0];
-            Record(value, $"{collection}<CastCat>");
+            Record(value, $"{collection}<{held}>");
 
             AssertConverts(value, Type($"{collection}<{element}>"), matches);
         }
@@ -171,9 +175,9 @@ namespace NeoCompose.Tests
         }
 
         // A refused cast names the type the collection holds, not the static one.
-        [TestCase("List<CastCat>", "List<CastPet>", "List<CastCat>")]
-        [TestCase("Set<CastCat>", "Set<CastPet>", "Set<CastCat>")]
-        [TestCase("Dictionary<CastCat>", "Dictionary<CastPet>", "Dictionary<string, CastCat>")]
+        [TestCase("List<CastPet>", "List<CastCat>", "List<CastPet>")]
+        [TestCase("Set<CastPet>", "Set<CastCat>", "Set<CastPet>")]
+        [TestCase("Dictionary<CastPet>", "Dictionary<CastCat>", "Dictionary<string, CastPet>")]
         public void ARefusedCastNamesTheWidenedCollectionsOwnType(string held, string target, string heldName)
         {
             object value = held.StartsWith("Dictionary") ? new Dictionary<string, object?>() : new object?[0];

@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class Counter : NeoGeneratedClassValue, IReadOnlyCounter
     {
         internal Counter(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "5c050143-a500-4048-9f80-49e260bcd153", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "8d468313-df02-448b-88e6-384740597675", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "5c050143-a500-4048-9f80-49e260bcd153",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Count", "be3e84f3-7d2f-4b79-8a3d-aa625b0150ba", Count)
+                "8d468313-df02-448b-88e6-384740597675",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Count", "9572be89-d4f5-445b-8e26-03d8059af221", Count)
             );
         }
 

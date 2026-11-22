@@ -121,9 +121,10 @@ namespace NeoCompose.Runtime.NeoScript
             TypeInfo source = CloseContextType(box.sourceType, ctx);
             if (IsReferenceStatic(source) && value is not NeoVariantReference)
                 return value;
+            // A collection boxes as its own type: a List<Cat> seen as List<Pet>.
             TypeBinding valueType = value is NeoDelegateValue { delegateType: { } own }
                 ? NeoGeneratedTypesSupport.Erased(own)
-                : HeldTypeOf(source);
+                : OwnCollectionType(value, source, ctx) ?? HeldTypeOf(source);
             return NeoBox.Of(valueType, value);
         }
 
@@ -218,9 +219,15 @@ namespace NeoCompose.Runtime.NeoScript
                         return RuntimeTypeCheck(value, target, ctx);
                     }
                     result = payload;
-                    return held.Equals(RuntimeTypeOf(target).WithRequired(true));
+                    TypeBinding runtimeTarget = RuntimeTypeOf(target).WithRequired(true);
+                    return held.Head!.Type is MemberKind.List or MemberKind.Set or MemberKind.Dictionary
+                        ? NeoInterfaceDispatch.Of(ctx.client).HeldCollectionConverts(held, runtimeTarget)
+                        : held.Equals(runtimeTarget);
             }
         }
+
+        private static TypeBinding? OwnCollectionType(object value, TypeInfo source, Context ctx) =>
+            CollectionElementOf(source) is not null ? RecordedCollectionType(value, ctx) : null;
 
         internal static bool StoredInterfaceConforms(object value, TypeInfo target, Context ctx)
         {

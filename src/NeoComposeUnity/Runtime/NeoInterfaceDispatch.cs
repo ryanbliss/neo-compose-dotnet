@@ -316,6 +316,8 @@ namespace NeoCompose.Runtime
                 }
                 return true;
             }
+            if (from.Head!.Type is MemberKind.List or MemberKind.Set or MemberKind.Dictionary && to.Head!.Type == from.Head.Type)
+                return CollectionConverts(from, to);
             if (to.Head!.Type == MemberKind.Object && to.Head.ObjectType is null)
                 return true;
             if (to.Head.Type == MemberKind.Class && from.Head!.Type == MemberKind.Class)
@@ -354,6 +356,23 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal bool SequenceElementConverts(TypeBinding source, TypeBinding target) =>
             ArgumentConvertsIdentity(NeoGenericParamVarianceKind.Out, DispatchIdentity(source), DispatchIdentity(target));
+
+        /// <summary>
+        /// P127 §4.8. A List, Set or Dictionary converts to one of the same kind
+        /// whose element its own converts to: identically, or by reference at any
+        /// depth. A dictionary key never varies.
+        /// </summary>
+        private bool CollectionConverts(TypeBinding from, TypeBinding to)
+        {
+            int element = from.Head!.Type == MemberKind.Dictionary ? 1 : 0;
+            if (element == 1 && !from.At(0).Equals(to.At(0)))
+                return false;
+            return ArgumentConvertsIdentity(NeoGenericParamVarianceKind.Out, from.At(element), to.At(element));
+        }
+
+        /// <summary>A held collection type converts to <paramref name="target"/>, as the compiler allows.</summary>
+        internal bool HeldCollectionConverts(TypeBinding held, TypeBinding target) =>
+            ConvertsIdentity(DispatchIdentity(held), DispatchIdentity(target));
 
         // Identity, or through the parameter's variance a reference
         // conversion, so a value type argument converts by identity only.

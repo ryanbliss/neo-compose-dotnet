@@ -636,13 +636,14 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         /// <summary>
-        /// Whether a recorded collection type is the target's runtime type.
-        /// Closed types compare as bindings, which also hold a dictionary's key.
+        /// P127 §4.8. A held collection type tests as the compiler converts it:
+        /// a <c>List&lt;ItemCrit&gt;</c> is a <c>List&lt;Crit&gt;</c>, and a value
+        /// element matches only itself.
         /// </summary>
-        private static bool RecordedTypeMatches(TypeInfo recorded, CollectionTypeInfo target) =>
+        private static bool RecordedTypeMatches(TypeInfo recorded, CollectionTypeInfo target, Context ctx) =>
             NeoNSFunctionRuntime.ContainsGeneric(recorded) || NeoNSFunctionRuntime.ContainsGeneric(target)
                 ? RuntimeTypesEqual(recorded, target)
-                : RuntimeTypeOf(recorded).Equals(RuntimeTypeOf(target));
+                : NeoInterfaceDispatch.Of(ctx.client).HeldCollectionConverts(RuntimeTypeOf(recorded), RuntimeTypeOf(target));
 
         /// <summary>A collection's held runtime type; null for any other value.</summary>
         private static TypeBinding? RecordedCollectionType(object value, Context ctx) =>

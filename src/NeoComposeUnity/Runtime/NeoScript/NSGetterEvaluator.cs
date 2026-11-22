@@ -10017,10 +10017,9 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 return false;
             }
-            // List, Set and Dictionary are invariant: a collection matches
-            // only its own held type, however it was reached.
+            // A collection tests by its own held type, however it was reached.
             if (CollectionElementOf(checkType) is not null && HeldCollectionType(value, ctx) is { } held)
-                return CollectionRuntimeType(CloseContextType(checkType, ctx)) is { } target && RecordedTypeMatches(held, target);
+                return CollectionRuntimeType(CloseContextType(checkType, ctx)) is { } target && RecordedTypeMatches(held, target, ctx);
             switch (checkType.type)
             {
                 case MemberKind.Tuple:
