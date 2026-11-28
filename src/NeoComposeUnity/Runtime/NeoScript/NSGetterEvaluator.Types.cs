@@ -58,13 +58,9 @@ namespace NeoCompose.Runtime.NeoScript
             TypeBinding construction = OpenConstruction(owner, ctx);
             foreach (GenericParamConstraint constraint in parameter.constraints ?? new List<GenericParamConstraint>())
             {
-                TypeBinding binding = constraint.kind switch
-                {
-                    NeoGenericParamConstraintKind.Class => TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: constraint.classId), constraint.classArguments),
-                    NeoGenericParamConstraintKind.Interface => TypeBinding.Closed(new TypeHead(MemberKind.Interface, true, interfaceId: constraint.interfaceId), constraint.interfaceArguments),
-                    _ => throw new NSGetterRuntimeError($"Reflection on the {constraint.kind} constraint of '{parameter.name}' isn't supported yet (P127 B3)."),
-                };
-                result.Add(Construct(binding, construction));
+                if (constraint.kind is not (NeoGenericParamConstraintKind.Class or NeoGenericParamConstraintKind.Interface))
+                    throw new NSGetterRuntimeError($"Reflection on the {constraint.kind} constraint of '{parameter.name}' isn't supported yet (P127 B3).");
+                result.Add(Construct(constraint.Binding(), construction));
             }
             return result;
         }

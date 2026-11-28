@@ -1324,7 +1324,7 @@ namespace NeoCompose.Runtime
                         ancestor => ancestor is NSPropertyMember inherited ? inherited.returnTypeInfo : null,
                         requireKind: MemberKind.NSProperty)
                     : NeoTypeRules.BindingTypeInfo(client, schemaValidation ? member : NeoGenericResolution.SubstituteMember(client, member, Environment(owner)));
-                if (actual is null || !MatchesType(actual, contract.typeInfo!, owner, requested))
+                if (actual is null || !PropertyFits(actual, contract, owner, requested))
                     return null;
             }
             return new Implementation(member.id, staticConstruction: contract.IsStatic ? owner : null, implicitMemberId: member.id);
@@ -1400,24 +1400,97 @@ namespace NeoCompose.Runtime
                 && (member.DeclaredAccessors is NeoPropertyAccessorsKind.GetInit or NeoPropertyAccessorsKind.Init)
                     == (contract.Accessors is NeoPropertyAccessorsKind.GetInit or NeoPropertyAccessorsKind.Init));
 
-        private bool MatchesType(TypeInfo actual, TypeInfo expected, TypeBinding owner, TypeBinding requested)
+        private bool MatchesType(TypeInfo actual, TypeInfo expected, TypeBinding owner, TypeBinding requested) =>
+            Bound(actual, owner).Equals(Bound(expected, requested));
+
+        /// <summary>
+        /// P127 §5.4, the server's <c>implicitConstructionFits</c>: exactly when
+        /// the interface writes the property, else by assignment.
+        /// </summary>
+        private bool PropertyFits(TypeInfo actual, InterfaceMember contract, TypeBinding owner, TypeBinding requested)
+        {
+            var from = Bound(actual, owner);
+            var to = Bound(contract.typeInfo!, requested);
+            return from.Equals(to) || !InterfaceHasAccessor(contract, "set") && ImplementationConverts(from, to, depth: 0);
+        }
+
+        /// <summary>
+        /// The server's <c>isTypeInfoAssignable</c> under
+        /// <c>TypeInfoConversions.Implementation</c>, erased, over symbolic
+        /// identities: a reference reads through, a class converts along its
+        /// chain and to the interfaces it constructs, <c>int</c> widens to
+        /// <c>float</c>, and a class type parameter converts through its
+        /// constraints. Nothing boxes.
+        /// </summary>
+        private bool ImplementationConverts(TypeBinding from, TypeBinding to, int depth)
+        {
+            if (from.Equals(to))
+                return true;
+            if (depth > MaxConversionDepth)
+                return false;
+            if (from.IsOpen)
+            {
+                if (from.Definition!.Type != MemberKind.Class)
+                    return false;
+                var parameter = client.ProjectDataForRuntime.classes[from.Definition.ClassId!].genericParams?.Find(declaration => declaration.id == from.Param);
+                if (parameter?.constraints is not { } constraints)
+                    return false;
+                foreach (var constraint in constraints)
+                    if (ImplementationConverts(SchemaIdentity(constraint.Binding(required: !from.Nullable)), to, depth + 1))
+                        return true;
+                return false;
+            }
+            if (from.Kind != TypeBindingKind.Closed)
+                return false;
+            // P112 §3.1: a reference reads through one layer at a time.
+            if (from.Head!.Type == MemberKind.Reference)
+                return ImplementationConverts(from.At(0), to, depth + 1);
+            if (to.Kind != TypeBindingKind.Closed)
+                return false;
+            // Identities erase a reference type's `?`, so only a value type's `T?` refuses `T`, and `T` fits `T?`.
+            if (!from.Head.Required && to.Head!.Required)
+                return false;
+            switch (from.Head.Type, to.Head!.Type)
+            {
+                case (MemberKind.Int, MemberKind.Float):
+                    return true;
+                case (MemberKind.Tuple, MemberKind.Tuple):
+                    {
+                        int count = from.Bindings?.Count ?? 0;
+                        if (count != (to.Bindings?.Count ?? 0))
+                            return false;
+                        for (int index = 0; index < count; index++)
+                        {
+                            if (!ImplementationConverts(from.At(index), to.At(index), depth + 1))
+                                return false;
+                        }
+                        return true;
+                    }
+                case (MemberKind.Class, MemberKind.Class):
+                    return ClassChainIdentity(from).Any(entry => entry.Equals(to));
+                case (MemberKind.Class or MemberKind.Interface, MemberKind.Interface):
+                    return ConvertsIdentity(from, to);
+                default:
+                    return from.WithRequired(to.Head.Required).Equals(to);
+            }
+        }
+
+        private const int MaxConversionDepth = 32;
+
+        /// <summary>A member's declared type under the construction that owns it.</summary>
+        private TypeBinding Bound(TypeInfo type, TypeBinding construction)
         {
             if (!schemaValidation)
-                return NeoCallableSignature.TypeIdentity(NeoGenericResolution.SubstituteTypeInfo(client, actual, Environment(owner))).Equals(
-                    NeoCallableSignature.TypeIdentity(NeoGenericResolution.SubstituteTypeInfo(client, expected, Environment(requested))));
-            TypeBinding Bind(TypeInfo type, TypeBinding construction)
-            {
-                var identity = NeoCallableSignature.TypeIdentity(type);
-                if (ClosedSignatureType(identity))
-                    return SchemaIdentity(identity);
-                var bindings = new Dictionary<string, TypeBinding>();
-                var chain = construction.Head!.Type == MemberKind.Class ? ClassChain(construction) : Closure(construction);
-                foreach (var entry in chain)
-                    foreach (var pair in entry.Bindings ?? new Dictionary<string, TypeBinding>())
-                        bindings.TryAdd(pair.Key, pair.Value);
-                return SchemaIdentity(Substitute(NeoCallableSignature.TypeIdentity(type), TypeBinding.Closed(construction.Head, bindings)));
-            }
-            return Bind(actual, owner).Equals(Bind(expected, requested));
+                return NeoCallableSignature.TypeIdentity(NeoGenericResolution.SubstituteTypeInfo(client, type, Environment(construction)));
+            var identity = NeoCallableSignature.TypeIdentity(type);
+            if (ClosedSignatureType(identity))
+                return SchemaIdentity(identity);
+            var bindings = new Dictionary<string, TypeBinding>();
+            var chain = construction.Head!.Type == MemberKind.Class ? ClassChain(construction) : Closure(construction);
+            foreach (var entry in chain)
+                foreach (var pair in entry.Bindings ?? new Dictionary<string, TypeBinding>())
+                    bindings.TryAdd(pair.Key, pair.Value);
+            return SchemaIdentity(Substitute(identity, TypeBinding.Closed(construction.Head, bindings)));
         }
 
         private static bool InterfaceHasAccessor(InterfaceMember member, string accessor) => accessor == "get"
