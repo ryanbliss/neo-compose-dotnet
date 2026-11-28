@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Fixed: edit-mode loads no longer hang waiting for audio data. `NeoAssetDatabase.LoadDefaultAsync`, `PreloadAudioAsync`, and `NeoLoader` still request preloaded audio data in edit mode, but only wait for it in play mode. In edit mode a background-loading clip whose data was unloaded can stay `Loading` until play mode runs, so editor tooling such as the post-synchronize processor could wait forever. No API changes.
+
 - A get-only interface property maps to a public member whose type converts to the property's by assignment, as the server's conformance check does: a reference reads through, a class converts to its base class or an interface it constructs, `int` widens to `float`, a value type fits its nullable form, and a type parameter converts through its constraints. Boxing still doesn't count, so an `int` member doesn't implement an `object` property. A `HeldItemAsset Asset { get; }` implemented by a generic base's `Reference<TAsset> Asset`, with `TAsset extends HeldItemAsset`, reads the field again. It failed with "'HoeTool' has no implementation for 'IHasHeldItem.Asset'." A property the interface can set still takes only its exact type.
 
 - A `T?` declared on a project's own generic class or function is always nullable, as it was before P127: `Box<int>`'s `T? Value` is an `int?` and holds null, and a save holding null there loads. A `T?` on a system type parameter keeps C# 9's "T or default": `IEquatable<int>.Equals(T? other)` still takes an `int`. `NeoGeneratedTypesSupport.ClosedSlotRequired(TypeInfo, bool)` gains a `parameterId` argument, and `TypeBinding.AsNullableArgument()` a `forwardedParamId` argument, that tell the two apart.
