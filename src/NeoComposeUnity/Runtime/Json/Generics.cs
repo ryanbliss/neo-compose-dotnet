@@ -52,6 +52,19 @@ namespace NeoCompose.Runtime.Json
         /// </summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public bool? nullable;
+
+        /// <summary>
+        /// The type this constraint names, its arguments in the declaring
+        /// owner's parameters: an AnyEnum constraint names <c>Enum</c>.
+        /// </summary>
+        internal TypeBinding Binding(bool required = true) => kind switch
+        {
+            NeoGenericParamConstraintKind.Class => TypeBinding.Closed(new TypeHead(MemberKind.Class, required, classId: classId), classArguments),
+            NeoGenericParamConstraintKind.Interface => TypeBinding.Closed(new TypeHead(MemberKind.Interface, required, interfaceId: interfaceId), interfaceArguments),
+            NeoGenericParamConstraintKind.Enum => TypeBinding.Closed(new TypeHead(MemberKind.Enum, required, enumId: enumId)),
+            NeoGenericParamConstraintKind.AnyEnum => TypeBinding.Closed(new TypeHead(MemberKind.Object, required, objectType: NeoObjectTypeKind.Enum)),
+            _ => throw new InvalidOperationException($"Constraint kind '{kind}' names no type."),
+        };
     }
 
     /// <summary>

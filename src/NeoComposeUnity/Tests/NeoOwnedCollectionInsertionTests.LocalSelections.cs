@@ -589,9 +589,10 @@ namespace NeoCompose.Tests
 
         /// <summary>
         /// P127 §12.1. A materialized local selection is a root its
-        /// descriptor types. An entry of a generic class sits where the
-        /// descriptor spells its class, so it reads its type from a
-        /// typeSource there rather than keeping the stamp it had when free.
+        /// descriptor types. A ChildOverrides entry admits a narrower
+        /// construction than its slot spells, so the placed row stays a
+        /// binding node: it keeps the stamp it had when free and stores no
+        /// typeSource, as the server's <c>isBindingNodePlacement</c> does.
         /// </summary>
         [Test]
         public void MaterializedLocalSelectionPlacesGenericClassEntries()
@@ -623,9 +624,8 @@ namespace NeoCompose.Tests
             var row = (ArrayMemberValue)client.sessionValues[target];
             Assert.AreEqual(new[] { entryId }, row.value);
             MemberValue placed = client.sessionValues[entryId];
-            Assert.IsNull(placed.genericBindings);
-            Assert.AreEqual(NeoTypeSource.OfType(TypeBinding.Closed(
-                new TypeHead(MemberKind.Class, true, classId: classId), stamp)), placed.typeSource);
+            Assert.AreEqual(stamp, placed.genericBindings);
+            Assert.IsNull(placed.typeSource);
             Assert.AreEqual(stamp, NeoTypeSources.OwnStamp(client, entryId, placed, entry,
                 id => client.TryGetValue(NeoValueOwnership.Session, id, out MemberValue? value) ? value : null));
         }

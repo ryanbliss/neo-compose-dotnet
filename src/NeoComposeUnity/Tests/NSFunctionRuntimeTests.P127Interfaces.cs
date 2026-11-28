@@ -1200,6 +1200,200 @@ namespace NeoCompose.Tests
             Assert.That(NSGetterEvaluator.EvaluatePointer(pointer, new NeoScriptScope(), ctx), Is.EqualTo(1));
         }
 
+        // P127 §5.4: a get-only slot takes a property by assignment. Neowyn's
+        // `Tool<TAsset : HeldAsset>` lists `IHasHeldItem`, so its `Reference<TAsset> Asset`
+        // serves `HeldAsset Asset { get; }` through TAsset's constraint, for `Hoe : Tool<AttackAsset>`
+        // too; a slot the interface writes takes only the exact type.
+        [TestCase(NeoPropertyAccessorsKind.Get, true)]
+        [TestCase(NeoPropertyAccessorsKind.GetSet, false)]
+        public void P127Interface_GetOnlyPropertyTakesAnAssignableType(NeoPropertyAccessorsKind accessors, bool maps)
+        {
+            NeoSchemaClass Class(string id, string? parent = null)
+            {
+                var record = ReceiverClass();
+                record.id = id;
+                record.name = id;
+                record.extendsClassId = parent;
+                return record;
+            }
+            var heldAsset = Class("held-asset");
+            var attackAsset = Class("attack-asset", heldAsset.id);
+            var assetType = new ReferenceTypeInfo
+            {
+                type = MemberKind.Reference,
+                required = true,
+                targetTypeInfo = new GenericTypeInfo { type = MemberKind.Generic, required = true, ownerClassId = "tool", genericParamId = "tool-T" }
+            };
+            var asset = new NSPropertyMember
+            {
+                id = "tool-asset",
+                name = "Asset",
+                projectId = ProjectId,
+                kind = MemberKind.NSProperty,
+                returnTypeInfo = assetType,
+                code = "return default;",
+                getter = Action(assetType, Array.Empty<FunctionArgumentTypeInfo>())
+            };
+            var contract = new Interface
+            {
+                id = "held",
+                name = "IHasHeldItem",
+                projectId = ProjectId,
+                members = new()
+                {
+                    ["Asset"] = new InterfaceMember
+                    {
+                        id = "held-asset-slot",
+                        kind = NeoInterfaceMemberKind.Property,
+                        typeInfo = new ClassTypeInfo { type = MemberKind.Class, required = true, classId = heldAsset.id },
+                        Accessors = accessors
+                    }
+                }
+            };
+            var tool = Class("tool");
+            tool.schema = new()
+            {
+                ["Asset"] = asset.id
+            };
+            tool.genericParams = new()
+            {
+                new()
+                {
+                    id = "tool-T",
+                    name = "TAsset",
+                    constraints = new() { new() { kind = NeoGenericParamConstraintKind.Class, classId = heldAsset.id } }
+                }
+            };
+            tool.implementsInterfaces = new() { new() { interfaceId = contract.id } };
+            var hoe = Class("hoe", tool.id);
+            hoe.extendsGenericBindings = new()
+            {
+                ["tool-T"] = TestTypeBindings.Class(attackAsset.id)
+            };
+            using var client = BuildClient(new NeoCompose.Runtime.Json.Member[] { asset }, hoe,
+                additionalClasses: new[] { heldAsset, attackAsset, tool }, interfaces: new()
+                {
+                    [contract.id] = contract
+                });
+            var receiver = TestTypeBindings.Class(hoe.id);
+            var requested = TestTypeBindings.Interface(contract.id);
+            var dispatch = NeoInterfaceDispatch.Of(client);
+            if (maps)
+                Assert.That(dispatch.Resolve(receiver, requested, "held-asset-slot", "get").MemberId, Is.EqualTo(asset.id));
+            else
+                Assert.Throws<NeoMissingInterfaceImplementationError>(() => dispatch.Resolve(receiver, requested, "held-asset-slot", "get"));
+        }
+
+        // P127 §5.4 over `class C<T, U> : IHas<…> where T : Box<U>`: a reference reads
+        // through to `T`, which converts through its constraint with C's own arguments,
+        // an `int` fits `int?` but not the reverse, and nothing boxes.
+        [TestCase("ConstraintArgument", true)]
+        [TestCase("ReferenceTarget", true)]
+        [TestCase("NullableSlot", true)]
+        [TestCase("NullableMember", false)]
+        [TestCase("NoBoxing", false)]
+        public void P127Interface_GetOnlyPropertyConversions(string shape, bool maps)
+        {
+            var boxOfU = new ClassTypeInfo
+            {
+                type = MemberKind.Class,
+                required = true,
+                classId = "box",
+                typeArguments = new() { ["box-X"] = new GenericTypeInfo { type = MemberKind.Generic, required = true, ownerInterfaceId = "has", genericParamId = "has-X" } }
+            };
+            TypeInfo slotType = shape switch
+            {
+                "ConstraintArgument" => boxOfU,
+                "ReferenceTarget" => new GenericTypeInfo { type = MemberKind.Generic, required = true, ownerInterfaceId = "has", genericParamId = "has-X" },
+                "NullableSlot" => new PrimitiveTypeInfo { type = MemberKind.Int, required = false },
+                "NullableMember" => IntType(),
+                _ => new ObjectTypeInfo { type = MemberKind.Object, required = true },
+            };
+            TypeInfo memberType = shape switch
+            {
+                "NoBoxing" or "NullableSlot" => IntType(),
+                "NullableMember" => new PrimitiveTypeInfo { type = MemberKind.Int, required = false },
+                _ => new ReferenceTypeInfo
+                {
+                    type = MemberKind.Reference,
+                    required = true,
+                    targetTypeInfo = new GenericTypeInfo { type = MemberKind.Generic, required = true, ownerClassId = "c", genericParamId = "c-T" }
+                },
+            };
+            var value = new NSPropertyMember
+            {
+                id = "c-value",
+                name = "V",
+                projectId = ProjectId,
+                kind = MemberKind.NSProperty,
+                returnTypeInfo = memberType,
+                code = "return default;",
+                getter = Action(memberType, Array.Empty<FunctionArgumentTypeInfo>())
+            };
+            var contract = new Interface
+            {
+                id = "has",
+                name = "IHas",
+                projectId = ProjectId,
+                genericParams = new() { new() { id = "has-X", name = "X" } },
+                members = new()
+                {
+                    ["V"] = new InterfaceMember { id = "has-slot", kind = NeoInterfaceMemberKind.Property, typeInfo = slotType, Accessors = NeoPropertyAccessorsKind.Get }
+                }
+            };
+            var box = ReceiverClass();
+            box.id = "box";
+            box.name = "Box";
+            box.genericParams = new() { new() { id = "box-X", name = "X" } };
+            var owner = ReceiverClass(("V", value.id));
+            owner.id = "c";
+            owner.name = "C";
+            owner.genericParams = new()
+            {
+                new()
+                {
+                    id = "c-T",
+                    name = "T",
+                    constraints = new()
+                    {
+                        new()
+                        {
+                            kind = NeoGenericParamConstraintKind.Class,
+                            classId = box.id,
+                            classArguments = new() { ["box-X"] = TestTypeBindings.Open(owner.id, "c-U") }
+                        }
+                    }
+                },
+                new() { id = "c-U", name = "U" }
+            };
+            string listed = shape == "ReferenceTarget" ? "c-T" : "c-U";
+            owner.implementsInterfaces = new()
+            {
+                new() { interfaceId = contract.id, arguments = new() { ["has-X"] = TestTypeBindings.Open(owner.id, listed) } }
+            };
+            var boxOfInt = TestTypeBindings.Class(box.id, true, ("box-X", TestTypeBindings.Of(MemberKind.Int)));
+            var receiverClass = ReceiverClass();
+            receiverClass.extendsClassId = owner.id;
+            receiverClass.extendsGenericBindings = new()
+            {
+                ["c-T"] = boxOfInt,
+                ["c-U"] = TestTypeBindings.Of(MemberKind.Int)
+            };
+            using var client = BuildClient(new NeoCompose.Runtime.Json.Member[] { value }, receiverClass,
+                additionalClasses: new[] { box, owner }, interfaces: new()
+                {
+                    [contract.id] = contract
+                });
+            var receiver = TestTypeBindings.Class(receiverClass.id);
+            var requested = TestTypeBindings.Interface(contract.id, true,
+                ("has-X", shape == "ReferenceTarget" ? boxOfInt : TestTypeBindings.Of(MemberKind.Int)));
+            var dispatch = NeoInterfaceDispatch.Of(client);
+            if (maps)
+                Assert.That(dispatch.Resolve(receiver, requested, "has-slot", "get").MemberId, Is.EqualTo(value.id));
+            else
+                Assert.Throws<NeoMissingInterfaceImplementationError>(() => dispatch.Resolve(receiver, requested, "has-slot", "get"));
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void P127Interface_StaticTypeParameterUsesDefaultOrClassBody(bool classBody)

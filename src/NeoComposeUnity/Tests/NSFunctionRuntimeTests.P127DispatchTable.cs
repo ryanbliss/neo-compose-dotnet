@@ -56,7 +56,7 @@ namespace NeoCompose.Tests
                 ("KeepInheritedVirtual", "receiver-2", ""),
                 ("RelistAccessorSplit", "middle-public", ""),
                 ("RelistFitClosed", "middle-public", ""), ("RelistFitOpen", "base-1", ""),
-                ("RelistFitWrong", "base-1", ""),
+                ("RelistFitWrong", "base-1", ""), ("RelistFitWiden", "base-1", ""),
                 ("RelistMergeBetween", "middle-public", ""), ("RelistMergeVirtualBetween", "middle-public", ""),
                 ("RelistMergeBetweenDistinct", "middle-public", ""),
                 ("RelistMergeOverride", "merge-5", ""), ("RelistMergeDoubleOverride", "merge-5", ""),
@@ -80,6 +80,7 @@ namespace NeoCompose.Tests
                         : operation == "static" && row.Shape == "KeepInheritedVirtual" ? "middle-public"
                         : operation == "static" && row.Shape == "RelistMergeOverrideDistinct" ? "base-public"
                         : operation == "set" && row.Shape == "RelistAccessorSplit" ? "base-1"
+                        : operation == "get" && row.Shape == "RelistFitWiden" ? "middle-public"
                         : operation == "static" && row.Shape is "RelistMergeBetween" or "RelistMergeVirtualBetween" ? "merge-7" : row.Body;
                     yield return new TestCaseData(row.Shape, form, body, row.Frame)
                         .SetName($"P127Interface_DefaultWalk_{row.Shape}_{form}");
@@ -454,6 +455,7 @@ namespace NeoCompose.Tests
                 case "RelistFitClosed":
                 case "RelistFitOpen":
                 case "RelistFitWrong":
+                case "RelistFitWiden":
                     var typeContract = interfaces["I"].members["V"];
                     var genericReturn = new GenericTypeInfo { type = MemberKind.Generic, required = true, ownerInterfaceId = "I", genericParamId = "I-T" };
                     if (function)
@@ -477,9 +479,15 @@ namespace NeoCompose.Tests
                     receiver.extendsClassId = "middle";
                     if (shape == "RelistFitOpen")
                         receiver.genericParams = new() { new() { id = "receiver-T", name = "T" } };
+                    // Only a get-only V widens, from D1 to Ba (P127 §5.4); Ba's base never fits.
                     receiver.extendsGenericBindings = new()
                     {
-                        ["middle-T"] = shape == "RelistFitOpen" ? Param("receiver") : Type(shape == "RelistFitWrong" ? "D1" : "Ba")
+                        ["middle-T"] = shape == "RelistFitOpen" ? Param("receiver") : Type(shape switch
+                        {
+                            "RelistFitWrong" => "Top",
+                            "RelistFitWiden" => "D1",
+                            _ => "Ba",
+                        })
                     };
                     Add(r, "I", "Ba");
                     break;
