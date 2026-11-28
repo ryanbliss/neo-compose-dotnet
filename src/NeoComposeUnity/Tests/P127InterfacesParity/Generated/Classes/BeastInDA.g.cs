@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class BeastInDA : NeoGeneratedClassValue, IReadOnlyBeastInDA
     {
         internal BeastInDA(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "85cc5578-8b4d-400c-b416-6675b4df31b5", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "874791a1-61ee-4de7-bba3-7a755ac849be", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "85cc5578-8b4d-400c-b416-6675b4df31b5");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "874791a1-61ee-4de7-bba3-7a755ac849be");
         }
 
         internal static BeastInDA Create(NeoClient client, NeoMemberClass node)

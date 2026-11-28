@@ -1,0 +1,24 @@
+{
+    "schemaVersion": 1,
+    "projectId": "project-id",
+    "versionId": "version-id",
+    "locale": "en-US",
+    "sourceLocale": null,
+    "formattingSyntax": "smart-format",
+    "values": {
+        "020dec32-a483-5740-87d2-e2eea9053798": "s",
+        "080389cf-e874-5ca0-81e5-31c0b512516b": "a",
+        "1a7ca759-bfbe-57d1-a48d-792b2e187130": "a",
+        "39702e29-37aa-5e60-a594-e36e896ed8b5": "x",
+        "42902de3-24f6-5c30-914c-c2fe3310ac91": "b",
+        "5cd38cf2-127c-552e-ad6c-e45618b9f820": "j",
+        "68a1e4f3-e4f0-5a0b-b058-27b0886b12ec": "b",
+        "6d4478d5-534a-5eea-88ee-a796396d76be": "a",
+        "6fd111a5-e45a-5a87-bbd0-df94d3206a78": "g",
+        "8e7dd942-2332-581a-9580-c3f1aecdadb5": "e",
+        "9b2092de-bb3b-5e92-ac11-78afe5f8c0a0": "x",
+        "f99910da-081b-51e7-9c07-93aec37fe40b": "a",
+        "fba9151f-6ed3-5744-bce0-456f5083a418": "x",
+        "fbcab523-1633-5dba-950a-4b2616d1e90c": "f"
+    }
+}

@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "e780d4bf-6cb7-497e-8434-aacd6823e4f8",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("V", "87c97724-69ae-49f4-ab04-4847b78c7c3d", V)
+                "ab52128a-f87d-4a5e-ad3f-c5ae01e23151",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("V", "e79342b2-f1e6-4b25-967d-3320e0055768", V)
             );
         }
 
@@ -58,7 +58,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "015a18a6-f84e-4ce3-9f85-7440c9a4301d" => new AutoOverrideGetter(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "e87c3159-1f2d-4ab9-bc65-f6b546460715" => new AutoOverrideGetter(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new AutoOverride(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -71,7 +71,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "015a18a6-f84e-4ce3-9f85-7440c9a4301d" => new AutoOverrideGetter(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "e87c3159-1f2d-4ab9-bc65-f6b546460715" => new AutoOverrideGetter(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new AutoOverride(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
@@ -81,8 +81,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "015a18a6-f84e-4ce3-9f85-7440c9a4301d" => new AutoOverrideGetter(client, value, !saved),
-                "e780d4bf-6cb7-497e-8434-aacd6823e4f8" => new AutoOverride(client, value, !saved),
+                "e87c3159-1f2d-4ab9-bc65-f6b546460715" => new AutoOverrideGetter(client, value, !saved),
+                "ab52128a-f87d-4a5e-ad3f-c5ae01e23151" => new AutoOverride(client, value, !saved),
                 _ => null,
             };
         }

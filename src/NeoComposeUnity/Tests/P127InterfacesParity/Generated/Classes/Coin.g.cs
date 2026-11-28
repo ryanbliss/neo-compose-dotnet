@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class Coin : NeoGeneratedClassValue, IReadOnlyCoin
     {
         internal Coin(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "e8a64a86-f9c2-4891-bbb9-e6bade7ecf73", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "d27b1de7-5f46-4521-bb5b-d89bd2ba07de", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -41,7 +41,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var node = NeoMemberNSProperty.GetOrCreateStatic(client, "6f196b6d-cfe5-40cb-9225-2ecc53858111");
+                var node = NeoMemberNSProperty.GetOrCreateStatic(client, "6490913e-f887-4414-84da-272120a72a29");
                 var result = node.Compute();
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var node = NeoMemberNSProperty.GetOrCreateStatic(client, "6f196b6d-cfe5-40cb-9225-2ecc53858111");
+                var node = NeoMemberNSProperty.GetOrCreateStatic(client, "6490913e-f887-4414-84da-272120a72a29");
                 var result = node.Set(value);
                 if (!result.ok) throw new InvalidOperationException(result.error ?? "Static NSProperty setter failed.");
             }
@@ -58,9 +58,9 @@ namespace NeoCompose.Tests.P127InterfacesParity
         public static IReadOnlyCoin Make(int seed)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "8c82835f-f7d3-471f-8675-6aa5f50cb636");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "698f0643-50ba-4602-b8a5-2a1813fab72e");
             var result = node.InvokeStatic((object?)(seed));
-            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, null, static (factoryClient, factoryNode) => Coin.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => Coin.CreateDetached(factoryClient, factoryValue, factorySaved));
+            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => Coin.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => Coin.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => Coin.CreateDetached(factoryClient, factoryValue, factorySaved));
         }
 
         private static int tally
@@ -68,14 +68,14 @@ namespace NeoCompose.Tests.P127InterfacesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "75edd8ea-b378-43b8-8a7a-87b49b59d98a", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "2638fe9c-7102-48f1-9016-669a0341b95e", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberInt>();
                 return NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'tally' has no value.");
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "75edd8ea-b378-43b8-8a7a-87b49b59d98a", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "2638fe9c-7102-48f1-9016-669a0341b95e", NeoValueOwnership.Session);
                 binding.SetValue(NeoGeneratedTypesSupport.Value(value));
             }
         }
@@ -90,8 +90,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "e8a64a86-f9c2-4891-bbb9-e6bade7ecf73",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Value", "03a1a9e6-134e-43b7-93bf-d78df11cf65e", Value)
+                "d27b1de7-5f46-4521-bb5b-d89bd2ba07de",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Value", "25210791-4681-4ae5-a647-8cabdcf9032f", Value)
             );
         }
 

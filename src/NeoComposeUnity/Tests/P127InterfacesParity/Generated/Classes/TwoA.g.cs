@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class TwoA : NeoGeneratedClassValue, IReadOnlyTwoA
     {
         internal TwoA(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "cd8ec4b8-c3ca-448c-9602-d371e4248687", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "74b8a193-8e48-4386-a08b-7080c5807506", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "cd8ec4b8-c3ca-448c-9602-d371e4248687");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "74b8a193-8e48-4386-a08b-7080c5807506");
         }
 
         internal static TwoA Create(NeoClient client, NeoMemberClass node)
@@ -96,13 +96,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         string IV2A<KittenA>.N()
         {
-            var result = InvokeFunction("N#9e0462e5-d771-4fd7-8dd6-a353effba2d5");
+            var result = InvokeFunction("N#958486bf-c018-4c76-be9f-492b969d3e37");
             return (string)result!;
         }
 
         string IV2A<BeastA>.N()
         {
-            var result = InvokeFunction("N#c57fd61e-de00-45c7-bcab-888f4ba70f33");
+            var result = InvokeFunction("N#4cfa41da-09cb-4264-a2fd-f3d0dbd7a26e");
             return (string)result!;
         }
 

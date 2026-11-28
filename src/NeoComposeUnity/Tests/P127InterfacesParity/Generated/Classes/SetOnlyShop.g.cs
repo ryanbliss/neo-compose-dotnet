@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class SetOnlyShop : NeoGeneratedClassValue, IReadOnlySetOnlyShop
     {
         internal SetOnlyShop(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "c1269fc0-e77c-4be6-a02d-3637c964b7a2", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "c53a7c50-39c7-4c6b-a712-6a08608a1da8", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -48,11 +48,11 @@ namespace NeoCompose.Tests.P127InterfacesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "c1269fc0-e77c-4be6-a02d-3637c964b7a2",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("W", "b94c420a-6a10-48bf-93e5-4e9f440bfbd0", W),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Trigger", "69748641-8558-4301-9e9f-cc7fb6625d21", Trigger),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Seen", "12a6f9b7-951d-4524-9bf8-9df74f76e990", Seen),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Values", "eb6efd88-3566-4720-88e1-eef13dd48820", Values)
+                "c53a7c50-39c7-4c6b-a712-6a08608a1da8",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("W", "87e343dc-da3d-4569-91eb-aa6766221c56", W),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Trigger", "77a2bf19-b54f-4efe-a5c1-f345fc090e78", Trigger),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Seen", "64e56625-9661-4ec9-a445-633c97632a5c", Seen),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Values", "dc04e919-41b2-4394-9dbb-b8f55ac69f32", Values)
             );
         }
 

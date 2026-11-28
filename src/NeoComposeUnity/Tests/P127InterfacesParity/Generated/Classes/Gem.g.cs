@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class Gem : NeoGeneratedClassValue, IReadOnlyGem
     {
         internal Gem(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "17405387-a659-4c8d-8482-a6a2abff10ec", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "75b11d15-4257-4323-8be2-569b89b85d93", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -41,7 +41,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var node = NeoMemberNSProperty.GetOrCreateStatic(client, "8b46660b-bf19-4673-ad7f-dccb62cfbf6a");
+                var node = NeoMemberNSProperty.GetOrCreateStatic(client, "31c2c5d0-b193-42dd-a426-49e1154467da");
                 var result = node.Compute();
                 result.ThrowIfFailed();
                 return Convert.ToInt32(result.value);
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var node = NeoMemberNSProperty.GetOrCreateStatic(client, "8b46660b-bf19-4673-ad7f-dccb62cfbf6a");
+                var node = NeoMemberNSProperty.GetOrCreateStatic(client, "31c2c5d0-b193-42dd-a426-49e1154467da");
                 var result = node.Set(value);
                 if (!result.ok) throw new InvalidOperationException(result.error ?? "Static NSProperty setter failed.");
             }
@@ -58,7 +58,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         public static string Tag()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "db10f4dd-97c1-4f6c-8e6d-1b9a23a7a00c");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "9ab0365a-33cb-4c43-89e2-e19d2d5e4ad4");
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -68,14 +68,14 @@ namespace NeoCompose.Tests.P127InterfacesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "7393ab49-7829-4465-86d4-c774be4cdc62", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "dd9eec56-0182-47de-8f7b-cf3899f061c3", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberInt>();
                 return NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'tally' has no value.");
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "7393ab49-7829-4465-86d4-c774be4cdc62", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "dd9eec56-0182-47de-8f7b-cf3899f061c3", NeoValueOwnership.Session);
                 binding.SetValue(NeoGeneratedTypesSupport.Value(value));
             }
         }
@@ -90,8 +90,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "17405387-a659-4c8d-8482-a6a2abff10ec",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Value", "7452f98a-676c-4184-92be-0e8ea3dfd91b", Value)
+                "75b11d15-4257-4323-8be2-569b89b85d93",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Value", "cc08607a-c5d2-4343-8d62-bb73e52aec8a", Value)
             );
         }
 

@@ -448,8 +448,21 @@ namespace NeoCompose.Runtime
             IReadOnlyDictionary<string, NeoGenericEnvEntry> ownerEnv)
         {
             if (argument.IsOpen)
-                return OwnerParamEntry(client, argument.Param!, ownerEnv);
+                return ForwardedEntry(client, argument, OwnerParamEntry(client, argument.Param!, ownerEnv));
             return OwnerArgumentEntry(client, NeoTypeBindingViews.Id(argument), ownerEnv);
+        }
+
+        /// <summary>
+        /// A forward's owner entry, its <c>U?</c> kept: the argument reads
+        /// nullable, including one whose entry carries closed bindings.
+        /// </summary>
+        private static NeoGenericEnvEntry? ForwardedEntry(NeoClient client, TypeBinding forward, NeoGenericEnvEntry? entry)
+        {
+            if (!forward.Nullable || entry is not { IsBound: true })
+                return entry;
+            TypeBinding argument = NeoTypeBindings.ArgumentOfEntry(client, entry, EmptyEnv);
+            TypeBinding nullable = argument.AsNullableArgument(forward.Param!);
+            return ReferenceEquals(nullable, argument) ? entry : NeoTypeBindings.Entry(nullable);
         }
 
         /// <summary>
@@ -681,10 +694,8 @@ namespace NeoCompose.Runtime
         {
             if (classId is null)
                 return OverlayStamp(client, ownerEnv ?? EmptyEnv, stamp);
-            IReadOnlyDictionary<string, TypeBinding>? arguments = CloseClassArgumentsFromStamp(
-                client,
-                stamp,
-                client.SlotClassArguments(slot as ClassMember, classId));
+            IReadOnlyDictionary<string, TypeBinding>? arguments =
+                client.SlotClassArguments(slot as ClassMember, classId, stamp);
             return ResolveInstanceEnv(chain ?? client.ResolveClassInheritanceChain(classId), arguments, client, ownerEnv);
         }
 
@@ -915,17 +926,33 @@ namespace NeoCompose.Runtime
             {
                 return placementArguments;
             }
+            if (placementArguments is null || placementArguments.Count == 0)
+                return stamp;
+            if (StampAgrees(stamp, placementArguments))
+                return placementArguments;
             var result = new Dictionary<string, TypeBinding>(
                 stamp.Count + (placementArguments?.Count ?? 0),
                 StringComparer.Ordinal);
             foreach (KeyValuePair<string, TypeBinding> binding in stamp)
                 result[binding.Key] = binding.Value;
-            if (placementArguments is not null)
-            {
-                foreach (KeyValuePair<string, TypeBinding> argument in placementArguments)
-                    result.TryAdd(argument.Key, argument.Value);
-            }
+            foreach (KeyValuePair<string, TypeBinding> argument in placementArguments)
+                result.TryAdd(argument.Key, argument.Value);
             return result;
+        }
+
+        /// <summary>Whether <paramref name="placementArguments"/> already binds each of <paramref name="stamp"/>'s params as it does.</summary>
+        private static bool StampAgrees(
+            IReadOnlyDictionary<string, TypeBinding> stamp,
+            IReadOnlyDictionary<string, TypeBinding> placementArguments)
+        {
+            foreach (KeyValuePair<string, TypeBinding> binding in stamp)
+            {
+                if (!placementArguments.TryGetValue(binding.Key, out TypeBinding? argument))
+                    return false;
+                if (!ReferenceEquals(argument, binding.Value) && !argument.Equals(binding.Value))
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>
@@ -1193,7 +1220,10 @@ namespace NeoCompose.Runtime
                 // from another member. Bake their resolved shape before
                 // detaching the substituted member from that inheritance
                 // graph, preserving absent versus explicit ordinal zero.
-                substituted.DeclaredRequirement = NeoTypeRules.ClosedRequirement(generic.Requirement, binding);
+                substituted.DeclaredRequirement = NeoTypeRules.ClosedRequirement(
+                    generic.Requirement,
+                    binding,
+                    generic.genericParamId);
                 switch (substituted)
                 {
                     case StringMember stringValue when binding is StringMember bindingString:
@@ -1298,7 +1328,8 @@ namespace NeoCompose.Runtime
                         substitutedArgs[pair.Key] = arg;
                         continue;
                     }
-                    substitutedArgs[pair.Key] = NeoTypeBindings.ArgumentOfEntry(client, entry, env);
+                    TypeBinding bound = NeoTypeBindings.ArgumentOfEntry(client, entry, env);
+                    substitutedArgs[pair.Key] = arg.Nullable ? bound.AsNullableArgument(arg.Param!) : bound;
                     changed = true;
                 }
                 if (!changed)
@@ -1447,7 +1478,10 @@ namespace NeoCompose.Runtime
                 resolved.mode = argument.mode;
                 resolved.flow = argument.flow;
                 resolved.defaultValue = argument.defaultValue;
-                resolved.required = NeoGeneratedTypesSupport.ClosedSlotRequired(resolved, declaredNullable: !argument.required);
+                resolved.required = NeoGeneratedTypesSupport.ClosedSlotRequired(
+                    resolved,
+                    declaredNullable: !argument.required,
+                    argument.genericParamId);
                 return resolved;
             }
             if (argument.type == MemberKind.Tuple)
@@ -1562,7 +1596,10 @@ namespace NeoCompose.Runtime
                     "callable type");
                 if (resolved is null)
                     return typeInfo;
-                resolved.required = NeoGeneratedTypesSupport.ClosedSlotRequired(resolved, declaredNullable: !generic.required);
+                resolved.required = NeoGeneratedTypesSupport.ClosedSlotRequired(
+                    resolved,
+                    declaredNullable: !generic.required,
+                    generic.genericParamId);
                 return resolved;
             }
             if (typeInfo is TupleTypeInfo tuple)
@@ -2438,13 +2475,11 @@ namespace NeoCompose.Runtime
             return NeoSlotAdmission.Ok;
         }
 
-        private const string AnimationChildOverridesMemberId = "system_a5905750-c472-46a8-89e9-f04f0bf66696";
-        private const string AnimationChildOverridesEntryMemberId = "system_86688965-6b26-529e-95f3-a4070f022582";
         private const string AnimationChildOverrideEntryParamId = "system_de23448a-45be-4e3f-8965-072a545e08f0";
 
         /// <summary>
-        /// Whether a slot argument admits the row's: invariantly equal, or, for
-        /// an animation frame's child-override entry, the row's override class
+        /// Whether a slot argument admits the row's: invariantly equal, or, in
+        /// a slot binding NeoAnimationChildOverride's TEntry, the row's class
         /// descending from the slot's (the server's
         /// <c>constructedSlotArgumentAccepts</c>).
         /// </summary>
@@ -2461,25 +2496,27 @@ namespace NeoCompose.Runtime
                 && slotSignature.required == valueSignature.required
                 && slotSignature.type == MemberKind.Class
                 && valueSignature.type == MemberKind.Class
-                && IsAnimationChildOverrideEntrySlot(client, slotMember)
+                && AdmitsNarrowedConstruction(client, slotMember)
                 && client.ClassChainContains(valueSignature.classId!, slotSignature.classId!);
         }
 
         /// <summary>
-        /// Whether <paramref name="slotMember"/> is, or overrides through
-        /// <c>extendsMemberId</c>, an animation frame's child-override list
-        /// or its entry.
+        /// Whether a class slot binds NeoAnimationChildOverride's TEntry, so
+        /// each row may narrow it. A slot that spells no arguments reads its
+        /// base's through <c>extendsMemberId</c>. The server's
+        /// <c>admitsNarrowedConstruction</c>.
         /// </summary>
-        private static bool IsAnimationChildOverrideEntrySlot(NeoClient client, Member slotMember)
+        internal static bool AdmitsNarrowedConstruction(NeoClient client, Member slot)
         {
             var visited = new HashSet<string>(StringComparer.Ordinal);
-            Member? current = slotMember;
-            while (current is not null && !string.IsNullOrEmpty(current.id) && visited.Add(current.id))
+            Member? current = slot;
+            while (current is not null)
             {
-                if (current.id is AnimationChildOverridesMemberId or AnimationChildOverridesEntryMemberId)
-                    return true;
-                if (string.IsNullOrEmpty(current.extendsMemberId) || !client.TryGetMember(current.extendsMemberId!, out current))
+                if (current is ClassMember { DeclaredInterfaceId: null, classArguments: { } arguments })
+                    return arguments.ContainsKey(AnimationChildOverrideEntryParamId);
+                if (string.IsNullOrEmpty(current.extendsMemberId) || !visited.Add(current.extendsMemberId!))
                     return false;
+                client.TryGetMember(current.extendsMemberId!, out current);
             }
             return false;
         }

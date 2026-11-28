@@ -18,19 +18,19 @@ namespace NeoCompose.Tests.P127InterfacesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var result = NeoGeneratedTypesSupport.InvokeInterfaceMember(client, this, "6d8f7523-8955-4daa-93cc-db9696eb7143", NeoInterfaceBody.Get, client.TypeArguments.Of<IPsO>(), Array.Empty<object?>());
+                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "cd805c19-a5df-41bb-a34c-c0be8052d1f2", NeoInterfaceBody.Get, client.TypeArguments.Of<IPsO>(), "cd805c19-a5df-41bb-a34c-c0be8052d1f2", client.TypeArguments.Of<IPsO>(), Array.Empty<object?>());
                 return Convert.ToInt32(result);
             }
             private set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                NeoGeneratedTypesSupport.InvokeInterfaceMember(client, this, "6d8f7523-8955-4daa-93cc-db9696eb7143", NeoInterfaceBody.Set, client.TypeArguments.Of<IPsO>(), new object?[] { value });
+                NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "cd805c19-a5df-41bb-a34c-c0be8052d1f2", NeoInterfaceBody.Set, client.TypeArguments.Of<IPsO>(), "cd805c19-a5df-41bb-a34c-c0be8052d1f2", client.TypeArguments.Of<IPsO>(), new object?[] { value });
             }
         }
         int Read()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceMember(client, this, "c8b77ee4-3bb4-41d7-9d27-e002c3277e54", NeoInterfaceBody.Function, client.TypeArguments.Of<IPsO>(), Array.Empty<object?>());
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "87d6fb33-a87a-46ae-a998-d4b4817b700d", NeoInterfaceBody.Function, client.TypeArguments.Of<IPsO>(), "87d6fb33-a87a-46ae-a998-d4b4817b700d", client.TypeArguments.Of<IPsO>(), Array.Empty<object?>());
             return Convert.ToInt32(result);
         }
     }

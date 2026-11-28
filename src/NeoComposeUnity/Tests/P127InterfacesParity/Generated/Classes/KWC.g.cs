@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class KWC : NeoGeneratedClassValue, IReadOnlyKWC
     {
         internal KWC(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "7137371c-1cf9-4c7c-a2f7-c7a33e412415", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "367bdf60-b2fb-45e8-b95f-8c73444e43b4", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "7137371c-1cf9-4c7c-a2f7-c7a33e412415");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "367bdf60-b2fb-45e8-b95f-8c73444e43b4");
         }
 
         internal static KWC Create(NeoClient client, NeoMemberClass node)

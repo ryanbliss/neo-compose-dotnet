@@ -16,13 +16,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
         sealed int M()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceMember(client, this, "4f04c6f5-6596-4b37-be09-9b3437fc64c9", NeoInterfaceBody.Function, client.TypeArguments.Of<J>(), Array.Empty<object?>());
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "afcca557-c958-48d0-81d6-8d62212fe961", NeoInterfaceBody.Function, client.TypeArguments.Of<J>(), "afcca557-c958-48d0-81d6-8d62212fe961", client.TypeArguments.Of<J>(), Array.Empty<object?>());
             return Convert.ToInt32(result);
         }
         int Call()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceMember(client, this, "c4546c87-332d-4648-888a-ee4714314554", NeoInterfaceBody.Function, client.TypeArguments.Of<J>(), Array.Empty<object?>());
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "f8f5e741-cdb0-4f2c-8d93-5a83f5cef5b1", NeoInterfaceBody.Function, client.TypeArguments.Of<J>(), "f8f5e741-cdb0-4f2c-8d93-5a83f5cef5b1", client.TypeArguments.Of<J>(), Array.Empty<object?>());
             return Convert.ToInt32(result);
         }
     }

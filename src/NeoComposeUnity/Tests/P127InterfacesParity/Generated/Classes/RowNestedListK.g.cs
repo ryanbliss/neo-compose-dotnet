@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class RowNestedListK : NeoGeneratedClassValue, IReadOnlyRowNestedListK
     {
         internal RowNestedListK(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "0787779b-76a0-4570-b368-4fde378b37bc", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "b97a7be6-b673-4d6e-8839-48e845a42030", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -48,8 +48,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "0787779b-76a0-4570-b368-4fde378b37bc",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("L", "d7a21096-1ce6-4f59-a842-078e26049f6a", L)
+                "b97a7be6-b673-4d6e-8839-48e845a42030",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("L", "5ddb9fe4-5aee-4110-b818-9fc63ba9df9f", L)
             );
         }
 
@@ -123,7 +123,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         }
 
 
-        [NeoMemberMethod("69f43707-1546-4b88-8c48-7ebd4302d114")]
+        [NeoMemberMethod("ffe96a35-1481-4692-ac14-e9353d57a5b1")]
         public void Write()
         {
             InvokeFunction("Write");

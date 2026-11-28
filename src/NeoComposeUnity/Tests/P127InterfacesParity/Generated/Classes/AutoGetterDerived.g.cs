@@ -48,8 +48,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "f33f5cce-150f-4e9b-ad6a-44b3e2dd8b58",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("V", "6b970221-8add-4e53-a27e-1cce6ecb5c84", V)
+                "c4c0821b-dbdd-4929-accb-e8f3f7cb3eb2",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("V", "c58c9582-63ed-4164-ba6f-c4329d4f57dc", V)
             );
         }
 
@@ -115,7 +115,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             }
         }
 
-        [NeoMemberMethod("101994f6-b46a-47ab-937f-69483d792981")]
+        [NeoMemberMethod("6cb406a6-2aca-435a-9c60-41603324d414")]
         public void Bump()
         {
             InvokeFunction("Bump");

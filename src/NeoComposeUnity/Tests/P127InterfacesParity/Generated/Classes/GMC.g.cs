@@ -23,7 +23,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class GMC<T> : NeoGeneratedClassValue, IReadOnlyGMC<T>
     {
         internal GMC(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "0b81e326-cfeb-4db9-8e20-6a90d32bceb0", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "526d291c-757b-49aa-a66e-b675be12607b", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -34,8 +34,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "a9d59295-ffae-4399-ae6a-bfc2c4c4d2cb" => (GMC<T>)(object)new GMDC(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "0b81e326-cfeb-4db9-8e20-6a90d32bceb0" => new GMC<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "87b4c1be-2001-496b-9168-15f852ae0b60" => (GMC<T>)(object)new GMDC(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "526d291c-757b-49aa-a66e-b675be12607b" => new GMC<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GMC' without a concrete client type id."),
                 };
             });
@@ -48,8 +48,8 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "a9d59295-ffae-4399-ae6a-bfc2c4c4d2cb" => (GMC<T>)(object)new GMDC(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "0b81e326-cfeb-4db9-8e20-6a90d32bceb0" => new GMC<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "87b4c1be-2001-496b-9168-15f852ae0b60" => (GMC<T>)(object)new GMDC(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "526d291c-757b-49aa-a66e-b675be12607b" => new GMC<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GMC' without a concrete client type id."),
                 };
             });
@@ -78,7 +78,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         int IMC<NeoList<T>>.M(NeoList<T> xArgument)
         {
             var x = (IReadOnlyList<T>)(object)xArgument!;
-            var result = InvokeFunction("M#6053d8ac-76e9-40f4-a4a1-c3fe6e297d24", (object?)(x));
+            var result = InvokeFunction("M#c9ac8e72-e265-462a-a9ff-90b65ae67e64", (object?)(x));
             return Convert.ToInt32(result);
         }
 

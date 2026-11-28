@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class CtorListK : NeoGeneratedClassValue, IReadOnlyCtorListK
     {
         internal CtorListK(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "8c18da39-403a-43d2-8d56-68650f554f85", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "e1c37fd3-a971-49b3-a407-7a2d7cc44752", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,7 +39,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         }
 
         public CtorListK()
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "8c18da39-403a-43d2-8d56-68650f554f85", "abddc088-7102-4754-8bbd-1bb1c79008bf", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "e1c37fd3-a971-49b3-a407-7a2d7cc44752", "2ff85b8e-8c70-4ccf-8ec2-2321ae354195", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
         {
         }
 
@@ -123,7 +123,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         }
 
 
-        [NeoMemberMethod("9f09d741-8dcb-4885-b8ae-f7b376a33eaa")]
+        [NeoMemberMethod("2feeeb33-643e-40fb-9e24-2f4eb97c34fe")]
         public void Write()
         {
             InvokeFunction("Write");

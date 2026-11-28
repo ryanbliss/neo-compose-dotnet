@@ -200,6 +200,7 @@ namespace NeoCompose.Tests
                         name = "Speed",
                         kind = MemberKind.Generic,
                         genericParamId = ParamT,
+                        Requirement = NeoMemberRequirementKind.Required,
                         // Deliberately differs from the binding's modifier so
                         // the partition test can prove slot ownership.
                         Access = NeoMemberAccessKind.Protected,
@@ -650,6 +651,61 @@ namespace NeoCompose.Tests
                 NeoGenericResolution.FirstUnboundParamId(bare));
         }
 
+        [Test]
+        public void ResolveInstanceEnv_ANullableForwardReadsItsArgumentNullable()
+        {
+            var client = LoadClient();
+            TypeBinding card = TestTypeBindings.Class("class-card-base");
+            var arguments = new Dictionary<string, TypeBinding>
+            {
+                [NeoGenericTestFixture.ParamT] = TestTypeBindings.Open("class-middle", NeoGenericTestFixture.ParamU, nullable: true),
+            };
+            TypeBinding Bound(TypeBinding owner)
+            {
+                var ownerEnv = new Dictionary<string, NeoGenericEnvEntry>
+                {
+                    [NeoGenericTestFixture.ParamU] = NeoGenericEnvEntry.Bound(NeoTypeBindingViews.Id(owner)),
+                };
+                var env = NeoGenericResolution.ResolveInstanceEnv(client, "class-enchant", arguments, ownerEnv);
+                return NeoTypeBindingViews.BindingOf(env[NeoGenericTestFixture.ParamT].memberId!)!;
+            }
+
+            // An authored U? is always nullable, over a value type too.
+            Assert.AreEqual(card.WithRequired(false), Bound(card));
+            Assert.AreEqual(NeoGenericTestFixture.OptionalFloatArgument, Bound(NeoGenericTestFixture.FloatArgument));
+        }
+
+        [Test]
+        public void ResolveInstanceEnv_ANullableForwardReadsAnOwnerEntryWithBindingsNullable()
+        {
+            // Outer<Card> { Holder<List<T>> H }, Holder<U> { Box<U?> B }: U is
+            // List<T> under {T: Card}, so B's argument is List<Card>?.
+            ProjectData data = NeoGenericTestFixture.BuildProjectData();
+            data.members["member-values"].Requirement = NeoMemberRequirementKind.Required;
+            data.members["member-values-entry"].Requirement = NeoMemberRequirementKind.Required;
+            using NeoClient client = NeoTestSaveStack.ClientFromSchema(data);
+            TypeBinding card = TestTypeBindings.Class("class-card-base");
+            var arguments = new Dictionary<string, TypeBinding>
+            {
+                [NeoGenericTestFixture.ParamT] = TestTypeBindings.Open("class-middle", NeoGenericTestFixture.ParamU, nullable: true),
+            };
+            var ownerEnv = new Dictionary<string, NeoGenericEnvEntry>
+            {
+                [NeoGenericTestFixture.ParamU] = NeoGenericEnvEntry.Bound(
+                    "member-values",
+                    new Dictionary<string, NeoGenericEnvEntry>
+                    {
+                        [NeoGenericTestFixture.ParamT] = NeoGenericEnvEntry.Bound(NeoTypeBindingViews.Id(card)),
+                    }),
+            };
+
+            var env = NeoGenericResolution.ResolveInstanceEnv(client, "class-enchant", arguments, ownerEnv);
+
+            Assert.AreEqual(
+                TestTypeBindings.List(card, required: false),
+                NeoTypeBindings.ArgumentOfEntry(client, env[NeoGenericTestFixture.ParamT], NeoGenericResolution.EmptyEnv));
+        }
+
         // ------------------------------------------------------------------
         // Substitution (Decision-10 field partition).
         // ------------------------------------------------------------------
@@ -684,13 +740,11 @@ namespace NeoCompose.Tests
         }
 
         /// <summary>
-        /// P127 §4.2. A <c>T?</c> slot or signature type closes over its
-        /// binding alone: a value kind keeps its own nullability
-        /// (<c>IEquatable&lt;int&gt;.Equals(T? other)</c> takes an
-        /// <c>int</c>), and a reference-like binding takes the <c>?</c>
-        /// (<c>Money</c> closes to <c>Money?</c>).
+        /// P127 §4.2. An authored <c>T?</c> slot or signature type is always
+        /// nullable (<c>float</c> closes to <c>float?</c>, <c>Money</c> to
+        /// <c>Money?</c>), and a <c>T</c> one takes its binding's nullability.
         /// </summary>
-        [TestCase("member-binding-float", true, NeoMemberRequirementKind.Required)]
+        [TestCase("member-binding-float", true, NeoMemberRequirementKind.Optional)]
         [TestCase("member-binding-float-optional", true, NeoMemberRequirementKind.Optional)]
         [TestCase("member-money", true, NeoMemberRequirementKind.Optional)]
         [TestCase("member-money", false, NeoMemberRequirementKind.Required)]
@@ -727,14 +781,20 @@ namespace NeoCompose.Tests
             Assert.AreEqual(required, NeoGenericResolution.SubstituteTypeInfo(client, parameter, env).required, "parameter");
         }
 
-        [TestCase(MemberKind.Int, true, true)]
-        [TestCase(MemberKind.Int, false, false)]
-        [TestCase(MemberKind.String, true, false)]
-        public void NullableMethodTypeParametersCloseOverTheirArgument(MemberKind kind, bool argumentRequired, bool expected)
+        /// <summary>
+        /// P127 §4.2. An authored method's <c>T?</c> is always nullable; a
+        /// system one over a non-nullable value type holds that type.
+        /// </summary>
+        [TestCase("m", MemberKind.Int, true, false)]
+        [TestCase("m", MemberKind.Int, false, false)]
+        [TestCase("m", MemberKind.String, true, false)]
+        [TestCase("system_m", MemberKind.Int, true, true)]
+        [TestCase("system_m", MemberKind.String, true, false)]
+        public void NullableMethodTypeParametersCloseOverTheirArgument(string ownerMemberId, MemberKind kind, bool argumentRequired, bool expected)
         {
             var table = new TypeInfo[] { new PrimitiveTypeInfo { type = kind, required = argumentRequired } };
-            var type = new FunctionGenericTypeInfo { type = MemberKind.Generic, required = false, ownerMemberId = "m", index = 0 };
-            var parameter = new FunctionArgumentTypeInfo { type = MemberKind.Generic, required = false, name = "other", ownerMemberId = "m", index = 0 };
+            var type = new FunctionGenericTypeInfo { type = MemberKind.Generic, required = false, ownerMemberId = ownerMemberId, index = 0 };
+            var parameter = new FunctionArgumentTypeInfo { type = MemberKind.Generic, required = false, name = "other", ownerMemberId = ownerMemberId, index = 0 };
 
             Assert.AreEqual(expected, NeoCompose.Runtime.NeoScript.NeoFunctionTypeArguments.Bind(type, table).required);
             Assert.AreEqual(expected, NeoCompose.Runtime.NeoScript.NeoFunctionTypeArguments.Bind(parameter, table).required);
@@ -746,20 +806,18 @@ namespace NeoCompose.Tests
         }
 
         /// <summary>
-        /// P127 §4.2 in generated code. A <c>T</c> slot takes its type
-        /// argument's own nullability, and a <c>T?</c> slot is nullable
-        /// unless the argument is a non-nullable value type: <c>T?</c> over
-        /// <c>int</c> holds an <c>int</c>, while <c>int?</c> is
-        /// <c>Nullable&lt;int&gt;</c> and optional either way.
+        /// P127 §4.2 in generated code, which names only authored type
+        /// parameters. A <c>T</c> slot takes its type argument's own
+        /// nullability, and a <c>T?</c> slot is always nullable.
         /// </summary>
         [TestCase(typeof(int), false, true)]
-        [TestCase(typeof(int), true, true)]
+        [TestCase(typeof(int), true, false)]
         [TestCase(typeof(int?), false, false)]
         [TestCase(typeof(int?), true, false)]
         [TestCase(typeof(string), false, true)]
         [TestCase(typeof(string), true, false)]
         [TestCase(typeof(Mood), false, true)]
-        [TestCase(typeof(Mood), true, true)]
+        [TestCase(typeof(Mood), true, false)]
         public void GeneratedSlotsCloseTheirRequirementOverTheirArgument(Type argument, bool declaredNullable, bool expected)
         {
             using NeoClient client = LoadClient();
@@ -938,8 +996,8 @@ namespace NeoCompose.Tests
                 NeoGenericResolution.SubstituteMember(client, action, env);
 
             Assert.AreEqual(MemberKind.Float, substitutedDelegate.returnTypeInfo.type);
-            // P127 §4.2: a value binding keeps its own nullability under T?.
-            Assert.IsTrue(substitutedDelegate.returnTypeInfo.required);
+            // An authored T? is always nullable; T takes its binding's nullability.
+            Assert.AreEqual(useRequired, substitutedDelegate.returnTypeInfo.required);
             Assert.AreEqual("values", substitutedDelegate.argumentTypes[0].name);
             Assert.AreEqual(MemberKind.String,
                 substitutedDelegate.argumentTypes[0].entryTypeInfo!.type);
@@ -948,7 +1006,7 @@ namespace NeoCompose.Tests
             Assert.AreEqual("value", substitutedAction.argumentTypes[0].name);
             Assert.AreEqual(MemberKind.Float,
                 substitutedAction.argumentTypes[0].type);
-            Assert.IsTrue(substitutedAction.argumentTypes[0].required);
+            Assert.AreEqual(useRequired, substitutedAction.argumentTypes[0].required);
             Assert.AreEqual(MemberKind.Generic, callable.returnTypeInfo.type,
                 "substitution must not mutate the declared open signature");
         }
@@ -1119,7 +1177,11 @@ namespace NeoCompose.Tests
                 ["defaultValue"] = Newtonsoft.Json.Linq.JValue.CreateNull(),
             };
             if (generic)
+            {
+                // A generic override's requirement doesn't inherit, so `T Speed` declares it.
                 wire["genericParamId"] = NeoGenericTestFixture.ParamT;
+                wire["requirement"] = (int)NeoMemberRequirementKind.Required;
+            }
             data.members["speed-override"] = wire.ToObject<Member>()!;
             data.classes["class-damage"].schema["Speed"] = "speed-override";
             using var client = NeoTestSaveStack.ClientFromSchema(data);

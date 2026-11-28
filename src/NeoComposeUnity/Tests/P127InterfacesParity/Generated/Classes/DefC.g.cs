@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class DefC : NeoGeneratedClassValue, IReadOnlyDefC
     {
         internal DefC(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "7dca1c04-dab7-4bff-8f9f-19baeda21e30", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "e8fb4ae5-d3fd-42b8-aace-5a679f42c7dc", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "7dca1c04-dab7-4bff-8f9f-19baeda21e30");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "e8fb4ae5-d3fd-42b8-aace-5a679f42c7dc");
         }
 
         internal static DefC Create(NeoClient client, NeoMemberClass node)
@@ -115,7 +115,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                NeoGeneratedTypesSupport.InvokeInterfaceMember(client, this, "ad3c5c9f-7198-4e74-81dd-9eb3bdbf67f9", NeoInterfaceBody.Set, client.TypeArguments.Of<IDef>(), new object?[] { value });
+                NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "2aa06730-100f-4f48-8905-6fdd74186ebe", NeoInterfaceBody.Set, client.TypeArguments.Of<IDef>(), "2aa06730-100f-4f48-8905-6fdd74186ebe", client.TypeArguments.Of<IDef>(), new object?[] { value });
             }
         }
 

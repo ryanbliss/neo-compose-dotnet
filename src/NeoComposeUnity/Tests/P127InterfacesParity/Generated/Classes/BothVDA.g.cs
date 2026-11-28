@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
     public partial class BothVDA : NeoGeneratedClassValue, IReadOnlyBothVDA
     {
         internal BothVDA(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "76c8d578-ebdd-4a4b-bbaa-e21cf3cd1c88", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "97473d35-a3c4-452f-a94d-2b0bc382f7a4", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "76c8d578-ebdd-4a4b-bbaa-e21cf3cd1c88");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "97473d35-a3c4-452f-a94d-2b0bc382f7a4");
         }
 
         internal static BothVDA Create(NeoClient client, NeoMemberClass node)

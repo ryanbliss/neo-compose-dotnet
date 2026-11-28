@@ -798,16 +798,18 @@ namespace NeoCompose.Runtime
             }
 
             /// <summary>
-            /// P127 §4.2. A slot declared <c>T?</c> on a type parameter that
-            /// is unconstrained, or constrained only by interfaces or by
-            /// <c>Enum</c>, bound to a value kind.
+            /// P127 §4.2. A slot declared <c>T?</c> on a system type parameter
+            /// that is unconstrained, or constrained only by interfaces or by
+            /// <c>Enum</c>, bound to a value kind. An authored <c>T?</c> is
+            /// always nullable.
             /// </summary>
             private bool IsNullableTypeParameterSlot(Member member)
             {
                 if (!IsValueKind(member)
                     || !client.TryGetMember(member.id, out Member? declared)
                     || declared is not GenericMember generic
-                    || generic.Requirement != NeoMemberRequirementKind.Optional)
+                    || generic.Requirement != NeoMemberRequirementKind.Optional
+                    || !NeoTypeRules.IsSystemTypeParameter(generic.genericParamId))
                 {
                     return false;
                 }

@@ -18,13 +18,13 @@ namespace NeoCompose.Tests.P127InterfacesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var result = NeoGeneratedTypesSupport.InvokeInterfaceMember(client, this, "028da9ff-d230-48e2-bcea-e7423bfdb87a", NeoInterfaceBody.Get, client.TypeArguments.Of<IAccO2>(), Array.Empty<object?>());
+                var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "464241c8-a491-4ebd-8944-2a22304e5eee", NeoInterfaceBody.Get, client.TypeArguments.Of<IAccO>(), "8e799c43-a39e-462f-bdb2-34d9e016505a", client.TypeArguments.Of<IAccO2>(), Array.Empty<object?>());
                 return Convert.ToInt32(result);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                NeoGeneratedTypesSupport.InvokeInterfaceMember(client, this, "028da9ff-d230-48e2-bcea-e7423bfdb87a", NeoInterfaceBody.Set, client.TypeArguments.Of<IAccO2>(), new object?[] { value });
+                NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "464241c8-a491-4ebd-8944-2a22304e5eee", NeoInterfaceBody.Set, client.TypeArguments.Of<IAccO>(), "8e799c43-a39e-462f-bdb2-34d9e016505a", client.TypeArguments.Of<IAccO2>(), new object?[] { value });
             }
         }
     }
