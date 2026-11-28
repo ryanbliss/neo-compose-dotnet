@@ -182,8 +182,6 @@ namespace NeoCompose.Runtime
         private const string SourceOwnerClassId = "$type-source";
         private const string DeclaredOwnerClassId = "$declared";
         private const string DependentParam = "*";
-        private const string AnimationChildOverridesMemberId = "system_a5905750-c472-46a8-89e9-f04f0bf66696";
-        private const string AnimationChildOverridesEntryMemberId = "system_86688965-6b26-529e-95f3-a4070f022582";
 
         private static readonly TypeDefinition SourceOwner = new(MemberKind.Class, classId: SourceOwnerClassId);
         private static readonly TypeDefinition DeclaredOwner = new(MemberKind.Class, classId: DeclaredOwnerClassId);
@@ -1777,24 +1775,10 @@ namespace NeoCompose.Runtime
                 case GenericMember:
                     return true;
                 case ClassMember classMember:
-                    return classMember.DeclaredInterfaceId is not null || AdmitsNarrowedConstruction(client, classMember);
+                    return classMember.DeclaredInterfaceId is not null || NeoGenericResolution.AdmitsNarrowedConstruction(client, classMember);
                 default:
                     return false;
             }
-        }
-
-        private static bool AdmitsNarrowedConstruction(NeoClient client, Member slot)
-        {
-            var visited = new HashSet<string>(StringComparer.Ordinal);
-            Member? current = slot;
-            while (current is not null && !string.IsNullOrEmpty(current.id) && visited.Add(current.id))
-            {
-                if (current.id is AnimationChildOverridesMemberId or AnimationChildOverridesEntryMemberId)
-                    return true;
-                if (string.IsNullOrEmpty(current.extendsMemberId) || !client.TryGetMember(current.extendsMemberId!, out current))
-                    return false;
-            }
-            return false;
         }
 
         /// <summary>The source's binding at <paramref name="path"/>, as a sourced type.</summary>

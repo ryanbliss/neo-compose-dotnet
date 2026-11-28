@@ -2475,8 +2475,6 @@ namespace NeoCompose.Runtime
             return NeoSlotAdmission.Ok;
         }
 
-        private const string AnimationChildOverridesMemberId = "system_a5905750-c472-46a8-89e9-f04f0bf66696";
-        private const string AnimationChildOverridesEntryMemberId = "system_86688965-6b26-529e-95f3-a4070f022582";
         private const string AnimationChildOverrideEntryParamId = "system_de23448a-45be-4e3f-8965-072a545e08f0";
 
         /// <summary>
@@ -2498,25 +2496,27 @@ namespace NeoCompose.Runtime
                 && slotSignature.required == valueSignature.required
                 && slotSignature.type == MemberKind.Class
                 && valueSignature.type == MemberKind.Class
-                && IsAnimationChildOverrideEntrySlot(client, slotMember)
+                && AdmitsNarrowedConstruction(client, slotMember)
                 && client.ClassChainContains(valueSignature.classId!, slotSignature.classId!);
         }
 
         /// <summary>
-        /// Whether <paramref name="slotMember"/> is, or overrides through
-        /// <c>extendsMemberId</c>, an animation frame's child-override list
-        /// or its entry.
+        /// Whether a class slot binds NeoAnimationChildOverride's TEntry, so
+        /// each row may narrow it. A slot that spells no arguments reads its
+        /// base's through <c>extendsMemberId</c>. The server's
+        /// <c>admitsNarrowedConstruction</c>.
         /// </summary>
-        private static bool IsAnimationChildOverrideEntrySlot(NeoClient client, Member slotMember)
+        internal static bool AdmitsNarrowedConstruction(NeoClient client, Member slot)
         {
             var visited = new HashSet<string>(StringComparer.Ordinal);
-            Member? current = slotMember;
-            while (current is not null && !string.IsNullOrEmpty(current.id) && visited.Add(current.id))
+            Member? current = slot;
+            while (current is not null)
             {
-                if (current.id is AnimationChildOverridesMemberId or AnimationChildOverridesEntryMemberId)
-                    return true;
-                if (string.IsNullOrEmpty(current.extendsMemberId) || !client.TryGetMember(current.extendsMemberId!, out current))
+                if (current is ClassMember { DeclaredInterfaceId: null, classArguments: { } arguments })
+                    return arguments.ContainsKey(AnimationChildOverrideEntryParamId);
+                if (string.IsNullOrEmpty(current.extendsMemberId) || !visited.Add(current.extendsMemberId!))
                     return false;
+                client.TryGetMember(current.extendsMemberId!, out current);
             }
             return false;
         }

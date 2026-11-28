@@ -23,7 +23,7 @@ namespace NeoCompose.Tests
     public sealed class P127TypeSourceTests
     {
         private const string ProjectId = "p127-type-source";
-        private const string ChildOverridesEntryMemberId = "system_86688965-6b26-529e-95f3-a4070f022582";
+        private const string ChildOverrideEntryParamId = "system_de23448a-45be-4e3f-8965-072a545e08f0";
 
         private static readonly TypeBinding Int = TestTypeBindings.Of(MemberKind.Int);
 
@@ -469,23 +469,41 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void KeepsTheStampOfAClassRowInASlotThatAdmitsANarrowerConstruction()
+        public void KeepsTheStampOfAChildOverrideWhateverSlotHoldsIt()
         {
-            // The frame ChildOverrides entry declares Holder<int>; each row
-            // may narrow it, so its placement can't spell the row's type.
+            // A variant's childOverrides parameter spells NeoAnimationChildOverride<
+            // NeoObjectBase> through a binding view no stored member backs; each
+            // row narrows TEntry to its selector's class, so only its stamp spells it.
+            TypeBinding objectBase = TestTypeBindings.Class("object-base");
+            TypeBinding pants = TestTypeBindings.Class("pants");
             using NeoClient client = BuildClient(data =>
             {
-                ClassMember entry = ClassSlot("entry-override", "Entry", "holder", TestTypeBindings.Arguments(("T", Int)));
-                entry.extendsMemberId = ChildOverridesEntryMemberId;
-                data.members[entry.id] = entry;
-                data.members[ChildOverridesEntryMemberId] = ClassSlot(ChildOverridesEntryMemberId, "Entry", "holder", TestTypeBindings.Arguments(("T", Int)));
+                data.classes["object-base"] = Class("object-base", "ObjectBase", new());
+                data.classes["pants"] = Class("pants", "Pants", new());
+                data.classes["pants"].extendsClassId = "object-base";
+                data.classes["override"] = Class("override", "Override", new(), ChildOverrideEntryParamId);
+                data.classes["pants-override"] = Class("pants-override", "PantsOverride", new());
+                data.classes["pants-override"].extendsClassId = "override";
+                data.classes["pants-override"].extendsGenericBindings = TestTypeBindings.Arguments((ChildOverrideEntryParamId, pants));
+                // An override that spells no arguments reads its base's.
+                data.members["base-slot"] = ClassSlot("base-slot", "Entry", "override", TestTypeBindings.Arguments((ChildOverrideEntryParamId, objectBase)));
+                ClassMember derived = ClassSlot("derived-slot", "Entry", "override", null);
+                derived.extendsMemberId = "base-slot";
+                data.members[derived.id] = derived;
             });
-            var graph = new Graph(HolderRows(ListOf(Int), Arr("h.payload")));
-            NeoTypeSourcePosition? position = Root(client, "h", "entry-override");
-            NeoTypeSources.Place(client, graph, position);
-            Assert.That(NeoTypeSources.Violations(client, graph, position), Is.Empty);
-            Assert.That(graph["h"].genericBindings, Is.EqualTo(Stamped(ListOf(Int))));
-            Assert.That(graph["h.payload"].typeSource, Is.EqualTo(NeoTypeSource.AtPath("h", new[] { "T" })));
+            ClassMember slot = ClassSlot("binding-view:1", "", "override", TestTypeBindings.Arguments((ChildOverrideEntryParamId, objectBase)));
+            Dictionary<string, TypeBinding> stamp = TestTypeBindings.Stamp((ChildOverrideEntryParamId, pants));
+            foreach (JsonMember placement in new[] { slot, MemberOf(client, "derived-slot") })
+            {
+                var graph = new Graph(new MemberValue[] { Obj("o", new(), "override", stamp) });
+                NeoTypeSourcePosition? position = NeoTypeSources.RootPosition(client, "o", placement);
+                NeoTypeSources.Place(client, graph, position);
+                Assert.That(NeoTypeSources.Violations(client, graph, position), Is.Empty, placement.id);
+                Assert.That(graph["o"].genericBindings, Is.EqualTo(stamp), placement.id);
+                Assert.That(graph["o"].typeSource, Is.Null, placement.id);
+            }
+            NeoSlotAdmission admission = NeoGenericResolution.ConstructedSlotAccepts(client, slot, "pants-override", NeoGenericResolution.EmptyEnv);
+            Assert.That(admission.ok, Is.True, admission.reason);
         }
 
         [Test]
