@@ -2478,8 +2478,8 @@ namespace NeoCompose.Runtime
         private const string AnimationChildOverrideEntryParamId = "system_de23448a-45be-4e3f-8965-072a545e08f0";
 
         /// <summary>
-        /// Whether a slot argument admits the row's: invariantly equal, or, for
-        /// an animation frame's child-override entry, the row's override class
+        /// Whether a slot argument admits the row's: invariantly equal, or, in
+        /// a slot binding NeoAnimationChildOverride's TEntry, the row's class
         /// descending from the slot's (the server's
         /// <c>constructedSlotArgumentAccepts</c>).
         /// </summary>
