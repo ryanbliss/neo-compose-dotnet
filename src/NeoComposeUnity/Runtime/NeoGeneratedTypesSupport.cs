@@ -6902,6 +6902,9 @@ namespace NeoCompose.Runtime
                 return replacement;
             }
 
+            internal NeoConstructorValueReference? Source(object? value) =>
+                NeoScript.NSGetterEvaluator.ConstructorReferenceOf(value, context);
+
             internal NeoConstructorValueReference? Reference(object? value)
             {
                 var source = NeoScript.NSGetterEvaluator.ConstructorReferenceOf(value, context);
@@ -6930,7 +6933,8 @@ namespace NeoCompose.Runtime
                 return value;
             if (value is NeoScript.RuntimeTuple)
                 value = NeoScript.NSGetterEvaluator.ResolveStoredCollection(value, ctx);
-            insertion ??= new CollectionInsertion(plan, ctx, ownership, trackCollections: false);
+            // A tuple's local collection element becomes its row, as a tuple entry's does.
+            insertion ??= new CollectionInsertion(plan, ctx, ownership, trackCollections: member is TupleMember && plan is not null);
             var rows = new List<MemberValue>();
             var env = targetEnv ?? (ctx.thisValue is null
                 ? NeoGenericResolution.EmptyEnv
@@ -8368,10 +8372,15 @@ namespace NeoCompose.Runtime
 
             // An object slot boxes a value, and holds a class value by
             // reference as a class field does (P127 §1.2).
+            // A box written over a class value takes a new row: the old row stays that value's.
+            string? boxId = insertion?.Destination(destinationId) is ObjectMemberValue { valueType: null } classRow
+                && !string.IsNullOrEmpty(classRow.classId) ? null : destinationId;
             if (member is ObjectMember objectSlot && runtimeValue is not null)
             {
-                if (HeldClassId(client, runtimeValue, valueReference) is not string heldClassId)
-                    return MaterializeObjectBox(client, objectSlot, runtimeValue, rows, nowIso, valueReference, path, insertion, destinationId);
+                // A tuple element imports its class value below, where a rewrite may keep it.
+                Func<object?, NeoConstructorValueReference?> heldReference = tupleAssignment is { } element ? element.Source : valueReference;
+                if (HeldClassId(client, runtimeValue, heldReference) is not string heldClassId)
+                    return MaterializeObjectBox(client, objectSlot, runtimeValue, rows, nowIso, valueReference, path, insertion, boxId);
                 RequireObjectSlotHolds(client, member, member.name, new ObjectMemberValue { id = member.name, classId = heldClassId }, new NeoSlotContext(client));
             }
             if (member is ClassMember { DeclaredInterfaceId: not null }
@@ -8381,7 +8390,7 @@ namespace NeoCompose.Runtime
                 TypeInfo declared = NeoNSFunctionRuntime.TypeInfoFromBindingMember(client, member, genericEnv, new HashSet<string>());
                 NeoScriptExecutor.RequireStoredInterfaceValue(declared, runtimeValue, context, member.name);
                 var slot = new ObjectMember { id = member.id, name = member.name, kind = MemberKind.Object };
-                return MaterializeObjectBox(client, slot, runtimeValue, rows, nowIso, valueReference, path, insertion, destinationId);
+                return MaterializeObjectBox(client, slot, runtimeValue, rows, nowIso, valueReference, path, insertion, boxId);
             }
             if (runtimeValue is not null && member is ClassMember comparerSlot
                 && NeoScript.NSGetterEvaluator.UnwrapComparer(runtimeValue) is { } runtimeComparer)
