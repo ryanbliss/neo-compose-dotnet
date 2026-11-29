@@ -593,6 +593,16 @@ namespace NeoCompose.Runtime.Json
         [JsonIgnore]
         internal NeoBoundNSFunctionSignature? BoundSignatures;
 
+        /// <summary>
+        /// #2395. The parameters of the declaration this site binds to
+        /// statically, whose defaults complete a short call, and the schema
+        /// resolution they were read under.
+        /// </summary>
+        [JsonIgnore]
+        internal FunctionArgumentTypeInfo[]? staticCalleeArguments;
+        [JsonIgnore]
+        internal object? staticCalleeResolution;
+
         void ISchemaResolutionSite.ForgetResolution()
         {
             resolvedTargets = null;

@@ -36,7 +36,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "1b4d01ec-de34-401d-9b20-bfa25c8c2e65" => new GOE<U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "825249fa-036b-44b9-99e4-5e98978a0450" => new GOE<U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GOE' without a concrete client type id."),
                 };
             });
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "1b4d01ec-de34-401d-9b20-bfa25c8c2e65" => new GOE<U>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "825249fa-036b-44b9-99e4-5e98978a0450" => new GOE<U>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GOE' without a concrete client type id."),
                 };
             });
@@ -78,7 +78,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
 
         public override int V(U a, int b)
         {
-            var result = InvokeFunction("V#962334c8-6c92-4998-9cb9-b1ea9b82e0e1", a, b);
+            var result = InvokeFunction("V#68276686-ccf2-4f8a-ae68-38a99c3e398e", a, b);
             return Convert.ToInt32(result);
         }
 

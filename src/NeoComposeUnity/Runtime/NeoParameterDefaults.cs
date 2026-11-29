@@ -75,6 +75,31 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
+        /// #2395. <paramref name="argumentTypes"/> with each parameter's
+        /// default replaced by an override's own <paramref name="defaults"/>.
+        /// Names, types and modes stay the declaration's.
+        /// </summary>
+        internal static FunctionArgumentTypeInfo[] WithOverrideDefaults(
+            FunctionArgumentTypeInfo[] argumentTypes,
+            ParameterDefaultValue?[] defaults,
+            string subject)
+        {
+            if (defaults.Length != argumentTypes.Length)
+            {
+                throw new NSGetterRuntimeError(
+                    $"{subject} declares {defaults.Length} parameter default(s) for {argumentTypes.Length} parameter(s).");
+            }
+            var redeclared = new FunctionArgumentTypeInfo[argumentTypes.Length];
+            for (int index = 0; index < argumentTypes.Length; index++)
+            {
+                var parameter = (FunctionArgumentTypeInfo)argumentTypes[index].ShallowClone();
+                parameter.defaultValue = defaults[index];
+                redeclared[index] = parameter;
+            }
+            return redeclared;
+        }
+
+        /// <summary>
         /// Converts a stored parameter default (P65 §3.1) to the runtime value
         /// the way a member literal default of the same kind materializes: the
         /// enum payload's single option id becomes the id-array runtime enum

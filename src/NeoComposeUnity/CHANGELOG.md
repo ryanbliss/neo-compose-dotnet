@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- An override keeps its own parameter defaults, and a call fills omitted arguments from the declaration it binds to statically, as C# does. With `B.F(int x = 1)` overridden by `D.F(int x = 2)`, `new D().F()` passes 2 and `B b = new D(); b.F()` passes 1. A `base.F()` call uses the base's default, and a call through an interface uses the interface member's. Before, every call used the root declaration's defaults. Function rows read the new optional `argumentDefaults` field (`FunctionMember.argumentDefaults` and `NSFunctionMember.argumentDefaults`); a row without it inherits, so existing exports load unchanged.
+
 ## [0.82.0] - 2026-11-28
 
 - Fixed: edit-mode loads no longer hang waiting for audio data. `NeoAssetDatabase.LoadDefaultAsync`, `PreloadAudioAsync`, and `NeoLoader` still request preloaded audio data in edit mode, but only wait for it in play mode. In edit mode a background-loading clip whose data was unloaded can stay `Loading` until play mode runs, so editor tooling such as the post-synchronize processor could wait forever. No API changes.

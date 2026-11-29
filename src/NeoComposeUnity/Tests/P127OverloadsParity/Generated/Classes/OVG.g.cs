@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class OVG<T> : NeoGeneratedClassValue, IReadOnlyOVG<T>
     {
         internal OVG(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "e0173850-e669-487e-865e-d79afea5e46f", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "0b9a7306-4ee5-426f-a264-88c0fcee328a", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -40,9 +40,9 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "3b733be9-1e8c-4f32-afbb-719089211f13" => (OVG<T>)(object)new OVGM(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "c1a537aa-ac47-442b-b2cf-8450575421f3" => (OVG<T>)(object)new OVGF(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "e0173850-e669-487e-865e-d79afea5e46f" => new OVG<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "7bf620fb-87a1-4726-99a3-510be4480550" => (OVG<T>)(object)new OVGM(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "f734a406-8918-40a1-887c-772e9503e55d" => (OVG<T>)(object)new OVGF(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "0b9a7306-4ee5-426f-a264-88c0fcee328a" => new OVG<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'OVG' without a concrete client type id."),
                 };
             });
@@ -55,9 +55,9 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "3b733be9-1e8c-4f32-afbb-719089211f13" => (OVG<T>)(object)new OVGM(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "c1a537aa-ac47-442b-b2cf-8450575421f3" => (OVG<T>)(object)new OVGF(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "e0173850-e669-487e-865e-d79afea5e46f" => new OVG<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "7bf620fb-87a1-4726-99a3-510be4480550" => (OVG<T>)(object)new OVGM(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "f734a406-8918-40a1-887c-772e9503e55d" => (OVG<T>)(object)new OVGF(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "0b9a7306-4ee5-426f-a264-88c0fcee328a" => new OVG<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'OVG' without a concrete client type id."),
                 };
             });
@@ -88,19 +88,19 @@ namespace NeoCompose.Tests.P127OverloadsParity
 
         public virtual int F(T x)
         {
-            var result = InvokeFunction("F#d25c9489-5c2a-42c6-8979-aa8bda42220e", (object?)(x));
+            var result = InvokeFunction("F#151247a4-a01d-4105-95a1-926299f70774", (object?)(x));
             return Convert.ToInt32(result);
         }
 
         public virtual int F(string s)
         {
-            var result = InvokeFunction("F#a2d1d9bf-e39f-4bc2-830e-d7c6a8c9d416", (object?)(s));
+            var result = InvokeFunction("F#881893bb-e365-4e4b-bf6a-d137f7781879", (object?)(s));
             return Convert.ToInt32(result);
         }
 
         public virtual int F(bool b)
         {
-            var result = InvokeFunction("F#d7f55ebf-35a2-4bda-b475-2fe4b3593e96", (object?)(b));
+            var result = InvokeFunction("F#07fddf17-5788-4bd1-a2d8-6f91c52cab86", (object?)(b));
             return Convert.ToInt32(result);
         }
 
