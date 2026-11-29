@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The evaluator runs a list `Reverse` mutation, which Compose now compiles for a `list.Reverse()` or `list.Reverse(index, count)` statement on a `List<T>`. It reverses the list in place, as C#'s `List<T>.Reverse` does, for locals, aliases, statics, fields and stored lists, and throws `NeoArgumentOutOfRangeError` or `NeoArgumentError` for a bad range. Reverse on an `IEnumerable<T>`, a query result or a set stays LINQ's. No API changes.
+
 - A default value moved out of its field by a script, as in `var c = p.Pet; p.Pet = new Cat(); p.Other = c;`, can be stored in another field. When `p` was stored, the write failed with "Class value '…' is already owned by parent value '…'", because the SDK still counted the value's old field as its owner. No API changes.
 
 ## [0.82.0] - 2026-11-28
