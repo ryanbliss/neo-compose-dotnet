@@ -21,6 +21,8 @@ namespace NeoCompose.Tests.P127TypesParity
 
         bool TryWritable(out RcPen writable);
 
+        object? Obj { get; }
+
         RcAn? Other { get; }
 
         RcCat Pet { get; }
@@ -33,7 +35,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class RcPen : NeoGeneratedClassValue, IReadOnlyRcPen
     {
         internal RcPen(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "c1fb1965-d3ba-4886-9308-cdc6a2f53f6d", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "5d3fb430-ae7e-4256-ab4a-410d8a6288e1", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,21 +44,22 @@ namespace NeoCompose.Tests.P127TypesParity
         {
         }
 
-        public RcPen(RcCat? Pet = null, RcAn? Other = null, RcCat? Spare = null, IRcSays? Voice = null)
-            : this(TestProjectNeo.RequireInstance().Client, CreateFactoryNode(Pet, Other, Spare, Voice), false, NeoValueOwnership.Session)
+        public RcPen(RcCat? Pet = null, RcAn? Other = null, RcCat? Spare = null, IRcSays? Voice = null, object? Obj = null)
+            : this(TestProjectNeo.RequireInstance().Client, CreateFactoryNode(Pet, Other, Spare, Voice, Obj), false, NeoValueOwnership.Session)
         {
         }
 
-        private static NeoMemberClassWritable CreateFactoryNode(RcCat? Pet = null, RcAn? Other = null, RcCat? Spare = null, IRcSays? Voice = null)
+        private static NeoMemberClassWritable CreateFactoryNode(RcCat? Pet = null, RcAn? Other = null, RcCat? Spare = null, IRcSays? Voice = null, object? Obj = null)
         {
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "c1fb1965-d3ba-4886-9308-cdc6a2f53f6d",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pet", "a3e5b5b7-6051-4588-ade9-ac695c287b34", Pet),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Other", "f926b61c-2937-4218-9383-37e9a7762878", Other),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Spare", "de2a9611-f073-4810-ad73-5f7718758d24", Spare),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Voice", "08ac8d1d-63f1-41a6-b047-f4520360c33c", Voice)
+                "5d3fb430-ae7e-4256-ab4a-410d8a6288e1",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pet", "e50fd0a5-9284-4d87-bf57-f9b115c521e6", Pet),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Other", "61131969-e9e5-45a5-afdf-4f37ad26ff96", Other),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Spare", "13640378-8c81-4a89-a249-075394ffb86d", Spare),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Voice", "1fb9ea16-c154-4982-b466-2316a9a7fe84", Voice),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Obj", "ec835082-3301-4c5e-b825-0ec33b2ebff8", Obj)
             );
         }
 
@@ -107,6 +110,18 @@ namespace NeoCompose.Tests.P127TypesParity
         public bool TryWritable(out RcPen writable)
         {
             return TryWritable<RcPen>(out writable);
+        }
+
+        public object? Obj
+        {
+            get
+            {
+                return NeoGeneratedTypesSupport.ReadObjectValue(node.Get<NeoMemberObject>("Obj"));
+            }
+            set
+            {
+                NeoGeneratedTypesSupport.SetValue(writableNode, "Obj", NeoGeneratedTypesSupport.ObjectValue(client, writableNode.Get<NeoMemberObject>("Obj"), value));
+            }
         }
 
         public RcAn? Other
@@ -197,6 +212,8 @@ namespace NeoCompose.Tests.P127TypesParity
             public static readonly NeoField<RcCat?> Spare = new("Spare");
 
             public static readonly NeoField<IRcSays?> Voice = new("Voice");
+
+            public static readonly NeoField<object?> Obj = new("Obj");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
@@ -207,6 +224,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 [Fields.Other] = () => null,
                 [Fields.Spare] = () => null,
                 [Fields.Voice] = () => null,
+                [Fields.Obj] = () => null,
             };
         }
 
@@ -228,6 +246,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 [Fields.Other] = () => Other,
                 [Fields.Spare] = () => Spare,
                 [Fields.Voice] = () => Voice,
+                [Fields.Obj] = () => Obj,
             };
         }
 

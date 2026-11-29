@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class HeldVia : NeoGeneratedClassValue, IReadOnlyHeldVia
     {
         internal HeldVia(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "638e4dea-fbd5-401c-803a-221602254735", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "79889f0f-3a72-429c-a954-9b93dc2887d0", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127TypesParity
         public static bool AsPet<T>(IReadOnlyList<T> l)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "e7f4e489-50a0-4f35-84c7-989e5e83ca8e");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "022b64b4-f161-494f-a8a3-b174fcd1177b");
             var result = node.InvokeGenericStatic(new object?[] { l }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return (bool)result!;
         }
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127TypesParity
         public static bool Elem<T>(IReadOnlyList<T> l)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a1a5994b-0867-4d23-ab64-1b1f28cb05e9");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "d5a93bc2-9343-40b3-ab16-1fe6be9a6be5");
             var result = node.InvokeGenericStatic(new object?[] { l }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return (bool)result!;
         }
@@ -53,7 +53,7 @@ namespace NeoCompose.Tests.P127TypesParity
         public static bool Make<T>(NeoDelegateValue make)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "614aa67d-9c83-41c2-ba11-f3b6e6596fc2");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "739c3dd7-7a0a-4c29-90b7-23a80f825ed9");
             var result = node.InvokeGenericStatic(new object?[] { make }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return (bool)result!;
         }
@@ -61,7 +61,7 @@ namespace NeoCompose.Tests.P127TypesParity
         public static int MakeAdd<T>(NeoDelegateValue make)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "e9e3132e-9c08-4bf6-b0fe-6efea3a63e6f");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "9856cd82-5c43-475c-a8e4-80fefb0e1513");
             var result = node.InvokeGenericStatic(new object?[] { make }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return Convert.ToInt32(result);
         }
@@ -69,7 +69,7 @@ namespace NeoCompose.Tests.P127TypesParity
         public static bool MakeIntList<T>(NeoDelegateValue make)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "d1289657-c6de-4609-8780-cf99131bdbc2");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "c6396be7-780c-4284-a537-fde3e9bed37b");
             var result = node.InvokeGenericStatic(new object?[] { make }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return (bool)result!;
         }
@@ -77,7 +77,7 @@ namespace NeoCompose.Tests.P127TypesParity
         public static bool Tup<T>((T, int) t)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "445f2ae7-b785-4912-b212-6bf65b53dde3");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "027b21fc-73c2-41be-b63e-276e9fd7d0f7");
             var result = node.InvokeGenericStatic(new object?[] { t }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return (bool)result!;
         }
@@ -90,7 +90,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "638e4dea-fbd5-401c-803a-221602254735");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "79889f0f-3a72-429c-a954-9b93dc2887d0");
         }
 
         internal static HeldVia Create(NeoClient client, NeoMemberClass node)

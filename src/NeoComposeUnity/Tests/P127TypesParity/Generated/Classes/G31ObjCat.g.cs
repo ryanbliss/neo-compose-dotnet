@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class G31ObjCat : NeoGeneratedClassValue, IReadOnlyG31ObjCat
     {
         internal G31ObjCat(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "0caac3a7-3ec9-41da-85ae-e91bc1c5cb39", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "cd54f5e8-73d8-4ce0-b075-122594b7b16f", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -48,9 +48,9 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "0caac3a7-3ec9-41da-85ae-e91bc1c5cb39",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Lives", "92a6fab6-16bc-4468-a0fd-38d03f0df4a8", Lives),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Toys", "8c54747a-c954-487c-8d13-019ff5c073ac", Toys)
+                "cd54f5e8-73d8-4ce0-b075-122594b7b16f",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Lives", "d59f274d-b556-4164-bce7-555544dda4d1", Lives),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Toys", "d9a2212b-c333-4e16-82f2-99ce1ec4d3a8", Toys)
             );
         }
 

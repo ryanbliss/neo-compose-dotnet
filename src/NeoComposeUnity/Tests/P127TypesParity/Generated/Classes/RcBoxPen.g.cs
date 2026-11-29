@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class RcBoxPen : NeoGeneratedClassValue, IReadOnlyRcBoxPen
     {
         internal RcBoxPen(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "0269e3a8-0ff8-40b9-b5cc-4de45804b548", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "5dd9dfa4-bfbb-4a2f-bb86-8d7fce1a17b0", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -48,9 +48,9 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "0269e3a8-0ff8-40b9-b5cc-4de45804b548",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("B", "7f4cd16e-13fe-43ae-b3ac-684ee1afc944", B),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("O", "35b4a7a4-2949-4604-9c05-abdafc92055a", O)
+                "5dd9dfa4-bfbb-4a2f-bb86-8d7fce1a17b0",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("B", "4f643893-3bad-4a1b-bb36-36b2eb533e6e", B),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("O", "1bfa36fc-4cf6-4bec-a994-bf3973959eb8", O)
             );
         }
 

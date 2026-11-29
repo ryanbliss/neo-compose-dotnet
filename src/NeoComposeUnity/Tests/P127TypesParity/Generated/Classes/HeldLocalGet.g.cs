@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class HeldLocalGet : NeoGeneratedClassValue, IReadOnlyHeldLocalGet
     {
         internal HeldLocalGet(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "64669660-a1b3-4acc-92fa-f69632d43648", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "3fd53839-de11-4662-9a9f-2274c2f2e79b", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "64669660-a1b3-4acc-92fa-f69632d43648");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "3fd53839-de11-4662-9a9f-2274c2f2e79b");
         }
 
         internal static HeldLocalGet Create(NeoClient client, NeoMemberClass node)

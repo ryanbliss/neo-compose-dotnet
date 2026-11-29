@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class R3TupleStore : NeoGeneratedClassValue, IReadOnlyR3TupleStore
     {
         internal R3TupleStore(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "298ef9e0-efd7-4eaf-b4a2-2a760ac03204", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "3d1b1d98-2e0e-4e8e-99b9-e2135440af05", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,14 +39,14 @@ namespace NeoCompose.Tests.P127TypesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "259224ab-2ce1-4b6e-81b4-6ff6f840425f", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "8268751c-d764-44bd-89d0-9ed5bb710d2e", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberClassWritable>();
                 return global::NeoCompose.Tests.P127TypesParity.R3TupleTake.CreateWritable(client, (NeoMemberClassWritable)child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "259224ab-2ce1-4b6e-81b4-6ff6f840425f", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "8268751c-d764-44bd-89d0-9ed5bb710d2e", NeoValueOwnership.Session);
                 binding.BindValue(value);
             }
         }
@@ -59,7 +59,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "298ef9e0-efd7-4eaf-b4a2-2a760ac03204");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "3d1b1d98-2e0e-4e8e-99b9-e2135440af05");
         }
 
         internal static R3TupleStore Create(NeoClient client, NeoMemberClass node)

@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class R4ListSetStore : NeoGeneratedClassValue, IReadOnlyR4ListSetStore
     {
         internal R4ListSetStore(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "a36260b7-cfd4-435b-a8cc-77ecf1cce90d", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "ec77e2b6-c88a-4cba-8c5e-4f775249ad76", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,14 +39,14 @@ namespace NeoCompose.Tests.P127TypesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "76554d09-71c6-41a9-ac36-5824d25d2cc2", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "905d985b-0a82-4331-9bb7-1b7797c6f627", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberClassWritable>();
                 return global::NeoCompose.Tests.P127TypesParity.R4ListSetTake.CreateWritable(client, (NeoMemberClassWritable)child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "76554d09-71c6-41a9-ac36-5824d25d2cc2", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "905d985b-0a82-4331-9bb7-1b7797c6f627", NeoValueOwnership.Session);
                 binding.BindValue(value);
             }
         }
@@ -59,7 +59,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a36260b7-cfd4-435b-a8cc-77ecf1cce90d");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "ec77e2b6-c88a-4cba-8c5e-4f775249ad76");
         }
 
         internal static R4ListSetStore Create(NeoClient client, NeoMemberClass node)
