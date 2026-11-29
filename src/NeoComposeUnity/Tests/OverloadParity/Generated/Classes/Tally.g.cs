@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.OverloadParity
     public partial class Tally : NeoGeneratedClassValue, IReadOnlyTally
     {
         internal Tally(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "9880a208-1589-458d-a41c-c8c07e927272", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "55bc1d34-db2c-47c3-bf29-da8f9f0f0a46", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.OverloadParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "9880a208-1589-458d-a41c-c8c07e927272",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Count", "e6220014-3ef5-487e-a83f-c94e430a77d9", Count)
+                "55bc1d34-db2c-47c3-bf29-da8f9f0f0a46",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Count", "28948fc4-a03c-46a4-836f-f9e72cbc3d11", Count)
             );
         }
 
