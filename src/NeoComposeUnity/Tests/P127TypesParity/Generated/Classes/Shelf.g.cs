@@ -31,7 +31,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class Shelf : NeoGeneratedClassValue, IReadOnlyShelf
     {
         internal Shelf(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "4a59a9aa-ac57-49f1-90ac-4349022866ff", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "a087a066-38ea-4879-afa0-42515aa0ea98", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -50,10 +50,10 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "4a59a9aa-ac57-49f1-90ac-4349022866ff",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Item", "76ef20f5-c9b3-4c9e-b615-74709d1616d1", Item),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pair", "acf0d7ff-9929-4023-aceb-c14d5ac67b4e", Pair),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Items", "82b4b27b-c792-436c-a73e-6217f31582ab", Items)
+                "a087a066-38ea-4879-afa0-42515aa0ea98",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Item", "0a2fd225-b9b2-48d2-bbe7-775a257c3431", Item),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pair", "51576967-7ea5-4a0d-ad35-7e5bab6cccec", Pair),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Items", "a00f6e95-95bb-46d6-9d9f-04e5e00dde20", Items)
             );
         }
 

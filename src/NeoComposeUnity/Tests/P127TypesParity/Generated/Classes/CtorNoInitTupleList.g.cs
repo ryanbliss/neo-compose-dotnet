@@ -21,13 +21,13 @@ namespace NeoCompose.Tests.P127TypesParity
 
         bool TryWritable(out CtorNoInitTupleList writable);
 
-        NeoReadOnlyList<(int, int)> Val { get; }
+        NeoList<(int, int)> Val { get; }
     }
 
     public partial class CtorNoInitTupleList : NeoGeneratedClassValue, IReadOnlyCtorNoInitTupleList
     {
         internal CtorNoInitTupleList(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "62c4f574-b132-462c-9705-b0c89aa18e22", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "cd2231db-bca6-493d-877f-99172b0ac359", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,12 +37,12 @@ namespace NeoCompose.Tests.P127TypesParity
         }
 
         public CtorNoInitTupleList(IReadOnlyList<(int, int)> v)
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "62c4f574-b132-462c-9705-b0c89aa18e22", "d9777609-335f-4b13-9a0b-d8ef0ae8a852", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("v", v) }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "cd2231db-bca6-493d-877f-99172b0ac359", "93eeb669-d8c1-435f-8dbe-00f5a029c6a7", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("v", v) }), false, NeoValueOwnership.Session)
         {
         }
 
         public CtorNoInitTupleList()
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "62c4f574-b132-462c-9705-b0c89aa18e22", null, new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "cd2231db-bca6-493d-877f-99172b0ac359", null, new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
         {
         }
 
@@ -101,17 +101,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Val");
                 if (TryGetStoredView<NeoList<(int, int)>>("Val", memberNode, out var cached)) return cached;
-                return CacheStoredView("Val", memberNode, new NeoList<(int, int)>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Val"), (client, child) => NeoGeneratedTypesSupport.ReadTuple<(int, int)>(NeoGeneratedTypesSupport.ReadTupleValue((NeoMemberTuple)child), 2, NeoGeneratedTypesSupportReadTupleValueNeoMemberTuplechildTuple => { int Element0() { return Convert.ToInt32(NeoGeneratedTypesSupport.TupleElement(NeoGeneratedTypesSupportReadTupleValueNeoMemberTuplechildTuple, 0)); } int Element1() { return Convert.ToInt32(NeoGeneratedTypesSupport.TupleElement(NeoGeneratedTypesSupportReadTupleValueNeoMemberTuplechildTuple, 1)); } return (Element0(), Element1()); }), item => NeoGeneratedTypesSupport.TupleValue(client, writableNode.Get<NeoMemberListWritable>("Val"), item), () => ThrowIfReadOnly("CtorNoInitTupleList.Val"), () => IsReadOnly));
-            }
-        }
-
-        NeoReadOnlyList<(int, int)> IReadOnlyCtorNoInitTupleList.Val
-        {
-            get
-            {
-                var memberNode = node.Get<NeoMemberList>("Val");
-                if (TryGetStoredView<NeoReadOnlyList<(int, int)>>("Val", memberNode, out var cached)) return cached;
-                return CacheStoredView("Val", memberNode, new NeoReadOnlyList<(int, int)>(client, memberNode, (client, child) => NeoGeneratedTypesSupport.ReadTuple<(int, int)>(NeoGeneratedTypesSupport.ReadTupleValue((NeoMemberTuple)child), 2, NeoGeneratedTypesSupportReadTupleValueNeoMemberTuplechildTuple => { int Element0() { return Convert.ToInt32(NeoGeneratedTypesSupport.TupleElement(NeoGeneratedTypesSupportReadTupleValueNeoMemberTuplechildTuple, 0)); } int Element1() { return Convert.ToInt32(NeoGeneratedTypesSupport.TupleElement(NeoGeneratedTypesSupportReadTupleValueNeoMemberTuplechildTuple, 1)); } return (Element0(), Element1()); })));
+                return CacheStoredView("Val", memberNode, new NeoList<(int, int)>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Val"), (client, child) => NeoGeneratedTypesSupport.ReadTuple<(int, int)>(NeoGeneratedTypesSupport.ReadTupleValue((NeoMemberTuple)child), 2, NeoGeneratedTypesSupportReadTupleValueNeoMemberTuplechildTuple => { int Element0() { return Convert.ToInt32(NeoGeneratedTypesSupport.TupleElement(NeoGeneratedTypesSupportReadTupleValueNeoMemberTuplechildTuple, 0)); } int Element1() { return Convert.ToInt32(NeoGeneratedTypesSupport.TupleElement(NeoGeneratedTypesSupportReadTupleValueNeoMemberTuplechildTuple, 1)); } return (Element0(), Element1()); }), item => NeoGeneratedTypesSupport.TupleValue(client, writableNode.Get<NeoMemberListWritable>("Val"), item)));
             }
         }
 

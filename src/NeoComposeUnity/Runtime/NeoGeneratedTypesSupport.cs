@@ -6155,7 +6155,8 @@ namespace NeoCompose.Runtime
                 expectValue: false,
                 "Constructor",
                 null,
-                record.id);
+                record.id,
+                record.argumentTypes);
         }
 
         /// <summary>
@@ -6275,7 +6276,8 @@ namespace NeoCompose.Runtime
             bool expectValue,
             string subjectKind,
             string? subjectName,
-            string constructorId)
+            string constructorId,
+            FunctionArgumentTypeInfo[]? collectionParameters = null)
         {
             NeoScript.NeoScriptScopeLayout layout = body.scopeLayout ??= new NeoScript.NeoScriptScopeLayout(body);
             NeoScript.NeoScriptScope scope = layout.RentScope();
@@ -6303,6 +6305,9 @@ namespace NeoCompose.Runtime
             NeoScriptExecutionOptions options = NeoScriptExecutionOptions.ForImmediate(client);
             int frame = ctx.EnterThis(thisValue);
             ctx.constructorBody = true;
+            // Writable-context spec §7: an assignment in this body's own frame
+            // stores its own copy of a collection argument.
+            ctx.constructorArguments = NeoScript.NSGetterEvaluator.ConstructorCollectionArguments(collectionParameters, argumentValues);
             bool completed = false;
             try
             {

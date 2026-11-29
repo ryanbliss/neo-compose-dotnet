@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public abstract partial class VcCrit : NeoGeneratedClassValue, IReadOnlyVcCrit
     {
         internal VcCrit(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "a63d5d68-7c76-4f7a-a2df-a025543a361d", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "4b6bc6e4-5736-47c5-9730-8739626f8f63", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -41,8 +41,8 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "5866aea0-e6f5-4d3c-b605-e321dfdf8786" => new VcItem(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "a76e617d-332b-4a22-aa80-1d4ed4c15ab3" => new VcOther(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "5e589f42-9e74-4f66-85de-a1b16ebc4b6b" => new VcItem(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "f78ca6d9-cc8e-490d-a3e6-94902eccaa99" => new VcOther(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'VcCrit' without a concrete client type id."),
                 };
             });
@@ -55,8 +55,8 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "5866aea0-e6f5-4d3c-b605-e321dfdf8786" => new VcItem(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "a76e617d-332b-4a22-aa80-1d4ed4c15ab3" => new VcOther(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "5e589f42-9e74-4f66-85de-a1b16ebc4b6b" => new VcItem(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "f78ca6d9-cc8e-490d-a3e6-94902eccaa99" => new VcOther(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'VcCrit' without a concrete client type id."),
                 };
             });
@@ -66,8 +66,8 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "5866aea0-e6f5-4d3c-b605-e321dfdf8786" => new VcItem(client, value, !saved),
-                "a76e617d-332b-4a22-aa80-1d4ed4c15ab3" => new VcOther(client, value, !saved),
+                "5e589f42-9e74-4f66-85de-a1b16ebc4b6b" => new VcItem(client, value, !saved),
+                "f78ca6d9-cc8e-490d-a3e6-94902eccaa99" => new VcOther(client, value, !saved),
                 _ => null,
             };
         }

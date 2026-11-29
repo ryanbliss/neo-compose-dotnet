@@ -2348,22 +2348,23 @@ namespace NeoCompose.Runtime
             if (instruction.target.pointer is DerefPointer deref)
                 WriteThrough(client, instruction.target, Eval(deref.pointer, scope, ctx), assigned, scope, ctx);
             else
-                AssignTarget(
-                    client,
-                    instruction.target,
-                    NSGetterEvaluator.OwnedConstructorArgument(assigned, instruction.target, ctx),
-                    scope,
-                    ctx);
+                AssignTarget(client, instruction.target, assigned, scope, ctx, copiesConstructorArgument: true);
             return default;
         }
 
         /// <summary>Writes <paramref name="assigned"/> to a member, static, or entry target.</summary>
+        /// <param name="copiesConstructorArgument">
+        /// An assignment statement: in a constructor body's own frame, a slot
+        /// that owns its collection stores its own copy of a collection
+        /// argument (writable-context spec §7).
+        /// </param>
         internal static void AssignTarget(
             NeoClient client,
             WriteTarget writeTarget,
             object? assigned,
             NeoScriptScope scope,
-            NSGetterEvaluator.Context ctx)
+            NSGetterEvaluator.Context ctx,
+            bool copiesConstructorArgument = false)
         {
             if (NSGetterEvaluator.HasActiveSort(ctx) && writeTarget.pointer is StaticMemberPointer)
                 NSGetterEvaluator.AssertNotSorting(Eval(writeTarget.pointer, scope, ctx), ctx);
@@ -2379,6 +2380,8 @@ namespace NeoCompose.Runtime
                             keyOfPointer.keyOf.pointer, NSGetterEvaluator.PendingRead.Entry, scope, ctx, out receiver)
                         is { } pending)
                     {
+                        if (copiesConstructorArgument)
+                            assigned = NSGetterEvaluator.OwnedConstructorArgument(assigned, writeTarget, ctx);
                         object? entryKey = Eval(keyOfPointer.keyOf.key, scope, ctx);
                         if (pending is not NeoWriteBatch.PendingList)
                             PendingDictionaryTarget(pending, writeTarget.typeInfo)
@@ -2401,9 +2404,11 @@ namespace NeoCompose.Runtime
                     // A constructor may assign an absent field while a comparer runs.
                     NSGetterEvaluator.AssertNotSorting(NSGetterEvaluator.EvaluateKeyOf(keyOfPointer, receiver, scope, ctx, missingAsNull: true), ctx);
                 }
-                AssignKeyOf(client, writeTarget, keyOfPointer, receiver, assigned, scope, ctx);
+                AssignKeyOf(client, writeTarget, keyOfPointer, receiver, assigned, scope, ctx, copiesConstructorArgument: copiesConstructorArgument);
                 return;
             }
+            if (copiesConstructorArgument)
+                assigned = NSGetterEvaluator.OwnedConstructorArgument(assigned, writeTarget, ctx);
             if (writeTarget.pointer is StaticMemberPointer staticPointer)
                 PrepareStaticReferenceAssignment(client, staticPointer, ref assigned, scope, ctx);
             ResolveTarget(client, writeTarget, scope, ctx).Write(client, assigned, ctx);
@@ -2420,13 +2425,23 @@ namespace NeoCompose.Runtime
             object? assigned,
             NeoScriptScope scope,
             NSGetterEvaluator.Context ctx,
-            string? unboundChildId = null)
+            string? unboundChildId = null,
+            bool copiesConstructorArgument = false)
         {
+            // A constructing detached object stores its own copy of a local
+            // list in a List slot, so that write copies nothing first.
+            bool detachedListCopy = copiesConstructorArgument
+                && receiver is NeoScriptObject { attachedId: null, constructing: true }
+                && assigned is object?[];
+            if (copiesConstructorArgument && !detachedListCopy)
+                assigned = NSGetterEvaluator.OwnedConstructorArgument(assigned, writeTarget, ctx);
             if (keyOfPointer.memberId is string memberId
                 && NSGetterEvaluator.FindRowClassIdByReference(receiver, ctx) is string receiverClassId
                 && NSGetterEvaluator.SetterAt(keyOfPointer.keyOf, receiverClassId, memberId, ctx) is NSPropertyMember property
                 && !NSGetterEvaluator.ContainsFrame(ctx.setterCallStack, property.id))
             {
+                if (detachedListCopy)
+                    assigned = NSGetterEvaluator.OwnedConstructorArgument(assigned, writeTarget, ctx);
                 NSGetterEvaluator.WriteClassProperty(property, receiver!, assigned, ctx);
                 return;
             }
@@ -2494,6 +2509,8 @@ namespace NeoCompose.Runtime
             {
                 return;
             }
+            if (detachedListCopy)
+                assigned = NSGetterEvaluator.OwnedConstructorArgument(assigned, writeTarget, ctx);
             if (PrepareReferenceAssignment(client, writeTarget, keyOfPointer, receiver, ref assigned, scope, ctx))
                 return;
             NeoResolvedWriteTarget target = ResolveKeyOfWriteTarget(client, writeTarget, keyOfPointer, receiver, scope, ctx, rent: true);

@@ -95,12 +95,6 @@ namespace NeoCompose.Runtime.NeoScript
         private HashSet<string> parentlessAllocatedRootIds => _parentlessAllocatedRootIds ??= new();
         private int activeExecutions;
         internal LocalCollectionSelections? LocalSelections;
-        /// <summary>
-        /// Writable-context spec §7. The values open constructions bound to
-        /// declared collection parameters, other than literals. A slot that
-        /// owns its collection stores a copy of one.
-        /// </summary>
-        internal List<object>? SharedConstructorArguments;
         private DeferredCompletion? deferredCompletion;
         internal bool HasDeferredCompletion => deferredCompletion is not null;
 
@@ -960,6 +954,12 @@ namespace NeoCompose.Runtime.NeoScript
             /// callbacks clear it.
             /// </summary>
             internal bool constructorBody;
+            /// <summary>
+            /// Writable-context spec §7. The collection arguments of the
+            /// constructor body whose own statements run, scoped exactly as
+            /// <see cref="constructorBody"/>.
+            /// </summary>
+            internal object[]? constructorArguments;
             internal Dictionary<string, SchemaPlacement?> schemaPlacementCache
             {
                 get;
@@ -1109,6 +1109,7 @@ namespace NeoCompose.Runtime.NeoScript
                 Context frame = Fork();
                 // An out field assignment retains the caller's constructor privileges.
                 frame.constructorBody = constructorBody;
+                frame.constructorArguments = constructorArguments;
                 return frame;
             }
 
@@ -1120,6 +1121,7 @@ namespace NeoCompose.Runtime.NeoScript
                 collectionRows ??= new CollectionRowCache();
                 var fork = (Context)MemberwiseClone();
                 fork.constructorBody = false;
+                fork.constructorArguments = null;
                 // A fork can outlive the frames it was made in.
                 if (functionCallStackFrame >= 0)
                 {
@@ -1325,6 +1327,7 @@ namespace NeoCompose.Runtime.NeoScript
                 internal IReadOnlyCollection<string>? getterCallStack;
                 internal IReadOnlyList<string>? constructionStack;
                 internal bool constructorBody;
+                internal object[]? constructorArguments;
             }
 
             /// <summary>
@@ -1448,6 +1451,8 @@ namespace NeoCompose.Runtime.NeoScript
                 interfaceConstruction = null;
                 saved.constructorBody = constructorBody;
                 constructorBody = false;
+                saved.constructorArguments = constructorArguments;
+                constructorArguments = null;
                 if (!ReferenceEquals(thisValue, receiver))
                 {
                     if (!ReferenceEquals(saved.thisValue, thisValue))
@@ -1548,6 +1553,8 @@ namespace NeoCompose.Runtime.NeoScript
                 saved.staticConstruction = null;
                 saved.interfaceConstruction = null;
                 constructorBody = saved.constructorBody;
+                constructorArguments = saved.constructorArguments;
+                saved.constructorArguments = null;
             }
 
             /// <summary>
@@ -6555,79 +6562,79 @@ namespace NeoCompose.Runtime.NeoScript
             }
 
             object?[] argumentValues = buffers?.Arguments(resolved) ?? resolved.NewArgumentValues();
-            FunctionArgumentTypeInfo[] parameters =
-                resolved.link.record?.argumentTypes ?? Array.Empty<FunctionArgumentTypeInfo>();
             // P130 §4: while a root materializes, each argument carries its
             // own reads into the parameter it binds, not into this step.
             bool[]? argumentTaint = NeoClient.MeasuresReads ? new bool[argumentValues.Length] : null;
-            List<object>? shared = null;
-            int sharedStart = ctx.allocationTracker.SharedConstructorArguments?.Count ?? 0;
-            // Released even when an argument fails, so no stale value is copied later.
+            for (int i = 0; i < info.args.Length; i++)
+            {
+                NeoClient.LocalTaint taint = argumentTaint is null ? default : NeoClient.BeginLocalTaint();
+                argumentValues[resolved.argumentPositions[i]] = EvalPointer(
+                    info.args[i].valuePointer,
+                    scope,
+                    ctx);
+                if (argumentTaint is not null)
+                    argumentTaint[resolved.argumentPositions[i]] = NeoClient.EndValueTaint(taint);
+            }
+            if (argumentTaint is not null)
+                NeoClient.NoteArgumentTaint(argumentValues, argumentTaint);
+
             try
             {
-                for (int i = 0; i < info.args.Length; i++)
-                {
-                    NeoClient.LocalTaint taint = argumentTaint is null ? default : NeoClient.BeginLocalTaint();
-                    int position = resolved.argumentPositions[i];
-                    object? value = EvalPointer(
-                        info.args[i].valuePointer,
-                        scope,
-                        ctx);
-                    // Writable-context spec §7: a declared collection parameter is
-                    // a value input, copied where an owning slot stores it. A
-                    // literal is already the constructor's own.
-                    if (value is not null
-                        && IsCollectionParameter(parameters[position])
-                        && info.args[i].valuePointer is not (ListLiteralPointer or DictLiteralPointer))
-                        (shared ??= ctx.allocationTracker.SharedConstructorArguments ??= new List<object>()).Add(value);
-                    argumentValues[position] = value;
-                    if (argumentTaint is not null)
-                        argumentTaint[position] = NeoClient.EndValueTaint(taint);
-                }
-                if (argumentTaint is not null)
-                    NeoClient.NoteArgumentTaint(argumentValues, argumentTaint);
-
-                try
-                {
-                    return ConstructDeclared(
-                        resolved,
-                        argumentValues,
-                        fields,
-                        ctx,
-                        fields.Count == 0 ? null : FieldValueEvaluator(info, fields, scope),
-                        replayClassArguments is not null || replayGenericBindings is not null);
-                }
-                catch (Exception error)
-                    when (error is InvalidOperationException
-                        || error is ArgumentException)
-                {
-                    throw new NSGetterRuntimeError(
-                        $"Declared constructor failed: {error.Message}");
-                }
+                return ConstructDeclared(
+                    resolved,
+                    argumentValues,
+                    fields,
+                    ctx,
+                    fields.Count == 0 ? null : FieldValueEvaluator(info, fields, scope),
+                    replayClassArguments is not null || replayGenericBindings is not null);
             }
-            finally
+            catch (Exception error)
+                when (error is InvalidOperationException
+                    || error is ArgumentException)
             {
-                shared?.RemoveRange(sharedStart, shared.Count - sharedStart);
+                throw new NSGetterRuntimeError(
+                    $"Declared constructor failed: {error.Message}");
             }
         }
 
-        /// <summary>The constructor argument each stored copy was made from.</summary>
-        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, object> constructorArgumentCopies = new();
-
-        /// <summary>The constructor argument <paramref name="copy"/> was made from, or null.</summary>
-        internal static object? ConstructorArgumentCopiedFrom(object copy) =>
-            constructorArgumentCopies.TryGetValue(copy, out object? argument) ? argument : null;
+        /// <summary>
+        /// Writable-context spec §7. The arguments a constructor body's own
+        /// frame bound to its declared List, Set or Dictionary parameters, or
+        /// null when it has none.
+        /// </summary>
+        internal static object[]? ConstructorCollectionArguments(FunctionArgumentTypeInfo[]? parameters, object?[] values)
+        {
+            if (parameters is null)
+                return null;
+            int count = 0;
+            for (int i = 0; i < values.Length && i < parameters.Length; i++)
+            {
+                if (values[i] is not null && IsCollectionParameter(parameters[i]))
+                    count++;
+            }
+            if (count == 0)
+                return null;
+            var arguments = new object[count];
+            count = 0;
+            for (int i = 0; i < values.Length && i < parameters.Length; i++)
+            {
+                if (values[i] is { } value && IsCollectionParameter(parameters[i]))
+                    arguments[count++] = value;
+            }
+            return arguments;
+        }
 
         /// <summary>
         /// Writable-context spec §7. The value <paramref name="target"/>
-        /// stores: its own copy of an open construction's collection argument
-        /// when it owns its collection. A <c>Reference&lt;…&gt;</c> or Lookup
-        /// selection stays a reference edge.
+        /// stores: its own copy of one of the constructor body's collection
+        /// arguments when it owns its collection. Only an assignment in the
+        /// body's own frame copies; a function the body calls stores what it
+        /// is given. A <c>Reference&lt;…&gt;</c> or Lookup selection stays a
+        /// reference edge.
         /// </summary>
         internal static object? OwnedConstructorArgument(object? value, WriteTarget target, Context ctx)
         {
-            if (value is null
-                || ctx.allocationTracker.SharedConstructorArguments is not { Count: > 0 } shared)
+            if (value is null || ctx.constructorArguments is not { } arguments)
                 return value;
             string? memberId = target.pointer switch
             {
@@ -6650,17 +6657,12 @@ namespace NeoCompose.Runtime.NeoScript
                 return value;
             // A Set argument reads as the runtime set over its entries.
             object? source = value is RuntimeSet set ? set.Source : null;
-            foreach (object argument in shared)
+            foreach (object argument in arguments)
             {
                 if (ReferenceEquals(argument, value)
                     || source is not null && ReferenceEquals(argument, source)
                     || argument is RuntimeSet held && ReferenceEquals(held.Source, value))
-                {
-                    object? copy = CopiedConstructorArgument(value, type, ctx);
-                    if (copy is not null && !ReferenceEquals(copy, value))
-                        constructorArgumentCopies.AddOrUpdate(copy, argument);
-                    return copy;
-                }
+                    return CopiedConstructorArgument(value, type, ctx);
             }
             return value;
         }
@@ -6693,9 +6695,9 @@ namespace NeoCompose.Runtime.NeoScript
                 return value;
             if (collection is RuntimeDictionary dictionary)
                 return CopiedRuntimeDictionary(dictionary, entryType, type, ctx);
-            if (collection is IDictionary<string, object?>)
+            if (collection is IDictionary<string, object?> source)
             {
-                var entries = new Dictionary<string, object?>();
+                var entries = new Dictionary<string, object?>(source.Count);
                 var cursor = new CollectionCursor(collection, ctx);
                 try
                 {
@@ -6706,18 +6708,19 @@ namespace NeoCompose.Runtime.NeoScript
                 finally { cursor.Dispose(); }
                 return CreatedCollection(KeepDerived(entries, null, values: true), MemberKind.Dictionary, entryType, ctx, KeyEnumIdOf(type));
             }
-            if (collection is not object?[])
+            if (collection is not object?[] array)
                 return value;
-            var list = new List<object?>();
+            var list = new object?[array.Length];
+            int count = 0;
             var listCursor = new CollectionCursor(collection, ctx);
             try
             {
                 while (listCursor.MoveNextUnresolved())
-                    list.Add(CopiedConstructorArgument(listCursor.ResolveEntry(ctx), entryType, ctx));
+                    list[count++] = CopiedConstructorArgument(listCursor.ResolveEntry(ctx), entryType, ctx);
             }
             catch (Exception error) when (listCursor.CaptureFailure(error)) { throw; }
             finally { listCursor.Dispose(); }
-            return CreatedCollection(KeepDerived(list.ToArray(), null, values: true), MemberKind.List, entryType, ctx);
+            return CreatedCollection(KeepDerived(list, null, values: true), MemberKind.List, entryType, ctx);
         }
 
         private static TypeInfo? CollectionEntryTypeOf(TypeInfo type) => type switch
@@ -6766,29 +6769,45 @@ namespace NeoCompose.Runtime.NeoScript
                     new RuntimeSet(NeoHashTable<object?, object?>.CopySet(table, preserveHashes: true, comparer: equality), equality, set),
                     CollectionEntryMember(set, ctx),
                     true);
-            var entries = new List<object?>();
+            var entries = new object?[set.Count];
+            int count = 0;
             var cursor = new CollectionCursor(set, ctx);
             try
             {
                 while (cursor.MoveNextUnresolved())
-                    entries.Add(cursor.ResolveEntry(ctx));
+                    entries[count++] = cursor.ResolveEntry(ctx);
             }
             catch (Exception error) when (cursor.CaptureFailure(error)) { throw; }
             finally { cursor.Dispose(); }
-            return MakeRuntimeSet(entries.ToArray(), set.Reference, set.EnumEntries, ctx, decimalEntries: set.DecimalEntries);
+            return MakeRuntimeSet(entries, set.Reference, set.EnumEntries, ctx, decimalEntries: set.DecimalEntries);
         }
 
-        /// <summary>A Dictionary's copy under its own comparer, its nested collections copied.</summary>
+        /// <summary>
+        /// A Dictionary's copy under its own comparer. Nested collections are
+        /// copied as each entry is inserted: the copy never holds the source's
+        /// own entry, so the caller's dictionary keeps writing to its own.
+        /// </summary>
         private static object CopiedRuntimeDictionary(RuntimeDictionary dictionary, TypeInfo entryType, TypeInfo type, Context ctx)
         {
-            var copy = new RuntimeDictionary(
-                dictionary.Equality,
-                NeoHashTable<object?, object?>.CopyDictionary(dictionary.Table, dictionary.Equality, dictionary.Equality.KeyText, sameComparer: true),
-                dictionary);
-            if (CollectionEntryTypeOf(entryType) is not null || TupleElementsOf(entryType) is not null)
+            RuntimeDictionary copy;
+            if (CollectionEntryTypeOf(entryType) is null && TupleElementsOf(entryType) is null)
             {
-                foreach (string key in copy.Keys)
-                    copy[key] = CopiedConstructorArgument(copy[key], entryType, ctx);
+                copy = new RuntimeDictionary(
+                    dictionary.Equality,
+                    NeoHashTable<object?, object?>.CopyDictionary(dictionary.Table, dictionary.Equality, dictionary.Equality.KeyText, sameComparer: true),
+                    dictionary);
+            }
+            else
+            {
+                copy = new RuntimeDictionary(dictionary.Equality, dictionary.Count);
+                var cursor = new CollectionCursor(dictionary, ctx);
+                try
+                {
+                    while (cursor.MoveNextUnresolved())
+                        copy.Add((string)cursor.Key, CopiedConstructorArgument(cursor.ResolveEntry(ctx), entryType, ctx));
+                }
+                catch (Exception error) when (cursor.CaptureFailure(error)) { throw; }
+                finally { cursor.Dispose(); }
             }
             return CreatedCollection(KeepDerivedOf(dictionary, copy, entryType), MemberKind.Dictionary, entryType, ctx, KeyEnumIdOf(type));
         }
@@ -8244,6 +8263,7 @@ namespace NeoCompose.Runtime.NeoScript
             // A predicate returning a condition tests it without a box.
             private readonly BooleanExpression? condition;
             private readonly bool enclosingConstructorBody;
+            private readonly object[]? enclosingConstructorArguments;
             private NeoScriptExecutionResult ownerTerminal;
             // An exceptional callback leaves its frame for the operator filter to
             // capture before unwind. Dispose restores depth in the operator's finally.
@@ -8334,6 +8354,8 @@ namespace NeoCompose.Runtime.NeoScript
                 // constructor body's own statement.
                 enclosingConstructorBody = ctx.constructorBody;
                 ctx.constructorBody = false;
+                enclosingConstructorArguments = ctx.constructorArguments;
+                ctx.constructorArguments = null;
             }
 
             // Project's answer when the body returned nothing.
@@ -8467,6 +8489,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (entryTypeCheck is not null)
                     return;
                 ctx.constructorBody = enclosingConstructorBody;
+                ctx.constructorArguments = enclosingConstructorArguments;
                 body.scopeLayout!.ReturnScope(scope);
             }
         }
