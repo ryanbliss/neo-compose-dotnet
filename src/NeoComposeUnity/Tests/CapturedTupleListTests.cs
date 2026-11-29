@@ -19,8 +19,7 @@ namespace NeoCompose.Tests
 
         // A stored class value has one owner, so one already in a stored tuple
         // can't join a second one; ClassListCopyClone and
-        // ClassPairWriteBackClone copy it instead. The CLI shares it until
-        // ryanbliss/neo-compose#2596 checks owners in tuples.
+        // ClassPairWriteBackClone copy it instead. The CLI refuses both too.
         [TestCase("ClassListCopyControl")]
         [TestCase("ClassPairWriteBack")]
         public void AnOwnedClassValueCantJoinASecondStoredTuple(string name)
