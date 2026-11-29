@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class R5BoxedListSetStore : NeoGeneratedClassValue, IReadOnlyR5BoxedListSetStore
     {
         internal R5BoxedListSetStore(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "b06e9541-add7-4656-be73-3f1e5bf73b55", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "bf3cec7d-18a7-4a86-a9f5-09151cf65615", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,14 +39,14 @@ namespace NeoCompose.Tests.P127TypesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "51f9a6f2-5075-4f55-b3c0-9e2932b5b460", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "7d8b7ceb-0ec1-4988-af39-7b73ff1c9f89", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberClassWritable>();
                 return global::NeoCompose.Tests.P127TypesParity.R5BoxedSetTake.CreateWritable(client, (NeoMemberClassWritable)child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "51f9a6f2-5075-4f55-b3c0-9e2932b5b460", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "7d8b7ceb-0ec1-4988-af39-7b73ff1c9f89", NeoValueOwnership.Session);
                 binding.BindValue(value);
             }
         }
@@ -59,7 +59,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "b06e9541-add7-4656-be73-3f1e5bf73b55");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "bf3cec7d-18a7-4a86-a9f5-09151cf65615");
         }
 
         internal static R5BoxedListSetStore Create(NeoClient client, NeoMemberClass node)

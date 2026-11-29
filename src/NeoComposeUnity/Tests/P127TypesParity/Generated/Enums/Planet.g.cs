@@ -28,9 +28,9 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return optionId switch
             {
-                "f2445313-3404-4361-8ac4-cff5c1d46ce1" => Planet.Earth,
-                "27443054-5baa-4e15-aee2-d7f1b95128d9" => Planet.Mars,
-                "4056446b-72c4-489e-88b1-fbea9d33c1d8" => Planet.Venus,
+                "64dddef6-49a0-41a8-ba07-c5a71ddc1cf2" => Planet.Earth,
+                "12d9245d-2f95-4193-b42b-8ca9f279b359" => Planet.Mars,
+                "d3c6c765-0ccf-4070-add7-751d26437dc1" => Planet.Venus,
                 _ => NeoUndeclaredEnumOptions<Planet>.FromOptionId(optionId),
             };
         }
@@ -39,9 +39,9 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return value switch
             {
-                Planet.Earth => "f2445313-3404-4361-8ac4-cff5c1d46ce1",
-                Planet.Mars => "27443054-5baa-4e15-aee2-d7f1b95128d9",
-                Planet.Venus => "4056446b-72c4-489e-88b1-fbea9d33c1d8",
+                Planet.Earth => "64dddef6-49a0-41a8-ba07-c5a71ddc1cf2",
+                Planet.Mars => "12d9245d-2f95-4193-b42b-8ca9f279b359",
+                Planet.Venus => "d3c6c765-0ccf-4070-add7-751d26437dc1",
                 _ => NeoUndeclaredEnumOptions<Planet>.OptionId(value),
             };
         }
@@ -58,9 +58,9 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return optionId switch
             {
-                "f2445313-3404-4361-8ac4-cff5c1d46ce1" => true,
-                "27443054-5baa-4e15-aee2-d7f1b95128d9" => true,
-                "4056446b-72c4-489e-88b1-fbea9d33c1d8" => true,
+                "64dddef6-49a0-41a8-ba07-c5a71ddc1cf2" => true,
+                "12d9245d-2f95-4193-b42b-8ca9f279b359" => true,
+                "d3c6c765-0ccf-4070-add7-751d26437dc1" => true,
                 _ => false,
             };
         }

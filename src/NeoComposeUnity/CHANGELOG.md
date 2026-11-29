@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- A default value moved out of its field by a script, as in `var c = p.Pet; p.Pet = new Cat(); p.Other = c;`, can be stored in another field. When `p` was stored, the write failed with "Class value '…' is already owned by parent value '…'", because the SDK still counted the value's old field as its owner. No API changes.
+
 ## [0.82.0] - 2026-11-28
 
 - Fixed: edit-mode loads no longer hang waiting for audio data. `NeoAssetDatabase.LoadDefaultAsync`, `PreloadAudioAsync`, and `NeoLoader` still request preloaded audio data in edit mode, but only wait for it in play mode. In edit mode a background-loading clip whose data was unloaded can stay `Loading` until play mode runs, so editor tooling such as the post-synchronize processor could wait forever. No API changes.

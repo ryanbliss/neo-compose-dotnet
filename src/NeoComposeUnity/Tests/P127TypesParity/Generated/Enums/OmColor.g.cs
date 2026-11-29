@@ -27,8 +27,8 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return optionId switch
             {
-                "951fed9e-6dad-481a-bf4f-2ff22485b66b" => OmColor.Red,
-                "04b1fa27-5fbe-4388-b5d9-cbf9bedbc7c9" => OmColor.Blue,
+                "2cbb906b-ca2f-4077-81d1-1dfe766275e7" => OmColor.Red,
+                "b89b2e64-acdd-423e-b3a1-98f22373b968" => OmColor.Blue,
                 _ => NeoUndeclaredEnumOptions<OmColor>.FromOptionId(optionId),
             };
         }
@@ -37,8 +37,8 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return value switch
             {
-                OmColor.Red => "951fed9e-6dad-481a-bf4f-2ff22485b66b",
-                OmColor.Blue => "04b1fa27-5fbe-4388-b5d9-cbf9bedbc7c9",
+                OmColor.Red => "2cbb906b-ca2f-4077-81d1-1dfe766275e7",
+                OmColor.Blue => "b89b2e64-acdd-423e-b3a1-98f22373b968",
                 _ => NeoUndeclaredEnumOptions<OmColor>.OptionId(value),
             };
         }
@@ -55,8 +55,8 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return optionId switch
             {
-                "951fed9e-6dad-481a-bf4f-2ff22485b66b" => true,
-                "04b1fa27-5fbe-4388-b5d9-cbf9bedbc7c9" => true,
+                "2cbb906b-ca2f-4077-81d1-1dfe766275e7" => true,
+                "b89b2e64-acdd-423e-b3a1-98f22373b968" => true,
                 _ => false,
             };
         }

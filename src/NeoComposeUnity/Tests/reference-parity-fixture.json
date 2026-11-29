@@ -130,6 +130,7 @@
     "  public static int AssetTarget() { Reference<int> r = Reference(Probe.Base); r = 2; return 0; }",
     "  public static int AssetField() { Reference<int> r = Reference(Probe.Stock.N); r = 3; return 0; }",
     "  public static int DanglingRead() { var g = Probe.G; g.Tallies.Add(new Tally()); g.Tallies[0].N = 4; g.A = Reference(g.Tallies[0].N); g.Tallies.RemoveAt(0); return g.A; }",
+    "  public static int ReplacedReadLocal() { var g = new Gauge(); g.T.N = 4; g.A = Reference(g.T.N); g.T = new Tally(); return g.A; }",
     "  public static int ReplacedRead() { var g = Probe.G; g.T.N = 4; g.A = Reference(g.T.N); g.T = new Tally(); return g.A; }",
     "  public static int EntryReplaced() { var g = Probe.G; g.Tallies.Add(new Tally()); g.Tallies[0].N = 4; g.A = Reference(g.Tallies[0].N); g.Tallies[0] = new Tally(); return g.A; }",
     "  public static int StaticReplaced() { var s = Probe.Spare; if (s == null) { return 0; } s.N = 4; Reference<int> r = Reference(s.N); Probe.Spare = new Tally(); return r; }",
@@ -187,6 +188,7 @@
     "DanglingRead": "which no longer exists",
     "AssetField": "Cannot write runtime-owned target because its value is Asset-owned.",
     "ReplacedRead": "which no longer exists",
+    "ReplacedReadLocal": "which no longer exists",
     "EntryReplaced": "which no longer exists",
     "StaticReplaced": "which no longer exists"
   }
