@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
     public partial class ReAE : NeoGeneratedClassValue, IReadOnlyReAE
     {
         internal ReAE(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "17f6519e-31ea-406b-9436-54f428a6639d", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "db8790b8-10f8-4672-b163-4fa23ca65afa", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "17f6519e-31ea-406b-9436-54f428a6639d");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "db8790b8-10f8-4672-b163-4fa23ca65afa");
         }
 
         internal static ReAE Create(NeoClient client, NeoMemberClass node)
@@ -54,7 +54,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "92b677e6-b7d2-446c-89f9-50ff71bf905d" => new ReBE(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "d0406130-bc27-4663-8ace-5ef5b6ac1c86" => new ReBE(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new ReAE(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -67,7 +67,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "92b677e6-b7d2-446c-89f9-50ff71bf905d" => new ReBE(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "d0406130-bc27-4663-8ace-5ef5b6ac1c86" => new ReBE(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new ReAE(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
@@ -77,8 +77,8 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "92b677e6-b7d2-446c-89f9-50ff71bf905d" => new ReBE(client, value, !saved),
-                "17f6519e-31ea-406b-9436-54f428a6639d" => new ReAE(client, value, !saved),
+                "d0406130-bc27-4663-8ace-5ef5b6ac1c86" => new ReBE(client, value, !saved),
+                "db8790b8-10f8-4672-b163-4fa23ca65afa" => new ReAE(client, value, !saved),
                 _ => null,
             };
         }

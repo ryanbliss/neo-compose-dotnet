@@ -2306,7 +2306,8 @@ namespace NeoCompose.Runtime.NeoScript
                         kop.keyOf,
                         scope,
                         ctx,
-                        kop.optional == true);
+                        kop.optional == true,
+                        kop.memberId is not null);
                 case OperationPointer op:
                     return EvalOperation(op.operation, scope, ctx);
                 case FunctionPointer fp:
@@ -3918,7 +3919,8 @@ namespace NeoCompose.Runtime.NeoScript
                 ctx,
                 keyOfPointer.optional == true,
                 ref owner,
-                reportReceiver: true);
+                reportReceiver: true,
+                declaredMember: keyOfPointer.memberId is not null);
         }
 
         /// <summary>
@@ -4646,7 +4648,8 @@ namespace NeoCompose.Runtime.NeoScript
             KeyOf keyOf,
             NeoScriptScope scope,
             Context ctx,
-            bool optional)
+            bool optional,
+            bool declaredMember)
         {
             object? receiver;
             if (ctx.client.PendingScriptWrites is { HasCollections: true } batch
@@ -4666,7 +4669,8 @@ namespace NeoCompose.Runtime.NeoScript
                 ctx,
                 optional,
                 ref unused,
-                reportReceiver: false);
+                reportReceiver: false,
+                declaredMember: declaredMember);
         }
 
         /// <summary>
@@ -4689,7 +4693,8 @@ namespace NeoCompose.Runtime.NeoScript
                 ctx,
                 pointer.optional == true,
                 ref unused,
-                reportReceiver: false, missingAsNull: missingAsNull);
+                reportReceiver: false, missingAsNull: missingAsNull,
+                declaredMember: pointer.memberId is not null);
         }
 
         /// <param name="reportedReceiver">
@@ -4708,7 +4713,8 @@ namespace NeoCompose.Runtime.NeoScript
             bool optional,
             ref object? reportedReceiver,
             bool reportReceiver,
-            bool missingAsNull = false)
+            bool missingAsNull = false,
+            bool declaredMember = false)
         {
             if (optional && receiver is null)
                 return null;
@@ -4785,7 +4791,8 @@ namespace NeoCompose.Runtime.NeoScript
                 }
             }
             // Tested by length first: a member key rarely has two characters.
-            if (k.Length == 2 && k == "Id")
+            // A declared member named Id hides the row id.
+            if (k.Length == 2 && k == "Id" && !declaredMember)
             {
                 if (receiver is INeoValueReference reference
                     && !string.IsNullOrEmpty(reference.valueId))

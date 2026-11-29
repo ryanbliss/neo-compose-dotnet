@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- A NeoScript read of a member a class declares or inherits named `Id` returns that member, as the generated C# property does. `class Tagged { public int Id = 0; }` stored in a static read the row's string id instead, so `TaggedStored.Id * 10` failed with "Arithmetic operand is not numeric: string". Classes without an `Id` member still read their row id.
+
 ## [0.82.0] - 2026-11-28
 
 - Fixed: edit-mode loads no longer hang waiting for audio data. `NeoAssetDatabase.LoadDefaultAsync`, `PreloadAudioAsync`, and `NeoLoader` still request preloaded audio data in edit mode, but only wait for it in play mode. In edit mode a background-loading clip whose data was unloaded can stay `Loading` until play mode runs, so editor tooling such as the post-synchronize processor could wait forever. No API changes.
