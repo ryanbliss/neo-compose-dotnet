@@ -393,6 +393,57 @@ namespace NeoCompose.Tests
             Assert.IsNull(NeoReferenceTypes.ClassRowTypeInfo(client, DerivedPairId, slot));
         }
 
+        // A row built as DerivedPair<Seed, Tool> is one wherever it sits, as a
+        // C# object is its runtime type (§12.1).
+        [Test]
+        public void AStampedRowIsJudgedByItsStampWithoutASlot()
+        {
+            using NeoClient client = LoadClient();
+            Dictionary<string, TypeBinding> stamp = TestTypeBindings.Stamp((DerivedPairT, Seed), ("class-derived-pair-u", Tool));
+
+            ClassTypeInfo? rowType = NeoReferenceTypes.ClassRowTypeInfo(client, DerivedPairId, slot: null, stamp: stamp);
+
+            Assert.IsNotNull(rowType);
+            Assert.AreEqual("DerivedPair<Seed, Tool>", NeoReferenceTypes.Format(client, rowType!));
+            Assert.IsFalse(NeoReferenceTypes.ClassRowFits(client, DerivedPairId, rowType, PairType(SeedId, SeedId)));
+            Assert.IsTrue(NeoReferenceTypes.ClassRowFits(client, DerivedPairId, rowType, PairType(SeedId, ToolId)));
+        }
+
+        // An owner's T nothing closes leaves Box<_> and IHolds<_> alike without
+        // their argument, so neither judges the row's.
+        [Test]
+        public void AnInterfaceSlotThatLostItsArgumentStaysOpenAsAClassSlotDoes()
+        {
+            using NeoClient client = LoadClient();
+            ClassMember classSlot = ClassSlot("member-unclosed-box", "UnclosedBox", BoxId, (BoxT, Forward(HoldT)));
+            var interfaceSlot = new ClassMember
+            {
+                id = "member-unclosed-holds",
+                projectId = "project",
+                name = "UnclosedHolds",
+                kind = MemberKind.Class,
+                Requirement = NeoMemberRequirementKind.Required,
+                DeclaredInterfaceId = HoldsId,
+                interfaceArguments = new Dictionary<string, TypeBinding> { [HoldsT] = Forward(HoldT) },
+            };
+
+            Assert.IsNull(NeoReferenceTypes.ClassRowTypeInfo(client, BoxId, classSlot));
+            Assert.IsNull(NeoReferenceTypes.ClassRowTypeInfo(client, BoxId, interfaceSlot));
+        }
+
+        private static ClassTypeInfo PairType(string t, string u) =>
+            new()
+            {
+                type = MemberKind.Class,
+                required = true,
+                classId = DerivedPairId,
+                typeArguments = new Dictionary<string, TypeInfo>
+                {
+                    [DerivedPairT] = ClassType(t),
+                    ["class-derived-pair-u"] = ClassType(u),
+                },
+            };
+
         [Test]
         public void AClosedRowKeepsANestedNullableActionArgument()
         {

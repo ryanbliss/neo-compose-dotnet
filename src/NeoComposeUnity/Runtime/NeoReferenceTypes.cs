@@ -416,8 +416,10 @@ namespace NeoCompose.Runtime
         /// class, with the arguments its <paramref name="stamp"/> stores
         /// (§12.1), then those <paramref name="slot"/> gives an open class,
         /// the slot's type read in <paramref name="env"/>, its
-        /// <see cref="RowSlotEnvironment"/>. A param neither closes is its
-        /// own argument, an unknown. Null when it stays open. The server's
+        /// <see cref="RowSlotEnvironment"/>. A row its stamp closes is that
+        /// construction wherever it sits, so the slot is read only when the
+        /// stamp leaves a param. A param neither closes is its own argument,
+        /// an unknown. Null when it stays open. The server's
         /// <c>classRowTypeInfo</c>.
         /// </summary>
         internal static ClassTypeInfo? ClassRowTypeInfo(
@@ -429,12 +431,12 @@ namespace NeoCompose.Runtime
         {
             if (ClosedClassRowType(client, rowClassId) is { } closed)
                 return closed;
-            if (slot is null)
-                return null;
             Dictionary<string, TypeInfo>? stamped = StampedRowArguments(client, rowClassId, stamp, out bool closesRow);
             // The row was built with these arguments, so its slot can't change them.
             if (closesRow)
                 return new ClassTypeInfo { type = MemberKind.Class, required = true, classId = rowClassId, typeArguments = stamped };
+            if (slot is null)
+                return null;
             ClassTypeInfo? rowType = OpenClassRowType(client, rowClassId, SlotTypeInfo(client, slot, env is { Count: > 0 } ? env : null), NeoUnboundRowParamKind.Keep);
             if (stamped is null || rowType?.typeArguments is not { } typeArguments)
                 return rowType;
@@ -528,16 +530,14 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// Whether <paramref name="typeInfo"/> names a generic class without
-        /// all its arguments anywhere, as an unbound param substituted away
-        /// leaves it. The server's <c>typeInfoLacksClassArguments</c>.
+        /// Whether <paramref name="typeInfo"/> names a generic class or
+        /// interface without all its arguments anywhere, as an unbound param
+        /// substituted away leaves it. The server's
+        /// <c>typeInfoLacksTypeArguments</c>.
         /// </summary>
-        private static bool LacksClassArguments(NeoClient client, TypeInfo typeInfo)
+        private static bool LacksTypeArguments(NeoClient client, TypeInfo typeInfo)
         {
-            if (ClassIdOf(typeInfo) is { } classId
-                && typeInfo.type == MemberKind.Class
-                && client.TryGetClass(classId, out NeoSchemaClass? schemaClass)
-                && schemaClass.genericParams is { } parameters)
+            if (DeclaredGenericParams(client, typeInfo) is { } parameters)
             {
                 Dictionary<string, TypeInfo>? arguments = TypeArgumentsOf(typeInfo);
                 foreach (GenericParamDeclaration parameter in parameters)
@@ -550,7 +550,7 @@ namespace NeoCompose.Runtime
             {
                 foreach (TypeInfo argument in typeArguments.Values)
                 {
-                    if (LacksClassArguments(client, argument))
+                    if (LacksTypeArguments(client, argument))
                         return true;
                 }
             }
@@ -558,25 +558,43 @@ namespace NeoCompose.Runtime
             {
                 foreach (TupleElementTypeInfo element in tuple.elements)
                 {
-                    if (LacksClassArguments(client, element.typeInfo))
+                    if (LacksTypeArguments(client, element.typeInfo))
                         return true;
                 }
             }
-            if (TargetOf(typeInfo) is { } target && LacksClassArguments(client, target))
+            if (TargetOf(typeInfo) is { } target && LacksTypeArguments(client, target))
                 return true;
-            if (EntryOf(typeInfo) is { } entry && LacksClassArguments(client, entry))
+            if (EntryOf(typeInfo) is { } entry && LacksTypeArguments(client, entry))
                 return true;
-            if (ReturnOf(typeInfo) is { type: not MemberKind.Void } returned && LacksClassArguments(client, returned))
+            if (ReturnOf(typeInfo) is { type: not MemberKind.Void } returned && LacksTypeArguments(client, returned))
                 return true;
             if (ArgumentTypesOf(typeInfo) is { } argumentTypes)
             {
                 foreach (TypeInfo argument in argumentTypes)
                 {
-                    if (LacksClassArguments(client, argument))
+                    if (LacksTypeArguments(client, argument))
                         return true;
                 }
             }
             return false;
+        }
+
+        /// <summary>The params the class or interface <paramref name="typeInfo"/> names declares; null for any other type.</summary>
+        private static List<GenericParamDeclaration>? DeclaredGenericParams(NeoClient client, TypeInfo typeInfo)
+        {
+            if (typeInfo.type == MemberKind.Class
+                && ClassIdOf(typeInfo) is { } classId
+                && client.TryGetClass(classId, out NeoSchemaClass? schemaClass))
+            {
+                return schemaClass.genericParams;
+            }
+            if (typeInfo.type == MemberKind.Interface
+                && InterfaceIdOf(typeInfo) is { } interfaceId
+                && client.TryGetInterface(interfaceId, out Interface? neoInterface))
+            {
+                return neoInterface.genericParams;
+            }
+            return null;
         }
 
         /// <summary>
@@ -606,7 +624,7 @@ namespace NeoCompose.Runtime
         {
             if (stored is null || NeoNSFunctionRuntime.ContainsGeneric(stored))
                 return null;
-            if (LacksClassArguments(client, stored))
+            if (LacksTypeArguments(client, stored))
                 return null;
             if (stored is ClassTypeInfo sameClass && sameClass.classId == rowClassId)
             {

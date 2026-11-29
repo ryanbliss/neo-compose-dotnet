@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- An unbound Lookup judges a generic class row by its stored `genericBindings` before its slot, as the server does. A row stamped `DerivedPair<Seed, Tool>` that no member places is refused as a `DerivedPair<Seed, Seed>`. It used to be accepted. An interface slot that loses an argument to an owner's param nothing closes, such as `IHolds<T>` read without its owner's `T`, now leaves the row open, as the matching `Box<T>` class slot does. Before, the row was refused.
+
 ## [0.82.2] - 2026-12-01
 
 - Fixed: C# reads an instance of a generic class, such as a `StatusEffect<int>`, through a type it derives from, such as its abstract base `StatusEffectBase`. A member, return value or list entry of the base type builds the closed construction (`StatusEffect<int>`) from the row's own type arguments. Through a base-typed member or return value it failed with "Cannot instantiate abstract generated type 'StatusEffectBase' without a concrete client type id.", and through a generic `StatusEffects<T>.Get` with "Native Function argument 'NSProperty result' could not be converted to StatusEffectBase." Existing generated code picks this up without a new `neo export`. No API changes.
