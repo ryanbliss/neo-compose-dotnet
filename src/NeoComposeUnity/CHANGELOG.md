@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- An unbound Lookup judges a generic class row by its stored `genericBindings` before its slot, as the server does. A row stamped `DerivedPair<Seed, Tool>` that no member places is refused as a `DerivedPair<Seed, Seed>`. It used to be accepted. An interface slot that loses an argument to an owner's param nothing closes, such as `IHolds<T>` read without its owner's `T`, now leaves the row open, as the matching `Box<T>` class slot does. Before, the row was refused.
+
 ## [0.82.0] - 2026-11-28
 
 - Fixed: edit-mode loads no longer hang waiting for audio data. `NeoAssetDatabase.LoadDefaultAsync`, `PreloadAudioAsync`, and `NeoLoader` still request preloaded audio data in edit mode, but only wait for it in play mode. In edit mode a background-loading clip whose data was unloaded can stay `Loading` until play mode runs, so editor tooling such as the post-synchronize processor could wait forever. No API changes.
