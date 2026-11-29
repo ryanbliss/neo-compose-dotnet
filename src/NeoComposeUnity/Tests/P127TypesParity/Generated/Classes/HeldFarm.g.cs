@@ -21,29 +21,29 @@ namespace NeoCompose.Tests.P127TypesParity
 
         bool TryWritable(out HeldFarm writable);
 
-        NeoReadOnlyDictionary<IReadOnlyCastCat> ByName { get; }
+        NeoDictionary<CastCat> ByName { get; }
 
-        NeoReadOnlyList<IReadOnlyCastCat> Cats { get; }
+        NeoList<CastCat> Cats { get; }
 
-        NeoReadOnlyList<NeoReadOnlyList<NeoReadOnlyList<IReadOnlyCastCat>>> Deep { get; }
+        NeoList<NeoList<NeoList<CastCat>>> Deep { get; }
 
-        NeoReadOnlyList<NeoReadOnlyList<IReadOnlyCastCat>> Grid { get; }
+        NeoList<NeoList<CastCat>> Grid { get; }
 
-        NeoReadOnlySet<IReadOnlyCastCat> Herd { get; }
+        NeoSet<CastCat> Herd { get; }
 
-        NeoReadOnlyDictionary<NeoReadOnlyList<IReadOnlyCastCat>> ListByName { get; }
+        NeoDictionary<NeoList<CastCat>> ListByName { get; }
 
-        IReadOnlyHeldFarm? Next { get; }
+        HeldFarm? Next { get; }
 
-        NeoReadOnlySet<int> Nums { get; }
+        NeoSet<int> Nums { get; }
 
-        IReadOnlyCastCat? Pet { get; }
+        CastCat? Pet { get; }
     }
 
     public partial class HeldFarm : NeoGeneratedClassValue, IReadOnlyHeldFarm
     {
         internal HeldFarm(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "b3531ae1-dec1-4bb0-a888-8a3bdd26f6b0", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "125080be-0ec1-4cf4-95f0-d61a9a737431", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -62,16 +62,16 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "b3531ae1-dec1-4bb0-a888-8a3bdd26f6b0",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cats", "b6c3b4af-85e4-4b2d-b691-0aa3d518a5d8", Cats),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Nums", "aecdb0d1-f661-45de-bc11-24703f1b5617", Nums),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("ByName", "1b76f743-6c1b-4703-91df-9a47535d34d5", ByName),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Grid", "7a8e7e0b-af75-4d4a-ba55-fb58e4f74100", Grid),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("ListByName", "60882bb9-0164-4f32-908f-c6ebcd8f02c5", ListByName),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Herd", "8237f761-47bf-4ea6-98bb-0f74082c5043", Herd),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Next", "5212ed43-092a-411e-9e98-1a23ba4989ea", Next),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pet", "546d6695-23dc-40d6-ab7a-7c6e4db05286", Pet),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Deep", "f58d6f56-e611-4d0a-a9d3-a09f9a1e31e4", Deep)
+                "125080be-0ec1-4cf4-95f0-d61a9a737431",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cats", "67ca1f1e-e547-4c2f-8778-87d78aeef678", Cats),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Nums", "d3ccfcfa-326d-4d10-9d06-74105bed3424", Nums),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("ByName", "737da912-4e5c-459d-823e-7aa301662ffe", ByName),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Grid", "7dd3fa67-c648-4533-8300-cfcc9352dbe1", Grid),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("ListByName", "76d54738-88b4-444f-8ee6-1ce543778bee", ListByName),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Herd", "d56da0ca-f732-4955-ac22-a3ce9cf09a78", Herd),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Next", "1fe5658d-a895-4cb1-8f0c-c131dc81c5a5", Next),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pet", "9345f711-c666-4cb1-a86d-76c155b4046a", Pet),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Deep", "9ed6f712-bcce-4e6c-b9eb-b05ac500e3ab", Deep)
             );
         }
 
@@ -130,17 +130,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = writableNode.Get<NeoMemberDictionaryWritable>("ByName");
                 if (TryGetStoredView<NeoDictionary<CastCat>>("ByName", memberNode, out var cached)) return cached;
-                return CacheStoredView("ByName", memberNode, new NeoDictionary<CastCat>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberDictionaryWritable>("ByName"), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(client, writableChild) : global::NeoCompose.Tests.P127TypesParity.CastCat.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("HeldFarm.ByName"), () => IsReadOnly));
-            }
-        }
-
-        NeoReadOnlyDictionary<IReadOnlyCastCat> IReadOnlyHeldFarm.ByName
-        {
-            get
-            {
-                var memberNode = node.Get<NeoMemberDictionary>("ByName");
-                if (TryGetStoredView<NeoReadOnlyDictionary<IReadOnlyCastCat>>("ByName", memberNode, out var cached)) return cached;
-                return CacheStoredView("ByName", memberNode, new NeoReadOnlyDictionary<IReadOnlyCastCat>(client, memberNode, (client, child) => global::NeoCompose.Tests.P127TypesParity.CastCat.Create(client, (NeoMemberClass)child)));
+                return CacheStoredView("ByName", memberNode, new NeoDictionary<CastCat>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberDictionaryWritable>("ByName"), (client, child) => global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(client, (NeoMemberClassWritable)child), item => NeoGeneratedTypesSupport.ValueReference(item)));
             }
         }
 
@@ -151,26 +141,11 @@ namespace NeoCompose.Tests.P127TypesParity
                 if (TryReadDetached("Cats", out _))
                 {
                     if (TryGetDetachedView<NeoList<CastCat>>("Cats", out var detachedView)) return detachedView;
-                    return DetachedList<CastCat>("Cats", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, true, static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.CastCat.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.P127TypesParity.CastCat.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(client, writableChild) : global::NeoCompose.Tests.P127TypesParity.CastCat.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("HeldFarm.Cats"), () => IsReadOnly);
+                    return DetachedList<CastCat>("Cats", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, true, static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.CastCat.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.P127TypesParity.CastCat.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(client, (NeoMemberClassWritable)child), item => NeoGeneratedTypesSupport.ValueReference(item));
                 }
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Cats");
                 if (TryGetStoredView<NeoList<CastCat>>("Cats", memberNode, out var cached)) return cached;
-                return CacheStoredView("Cats", memberNode, new NeoList<CastCat>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Cats"), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(client, writableChild) : global::NeoCompose.Tests.P127TypesParity.CastCat.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("HeldFarm.Cats"), () => IsReadOnly));
-            }
-        }
-
-        NeoReadOnlyList<IReadOnlyCastCat> IReadOnlyHeldFarm.Cats
-        {
-            get
-            {
-                if (TryReadDetached("Cats", out _))
-                {
-                    if (TryGetDetachedView<NeoReadOnlyList<IReadOnlyCastCat>>("Cats", out var detachedView)) return detachedView;
-                    return DetachedReadOnlyList<IReadOnlyCastCat>("Cats", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, false, static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.CastCat.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.P127TypesParity.CastCat.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => global::NeoCompose.Tests.P127TypesParity.CastCat.Create(client, (NeoMemberClass)child));
-                }
-                var memberNode = node.Get<NeoMemberList>("Cats");
-                if (TryGetStoredView<NeoReadOnlyList<IReadOnlyCastCat>>("Cats", memberNode, out var cached)) return cached;
-                return CacheStoredView("Cats", memberNode, new NeoReadOnlyList<IReadOnlyCastCat>(client, memberNode, (client, child) => global::NeoCompose.Tests.P127TypesParity.CastCat.Create(client, (NeoMemberClass)child)));
+                return CacheStoredView("Cats", memberNode, new NeoList<CastCat>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Cats"), (client, child) => global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(client, (NeoMemberClassWritable)child), item => NeoGeneratedTypesSupport.ValueReference(item)));
             }
         }
 
@@ -180,17 +155,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Deep");
                 if (TryGetStoredView<NeoList<NeoList<NeoList<CastCat>>>>("Deep", memberNode, out var cached)) return cached;
-                return CacheStoredView("Deep", memberNode, new NeoList<NeoList<NeoList<CastCat>>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Deep"), (client, child) => throw new NotSupportedException(), item => NeoGeneratedTypesSupport.Value(item), () => ThrowIfReadOnly("HeldFarm.Deep"), () => IsReadOnly));
-            }
-        }
-
-        NeoReadOnlyList<NeoReadOnlyList<NeoReadOnlyList<IReadOnlyCastCat>>> IReadOnlyHeldFarm.Deep
-        {
-            get
-            {
-                var memberNode = node.Get<NeoMemberList>("Deep");
-                if (TryGetStoredView<NeoReadOnlyList<NeoReadOnlyList<NeoReadOnlyList<IReadOnlyCastCat>>>>("Deep", memberNode, out var cached)) return cached;
-                return CacheStoredView("Deep", memberNode, new NeoReadOnlyList<NeoReadOnlyList<NeoReadOnlyList<IReadOnlyCastCat>>>(client, memberNode, (client, child) => throw new NotSupportedException()));
+                return CacheStoredView("Deep", memberNode, new NeoList<NeoList<NeoList<CastCat>>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Deep"), (client, child) => throw new NotSupportedException(), item => NeoGeneratedTypesSupport.Value(item)));
             }
         }
 
@@ -200,17 +165,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Grid");
                 if (TryGetStoredView<NeoList<NeoList<CastCat>>>("Grid", memberNode, out var cached)) return cached;
-                return CacheStoredView("Grid", memberNode, new NeoList<NeoList<CastCat>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Grid"), (client, child) => throw new NotSupportedException(), item => NeoGeneratedTypesSupport.Value(item), () => ThrowIfReadOnly("HeldFarm.Grid"), () => IsReadOnly));
-            }
-        }
-
-        NeoReadOnlyList<NeoReadOnlyList<IReadOnlyCastCat>> IReadOnlyHeldFarm.Grid
-        {
-            get
-            {
-                var memberNode = node.Get<NeoMemberList>("Grid");
-                if (TryGetStoredView<NeoReadOnlyList<NeoReadOnlyList<IReadOnlyCastCat>>>("Grid", memberNode, out var cached)) return cached;
-                return CacheStoredView("Grid", memberNode, new NeoReadOnlyList<NeoReadOnlyList<IReadOnlyCastCat>>(client, memberNode, (client, child) => throw new NotSupportedException()));
+                return CacheStoredView("Grid", memberNode, new NeoList<NeoList<CastCat>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Grid"), (client, child) => throw new NotSupportedException(), item => NeoGeneratedTypesSupport.Value(item)));
             }
         }
 
@@ -220,17 +175,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Herd");
                 if (TryGetStoredView<NeoSet<CastCat>>("Herd", memberNode, out var cached)) return cached;
-                return CacheStoredView("Herd", memberNode, new NeoSet<CastCat>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Herd"), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(client, writableChild) : global::NeoCompose.Tests.P127TypesParity.CastCat.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("HeldFarm.Herd"), () => IsReadOnly));
-            }
-        }
-
-        NeoReadOnlySet<IReadOnlyCastCat> IReadOnlyHeldFarm.Herd
-        {
-            get
-            {
-                var memberNode = node.Get<NeoMemberList>("Herd");
-                if (TryGetStoredView<NeoReadOnlySet<IReadOnlyCastCat>>("Herd", memberNode, out var cached)) return cached;
-                return CacheStoredView("Herd", memberNode, new NeoReadOnlySet<IReadOnlyCastCat>(client, memberNode, (client, child) => global::NeoCompose.Tests.P127TypesParity.CastCat.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item)));
+                return CacheStoredView("Herd", memberNode, new NeoSet<CastCat>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Herd"), (client, child) => global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(client, (NeoMemberClassWritable)child), item => NeoGeneratedTypesSupport.ValueReference(item)));
             }
         }
 
@@ -240,17 +185,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = writableNode.Get<NeoMemberDictionaryWritable>("ListByName");
                 if (TryGetStoredView<NeoDictionary<NeoList<CastCat>>>("ListByName", memberNode, out var cached)) return cached;
-                return CacheStoredView("ListByName", memberNode, new NeoDictionary<NeoList<CastCat>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberDictionaryWritable>("ListByName"), (client, child) => throw new NotSupportedException(), item => NeoGeneratedTypesSupport.Value(item), () => ThrowIfReadOnly("HeldFarm.ListByName"), () => IsReadOnly));
-            }
-        }
-
-        NeoReadOnlyDictionary<NeoReadOnlyList<IReadOnlyCastCat>> IReadOnlyHeldFarm.ListByName
-        {
-            get
-            {
-                var memberNode = node.Get<NeoMemberDictionary>("ListByName");
-                if (TryGetStoredView<NeoReadOnlyDictionary<NeoReadOnlyList<IReadOnlyCastCat>>>("ListByName", memberNode, out var cached)) return cached;
-                return CacheStoredView("ListByName", memberNode, new NeoReadOnlyDictionary<NeoReadOnlyList<IReadOnlyCastCat>>(client, memberNode, (client, child) => throw new NotSupportedException()));
+                return CacheStoredView("ListByName", memberNode, new NeoDictionary<NeoList<CastCat>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberDictionaryWritable>("ListByName"), (client, child) => throw new NotSupportedException(), item => NeoGeneratedTypesSupport.Value(item)));
             }
         }
 
@@ -262,20 +197,11 @@ namespace NeoCompose.Tests.P127TypesParity
                 {
                     return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, true, static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.HeldFarm.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateDetached(factoryClient, factoryValue, factorySaved));
                 }
-                if (IsReadOnly)
-                {
-                    var child = node.Get<NeoMemberClass>("Next");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.HeldFarm.Create(client, child);
-                }
-                else
-                {
-                    var child = writableNode.Get<NeoMemberClassWritable>("Next");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateWritable(client, child);
-                }
+                var child = writableNode.Get<NeoMemberClassWritable>("Next");
+                return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateWritable(client, child);
             }
             set
             {
-                ThrowIfReadOnly("HeldFarm.Next");
                 if (value is null)
                 {
                     writableNode.Unset("Next");
@@ -285,36 +211,13 @@ namespace NeoCompose.Tests.P127TypesParity
             }
         }
 
-        IReadOnlyHeldFarm? IReadOnlyHeldFarm.Next
-        {
-            get
-            {
-                if (TryReadDetached("Next", out object? detachedValue))
-                {
-                    return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, false, static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.HeldFarm.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateDetached(factoryClient, factoryValue, factorySaved));
-                }
-                var child = node.Get<NeoMemberClass>("Next");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.HeldFarm.Create(client, child);
-            }
-        }
-
         public NeoSet<int> Nums
         {
             get
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Nums");
                 if (TryGetStoredView<NeoSet<int>>("Nums", memberNode, out var cached)) return cached;
-                return CacheStoredView("Nums", memberNode, new NeoSet<int>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Nums"), (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item), () => ThrowIfReadOnly("HeldFarm.Nums"), () => IsReadOnly));
-            }
-        }
-
-        NeoReadOnlySet<int> IReadOnlyHeldFarm.Nums
-        {
-            get
-            {
-                var memberNode = node.Get<NeoMemberList>("Nums");
-                if (TryGetStoredView<NeoReadOnlySet<int>>("Nums", memberNode, out var cached)) return cached;
-                return CacheStoredView("Nums", memberNode, new NeoReadOnlySet<int>(client, memberNode, (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item)));
+                return CacheStoredView("Nums", memberNode, new NeoSet<int>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Nums"), (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item)));
             }
         }
 
@@ -326,39 +229,17 @@ namespace NeoCompose.Tests.P127TypesParity
                 {
                     return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, true, static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.CastCat.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.P127TypesParity.CastCat.CreateDetached(factoryClient, factoryValue, factorySaved));
                 }
-                if (IsReadOnly)
-                {
-                    var child = node.Get<NeoMemberClass>("Pet");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.CastCat.Create(client, child);
-                }
-                else
-                {
-                    var child = writableNode.Get<NeoMemberClassWritable>("Pet");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(client, child);
-                }
+                var child = writableNode.Get<NeoMemberClassWritable>("Pet");
+                return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(client, child);
             }
             set
             {
-                ThrowIfReadOnly("HeldFarm.Pet");
                 if (value is null)
                 {
                     writableNode.Unset("Pet");
                     return;
                 }
                 NeoGeneratedTypesSupport.SetValue(writableNode, "Pet", NeoGeneratedTypesSupport.ValueReference(value));
-            }
-        }
-
-        IReadOnlyCastCat? IReadOnlyHeldFarm.Pet
-        {
-            get
-            {
-                if (TryReadDetached("Pet", out object? detachedValue))
-                {
-                    return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, false, static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.CastCat.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.P127TypesParity.CastCat.CreateDetached(factoryClient, factoryValue, factorySaved));
-                }
-                var child = node.Get<NeoMemberClass>("Pet");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.CastCat.Create(client, child);
             }
         }
 
