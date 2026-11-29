@@ -6910,8 +6910,13 @@ namespace NeoCompose.Runtime
                 var source = NeoScript.NSGetterEvaluator.ConstructorReferenceOf(value, context);
                 if (source is null)
                     return null;
+                // A replayed class value returns to the slot the replay rebuilds (P75).
+                string? destination = source.Value.ownership is NeoValueOwnership sourceOwnership
+                    && context.client.IsReferenceOwnedByReplayingVirtualInstance(sourceOwnership, source.Value.valueId)
+                        ? source.Value.valueId
+                        : destinationId;
                 string imported = NeoScriptExecutor.ImportClassValueReference(plan, context.client, ownership,
-                    source.Value.valueId, context, destinationId);
+                    source.Value.valueId, context, destination);
                 return new NeoConstructorValueReference(imported, ownership);
             }
         }
@@ -6947,13 +6952,15 @@ namespace NeoCompose.Runtime
                         return null;
                     // A replayed nested collection supplies source metadata for the copy.
                     // It already belongs to this replay; importing it would claim another owner.
-                    if (item is object?[] or NeoScript.RuntimeSet
-                        && reference.Value.ownership is NeoValueOwnership sourceOwnership
-                        && client.IsReferenceOwnedByReplayingVirtualInstance(sourceOwnership, reference.Value.valueId))
+                    bool replayed = reference.Value.ownership is NeoValueOwnership sourceOwnership
+                        && client.IsReferenceOwnedByReplayingVirtualInstance(sourceOwnership, reference.Value.valueId);
+                    if (replayed && item is object?[] or NeoScript.RuntimeSet)
                         return reference;
+                    // A replayed class value returns to the slot the replay rebuilds (P75).
+                    string? destination = replayed ? reference.Value.valueId : null;
                     string imported = plan is null
-                        ? NeoScriptExecutor.ImportClassValueReference(client, ownership, reference.Value.valueId, ctx)
-                        : NeoScriptExecutor.ImportClassValueReference(plan, client, ownership, reference.Value.valueId, ctx);
+                        ? NeoScriptExecutor.ImportClassValueReference(client, ownership, reference.Value.valueId, ctx, destination)
+                        : NeoScriptExecutor.ImportClassValueReference(plan, client, ownership, reference.Value.valueId, ctx, destination);
                     if (item is not null)
                         insertion?.Imported(item);
                     return new NeoConstructorValueReference(imported, ownership);

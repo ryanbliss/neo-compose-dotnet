@@ -26,13 +26,16 @@ namespace NeoCompose.Tests
         /// <summary>
         /// ryanbliss/neo-compose-dotnet#531. A tuple read through First() or
         /// passed to Remove keeps its class value owned after it is removed.
-        /// The SDK still refuses these; remove them here once it releases.
+        /// ryanbliss/neo-compose-dotnet#544. A tuple added to an unstored
+        /// value's List&lt;object&gt; is published twice. The SDK still
+        /// refuses these; remove them here once it releases.
         /// </summary>
         private static readonly HashSet<string> KnownDivergences = new()
         {
             "SetRemovedEntryReleases",
             "SetReadThenClearedReleases",
             "ListRemovedValueReleases",
+            "BoxedEntryRemovedReleases",
         };
 
         public static IEnumerable<TestCaseData> Cases()

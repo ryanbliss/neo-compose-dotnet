@@ -5280,6 +5280,17 @@ namespace NeoCompose.Runtime
                 NeoTypeSources.PlaceCreatedUnder(batch.Plan.Client, batch.Plan, row.id, row, member, entryId);
         }
 
+        /// <summary>
+        /// P75. Where a replayed constructor puts a class value it adds to a
+        /// collection: back in its own row when the replaying instance already
+        /// owns it, otherwise null for an ordinary import.
+        /// </summary>
+        private static string? ReplayedDestination(NeoWritePlan plan, NeoClient client, string sourceValueId)
+            => plan.TryGetOwnership(sourceValueId, out NeoValueOwnership sourceOwnership)
+                && client.IsReferenceOwnedByReplayingVirtualInstance(sourceOwnership, sourceValueId)
+                    ? sourceValueId
+                    : null;
+
         internal static string ImportClassValueReference(NeoWritePlan plan, NeoClient client,
             NeoValueOwnership ownership, string sourceValueId, NSGetterEvaluator.Context ctx,
             string? currentDestinationValueId = null)
@@ -6708,7 +6719,8 @@ namespace NeoCompose.Runtime
                                         batch.Plan, client,
                                         ownership,
                                         referenceId,
-                                        ctx);
+                                        ctx,
+                                        ReplayedDestination(batch.Plan, client, referenceId));
                                     client.RestampAdoptedValue(batch.Plan, ownership, childId,
                                         entryMember ?? EntryMember(client, list.Row, entryTypeInfo), list.Row);
                                     string importedId = childId;
@@ -7001,7 +7013,8 @@ namespace NeoCompose.Runtime
                             plan, client,
                             ownership,
                             referenceId,
-                            ctx);
+                            ctx,
+                            ReplayedDestination(plan, client, referenceId));
                         client.RestampAdoptedValue(plan, ownership, childId, entryMember, current!);
                         string importedId = childId;
                         batch.AfterCommit(() => ctx.allocationTracker.RegisterConstructedParent(

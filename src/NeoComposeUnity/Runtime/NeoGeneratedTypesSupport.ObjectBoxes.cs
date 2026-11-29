@@ -170,7 +170,7 @@ namespace NeoCompose.Runtime
                 new List<MemberValue>(),
                 item => NSGetterEvaluator.ConstructorReferenceOf(item, context) is { valueId: { Length: > 0 } } source
                     ? new NeoConstructorValueReference(plan is null ? source.valueId
-                        : client.ImportValueReference(plan, ownership, source.valueId, out bool _), ownership)
+                        : NeoScriptExecutor.ImportClassValueReference(plan, client, ownership, source.valueId, context), ownership)
                     : null, insertion,
                 value is NeoBox heldBox && insertion?.Destination(destinationId)?.valueType?.Equals(heldBox.ValueType) == true ? destinationId : null);
             // Constructor provenance must reuse the box the body stored,

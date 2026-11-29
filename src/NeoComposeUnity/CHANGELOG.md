@@ -6,6 +6,10 @@
 
 - A class value in a tuple's `object` element survives a rewrite of that tuple. After `b.OP = (x, 0); b.OP = (1, 0);`, `x` is still the `Item` it was and can go into another list. Before, the new box took `x`'s row, so `x.V` failed with "Cannot index into number with key 'V'". Writing the same value into that element again, as `b.OP = (x, 0); b.OP = (x, 1);`, keeps it. Before, it was refused as "already owned". No API changes.
 
+- A stored instance whose constructor puts a class argument into a tuple loads again. With `class H { public (Item, int) P; public H(Item w) { P = (w, 0); } }` and `public static H X = new H(new Item());`, client creation failed with "P75 could not replay sparse instance ... is already owned by parent value ...". The same holds for a generic `G<Item>`'s `(T, int)` field, an `(object, int)` field, and a constructor that adds the argument to a `List<(Item, int)>`, a `List<Item>` or a dictionary entry. Replay puts the argument back where the stored instance holds it, as it already did for a class field. No API changes.
+
+- Putting a class value that already has an owner into a boxed tuple, as `b.O = (x, 1); b.OL.Add((x, 2));`, is refused as a script error. The refusal was right, but it surfaced as an unexpected host exception that Unity logged. No API changes.
+
 ## [0.82.0] - 2026-11-28
 
 - Fixed: edit-mode loads no longer hang waiting for audio data. `NeoAssetDatabase.LoadDefaultAsync`, `PreloadAudioAsync`, and `NeoLoader` still request preloaded audio data in edit mode, but only wait for it in play mode. In edit mode a background-loading clip whose data was unloaded can stay `Loading` until play mode runs, so editor tooling such as the post-synchronize processor could wait forever. No API changes.
