@@ -48,10 +48,10 @@ namespace NeoCompose.Tests.OverloadParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "fa3d5540-beac-43ad-a26f-c6ee4767e817",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Added", "a3193885-5a72-4ffa-a112-ba4fe4594201", Added),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("OnAdded", "169e9b3f-c331-4012-94b8-51fa55a3fbba", OnAdded),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("OnNamed", "6c485724-79bd-4540-a80e-e50b2c445090", OnNamed)
+                "3a592dae-348e-44d2-8a4f-a4f4ff7f6ba7",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Added", "41740b4f-ae89-47c4-b065-f6bc5535fadf", Added),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("OnAdded", "f41e2f87-139d-4100-ae48-63f78d850950", OnAdded),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("OnNamed", "2a4fcb8b-e38d-4315-8556-5df5a1bbe0f5", OnNamed)
             );
         }
 
@@ -114,7 +114,7 @@ namespace NeoCompose.Tests.OverloadParity
 
         public string Describe(string label)
         {
-            var result = InvokeFunction("Describe#fcad7ef8-2426-442e-9173-1c84a04f7ec6", (object?)(label));
+            var result = InvokeFunction("Describe#41a106da-7b7a-4673-a54a-957925f20231", (object?)(label));
             return (string)result!;
         }
 

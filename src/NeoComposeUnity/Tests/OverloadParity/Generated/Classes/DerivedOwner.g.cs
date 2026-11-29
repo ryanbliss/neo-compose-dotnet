@@ -41,9 +41,9 @@ namespace NeoCompose.Tests.OverloadParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "20e83d0d-fef7-4927-9841-d309116bbd3d",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Calls", "a3792293-9266-495d-be97-07d8adadf4bc", Calls),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Watcher", "d608e515-f1d4-4000-8a2d-a596592be941", Watcher)
+                "80304abf-5773-4f9a-9dcb-7261daf53c49",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Calls", "496ff99d-8112-44c1-90bc-1e7f1b6ea68c", Calls),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Watcher", "1e6475d2-98db-470e-a9f3-bc58110d7bd4", Watcher)
             );
         }
 
@@ -54,7 +54,7 @@ namespace NeoCompose.Tests.OverloadParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "16b3e878-0cd0-43df-938d-35f8401b4d72" => new DerivedWatch(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "d8a446ac-163f-4905-a27b-73e120d9388b" => new DerivedWatch(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new DerivedOwner(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -67,7 +67,7 @@ namespace NeoCompose.Tests.OverloadParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "16b3e878-0cd0-43df-938d-35f8401b4d72" => new DerivedWatch(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "d8a446ac-163f-4905-a27b-73e120d9388b" => new DerivedWatch(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new DerivedOwner(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });

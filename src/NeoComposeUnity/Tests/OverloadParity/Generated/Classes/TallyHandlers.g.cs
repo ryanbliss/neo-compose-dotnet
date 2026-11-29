@@ -45,9 +45,9 @@ namespace NeoCompose.Tests.OverloadParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "2abf2720-4056-4e13-8032-4ce1e1bcbb17",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Watcher", "3d50bc24-a2f7-4583-9daa-698ec9a7499c", Watcher),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Calls", "a3792293-9266-495d-be97-07d8adadf4bc", Calls)
+                "8c7543ae-6f30-4eff-9b35-50e5ac803fe1",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Watcher", "e573cca3-b3b5-4270-b271-20c130df2df7", Watcher),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Calls", "496ff99d-8112-44c1-90bc-1e7f1b6ea68c", Calls)
             );
         }
 
@@ -109,13 +109,13 @@ namespace NeoCompose.Tests.OverloadParity
             }
         }
 
-        [NeoMemberMethod("4bb0435a-f381-49b6-83c5-ebcb41df45ad")]
+        [NeoMemberMethod("a841e675-4abe-4e5e-a598-af9d787945c6")]
         public void AttachTo(IReadOnlyTallyWatch watcher)
         {
             InvokeFunction("AttachTo", (object?)(watcher));
         }
 
-        [NeoMemberMethod("bdbe9b9c-c6a1-452e-9048-3abc54cf06b4")]
+        [NeoMemberMethod("1e2895cf-e78f-4c1c-ac76-a8dcbd1881d8")]
         public void Fire()
         {
             InvokeFunction("Fire");

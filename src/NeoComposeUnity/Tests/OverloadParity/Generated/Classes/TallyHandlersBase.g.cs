@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.OverloadParity
     public partial class TallyHandlersBase<T> : NeoGeneratedClassValue, IReadOnlyTallyHandlersBase<T>
     {
         internal TallyHandlersBase(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "7fe6dc3d-26ad-4431-ab66-1d5b0a1d0bd4", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "8fc0ed13-9c2f-47a7-91a0-74016b234d03", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -38,13 +38,13 @@ namespace NeoCompose.Tests.OverloadParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "069dbd7e-0acf-4088-8ed5-f0cb367f7882" => (TallyHandlersBase<T>)(object)new InheritedOwner(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "16b3e878-0cd0-43df-938d-35f8401b4d72" => (TallyHandlersBase<T>)(object)new DerivedWatch(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "20e83d0d-fef7-4927-9841-d309116bbd3d" => (TallyHandlersBase<T>)(object)new DerivedOwner(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "2abf2720-4056-4e13-8032-4ce1e1bcbb17" => (TallyHandlersBase<T>)(object)new TallyHandlers(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "8bce0f9f-a58d-4375-9b87-dba1b8a50c34" => (TallyHandlersBase<T>)(object)new TupleListenerOwner(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "ed5d02b3-0688-4f5d-8b1a-d5dfeba33b65" => (TallyHandlersBase<T>)(object)new InheritedWatch(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "7fe6dc3d-26ad-4431-ab66-1d5b0a1d0bd4" => new TallyHandlersBase<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "24e40585-a020-44ed-a007-8d6a556dc3d0" => (TallyHandlersBase<T>)(object)new InheritedOwner(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "5c9c9d28-1f82-47c3-ac04-7e639a2e8a5e" => (TallyHandlersBase<T>)(object)new InheritedWatch(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "80304abf-5773-4f9a-9dcb-7261daf53c49" => (TallyHandlersBase<T>)(object)new DerivedOwner(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "80c0c118-fb2a-421d-be41-3710a00c18f4" => (TallyHandlersBase<T>)(object)new TupleListenerOwner(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "8c7543ae-6f30-4eff-9b35-50e5ac803fe1" => (TallyHandlersBase<T>)(object)new TallyHandlers(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "d8a446ac-163f-4905-a27b-73e120d9388b" => (TallyHandlersBase<T>)(object)new DerivedWatch(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "8fc0ed13-9c2f-47a7-91a0-74016b234d03" => new TallyHandlersBase<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'TallyHandlersBase' without a concrete client type id."),
                 };
             });
@@ -57,13 +57,13 @@ namespace NeoCompose.Tests.OverloadParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "069dbd7e-0acf-4088-8ed5-f0cb367f7882" => (TallyHandlersBase<T>)(object)new InheritedOwner(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "16b3e878-0cd0-43df-938d-35f8401b4d72" => (TallyHandlersBase<T>)(object)new DerivedWatch(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "20e83d0d-fef7-4927-9841-d309116bbd3d" => (TallyHandlersBase<T>)(object)new DerivedOwner(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "2abf2720-4056-4e13-8032-4ce1e1bcbb17" => (TallyHandlersBase<T>)(object)new TallyHandlers(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "8bce0f9f-a58d-4375-9b87-dba1b8a50c34" => (TallyHandlersBase<T>)(object)new TupleListenerOwner(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "ed5d02b3-0688-4f5d-8b1a-d5dfeba33b65" => (TallyHandlersBase<T>)(object)new InheritedWatch(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "7fe6dc3d-26ad-4431-ab66-1d5b0a1d0bd4" => new TallyHandlersBase<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "24e40585-a020-44ed-a007-8d6a556dc3d0" => (TallyHandlersBase<T>)(object)new InheritedOwner(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "5c9c9d28-1f82-47c3-ac04-7e639a2e8a5e" => (TallyHandlersBase<T>)(object)new InheritedWatch(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "80304abf-5773-4f9a-9dcb-7261daf53c49" => (TallyHandlersBase<T>)(object)new DerivedOwner(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "80c0c118-fb2a-421d-be41-3710a00c18f4" => (TallyHandlersBase<T>)(object)new TupleListenerOwner(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "8c7543ae-6f30-4eff-9b35-50e5ac803fe1" => (TallyHandlersBase<T>)(object)new TallyHandlers(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "d8a446ac-163f-4905-a27b-73e120d9388b" => (TallyHandlersBase<T>)(object)new DerivedWatch(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "8fc0ed13-9c2f-47a7-91a0-74016b234d03" => new TallyHandlersBase<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'TallyHandlersBase' without a concrete client type id."),
                 };
             });
@@ -102,7 +102,7 @@ namespace NeoCompose.Tests.OverloadParity
         }
 
 
-        [NeoMemberMethod("093a6355-b791-4e78-beff-1749669392c9")]
+        [NeoMemberMethod("e0035568-bcfe-4715-911a-c34900075e3c")]
         public void Handle(T item)
         {
             InvokeFunction("Handle", (object?)(item));

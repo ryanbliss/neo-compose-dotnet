@@ -45,10 +45,10 @@ namespace NeoCompose.Tests.OverloadParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "16b3e878-0cd0-43df-938d-35f8401b4d72",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Watcher", "7380eec6-3629-48d9-bf46-ed7d58a4c9ff", Watcher),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("OnTally", "9fd4e417-4391-4e3a-89c7-a88f78398f89", OnTally),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Calls", "a3792293-9266-495d-be97-07d8adadf4bc", Calls)
+                "d8a446ac-163f-4905-a27b-73e120d9388b",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Watcher", "431815e2-d73b-421b-a688-df6557255535", Watcher),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("OnTally", "388d6fac-c455-4bca-bf2f-96cd761f8036", OnTally),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Calls", "496ff99d-8112-44c1-90bc-1e7f1b6ea68c", Calls)
             );
         }
 
@@ -127,7 +127,7 @@ namespace NeoCompose.Tests.OverloadParity
             }
         }
 
-        [NeoMemberMethod("3b314506-677f-4ee6-8d76-8402872cf5a6")]
+        [NeoMemberMethod("c256178e-b8a2-4577-89f3-ded8dc49a8b4")]
         public void Fire()
         {
             InvokeFunction("Fire");
