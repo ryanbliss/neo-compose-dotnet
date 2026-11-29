@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a7fdc3f2-0a34-4631-a3a7-d2adc206ce6b");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "fbfc6158-326b-4222-a49b-c6ddec194123");
         }
 
         internal new static DerM Create(NeoClient client, NeoMemberClass node)
@@ -97,7 +97,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         int IMeasure<DerM>.Measure(DerM otherArgument)
         {
             var other = (IReadOnlyDerM)(object)otherArgument!;
-            var result = InvokeFunction("Measure#9169ea98-8971-4dbc-aa67-3187cc3c2078", (object?)(other));
+            var result = InvokeFunction("Measure#94bac820-00a4-4d91-8c81-e2c32b57d456", (object?)(other));
             return Convert.ToInt32(result);
         }
 

@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
     public partial class Fold : NeoGeneratedClassValue, IReadOnlyFold
     {
         internal Fold(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "aeef1924-73c5-4f26-afe4-20243b810d89", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "a854a7f1-8c46-4575-aa8c-24ff05584ae2", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -41,7 +41,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "aeef1924-73c5-4f26-afe4-20243b810d89");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a854a7f1-8c46-4575-aa8c-24ff05584ae2");
         }
 
         internal static Fold Create(NeoClient client, NeoMemberClass node)

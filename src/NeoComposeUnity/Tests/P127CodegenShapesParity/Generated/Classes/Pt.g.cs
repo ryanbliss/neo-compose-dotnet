@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
     public partial class Pt : NeoGeneratedClassValue, IReadOnlyPt
     {
         internal Pt(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "cc47e21b-6081-4e19-9542-c7f6694ce2df", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "2e1f0528-54a7-4af5-88e9-d072f2c7d1fa", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,7 +39,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         public static Pt operator +(Pt a, Pt b)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "e6f70149-28a1-4d5b-8c57-0b7ea1f24827");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ef48c1e9-9f8a-48a3-a411-5b02b890cca0");
             var result = node.InvokeStatic(a, b);
             return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => Pt.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => Pt.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => Pt.CreateDetached(factoryClient, factoryValue, factorySaved));
         }
@@ -55,8 +55,8 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "cc47e21b-6081-4e19-9542-c7f6694ce2df",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("X", "aec232bd-3f57-448d-88b2-8f955a986136", X)
+                "2e1f0528-54a7-4af5-88e9-d072f2c7d1fa",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("X", "596621f9-a9f7-4d99-9bbb-ff35422fed7c", X)
             );
         }
 

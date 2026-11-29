@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "eb8d8f5b-b9b4-46ba-b289-4858869a4565");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "1d40c8f3-7dd0-42df-b597-e624533a3c05");
         }
 
         internal new static ReB Create(NeoClient client, NeoMemberClass node)
@@ -97,7 +97,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         int global::System.IComparable<ReA>.CompareTo(ReA otherArgument)
         {
             var o = (IReadOnlyReA?)(object)otherArgument!;
-            var result = InvokeFunction("CompareTo#57d476a3-8a88-4724-9e48-5c400aaefc74", (object?)(o));
+            var result = InvokeFunction("CompareTo#86726245-9e0d-46fc-a3b3-5a87c11fb9c9", (object?)(o));
             return Convert.ToInt32(result);
         }
 
