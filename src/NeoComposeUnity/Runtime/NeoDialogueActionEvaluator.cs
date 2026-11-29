@@ -2738,26 +2738,28 @@ namespace NeoCompose.Runtime
             ExpressionResumeState expressionState,
             int instructionIndex)
         {
-            if (instruction.mutation == CollectionMutationKind.Sort)
+            if (instruction.mutation is CollectionMutationKind.Sort or CollectionMutationKind.Reverse)
             {
                 object? receiver = instruction.target.pointer is KeyOfPointer key ? Eval(key.keyOf.pointer, scope, ctx) : null;
                 object? value = instruction.target.pointer is KeyOfPointer keyOf ? NSGetterEvaluator.EvaluateKeyOf(keyOf, receiver, scope, ctx) : Eval(instruction.target.pointer, scope, ctx);
                 value = NSGetterEvaluator.RuntimeCollection(value, ctx);
                 NSGetterEvaluator.AssertNotSorting(value, ctx);
                 if (instruction.target.typeInfo.type != MemberKind.List)
-                    throw new NSGetterRuntimeError("Sort requires a list target.");
-                var sorted = NSGetterEvaluator.SortCollection(value, instruction, scope, ctx);
+                    throw new NSGetterRuntimeError($"{instruction.mutation} requires a list target.");
+                var reordered = instruction.mutation == CollectionMutationKind.Sort
+                    ? NSGetterEvaluator.SortCollection(value, instruction, scope, ctx)
+                    : NSGetterEvaluator.ReverseCollection(value, instruction, scope, ctx);
                 NSGetterEvaluator.InvalidateCollectionOrdering(value);
                 if (value is object?[] local && FindValueId(value, ctx) is null)
                 {
-                    Array.Copy(sorted, local, sorted.Length);
+                    Array.Copy(reordered, local, reordered.Length);
                     NSGetterEvaluator.CommitRuntimeListSnapshot(local);
                     if (CollectionVariable(instruction.target.pointer) is { } variable)
                         scope.Assign(variable, local);
                 }
                 else
                     ResolveCollectionValueMutation(client, instruction, scope, ctx, value, receiver)
-                        .Apply(client, instruction, scope, ctx, sorted);
+                        .Apply(client, instruction, scope, ctx, reordered);
                 return;
             }
             if (instruction.mutation == CollectionMutationKind.Remove && instruction.equality is not null
@@ -6686,9 +6688,10 @@ namespace NeoCompose.Runtime
                     switch (mutation)
                     {
                         case CollectionMutationKind.Sort:
+                        case CollectionMutationKind.Reverse:
                             var order = new string[args.Length];
                             for (int index = 0; index < order.Length; index++)
-                                order[index] = args[index] as string ?? throw new NSGetterRuntimeError("Sort stored entry must retain its value id.");
+                                order[index] = args[index] as string ?? throw new NSGetterRuntimeError($"{mutation} stored entry must retain its value id.");
                             list.Reorder(order, now);
                             return;
                         case CollectionMutationKind.Insert:

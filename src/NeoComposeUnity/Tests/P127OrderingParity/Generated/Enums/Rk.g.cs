@@ -29,10 +29,10 @@ namespace NeoCompose.Tests.P127OrderingParity
         {
             return optionId switch
             {
-                "0550d6e9-2eec-477c-8e06-4ffa868ca7ca" => Rk.A,
-                "47954666-a2a4-41ec-a0e4-e88219848e7f" => Rk.B,
-                "7802bfa5-ae18-4fed-96d2-144ef5b72a9b" => Rk.C,
-                "445aff4c-79f4-4b47-bec0-7290606f672c" => Rk.D,
+                "6d8c3464-e1b4-42fb-b94c-780d4d046fa8" => Rk.A,
+                "6c074f78-f5f0-460a-b8a3-b99c17e57ff5" => Rk.B,
+                "845ed28c-f948-4b2f-9fbc-1fb17f1a173e" => Rk.C,
+                "9c48c048-eb9a-48ae-8375-b0fea5c321ea" => Rk.D,
                 _ => NeoUndeclaredEnumOptions<Rk>.FromOptionId(optionId),
             };
         }
@@ -41,10 +41,10 @@ namespace NeoCompose.Tests.P127OrderingParity
         {
             return value switch
             {
-                Rk.A => "0550d6e9-2eec-477c-8e06-4ffa868ca7ca",
-                Rk.B => "47954666-a2a4-41ec-a0e4-e88219848e7f",
-                Rk.C => "7802bfa5-ae18-4fed-96d2-144ef5b72a9b",
-                Rk.D => "445aff4c-79f4-4b47-bec0-7290606f672c",
+                Rk.A => "6d8c3464-e1b4-42fb-b94c-780d4d046fa8",
+                Rk.B => "6c074f78-f5f0-460a-b8a3-b99c17e57ff5",
+                Rk.C => "845ed28c-f948-4b2f-9fbc-1fb17f1a173e",
+                Rk.D => "9c48c048-eb9a-48ae-8375-b0fea5c321ea",
                 _ => NeoUndeclaredEnumOptions<Rk>.OptionId(value),
             };
         }
@@ -61,10 +61,10 @@ namespace NeoCompose.Tests.P127OrderingParity
         {
             return optionId switch
             {
-                "0550d6e9-2eec-477c-8e06-4ffa868ca7ca" => true,
-                "47954666-a2a4-41ec-a0e4-e88219848e7f" => true,
-                "7802bfa5-ae18-4fed-96d2-144ef5b72a9b" => true,
-                "445aff4c-79f4-4b47-bec0-7290606f672c" => true,
+                "6d8c3464-e1b4-42fb-b94c-780d4d046fa8" => true,
+                "6c074f78-f5f0-460a-b8a3-b99c17e57ff5" => true,
+                "845ed28c-f948-4b2f-9fbc-1fb17f1a173e" => true,
+                "9c48c048-eb9a-48ae-8375-b0fea5c321ea" => true,
                 _ => false,
             };
         }

@@ -355,6 +355,7 @@ namespace NeoCompose.Runtime.Json
         public const string Remove = "Remove";
         public const string RemoveAt = "RemoveAt";
         public const string Clear = "Clear";
+        public const string Reverse = "Reverse";
     }
 
     public static class FunctionErrorCheckKind
