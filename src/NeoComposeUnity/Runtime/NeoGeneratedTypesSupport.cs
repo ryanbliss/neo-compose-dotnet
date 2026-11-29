@@ -10515,13 +10515,14 @@ namespace NeoCompose.Runtime
             // materialization path. A constructed entry is not staged: its
             // ownership import is deferred, so PrepareConstructedGraph stamps
             // the list as every entry's container (staged or imported) and
-            // then clears the payload.
+            // then clears the payload. A null list (`List<T>? L = null`)
+            // clones as null, as the web's default clone keeps it.
             var row = new ArrayMemberValue
             {
                 id = Guid.NewGuid().ToString(),
                 createdAt = nowIso,
                 updatedAt = nowIso,
-                value = value.ToArray(),
+                value = source.value is null ? null : value.ToArray(),
                 classId = source.classId,
             };
             return row;

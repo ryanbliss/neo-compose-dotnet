@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class OmSeg<T> : NeoGeneratedClassValue, IReadOnlyOmSeg<T>
     {
         internal OmSeg(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "04e6e16f-5321-45b2-9ba6-2e6c03b83ad7", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "f9c8314b-09d8-444a-93c6-8f9fbe55b205", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -36,8 +36,8 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "838067e5-93e4-40e0-b4d1-808f413d3b17" => (OmSeg<T>)(object)new OmDerN(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "04e6e16f-5321-45b2-9ba6-2e6c03b83ad7" => new OmSeg<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "c9eeb621-6c6a-46b2-9d22-8286f5e96a92" => (OmSeg<T>)(object)new OmDerN(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "f9c8314b-09d8-444a-93c6-8f9fbe55b205" => new OmSeg<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'OmSeg' without a concrete client type id."),
                 };
             });
@@ -50,8 +50,8 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "838067e5-93e4-40e0-b4d1-808f413d3b17" => (OmSeg<T>)(object)new OmDerN(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "04e6e16f-5321-45b2-9ba6-2e6c03b83ad7" => new OmSeg<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "c9eeb621-6c6a-46b2-9d22-8286f5e96a92" => (OmSeg<T>)(object)new OmDerN(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "f9c8314b-09d8-444a-93c6-8f9fbe55b205" => new OmSeg<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'OmSeg' without a concrete client type id."),
                 };
             });

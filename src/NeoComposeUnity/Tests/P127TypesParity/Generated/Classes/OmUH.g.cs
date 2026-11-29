@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class OmUH : NeoGeneratedClassValue, IReadOnlyOmUH
     {
         internal OmUH(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "ce88343f-b162-4565-8b5a-5e7d0832cc06", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "25efd071-9f1a-4e44-b3fe-309bf38c6e67", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "ce88343f-b162-4565-8b5a-5e7d0832cc06",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Items", "017c0ff7-c48c-4ccf-a0ea-e59f77ae1b7b", Items)
+                "25efd071-9f1a-4e44-b3fe-309bf38c6e67",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Items", "e2b097e1-df5e-47eb-9dce-0696ed8136b8", Items)
             );
         }
 

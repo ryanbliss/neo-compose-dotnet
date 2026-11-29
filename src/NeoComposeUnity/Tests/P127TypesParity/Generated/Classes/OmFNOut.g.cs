@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class OmFNOut : NeoGeneratedClassValue, IReadOnlyOmFNOut
     {
         internal OmFNOut(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "919c51aa-7441-4ea5-82aa-2149c508afe3", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "4df460bf-14ba-494b-811f-9c3d0b8f08d3", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "919c51aa-7441-4ea5-82aa-2149c508afe3",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("O", "a800e6a0-d43c-4002-bc8a-3424a1c44ec2", O)
+                "4df460bf-14ba-494b-811f-9c3d0b8f08d3",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("O", "0bcb9c5f-5b96-477c-bf25-1190dcdc06d7", O)
             );
         }
 

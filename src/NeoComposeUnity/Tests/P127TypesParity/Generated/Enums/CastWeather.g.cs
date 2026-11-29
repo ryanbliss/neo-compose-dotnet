@@ -28,9 +28,9 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return optionId switch
             {
-                "f298986d-981a-49b7-8bbe-a8e44f0645ef" => CastWeather.Sun,
-                "a5ac7a45-6211-4fe9-b8ad-9ee566274ed9" => CastWeather.Rain,
-                "08a72221-946d-4797-8e3a-e8b63c85a711" => CastWeather.Snow,
+                "9ec6c749-ec14-4648-8803-7cc3a9f25a41" => CastWeather.Sun,
+                "b0d3d028-012f-4502-a3d2-40c8ff4f1371" => CastWeather.Rain,
+                "31d97382-4153-47c5-a7e0-7ebbe5ac7ab9" => CastWeather.Snow,
                 _ => NeoUndeclaredEnumOptions<CastWeather>.FromOptionId(optionId),
             };
         }
@@ -39,9 +39,9 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return value switch
             {
-                CastWeather.Sun => "f298986d-981a-49b7-8bbe-a8e44f0645ef",
-                CastWeather.Rain => "a5ac7a45-6211-4fe9-b8ad-9ee566274ed9",
-                CastWeather.Snow => "08a72221-946d-4797-8e3a-e8b63c85a711",
+                CastWeather.Sun => "9ec6c749-ec14-4648-8803-7cc3a9f25a41",
+                CastWeather.Rain => "b0d3d028-012f-4502-a3d2-40c8ff4f1371",
+                CastWeather.Snow => "31d97382-4153-47c5-a7e0-7ebbe5ac7ab9",
                 _ => NeoUndeclaredEnumOptions<CastWeather>.OptionId(value),
             };
         }
@@ -58,9 +58,9 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return optionId switch
             {
-                "f298986d-981a-49b7-8bbe-a8e44f0645ef" => true,
-                "a5ac7a45-6211-4fe9-b8ad-9ee566274ed9" => true,
-                "08a72221-946d-4797-8e3a-e8b63c85a711" => true,
+                "9ec6c749-ec14-4648-8803-7cc3a9f25a41" => true,
+                "b0d3d028-012f-4502-a3d2-40c8ff4f1371" => true,
+                "31d97382-4153-47c5-a7e0-7ebbe5ac7ab9" => true,
                 _ => false,
             };
         }

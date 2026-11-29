@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Fixed: a nullable `List` or `Set` field whose default is null, as in `List<Cat>? L = null`, reads null in NeoScript until a script assigns it, as on the server. It read as an empty list. The same holds for a generic field, a static, and a class default that sets the field to null. The generated C# property is still a non-null `NeoList`/`NeoSet` that reads the null list as empty and binds a list on its first write (#530). No API changes.
+
 ## [0.82.0] - 2026-11-28
 
 - Fixed: edit-mode loads no longer hang waiting for audio data. `NeoAssetDatabase.LoadDefaultAsync`, `PreloadAudioAsync`, and `NeoLoader` still request preloaded audio data in edit mode, but only wait for it in play mode. In edit mode a background-loading clip whose data was unloaded can stay `Loading` until play mode runs, so editor tooling such as the post-synchronize processor could wait forever. No API changes.
