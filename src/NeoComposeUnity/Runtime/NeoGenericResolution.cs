@@ -1892,6 +1892,105 @@ namespace NeoCompose.Runtime
             return new LookupTypeInfo { type = MemberKind.Lookup, required = signature.required, entryTypeInfo = single };
         }
 
+        /// <summary>
+        /// <paramref name="type"/> as NeoScript reads it. A binding's signature keeps a
+        /// dialogue set's declared <c>Set&lt;NeoDialogueReference&gt;</c> (P127 §1.3);
+        /// script reads it as the <c>Set&lt;string&gt;</c> of dialogue ids it compiles as
+        /// (P105), the type the web's <c>runtimeTypeInfoForMember</c> closes a class
+        /// param to. Compiled code never spells the declared one, so only a closed
+        /// param changes. The same instance when it names no dialogue set.
+        /// </summary>
+        internal static TypeInfo ReadDialogueSets(TypeInfo type)
+        {
+            switch (type)
+            {
+                case LookupTypeInfo { collectionMemberId: null, entryTypeInfo: PrimitiveTypeInfo { type: MemberKind.DialogueLookup } } lookup:
+                    {
+                        var read = (LookupTypeInfo)lookup.ShallowClone();
+                        read.entryTypeInfo = new PrimitiveTypeInfo { type = MemberKind.String, required = true };
+                        return read;
+                    }
+                case LookupTypeInfo lookup:
+                    return WithEntry(lookup, lookup.entryTypeInfo, (copy, entry) => ((LookupTypeInfo)copy).entryTypeInfo = entry);
+                case CollectionTypeInfo collection:
+                    return WithEntry(collection, collection.entryTypeInfo, (copy, entry) => ((CollectionTypeInfo)copy).entryTypeInfo = entry);
+                case ReferenceTypeInfo reference:
+                    return WithEntry(reference, reference.targetTypeInfo, (copy, entry) => ((ReferenceTypeInfo)copy).targetTypeInfo = entry);
+                case TupleTypeInfo tuple:
+                    {
+                        TupleElementTypeInfo[] elements = TupleTypeInfo.MapElements(tuple.elements, ReadDialogueSets);
+                        if (ReferenceEquals(elements, tuple.elements))
+                            return type;
+                        var read = (TupleTypeInfo)tuple.ShallowClone();
+                        read.elements = elements;
+                        return read;
+                    }
+                case ClassTypeInfo { typeArguments: { } arguments } classType:
+                    {
+                        Dictionary<string, TypeInfo>? read = ReadDialogueSets(arguments);
+                        if (read is null)
+                            return type;
+                        var copy = (ClassTypeInfo)classType.ShallowClone();
+                        copy.typeArguments = read;
+                        return copy;
+                    }
+                case InterfaceTypeInfo { typeArguments: { } arguments } interfaceType:
+                    {
+                        Dictionary<string, TypeInfo>? read = ReadDialogueSets(arguments);
+                        if (read is null)
+                            return type;
+                        var copy = (InterfaceTypeInfo)interfaceType.ShallowClone();
+                        copy.typeArguments = read;
+                        return copy;
+                    }
+                case FunctionArgumentTypeInfo argument:
+                    {
+                        // A substituted argument carries every arm's fields on one shape.
+                        TypeInfo? entry = argument.entryTypeInfo;
+                        TypeInfo? readEntry = entry is null ? null
+                            : argument.type == MemberKind.Lookup && entry is PrimitiveTypeInfo { type: MemberKind.DialogueLookup } && argument.collectionMemberId is null
+                                ? new PrimitiveTypeInfo { type = MemberKind.String, required = true }
+                                : ReadDialogueSets(entry);
+                        Dictionary<string, TypeInfo>? readArguments = argument.typeArguments is { } arguments ? ReadDialogueSets(arguments) : null;
+                        TupleElementTypeInfo[]? readElements = argument.elements is { } elements ? TupleTypeInfo.MapElements(elements, ReadDialogueSets) : null;
+                        if (ReferenceEquals(readEntry, entry) && readArguments is null && ReferenceEquals(readElements, argument.elements))
+                            return type;
+                        var copy = (FunctionArgumentTypeInfo)argument.ShallowClone();
+                        copy.entryTypeInfo = readEntry;
+                        copy.typeArguments = readArguments ?? argument.typeArguments;
+                        copy.elements = readElements;
+                        return copy;
+                    }
+                default:
+                    return type;
+            }
+        }
+
+        private static TypeInfo WithEntry(TypeInfo type, TypeInfo entry, Action<TypeInfo, TypeInfo> set)
+        {
+            TypeInfo read = ReadDialogueSets(entry);
+            if (ReferenceEquals(read, entry))
+                return type;
+            TypeInfo copy = type.ShallowClone();
+            set(copy, read);
+            return copy;
+        }
+
+        /// <summary>Type arguments as <see cref="ReadDialogueSets(TypeInfo)"/> reads them; null when none change.</summary>
+        private static Dictionary<string, TypeInfo>? ReadDialogueSets(Dictionary<string, TypeInfo> arguments)
+        {
+            Dictionary<string, TypeInfo>? read = null;
+            foreach (KeyValuePair<string, TypeInfo> pair in arguments)
+            {
+                TypeInfo next = ReadDialogueSets(pair.Value);
+                if (ReferenceEquals(next, pair.Value))
+                    continue;
+                read ??= new Dictionary<string, TypeInfo>(arguments);
+                read[pair.Key] = next;
+            }
+            return read;
+        }
+
         /// <summary>A Lookup argument as the reference, or set of them, it is (P112 §2.1).</summary>
         private static TypeInfo ReferenceTypeInfoFromSignature(NeoClassArgumentSignature signature)
         {

@@ -2945,6 +2945,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal static TypeInfo CloseContextType(TypeInfo type, Context ctx)
         {
+            TypeInfo open = type;
             if (ctx.functionTypeArguments is { } arguments)
                 type = NeoFunctionTypeArguments.Bind(type, arguments);
             if (NeoNSFunctionRuntime.ContainsGeneric(type) && (ctx.staticConstruction ?? ctx.interfaceConstruction) is { } construction)
@@ -2954,7 +2955,8 @@ namespace NeoCompose.Runtime.NeoScript
                     NeoNSFunctionRuntime.ResolveReceiverGenericEnv(ctx.client, receiver, ctx, "A runtime type"));
             if (NeoNSFunctionRuntime.ContainsGeneric(type) && ctx.initializerGenericEnv is { } environment)
                 type = NeoGenericResolution.SubstituteTypeInfo(ctx.client, type, environment);
-            return type;
+            // A param closed to a dialogue set reads as the Set<string> it compiles as (P105).
+            return ReferenceEquals(type, open) ? type : NeoGenericResolution.ReadDialogueSets(type);
         }
 
         /// <summary>A delegate closure over its evaluated captures.</summary>
@@ -10128,8 +10130,7 @@ namespace NeoCompose.Runtime.NeoScript
                         {
                             if (!env.TryGetValue(pair.Key, out NeoGenericEnvEntry entry) || !entry.IsBound)
                                 return false;
-                            TypeInfo actual = NeoGenericResolution.TypeInfoFromArgumentSignature(NeoGenericResolution.SignatureOfEntry(ctx.client, entry, NeoGenericResolution.BindingEnv(env, entry)));
-                            if (!RuntimeTypesEqual(pair.Value, actual))
+                            if (!RuntimeTypesEqual(pair.Value, ArgumentReadType(ctx.client, entry, env)))
                                 return false;
                         }
                         return true;

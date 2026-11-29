@@ -1695,12 +1695,26 @@ namespace NeoCompose.Runtime
                                 genericEnv,
                                 visitingMembers, projection));
                     case EnumMember enumMember:
-                        return new EnumTypeInfo
                         {
-                            type = MemberKind.Enum,
-                            required = enumMember.Requirement == NeoMemberRequirementKind.Required,
-                            enumId = enumMember.enumId,
-                        };
+                            bool required = enumMember.Requirement == NeoMemberRequirementKind.Required;
+                            // A multi-select Enum is the Set of its options, as the web's
+                            // typeArgumentOfMember stamps it.
+                            if (enumMember.Selection == NeoMemberSelectionKind.Multi)
+                            {
+                                return new LookupTypeInfo
+                                {
+                                    type = MemberKind.Lookup,
+                                    required = required,
+                                    entryTypeInfo = new EnumTypeInfo { type = MemberKind.Enum, required = true, enumId = enumMember.enumId },
+                                };
+                            }
+                            return new EnumTypeInfo
+                            {
+                                type = MemberKind.Enum,
+                                required = required,
+                                enumId = enumMember.enumId,
+                            };
+                        }
                     case TupleMember tuple:
                         {
                             var elements = new TupleElementTypeInfo[tuple.elementMemberIds.Length];
@@ -1825,6 +1839,22 @@ namespace NeoCompose.Runtime
                     case ColorMember:
                     case DecimalMember:
                     case DialogueLookupMember:
+                        // A dialogue set is a Set, as the web's typeArgumentOfMember stamps
+                        // it. P105: it reads as the Set<string> of dialogue ids it compiles
+                        // as; its stored type keeps NeoDialogueReference.
+                        if (member is DialogueLookupMember { Selection: NeoMemberSelectionKind.Multi })
+                        {
+                            return new LookupTypeInfo
+                            {
+                                type = MemberKind.Lookup,
+                                required = member.Requirement == NeoMemberRequirementKind.Required,
+                                entryTypeInfo = new PrimitiveTypeInfo
+                                {
+                                    type = projection == BindingTypeProjection.Read ? MemberKind.String : MemberKind.DialogueLookup,
+                                    required = true,
+                                },
+                            };
+                        }
                         return new PrimitiveTypeInfo
                         {
                             type = member.kind,

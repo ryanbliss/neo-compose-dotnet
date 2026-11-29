@@ -927,9 +927,9 @@ namespace NeoCompose.Runtime
                 return cached;
             if (value is INeoCollectionView { CollectionNode: { value: { } row } node })
             {
-                TypeBinding held = row.valueType ?? Erased(NeoTypeBindings.FromTypeInfo(
+                TypeBinding held = row.valueType ?? Erased(NeoTypeBindings.FromTypeInfo(NeoTypeRules.Declared(
                     NeoNSFunctionRuntime.TypeInfoFromBindingMember(client, node.member, NodeEnv(client, node),
-                        new HashSet<string>(StringComparer.Ordinal), NeoNSFunctionRuntime.BindingTypeProjection.Stored)));
+                        new HashSet<string>(StringComparer.Ordinal), NeoNSFunctionRuntime.BindingTypeProjection.Stored))));
                 object payload = NSGetterEvaluator.UnwrapRow(row, ctx, node.ownership, node.member)!;
                 NeoBox collectionBox = payload as NeoBox ?? NeoBox.Of(held, payload);
                 identities.ToNeo.Add(value, collectionBox);

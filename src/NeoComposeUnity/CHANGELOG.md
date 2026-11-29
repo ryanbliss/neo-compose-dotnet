@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+- Fixed: NeoScript reads a dialogue set (`Set<NeoDialogueReference>`) as the `Set<string>` of dialogue ids the compiler types it as, top level or nested in a `List` or `Dictionary`, as `neo test` does. `Lines is Set<string>` and `GetType()` now answer `True` and `Set<string>`, `(Set<string>)o` no longer fails with "Unable to cast object of type 'Set<NeoDialogueReference>' to type 'Set<string>'.", and `Lines.Add(id)` and `Lines.Remove(id)` no longer fail with "Reference selection id '…' is not a stored row of the reference's type." Generated C# still exposes `NeoDialogueReference` elements. No API changes.
+- Fixed: a multi-select Enum nested in a collection reads as a `Set` of its options. A `List<Set<Mood>>` field tested as a `List<Mood>` (`o is List<Set<Mood>>` was `False`); it now matches `neo test`. No API changes.
+- Fixed: a generic class argument that is a dialogue set or a multi-select Enum reads as the `Set` it is, for a stored row and for one constructed in script. `GetType()` on a `Box<Set<NeoDialogueReference>>` field read `Box<NeoDialogueReference>`, and `new Box<Set<Mood>>()` read `Box<Mood>`; they now read `Box<Set<string>>` and `Box<Set<Mood>>`, and `is` agrees, as in `neo test`. Inside `Outer<Set<NeoDialogueReference>>`, `typeof(T)` now reads `Set<string>` and `o is T` is `True` for a dialogue set. A row constructed in script now stamps a multi-select argument as the `Set` the web stamps. Rows stamped before still read as they did. No API changes.
+- Fixed: `OnChanged` on a dialogue set, a multi-select Enum, or a `List` of either (`Lines.OnChanged += OnLines` with a `Set<string>` handler) no longer fails with "Observed member '…' no longer matches its compiled type." No API changes.
+
 ## [0.82.0] - 2026-11-28
 
 - Fixed: edit-mode loads no longer hang waiting for audio data. `NeoAssetDatabase.LoadDefaultAsync`, `PreloadAudioAsync`, and `NeoLoader` still request preloaded audio data in edit mode, but only wait for it in play mode. In edit mode a background-loading clip whose data was unloaded can stay `Loading` until play mode runs, so editor tooling such as the post-synchronize processor could wait forever. No API changes.

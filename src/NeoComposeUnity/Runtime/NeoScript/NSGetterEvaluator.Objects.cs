@@ -926,8 +926,21 @@ namespace NeoCompose.Runtime.NeoScript
                 NeoNSFunctionRuntime.ResolveReceiverGenericEnv(ctx.client, value, ctx, "GetType()");
             var bindings = new Dictionary<string, TypeBinding>(parameters.Count, System.StringComparer.Ordinal);
             foreach (GenericParamDeclaration parameter in parameters)
-                bindings[parameter.id] = NeoGeneratedTypesSupport.Erased(NeoTypeBindings.OfEntry(ctx.client, env[parameter.id], env));
+                bindings[parameter.id] = RuntimeTypeOf(ArgumentReadType(ctx.client, env[parameter.id], env));
             return TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: classId), bindings);
+        }
+
+        /// <summary>
+        /// The type a row's bound class argument reads as, the type its
+        /// member reads as (the web's <c>runtimeTypeInfoForMember</c>): a
+        /// multi-select Enum or dialogue set is the <c>Set</c> it reads as.
+        /// </summary>
+        private static TypeInfo ArgumentReadType(NeoClient client, NeoGenericEnvEntry entry, IReadOnlyDictionary<string, NeoGenericEnvEntry> env)
+        {
+            if (!entry.IsBound || !client.TryGetMember(entry.memberId!, out JsonMember? member))
+                throw new NSGetterRuntimeError($"Generic param '{entry.unboundParamId}' of a row has no bound member.");
+            return NeoNSFunctionRuntime.TypeInfoFromBindingMember(
+                client, member, NeoGenericResolution.BindingEnv(env, entry), new HashSet<string>(System.StringComparer.Ordinal));
         }
 
         /// <summary>Whether a value of this static type is a row or passes through as one: class, interface or <c>object</c>.</summary>
