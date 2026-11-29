@@ -490,8 +490,11 @@ namespace NeoCompose.Runtime
                     return false;
                 ReleaseDetachedSlot(target, index);
                 SetDetachedArray(target, index, copy);
+                // The argument a stored copy was made from records as this
+                // field's row, as it did when the field aliased it.
                 if (target.constructing)
-                    (target.storedLists ??= new object?[target.SlotCount])[index] = entries;
+                    (target.storedLists ??= new object?[target.SlotCount])[index] =
+                        NSGetterEvaluator.ConstructorArgumentCopiedFrom(entries) ?? entries;
                 target.MarkWritten(index);
                 return true;
             }

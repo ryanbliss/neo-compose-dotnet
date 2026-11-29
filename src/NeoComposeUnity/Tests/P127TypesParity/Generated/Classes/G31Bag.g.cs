@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class G31Bag : NeoGeneratedClassValue, IReadOnlyG31Bag
     {
         internal G31Bag(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "d62925dc-1c3d-43d1-8a0c-a1853d3dc686", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "1904cac2-4c8e-481c-b64e-4d97c7cff1ad", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "d62925dc-1c3d-43d1-8a0c-a1853d3dc686",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Items", "e1ea5276-86c7-42a5-b21f-1d3d9514eef5", Items)
+                "1904cac2-4c8e-481c-b64e-4d97c7cff1ad",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Items", "dba3ab76-3182-467c-a220-1a61881a1337", Items)
             );
         }
 

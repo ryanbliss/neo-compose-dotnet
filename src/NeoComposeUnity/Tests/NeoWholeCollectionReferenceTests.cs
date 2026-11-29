@@ -28,7 +28,16 @@ namespace NeoCompose.Tests
         [TestCase("LiveAlias", 3)]
         [TestCase("ReferenceSlot", 9)]
         [TestCase("ReferenceClass", 9)]
-        public void AuthoredConstructorKeepsTheReferenceTarget(string name, int expected)
+        [TestCase("EmptyLiveAlias", 8)]
+        [TestCase("DistinctTargets", 32)]
+        [TestCase("OptionalNull", true)]
+        [TestCase("OptionalPresent", false)]
+        [TestCase("ConcreteLiveAlias", 3)]
+        [TestCase("BodyLiveAlias", 3)]
+        [TestCase("BodyWriteThrough", 3, Ignore = "ryanbliss/neo-compose#2622: an Add through a body-stored Reference field does not reach its target")]
+        [TestCase("SetLiveAlias", 3)]
+        [TestCase("MutateThroughParameter", 3)]
+        public void AuthoredConstructorKeepsTheReferenceTarget(string name, object expected)
         {
             using var client = Client();
             var function = client.members.Values.Single(member => member is NSFunctionMember && member.name == name);

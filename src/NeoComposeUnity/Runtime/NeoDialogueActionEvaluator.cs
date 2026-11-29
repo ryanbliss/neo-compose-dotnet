@@ -2348,7 +2348,12 @@ namespace NeoCompose.Runtime
             if (instruction.target.pointer is DerefPointer deref)
                 WriteThrough(client, instruction.target, Eval(deref.pointer, scope, ctx), assigned, scope, ctx);
             else
-                AssignTarget(client, instruction.target, assigned, scope, ctx);
+                AssignTarget(
+                    client,
+                    instruction.target,
+                    NSGetterEvaluator.OwnedConstructorArgument(assigned, instruction.target, ctx),
+                    scope,
+                    ctx);
             return default;
         }
 

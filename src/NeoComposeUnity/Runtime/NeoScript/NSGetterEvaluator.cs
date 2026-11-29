@@ -95,6 +95,12 @@ namespace NeoCompose.Runtime.NeoScript
         private HashSet<string> parentlessAllocatedRootIds => _parentlessAllocatedRootIds ??= new();
         private int activeExecutions;
         internal LocalCollectionSelections? LocalSelections;
+        /// <summary>
+        /// Writable-context spec §7. The values open constructions bound to
+        /// declared collection parameters, other than literals. A slot that
+        /// owns its collection stores a copy of one.
+        /// </summary>
+        internal List<object>? SharedConstructorArguments;
         private DeferredCompletion? deferredCompletion;
         internal bool HasDeferredCompletion => deferredCompletion is not null;
 
@@ -6549,39 +6555,242 @@ namespace NeoCompose.Runtime.NeoScript
             }
 
             object?[] argumentValues = buffers?.Arguments(resolved) ?? resolved.NewArgumentValues();
+            FunctionArgumentTypeInfo[] parameters =
+                resolved.link.record?.argumentTypes ?? Array.Empty<FunctionArgumentTypeInfo>();
             // P130 §4: while a root materializes, each argument carries its
             // own reads into the parameter it binds, not into this step.
             bool[]? argumentTaint = NeoClient.MeasuresReads ? new bool[argumentValues.Length] : null;
-            for (int i = 0; i < info.args.Length; i++)
-            {
-                NeoClient.LocalTaint taint = argumentTaint is null ? default : NeoClient.BeginLocalTaint();
-                argumentValues[resolved.argumentPositions[i]] = EvalPointer(
-                    info.args[i].valuePointer,
-                    scope,
-                    ctx);
-                if (argumentTaint is not null)
-                    argumentTaint[resolved.argumentPositions[i]] = NeoClient.EndValueTaint(taint);
-            }
-            if (argumentTaint is not null)
-                NeoClient.NoteArgumentTaint(argumentValues, argumentTaint);
-
+            List<object>? shared = null;
+            int sharedStart = ctx.allocationTracker.SharedConstructorArguments?.Count ?? 0;
+            // Released even when an argument fails, so no stale value is copied later.
             try
             {
-                return ConstructDeclared(
-                    resolved,
-                    argumentValues,
-                    fields,
-                    ctx,
-                    fields.Count == 0 ? null : FieldValueEvaluator(info, fields, scope),
-                    replayClassArguments is not null || replayGenericBindings is not null);
+                for (int i = 0; i < info.args.Length; i++)
+                {
+                    NeoClient.LocalTaint taint = argumentTaint is null ? default : NeoClient.BeginLocalTaint();
+                    int position = resolved.argumentPositions[i];
+                    object? value = EvalPointer(
+                        info.args[i].valuePointer,
+                        scope,
+                        ctx);
+                    // Writable-context spec §7: a declared collection parameter is
+                    // a value input, copied where an owning slot stores it. A
+                    // literal is already the constructor's own.
+                    if (value is not null
+                        && IsCollectionParameter(parameters[position])
+                        && info.args[i].valuePointer is not (ListLiteralPointer or DictLiteralPointer))
+                        (shared ??= ctx.allocationTracker.SharedConstructorArguments ??= new List<object>()).Add(value);
+                    argumentValues[position] = value;
+                    if (argumentTaint is not null)
+                        argumentTaint[position] = NeoClient.EndValueTaint(taint);
+                }
+                if (argumentTaint is not null)
+                    NeoClient.NoteArgumentTaint(argumentValues, argumentTaint);
+
+                try
+                {
+                    return ConstructDeclared(
+                        resolved,
+                        argumentValues,
+                        fields,
+                        ctx,
+                        fields.Count == 0 ? null : FieldValueEvaluator(info, fields, scope),
+                        replayClassArguments is not null || replayGenericBindings is not null);
+                }
+                catch (Exception error)
+                    when (error is InvalidOperationException
+                        || error is ArgumentException)
+                {
+                    throw new NSGetterRuntimeError(
+                        $"Declared constructor failed: {error.Message}");
+                }
             }
-            catch (Exception error)
-                when (error is InvalidOperationException
-                    || error is ArgumentException)
+            finally
             {
-                throw new NSGetterRuntimeError(
-                    $"Declared constructor failed: {error.Message}");
+                shared?.RemoveRange(sharedStart, shared.Count - sharedStart);
             }
+        }
+
+        /// <summary>The constructor argument each stored copy was made from.</summary>
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, object> constructorArgumentCopies = new();
+
+        /// <summary>The constructor argument <paramref name="copy"/> was made from, or null.</summary>
+        internal static object? ConstructorArgumentCopiedFrom(object copy) =>
+            constructorArgumentCopies.TryGetValue(copy, out object? argument) ? argument : null;
+
+        /// <summary>
+        /// Writable-context spec §7. The value <paramref name="target"/>
+        /// stores: its own copy of an open construction's collection argument
+        /// when it owns its collection. A <c>Reference&lt;…&gt;</c> or Lookup
+        /// selection stays a reference edge.
+        /// </summary>
+        internal static object? OwnedConstructorArgument(object? value, WriteTarget target, Context ctx)
+        {
+            if (value is null
+                || ctx.allocationTracker.SharedConstructorArguments is not { Count: > 0 } shared)
+                return value;
+            string? memberId = target.pointer switch
+            {
+                KeyOfPointer keyOf => keyOf.memberId,
+                StaticMemberPointer staticMember => staticMember.memberId,
+                _ => null,
+            };
+            if (memberId is not null
+                && ctx.client.members.TryGetValue(memberId, out Member? member)
+                && member is LookupMember)
+                return value;
+            TypeInfo type = target.typeInfo;
+            bool owning = type switch
+            {
+                CollectionTypeInfo { type: MemberKind.List or MemberKind.Set or MemberKind.Dictionary } => true,
+                LookupTypeInfo { collectionMemberId: null, collectionValueId: null } => true,
+                _ => false,
+            };
+            if (!owning)
+                return value;
+            // A Set argument reads as the runtime set over its entries.
+            object? source = value is RuntimeSet set ? set.Source : null;
+            foreach (object argument in shared)
+            {
+                if (ReferenceEquals(argument, value)
+                    || source is not null && ReferenceEquals(argument, source)
+                    || argument is RuntimeSet held && ReferenceEquals(held.Source, value))
+                {
+                    object? copy = CopiedConstructorArgument(value, type, ctx);
+                    if (copy is not null && !ReferenceEquals(copy, value))
+                        constructorArgumentCopies.AddOrUpdate(copy, argument);
+                    return copy;
+                }
+            }
+            return value;
+        }
+
+        /// <summary>A List, Set or Dictionary parameter; a <c>Set&lt;T&gt;</c> is a multi Lookup.</summary>
+        private static bool IsCollectionParameter(FunctionArgumentTypeInfo parameter) =>
+            parameter.type is MemberKind.List or MemberKind.Set or MemberKind.Dictionary
+            || parameter.type == MemberKind.Lookup && parameter.entryTypeInfo is not null;
+
+        /// <summary>
+        /// Writable-context spec §7. The constructor's own copy of a
+        /// collection argument, as a generated C# constructor rematerializes
+        /// an <c>IEnumerable</c>: nested collections are copied too, and a
+        /// Class entry keeps its identity for the ownership rules to decide
+        /// where the copy is stored.
+        /// </summary>
+        private static object? CopiedConstructorArgument(object? value, TypeInfo type, Context ctx)
+        {
+            if (value is null)
+                return null;
+            if (TupleElementsOf(type) is { } elementTypes)
+                return value is RuntimeTuple tuple ? CopiedTuple(tuple, elementTypes, ctx) : value;
+            if (CollectionEntryTypeOf(type) is not { } entryType)
+                return value;
+            object? collection = RuntimeCollection(value, ctx);
+            if (collection is RuntimeSet set)
+                return CopiedRuntimeSet(set, ctx);
+            // A Lookup that is no Set holds the ids it selects.
+            if (type.type == MemberKind.Lookup)
+                return value;
+            if (collection is RuntimeDictionary dictionary)
+                return CopiedRuntimeDictionary(dictionary, entryType, type, ctx);
+            if (collection is IDictionary<string, object?>)
+            {
+                var entries = new Dictionary<string, object?>();
+                var cursor = new CollectionCursor(collection, ctx);
+                try
+                {
+                    while (cursor.MoveNextUnresolved())
+                        entries[cursor.Key.ToString()!] = CopiedConstructorArgument(cursor.ResolveEntry(ctx), entryType, ctx);
+                }
+                catch (Exception error) when (cursor.CaptureFailure(error)) { throw; }
+                finally { cursor.Dispose(); }
+                return CreatedCollection(KeepDerived(entries, null, values: true), MemberKind.Dictionary, entryType, ctx, KeyEnumIdOf(type));
+            }
+            if (collection is not object?[])
+                return value;
+            var list = new List<object?>();
+            var listCursor = new CollectionCursor(collection, ctx);
+            try
+            {
+                while (listCursor.MoveNextUnresolved())
+                    list.Add(CopiedConstructorArgument(listCursor.ResolveEntry(ctx), entryType, ctx));
+            }
+            catch (Exception error) when (listCursor.CaptureFailure(error)) { throw; }
+            finally { listCursor.Dispose(); }
+            return CreatedCollection(KeepDerived(list.ToArray(), null, values: true), MemberKind.List, entryType, ctx);
+        }
+
+        private static TypeInfo? CollectionEntryTypeOf(TypeInfo type) => type switch
+        {
+            CollectionTypeInfo collection => collection.entryTypeInfo,
+            LookupTypeInfo lookup => lookup.entryTypeInfo,
+            FunctionArgumentTypeInfo parameter when IsCollectionParameter(parameter) => parameter.entryTypeInfo,
+            _ => null,
+        };
+
+        private static TupleElementTypeInfo[]? TupleElementsOf(TypeInfo type) => type switch
+        {
+            TupleTypeInfo tuple => tuple.elements,
+            FunctionArgumentTypeInfo { type: MemberKind.Tuple } parameter => parameter.elements,
+            _ => null,
+        };
+
+        private static string? KeyEnumIdOf(TypeInfo type) => type switch
+        {
+            CollectionTypeInfo collection => collection.keyEnumId,
+            FunctionArgumentTypeInfo parameter => parameter.keyEnumId,
+            _ => null,
+        };
+
+        private static RuntimeTuple CopiedTuple(RuntimeTuple tuple, TupleElementTypeInfo[] elementTypes, Context ctx)
+        {
+            object?[]? elements = null;
+            for (int i = 0; i < tuple.Count; i++)
+            {
+                object? copy = i < elementTypes.Length
+                    ? CopiedConstructorArgument(tuple[i], elementTypes[i].typeInfo, ctx)
+                    : tuple[i];
+                if (ReferenceEquals(copy, tuple[i]))
+                    continue;
+                elements ??= tuple.ToArray();
+                elements[i] = copy;
+            }
+            return elements is null ? tuple : new RuntimeTuple(elements, tuple.TypeInfo, ctx);
+        }
+
+        /// <summary>A Set's copy under its own comparer.</summary>
+        private static RuntimeSet CopiedRuntimeSet(RuntimeSet set, Context ctx)
+        {
+            if (set is { Table: { } table, Equality: { } equality })
+                return KeepDerived(
+                    new RuntimeSet(NeoHashTable<object?, object?>.CopySet(table, preserveHashes: true, comparer: equality), equality, set),
+                    CollectionEntryMember(set, ctx),
+                    true);
+            var entries = new List<object?>();
+            var cursor = new CollectionCursor(set, ctx);
+            try
+            {
+                while (cursor.MoveNextUnresolved())
+                    entries.Add(cursor.ResolveEntry(ctx));
+            }
+            catch (Exception error) when (cursor.CaptureFailure(error)) { throw; }
+            finally { cursor.Dispose(); }
+            return MakeRuntimeSet(entries.ToArray(), set.Reference, set.EnumEntries, ctx, decimalEntries: set.DecimalEntries);
+        }
+
+        /// <summary>A Dictionary's copy under its own comparer, its nested collections copied.</summary>
+        private static object CopiedRuntimeDictionary(RuntimeDictionary dictionary, TypeInfo entryType, TypeInfo type, Context ctx)
+        {
+            var copy = new RuntimeDictionary(
+                dictionary.Equality,
+                NeoHashTable<object?, object?>.CopyDictionary(dictionary.Table, dictionary.Equality, dictionary.Equality.KeyText, sameComparer: true),
+                dictionary);
+            if (CollectionEntryTypeOf(entryType) is not null || TupleElementsOf(entryType) is not null)
+            {
+                foreach (string key in copy.Keys)
+                    copy[key] = CopiedConstructorArgument(copy[key], entryType, ctx);
+            }
+            return CreatedCollection(KeepDerivedOf(dictionary, copy, entryType), MemberKind.Dictionary, entryType, ctx, KeyEnumIdOf(type));
         }
 
         /// <summary>

@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- A field that stores a NeoScript constructor's `List`, `Set` or `Dictionary` parameter gets its own copy of the argument, as a generated C# constructor rematerializes an `IEnumerable` (writable-context spec §7). A body store such as `Val = v` keeps the field and the caller's collection apart, for a `Set` or `Dictionary` and a `List<T>` parameter as already for a local `List`, and so does a store into another object's field (`s.Val = v`). A stored collection argument no longer fails with "already owned". Nested collections are copied too. Class entries keep their identity, so storing them in two fields is still refused. The parameter itself is still the caller's collection, a `Reference<…>` field still references it, and a `T` parameter still aliases. This replaces 0.82.0's "the caller's list and the field stay one list".
+
 ## [0.82.0] - 2026-11-28
 
 - Fixed: edit-mode loads no longer hang waiting for audio data. `NeoAssetDatabase.LoadDefaultAsync`, `PreloadAudioAsync`, and `NeoLoader` still request preloaded audio data in edit mode, but only wait for it in play mode. In edit mode a background-loading clip whose data was unloaded can stay `Loading` until play mode runs, so editor tooling such as the post-synchronize processor could wait forever. No API changes.
