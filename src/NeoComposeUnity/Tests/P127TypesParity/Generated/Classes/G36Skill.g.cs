@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class G36Skill : NeoGeneratedClassValue, IReadOnlyG36Skill
     {
         internal G36Skill(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "2de1b623-ccea-410d-8fc8-cbbd2b08c553", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "4adbfd13-ee1b-415b-9744-53bedd6b03e2", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "2de1b623-ccea-410d-8fc8-cbbd2b08c553",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Perks", "2009a7a3-bfe3-40d0-ba0b-7e8a24e19f6a", Perks)
+                "4adbfd13-ee1b-415b-9744-53bedd6b03e2",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Perks", "8bd4eee7-71cb-421a-aa96-774ddca27e99", Perks)
             );
         }
 

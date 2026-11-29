@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class RrHoldO : NeoGeneratedClassValue, IReadOnlyRrHoldO
     {
         internal RrHoldO(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "726a314b-9b62-475e-a702-f0d11edb87a0", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "73a2202f-33d8-4d9d-b100-6fab83437c0e", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "726a314b-9b62-475e-a702-f0d11edb87a0",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("A", "1e59a540-7a6e-45c7-b163-8de9a1af46c3", A)
+                "73a2202f-33d8-4d9d-b100-6fab83437c0e",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("A", "ea1b73ff-9559-45a9-869e-5a4d1e5ef413", A)
             );
         }
 

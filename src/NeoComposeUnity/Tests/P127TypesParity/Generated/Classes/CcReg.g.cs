@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class CcReg : NeoGeneratedClassValue, IReadOnlyCcReg
     {
         internal CcReg(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "89126a5a-2e8e-4f2e-9455-3ebf4b59c654", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "dfe248e1-ff72-41ad-9a1a-cba27ff00154", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -34,11 +34,11 @@ namespace NeoCompose.Tests.P127TypesParity
         {
         }
 
-        [NeoMemberMethod("61385cfb-1e33-4eca-ba80-2d3da9b5671c")]
+        [NeoMemberMethod("8e1606d4-c15c-47a0-8f84-89a59da68c45")]
         public static void Keep(IReadOnlyList<int> x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "61385cfb-1e33-4eca-ba80-2d3da9b5671c");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "8e1606d4-c15c-47a0-8f84-89a59da68c45");
             node.InvokeStatic((object?)(x));
         }
 
@@ -47,7 +47,7 @@ namespace NeoCompose.Tests.P127TypesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "40f0a65c-d34a-49d1-92b1-69ec2d836928", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "6dff8f13-2095-42ec-802c-7e7fd66af636", NeoValueOwnership.Session);
                 var child = binding.GetNodeOrEmpty<NeoMemberListWritable>();
                 return new NeoList<int>(client, child, () => binding.GetOrCreateWritableNode<NeoMemberListWritable>(Array.Empty<string>()), (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item));
             }
@@ -61,7 +61,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "89126a5a-2e8e-4f2e-9455-3ebf4b59c654");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "dfe248e1-ff72-41ad-9a1a-cba27ff00154");
         }
 
         internal static CcReg Create(NeoClient client, NeoMemberClass node)

@@ -6952,6 +6952,15 @@ namespace NeoCompose.Runtime
                         && reference.Value.ownership is NeoValueOwnership sourceOwnership
                         && client.IsReferenceOwnedByReplayingVirtualInstance(sourceOwnership, reference.Value.valueId))
                         return reference;
+                    // A Class entry of the collection this assignment replaces
+                    // in place stays its entry, as when a constructor stores
+                    // its collection argument twice.
+                    if (currentDestinationValueId is not null
+                        && reference.Value.ownership == ownership
+                        && client.TryFindOwnedParent(ownership, reference.Value.valueId, out string? entryParent, out NeoValueOwnership entryParentOwnership)
+                        && entryParentOwnership == ownership
+                        && entryParent == currentDestinationValueId)
+                        return reference;
                     string imported = plan is null
                         ? NeoScriptExecutor.ImportClassValueReference(client, ownership, reference.Value.valueId, ctx)
                         : NeoScriptExecutor.ImportClassValueReference(plan, client, ownership, reference.Value.valueId, ctx);

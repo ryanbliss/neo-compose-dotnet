@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class HeldSetGet : NeoGeneratedClassValue, IReadOnlyHeldSetGet
     {
         internal HeldSetGet(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "542d150b-50ae-4a19-8fb3-f62e55b033e3", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "7ff5e4b3-01fa-4796-be1e-907be8d21682", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "542d150b-50ae-4a19-8fb3-f62e55b033e3");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "7ff5e4b3-01fa-4796-be1e-907be8d21682");
         }
 
         internal static HeldSetGet Create(NeoClient client, NeoMemberClass node)
