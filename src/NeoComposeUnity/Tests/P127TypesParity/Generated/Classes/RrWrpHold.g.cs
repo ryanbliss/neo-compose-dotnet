@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class RrWrpHold : NeoGeneratedClassValue, IReadOnlyRrWrpHold
     {
         internal RrWrpHold(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "7e4722aa-c98a-4380-8880-e5285a2f14b6", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "6e8fe59b-4f8d-444d-93cc-62204091904d", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,14 +39,14 @@ namespace NeoCompose.Tests.P127TypesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "d0f448d1-dd73-4926-9c96-9760e929d2b9", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "145e23ed-ede4-4ace-8ef5-57770386ecd6", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberClassWritable>();
                 return global::NeoCompose.Tests.P127TypesParity.RrWrp<int>.CreateWritable(client, (NeoMemberClassWritable)child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "d0f448d1-dd73-4926-9c96-9760e929d2b9", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "145e23ed-ede4-4ace-8ef5-57770386ecd6", NeoValueOwnership.Session);
                 binding.BindValue(value);
             }
         }
@@ -59,7 +59,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "7e4722aa-c98a-4380-8880-e5285a2f14b6");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "6e8fe59b-4f8d-444d-93cc-62204091904d");
         }
 
         internal static RrWrpHold Create(NeoClient client, NeoMemberClass node)

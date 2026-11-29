@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.ReferenceParity
     public partial class Pinboard : NeoGeneratedClassValue, IReadOnlyPinboard
     {
         internal Pinboard(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "35ff5fbe-ef43-4978-804c-1a0a7bd9d981", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "d816e042-4236-4971-97ab-e5efa0a93740", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.ReferenceParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "35ff5fbe-ef43-4978-804c-1a0a7bd9d981",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Note", "f3393e67-a4d9-4d0b-be50-1246be0b7b13", Note)
+                "d816e042-4236-4971-97ab-e5efa0a93740",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Note", "bce3a083-09e2-4bff-99a0-ce284f5071b3", Note)
             );
         }
 

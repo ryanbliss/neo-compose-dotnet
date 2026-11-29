@@ -34,7 +34,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "5a3d9ab5-a5c1-4a0d-8200-810eafe203b2" => new RrSub<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "f52849c3-0578-47f2-934d-7a779785e9d6" => new RrSub<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'RrSub' without a concrete client type id."),
                 };
             });
@@ -47,7 +47,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "5a3d9ab5-a5c1-4a0d-8200-810eafe203b2" => new RrSub<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "f52849c3-0578-47f2-934d-7a779785e9d6" => new RrSub<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'RrSub' without a concrete client type id."),
                 };
             });

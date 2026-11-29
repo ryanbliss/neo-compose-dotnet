@@ -67,7 +67,7 @@ namespace NeoCompose.Tests.ReferenceParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "33cb49de-9bec-49c3-8817-fe1b73dbaad7" => new Critter(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "4dbb970e-c40d-4f7a-886a-2065d674c751" => new Critter(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'NeoObjectBase' without a concrete client type id."),
                 };
             });
@@ -80,7 +80,7 @@ namespace NeoCompose.Tests.ReferenceParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "33cb49de-9bec-49c3-8817-fe1b73dbaad7" => new Critter(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "4dbb970e-c40d-4f7a-886a-2065d674c751" => new Critter(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'NeoObjectBase' without a concrete client type id."),
                 };
             });
