@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class HeldObjectSink : NeoGeneratedClassValue, IReadOnlyHeldObjectSink
     {
         internal HeldObjectSink(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "09377382-c3c0-4f06-81f0-37a1e70021d7", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "f942ecd8-d1c3-4724-a9a9-3a24c5666037", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "09377382-c3c0-4f06-81f0-37a1e70021d7");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "f942ecd8-d1c3-4724-a9a9-3a24c5666037");
         }
 
         internal static HeldObjectSink Create(NeoClient client, NeoMemberClass node)

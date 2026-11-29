@@ -36,7 +36,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "1ada2d0c-4b92-4935-b117-49e1ef962191" => new RrCage<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "1e3ac0df-ea38-4870-85ae-bad3f0ee2e5f" => new RrCage<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'RrCage' without a concrete client type id."),
                 };
             });
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "1ada2d0c-4b92-4935-b117-49e1ef962191" => new RrCage<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "1e3ac0df-ea38-4870-85ae-bad3f0ee2e5f" => new RrCage<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'RrCage' without a concrete client type id."),
                 };
             });

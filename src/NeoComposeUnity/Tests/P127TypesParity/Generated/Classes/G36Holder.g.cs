@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class G36Holder : NeoGeneratedClassValue, IReadOnlyG36Holder
     {
         internal G36Holder(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "45249aab-efc0-46c3-b385-e5b37b6fd378", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "a941474b-f39b-478e-b320-cf63ccfef6d4", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -41,14 +41,14 @@ namespace NeoCompose.Tests.P127TypesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "51a11d78-c617-424c-9c05-9f8857c894d5", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "0631490b-5445-42a0-98aa-9a99d5c79edc", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberClassWritable>();
                 return global::NeoCompose.Tests.P127TypesParity.G36Holder.CreateWritable(client, (NeoMemberClassWritable)child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "51a11d78-c617-424c-9c05-9f8857c894d5", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "0631490b-5445-42a0-98aa-9a99d5c79edc", NeoValueOwnership.Session);
                 binding.BindValue(value);
             }
         }
@@ -63,8 +63,8 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "45249aab-efc0-46c3-b385-e5b37b6fd378",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Manager", "9cec6a88-aaa4-4aed-a334-395105708218", Manager)
+                "a941474b-f39b-478e-b320-cf63ccfef6d4",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Manager", "4e37b7dd-cf2d-484d-9c9f-5b676e74dc63", Manager)
             );
         }
 
