@@ -38,9 +38,14 @@ namespace NeoCompose.Tests
         /// unstored value's List&lt;object&gt; or Dictionary&lt;string, object&gt;.
         /// ryanbliss/neo-compose-dotnet#547. A class value in a boxed
         /// dictionary or boxed (List&lt;T&gt;, int) can be placed in a second owner.
+        /// ryanbliss/neo-compose-dotnet#549. Releasing a boxed list of class
+        /// tuples throws "typeSource names missing row".
+        /// ryanbliss/neo-compose-dotnet#550. A box in a removed
+        /// List&lt;(object, int)&gt; entry keeps its class values owned.
+        /// A persists case's error can come from its write.
         /// Remove a case here once the SDK passes it.
         /// </summary>
-        private static readonly Dictionary<string, (string? error, bool logged)> KnownDivergences = new()
+        private static readonly Dictionary<string, (string? error, bool logged)> KnownDivergences = WithReleaseDivergences(new()
         {
             ["SetRemovedEntryReleases"] = ("already owned", false),
             ["SetReadThenClearedReleases"] = ("already owned", false),
@@ -53,9 +58,32 @@ namespace NeoCompose.Tests
             ["RefuseMxObjListInTupleThenList"] = (null, false),
             ["RefuseMxStoredObjDictThenList"] = (null, false),
             ["RefuseMxStoredObjListInTupleThenList"] = (null, false),
-        };
+        });
 
         private const string DuplicateRow = "An item with the same key has already been added";
+        private const string MissingTypeSource = "typeSource names missing row";
+
+        /// <summary>
+        /// The <c>Rel*</c> cases release a box's class values through the
+        /// slot that holds it. Their local forms hit #546; #549 and #550 name
+        /// the stored ones.
+        /// </summary>
+        private static Dictionary<string, (string? error, bool logged)> WithReleaseDivergences(
+            Dictionary<string, (string? error, bool logged)> divergences)
+        {
+            string[] payloads = { "List", "TupleList", "Dict" };
+            foreach (string shape in new[] { "OLRemoveAt", "OLClear", "OLAssign", "ORRewrite", "ORRemoveAt", "ORClear", "ODRemove", "ODClear", "ODAssign" })
+                foreach (string payload in payloads)
+                    divergences[$"Rel{shape}{payload}Local"] = (DuplicateRow, true);
+            foreach (string shape in new[] { "OLAssign", "ORRemoveAt", "ORClear", "ODAssign" })
+                foreach (string suffix in new[] { "Stored", "" })
+                    divergences[$"Rel{shape}TupleList{suffix}"] = (MissingTypeSource, false);
+            foreach (string shape in new[] { "ORRemoveAt", "ORClear" })
+                foreach (string payload in new[] { "List", "Dict" })
+                    foreach (string suffix in new[] { "Stored", "" })
+                        divergences[$"Rel{shape}{payload}{suffix}"] = ("already owned", false);
+            return divergences;
+        }
 
         public static IEnumerable<TestCaseData> Cases()
         {
@@ -69,29 +97,43 @@ namespace NeoCompose.Tests
         public void RunsEverySharedCase(string name, JToken expected, bool refusal, bool persists)
         {
             using var initial = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
-            using var reloaded = persists ? NeoTestSaveStack.WriteAndReload(initial, name) : null;
-            NeoClient client = reloaded ?? initial;
-            var probe = client.ProjectDataForRuntime.classes.Values.Single(type => type.name == "Probe");
-            object? Invoke() => NeoMemberNSFunction.GetOrCreateStatic(client, probe.schema[name]).InvokeStatic(Array.Empty<object?>());
-            if (KnownDivergences.TryGetValue(name, out var current))
+            NeoClient? reloaded = null;
+            // A persists case writes and reloads inside the call, so a
+            // divergence its write throws is caught like the read's.
+            object? Invoke()
             {
-                if (current.error is null)
+                if (persists)
+                    reloaded ??= NeoTestSaveStack.WriteAndReload(initial, name);
+                NeoClient client = reloaded ?? initial;
+                var probe = client.ProjectDataForRuntime.classes.Values.Single(type => type.name == "Probe");
+                return NeoMemberNSFunction.GetOrCreateStatic(client, probe.schema[name]).InvokeStatic(Array.Empty<object?>());
+            }
+            try
+            {
+                if (KnownDivergences.TryGetValue(name, out var current))
                 {
-                    Assert.That(Invoke(), Is.True, name);
+                    if (current.error is null)
+                    {
+                        Assert.That(Invoke(), Is.True, name);
+                        return;
+                    }
+                    if (current.logged)
+                        LogAssert.Expect(LogType.Exception, new Regex(Regex.Escape(current.error)));
+                    StringAssert.Contains(current.error, Assert.Catch(() => Invoke()).ToString(), name);
                     return;
                 }
-                if (current.logged)
-                    LogAssert.Expect(LogType.Exception, new Regex(Regex.Escape(current.error)));
-                StringAssert.Contains(current.error, Assert.Catch(() => Invoke()).ToString(), name);
-                return;
+                if (refusal)
+                {
+                    Exception error = Assert.Catch(() => Invoke());
+                    StringAssert.Contains(expected.Value<string>(), error.ToString());
+                    return;
+                }
+                Assert.That(Invoke(), Is.EqualTo(expected.Value<bool>()), name);
             }
-            if (refusal)
+            finally
             {
-                Exception error = Assert.Catch(() => Invoke());
-                StringAssert.Contains(expected.Value<string>(), error.ToString());
-                return;
+                reloaded?.Dispose();
             }
-            Assert.That(Invoke(), Is.EqualTo(expected.Value<bool>()), name);
         }
     }
 }
