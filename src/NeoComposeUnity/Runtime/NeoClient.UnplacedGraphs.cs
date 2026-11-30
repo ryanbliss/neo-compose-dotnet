@@ -492,6 +492,70 @@ namespace NeoCompose.Runtime
             return kept;
         }
 
+        private static readonly IReadOnlyDictionary<string, Member?> NoKeptRows = new Dictionary<string, Member?>();
+
+        /// <summary>
+        /// P127 §8.1. The rows of the graph a slot let go of, rooted at
+        /// <paramref name="rootId"/>, that a slot outside it still holds, with
+        /// what they hold. The graph's retained copy refers to them, as the
+        /// let-go object's C# reference does. Null when no row is shared.
+        /// </summary>
+        private IReadOnlyDictionary<string, Member?>? RetainedSharedRows(
+            NeoWritePlan plan,
+            NeoValueOwnership ownership,
+            string rootId,
+            Member? rootMember)
+        {
+            if (sharedValueIds.Count == 0)
+                return null;
+            using (ReadCandidate(plan))
+            {
+                var graph = new Dictionary<string, Member?>(System.StringComparer.Ordinal);
+                CollectOwnedGraph(ownership, rootId, rootMember, graph);
+                return SharedRowsKept(ownership, graph.Keys, graph) ?? NoKeptRows;
+            }
+        }
+
+        /// <summary>
+        /// The row a retained copy uses for shared row <paramref name="id"/>:
+        /// the row itself when a slot outside the let-go graph holds it, or
+        /// its one copy when the copy already reached it through another of
+        /// the graph's slots. Null for a row the copy copies.
+        /// </summary>
+        private string? RetainedSharedRow(
+            NeoWritePlan plan,
+            NeoValueOwnership ownership,
+            string id,
+            ClonedValueOccurrence copies,
+            HashSet<string> path,
+            string? containerId)
+        {
+            MemberValue? row;
+            string? rowId;
+            if (copies.Kept!.ContainsKey(id))
+            {
+                rowId = id;
+                row = PlanRow(plan, ownership, id);
+                if (row is not null && containerId is not null && row.containerId != containerId)
+                {
+                    row = CloneValueRow(row);
+                    plan.Set(ownership, row, silent: true);
+                }
+            }
+            else if (IsSharedValue(id) && !path.Contains(id) && copies.TryResolve((ownership, id), out rowId))
+            {
+                // Two of the copy's slots hold its row now.
+                ShareValue(rowId!);
+                plan.Rows.TryGetValue((ownership, rowId!), out row);
+            }
+            else
+                return null;
+            // An unordered list's entry names its list, which is the copy's now.
+            if (row is not null && containerId is not null)
+                row.containerId = containerId;
+            return rowId;
+        }
+
         /// <summary>
         /// The member that holds shared row <paramref name="valueId"/>. Every
         /// slot that shares the row holds it as the same type, so the first

@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class UgHerd : NeoGeneratedClassValue, IReadOnlyUgHerd
     {
         internal UgHerd(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "38eb9212-b9ad-4056-afc0-e53efd7103ea", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "33860714-a844-440c-999e-0d1dacef9acb", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -41,14 +41,14 @@ namespace NeoCompose.Tests.P127TypesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "21686e14-01c0-4c42-b52e-1d269fcb15b2", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "9372c441-f211-483d-bad1-a5cc43672766", NeoValueOwnership.Session);
                 if (!binding.TryGetNode<NeoMemberClassWritable>(out var child) || child is null) return null;
                 return ((NeoMemberClass)child).value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.UgHerd.CreateWritable(client, (NeoMemberClassWritable)child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "21686e14-01c0-4c42-b52e-1d269fcb15b2", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "9372c441-f211-483d-bad1-a5cc43672766", NeoValueOwnership.Session);
                 binding.BindValue(value);
             }
         }
@@ -63,8 +63,8 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "38eb9212-b9ad-4056-afc0-e53efd7103ea",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cats", "198001e3-6c74-4a1d-8147-891b0a9e603b", Cats)
+                "33860714-a844-440c-999e-0d1dacef9acb",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cats", "1fa562cd-2959-4ad0-8fb6-58de5c3c4fc9", Cats)
             );
         }
 

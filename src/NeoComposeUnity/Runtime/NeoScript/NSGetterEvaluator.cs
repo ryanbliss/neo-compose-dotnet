@@ -11244,6 +11244,9 @@ namespace NeoCompose.Runtime.NeoScript
             else
             {
                 rootId = ctx.client.StageClassRetention(plan, ownership, id, member, remapped);
+                // Another slot still holds the row, so its aliases keep it.
+                if (rootId == id)
+                    return;
                 foreach (var pair in remapped)
                 {
                     retained[pair.Key] = pair.Value;
@@ -11345,6 +11348,9 @@ namespace NeoCompose.Runtime.NeoScript
                 return;
             var remapped = new Dictionary<(NeoValueOwnership scope, string id), string>();
             string rootId = ctx.client.StageClassRetention(plan, ownership, valueId, member, remapped);
+            // Another slot still holds the row, so its aliases keep it.
+            if (rootId == valueId)
+                return;
             foreach (var pair in remapped)
             {
                 if (pair.Key.scope == ownership)

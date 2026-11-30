@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class CcTwicePair : NeoGeneratedClassValue, IReadOnlyCcTwicePair
     {
         internal CcTwicePair(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "29a7f705-286a-4f80-bb25-ae9a1be3f975", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "f899cb90-4dc6-483e-b5c1-75f3aeb637d5", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,12 +37,12 @@ namespace NeoCompose.Tests.P127TypesParity
         }
 
         public CcTwicePair(IReadOnlyList<IReadOnlyCastCat> v, IReadOnlyList<IReadOnlyCastCat> w)
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "29a7f705-286a-4f80-bb25-ae9a1be3f975", "7cfe4674-9d0b-4f6b-90b6-be5bcafe5e9b", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("v", v), new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("w", w) }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "f899cb90-4dc6-483e-b5c1-75f3aeb637d5", "01260d58-5155-4752-9ce5-adffa94c5e26", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("v", v), new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("w", w) }), false, NeoValueOwnership.Session)
         {
         }
 
         public CcTwicePair()
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "29a7f705-286a-4f80-bb25-ae9a1be3f975", null, new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "f899cb90-4dc6-483e-b5c1-75f3aeb637d5", null, new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
         {
         }
 

@@ -4147,13 +4147,23 @@ namespace NeoCompose.Runtime
             NeoTypeSources.PlaceOwnerless(this, plan, copyId);
         }
 
+        /// <summary>
+        /// Copies the graph a slot let go of to fresh Session rows, which its
+        /// aliases then refer to. A row another slot still shares stays that
+        /// row (P127 §8.1); when that is the root, nothing is copied and the
+        /// root's id comes back.
+        /// </summary>
         internal string StageClassRetention(
             NeoWritePlan plan, NeoValueOwnership sourceOwnership, string sourceValueId,
             Member member, Dictionary<(NeoValueOwnership scope, string id), string> retainedRows)
         {
             EnsureVirtualReplayArgumentReady(sourceValueId);
+            var kept = RetainedSharedRows(plan, sourceOwnership, sourceValueId, member);
+            // A slot outside the let-go graph holds all of it, so its row stays.
+            if (kept is not null && kept.ContainsKey(sourceValueId))
+                return sourceValueId;
             return PrepareFreshClone(plan, NeoValueOwnership.Session, sourceOwnership, sourceValueId,
-                member, ListenerCopyIntent.ConstructionProjection, retainedRows: retainedRows);
+                member, ListenerCopyIntent.ConstructionProjection, retainedRows: retainedRows, kept: kept);
         }
 
         private string PrepareFreshClone(
@@ -4163,10 +4173,11 @@ namespace NeoCompose.Runtime
             string sourceValueId,
             Member? sourceMember, ListenerCopyIntent intent = ListenerCopyIntent.IndependentCopy,
             Dictionary<string, string>? clonedValueIds = null,
-            Dictionary<(NeoValueOwnership scope, string id), string>? retainedRows = null)
+            Dictionary<(NeoValueOwnership scope, string id), string>? retainedRows = null,
+            IReadOnlyDictionary<string, Member?>? kept = null)
         {
             using var cloneHash = System.Security.Cryptography.SHA1.Create();
-            var copies = new ClonedValueOccurrence(null, cloneHash);
+            var copies = new ClonedValueOccurrence(null, cloneHash) { Kept = kept };
             // Identity-seeded defaults must evaluate under the new identity,
             // matching what save/reload reconstructs without storing defaults.
             bool identitySensitive = identitySensitiveExpansionRoots.Contains(sourceValueId)
@@ -4271,6 +4282,10 @@ namespace NeoCompose.Runtime
         {
             partial |= sourceMember is ClassMember { Payload: NeoMemberPayloadKind.Partial }
                 || IsAuthoredPartialValue(sourceValueId);
+            if (copies.Kept is not null
+                && sourceOwnership == targetOwnership
+                && RetainedSharedRow(plan, targetOwnership, sourceValueId, copies, path, clonedContainerId) is { } sharedId)
+                return sharedId;
             if (copies.Values.ContainsKey((sourceOwnership, sourceValueId)) && !path.Contains(sourceValueId))
             {
                 var occurrence = new ClonedValueOccurrence(copies, copies.Hash);

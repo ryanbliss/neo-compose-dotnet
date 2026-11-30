@@ -23,6 +23,8 @@ namespace NeoCompose.Tests.P127TypesParity
 
         NeoList<UgFarm> Farms { get; }
 
+        UgHerd? Herd { get; }
+
         UgFarm Main { get; }
 
         UgFarm? One { get; }
@@ -33,7 +35,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class UgWorld : NeoGeneratedClassValue, IReadOnlyUgWorld
     {
         internal UgWorld(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "785c8381-2d14-44ed-ab25-f97ec865f88a", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "ee358df6-e3e3-4c45-9f9b-0305f2d38155", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,21 +44,22 @@ namespace NeoCompose.Tests.P127TypesParity
         {
         }
 
-        public UgWorld(UgFarm? One = null, UgFarm? Main = null, UgFarm? Two = null, IEnumerable<UgFarm>? Farms = null)
-            : this(TestProjectNeo.RequireInstance().Client, CreateFactoryNode(One, Main, Two, Farms), false, NeoValueOwnership.Session)
+        public UgWorld(UgFarm? One = null, UgFarm? Main = null, UgFarm? Two = null, IEnumerable<UgFarm>? Farms = null, UgHerd? Herd = null)
+            : this(TestProjectNeo.RequireInstance().Client, CreateFactoryNode(One, Main, Two, Farms, Herd), false, NeoValueOwnership.Session)
         {
         }
 
-        private static NeoMemberClassWritable CreateFactoryNode(UgFarm? One = null, UgFarm? Main = null, UgFarm? Two = null, IEnumerable<UgFarm>? Farms = null)
+        private static NeoMemberClassWritable CreateFactoryNode(UgFarm? One = null, UgFarm? Main = null, UgFarm? Two = null, IEnumerable<UgFarm>? Farms = null, UgHerd? Herd = null)
         {
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "785c8381-2d14-44ed-ab25-f97ec865f88a",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("One", "79476b1b-f880-4b11-a6d7-54830fc0095c", One),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Main", "ffe1fe5e-7c9d-461d-ab27-c307d67c50e9", Main),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Two", "19a1d5f6-2a18-416b-9990-278d937d8da3", Two),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Farms", "41051002-81e5-4609-8c1a-9abe578bf46a", Farms)
+                "ee358df6-e3e3-4c45-9f9b-0305f2d38155",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("One", "6a43ee7d-e5f4-4685-af9d-2418903f83fa", One),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Main", "97e0e9d9-3a07-4691-8a5a-684a410f3be4", Main),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Two", "f053d554-1b01-4617-a318-774d38aa6656", Two),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Farms", "c083eeab-918a-4f86-8e51-6a1c88900b3a", Farms),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Herd", "c03218e0-8f3a-48de-a122-57266c452794", Herd)
             );
         }
 
@@ -121,6 +124,28 @@ namespace NeoCompose.Tests.P127TypesParity
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Farms");
                 if (TryGetStoredView<NeoList<UgFarm>>("Farms", memberNode, out var cached)) return cached;
                 return CacheStoredView("Farms", memberNode, new NeoList<UgFarm>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Farms"), (client, child) => global::NeoCompose.Tests.P127TypesParity.UgFarm.CreateWritable(client, (NeoMemberClassWritable)child), item => NeoGeneratedTypesSupport.ValueReference(item)));
+            }
+        }
+
+        public UgHerd? Herd
+        {
+            get
+            {
+                if (TryReadDetached("Herd", out object? detachedValue))
+                {
+                    return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, true, static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.UgHerd.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.UgHerd.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.P127TypesParity.UgHerd.CreateDetached(factoryClient, factoryValue, factorySaved));
+                }
+                var child = writableNode.Get<NeoMemberClassWritable>("Herd");
+                return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.UgHerd.CreateWritable(client, child);
+            }
+            set
+            {
+                if (value is null)
+                {
+                    writableNode.Unset("Herd");
+                    return;
+                }
+                NeoGeneratedTypesSupport.SetValue(writableNode, "Herd", NeoGeneratedTypesSupport.ValueReference(value));
             }
         }
 
@@ -195,6 +220,8 @@ namespace NeoCompose.Tests.P127TypesParity
             public static readonly NeoField<UgFarm?> Two = new("Two");
 
             public static readonly NeoField<NeoList<UgFarm>> Farms = new("Farms");
+
+            public static readonly NeoField<UgHerd?> Herd = new("Herd");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
@@ -205,6 +232,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 [Fields.Main] = () => null,
                 [Fields.Two] = () => null,
                 [Fields.Farms] = () => null,
+                [Fields.Herd] = () => null,
             };
         }
 
@@ -226,6 +254,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 [Fields.Main] = () => Main,
                 [Fields.Two] = () => Two,
                 [Fields.Farms] = () => Farms,
+                [Fields.Herd] = () => Herd,
             };
         }
 

@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class OmRe : NeoGeneratedClassValue, IReadOnlyOmRe
     {
         internal OmRe(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "b81dadb3-562f-4b7f-87c1-ef3fb860c03b", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "7e819c59-78a9-4188-b681-741ec2579559", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -48,9 +48,9 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "b81dadb3-562f-4b7f-87c1-ef3fb860c03b",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("O", "b48922f2-0acf-477f-a04e-08136ebc97a0", O),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("T", "3c8f0491-ee0b-4b73-8340-a73eb3e67aaa", T)
+                "7e819c59-78a9-4188-b681-741ec2579559",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("O", "1b94544a-bc85-4556-8b99-df7c4f0beb88", O),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("T", "38dbc841-050f-4f0d-ad67-597383fb2fa0", T)
             );
         }
 
