@@ -926,9 +926,20 @@ namespace NeoCompose.Runtime.NeoScript
                 NeoNSFunctionRuntime.ResolveReceiverGenericEnv(ctx.client, value, ctx, "GetType()");
             var bindings = new Dictionary<string, TypeBinding>(parameters.Count, System.StringComparer.Ordinal);
             foreach (GenericParamDeclaration parameter in parameters)
-                bindings[parameter.id] = NeoGeneratedTypesSupport.Erased(NeoTypeBindings.OfEntry(ctx.client, env[parameter.id], env));
+                bindings[parameter.id] = RuntimeTypeOf(RowArgumentType(ctx.client, env[parameter.id], env));
             return TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: classId), bindings);
         }
+
+        /// <summary>
+        /// A row's bound class argument as NeoScript reads it
+        /// (<see cref="NeoGenericResolution.ScriptTypeOfEntry"/>): it keeps
+        /// <c>Reference&lt;T&gt;</c>, and a dialogue set is the <c>Set&lt;string&gt;</c>
+        /// it compiles as. <c>GetType()</c>, interface conversion and dispatch
+        /// (through <see cref="RuntimeTypeOfValue"/>) and a Class type check
+        /// read it here, so they can't disagree.
+        /// </summary>
+        private static TypeInfo RowArgumentType(NeoClient client, NeoGenericEnvEntry entry, IReadOnlyDictionary<string, NeoGenericEnvEntry> env) =>
+            NeoGenericResolution.ScriptTypeOfEntry(client, entry, NeoGenericResolution.BindingEnv(env, entry));
 
         /// <summary>Whether a value of this static type is a row or passes through as one: class, interface or <c>object</c>.</summary>
         private static bool IsReferenceStatic(TypeInfo type) =>

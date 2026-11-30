@@ -793,10 +793,31 @@ namespace NeoCompose.Runtime
                 }
                 return (TExpected)(object)strings;
             }
+            // A multi-select Enum or a dialogue set stores its option or
+            // dialogue ids; script holds it as a set of them (P105).
+            if (typeof(TExpected) == typeof(string[])
+                && payload is NeoScript.RuntimeSet set
+                && member is EnumMember { Selection: NeoMemberSelectionKind.Multi }
+                    or DialogueLookupMember { Selection: NeoMemberSelectionKind.Multi })
+                return (TExpected)(object)SelectionIds(set, member);
             throw new System.ArgumentException(
                 $"Cannot set {member.GetType().Name} {member.id} from " +
                 $"{payload.GetType().Name}; expected {typeof(TExpected).Name}",
                 nameof(payload));
+        }
+
+        private static string[] SelectionIds(NeoScript.RuntimeSet set, Member member)
+        {
+            var ids = new string[set.Count];
+            int index = 0;
+            foreach (object? entry in set)
+            {
+                ids[index++] = NeoScriptValueMarshaller.EnumOptionId(entry is object?[] { Length: 1 } selected ? selected[0] : entry)
+                    ?? throw new System.ArgumentException(
+                        $"Cannot set {member.GetType().Name} {member.id} from a set holding {entry?.GetType().Name ?? "null"}; expected option or dialogue ids",
+                        nameof(set));
+            }
+            return ids;
         }
 
         internal static SpriteValue? ToSpriteValue(object? value)

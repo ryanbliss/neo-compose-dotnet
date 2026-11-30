@@ -4880,9 +4880,9 @@ namespace NeoCompose.Runtime
                     : value as string ?? throw new NSGetterRuntimeError(
                         $"A set of references was given a {value?.GetType().Name ?? "null"}, not a reference.");
             }
+            // A dialogue set reads as the Set<string> of its dialogue ids (P105).
             if (lookupTypeInfo.collectionMemberId is null
-                && (lookupTypeInfo.entryTypeInfo.type == MemberKind.Enum
-                    || lookupTypeInfo.entryTypeInfo.type == MemberKind.DialogueLookup))
+                && lookupTypeInfo.entryTypeInfo.type is MemberKind.Enum or MemberKind.DialogueLookup or MemberKind.String)
             {
                 if (value is object?[] { Length: 1 } selection)
                     value = selection[0];

@@ -677,7 +677,7 @@ namespace NeoCompose.Runtime.NeoScript
                 case EnumMember { Selection: NeoMemberSelectionKind.Multi } enumSet:
                     return SetOf(new EnumTypeInfo { type = MemberKind.Enum, required = true, enumId = enumSet.enumId });
                 case DialogueLookupMember { Selection: NeoMemberSelectionKind.Multi }:
-                    return SetOf(new PrimitiveTypeInfo { type = MemberKind.DialogueLookup, required = true });
+                    return SetOf(new PrimitiveTypeInfo { type = MemberKind.String, required = true });
                 case LookupMember { Selection: NeoMemberSelectionKind.Multi } lookup:
                     if (lookup.declaredTypeInfo is { } declared && NeoNSFunctionRuntime.ContainsGeneric(declared))
                         return null;
