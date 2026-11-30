@@ -626,6 +626,24 @@ namespace NeoCompose.Tests
             StringAssert.Contains("is already owned by parent value", cause.Message, error.ToString());
         }
 
+        /// <summary>
+        /// P127 §8.1. A graph the host holds after an invocation is placed,
+        /// though no slot holds it, so storing it in the next one checks what
+        /// it shares: a row a static owns refuses.
+        /// </summary>
+        [Test]
+        public void HostHeldGraphRefusesARowAStaticOwns()
+        {
+            using NeoClient client = Client();
+            object? held = InvokeProbe(client, "HostShared");
+            Exception error = Assert.Catch(() => NeoMemberNSFunction.GetOrCreateStatic(client, Probe(client, "HostPlaced").id)
+                .InvokeStatic(new[] { held }))!;
+            Exception cause = error;
+            while (cause.InnerException is not null)
+                cause = cause.InnerException;
+            StringAssert.Contains("is already owned by parent value", cause.Message, error.ToString());
+        }
+
         [Test]
         public void CSharpBoxesAnIntArgumentToAnObjectParameter()
         {

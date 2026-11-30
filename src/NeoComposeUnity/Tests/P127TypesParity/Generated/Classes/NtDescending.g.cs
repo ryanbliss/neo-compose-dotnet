@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class NtDescending : NeoGeneratedClassValue, IReadOnlyNtDescending
     {
         internal NtDescending(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "209ae270-dad8-4258-a430-3ad224caaf71", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "38f18e4a-5359-4bf7-9d1f-b7467b7ae4b7", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "209ae270-dad8-4258-a430-3ad224caaf71");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "38f18e4a-5359-4bf7-9d1f-b7467b7ae4b7");
         }
 
         internal static NtDescending Create(NeoClient client, NeoMemberClass node)

@@ -315,11 +315,13 @@ namespace NeoCompose.Runtime
             plan.Commit();
         }
 
+        /// <param name="freshRow">The static lets go of its row, which another slot still holds, and binds a new one (P127 §8.1).</param>
         internal string PreparePayload(NeoWritePlan plan, object? payload,
-            System.Action<System.Collections.Generic.IReadOnlyList<string>>? beforeRemovals = null)
+            System.Action<System.Collections.Generic.IReadOnlyList<string>>? beforeRemovals = null,
+            bool freshRow = false)
         {
             EnsureWritable();
-            return PreparePayloadCore(plan, payload, beforeRemovals);
+            return PreparePayloadCore(plan, payload, beforeRemovals, freshRow);
         }
 
         // Only the construction initializer can publish a read-only slot's initial value.
@@ -330,13 +332,14 @@ namespace NeoCompose.Runtime
         }
 
         private string PreparePayloadCore(NeoWritePlan plan, object? payload,
-            System.Action<System.Collections.Generic.IReadOnlyList<string>>? beforeRemovals)
+            System.Action<System.Collections.Generic.IReadOnlyList<string>>? beforeRemovals,
+            bool freshRow = false)
         {
             NeoTimestamp nowIso = NeoTimestamp.Now();
             string valueId;
             NeoTimestamp createdAt = nowIso;
             MemberValue? previous = null;
-            string? currentValueId = PayloadValueId;
+            string? currentValueId = freshRow ? null : PayloadValueId;
             if (currentValueId is not null)
             {
                 valueId = currentValueId;
@@ -352,7 +355,7 @@ namespace NeoCompose.Runtime
                 // P112 §4.1: a slot's first row is created at its derived
                 // id, which references formed before it already name. A
                 // class static is a handle and gets a fresh id.
-                valueId = construction is not null || member is ClassMember
+                valueId = construction is not null || member is ClassMember || freshRow
                     ? System.Guid.NewGuid().ToString()
                     : NeoScript.NSGetterEvaluator.StaticSlotId(member.id);
             }

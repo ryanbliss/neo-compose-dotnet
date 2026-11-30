@@ -3852,16 +3852,19 @@ namespace NeoCompose.Runtime
                         throw AlreadyOwned(sourceValueId, parentValueId);
                     // P127 §8.1. An unplaced graph's slot only refers to its value,
                     // so the new slot takes the same row and the graph keeps it.
-                    if (IsPlacedDestination(targetOwnership, destinationParentId))
+                    bool placed = IsPlacedDestination(targetOwnership, destinationParentId);
+                    if (placed)
                         AssertPlaceableGraph(plan, sourceOwnership, sourceValueId);
                     ShareValue(sourceValueId);
+                    // The row's new slot is its placed owner.
+                    if (placed)
+                        NotePlacement(plan);
                     return sourceValueId;
                 }
-                // Placing an unplaced graph checks what it shares; only sharing
-                // gives a row a second owner.
-                if (sharedValueIds.Count != 0
-                    && IsPlacedDestination(targetOwnership, destinationParentId)
-                    && !IsPlacedValue(sourceOwnership, sourceValueId))
+                // Placing a graph checks what it shares; only sharing gives a
+                // row a second owner. A graph the host holds is placed but
+                // parentless, and can still share a row a placed slot owns.
+                if (sharedValueIds.Count != 0 && IsPlacedDestination(targetOwnership, destinationParentId))
                     AssertPlaceableGraph(plan, sourceOwnership, sourceValueId);
                 CaptureListenerMove(plan, sourceOwnership, targetOwnership, sourceValueId, null);
                 // P114 §3. Adopting writes only the new parent, so a getter whose
@@ -6602,10 +6605,10 @@ namespace NeoCompose.Runtime
             var visited = new HashSet<string>();
             if (sharedValueIds.Count != 0)
             {
-                var graph = new HashSet<string>(System.StringComparer.Ordinal);
-                CollectOwnedGraph(ownership, valueId, graph);
-                if (SharedRowsKept(ownership, graph) is { } kept)
-                    visited.UnionWith(kept);
+                var graph = new Dictionary<string, Member?>(System.StringComparer.Ordinal);
+                CollectOwnedGraph(ownership, valueId, sourceMember, graph);
+                if (SharedRowsKept(ownership, graph.Keys, graph) is { } kept)
+                    visited.UnionWith(kept.Keys);
             }
             RemoveWritableValueAndDescendantsCore(
                 ownership,

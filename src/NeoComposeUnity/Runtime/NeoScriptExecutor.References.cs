@@ -280,7 +280,8 @@ namespace NeoCompose.Runtime
                 && client.TryResolveStaticBinding(member.id, out _, out _, out string? boundId)
                 && TryGetValueReferenceId(assigned, ctx, out string? sourceId)
                 && sourceId != boundId
-                && !TryShareUnplacedCollection(client, member, assigned, client.ResolveStaticOwnership(member), boundId, ctx, out _))
+                && ResolveSlotWrite(client, member, assigned, client.ResolveStaticOwnership(member), $"static:{member.id}", boundId, ctx, out _)
+                    != SlotWrite.Share)
             {
                 // §4.1. A bound collection static keeps its row; another stored row's contents
                 // are copied in. An unplaced row is taken (P127 §8.1).

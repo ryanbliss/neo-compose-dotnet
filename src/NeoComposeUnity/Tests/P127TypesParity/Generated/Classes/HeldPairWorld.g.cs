@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class HeldPairWorld : NeoGeneratedClassValue, IReadOnlyHeldPairWorld
     {
         internal HeldPairWorld(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "77566218-9a9a-4737-b5d8-67173e0cc978", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "96de7024-369f-4359-b21d-2997fd1019ff", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "77566218-9a9a-4737-b5d8-67173e0cc978",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("One", "fa4c4e16-032f-4268-a6e2-a46aa7baa184", One)
+                "96de7024-369f-4359-b21d-2997fd1019ff",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("One", "5c0736b3-8ef3-48a9-8bb2-4d51fb4028c5", One)
             );
         }
 

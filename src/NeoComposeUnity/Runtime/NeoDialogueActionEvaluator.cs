@@ -4437,34 +4437,94 @@ namespace NeoCompose.Runtime
             return !string.IsNullOrEmpty(valueId);
         }
 
+        /// <summary>What a slot does with a value assigned to it (P127 §8.1).</summary>
+        internal enum SlotWrite
+        {
+            /// <summary>The slot keeps its row and the value is written into it.</summary>
+            Keep,
+            /// <summary>The slot takes the unplaced collection row the value names.</summary>
+            Share,
+            /// <summary>Another slot still holds the slot's row, so the slot lets go of it and takes a fresh row.</summary>
+            Release,
+        }
+
         /// <summary>
-        /// P127 §8.1. A collection slot takes an unplaced collection's row
+        /// P127 §8.1. The one place a write decides how a slot treats the row
+        /// it holds. A collection slot takes an unplaced collection's row
         /// instead of copying it in, as a C# field takes a local list: no
-        /// stored slot owns that row yet.
+        /// stored slot owns that row yet. A slot whose row another slot still
+        /// holds lets go of the row, as a C# field set to null or to another
+        /// list leaves the other holder its value. A Class value the slot
+        /// takes by reference rebinds it, so it needs neither.
         /// </summary>
-        private static bool TryShareUnplacedCollection(
+        /// <param name="slotOwnerId">The row that holds the slot, or <c>static:</c> and the member id.</param>
+        /// <param name="currentId">The row the slot holds now, if any.</param>
+        internal static SlotWrite ResolveSlotWrite(
             NeoClient client,
             JsonMember member,
             object? value,
             NeoValueOwnership ownership,
-            string? slotValueId,
+            string slotOwnerId,
+            string? currentId,
             NSGetterEvaluator.Context ctx,
-            [NotNullWhen(true)] out string? rowId)
+            out string? sharedId)
         {
-            rowId = null;
-            if (member is not (ListMember or DictionaryMember) || value is null)
-                return false;
-            // A detached object is unplaced, and so is its slot's list.
-            value = NSGetterEvaluator.AttachDetachedArray(value, ctx);
-            if (!TryGetValueReferenceId(value, ctx, out string? sourceId)
-                || sourceId is null
-                || sourceId == slotValueId
-                || !client.TryGetValueOwnership(sourceId, out NeoValueOwnership sourceOwnership)
-                || sourceOwnership != ownership
-                || !client.IsUnplacedOwnedValue(sourceOwnership, sourceId))
-                return false;
-            rowId = sourceId;
-            return true;
+            sharedId = null;
+            if (member is ListMember or DictionaryMember && value is not null)
+            {
+                // A detached object is unplaced, and so is its slot's list.
+                object? attached = NSGetterEvaluator.AttachDetachedArray(value, ctx);
+                if (TryGetValueReferenceId(attached, ctx, out string? sourceId)
+                    && sourceId is not null
+                    && sourceId != currentId
+                    && client.TryGetValueOwnership(sourceId, out NeoValueOwnership sourceOwnership)
+                    && sourceOwnership == ownership
+                    && client.IsUnplacedOwnedValue(sourceOwnership, sourceId))
+                {
+                    sharedId = sourceId;
+                    return SlotWrite.Share;
+                }
+            }
+            if (currentId is null
+                || !client.IsSharedValue(currentId)
+                || TryGetClassValueReferenceId(value, MemberKindInfo(member), ctx, out _))
+                return SlotWrite.Keep;
+            return client.ReleasesSharedRow(ownership, currentId, slotOwnerId) ? SlotWrite.Release : SlotWrite.Keep;
+        }
+
+        /// <summary>
+        /// A fresh row holding <paramref name="value"/> for an entry slot that
+        /// lets go of its shared row. A stored collection's contents are
+        /// copied in, as they are into a row the slot keeps.
+        /// </summary>
+        private static string CreateReleasedEntryRow(
+            NeoWritePlan plan,
+            NeoClient client,
+            NeoValueOwnership ownership,
+            JsonMember entryMember,
+            object? value,
+            IReadOnlyDictionary<string, NeoGenericEnvEntry>? targetEnv,
+            string path,
+            string containerId,
+            NSGetterEvaluator.Context ctx)
+        {
+            if (entryMember is ListMember or DictionaryMember && TryGetValueReferenceId(value, ctx, out _))
+                value = NSGetterEvaluator.CopiedCollectionContents(value, ctx);
+            string id = Guid.NewGuid().ToString();
+            NeoTimestamp now = NeoTimestamp.Now();
+            plan.Set(ownership, CreateValueRow(
+                plan, client,
+                ownership,
+                entryMember,
+                value,
+                id,
+                now,
+                now,
+                ctx,
+                targetEnv,
+                entryMember is ListMember or DictionaryMember
+                    ? new NeoGeneratedTypesSupport.CollectionInsertion(plan, ctx, ownership) : null, path: path, pathContainerId: containerId));
+            return id;
         }
 
         /// <summary>
@@ -5524,6 +5584,8 @@ namespace NeoCompose.Runtime
             {
                 try
                 {
+                    SlotWrite slotWrite = SlotWrite.Keep;
+                    string? sharedId = null;
                     if (typeInfo.type == MemberKind.Class || binding.Member is ObjectMember && HoldsStoredClassValue(value, ctx))
                     {
                         string? valueId = FindValueId(value, ctx);
@@ -5547,24 +5609,31 @@ namespace NeoCompose.Runtime
                                 movedIds);
                         }
                     }
-                    else if (TryShareUnplacedCollection(client, binding.Member, value, binding.Ownership, binding.ValueId, ctx, out string? sharedId))
+                    else if (binding.Member is ListMember or DictionaryMember or TupleMember
+                        && (slotWrite = ResolveSlotWrite(client, binding.Member, value, binding.Ownership, $"static:{binding.MemberId}",
+                            binding.ValueId, ctx, out sharedId)) == SlotWrite.Share)
                     {
-                        binding.SetValue(NeoValueWritePayload.FromValueReference(sharedId, value as INeoValueReference), out _);
+                        binding.SetValue(NeoValueWritePayload.FromValueReference(sharedId!, value as INeoValueReference), out _);
                     }
                     else if (binding.Member is ListMember or DictionaryMember or TupleMember
                         && (value is not null || binding.ValueId is not null))
                     {
+                        bool released = slotWrite == SlotWrite.Release;
                         PrepareWrite(client, plan =>
                         {
                             string valueId = binding.ValueId ?? NSGetterEvaluator.StaticSlotId(binding.MemberId);
                             if (TryGetValueReferenceId(value, ctx, out string? sourceId) && sourceId == valueId)
                                 return;
                             var member = binding.Member;
-                            NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, binding.Ownership, valueId, member, value);
+                            // A row the static lets go of keeps its contents for its other holder.
+                            if (!released)
+                                NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, binding.Ownership, valueId, member, value);
                             object? payload = NeoGeneratedTypesSupport.MaterializeCollectionAssignment(
-                                client, member, value, binding.Ownership, ctx, plan, binding.GenericEnvironment, currentDestinationValueId: valueId);
+                                client, member, value, binding.Ownership, ctx, plan, binding.GenericEnvironment,
+                                currentDestinationValueId: released ? null : valueId);
                             string updatedId = binding.PreparePayload(plan, payload,
-                                removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, ctx, binding.Ownership, removed));
+                                removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, ctx, binding.Ownership, removed),
+                                freshRow: released);
                             plan.AfterCommit(() =>
                             {
                                 if (client.TryGetOverlaidValue(binding.Ownership, updatedId, out MemberValue? updatedRow))
@@ -5911,11 +5980,13 @@ namespace NeoCompose.Runtime
                         && TryGetValueReferenceId(value, ctx, out string? sameCollectionId) && sameCollectionId == existingId)
                         return;
                     object? assignedCollection = value;
-                    if (bound
-                        && parentOwnership != NeoValueOwnership.Asset
-                        && TryShareUnplacedCollection(client, member, value, ownership, existingId, ctx, out string? sharedId))
+                    string? sharedId = null;
+                    SlotWrite slotWrite = bound && parentOwnership != NeoValueOwnership.Asset
+                        ? ResolveSlotWrite(client, member, value, ownership, parentRowId, existingId, ctx, out sharedId)
+                        : SlotWrite.Keep;
+                    if (slotWrite == SlotWrite.Share)
                     {
-                        string importedId = ImportClassValueReference(plan, client, ownership, sharedId, ctx,
+                        string importedId = ImportClassValueReference(plan, client, ownership, sharedId!, ctx,
                             destinationParentId: parentRowId);
                         ObjectMemberValue rebound = WritableParent();
                         rebound.value![key] = importedId;
@@ -5927,7 +5998,10 @@ namespace NeoCompose.Runtime
                         plan.AfterCommit(() => NSGetterEvaluator.InvalidateCachedCollection(existingId, ownership, ctx));
                         return;
                     }
-                    if (bound)
+                    // The slot lets go of a row another slot holds, which keeps its
+                    // contents, and writes a fresh row as an unbound slot does.
+                    bool released = slotWrite == SlotWrite.Release;
+                    if (bound && !released)
                         NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, existingId, member, assignedCollection, targetEnv);
                     // P112 §4.1. A collection slot that holds a row keeps it,
                     // so references to it survive; another row's contents are copied in.
@@ -5939,6 +6013,8 @@ namespace NeoCompose.Runtime
                     {
                         value = NSGetterEvaluator.CopiedCollectionContents(value, ctx);
                     }
+                    if (released)
+                        bound = false;
                     value = NeoGeneratedTypesSupport.MaterializeCollectionAssignment(client, member, value, ownership, ctx, plan, targetEnv,
                         currentDestinationValueId: bound ? existingId : null);
                     if (bound)
@@ -6021,7 +6097,7 @@ namespace NeoCompose.Runtime
                     }
                     else
                     {
-                        var childId = unboundChildId ?? Guid.NewGuid().ToString();
+                        var childId = (released ? null : unboundChildId) ?? Guid.NewGuid().ToString();
                         NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, childId, member, assignedCollection, targetEnv);
                         var next = CreateValueRow(plan, client, ownership, member, value, childId, now, now, ctx, targetEnv);
                         StoreWritableRow(plan, ownership, next, ctx);
@@ -6535,11 +6611,20 @@ namespace NeoCompose.Runtime
                         ?? (pending is not null
                             ? EntryMember(batch, pending, typeInfo)
                             : EntryMember(client, listRow, typeInfo));
-                    // P127 §8.1. A collection entry takes an unplaced graph's collection, as a field does.
-                    string? entryReferenceId = referenceId is null
-                        && TryShareUnplacedCollection(client, entryMember, value, ownership, childId, ctx, out string? sharedId)
-                        ? sharedId
-                        : referenceId;
+                    // P127 §8.1. An entry takes an unplaced graph's collection, or lets
+                    // go of a row another slot holds, as a field does.
+                    string? entryReferenceId = referenceId;
+                    if (referenceId is null && entryMember is not LookupMember)
+                        switch (ResolveSlotWrite(client, entryMember, value, ownership, listRow.id, childId, ctx, out string? sharedId))
+                        {
+                            case SlotWrite.Share:
+                                entryReferenceId = sharedId;
+                                break;
+                            case SlotWrite.Release:
+                                entryReferenceId = CreateReleasedEntryRow(plan, client, ownership, entryMember, value,
+                                    CollectionRowEnv(client, listRow), $"[{index}]", parentRowId, ctx);
+                                break;
+                        }
                     // A reference entry selects its target; only an owned one adopts it.
                     if (entryReferenceId is null || entryMember is LookupMember)
                     {
@@ -7037,11 +7122,21 @@ namespace NeoCompose.Runtime
                     string? referenceId = entryMember is LookupMember ? null : candidateId;
                     if (referenceId is not null)
                         RequireInterfaceSlotAdmits(client, entryMember, referenceId, rowId, null);
-                    // P127 §8.1. A collection entry takes an unplaced graph's collection, as a field does.
-                    else if (TryShareUnplacedCollection(client, entryMember, value, ownership, null, ctx, out string? sharedId))
-                        referenceId = sharedId;
-                    if (((ObjectMemberValue)current!).value?.TryGetValue(key, out string existingId) == true
-                        && client.TryGetValue(existingId, out MemberValue? existing))
+                    string? existingId = ((ObjectMemberValue)current!).value?.TryGetValue(key, out string boundId) == true ? boundId : null;
+                    // P127 §8.1. An entry takes an unplaced graph's collection, or lets
+                    // go of a row another slot holds, as a field does.
+                    if (referenceId is null && entryMember is not LookupMember)
+                        switch (ResolveSlotWrite(client, entryMember, value, ownership, current!.id, existingId, ctx, out string? sharedId))
+                        {
+                            case SlotWrite.Share:
+                                referenceId = sharedId;
+                                break;
+                            case SlotWrite.Release:
+                                referenceId = CreateReleasedEntryRow(plan, client, ownership, entryMember, value,
+                                    CollectionRowEnv(client, current), $"[{key}]", rowId, ctx);
+                                break;
+                        }
+                    if (existingId is not null && client.TryGetValue(existingId, out MemberValue? existing))
                     {
                         if (referenceId is null)
                         {

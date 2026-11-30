@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class CcKittenMake : NeoGeneratedClassValue, IReadOnlyCcKittenMake
     {
         internal CcKittenMake(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "511b04db-82dd-47dc-9835-db6193b4b3fe", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "950f4f66-289e-4041-9f2b-cebd01c0de8a", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127TypesParity
         public static IReadOnlyList<IReadOnlyCcKitten> Kittens()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "68998b77-7d40-4ee7-999b-1681cc9a21b0");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "2680c4b5-de6f-4c0c-9db7-f2cdbb43f210");
             var result = node.InvokeStatic();
             return NeoGeneratedTypesSupport.ReadScriptList<IReadOnlyCcKitten>(result, resultEntry => { return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultEntry, false, static (factoryClient, factoryNode) => CcKitten.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => CcKitten.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => CcKitten.CreateDetached(factoryClient, factoryValue, factorySaved)); });
         }
@@ -50,7 +50,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "511b04db-82dd-47dc-9835-db6193b4b3fe");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "950f4f66-289e-4041-9f2b-cebd01c0de8a");
         }
 
         internal static CcKittenMake Create(NeoClient client, NeoMemberClass node)

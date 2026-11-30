@@ -1327,7 +1327,7 @@ namespace NeoCompose.Runtime
                 // A row a slot outside the removed graph shares stays.
                 if (SharedRowsKept(ownership, removals) is { } kept)
                 {
-                    removals.RemoveAll(kept.Contains);
+                    removals.RemoveAll(kept.ContainsKey);
                     if (removals.Count == 0)
                         return;
                 }

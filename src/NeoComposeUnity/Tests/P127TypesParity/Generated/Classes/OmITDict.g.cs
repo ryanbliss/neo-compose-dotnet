@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class OmITDict : NeoGeneratedClassValue, IReadOnlyOmITDict
     {
         internal OmITDict(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "e2564218-579f-4196-99a8-f52fcae63c48", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "324a0ec6-a751-41d1-b4f4-5e1e61403877", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "e2564218-579f-4196-99a8-f52fcae63c48",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("O", "2a5c1e5c-75e3-4768-9550-98cc9b3056eb", O)
+                "324a0ec6-a751-41d1-b4f4-5e1e61403877",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("O", "8030967b-fe31-42cf-96e5-5fc3773a3a8c", O)
             );
         }
 
