@@ -265,13 +265,21 @@ namespace NeoCompose.Runtime
 
         private NeoInterfaceDispatch? declaredDispatch;
 
+        /// <summary>
+        /// This dispatch over the types declarations spell, a dialogue set as
+        /// <c>Set&lt;NeoDialogueReference&gt;</c>: what stored-slot validation
+        /// compares against a slot's declared type, as the server does.
+        /// </summary>
+        internal NeoInterfaceDispatch Declared => readsScriptTypes
+            ? declaredDispatch ??= new NeoInterfaceDispatch(client) : this;
+
         internal IReadOnlyDictionary<string, NeoGenericEnvEntry> Environment(TypeBinding construction)
         {
             // An environment types a construction's members, static storage
             // among them, so it binds the declared arguments; script reads a
             // closed parameter through CloseContextType.
             if (readsScriptTypes)
-                return (declaredDispatch ??= new NeoInterfaceDispatch(client)).Environment(construction);
+                return Declared.Environment(construction);
             if (environments.TryGetValue(construction, out var cached))
                 return cached;
             var result = new Dictionary<string, NeoGenericEnvEntry>();
