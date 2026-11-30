@@ -48,7 +48,7 @@ namespace NeoCompose.Runtime.NeoScript
             var arguments = new Dictionary<string, TypeInfo>();
             foreach (var pair in env)
                 if (pair.Value.IsBound)
-                    arguments[pair.Key] = NeoGenericResolution.ReadDialogueSets(NeoGenericResolution.TypeInfoFromArgumentSignature(NeoGenericResolution.SignatureOfEntry(ctx.client, pair.Value, env)));
+                    arguments[pair.Key] = NeoGenericResolution.ScriptTypeOfEntry(ctx.client, pair.Value, env);
             throw new InvalidOperationException($"No generated error wrapper for '{schemaClass?.name ?? payload.ClassId}' with closed arguments {Newtonsoft.Json.JsonConvert.SerializeObject(arguments)}. Call {schemaClass?.name ?? payload.ClassId}<...>.RegisterErrorFactory(client) for this construction before reading NeoScriptException.Error.");
         }
 
@@ -122,7 +122,7 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 else
                     // Read as CloseContextType closes the earlier catch type.
-                    actual = NeoGenericResolution.ReadDialogueSets(NeoGenericResolution.TypeInfoFromArgumentSignature(NeoGenericResolution.SignatureOfEntry(ctx.client, entry, NeoGenericResolution.BindingEnv(env, entry))));
+                    actual = NeoGenericResolution.ScriptTypeOfEntry(ctx.client, entry, NeoGenericResolution.BindingEnv(env, entry));
                 if (!NeoClient.TypeInfoMatches(pair.Value, actual))
                     return false;
             }

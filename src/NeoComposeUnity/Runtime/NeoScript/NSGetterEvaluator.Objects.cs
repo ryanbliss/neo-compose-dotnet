@@ -931,9 +931,14 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         /// <summary>
-        /// The type a row's bound class argument reads as, the type its
-        /// member reads as (the web's <c>runtimeTypeInfoForMember</c>): a
-        /// multi-select Enum or dialogue set is the <c>Set</c> it reads as.
+        /// The type <c>GetType()</c> names for a row's bound class argument:
+        /// the type its member reads as (the web's <c>runtimeTypeInfoForMember</c>).
+        /// A multi-select Enum or dialogue set is the <c>Set</c> it reads as, and
+        /// a handle reference names its target (<c>Box&lt;Tally&gt;</c> for a
+        /// <c>Box&lt;Reference&lt;Tally&gt;&gt;</c>), as <c>neo test</c> does.
+        /// <c>GetType()</c> is its only caller: <c>is</c> and catch coverage read
+        /// <see cref="NeoGenericResolution.ScriptTypeOfEntry"/> and a closed <c>T</c>
+        /// reads the same signature, which keeps <c>Reference&lt;T&gt;</c>.
         /// </summary>
         private static TypeInfo ArgumentReadType(NeoClient client, NeoGenericEnvEntry entry, IReadOnlyDictionary<string, NeoGenericEnvEntry> env)
         {
