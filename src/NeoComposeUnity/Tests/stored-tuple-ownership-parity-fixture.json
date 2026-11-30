@@ -545,6 +545,12 @@
     "  public static bool RelODAssignDictLocal() { Items c = new(); Bag b = new(); Item x = new(); b.OD[\"a\"] = {\"k\": x}; b.OD = {}; c.Values.Add(x); return c.Values.Count == 1 && b.OD.Count == 0; }",
     "  public static void RelODAssignDictWrite() { Item x = new(); x.V = 4; St.B.OD[\"a\"] = {\"k\": x}; St.B.OD = {}; St.C.Values.Add(x); }",
     "  public static bool RelODAssignDict() => St.C.Values.Count == 1 && St.C.Values[0].V == 4 && St.B.OD.Count == 0;",
+    "  public static bool RefuseBoxReaddStored() { Item x = new(); St.B.OL.Add([x]); object o = St.B.OL[0]; St.B.OL.RemoveAt(0); St.B.OL.Add(o); St.C.Values.Add(x); return true; }",
+    "  public static bool RefuseBoxReaddLocal() { Items c = new(); Bag b = new(); Item x = new(); b.OL.Add([x]); object o = b.OL[0]; b.OL.RemoveAt(0); b.OL.Add(o); c.Values.Add(x); return true; }",
+    "  public static bool RefuseBoxReaddToFieldStored() { Item x = new(); St.B.OL.Add([x]); object o = St.B.OL[0]; St.B.OL.RemoveAt(0); St.B.O = o; St.C.Values.Add(x); return true; }",
+    "  public static bool RefuseBoxAddedTwiceStored() { Item x = new(); St.B.OL.Add([x]); St.B.OL.Add(St.B.OL[0]); return true; }",
+    "  public static void BoxReaddWrite() { Item x = new(); x.V = 6; St.B.OL.Add([x]); object o = St.B.OL[0]; St.B.OL.RemoveAt(0); St.B.OL.Add(o); }",
+    "  public static bool BoxReadd() => St.B.OL.Count == 1 && ((List<Item>)St.B.OL[0])[0].V == 6;",
     "  public static bool RefuseGenericTupleParamThenList() { Item x = new(); St.TC.L.Add(((x, 1), 2)); St.C.Values.Add(x); return true; }",
     "  public static bool RefuseGenericListParamThenList() { Item x = new(); St.TB.L.Add(([x], 2)); St.C.Values.Add(x); return true; }",
     "  public static bool GenericTupleParamReleases() { Item x = new(); St.TC.L.Add(((x, 1), 2)); St.TC.L.RemoveAt(0); St.C.Values.Add(x); return St.C.Values.Count == 1 && St.TC.L.Count == 0; }",
@@ -731,7 +737,11 @@
     "RefuseMxStoredListThenObj": "already owned",
     "RefuseGenericTupleParamThenList": "already owned",
     "RefuseGenericListParamThenList": "already owned",
-    "RefuseGenericListParamRemovedThenList": "already owned"
+    "RefuseGenericListParamRemovedThenList": "already owned",
+    "RefuseBoxReaddStored": "already owned",
+    "RefuseBoxReaddLocal": "already owned",
+    "RefuseBoxReaddToFieldStored": "already owned",
+    "RefuseBoxAddedTwiceStored": "already owned"
   },
   "persists": {
     "Pair": true,
@@ -859,6 +869,7 @@
     "RelODAssignList": true,
     "RelODAssignTupleList": true,
     "RelODAssignDict": true,
-    "GenericParamTuples": true
+    "GenericParamTuples": true,
+    "BoxReadd": true
   }
 }

@@ -42,6 +42,8 @@ namespace NeoCompose.Tests
         /// tuples throws "typeSource names missing row".
         /// ryanbliss/neo-compose-dotnet#550. A box in a removed
         /// List&lt;(object, int)&gt; entry keeps its class values owned.
+        /// ryanbliss/neo-compose-dotnet#553. Storing a boxed list again after
+        /// it leaves its List&lt;object&gt; entry throws "is not backed by a Neo value".
         /// A persists case's error can come from its write.
         /// Remove a case here once the SDK passes it.
         /// </summary>
@@ -58,10 +60,15 @@ namespace NeoCompose.Tests
             ["RefuseMxObjListInTupleThenList"] = (null, false),
             ["RefuseMxStoredObjDictThenList"] = (null, false),
             ["RefuseMxStoredObjListInTupleThenList"] = (null, false),
+            ["RefuseBoxReaddStored"] = (Unbacked, true),
+            ["RefuseBoxReaddToFieldStored"] = (Unbacked, true),
+            ["RefuseBoxReaddLocal"] = (DuplicateRow, true),
+            ["BoxReadd"] = (Unbacked, true),
         });
 
         private const string DuplicateRow = "An item with the same key has already been added";
         private const string MissingTypeSource = "typeSource names missing row";
+        private const string Unbacked = "is not backed by a Neo value";
 
         /// <summary>
         /// The <c>Rel*</c> cases release a box's class values through the
