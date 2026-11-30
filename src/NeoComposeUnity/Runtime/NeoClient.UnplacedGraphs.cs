@@ -25,8 +25,8 @@ namespace NeoCompose.Runtime
 
         // Rows a slot took from an unplaced graph's slot, which still holds
         // them. Only these can have more than one owned parent. Each keeps
-        // the owners its last lookup found, so a row many slots share isn't
-        // searched again on every write.
+        // the owners its last search found, so a row many slots share isn't
+        // searched again on every write, release or removal.
         private readonly Dictionary<string, SharedOwners> sharedValueIds = new(System.StringComparer.Ordinal);
 
         // Advances when a write places a graph, which can give a shared row a
@@ -35,11 +35,19 @@ namespace NeoCompose.Runtime
 
         private sealed class SharedOwners
         {
-            // The epoch the owners were found in; -1 when they are unknown.
+            // The epoch the placed owner was found in; -1 when it is unknown.
             internal int epoch = -1;
-            // A slot that holds the row, and the placed slot that owns it, if any.
-            internal (string id, NeoValueOwnership ownership)? held;
+            // The placed slot that owns the row, if any.
             internal (string id, NeoValueOwnership ownership)? placed;
+            // The owners the last search found. An owner that let go is
+            // dropped when a lookup meets it, so each one costs one check
+            // however many lookups follow. Owners added since the search are
+            // missing; a lookup that finds none here searches again.
+            internal List<(string id, NeoValueOwnership ownership)> holders = new();
+            // The member that holds the row, once inferred. Inference reads
+            // every slot that ever held the row, so it runs once per row.
+            internal bool memberInferred;
+            internal Member? member;
         }
 
         internal void NoteExecutionRoot(string valueId) => executionRootIds.Add(valueId);
@@ -99,7 +107,7 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// An owner of shared row <paramref name="id"/>: its placed one when
-        /// it has one. The owners a lookup finds stand until one of them lets
+        /// it has one. The placed owner a search finds stands until it lets
         /// go of the row or a write places a graph, so a row any number of
         /// slots share costs one search per such change.
         /// </summary>
@@ -109,27 +117,77 @@ namespace NeoCompose.Runtime
             SharedOwners shared,
             HashSet<string>? seen = null)
         {
-            if (shared.epoch == placementEpoch
-                && (shared.placed is not { } placed
-                    || (HoldsSharedRow(placed, ownership, id) && IsPlacedValue(placed.ownership, placed.id, seen))))
+            if (shared.epoch != placementEpoch
+                || (shared.placed is { } placed
+                    && !(HoldsSharedRow(placed, ownership, id) && IsPlacedValue(placed.ownership, placed.id, seen))))
             {
-                if (shared.placed is { } stillPlaced)
-                    return stillPlaced;
-                if (shared.held is { } held && HoldsSharedRow(held, ownership, id))
-                    return held;
+                var found = CollectSharedOwners(ownership, id);
+                shared.epoch = placementEpoch;
+                shared.placed = null;
+                // A placed check can climb back to this row and look it up
+                // again, so the search is stored only once the check is done.
+                foreach (var holder in found)
+                    if (IsPlacedValue(holder.ownership, holder.id, seen))
+                    {
+                        shared.placed = holder;
+                        break;
+                    }
+                shared.holders = found;
+                if (shared.placed is { } placedHolder)
+                    return placedHolder;
+                return found.Count == 0 ? null : found[0];
             }
-            var parents = new List<(string id, NeoValueOwnership ownership)>();
-            CollectOwnedParents(ownership, id, parents);
-            shared.epoch = placementEpoch;
-            shared.held = parents.Count == 0 ? null : parents[0];
-            shared.placed = null;
-            foreach (var parent in parents)
-                if (IsPlacedValue(parent.ownership, parent.id, seen))
+            return shared.placed ?? FindSharedHolder(ownership, id, shared, null);
+        }
+
+        /// <summary>
+        /// A slot outside <paramref name="excluded"/> that holds shared row
+        /// <paramref name="id"/>. The owners the last search found answer
+        /// first, and the row is searched again only when none of them does,
+        /// so n slots letting go of one row, or n removed graphs that shared
+        /// it, cost O(n) in all.
+        /// </summary>
+        private (string id, NeoValueOwnership ownership)? FindSharedHolder(
+            NeoValueOwnership ownership,
+            string id,
+            SharedOwners shared,
+            System.Func<string, bool>? excluded)
+        {
+            // A check below can look this row up again and reorder or replace
+            // the list. Indexing tolerates that, and a holder it skips is
+            // found by the search.
+            List<(string id, NeoValueOwnership ownership)> holders = shared.holders;
+            for (int i = 0; i < holders.Count;)
+            {
+                var holder = holders[i];
+                if (!HoldsSharedRow(holder, ownership, id))
                 {
-                    shared.placed = parent;
-                    break;
+                    if (i >= holders.Count)
+                        break;
+                    // It let go of the row. Order doesn't matter here.
+                    holders[i] = holders[holders.Count - 1];
+                    holders.RemoveAt(holders.Count - 1);
+                    continue;
                 }
-            return shared.placed ?? shared.held;
+                if (excluded is null || !excluded(holder.id))
+                    return holder;
+                i++;
+            }
+            // A slot that took the row since the last search isn't listed.
+            var found = CollectSharedOwners(ownership, id);
+            shared.holders = found;
+            foreach (var holder in found)
+                if (excluded is null || !excluded(holder.id))
+                    return holder;
+            return null;
+        }
+
+        // Into a new list: the search can look the row up again.
+        private List<(string id, NeoValueOwnership ownership)> CollectSharedOwners(NeoValueOwnership ownership, string id)
+        {
+            var found = new List<(string id, NeoValueOwnership ownership)>();
+            CollectOwnedParents(ownership, id, found);
+            return found;
         }
 
         /// <summary>Whether <paramref name="owner"/> still holds shared row <paramref name="id"/> in a slot.</summary>
@@ -229,13 +287,10 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal bool ReleasesSharedRow(NeoValueOwnership ownership, string valueId, string slotOwnerId)
         {
-            if (!IsSharedValue(valueId))
+            if (sharedValueIds.Count == 0 || !sharedValueIds.TryGetValue(valueId, out SharedOwners? shared))
                 return false;
-            var parents = new List<(string id, NeoValueOwnership ownership)>();
-            CollectOwnedParents(ownership, valueId, parents);
-            foreach (var parent in parents)
-                if (parent.id != slotOwnerId)
-                    return true;
+            if (FindSharedHolder(ownership, valueId, shared, id => id == slotOwnerId) is not null)
+                return true;
             // Two slots of one row can hold it too.
             if (IsBindingOwner(slotOwnerId) || !TryGetValue(ownership, slotOwnerId, out MemberValue? owner))
                 return false;
@@ -326,30 +381,36 @@ namespace NeoCompose.Runtime
                 return null;
             HashSet<string>? removing = null;
             Dictionary<string, Member?>? kept = null;
-            var parents = new List<(string id, NeoValueOwnership ownership)>();
             foreach (string id in removals)
             {
-                if (!sharedValueIds.ContainsKey(id))
+                if (!sharedValueIds.TryGetValue(id, out SharedOwners? shared))
                     continue;
                 removing ??= removals as HashSet<string> ?? new HashSet<string>(removals, System.StringComparer.Ordinal);
-                parents.Clear();
-                CollectOwnedParents(ownership, id, parents);
-                foreach (var parent in parents)
-                    if (!removing.Contains(parent.id))
-                    {
-                        CollectOwnedGraph(
-                            ownership,
-                            id,
-                            members is not null && members.TryGetValue(id, out Member? member) ? member : InferredMember(id),
-                            kept ??= new Dictionary<string, Member?>(System.StringComparer.Ordinal));
-                        break;
-                    }
+                if (FindSharedHolder(ownership, id, shared, removing.Contains) is null)
+                    continue;
+                CollectOwnedGraph(
+                    ownership,
+                    id,
+                    members is not null && members.TryGetValue(id, out Member? member) ? member : SharedMember(id, shared),
+                    kept ??= new Dictionary<string, Member?>(System.StringComparer.Ordinal));
             }
             return kept;
         }
 
-        private Member? InferredMember(string valueId) =>
-            TryInferMemberForValueId(valueId, out Member? member) ? member : null;
+        /// <summary>
+        /// The member that holds shared row <paramref name="valueId"/>. Every
+        /// slot that shares the row holds it as the same type, so the first
+        /// answer stands while the row is shared.
+        /// </summary>
+        private Member? SharedMember(string valueId, SharedOwners shared)
+        {
+            if (!shared.memberInferred)
+            {
+                shared.member = TryInferMemberForValueId(valueId, out Member? member) ? member : null;
+                shared.memberInferred = true;
+            }
+            return shared.member;
+        }
 
         /// <summary>
         /// The rows <paramref name="rootId"/>'s graph owns in its own store,

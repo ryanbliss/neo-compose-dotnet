@@ -10,7 +10,7 @@
   - A constructor that copies a collection argument holding an unplaced object's Class entry (`new S([h.Cats[0]])`) shares that entry rather than refusing it, as the TypeScript runtime does.
   - A slot that lets go of a value another slot shares lets go of it alone. `f.Pet = null` leaves the other holder's `Pet`. Reassigning a shared collection slot (`h.Cats = []`, `Store.Cats = []`, `g.Grid[0] = [5]`, `g.Map["k"] = [5]`) gives that slot a new collection, and the other holder keeps the old one with its entries. Before, the write cleared or rewrote the value both slots held.
   - An object the host holds, such as one a call returned and another call takes back, is placed. Storing it is refused when it holds a value a placed slot owns, as storing an unplaced object is. It was stored, so one value had two placed owners.
-  - Sharing costs about the same as copying. Adding 400, 800 and 1600 shared entries to one list took 60, 119 and 261 ms, against 56, 115 and 262 ms with `.Clone()`. Before, reclaiming the graphs at the end of the call grew with the square of the count (124, 278 and 860 ms).
+  - Sharing one value among n objects costs O(n) in all, whether the objects keep it, let go of it (`f.Pet = null`, `f.Pet = new Cat()`) or are reclaimed at the end of the call. Building 800, 1600 and 3200 farms that share one cat took 150, 248 and 502 ms, against 121, 278 and 561 ms with `.Clone()`. Letting each farm's cat go again (`f.Pet = null`) took 190, 416 and 791 ms in all.
   - A type parameter position in a stored collection takes its binding's nullability, so `GBox<int?>`'s `List<T> Items` holds null. Content compiled by the current CLI marks those positions required, which refused the null.
   - No API changes.
 
