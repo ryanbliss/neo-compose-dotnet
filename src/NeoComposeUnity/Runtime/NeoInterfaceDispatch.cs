@@ -76,14 +76,24 @@ namespace NeoCompose.Runtime
         // runtime dispatch continues to require fully closed constructions.
         internal static NeoInterfaceDispatch ForSchemaValidation(NeoClient client) => new(client, schemaValidation: true);
 
-        // Runtime dispatch compares types as NeoScript reads them, so a dialogue
-        // set a declaration spells (Box<Set<NeoDialogueReference>> as a base,
-        // IHolder<Set<NeoDialogueReference>> listed) is the Set<string> a row's
-        // own arguments and script's types already read as (P105). Every
-        // construction enters through here, declared or requested.
+        // Runtime dispatch compares types as NeoScript reads them: a dialogue
+        // set is the Set<string> a row's own arguments and script's types
+        // already read as (P105). A requested or held type enters here.
         private TypeBinding DispatchIdentity(TypeBinding binding) => schemaValidation
             ? SchemaIdentity(binding)
             : Identity(readsScriptTypes ? NeoGenericResolution.ReadDialogueSets(binding) : binding);
+
+        // A base class or interface a declaration spells, closed over its owner.
+        // Runtime dispatch reads a dialogue set the declaration spells closed
+        // (Box<Set<NeoDialogueReference>> as a base, IHolder<Set<NeoDialogueReference>>
+        // listed) before substituting, so a Set<U> whose U binds one
+        // NeoDialogueReference stays the Set<NeoDialogueReference> it is, as the
+        // row's own arguments read it.
+        private TypeBinding DeclaredConstruction(TypeBinding symbolic, TypeBinding owner)
+        {
+            TypeBinding closed = Substitute(readsScriptTypes ? NeoGenericResolution.ReadDialogueSets(symbolic) : symbolic, owner);
+            return schemaValidation ? SchemaIdentity(closed) : Identity(closed);
+        }
 
         private static TypeBinding SchemaIdentity(TypeBinding binding) => binding.Kind is TypeBindingKind.Open or TypeBindingKind.MethodParam ? binding
             : TypeBinding.Closed(binding.Head!.WithoutNames().WithRequired(
@@ -126,8 +136,8 @@ namespace NeoCompose.Runtime
         }
 
         private TypeBinding Construct(InterfaceConstruction declared, TypeBinding owner) =>
-            DispatchIdentity(TypeBinding.Closed(new TypeHead(MemberKind.Interface, true, interfaceId: declared.interfaceId),
-                declared.arguments?.ToDictionary(pair => pair.Key, pair => Substitute(pair.Value, owner))));
+            DeclaredConstruction(TypeBinding.Closed(new TypeHead(MemberKind.Interface, true, interfaceId: declared.interfaceId),
+                declared.arguments), owner);
 
         internal IReadOnlyList<TypeBinding> ClassChain(TypeBinding type) => ClassChainIdentity(DispatchIdentity(type));
 
@@ -144,8 +154,8 @@ namespace NeoCompose.Runtime
                 var declaration = client.ProjectDataForRuntime.classes[id];
                 if (declaration.extendsClassId is not string parent)
                     break;
-                current = DispatchIdentity(TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: parent),
-                    declaration.extendsGenericBindings?.ToDictionary(pair => pair.Key, pair => Substitute(pair.Value, current))));
+                current = DeclaredConstruction(TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: parent),
+                    declaration.extendsGenericBindings), current);
             }
             classes[type] = chain;
             return chain;
@@ -810,7 +820,7 @@ namespace NeoCompose.Runtime
                 index.Levels.Add(owner.Head!.ClassId!, level);
                 foreach (var symbolic in DeclarationDispatch.Listings(owner.Head.ClassId!).Listed)
                 {
-                    var construction = DispatchIdentity(Substitute(symbolic, owner));
+                    var construction = DeclaredConstruction(symbolic, owner);
                     var entry = new ListingEntry(level, index.All.Count, symbolic, construction);
                     index.All.Add(entry);
                     IndexConstruction(index, construction, entry);
