@@ -29,16 +29,18 @@ namespace NeoCompose.Runtime
         // searched again on every write, release or removal.
         private readonly Dictionary<string, SharedOwners> sharedValueIds = new(System.StringComparer.Ordinal);
 
-        // Advances when a write places a graph, which can give a shared row a
-        // placed owner. A shared row's cached answer holds until then.
-        private int placementEpoch;
-
         private sealed class SharedOwners
         {
-            // The epoch the placed owner was found in; -1 when it is unknown.
-            internal int epoch = -1;
-            // The placed slot that owns the row, if any.
-            internal (string id, NeoValueOwnership ownership)? placed;
+            // Whether placed lists the row's placed owners. A search, or a
+            // committed write that places the row, makes it true. The end of
+            // an invocation, which places what the host holds, makes it false.
+            internal bool placedKnown;
+            // The placed slots that own the row. A write that places the row
+            // refuses when it has another one (AssertPlaceableGraph), and it
+            // records the one it adds (NotePlacedOwner), so an owner that
+            // lapses leaves the rest, and nothing searches again. Only the
+            // host's graphs at the start of an invocation can give it two.
+            internal List<(string id, NeoValueOwnership ownership)> placed = new();
             // The owners the last search found. An owner that let go is
             // dropped when a lookup meets it, so each one costs one check
             // however many lookups follow. Owners added since the search are
@@ -50,6 +52,10 @@ namespace NeoCompose.Runtime
             internal Member? member;
         }
 
+        // Counts ended invocations, so a commit callback can tell its
+        // invocation has ended.
+        private int invocationsEnded;
+
         internal void NoteExecutionRoot(string valueId) => executionRootIds.Add(valueId);
 
         internal void ForgetExecutionRoots(IEnumerable<string> valueIds)
@@ -57,7 +63,12 @@ namespace NeoCompose.Runtime
             foreach (string id in valueIds)
                 executionRootIds.Remove(id);
             // A root the host now holds is placed.
-            placementEpoch++;
+            invocationsEnded++;
+            foreach (SharedOwners shared in sharedValueIds.Values)
+            {
+                shared.placedKnown = false;
+                shared.placed.Clear();
+            }
             PruneSharedValues();
         }
 
@@ -75,7 +86,8 @@ namespace NeoCompose.Runtime
                 return TryFindSingleOwnedParent(childOwnership, childValueId, out parentValueId, out parentOwnership);
             parentOwnership = childOwnership;
             parentValueId = null;
-            if (FindSharedOwners(childOwnership, childValueId, shared) is not { } owner)
+            if ((PlacedOwner(childOwnership, childValueId, shared) ?? FindSharedHolder(childOwnership, childValueId, shared, null))
+                is not { } owner)
                 return false;
             (parentValueId, parentOwnership) = owner;
             return true;
@@ -100,44 +112,56 @@ namespace NeoCompose.Runtime
                     return !executionRootIds.Contains(id);
                 return IsPlacedValue(parentOwnership, parentId, seen);
             }
-            if (FindSharedOwners(ownership, id, shared, seen) is null)
-                return !executionRootIds.Contains(id);
-            return shared.placed is not null;
+            if (PlacedOwner(ownership, id, shared, null, seen) is not null)
+                return true;
+            // A parentless row is placed when the host holds it.
+            return FindSharedHolder(ownership, id, shared, null) is null && !executionRootIds.Contains(id);
         }
 
         /// <summary>
-        /// An owner of shared row <paramref name="id"/>: its placed one when
-        /// it has one. The placed owner a search finds stands until it lets
-        /// go of the row or a write places a graph, so a row any number of
-        /// slots share costs one search per such change.
+        /// A placed owner of shared row <paramref name="id"/> other than
+        /// <paramref name="except"/>, if it has one. The row is searched once
+        /// per invocation; after that each lookup checks only the owners
+        /// already listed, dropping each one that let go of the row or is no
+        /// longer placed.
         /// </summary>
-        private (string id, NeoValueOwnership ownership)? FindSharedOwners(
+        private (string id, NeoValueOwnership ownership)? PlacedOwner(
             NeoValueOwnership ownership,
             string id,
             SharedOwners shared,
+            string? except = null,
             HashSet<string>? seen = null)
         {
-            if (shared.epoch != placementEpoch
-                || (shared.placed is { } placed
-                    && !(HoldsSharedRow(placed, ownership, id) && IsPlacedValue(placed.ownership, placed.id, seen))))
+            if (!shared.placedKnown)
             {
                 var found = CollectSharedOwners(ownership, id);
-                shared.epoch = placementEpoch;
-                shared.placed = null;
+                var placed = new List<(string id, NeoValueOwnership ownership)>();
                 // A placed check can climb back to this row and look it up
-                // again, so the search is stored only once the check is done.
+                // again, so the search is stored only once the checks are done.
                 foreach (var holder in found)
                     if (IsPlacedValue(holder.ownership, holder.id, seen))
-                    {
-                        shared.placed = holder;
-                        break;
-                    }
+                        placed.Add(holder);
                 shared.holders = found;
-                if (shared.placed is { } placedHolder)
-                    return placedHolder;
-                return found.Count == 0 ? null : found[0];
+                shared.placed = placed;
+                shared.placedKnown = true;
             }
-            return shared.placed ?? FindSharedHolder(ownership, id, shared, null);
+            // A check below can look this row up again and change the list.
+            // Indexing tolerates that.
+            List<(string id, NeoValueOwnership ownership)> owners = shared.placed;
+            for (int i = 0; i < owners.Count;)
+            {
+                var owner = owners[i];
+                if (!HoldsSharedRow(owner, ownership, id) || !IsPlacedValue(owner.ownership, owner.id, seen))
+                {
+                    if (i < owners.Count && owners[i] == owner)
+                        owners.RemoveAt(i);
+                    continue;
+                }
+                if (owner.id != except)
+                    return owner;
+                i++;
+            }
+            return null;
         }
 
         /// <summary>
@@ -190,11 +214,22 @@ namespace NeoCompose.Runtime
             return found;
         }
 
-        /// <summary>Whether <paramref name="owner"/> still holds shared row <paramref name="id"/> in a slot.</summary>
+        /// <summary>
+        /// Whether <paramref name="owner"/> still holds shared row
+        /// <paramref name="id"/>, by any edge <see cref="CollectOwnedParents"/> finds.
+        /// </summary>
         private bool HoldsSharedRow((string id, NeoValueOwnership ownership) owner, NeoValueOwnership ownership, string id)
         {
             if (IsBindingOwner(owner.id))
                 return TryFindBindingOwner(ownership, id, out string? binding) && binding == owner.id;
+            // An unordered list's entry names its list instead.
+            if (TryGetValue(ownership, id, out MemberValue? child) && !child.IsRemoved && child.containerId == owner.id)
+                return true;
+            if (TryResolveVirtualPlacement(id, out VirtualClassPlacement? virtualPlacement)
+                && virtualPlacement.parentValueId == owner.id
+                && virtualPlacement.ownership == ownership
+                && CandidateRetainsVirtualParent(id, virtualPlacement))
+                return true;
             MemberValue? row = scriptWriteBatch?.PendingRow(owner.ownership, owner.id);
             if (row is null && !TryGetValue(owner.ownership, owner.id, out row))
                 return false;
@@ -202,15 +237,46 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// A write that places a graph can give a shared row a placed owner,
-        /// so each shared row's owners are found again after it commits.
+        /// P127 §8.1. A write that places shared row <paramref name="valueId"/>
+        /// makes <paramref name="ownerId"/> its placed owner: the row whose
+        /// slot takes it, or a binding when the caller doesn't name one
+        /// (null). Until the write commits, reads may or may not see it, so
+        /// a lookup searches the row. Once it commits, the owner is recorded:
+        /// the write's own check found no other placed owner.
         /// </summary>
-        private void NotePlacement(NeoWritePlan plan)
+        private void NotePlacedOwner(NeoWritePlan plan, NeoValueOwnership ownership, string valueId, string? ownerId)
         {
-            if (sharedValueIds.Count == 0)
+            if (sharedValueIds.Count == 0 || !sharedValueIds.TryGetValue(valueId, out SharedOwners? shared))
                 return;
-            placementEpoch++;
-            plan.AfterCommit(() => placementEpoch++);
+            shared.placedKnown = false;
+            shared.placed.Clear();
+            int invocation = invocationsEnded;
+            plan.AfterCommit(() =>
+            {
+                // The host holds what an ended invocation left, which can
+                // give the row more placed owners.
+                if (invocation == invocationsEnded && sharedValueIds.TryGetValue(valueId, out SharedOwners? current))
+                    RecordPlacedOwner(ownership, valueId, current, ownerId);
+            });
+        }
+
+        private void RecordPlacedOwner(NeoValueOwnership ownership, string valueId, SharedOwners shared, string? ownerId)
+        {
+            if (ownerId is null && TryFindBindingOwner(ownership, valueId, out string? binding))
+                ownerId = binding;
+            // An owner the write doesn't name, or one a later write in its
+            // batch let go, leaves the row as it is.
+            if (ownerId is null
+                || !HoldsSharedRow((ownerId, ownership), ownership, valueId)
+                || !IsPlacedValue(ownership, ownerId, null))
+                return;
+            if (!shared.placedKnown)
+            {
+                shared.placed.Clear();
+                shared.placedKnown = true;
+            }
+            if (!shared.placed.Contains((ownerId, ownership)))
+                shared.placed.Add((ownerId, ownership));
         }
 
         /// <summary>
@@ -315,49 +381,78 @@ namespace NeoCompose.Runtime
         /// Storing a graph makes each of its slots a placed owner, so every
         /// aggregate it reaches needs exactly one: its slot here. A value two
         /// of its slots share, or one another placed slot also holds,
-        /// refuses. A graph that reaches a shared row can give it a placed
-        /// owner, so its owners are found again once the write commits.
+        /// refuses. Each shared row the graph reaches gets its slot here as
+        /// its placed owner once the write commits.
         /// </summary>
         private void AssertPlaceableGraph(NeoWritePlan plan, NeoValueOwnership ownership, string rootId)
         {
             // Only sharing gives a row a second owner.
             if (sharedValueIds.Count == 0)
                 return;
-            bool reachesShared = false;
-            var reached = new HashSet<string>(System.StringComparer.Ordinal) { rootId };
-            var pending = new Stack<(string id, Member? member)>();
-            pending.Push((rootId, TryInferMemberForValueId(rootId, out Member? rootMember) ? rootMember : null));
-            var parents = new List<(string id, NeoValueOwnership ownership)>();
-            while (pending.Count != 0)
+            var walk = new PlaceableGraphWalk(rootId);
+            walk.pending.Push((rootId, TryInferMemberForValueId(rootId, out Member? rootMember) ? rootMember : null));
+            while (walk.pending.Count != 0)
             {
-                var (parentId, parentMember) = pending.Pop();
-                MemberValue? parent = plan.HeldBy?.PendingRow(ownership, parentId) ?? plan.Resolve(ownership, parentId);
+                var (parentId, parentMember) = walk.pending.Pop();
+                MemberValue? parent = PlanRow(plan, ownership, parentId);
                 if (parent is null)
                     continue;
                 foreach (var child in EnumerateOwnedChildLinks(parent, parentMember))
+                    if (ChildOwnership(child.member, ownership) == ownership)
+                        ReachPlacedChild(plan, ownership, walk, parentId, child.valueId, child.member);
+                // An unordered list's entries name it as their container
+                // instead of being listed in its row.
+                if (parentMember is ListMember list && IsUnorderedList(list)
+                    && TryResolveCollectionEntryMember(list, parent) is { } entryMember
+                    && ChildOwnership(entryMember, ownership) == ownership)
                 {
-                    if (ChildOwnership(child.member, ownership) != ownership)
-                        continue;
-                    MemberValue? row = plan.HeldBy?.PendingRow(ownership, child.valueId) ?? plan.Resolve(ownership, child.valueId);
-                    if (row is null || !IsSharedAggregate(row))
-                        continue;
-                    if (!reached.Add(child.valueId))
-                        throw AlreadyOwned(child.valueId, parentId);
-                    if (sharedValueIds.ContainsKey(child.valueId))
-                    {
-                        reachesShared = true;
-                        parents.Clear();
-                        CollectOwnedParents(ownership, child.valueId, parents);
-                        foreach (var owner in parents)
-                            if (owner.id != parentId && IsPlacedValue(owner.ownership, owner.id))
-                                throw AlreadyOwned(child.valueId, owner.id);
-                    }
-                    pending.Push((child.valueId, child.member));
+                    var entries = new HashSet<string>(EnumerateContainerMemberValueIds(ownership, parentId), System.StringComparer.Ordinal);
+                    entries.UnionWith(plan.ContainerCandidates(parentId));
+                    foreach (string entryId in entries)
+                        if (PlanRow(plan, ownership, entryId)?.containerId == parentId)
+                            ReachPlacedChild(plan, ownership, walk, parentId, entryId, entryMember);
                 }
             }
-            if (reachesShared)
-                NotePlacement(plan);
+            if (walk.shared is not null)
+                foreach (var (valueId, ownerId) in walk.shared)
+                    NotePlacedOwner(plan, ownership, valueId, ownerId);
         }
+
+        private sealed class PlaceableGraphWalk
+        {
+            internal readonly HashSet<string> reached;
+            internal readonly Stack<(string id, Member? member)> pending = new();
+            // The shared rows reached, each with its slot's row in the graph.
+            internal List<(string valueId, string ownerId)>? shared;
+
+            internal PlaceableGraphWalk(string rootId) =>
+                reached = new HashSet<string>(System.StringComparer.Ordinal) { rootId };
+        }
+
+        private void ReachPlacedChild(
+            NeoWritePlan plan,
+            NeoValueOwnership ownership,
+            PlaceableGraphWalk walk,
+            string parentId,
+            string childId,
+            Member? childMember)
+        {
+            MemberValue? row = PlanRow(plan, ownership, childId);
+            if (row is null || !IsSharedAggregate(row))
+                return;
+            if (!walk.reached.Add(childId))
+                throw AlreadyOwned(childId, parentId);
+            if (sharedValueIds.TryGetValue(childId, out SharedOwners? shared))
+            {
+                if (PlacedOwner(ownership, childId, shared, parentId) is { } owner)
+                    throw AlreadyOwned(childId, owner.id);
+                (walk.shared ??= new List<(string valueId, string ownerId)>()).Add((childId, parentId));
+            }
+            walk.pending.Push((childId, childMember));
+        }
+
+        private static MemberValue? PlanRow(NeoWritePlan plan, NeoValueOwnership ownership, string id) =>
+            plan.HeldBy?.PendingRow(ownership, id) ?? plan.Resolve(ownership, id);
 
         // A row that holds other rows is shared by reference; a scalar row is a value.
         private static bool IsSharedAggregate(MemberValue row) =>

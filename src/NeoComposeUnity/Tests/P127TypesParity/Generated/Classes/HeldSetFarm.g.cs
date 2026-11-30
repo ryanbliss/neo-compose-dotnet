@@ -33,7 +33,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class HeldSetFarm : NeoGeneratedClassValue, IReadOnlyHeldSetFarm
     {
         internal HeldSetFarm(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "e96f8d7b-b8ed-41c9-b27e-bdc0ade5d632", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "f98858c8-c3a7-4021-a334-af6878bfa7f5", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -52,11 +52,11 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "e96f8d7b-b8ed-41c9-b27e-bdc0ade5d632",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Sets", "9acc0de1-01a1-4df4-8582-6fa7eaab1609", Sets),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("ByName", "e0c7ed89-a545-4b68-833e-7371ed061bd7", ByName),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cats", "1c11a4e0-ce88-40fb-b189-9acd9e812922", Cats),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Groups", "a39c06b1-22a0-4101-b7a7-32ab69f5a41c", Groups)
+                "f98858c8-c3a7-4021-a334-af6878bfa7f5",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Sets", "d0bfc1a0-f36d-4283-bb98-39506bba6c03", Sets),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("ByName", "19685938-8154-4834-bd8d-05d26cc575f9", ByName),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cats", "a5c61c3a-b1e0-4d7e-bc32-4cd891ad279a", Cats),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Groups", "c16d026f-9399-47d7-8eb6-08ea7ba52df2", Groups)
             );
         }
 

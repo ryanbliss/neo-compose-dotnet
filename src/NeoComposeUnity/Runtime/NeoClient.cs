@@ -3858,14 +3858,17 @@ namespace NeoCompose.Runtime
                     ShareValue(sourceValueId);
                     // The row's new slot is its placed owner.
                     if (placed)
-                        NotePlacement(plan);
+                        NotePlacedOwner(plan, sourceOwnership, sourceValueId, destinationParentId);
                     return sourceValueId;
                 }
                 // Placing a graph checks what it shares; only sharing gives a
                 // row a second owner. A graph the host holds is placed but
                 // parentless, and can still share a row a placed slot owns.
                 if (sharedValueIds.Count != 0 && IsPlacedDestination(targetOwnership, destinationParentId))
+                {
                     AssertPlaceableGraph(plan, sourceOwnership, sourceValueId);
+                    NotePlacedOwner(plan, sourceOwnership, sourceValueId, destinationParentId);
+                }
                 CaptureListenerMove(plan, sourceOwnership, targetOwnership, sourceValueId, null);
                 // P114 §3. Adopting writes only the new parent, so a getter whose
                 // owner climb ended at this row must hear it, and in a held batch

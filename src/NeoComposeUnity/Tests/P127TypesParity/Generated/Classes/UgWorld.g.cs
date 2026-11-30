@@ -33,7 +33,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class UgWorld : NeoGeneratedClassValue, IReadOnlyUgWorld
     {
         internal UgWorld(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "ba941210-2b27-45b6-8d5c-0bff3b919992", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "785c8381-2d14-44ed-ab25-f97ec865f88a", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -52,11 +52,11 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "ba941210-2b27-45b6-8d5c-0bff3b919992",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("One", "46b35bd9-d8cd-410c-b27a-1f006c00282d", One),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Main", "c4e17eed-3014-471e-8c88-f214827fe7dd", Main),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Two", "d550c0d2-af06-4f89-b1f9-b4f58390479d", Two),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Farms", "04bb2bca-c64d-4d10-b017-674ab90b1e90", Farms)
+                "785c8381-2d14-44ed-ab25-f97ec865f88a",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("One", "79476b1b-f880-4b11-a6d7-54830fc0095c", One),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Main", "ffe1fe5e-7c9d-461d-ab27-c307d67c50e9", Main),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Two", "19a1d5f6-2a18-416b-9990-278d937d8da3", Two),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Farms", "41051002-81e5-4609-8c1a-9abe578bf46a", Farms)
             );
         }
 

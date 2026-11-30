@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class RvFarm : NeoGeneratedClassValue, IReadOnlyRvFarm
     {
         internal RvFarm(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "9159d76e-b5dd-401a-bb9d-63f875f2e3ed", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "628dcca7-ce25-4580-b2e7-4bc32f9b94d4", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -56,13 +56,13 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "9159d76e-b5dd-401a-bb9d-63f875f2e3ed",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cats", "252d9fa1-4d3e-4613-8e11-6c7feddcb7d4", Cats),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pet", "659b9952-dfac-4056-9c3b-295762e86655", Pet),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pet2", "923a2193-de60-4b3b-b951-b6185b19f80e", Pet2),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Grid", "49120fbf-22e4-4e9f-85ff-ca39a424a559", Grid),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Map", "cc1c3e20-41be-4825-b50e-19bc8630a6d8", Map),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Bins", "59c67561-a9db-4c83-93ce-4ff2acc284e5", Bins)
+                "628dcca7-ce25-4580-b2e7-4bc32f9b94d4",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cats", "ea3599cf-0c3a-4ba9-a507-6dc6da7a295c", Cats),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pet", "be3811c1-95cd-491b-8e64-2baafca58dc4", Pet),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pet2", "fec5a5a1-9def-43a3-b450-08f205b9dc89", Pet2),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Grid", "a5a5ecf6-38a2-456e-be02-99d495b5b547", Grid),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Map", "3d4fb6d5-5541-46c1-99de-f628582bb8ba", Map),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Bins", "a54ff4ec-01aa-4ed3-99f0-876698e47609", Bins)
             );
         }
 

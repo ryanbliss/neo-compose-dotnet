@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class UgCat : NeoGeneratedClassValue, IReadOnlyUgCat
     {
         internal UgCat(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "9ab3cc3d-60a2-4c3b-aa0e-414d5fc6e59a", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "bbca74b9-a2b1-4f61-9416-24f9c6879d3e", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "9ab3cc3d-60a2-4c3b-aa0e-414d5fc6e59a",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Lives", "3433c377-0587-4705-93ee-cd13374fd5a9", Lives)
+                "bbca74b9-a2b1-4f61-9416-24f9c6879d3e",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Lives", "f6dca86e-38ff-42de-bd61-ed122d913f69", Lives)
             );
         }
 

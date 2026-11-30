@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "be691d45-12ec-4acd-9d4d-d04fc9fc14b3",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("N", "82870440-72fe-4312-8fd5-ed0d9652c972", N)
+                "4f64786b-9d71-4811-81c8-33c386b0acd0",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("N", "9224c126-8490-4f78-9c0b-325f27cfd9a2", N)
             );
         }
 

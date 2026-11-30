@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class I56H<U> : NeoGeneratedClassValue, IReadOnlyI56H<U>
     {
         internal I56H(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "86c9d78b-8acc-4b7c-bd0b-dcefd3e4905c", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "fc30c718-5b09-4725-96a6-c90983a12cdb", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -36,7 +36,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "86c9d78b-8acc-4b7c-bd0b-dcefd3e4905c" => new I56H<U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "fc30c718-5b09-4725-96a6-c90983a12cdb" => new I56H<U>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'I56H' without a concrete client type id."),
                 };
             });
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "86c9d78b-8acc-4b7c-bd0b-dcefd3e4905c" => new I56H<U>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "fc30c718-5b09-4725-96a6-c90983a12cdb" => new I56H<U>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'I56H' without a concrete client type id."),
                 };
             });
