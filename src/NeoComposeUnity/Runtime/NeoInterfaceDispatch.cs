@@ -76,12 +76,13 @@ namespace NeoCompose.Runtime
         // runtime dispatch continues to require fully closed constructions.
         internal static NeoInterfaceDispatch ForSchemaValidation(NeoClient client) => new(client, schemaValidation: true);
 
-        // Runtime dispatch compares types as NeoScript reads them: a dialogue
-        // set is the Set<string> a row's own arguments and script's types
-        // already read as (P105). A requested or held type enters here.
+        // A requested or held type is already the type script reads: each
+        // source reads a dialogue set as Set<string> where it names one (P105),
+        // so a Set<NeoDialogueReference> here is a Set<U> whose U binds one
+        // NeoDialogueReference, not a dialogue set.
         private TypeBinding DispatchIdentity(TypeBinding binding) => schemaValidation
             ? SchemaIdentity(binding)
-            : Identity(readsScriptTypes ? NeoGenericResolution.ReadDialogueSets(binding) : binding);
+            : Identity(binding);
 
         // A base class or interface a declaration spells, closed over its owner.
         // Runtime dispatch reads a dialogue set the declaration spells closed

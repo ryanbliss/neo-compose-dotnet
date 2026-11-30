@@ -2945,18 +2945,19 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal static TypeInfo CloseContextType(TypeInfo type, Context ctx)
         {
-            TypeInfo open = type;
+            // A function's type arguments are compiled types: the compiler hands
+            // a dialogue set over as Set<string>. A class param closes to its
+            // binding as script reads it (SubstituteScriptTypeInfo, P105).
             if (ctx.functionTypeArguments is { } arguments)
                 type = NeoFunctionTypeArguments.Bind(type, arguments);
             if (NeoNSFunctionRuntime.ContainsGeneric(type) && (ctx.staticConstruction ?? ctx.interfaceConstruction) is { } construction)
-                type = NeoGenericResolution.SubstituteTypeInfo(ctx.client, type, NeoInterfaceDispatch.Of(ctx.client).Environment(construction));
+                type = NeoGenericResolution.SubstituteScriptTypeInfo(ctx.client, type, NeoInterfaceDispatch.Of(ctx.client).Environment(construction));
             if (NeoNSFunctionRuntime.ContainsGeneric(type) && ctx.thisValue is { } receiver)
-                type = NeoGenericResolution.SubstituteTypeInfo(ctx.client, type,
+                type = NeoGenericResolution.SubstituteScriptTypeInfo(ctx.client, type,
                     NeoNSFunctionRuntime.ResolveReceiverGenericEnv(ctx.client, receiver, ctx, "A runtime type"));
             if (NeoNSFunctionRuntime.ContainsGeneric(type) && ctx.initializerGenericEnv is { } environment)
-                type = NeoGenericResolution.SubstituteTypeInfo(ctx.client, type, environment);
-            // A param closed to a dialogue set reads as the Set<string> it compiles as (P105).
-            return ReferenceEquals(type, open) ? type : NeoGenericResolution.ReadDialogueSets(type);
+                type = NeoGenericResolution.SubstituteScriptTypeInfo(ctx.client, type, environment);
+            return type;
         }
 
         /// <summary>A delegate closure over its evaluated captures.</summary>

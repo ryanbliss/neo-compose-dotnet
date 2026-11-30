@@ -1461,7 +1461,8 @@ namespace NeoCompose.Runtime
         private static FunctionArgumentTypeInfo SubstituteFunctionArgument(
             NeoClient client,
             FunctionArgumentTypeInfo argument,
-            IReadOnlyDictionary<string, NeoGenericEnvEntry> env)
+            IReadOnlyDictionary<string, NeoGenericEnvEntry> env,
+            bool read = false)
         {
             if (argument.type == MemberKind.Generic && argument.ownerMemberId is not null)
                 return argument;
@@ -1475,6 +1476,8 @@ namespace NeoCompose.Runtime
                 if (signature is null)
                     return argument;
                 FunctionArgumentTypeInfo resolved = FunctionArgumentFromSignature(argument.name, signature);
+                if (read)
+                    resolved = (FunctionArgumentTypeInfo)ReadDialogueSets(resolved);
                 resolved.mode = argument.mode;
                 resolved.flow = argument.flow;
                 resolved.defaultValue = argument.defaultValue;
@@ -1486,7 +1489,7 @@ namespace NeoCompose.Runtime
             }
             if (argument.type == MemberKind.Tuple)
             {
-                TupleElementTypeInfo[] elements = TupleTypeInfo.MapElements(argument.elements!, type => SubstituteNestedTypeInfo(client, type, env));
+                TupleElementTypeInfo[] elements = TupleTypeInfo.MapElements(argument.elements!, type => SubstituteNestedTypeInfo(client, type, env, read));
                 if (ReferenceEquals(elements, argument.elements))
                     return argument;
                 var substituted = (FunctionArgumentTypeInfo)argument.ShallowClone();
@@ -1501,7 +1504,8 @@ namespace NeoCompose.Runtime
                 TypeInfo entryTypeInfo = SubstituteNestedTypeInfo(
                     client,
                     argument.entryTypeInfo!,
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(entryTypeInfo, argument.entryTypeInfo))
                 {
                     return argument;
@@ -1519,7 +1523,8 @@ namespace NeoCompose.Runtime
                     SubstituteTypeArguments(
                         client,
                         argument.typeArguments,
-                        env);
+                        env,
+                        read);
                 if (ReferenceEquals(typeArguments, argument.typeArguments))
                 {
                     return argument;
@@ -1534,11 +1539,13 @@ namespace NeoCompose.Runtime
                 TypeInfo returnTypeInfo = SubstituteNestedTypeInfo(
                     client,
                     argument.returnTypeInfo!,
-                    env);
+                    env,
+                    read);
                 TypeInfo[] argumentTypes = SubstituteNestedTypeInfos(
                     client,
                     argument.argumentTypes!,
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(returnTypeInfo, argument.returnTypeInfo)
                     && ReferenceEquals(argumentTypes, argument.argumentTypes))
                 {
@@ -1555,7 +1562,8 @@ namespace NeoCompose.Runtime
                 TypeInfo[] argumentTypes = SubstituteNestedTypeInfos(
                     client,
                     argument.argumentTypes!,
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(argumentTypes, argument.argumentTypes))
                 {
                     return argument;
@@ -1578,14 +1586,29 @@ namespace NeoCompose.Runtime
             IReadOnlyDictionary<string, NeoGenericEnvEntry> env) =>
             SubstituteNestedTypeInfo(client, typeInfo, env);
 
+        /// <summary>
+        /// <see cref="SubstituteTypeInfo"/> for a type script reads: each param
+        /// closes to its binding as <see cref="ScriptTypeOfEntry"/> reads it, so
+        /// a param closed to a dialogue set is the <c>Set&lt;string&gt;</c> it
+        /// compiles as (P105). The reading applies where a param is replaced, not
+        /// to the result: a <c>Set&lt;U&gt;</c> whose <c>U</c> binds one
+        /// <c>NeoDialogueReference</c> stays the <c>Set&lt;NeoDialogueReference&gt;</c> it is.
+        /// </summary>
+        internal static TypeInfo SubstituteScriptTypeInfo(
+            NeoClient client,
+            TypeInfo typeInfo,
+            IReadOnlyDictionary<string, NeoGenericEnvEntry> env) =>
+            SubstituteNestedTypeInfo(client, typeInfo, env, read: true);
+
         private static TypeInfo SubstituteNestedTypeInfo(
             NeoClient client,
             TypeInfo typeInfo,
-            IReadOnlyDictionary<string, NeoGenericEnvEntry> env)
+            IReadOnlyDictionary<string, NeoGenericEnvEntry> env,
+            bool read = false)
         {
             if (typeInfo is FunctionArgumentTypeInfo argument)
             {
-                return SubstituteFunctionArgument(client, argument, env);
+                return SubstituteFunctionArgument(client, argument, env, read);
             }
             if (typeInfo is GenericTypeInfo generic)
             {
@@ -1596,6 +1619,8 @@ namespace NeoCompose.Runtime
                     "callable type");
                 if (resolved is null)
                     return typeInfo;
+                if (read)
+                    resolved = ReadDialogueSets(resolved);
                 resolved.required = NeoGeneratedTypesSupport.ClosedSlotRequired(
                     resolved,
                     declaredNullable: !generic.required,
@@ -1604,7 +1629,7 @@ namespace NeoCompose.Runtime
             }
             if (typeInfo is TupleTypeInfo tuple)
             {
-                TupleElementTypeInfo[] elements = TupleTypeInfo.MapElements(tuple.elements, type => SubstituteNestedTypeInfo(client, type, env));
+                TupleElementTypeInfo[] elements = TupleTypeInfo.MapElements(tuple.elements, type => SubstituteNestedTypeInfo(client, type, env, read));
                 if (ReferenceEquals(elements, tuple.elements))
                     return tuple;
                 var substituted = (TupleTypeInfo)tuple.ShallowClone();
@@ -1616,7 +1641,8 @@ namespace NeoCompose.Runtime
                 TypeInfo entryTypeInfo = SubstituteNestedTypeInfo(
                     client,
                     collection.entryTypeInfo,
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(entryTypeInfo, collection.entryTypeInfo))
                 {
                     return typeInfo;
@@ -1631,7 +1657,8 @@ namespace NeoCompose.Runtime
                 TypeInfo entryTypeInfo = SubstituteNestedTypeInfo(
                     client,
                     lookup.entryTypeInfo,
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(entryTypeInfo, lookup.entryTypeInfo))
                 {
                     return typeInfo;
@@ -1645,7 +1672,8 @@ namespace NeoCompose.Runtime
                 TypeInfo target = SubstituteNestedTypeInfo(
                     client,
                     reference.targetTypeInfo,
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(target, reference.targetTypeInfo))
                 {
                     return typeInfo;
@@ -1662,7 +1690,8 @@ namespace NeoCompose.Runtime
                     SubstituteTypeArguments(
                         client,
                         classType.typeArguments,
-                        env);
+                        env,
+                        read);
                 if (ReferenceEquals(typeArguments, classType.typeArguments))
                 {
                     return typeInfo;
@@ -1679,7 +1708,8 @@ namespace NeoCompose.Runtime
                     SubstituteTypeArguments(
                         client,
                         interfaceType.typeArguments,
-                        env);
+                        env,
+                        read);
                 if (ReferenceEquals(typeArguments, interfaceType.typeArguments))
                 {
                     return typeInfo;
@@ -1693,11 +1723,13 @@ namespace NeoCompose.Runtime
                 TypeInfo returnTypeInfo = SubstituteNestedTypeInfo(
                     client,
                     delegateType.returnTypeInfo,
-                    env);
+                    env,
+                    read);
                 TypeInfo[] argumentTypes = SubstituteNestedTypeInfos(
                     client,
                     delegateType.argumentTypes,
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(returnTypeInfo, delegateType.returnTypeInfo)
                     && ReferenceEquals(argumentTypes, delegateType.argumentTypes))
                 {
@@ -1714,7 +1746,8 @@ namespace NeoCompose.Runtime
                 TypeInfo[] argumentTypes = SubstituteNestedTypeInfos(
                     client,
                     actionType.argumentTypes,
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(argumentTypes, actionType.argumentTypes))
                 {
                     return typeInfo;
@@ -1729,7 +1762,8 @@ namespace NeoCompose.Runtime
         private static Dictionary<string, TypeInfo> SubstituteTypeArguments(
             NeoClient client,
             Dictionary<string, TypeInfo> arguments,
-            IReadOnlyDictionary<string, NeoGenericEnvEntry> env)
+            IReadOnlyDictionary<string, NeoGenericEnvEntry> env,
+            bool read = false)
         {
             Dictionary<string, TypeInfo>? substituted = null;
             foreach (var pair in arguments)
@@ -1737,7 +1771,8 @@ namespace NeoCompose.Runtime
                 TypeInfo next = SubstituteNestedTypeInfo(
                     client,
                     pair.Value,
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(next, pair.Value))
                     continue;
                 substituted ??= new Dictionary<string, TypeInfo>(arguments);
@@ -1749,7 +1784,8 @@ namespace NeoCompose.Runtime
         private static TypeInfo[] SubstituteNestedTypeInfos(
             NeoClient client,
             TypeInfo[] typeInfos,
-            IReadOnlyDictionary<string, NeoGenericEnvEntry> env)
+            IReadOnlyDictionary<string, NeoGenericEnvEntry> env,
+            bool read = false)
         {
             TypeInfo[]? substituted = null;
             for (int index = 0; index < typeInfos.Length; index++)
@@ -1757,7 +1793,8 @@ namespace NeoCompose.Runtime
                 TypeInfo next = SubstituteNestedTypeInfo(
                     client,
                     typeInfos[index],
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(next, typeInfos[index]))
                     continue;
                 substituted ??= (TypeInfo[])typeInfos.Clone();
