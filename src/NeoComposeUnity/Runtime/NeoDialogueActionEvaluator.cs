@@ -5285,11 +5285,28 @@ namespace NeoCompose.Runtime
         /// collection: back in its own row when the replaying instance already
         /// owns it, otherwise null for an ordinary import.
         /// </summary>
-        private static string? ReplayedDestination(NeoWritePlan plan, NeoClient client, string sourceValueId)
+        private static string? ReplayedDestination(NeoWritePlan plan, NeoClient client, string sourceValueId,
+            string? slot = null)
             => plan.TryGetOwnership(sourceValueId, out NeoValueOwnership sourceOwnership)
                 && client.IsReferenceOwnedByReplayingVirtualInstance(sourceOwnership, sourceValueId)
+                && client.ClaimReplayPlacement(sourceValueId, slot)
                     ? sourceValueId
                     : null;
+
+        /// <summary>
+        /// P75. Where a replayed constructor's class field write puts a class
+        /// value. A field of the replay root takes the value the stored
+        /// instance holds at that key. A field of any other row, as a nested
+        /// constructor's, takes the value's own row when the replaying instance
+        /// already owns it, as a replayed list or dictionary write does. Either
+        /// placement happens once per replay; a second one elsewhere imports
+        /// as an ordinary attachment and is refused.
+        /// </summary>
+        private static string? ReplayedFieldDestination(NeoWritePlan plan, NeoClient client,
+            string parentRowId, string key, string? currentId, string referenceId)
+            => client.IsStoredReplayRoot(parentRowId) || (currentId is not null && currentId == referenceId)
+                ? client.StoredReplayDestinationValueId(parentRowId, key, currentId, referenceId)
+                : ReplayedDestination(plan, client, referenceId, NeoClient.ReplaySlot(parentRowId, key)) ?? currentId;
 
         internal static string ImportClassValueReference(NeoWritePlan plan, NeoClient client,
             NeoValueOwnership ownership, string sourceValueId, NSGetterEvaluator.Context ctx,
@@ -5895,7 +5912,7 @@ namespace NeoCompose.Runtime
                                 ownership,
                                 referenceId!,
                                 ctx,
-                                client.StoredReplayDestinationValueId(parentRowId, key, existingId, referenceId));
+                                ReplayedFieldDestination(plan, client, parentRowId, key, existingId, referenceId!));
                             if (importedId == existingId)
                                 return;
                             ObjectMemberValue rebound = WritableParent();
@@ -5946,7 +5963,7 @@ namespace NeoCompose.Runtime
                             ownership,
                             linkedReferenceId!,
                             ctx,
-                            client.StoredReplayDestinationValueId(parentRowId, key, null, linkedReferenceId));
+                            ReplayedFieldDestination(plan, client, parentRowId, key, null, linkedReferenceId!));
                         client.RestampAdoptedValue(plan, ownership, linked.value[key], member, linked);
                         plan.AfterCommit(() => ctx.allocationTracker.RegisterConstructedParent(
                             linked.value[key],

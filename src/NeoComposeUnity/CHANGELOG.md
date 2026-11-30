@@ -8,6 +8,8 @@
 
 - A stored instance whose constructor puts a class argument into a tuple loads again. With `class H { public (Item, int) P; public H(Item w) { P = (w, 0); } }` and `public static H X = new H(new Item());`, client creation failed with "P75 could not replay sparse instance ... is already owned by parent value ...". The same holds for a generic `G<Item>`'s `(T, int)` field, an `(object, int)` field, and a constructor that adds the argument to a `List<(Item, int)>`, a `List<Item>` or a dictionary entry. Replay puts the argument back where the stored instance holds it, as it already did for a class field. No API changes.
 
+- A stored instance whose constructor passes its argument to a nested constructor that keeps it in a field loads again. With `class HI { public Item I; public HI(Item w) { I = w; } }` and `class CHI { public (HI, int) T; public CHI(Item w) { T = (new HI(w), 1); } }`, `public static CHI X = new CHI(new Item());` failed client creation with "P75 could not replay sparse instance ... is already owned by parent value ...". A replayed field write now puts a class value the replaying instance already owns back in its own row, as a replayed list or dictionary write does. Replay puts each such value back once; a constructor that places it twice is still refused "already owned", as its original construction was. No API changes.
+
 - Putting a class value that already has an owner into a boxed tuple, as `b.O = (x, 1); b.OL.Add((x, 2));`, is refused as a script error. The refusal was right, but it surfaced as an unexpected host exception that Unity logged. No API changes.
 
 ## [0.82.0] - 2026-11-28
