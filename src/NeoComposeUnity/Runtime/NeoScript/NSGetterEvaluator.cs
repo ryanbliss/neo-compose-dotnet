@@ -10130,9 +10130,7 @@ namespace NeoCompose.Runtime.NeoScript
                         {
                             if (!env.TryGetValue(pair.Key, out NeoGenericEnvEntry entry) || !entry.IsBound)
                                 return false;
-                            // The signature keeps a Reference<T> argument (P112), as the web's check does.
-                            TypeInfo actual = NeoGenericResolution.ScriptTypeOfEntry(ctx.client, entry, NeoGenericResolution.BindingEnv(env, entry));
-                            if (!RuntimeTypesEqual(pair.Value, actual))
+                            if (!RuntimeTypesEqual(pair.Value, RowArgumentType(ctx.client, entry, env)))
                                 return false;
                         }
                         return true;

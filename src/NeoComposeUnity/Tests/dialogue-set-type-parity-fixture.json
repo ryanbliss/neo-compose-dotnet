@@ -1,5 +1,5 @@
 {
-  "$comment": "Cross-runtime parity for a dialogue set's type (neo-compose#2527). A Set<NeoDialogueReference> member, top level, nested in a List or Dictionary, or a generic class argument, reads as the Set<string> of dialogue ids the compiler types it as (P105), so is, as, casts and GetType() answer the same in both runtimes, it passes to an IEnumerable<string>, Add, Remove and Clear take a dialogue id, and OnChanged takes a Set<string> handler. A class type parameter closed to a dialogue set (`o is T`, `typeof(T)`) and a row constructed in script and not yet stored read the same Set type. The Box<Reference<Tally>> cases pin that a class argument that is a handle reference keeps Reference<T> for `is` while GetType() names its target, as `neo test` does. The Set<Mood> cases pin the same rule for a multi-select Enum nested in a List or a generic class argument. Each case calls a static Probe function of `source` on a fresh session; `returns` pins its result. The web half runs through `neo test` (cli/src/commands/dialogue-set-type-parity.test.ts); the Unity half runs the same cases over a `neo export`. Vendor this file verbatim.",
+  "$comment": "Cross-runtime parity for a dialogue set's type (neo-compose#2527). A Set<NeoDialogueReference> member, top level, nested in a List or Dictionary, or a generic class argument, reads as the Set<string> of dialogue ids the compiler types it as (P105), so is, as, casts and GetType() answer the same in both runtimes, it passes to an IEnumerable<string>, Add, Remove and Clear take a dialogue id, and OnChanged takes a Set<string> handler. A class type parameter closed to a dialogue set (`o is T`, `typeof(T)`) and a row constructed in script and not yet stored read the same Set type. The Box<Reference<Tally>> cases pin that a class argument that is a handle reference keeps Reference<T> for `is`, `as`, casts and interface calls, through a class or an interface, and in GetType() when nested; a top-level one's GetType() name differs between the runtimes (neo-compose#2661) and is not pinned here. The Set<Mood> cases pin the same rule for a multi-select Enum nested in a List or a generic class argument. Each case calls a static Probe function of `source` on a fresh session; `returns` pins its result. The web half runs through `neo test` (cli/src/commands/dialogue-set-type-parity.test.ts); the Unity half runs the same cases over a `neo export`. Vendor this file verbatim.",
   "source": [
     "enum Mood { Happy, Sad }",
     "interface IHolder<T> { T Get(); }",
@@ -114,10 +114,18 @@
     "public static bool LocalOuterIsT() { var x = new Outer<Set<NeoDialogueReference>>() { Inner = new Box<Set<NeoDialogueReference>>() { Value = [] } }; return x.IsT(DialogueSets.Value.Lines); }",
     "public static bool RefTallyIs() { object o = new Box<Reference<Tally>>() { Value = Reference(DialogueSets.Value.T) }; return o is Box<Reference<Tally>>; }",
     "public static bool RefTallyIsPlain() { object o = new Box<Reference<Tally>>() { Value = Reference(DialogueSets.Value.T) }; return o is Box<Tally>; }",
-    "public static string RefTallyName() { var b = new Box<Reference<Tally>>() { Value = Reference(DialogueSets.Value.T) }; return b.GetType().ToString(); }",
     "public static bool StoredRefTallyIs() { DialogueSets.Value.BoxTallyRef = new Box<Reference<Tally>>() { Value = Reference(DialogueSets.Value.T) }; object o = DialogueSets.Value.BoxTallyRef; return o is Box<Reference<Tally>>; }",
     "public static bool StoredRefTallyIsPlain() { DialogueSets.Value.BoxTallyRef = new Box<Reference<Tally>>() { Value = Reference(DialogueSets.Value.T) }; object o = DialogueSets.Value.BoxTallyRef; return o is Box<Tally>; }",
-    "public static string StoredRefTallyName() { DialogueSets.Value.BoxTallyRef = new Box<Reference<Tally>>() { Value = Reference(DialogueSets.Value.T) }; return DialogueSets.Value.BoxTallyRef.GetType().ToString(); }",
+    "public static bool RefTallyIsHolder() { object o = new Box<Reference<Tally>>() { Value = Reference(DialogueSets.Value.T) }; return o is IHolder<Reference<Tally>>; }",
+    "public static bool RefTallyIsHolderPlain() { object o = new Box<Reference<Tally>>() { Value = Reference(DialogueSets.Value.T) }; return o is IHolder<Tally>; }",
+    "public static bool RefTallyAsHolder() { object o = new Box<Reference<Tally>>() { Value = Reference(DialogueSets.Value.T) }; return (o as IHolder<Reference<Tally>>) != null; }",
+    "public static int RefTallyCastHolderGet() { object o = new Box<Reference<Tally>>() { Value = Reference(DialogueSets.Value.T) }; return ((IHolder<Reference<Tally>>)o).Get().N; }",
+    "public static int RefTallyHolderCall() { IHolder<Reference<Tally>> h = new Box<Reference<Tally>>() { Value = Reference(DialogueSets.Value.T) }; return h.Get().N; }",
+    "public static bool StoredRefTallyIsHolder() { DialogueSets.Value.BoxTallyRef = new Box<Reference<Tally>>() { Value = Reference(DialogueSets.Value.T) }; object o = DialogueSets.Value.BoxTallyRef; return o is IHolder<Reference<Tally>>; }",
+    "public static bool StoredRefTallyIsHolderPlain() { DialogueSets.Value.BoxTallyRef = new Box<Reference<Tally>>() { Value = Reference(DialogueSets.Value.T) }; object o = DialogueSets.Value.BoxTallyRef; return o is IHolder<Tally>; }",
+    "public static int StoredRefTallyHolderCall() { DialogueSets.Value.BoxTallyRef = new Box<Reference<Tally>>() { Value = Reference(DialogueSets.Value.T) }; object o = DialogueSets.Value.BoxTallyRef; return ((IHolder<Reference<Tally>>)o).Get().N; }",
+    "public static string NestedRefTallyName() { var b = new Box<Box<Reference<Tally>>>() { Value = new Box<Reference<Tally>>() { Value = Reference(DialogueSets.Value.T) } }; return b.GetType().ToString(); }",
+    "public static bool NestedRefTallyIs() { object o = new Box<Box<Reference<Tally>>>() { Value = new Box<Reference<Tally>>() { Value = Reference(DialogueSets.Value.T) } }; return o is Box<Box<Reference<Tally>>>; }",
     "}"
   ],
   "returns": {
@@ -201,9 +209,17 @@
     "LocalOuterIsT": true,
     "RefTallyIs": true,
     "RefTallyIsPlain": false,
-    "RefTallyName": "Box<Tally>",
     "StoredRefTallyIs": true,
     "StoredRefTallyIsPlain": false,
-    "StoredRefTallyName": "Box<Tally>"
+    "RefTallyIsHolder": true,
+    "RefTallyIsHolderPlain": false,
+    "RefTallyAsHolder": true,
+    "RefTallyCastHolderGet": 0,
+    "RefTallyHolderCall": 0,
+    "StoredRefTallyIsHolder": true,
+    "StoredRefTallyIsHolderPlain": false,
+    "StoredRefTallyHolderCall": 0,
+    "NestedRefTallyName": "Box<Box<Reference<Tally>>>",
+    "NestedRefTallyIs": true
   }
 }

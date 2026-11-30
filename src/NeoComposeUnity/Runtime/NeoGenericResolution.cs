@@ -1896,9 +1896,10 @@ namespace NeoCompose.Runtime
         /// A bound entry's argument type as NeoScript reads it: its signature
         /// (<see cref="SignatureOfEntry"/>), which keeps <c>Reference&lt;T&gt;</c>
         /// and a declared <c>Set&lt;NeoDialogueReference&gt;</c>, read through
-        /// <see cref="ReadDialogueSets(TypeInfo)"/>. <c>is</c> and catch coverage
-        /// compare against it, as the web's checks do; <c>CloseContextType</c>
-        /// reads a closed <c>T</c> the same way.
+        /// <see cref="ReadDialogueSets(TypeInfo)"/>. A row's <c>GetType()</c>,
+        /// <c>is</c>, interface dispatch and catch coverage read its arguments
+        /// here, as the web's checks do; <c>CloseContextType</c> reads a closed
+        /// <c>T</c> the same way.
         /// </summary>
         internal static TypeInfo ScriptTypeOfEntry(
             NeoClient client,
