@@ -16,36 +16,9 @@ namespace NeoCompose.Tests
     /// <summary>Actual compiler export: generic stored references retain their ownership distinction.</summary>
     public class NeoGenericReferenceConstructionTests
     {
-        [TestCase("RejectAtomic", 10)]
-        [TestCase("FreshSets", 2)]
-        [TestCase("ReadInsertedValues", 12)]
-        [TestCase("RejectedInsertAtomic", 11)]
-        [TestCase("ListReferences", 7)]
-        [TestCase("DictionaryReferences", 7)]
-        [TestCase("TupleReferences", 8)]
-        [TestCase("ExplicitListReferences", 7)]
-        [TestCase("FailedEncodingCleanup", 2)]
-        public void SourceReturns(string probe, int expected)
-        {
-            using NeoClient client = Client();
-            Assert.AreEqual(expected, InvokeProbe(client, probe));
-        }
-
-        [TestCase("OwnLocalSet")]
-        [TestCase("OwnStoredSet")]
-        [TestCase("OwnList")]
-        [TestCase("InsertOwnedSet")]
-        [TestCase("DuplicateSet")]
-        [TestCase("OwnDictionaryEntry")]
-        [TestCase("OwnTupleSet")]
-        [TestCase("NestedOwned")]
-        [TestCase("NonGenericNestedOwned")]
-        [TestCase("RefuseOwnedClass")]
-        public void SourceRefusesSecondOwnership(string probe)
-        {
-            using NeoClient client = Client();
-            StringAssert.Contains("already owned", Assert.Catch(() => InvokeProbe(client, probe)).ToString());
-        }
+        // This export's source is owned-collection-collection-source.json's
+        // at an earlier revision. Its returns and refusals run against the
+        // current export in NeoOwnedCollectionInsertionTests.
 
         [Test]
         public void ScalarIdsRemainLiteralAcrossCalls()

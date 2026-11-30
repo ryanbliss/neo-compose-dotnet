@@ -191,12 +191,16 @@ namespace NeoCompose.Runtime.NeoScript
         internal NeoTimestamp ConstructionTimestamp =>
             constructionTimestamp ??= NeoTimestamp.Now();
 
-        internal void RegisterSessionRoot(string valueId, JsonMember? retainedMember = null)
+        internal void RegisterSessionRoot(NeoClient client, string valueId, JsonMember? retainedMember = null)
         {
             ReusableContext = false;
             if (string.IsNullOrEmpty(valueId))
                 return;
             allocatedRootIds.Add(valueId);
+            // P127 §8.1. No stored slot holds the root while this invocation
+            // runs. Outside one, a root is the host's.
+            if (activeExecutions > 0)
+                client.NoteExecutionRoot(valueId);
             if (retainedMember is not null)
                 (retainedRootMembers ??= new())[valueId] = retainedMember;
             if (!constructedParentByChildId.ContainsKey(valueId))
@@ -450,6 +454,8 @@ namespace NeoCompose.Runtime.NeoScript
                     NeoValueOwnership.Session,
                     removed);
             }
+            // An escaped root is the host's now, and a reclaimed one is gone.
+            client.ForgetExecutionRoots(allocatedRootIds);
             _allocatedRootIds?.Clear();
             retainedRootMembers?.Clear();
             _escapedRootIds?.Clear();
@@ -6883,7 +6889,7 @@ namespace NeoCompose.Runtime.NeoScript
                     throw new NSGetterRuntimeError(
                         "Variant Initialize produced no backing row.");
                 }
-                ctx.allocationTracker.RegisterSessionRoot(row.id);
+                ctx.allocationTracker.RegisterSessionRoot(ctx.client, row.id);
                 return UnwrapCached(row, ctx, NeoValueOwnership.Session, node.member);
             }
             catch (Exception error)
@@ -7430,7 +7436,7 @@ namespace NeoCompose.Runtime.NeoScript
                             ConstructorReferences(ctx),
                             ctx,
                             replayGenericBindings);
-                    ctx.allocationTracker.RegisterSessionRoot(node.value.id);
+                    ctx.allocationTracker.RegisterSessionRoot(ctx.client, node.value.id);
                     object? unwrapped = UnwrapCached(
                         node.value,
                         ctx,
@@ -7473,7 +7479,7 @@ namespace NeoCompose.Runtime.NeoScript
                     source.valueId,
                     source.ownership,
                     source.member);
-                ctx.allocationTracker.RegisterSessionRoot(cloneId);
+                ctx.allocationTracker.RegisterSessionRoot(ctx.client, cloneId);
                 if (!ctx.client.TryGetValue(
                         NeoValueOwnership.Session,
                         cloneId,
@@ -11299,6 +11305,21 @@ namespace NeoCompose.Runtime.NeoScript
             });
         }
 
+        /// <summary>
+        /// A collection slot let go of its row: aliases of the row keep its
+        /// contents as a released row of their own (P127 §8.1).
+        /// </summary>
+        internal static void RetainCollectionAliases(
+            NeoWritePlan plan,
+            Context ctx,
+            NeoValueOwnership ownership,
+            string valueId,
+            JsonMember member)
+        {
+            if (member is ListMember or DictionaryMember)
+                RetainOwnedAliases(plan, ctx, ownership, valueId, member, null);
+        }
+
         // Replacement must retire the old rows, including explicit Reference<T>
         // targets. Move evaluator aliases to a Session copy, reclaimed unless it escapes.
         internal static void RetainClassAliases(
@@ -11334,7 +11355,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 if (member is ListMember or DictionaryMember)
                     ctx.client.RegisterRetainedRootContract(rootId, member);
-                ctx.allocationTracker.RegisterSessionRoot(rootId);
+                ctx.allocationTracker.RegisterSessionRoot(ctx.client, rootId);
                 ctx.client.MarkReleasedRoot(rootId);
                 var aliases = new List<object>();
                 NeoScriptObject? escapedAlias = null;

@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class Plain : NeoGeneratedClassValue, IReadOnlyPlain
     {
         internal Plain(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "83855817-9935-4796-a856-060dff1ca09d", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "c7e291c7-82d6-4462-99ad-dd860c2affb2", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "83855817-9935-4796-a856-060dff1ca09d",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cents", "24cf936a-fded-446d-bf9a-6657df30bff9", Cents)
+                "c7e291c7-82d6-4462-99ad-dd860c2affb2",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cents", "bf115367-0ce8-4123-b4da-f7906096095c", Cents)
             );
         }
 

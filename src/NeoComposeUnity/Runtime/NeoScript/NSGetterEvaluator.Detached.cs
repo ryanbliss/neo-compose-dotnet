@@ -61,7 +61,7 @@ namespace NeoCompose.Runtime.NeoScript
                 throw new NSGetterRuntimeError($"Class constructor failed: {error.Message}");
             }
             if (live)
-                tracker.RegisterSessionRoot(rootId);
+                tracker.RegisterSessionRoot(root.client, rootId);
             return value.attachedId!;
         }
 
@@ -147,7 +147,7 @@ namespace NeoCompose.Runtime.NeoScript
                     fields,
                     ctx,
                     evaluateFieldValues);
-            ctx.allocationTracker.RegisterSessionRoot(constructed.value.id);
+            ctx.allocationTracker.RegisterSessionRoot(ctx.client, constructed.value.id);
             return UnwrapCached(constructed.value, ctx, NeoValueOwnership.Session, constructed.member);
         }
 
@@ -532,7 +532,11 @@ namespace NeoCompose.Runtime.NeoScript
                 ctx));
         }
 
-        /// <summary>Assigns a detached object's stored member when the value can stay detached.</summary>
+        /// <summary>
+        /// Assigns a detached object's stored member when the value can stay
+        /// detached. A local list, or another detached slot's list, takes the
+        /// row path, which keeps it the same list (P127 §8.1).
+        /// </summary>
         internal static bool TryWriteDetachedMember(
             NeoScriptObject value,
             string key,
@@ -540,7 +544,25 @@ namespace NeoCompose.Runtime.NeoScript
             Context ctx,
             KeyOf site) =>
             TryFindDetachedSlot(value.plan, key, site, ctx, out int index)
-            && (value.constructing || !NeoGeneratedTypesSupport.AssignedLocalList(value.plan.slots[index], assigned, ctx))
+            && (value.constructing
+                || !NeoGeneratedTypesSupport.AssignedLocalList(value.plan.slots[index], assigned, ctx)
+                && !NeoGeneratedTypesSupport.HoldsOtherDetachedSlot(value, index, assigned))
             && NeoGeneratedTypesSupport.TryStoreDetachedSlot(value, index, assigned, ctx);
+
+        /// <summary>
+        /// The row collection a detached slot's array stands for, its owner
+        /// attached first. Any other value comes back as it is.
+        /// </summary>
+        internal static object? AttachDetachedArray(object? value, Context ctx)
+        {
+            if (value is not object?[] array
+                || !NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(array, out var origin))
+                return value;
+            NeoScriptObject owner = origin!.owner;
+            return DispatchedValue(DispatchSchemaMember(
+                ForwardDetached(owner, ctx),
+                owner.plan.slots[origin.index].schemaKey,
+                ctx));
+        }
     }
 }

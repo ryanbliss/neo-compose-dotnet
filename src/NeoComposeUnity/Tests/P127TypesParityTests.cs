@@ -84,7 +84,11 @@ namespace NeoCompose.Tests
             object? value = InvokeProbe(reloaded, probe);
             JToken actual = value is null ? JValue.CreateNull() : JToken.FromObject(value);
             JToken expected = Fixture()["persists"]![probe]!;
-            Assert.That(JToken.DeepEquals(expected, actual), Is.True, $"{probe}: {actual}");
+            // NeoScript numbers reach C# as doubles.
+            if (expected.Type is JTokenType.Integer or JTokenType.Float)
+                Assert.That(actual.Value<double>(), Is.EqualTo(expected.Value<double>()), probe);
+            else
+                Assert.That(JToken.DeepEquals(expected, actual), Is.True, $"{probe}: {actual}");
         }
 
         public static IEnumerable<string> ReviewFixReturns() => Returns().Where(name =>

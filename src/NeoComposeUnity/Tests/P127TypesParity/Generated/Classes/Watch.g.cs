@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class Watch<T> : NeoGeneratedClassValue, IReadOnlyWatch<T>
     {
         internal Watch(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "ebf92573-81da-40ba-bac0-1f6b2c2db64d", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "677e91b9-cf6d-4b75-a58b-ab8232644011", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -38,7 +38,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "ebf92573-81da-40ba-bac0-1f6b2c2db64d" => new Watch<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "677e91b9-cf6d-4b75-a58b-ab8232644011" => new Watch<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'Watch' without a concrete client type id."),
                 };
             });
@@ -51,7 +51,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "ebf92573-81da-40ba-bac0-1f6b2c2db64d" => new Watch<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "677e91b9-cf6d-4b75-a58b-ab8232644011" => new Watch<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'Watch' without a concrete client type id."),
                 };
             });

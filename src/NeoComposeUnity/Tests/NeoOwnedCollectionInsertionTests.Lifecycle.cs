@@ -595,7 +595,7 @@ namespace NeoCompose.Tests
             var batch = new NeoWriteBatch(new NeoWritePlan(client), false);
             // Deliberately malformed terminal enumeration exercises failure draining,
             // not a supported public return contract or a new escape policy.
-            first.allocationTracker.RegisterSessionRoot("not-published");
+            first.allocationTracker.RegisterSessionRoot(client, "not-published");
             var result = NeoScriptExecutionResult.Completed(true, new ThrowingReturn());
             first.allocationTracker.DeferCompletion(batch, first, in result);
             second.allocationTracker.DeferCompletion(batch, second, default);

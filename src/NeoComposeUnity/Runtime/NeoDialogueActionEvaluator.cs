@@ -2782,8 +2782,11 @@ namespace NeoCompose.Runtime
                         .Apply(client, instruction, scope, ctx, sorted);
                 return;
             }
+            // P127 §9.6. Without a comparer, a key-equivalent entry type
+            // removes by key and identity, as a site without equality does.
             if (instruction.mutation == CollectionMutationKind.Remove && instruction.equality is not null
-                && instruction.target.typeInfo.type == MemberKind.List)
+                && instruction.target.typeInfo.type == MemberKind.List
+                && !NSGetterEvaluator.KeepsKeyPath(instruction.equality, ctx))
             {
                 object? receiver = instruction.target.pointer is KeyOfPointer key ? Eval(key.keyOf.pointer, scope, ctx) : null;
                 object? value = instruction.target.pointer is KeyOfPointer field ? NSGetterEvaluator.EvaluateKeyOf(field, receiver, scope, ctx) : Eval(instruction.target.pointer, scope, ctx);
@@ -4435,6 +4438,36 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
+        /// P127 §8.1. A collection slot takes an unplaced collection's row
+        /// instead of copying it in, as a C# field takes a local list: no
+        /// stored slot owns that row yet.
+        /// </summary>
+        private static bool TryShareUnplacedCollection(
+            NeoClient client,
+            JsonMember member,
+            object? value,
+            NeoValueOwnership ownership,
+            string? slotValueId,
+            NSGetterEvaluator.Context ctx,
+            [NotNullWhen(true)] out string? rowId)
+        {
+            rowId = null;
+            if (member is not (ListMember or DictionaryMember) || value is null)
+                return false;
+            // A detached object is unplaced, and so is its slot's list.
+            value = NSGetterEvaluator.AttachDetachedArray(value, ctx);
+            if (!TryGetValueReferenceId(value, ctx, out string? sourceId)
+                || sourceId is null
+                || sourceId == slotValueId
+                || !client.TryGetValueOwnership(sourceId, out NeoValueOwnership sourceOwnership)
+                || sourceOwnership != ownership
+                || !client.IsUnplacedOwnedValue(sourceOwnership, sourceId))
+                return false;
+            rowId = sourceId;
+            return true;
+        }
+
+        /// <summary>
         /// Adopts a referenced value into <paramref name="ownership"/> through
         /// the ordinary import funnel, retargeting cached rows when the import
         /// moved the source rather than copying it. Shared with the P49 §4.4
@@ -4640,7 +4673,7 @@ namespace NeoCompose.Runtime
             string? path = null,
             string? pathContainerId = null)
         {
-            client.RequireStoredValue(member, value, path, script: true, pathContainerId: pathContainerId);
+            client.RequireStoredValue(member, value, path, script: true, pathContainerId: pathContainerId, environment: targetEnv);
             insertion?.Reserve(member, value, id);
             if (member is ClassMember comparerSlot && NSGetterEvaluator.UnwrapComparer(value) is { } builtInComparer)
             {
@@ -5302,15 +5335,16 @@ namespace NeoCompose.Runtime
                 NeoTypeSources.PlaceCreatedUnder(batch.Plan.Client, batch.Plan, row.id, row, member, entryId);
         }
 
+        /// <param name="destinationParentId">The row that will hold the slot; null when the caller doesn't name it.</param>
         internal static string ImportClassValueReference(NeoWritePlan plan, NeoClient client,
             NeoValueOwnership ownership, string sourceValueId, NSGetterEvaluator.Context ctx,
-            string? currentDestinationValueId = null)
+            string? currentDestinationValueId = null, string? destinationParentId = null)
         {
             try
             {
                 bool hadSourceOwnership = plan.TryGetOwnership(sourceValueId, out NeoValueOwnership sourceOwnership);
                 string importedId = client.ImportValueReference(plan, ownership, sourceValueId,
-                    out HashSet<string>? movedIds, currentDestinationValueId);
+                    out HashSet<string>? movedIds, currentDestinationValueId, destinationParentId: destinationParentId);
                 if (movedIds is not null && hadSourceOwnership)
                 {
                     // A held batch commits later, but the execution's aliases
@@ -5512,6 +5546,10 @@ namespace NeoCompose.Runtime
                                 binding.Ownership,
                                 movedIds);
                         }
+                    }
+                    else if (TryShareUnplacedCollection(client, binding.Member, value, binding.Ownership, binding.ValueId, ctx, out string? sharedId))
+                    {
+                        binding.SetValue(NeoValueWritePayload.FromValueReference(sharedId, value as INeoValueReference), out _);
                     }
                     else if (binding.Member is ListMember or DictionaryMember or TupleMember
                         && (value is not null || binding.ValueId is not null))
@@ -5873,6 +5911,22 @@ namespace NeoCompose.Runtime
                         && TryGetValueReferenceId(value, ctx, out string? sameCollectionId) && sameCollectionId == existingId)
                         return;
                     object? assignedCollection = value;
+                    if (bound
+                        && parentOwnership != NeoValueOwnership.Asset
+                        && TryShareUnplacedCollection(client, member, value, ownership, existingId, ctx, out string? sharedId))
+                    {
+                        string importedId = ImportClassValueReference(plan, client, ownership, sharedId, ctx,
+                            destinationParentId: parentRowId);
+                        ObjectMemberValue rebound = WritableParent();
+                        rebound.value![key] = importedId;
+                        rebound.updatedAt = now;
+                        StoreWritableRow(plan, parentOwnership, rebound, ctx);
+                        // The slot's earlier row is let go; its aliases keep its contents.
+                        client.StageUnlinkedRemovals(plan, ownership, existingId, member,
+                            () => NSGetterEvaluator.RetainCollectionAliases(plan, ctx, ownership, existingId, member));
+                        plan.AfterCommit(() => NSGetterEvaluator.InvalidateCachedCollection(existingId, ownership, ctx));
+                        return;
+                    }
                     if (bound)
                         NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, existingId, member, assignedCollection, targetEnv);
                     // P112 §4.1. A collection slot that holds a row keeps it,
@@ -5906,7 +5960,8 @@ namespace NeoCompose.Runtime
                                 ownership,
                                 referenceId!,
                                 ctx,
-                                client.StoredReplayDestinationValueId(parentRowId, key, existingId, referenceId));
+                                client.StoredReplayDestinationValueId(parentRowId, key, existingId, referenceId),
+                                parentRowId);
                             if (importedId == existingId)
                                 return;
                             ObjectMemberValue rebound = WritableParent();
@@ -5957,7 +6012,8 @@ namespace NeoCompose.Runtime
                             ownership,
                             linkedReferenceId!,
                             ctx,
-                            client.StoredReplayDestinationValueId(parentRowId, key, null, linkedReferenceId));
+                            client.StoredReplayDestinationValueId(parentRowId, key, null, linkedReferenceId),
+                            parentRowId);
                         client.RestampAdoptedValue(plan, ownership, linked.value[key], member, linked);
                         plan.AfterCommit(() => ctx.allocationTracker.RegisterConstructedParent(
                             linked.value[key],
@@ -6454,6 +6510,9 @@ namespace NeoCompose.Runtime
                     RequireInterfaceSlotAdmits(client, typeInfo, referenceId, parentRowId, null);
                 if (value is RuntimeTuple)
                     value = NSGetterEvaluator.ResolveStoredCollection(value, ctx);
+                // A detached slot's list attaches before staging, so the entry can share its row.
+                else if (referenceId is null && IsCollectionWrite(typeInfo, ctx))
+                    value = NSGetterEvaluator.AttachDetachedArray(value, ctx);
                 // Publish the previous binding before retaining its outgoing alias.
                 if (client.HasPendingScriptWrites && IsCollectionWrite(typeInfo, ctx))
                     ReadCurrentValue(client, ctx);
@@ -6476,8 +6535,13 @@ namespace NeoCompose.Runtime
                         ?? (pending is not null
                             ? EntryMember(batch, pending, typeInfo)
                             : EntryMember(client, listRow, typeInfo));
+                    // P127 §8.1. A collection entry takes an unplaced graph's collection, as a field does.
+                    string? entryReferenceId = referenceId is null
+                        && TryShareUnplacedCollection(client, entryMember, value, ownership, childId, ctx, out string? sharedId)
+                        ? sharedId
+                        : referenceId;
                     // A reference entry selects its target; only an owned one adopts it.
-                    if (referenceId is null || entryMember is LookupMember)
+                    if (entryReferenceId is null || entryMember is LookupMember)
                     {
                         if (!client.TryGetValue(childId, out MemberValue? existing))
                             throw new NSGetterRuntimeError($"Missing list child row '{childId}'.");
@@ -6507,9 +6571,10 @@ namespace NeoCompose.Runtime
                     string importedId = ImportClassValueReference(
                         plan, client,
                         ownership,
-                        referenceId,
+                        entryReferenceId,
                         ctx,
-                        childId);
+                        childId,
+                        listRow.id);
                     if (importedId == childId)
                         return;
                     client.RestampAdoptedValue(plan, ownership, importedId, entryMember, listRow);
@@ -6565,7 +6630,8 @@ namespace NeoCompose.Runtime
                             if (TryGetClassValueReferenceId(args[0], entryType, ctx, out string? referenceId))
                             {
                                 RequireInterfaceSlotAdmits(client, entryType, referenceId!, rowId, null);
-                                string importedId = ImportClassValueReference(plan, client, ownership, referenceId!, ctx);
+                                string importedId = ImportClassValueReference(plan, client, ownership, referenceId!, ctx,
+                                    destinationParentId: rowId);
                                 payload = NeoValueWritePayload.FromValueReference(importedId, null);
                             }
                             else
@@ -6730,7 +6796,8 @@ namespace NeoCompose.Runtime
                                         batch.Plan, client,
                                         ownership,
                                         referenceId,
-                                        ctx);
+                                        ctx,
+                                        destinationParentId: list.Row.id);
                                     client.RestampAdoptedValue(batch.Plan, ownership, childId,
                                         entryMember ?? EntryMember(client, list.Row, entryTypeInfo), list.Row);
                                     string importedId = childId;
@@ -6943,6 +7010,9 @@ namespace NeoCompose.Runtime
                 if (value is RuntimeTuple)
                     value = NSGetterEvaluator.ResolveStoredCollection(value, ctx);
                 string? candidateId = TryGetClassValueReferenceId(value, entryTypeInfo, ctx, out string? id) ? id : null;
+                // A detached slot's list attaches before staging, so the entry can share its row.
+                if (candidateId is null && IsCollectionWrite(entryTypeInfo, ctx))
+                    value = NSGetterEvaluator.AttachDetachedArray(value, ctx);
                 if (client.HasPendingScriptWrites && IsCollectionWrite(entryTypeInfo, ctx)
                     && client.TryGetValue(ownership, rowId, out ObjectMemberValue? previous)
                     && previous.value?.TryGetValue(key, out string previousId) == true)
@@ -6967,6 +7037,9 @@ namespace NeoCompose.Runtime
                     string? referenceId = entryMember is LookupMember ? null : candidateId;
                     if (referenceId is not null)
                         RequireInterfaceSlotAdmits(client, entryMember, referenceId, rowId, null);
+                    // P127 §8.1. A collection entry takes an unplaced graph's collection, as a field does.
+                    else if (TryShareUnplacedCollection(client, entryMember, value, ownership, null, ctx, out string? sharedId))
+                        referenceId = sharedId;
                     if (((ObjectMemberValue)current!).value?.TryGetValue(key, out string existingId) == true
                         && client.TryGetValue(existingId, out MemberValue? existing))
                     {
@@ -7000,7 +7073,8 @@ namespace NeoCompose.Runtime
                             ownership,
                             referenceId,
                             ctx,
-                            existingId);
+                            existingId,
+                            current!.id);
                         if (replacementId == existingId)
                             return;
                         client.RestampAdoptedValue(plan, ownership, replacementId, entryMember, current!);
@@ -7023,7 +7097,8 @@ namespace NeoCompose.Runtime
                             plan, client,
                             ownership,
                             referenceId,
-                            ctx);
+                            ctx,
+                            destinationParentId: current!.id);
                         client.RestampAdoptedValue(plan, ownership, childId, entryMember, current!);
                         string importedId = childId;
                         batch.AfterCommit(() => ctx.allocationTracker.RegisterConstructedParent(
