@@ -16,6 +16,8 @@
 
 - Putting a class value that already has an owner into a boxed tuple, as `b.O = (x, 1); b.OL.Add((x, 2));`, is refused as a script error. The refusal was right, but it surfaced as an unexpected host exception that Unity logged. No API changes.
 
+- The stored tuple ownership parity tests cover two more rules from the TypeScript runtime. First, a whole-collection write that lists the same unstored collection twice, as `List<int> a = [1]; b.NL = [a, a];`, stores one row per entry. Second, a boxed collection taken out of its `object` slot can go into any `object` slot. The SDK passes the first rule with two exceptions. When the repeated list holds a class value, as `List<Item> a = [x]; b.LIL = [a, a];`, the SDK stores it, while the TypeScript runtime refuses it because `x` would have two owners (ryanbliss/neo-compose-dotnet#554). The SDK also refuses the boxed form `b.O = [a, a];` with "would share", while the TypeScript runtime stores it (ryanbliss/neo-compose-dotnet#555). The SDK does not yet support re-adding a removed box (ryanbliss/neo-compose-dotnet#553). The new cases are pinned as known divergences under those issues. Tests only. No API changes.
+
 ## [0.82.0] - 2026-11-28
 
 - Fixed: edit-mode loads no longer hang waiting for audio data. `NeoAssetDatabase.LoadDefaultAsync`, `PreloadAudioAsync`, and `NeoLoader` still request preloaded audio data in edit mode, but only wait for it in play mode. In edit mode a background-loading clip whose data was unloaded can stay `Loading` until play mode runs, so editor tooling such as the post-synchronize processor could wait forever. No API changes.

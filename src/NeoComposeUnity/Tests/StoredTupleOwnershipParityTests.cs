@@ -27,6 +27,42 @@ namespace NeoCompose.Tests
         private const string Export = Root + "stored-tuple-ownership-parity-export.json";
 
         /// <summary>
+        /// The box re-add cases that throw #553's error, and whether Unity
+        /// also logs it. A static or constructor destination throws it
+        /// directly, unlogged.
+        /// </summary>
+        private static readonly (string name, bool logged)[] UnbackedReadds =
+        {
+            ("RefuseBoxReaddStored", true),
+            ("BoxReadd", true),
+            ("BoxReaddToField", true),
+            ("BoxReaddToStatic", false),
+            ("BoxReaddToTupleField", true),
+            ("BoxReaddToTupleEntry", true),
+            ("BoxReaddToDictEntry", true),
+            ("BoxReaddFromTupleEntry", true),
+            ("BoxReaddToConstructor", false),
+            ("BoxReaddWholeList", true),
+            ("BoxReaddWholeDict", true),
+            ("BoxReaddWholeTupleList", true),
+            ("BoxReaddFieldReleases", true),
+            ("BoxReaddStaticReleases", false),
+            ("RefuseBoxReaddToFieldThenList", true),
+            ("RefuseBoxReaddToStaticThenList", false),
+            ("RefuseBoxReaddToTupleThenList", true),
+            ("RefuseBoxReaddToTupleEntryThenList", true),
+            ("RefuseBoxReaddToDictEntryThenList", true),
+            ("RefuseBoxReaddToConstructorThenList", false),
+            ("RefuseBoxReaddWholeListThenList", true),
+            ("RefuseBoxReaddTwice", true),
+            ("RefuseBoxReaddWholeListTwice", true),
+            ("RefuseBoxReaddTuplesTwice", true),
+            ("BoxReaddSlots", true),
+            ("BoxReaddAfterReload", true),
+            ("BoxReaddWhole", true),
+        };
+
+        /// <summary>
         /// Each case the SDK still fails, with the error it throws now, or
         /// null when it still accepts a write the CLI refuses, and whether
         /// Unity also logs that error as an exception.
@@ -43,7 +79,12 @@ namespace NeoCompose.Tests
         /// ryanbliss/neo-compose-dotnet#550. A box in a removed
         /// List&lt;(object, int)&gt; entry keeps its class values owned.
         /// ryanbliss/neo-compose-dotnet#553. Storing a boxed list again after
-        /// it leaves its List&lt;object&gt; entry throws "is not backed by a Neo value".
+        /// it leaves its List&lt;object&gt; entry throws "is not backed by a Neo value",
+        /// in any object slot.
+        /// ryanbliss/neo-compose-dotnet#554. A whole assignment that lists one
+        /// local List&lt;Item&gt; twice stores its class value in two rows.
+        /// ryanbliss/neo-compose-dotnet#555. Boxing a collection that lists one
+        /// inner list twice is refused "would share".
         /// A persists case's error can come from its write.
         /// Remove a case here once the SDK passes it.
         /// </summary>
@@ -60,10 +101,12 @@ namespace NeoCompose.Tests
             ["RefuseMxObjListInTupleThenList"] = (null, false),
             ["RefuseMxStoredObjDictThenList"] = (null, false),
             ["RefuseMxStoredObjListInTupleThenList"] = (null, false),
-            ["RefuseBoxReaddStored"] = (Unbacked, true),
-            ["RefuseBoxReaddToFieldStored"] = (Unbacked, true),
             ["RefuseBoxReaddLocal"] = (DuplicateRow, true),
-            ["BoxReadd"] = (Unbacked, true),
+            ["BoxReaddToFieldLocal"] = (DuplicateRow, true),
+            ["BoxReaddIntsToField"] = ("Cannot set IntMember", true),
+            ["BoxReaddTuplesToField"] = ("requires a tuple value", true),
+            ["RefuseDupClassList"] = (null, false),
+            ["DupBoxedField"] = ("would share", false),
         });
 
         private const string DuplicateRow = "An item with the same key has already been added";
@@ -89,6 +132,8 @@ namespace NeoCompose.Tests
                 foreach (string payload in new[] { "List", "Dict" })
                     foreach (string suffix in new[] { "Stored", "" })
                         divergences[$"Rel{shape}{payload}{suffix}"] = ("already owned", false);
+            foreach (var (name, logged) in UnbackedReadds)
+                divergences[name] = (Unbacked, logged);
             return divergences;
         }
 
