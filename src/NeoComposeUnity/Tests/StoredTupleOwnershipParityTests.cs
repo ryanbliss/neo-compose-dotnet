@@ -27,17 +27,20 @@ namespace NeoCompose.Tests
         private const string Export = Root + "stored-tuple-ownership-parity-export.json";
 
         /// <summary>
-        /// Each case the SDK still fails, with the error it throws now and
-        /// whether Unity also logs that error as an exception.
+        /// Each case the SDK still fails, with the error it throws now, or
+        /// null when it still accepts a write the CLI refuses, and whether
+        /// Unity also logs that error as an exception.
         /// ryanbliss/neo-compose-dotnet#531. A tuple read through First() or
         /// passed to Remove keeps its class value owned after it is removed.
         /// ryanbliss/neo-compose-dotnet#544. A tuple added to an unstored
         /// value's List&lt;object&gt; is published twice.
         /// ryanbliss/neo-compose-dotnet#546. So is a collection added to an
         /// unstored value's List&lt;object&gt; or Dictionary&lt;string, object&gt;.
+        /// ryanbliss/neo-compose-dotnet#547. A class value in a boxed
+        /// dictionary or boxed (List&lt;T&gt;, int) can be placed in a second owner.
         /// Remove a case here once the SDK passes it.
         /// </summary>
-        private static readonly Dictionary<string, (string error, bool logged)> KnownDivergences = new()
+        private static readonly Dictionary<string, (string? error, bool logged)> KnownDivergences = new()
         {
             ["SetRemovedEntryReleases"] = ("already owned", false),
             ["SetReadThenClearedReleases"] = ("already owned", false),
@@ -46,6 +49,10 @@ namespace NeoCompose.Tests
             ["BoxedEntryAliasesLocalList"] = (DuplicateRow, true),
             ["RefuseBoxedListEntryThenList"] = (DuplicateRow, true),
             ["RefuseBoxedDictListEntryThenList"] = (DuplicateRow, true),
+            ["RefuseMxObjDictThenList"] = (null, false),
+            ["RefuseMxObjListInTupleThenList"] = (null, false),
+            ["RefuseMxStoredObjDictThenList"] = (null, false),
+            ["RefuseMxStoredObjListInTupleThenList"] = (null, false),
         };
 
         private const string DuplicateRow = "An item with the same key has already been added";
@@ -68,6 +75,11 @@ namespace NeoCompose.Tests
             object? Invoke() => NeoMemberNSFunction.GetOrCreateStatic(client, probe.schema[name]).InvokeStatic(Array.Empty<object?>());
             if (KnownDivergences.TryGetValue(name, out var current))
             {
+                if (current.error is null)
+                {
+                    Assert.That(Invoke(), Is.True, name);
+                    return;
+                }
                 if (current.logged)
                     LogAssert.Expect(LogType.Exception, new Regex(Regex.Escape(current.error)));
                 StringAssert.Contains(current.error, Assert.Catch(() => Invoke()).ToString(), name);

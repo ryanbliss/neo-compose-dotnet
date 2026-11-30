@@ -5555,14 +5555,26 @@ namespace NeoCompose.Runtime
                             {
                                 string id = binding.PayloadValueId ?? NSGetterEvaluator.StaticSlotId(binding.MemberId);
                                 NeoValuePayload boxed = NeoGeneratedTypesSupport.EvaluatorObjectPayload(client, objectSlot, binding.Ownership, value!, ctx, id, plan);
-                                binding.PreparePayload(plan, boxed);
+                                binding.PreparePayload(plan, boxed,
+                                    removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, ctx, binding.Ownership, removed));
                             });
                             return;
                         }
                         object? payload = value is INeoValuePayloadProvider provider
                             ? provider.ToNeoValuePayload()
                             : value;
-                        binding.SetValue(NeoValueWritePayload.FromValue(payload));
+                        // A scalar over a boxed collection lets the class values it held go,
+                        // as the same write to a field does.
+                        if (binding.Member is ObjectMember && payload is not null && binding.ValueId is not null)
+                        {
+                            var written = NeoValueWritePayload.FromValue(payload);
+                            client.RequireStoredValue(binding.Member, written);
+                            client.RequireNoGenericStaticTargets(binding.Member, null, binding.Member.name, written);
+                            PrepareWrite(client, plan => binding.PreparePayload(plan, payload,
+                                removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, ctx, binding.Ownership, removed)));
+                        }
+                        else
+                            binding.SetValue(NeoValueWritePayload.FromValue(payload));
                     }
                     if (binding.ValueId is string updatedId
                         && client.TryGetOverlaidValue(

@@ -6921,6 +6921,34 @@ namespace NeoCompose.Runtime
             }
         }
 
+        /// <summary>
+        /// The reference a collection entry stores for <paramref name="item"/>:
+        /// a class value is imported as a field assignment imports it, adopted,
+        /// copied or refused when another slot owns it.
+        /// </summary>
+        internal static NeoConstructorValueReference? ImportCollectionItem(
+            NeoClient client, NeoValueOwnership ownership, object? item,
+            NeoScript.NSGetterEvaluator.Context ctx, NeoWritePlan? plan, CollectionInsertion? insertion)
+        {
+            var reference = NeoScript.NSGetterEvaluator.ConstructorReferenceOf(item, ctx);
+            if (reference is null)
+                return null;
+            // A replayed nested collection supplies source metadata for the copy.
+            // It already belongs to this replay; importing it would claim another owner.
+            bool replayed = reference.Value.ownership is NeoValueOwnership sourceOwnership
+                && client.IsReferenceOwnedByReplayingVirtualInstance(sourceOwnership, reference.Value.valueId);
+            if (replayed && item is object?[] or NeoScript.RuntimeSet)
+                return reference;
+            // A replayed class value returns to the slot the replay rebuilds (P75).
+            string? destination = replayed ? reference.Value.valueId : null;
+            string imported = plan is null
+                ? NeoScriptExecutor.ImportClassValueReference(client, ownership, reference.Value.valueId, ctx, destination)
+                : NeoScriptExecutor.ImportClassValueReference(plan, client, ownership, reference.Value.valueId, ctx, destination);
+            if (item is not null)
+                insertion?.Imported(item);
+            return new NeoConstructorValueReference(imported, ownership);
+        }
+
         internal static object? MaterializeCollectionAssignment(
             NeoClient client, Member member, object? value, NeoValueOwnership ownership,
             NeoScript.NSGetterEvaluator.Context ctx, NeoWritePlan? plan = null,
@@ -6945,26 +6973,8 @@ namespace NeoCompose.Runtime
                 ? NeoGenericResolution.EmptyEnv
                 : NeoNSFunctionRuntime.ResolveReceiverGenericEnv(client, ctx.thisValue, ctx, "Collection assignment"));
             object? payload = ComputeRuntimeConstructorPayload(client, member, value, rows,
-                NeoTimestamp.Now(), item =>
-                {
-                    var reference = NeoScript.NSGetterEvaluator.ConstructorReferenceOf(item, ctx);
-                    if (reference is null)
-                        return null;
-                    // A replayed nested collection supplies source metadata for the copy.
-                    // It already belongs to this replay; importing it would claim another owner.
-                    bool replayed = reference.Value.ownership is NeoValueOwnership sourceOwnership
-                        && client.IsReferenceOwnedByReplayingVirtualInstance(sourceOwnership, reference.Value.valueId);
-                    if (replayed && item is object?[] or NeoScript.RuntimeSet)
-                        return reference;
-                    // A replayed class value returns to the slot the replay rebuilds (P75).
-                    string? destination = replayed ? reference.Value.valueId : null;
-                    string imported = plan is null
-                        ? NeoScriptExecutor.ImportClassValueReference(client, ownership, reference.Value.valueId, ctx, destination)
-                        : NeoScriptExecutor.ImportClassValueReference(plan, client, ownership, reference.Value.valueId, ctx, destination);
-                    if (item is not null)
-                        insertion?.Imported(item);
-                    return new NeoConstructorValueReference(imported, ownership);
-                }, env, member.name, scope: null, insertion,
+                NeoTimestamp.Now(), item => ImportCollectionItem(client, ownership, item, ctx, plan, insertion),
+                env, member.name, scope: null, insertion,
                 selections: plan is null ? null : new NeoScript.LocalCollectionSelections.Materialization(plan, ctx, ownership),
                 tupleAssignment: member is TupleMember && plan is not null && currentDestinationValueId is not null
                     ? new TupleAssignment(plan, ctx, ownership, currentDestinationValueId) : null,

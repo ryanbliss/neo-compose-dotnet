@@ -10,6 +10,10 @@
 
 - A stored instance whose constructor passes its argument to a nested constructor that keeps it in a field loads again. With `class HI { public Item I; public HI(Item w) { I = w; } }` and `class CHI { public (HI, int) T; public CHI(Item w) { T = (new HI(w), 1); } }`, `public static CHI X = new CHI(new Item());` failed client creation with "P75 could not replay sparse instance ... is already owned by parent value ...". A replayed field write now puts a class value the replaying instance already owns back in its own row, as a replayed list or dictionary write does. Replay puts each such value back once; a constructor that places it twice is still refused "already owned", as its original construction was. No API changes.
 
+- Overwriting a collection boxed in an `object` field or static lets the class values it held go. `m.O = [(x, 1)]; m.O = 1;` failed at the second write with "Value ... typeSource.path [\"0\"] isn't bound by its target." For a static, as `Sx.SO = [(x, 1)]; Sx.SO = 1;`, `x` was removed, so a later `c.Values.Add(x)` failed with "Class value ... is no longer stored." Both writes now succeed and `x` can go into another list. No API changes.
+
+- A class value placed in a collection boxed in an `object` slot has the box as its owner: `c.Values.Add(x); m.O = [(x, 1)];` is refused with "already owned", as the TypeScript runtime refuses it. A boxed dictionary or boxed `(List<T>, int)` still accepts such a value (ryanbliss/neo-compose-dotnet#547). No API changes.
+
 - Putting a class value that already has an owner into a boxed tuple, as `b.O = (x, 1); b.OL.Add((x, 2));`, is refused as a script error. The refusal was right, but it surfaced as an unexpected host exception that Unity logged. No API changes.
 
 ## [0.82.0] - 2026-11-28
