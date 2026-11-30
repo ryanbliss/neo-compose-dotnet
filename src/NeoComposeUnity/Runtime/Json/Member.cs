@@ -1315,6 +1315,49 @@ namespace NeoCompose.Runtime.Json
         public bool? disallowNull;
     }
 
+    /// <summary>
+    /// #2395. Reads an override's <c>argumentDefaults</c>: an array of
+    /// default wrappers, each null or one <see cref="FunctionArgumentTypeInfo.defaultValue"/>.
+    /// </summary>
+    public sealed class ArgumentDefaultsConverter : JsonConverter
+    {
+        public override bool CanConvert(Type objectType) =>
+            objectType == typeof(ParameterDefaultValue?[]);
+
+        public override object? ReadJson(
+            JsonReader reader,
+            Type objectType,
+            object? existingValue,
+            JsonSerializer serializer)
+        {
+            JToken token = JToken.Load(reader);
+            if (token.Type == JTokenType.Null)
+                return null;
+            if (token is not JArray entries)
+            {
+                throw new JsonSerializationException(
+                    "Function member 'argumentDefaults' must be an array when present.");
+            }
+            var defaults = new ParameterDefaultValue?[entries.Count];
+            for (int index = 0; index < entries.Count; index++)
+            {
+                JToken entry = entries[index];
+                defaults[index] = entry.Type == JTokenType.Null
+                    ? null
+                    : FunctionArgumentTypeInfoConverter.ReadParameterDefault(entry);
+            }
+            return defaults;
+        }
+
+        public override void WriteJson(
+            JsonWriter writer,
+            object? value,
+            JsonSerializer serializer)
+        {
+            throw new NotSupportedException();
+        }
+    }
+
     [JsonConverter(typeof(FunctionArgumentTypeInfoConverter))]
     public sealed class FunctionArgumentTypeInfo : TypeInfo
     {
@@ -1470,7 +1513,7 @@ namespace NeoCompose.Runtime.Json
         /// legal payloads, so anything structured is a malformed export rather
         /// than a tolerable unknown.
         /// </summary>
-        private static ParameterDefaultValue? ReadParameterDefault(JToken? token)
+        internal static ParameterDefaultValue? ReadParameterDefault(JToken? token)
         {
             if (token is null)
                 return null;
@@ -1671,6 +1714,14 @@ namespace NeoCompose.Runtime.Json
         [JsonConverter(typeof(FunctionReturnTypeInfoConverter))]
         public TypeInfo returnTypeInfo = null!;
         public FunctionArgumentTypeInfo[] argumentTypes = null!;
+        /// <summary>
+        /// #2395. An override's own parameter defaults, aligned with its
+        /// declaration's parameters, null where it declares none. Absent
+        /// inherits the nearest declared defaults.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        [JsonConverter(typeof(ArgumentDefaultsConverter))]
+        public ParameterDefaultValue?[]? argumentDefaults;
         /// <summary>P110 §4. The function's own type parameters; null when it has none.</summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public FunctionGenericParam[]? genericParams;
@@ -1762,6 +1813,14 @@ namespace NeoCompose.Runtime.Json
         public TypeInfo returnTypeInfo = null!;
 
         public FunctionArgumentTypeInfo[] argumentTypes = null!;
+        /// <summary>
+        /// #2395. An override's own parameter defaults, aligned with its
+        /// declaration's parameters, null where it declares none. Absent
+        /// inherits the nearest declared defaults.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        [JsonConverter(typeof(ArgumentDefaultsConverter))]
+        public ParameterDefaultValue?[]? argumentDefaults;
         /// <summary>P110 §4. The function's own type parameters; null when it has none.</summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public FunctionGenericParam[]? genericParams;

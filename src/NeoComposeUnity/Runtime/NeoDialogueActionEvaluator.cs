@@ -3581,7 +3581,7 @@ namespace NeoCompose.Runtime
                     // stays unfilled.
                     return NSGetterEvaluator.InvokeNativeFunction(
                         memberId, nativeFunction, receiver,
-                        NSGetterEvaluator.FillNativeCallSiteArguments(client, memberId, native, args), ctx,
+                        NSGetterEvaluator.FillNativeCallSiteArguments(client, memberId, native, args, pointer), ctx,
                         site: pointer, ownsArguments: true);
                 }
                 else

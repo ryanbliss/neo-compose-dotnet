@@ -16,13 +16,13 @@ namespace NeoCompose.Tests.P127OverloadsParity
         int M(int x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "68814dc7-99b8-44ba-a3dd-ab2ddc51ce10", NeoInterfaceBody.Function, client.TypeArguments.Of<IOd>(), "68814dc7-99b8-44ba-a3dd-ab2ddc51ce10", client.TypeArguments.Of<IOd>(), new object?[] { x });
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "84858f12-09b3-488e-a296-47022a8d8452", NeoInterfaceBody.Function, client.TypeArguments.Of<IOd>(), "84858f12-09b3-488e-a296-47022a8d8452", client.TypeArguments.Of<IOd>(), new object?[] { x });
             return Convert.ToInt32(result);
         }
         int M(float x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "084e6e1d-5f01-476c-9202-03b709cb1e3d", NeoInterfaceBody.Function, client.TypeArguments.Of<IOd>(), "084e6e1d-5f01-476c-9202-03b709cb1e3d", client.TypeArguments.Of<IOd>(), new object?[] { x });
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "601f0f72-f441-4eda-84f0-476dd1ee9e98", NeoInterfaceBody.Function, client.TypeArguments.Of<IOd>(), "601f0f72-f441-4eda-84f0-476dd1ee9e98", client.TypeArguments.Of<IOd>(), new object?[] { x });
             return Convert.ToInt32(result);
         }
     }

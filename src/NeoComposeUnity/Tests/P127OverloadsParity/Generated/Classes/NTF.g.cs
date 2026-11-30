@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class NTF : NeoGeneratedClassValue, IReadOnlyNTF
     {
         internal NTF(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "6a88c13d-56fb-4934-837c-1605ed69460f", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "263ba307-436f-4605-871a-694b441bafb4", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static bool F<T>(T x = default!)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "c495376c-ee10-4f48-9b89-9f584fbd7895");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "96319337-7790-46f0-9231-763b829b796b");
             var result = node.InvokeGenericStatic(new object?[] { x }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return (bool)result!;
         }
@@ -50,7 +50,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "6a88c13d-56fb-4934-837c-1605ed69460f");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "263ba307-436f-4605-871a-694b441bafb4");
         }
 
         internal static NTF Create(NeoClient client, NeoMemberClass node)

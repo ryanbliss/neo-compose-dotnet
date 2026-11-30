@@ -3224,7 +3224,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (target.native is not null)
                 {
                     return InvokeNativeFunction(target.memberId, target.nativeFunction, receiver,
-                        FillNativeCallSiteArguments(ctx.client, target.memberId, target.nativeFunction?.signature, args), ctx,
+                        FillNativeCallSiteArguments(ctx.client, target.memberId, target.nativeFunction?.signature, args, pointer), ctx,
                         site: pointer, ownsArguments: true);
                 }
                 if (!ctx.client.TryGetMember(target.memberId, out JsonMember? _))
@@ -3298,24 +3298,100 @@ namespace NeoCompose.Runtime.NeoScript
             NeoClient client,
             string memberId,
             FunctionMember? signature,
-            object?[] args)
+            object?[] args,
+            CallFunctionPointer? site = null)
         {
             if (signature is null)
                 return args;
             // A full call has nothing to fill.
-            if (args.Length == signature.argumentTypes.Length
-                || !NeoParameterDefaults.HasAnyDefault(signature.argumentTypes))
-            {
+            if (args.Length == signature.argumentTypes.Length)
                 return args;
-            }
+            FunctionArgumentTypeInfo[] parameters = (site is null ? null : StaticCalleeArguments(client, site))
+                ?? CallableArguments(client, memberId)
+                ?? signature.argumentTypes;
+            if (!NeoParameterDefaults.HasAnyDefault(parameters))
+                return args;
             string subject = $"Function '{signature.name}' ({memberId})";
-            NeoParameterDefaults.ValidateArity(args.Length, signature.argumentTypes, subject);
-            var filled = new object?[signature.argumentTypes.Length];
+            NeoParameterDefaults.ValidateArity(args.Length, parameters, subject);
+            var filled = new object?[parameters.Length];
             Array.Copy(args, filled, args.Length);
             // A native signature has no frame to close a type parameter in.
             for (int index = args.Length; index < filled.Length; index++)
-                filled[index] = ParameterDefault(client, signature.argumentTypes[index], signature.argumentTypes[index], subject);
+                filled[index] = ParameterDefault(client, parameters[index], parameters[index], subject);
             return filled;
+        }
+
+        /// <summary>
+        /// #2395. The parameters of the declaration <paramref name="site"/>
+        /// binds to statically: the receiver's static type's member,
+        /// <c>base</c>'s, or the interface member. C# fills a short call from
+        /// its defaults, not the dispatched override's. Null for a static
+        /// receiver or a target with no readable signature.
+        /// </summary>
+        internal static FunctionArgumentTypeInfo[]? StaticCalleeArguments(NeoClient client, CallFunctionPointer site)
+        {
+            if (ReferenceEquals(site.staticCalleeResolution, client.SchemaResolution))
+                return site.staticCalleeArguments;
+            FunctionArgumentTypeInfo[]? arguments = ResolveStaticCalleeArguments(client, site);
+            site.staticCalleeArguments = arguments;
+            site.staticCalleeResolution = client.SchemaResolution;
+            return arguments;
+        }
+
+        private static FunctionArgumentTypeInfo[]? ResolveStaticCalleeArguments(NeoClient client, CallFunctionPointer site)
+        {
+            if (site.interfaceMember is { } declared)
+            {
+                if (!client.TryGetInterface(declared.interfaceId, out Interface? owner))
+                    return null;
+                foreach (KeyValuePair<string, InterfaceMember> entry in owner.members)
+                {
+                    if ((entry.Value.id ?? entry.Key) == declared.memberId)
+                        return entry.Value.argumentTypes?.ToArray();
+                }
+                return null;
+            }
+            if (site.receiver.IsStatic || site.memberId is not string memberId)
+                return null;
+            return CallableArguments(client, memberId);
+        }
+
+        /// <summary>
+        /// #2395. A callable's parameters, with the defaults of the nearest
+        /// row in its override chain that redeclares them. Null when the
+        /// chain declares no signature.
+        /// </summary>
+        internal static FunctionArgumentTypeInfo[]? CallableArguments(NeoClient client, string memberId)
+        {
+            ParameterDefaultValue?[]? own = null;
+            string? cursor = memberId;
+            for (int hops = 0; !string.IsNullOrEmpty(cursor) && hops < 32; hops++)
+            {
+                if (!client.TryGetMember(cursor!, out JsonMember? current))
+                    return null;
+                FunctionArgumentTypeInfo[]? declared;
+                switch (current)
+                {
+                    case NSFunctionMember script:
+                        own ??= script.argumentDefaults;
+                        declared = script.argumentTypes;
+                        break;
+                    case FunctionMember native:
+                        own ??= native.argumentDefaults;
+                        declared = native.argumentTypes;
+                        break;
+                    default:
+                        return null;
+                }
+                if (declared is not null)
+                {
+                    return own is null
+                        ? declared
+                        : NeoParameterDefaults.WithOverrideDefaults(declared, own, $"Override '{memberId}'");
+                }
+                cursor = current.extendsMemberId;
+            }
+            return null;
         }
 
         /// <summary>

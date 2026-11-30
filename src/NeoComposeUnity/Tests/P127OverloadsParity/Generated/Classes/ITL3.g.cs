@@ -36,8 +36,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "81004460-af3b-4a6a-903c-3e47bc7e3784" => (ITL3<T>)(object)new ITL3D(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "49e37c74-6f70-4325-b735-4893f540f2d7" => new ITL3<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "dd6fe81a-889a-47a8-aeb1-ba168fbe7423" => (ITL3<T>)(object)new ITL3D(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "aa4432cb-374a-4244-bb9e-5c362b8de60b" => new ITL3<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'ITL3' without a concrete client type id."),
                 };
             });
@@ -50,8 +50,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "81004460-af3b-4a6a-903c-3e47bc7e3784" => (ITL3<T>)(object)new ITL3D(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "49e37c74-6f70-4325-b735-4893f540f2d7" => new ITL3<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "dd6fe81a-889a-47a8-aeb1-ba168fbe7423" => (ITL3<T>)(object)new ITL3D(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "aa4432cb-374a-4244-bb9e-5c362b8de60b" => new ITL3<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'ITL3' without a concrete client type id."),
                 };
             });
