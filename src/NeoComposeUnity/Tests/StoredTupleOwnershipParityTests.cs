@@ -80,7 +80,9 @@ namespace NeoCompose.Tests
         /// List&lt;(object, int)&gt; entry keeps its class values owned.
         /// ryanbliss/neo-compose-dotnet#553. Storing a boxed list again after
         /// it leaves its List&lt;object&gt; entry throws "is not backed by a Neo value",
-        /// in any object slot.
+        /// in any object slot, and so does moving a List&lt;Item&gt; to another
+        /// entry of its dictionary. A boxed list re-added to its
+        /// List&lt;(object, int)&gt; throws "Cannot set IntMember".
         /// ryanbliss/neo-compose-dotnet#554. A whole assignment that lists one
         /// local List&lt;Item&gt; twice stores its class value in two rows.
         /// ryanbliss/neo-compose-dotnet#555. Boxing a collection that lists one
@@ -105,6 +107,8 @@ namespace NeoCompose.Tests
             ["BoxReaddToFieldLocal"] = (DuplicateRow, true),
             ["BoxReaddIntsToField"] = ("Cannot set IntMember", true),
             ["BoxReaddTuplesToField"] = ("requires a tuple value", true),
+            ["BoxReaddTupleEntryInts"] = ("Cannot set IntMember", true),
+            ["TypedReaddToOtherEntry"] = (Unbacked, true),
             ["RefuseDupClassList"] = (null, false),
             ["DupBoxedField"] = ("would share", false),
         });
@@ -134,6 +138,21 @@ namespace NeoCompose.Tests
                         divergences[$"Rel{shape}{payload}{suffix}"] = ("already owned", false);
             foreach (var (name, logged) in UnbackedReadds)
                 divergences[name] = (Unbacked, logged);
+            // #553. Storing a removed box again throws before the owner check
+            // can refuse a class value that gained another owner meanwhile; a
+            // boxed tuple list throws "requires a tuple value" there.
+            foreach (string destination in new[] { "Field", "Static", "DictEntry", "TupleField", "TupleEntry", "ListAdd", "WholeList", "WholeDict", "WholeTupleList", "Constructor", "Local" })
+            {
+                bool logged = destination is not ("Static" or "Constructor");
+                divergences[$"RefuseFreeBox{destination}List"] = (Unbacked, logged);
+                divergences[$"RefuseFreeBox{destination}Dict"] = (Unbacked, logged);
+                divergences[$"RefuseFreeBox{destination}Tuples"] = ("requires a tuple value", logged);
+            }
+            // #546. Adding a boxed collection to a local List<(object, int)> or
+            // Dictionary<string, (object, int)> throws its error.
+            foreach (string shape in new[] { "EntrySelf", "EntryItem", "Dict" })
+                foreach (string payload in new[] { "List", "Dict", "Items", "Tuples" })
+                    divergences[$"BoxKeep{shape}{payload}Local"] = (DuplicateRow, true);
             return divergences;
         }
 
