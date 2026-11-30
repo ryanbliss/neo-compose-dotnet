@@ -22,6 +22,7 @@ namespace NeoCompose.Tests
         [TestCase("Read", 6)]
         [TestCase("ReadGeneric", 6)]
         [TestCase("ReadControlled", 6)]
+        [TestCase("ReadNested", 22)]
         public void SourceReplay(string probe, int expected)
         {
             using NeoClient client = Client();

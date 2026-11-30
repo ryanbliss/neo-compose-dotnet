@@ -35,7 +35,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class RcPen : NeoGeneratedClassValue, IReadOnlyRcPen
     {
         internal RcPen(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "021bf1df-67b8-42e0-b5a1-03ccfb3ce334", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "a1542480-7141-432c-b30c-4d6540b2cf86", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -54,12 +54,12 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "021bf1df-67b8-42e0-b5a1-03ccfb3ce334",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pet", "ec274a8f-d18b-4f8b-8348-26e9a4dbab23", Pet),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Other", "aa006bda-0aeb-45d0-af87-612a6dc0b268", Other),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Spare", "c50d6946-69ea-437b-aa56-8a4b2d427589", Spare),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Voice", "7ecdf63d-17a4-41d9-95a8-e4d3e52d7f8f", Voice),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Obj", "6e0cffbe-136b-4ee9-87cb-f94e5d5459e6", Obj)
+                "a1542480-7141-432c-b30c-4d6540b2cf86",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pet", "91f59cd7-bf7a-4e55-a9c9-6857081d877c", Pet),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Other", "5a57b76e-588d-4aeb-8431-65e07d1df157", Other),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Spare", "061ecf1b-be0f-438a-995a-312c338c7507", Spare),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Voice", "bb5e5cde-87dc-4488-b4db-2a605df58f24", Voice),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Obj", "fcafead5-de30-4558-8120-92db96ff3a15", Obj)
             );
         }
 

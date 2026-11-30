@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class NlBox<T> : NeoGeneratedClassValue, IReadOnlyNlBox<T>
     {
         internal NlBox(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "9397c1fa-8b42-430e-9988-a604e6bbd9c1", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "2b872420-21a5-4180-80d5-84ef2d3128d6", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -36,7 +36,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "9397c1fa-8b42-430e-9988-a604e6bbd9c1" => new NlBox<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "2b872420-21a5-4180-80d5-84ef2d3128d6" => new NlBox<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'NlBox' without a concrete client type id."),
                 };
             });
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "9397c1fa-8b42-430e-9988-a604e6bbd9c1" => new NlBox<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "2b872420-21a5-4180-80d5-84ef2d3128d6" => new NlBox<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'NlBox' without a concrete client type id."),
                 };
             });
