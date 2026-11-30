@@ -43,7 +43,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class HeldFarm : NeoGeneratedClassValue, IReadOnlyHeldFarm
     {
         internal HeldFarm(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "b79743be-e029-4fcb-b37b-c26d472abefa", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "033f4f9a-3fe1-4946-b83b-f3c7208e01ba", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -62,16 +62,16 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "b79743be-e029-4fcb-b37b-c26d472abefa",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cats", "c4b69da6-5725-406c-a9f2-3bb77f42d0bb", Cats),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Nums", "8b850066-1c7a-465e-810a-86bb4b8fcca4", Nums),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("ByName", "9d037f68-d085-4b6c-8bc8-631ef8b3e0d3", ByName),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Grid", "e97a6cb9-9940-44d0-8155-7ebff27427e4", Grid),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("ListByName", "e9db3253-c0ac-47ca-a858-6f49d2e5eebb", ListByName),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Herd", "9520f7ee-48a1-4764-85ea-88372d9d30cf", Herd),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Next", "7e3f1f1a-66cb-426c-bd6a-d0ba09356201", Next),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pet", "cd32fd44-8b58-40fb-9359-286f7096fdd5", Pet),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Deep", "f5c9c070-7b12-4e54-ad61-45a8e42cc497", Deep)
+                "033f4f9a-3fe1-4946-b83b-f3c7208e01ba",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cats", "6dce4ea7-c5e6-4b7f-bee8-06b586919d4f", Cats),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Nums", "25d3bda6-c277-42c9-bad9-fdea843dfb91", Nums),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("ByName", "4973650b-fadb-4d88-8251-866c9801733f", ByName),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Grid", "bd9b8ce9-f015-4c42-9b3b-805528f54fe9", Grid),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("ListByName", "07718990-ef66-400d-9dee-78c520c8eeba", ListByName),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Herd", "b6a0064b-539b-4407-a3c0-27549d9dea4c", Herd),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Next", "5608f227-7a08-4f0b-b2e0-d86d9fa485de", Next),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pet", "3fefcd41-2f2c-4a67-a3ce-45340d9f342a", Pet),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Deep", "72bb3bac-a386-4c26-ada1-aa908c1f3459", Deep)
             );
         }
 

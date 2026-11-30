@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class CcMapInit : NeoGeneratedClassValue, IReadOnlyCcMapInit
     {
         internal CcMapInit(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "91a12ebe-f1d6-4ec1-8a75-07cd7ad60bce", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "08fa0c58-2d78-41ad-ae65-e1eef58999fc", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,12 +39,12 @@ namespace NeoCompose.Tests.P127TypesParity
         }
 
         public CcMapInit(IReadOnlyDictionary<string, int> v)
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "91a12ebe-f1d6-4ec1-8a75-07cd7ad60bce", "ddd066b7-8d78-409e-95d9-1d944238194b", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("v", v) }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "08fa0c58-2d78-41ad-ae65-e1eef58999fc", "311471c9-f39b-4717-aabc-e3f2bba224b3", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("v", v) }), false, NeoValueOwnership.Session)
         {
         }
 
         public CcMapInit()
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "91a12ebe-f1d6-4ec1-8a75-07cd7ad60bce", null, new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "08fa0c58-2d78-41ad-ae65-e1eef58999fc", null, new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
         {
         }
 
@@ -118,7 +118,7 @@ namespace NeoCompose.Tests.P127TypesParity
             }
         }
 
-        [NeoMemberMethod("20786823-662b-472a-a914-f6a90ed209f3")]
+        [NeoMemberMethod("700f592b-8c59-42a6-9ffb-4be485268a9e")]
         public void Init(IReadOnlyDictionary<string, int> x)
         {
             InvokeFunction("Init", (object?)(x));

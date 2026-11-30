@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class OmPen<T> : NeoGeneratedClassValue, IReadOnlyOmPen<T>
     {
         internal OmPen(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "659ba38a-8af8-44dd-80c3-c143a19c9837", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "9870a74b-5320-459f-a9c4-e1e8ed368588", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -36,7 +36,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "659ba38a-8af8-44dd-80c3-c143a19c9837" => new OmPen<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "9870a74b-5320-459f-a9c4-e1e8ed368588" => new OmPen<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'OmPen' without a concrete client type id."),
                 };
             });
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "659ba38a-8af8-44dd-80c3-c143a19c9837" => new OmPen<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "9870a74b-5320-459f-a9c4-e1e8ed368588" => new OmPen<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'OmPen' without a concrete client type id."),
                 };
             });

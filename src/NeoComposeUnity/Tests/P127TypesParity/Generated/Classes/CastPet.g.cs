@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class CastPet : NeoGeneratedClassValue, IReadOnlyCastPet
     {
         internal CastPet(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "85ead885-1562-4c49-9a0e-8de61d528577", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "e07a81e9-e65e-44b8-b108-8151221a657f", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "85ead885-1562-4c49-9a0e-8de61d528577");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "e07a81e9-e65e-44b8-b108-8151221a657f");
         }
 
         internal static CastPet Create(NeoClient client, NeoMemberClass node)
@@ -52,8 +52,8 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "039940d0-05c2-490a-8f3e-4ab1c1f36e70" => new CastDog(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "3e97ee57-97e4-48fd-8b68-5835ec160341" => new CastCat(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "712f5934-fa0b-45f7-a4d0-9d8feb8b22db" => new CastCat(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "9fc65f70-29a5-4076-85bf-238f865706a3" => new CastDog(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new CastPet(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -66,8 +66,8 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "039940d0-05c2-490a-8f3e-4ab1c1f36e70" => new CastDog(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "3e97ee57-97e4-48fd-8b68-5835ec160341" => new CastCat(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "712f5934-fa0b-45f7-a4d0-9d8feb8b22db" => new CastCat(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "9fc65f70-29a5-4076-85bf-238f865706a3" => new CastDog(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new CastPet(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
@@ -77,9 +77,9 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "039940d0-05c2-490a-8f3e-4ab1c1f36e70" => new CastDog(client, value, !saved),
-                "3e97ee57-97e4-48fd-8b68-5835ec160341" => new CastCat(client, value, !saved),
-                "85ead885-1562-4c49-9a0e-8de61d528577" => new CastPet(client, value, !saved),
+                "712f5934-fa0b-45f7-a4d0-9d8feb8b22db" => new CastCat(client, value, !saved),
+                "9fc65f70-29a5-4076-85bf-238f865706a3" => new CastDog(client, value, !saved),
+                "e07a81e9-e65e-44b8-b108-8151221a657f" => new CastPet(client, value, !saved),
                 _ => null,
             };
         }
