@@ -53,6 +53,8 @@
     "class CHI { public (HI, int) T; public CHI(Item w) { T = (new HI(w), 1); } }",
     "class PI { public Item Value; }",
     "class WI(Item v) { public PI P = new PI { Value = v }; }",
+    "class SibL { public List<int> IL = []; public Dictionary<string, int> ID = {}; public Dictionary<string, Item> PD = {}; public Dictionary<string, (Item, int)> D = {}; public List<Item> PL = []; public SibL(Item w) { PL.Add(w); } }",
+    "class SibS { public List<int> IL = []; public Dictionary<string, int> ID = {}; public Dictionary<string, Item> PD = {}; public Dictionary<string, (Item, int)> D = {}; public Set<Item> S = []; public SibS(Item w) { S.Add(w); } }",
     "class St {",
     "  public static Bag B = new Bag();",
     "  public static (int, int) P = (1, 2);",
@@ -81,6 +83,10 @@
     "  public static CHI CHIX = new CHI(new Item());",
     "  public static WI WIX = new WI(new Item());",
     "  public static object WOX = new WI(new Item());",
+    "  public static SibL SibLX = new SibL(new Item());",
+    "  public static SibL SibLY = new SibL(new Item());",
+    "  public static SibS SibSX = new SibS(new Item());",
+    "  public static SibS SibSY = new SibS(new Item());",
     "}",
     "class Mx {",
     "  public object O = 1;",
@@ -381,6 +387,12 @@
     "  public static bool MxStoredObjCollectionReleases() { Items c = new(); Item x = new(); Sx.M.O = [(x, 1)]; Sx.M.O = 1; c.Values.Add(x); return c.Values.Count == 1; }",
     "  public static bool MxStoredObjListReleases() { Items c = new(); Item x = new(); Sx.M.O = [x]; Sx.M.O = 1; c.Values.Add(x); return c.Values.Count == 1; }",
     "  public static bool MxStoredObjTupleReleases() { Items c = new(); Item x = new(); Sx.M.O = (x, 1); Sx.M.O = 1; c.Values.Add(x); return c.Values.Count == 1; }",
+    "  public static bool SibLSiblingWrites() { St.SibLX.IL.Add(2); St.SibLX.ID[\"k\"] = 4; Item p = new(); p.V = 3; St.SibLX.PD[\"k\"] = p; Item t = new(); t.V = 5; St.SibLX.D[\"k\"] = (t, 1); var a = St.SibLX; a.IL.Add(6); return St.SibLX.IL.Count == 2 && St.SibLX.IL[1] == 6 && St.SibLX.ID[\"k\"] == 4 && St.SibLX.PD[\"k\"].V == 3 && St.SibLX.D[\"k\"].Item1.V == 5 && St.SibLX.PL.Count == 1 && St.SibLX.PL[0].V == 0; }",
+    "  public static void SibLSiblingEditWrite() { St.SibLY.IL.Add(2); St.SibLY.ID[\"k\"] = 4; Item p = new(); p.V = 3; St.SibLY.PD[\"k\"] = p; Item t = new(); t.V = 5; St.SibLY.D[\"k\"] = (t, 1); }",
+    "  public static bool SibLSiblingEdit() { bool read = St.SibLY.IL.Count == 1 && St.SibLY.IL[0] == 2 && St.SibLY.ID[\"k\"] == 4 && St.SibLY.PD[\"k\"].V == 3 && St.SibLY.D[\"k\"].Item1.V == 5 && St.SibLY.PL.Count == 1 && St.SibLY.PL[0].V == 0; St.SibLY.ID[\"j\"] = 7; Item q = new(); q.V = 8; St.SibLY.PD[\"j\"] = q; St.SibLY.D[\"j\"] = (q.Clone(), 2); return read && St.SibLY.ID.Count == 2 && St.SibLY.PD[\"j\"].V == 8 && St.SibLY.D[\"j\"].Item1.V == 8; }",
+    "  public static bool SibSSiblingWrites() { St.SibSX.IL.Add(2); St.SibSX.ID[\"k\"] = 4; Item p = new(); p.V = 3; St.SibSX.PD[\"k\"] = p; Item t = new(); t.V = 5; St.SibSX.D[\"k\"] = (t, 1); var a = St.SibSX; a.IL.Add(6); return St.SibSX.IL.Count == 2 && St.SibSX.IL[1] == 6 && St.SibSX.ID[\"k\"] == 4 && St.SibSX.PD[\"k\"].V == 3 && St.SibSX.D[\"k\"].Item1.V == 5 && St.SibSX.S.Count == 1; }",
+    "  public static void SibSSiblingEditWrite() { St.SibSY.IL.Add(2); St.SibSY.ID[\"k\"] = 4; Item p = new(); p.V = 3; St.SibSY.PD[\"k\"] = p; Item t = new(); t.V = 5; St.SibSY.D[\"k\"] = (t, 1); }",
+    "  public static bool SibSSiblingEdit() { bool read = St.SibSY.IL.Count == 1 && St.SibSY.IL[0] == 2 && St.SibSY.ID[\"k\"] == 4 && St.SibSY.PD[\"k\"].V == 3 && St.SibSY.D[\"k\"].Item1.V == 5 && St.SibSY.S.Count == 1; St.SibSY.ID[\"j\"] = 7; Item q = new(); q.V = 8; St.SibSY.PD[\"j\"] = q; St.SibSY.D[\"j\"] = (q.Clone(), 2); return read && St.SibSY.ID.Count == 2 && St.SibSY.PD[\"j\"].V == 8 && St.SibSY.D[\"j\"].Item1.V == 8; }",
     "}"
   ],
   "returns": {
@@ -444,7 +456,9 @@
     "MxObjDictReleases": true,
     "MxStoredObjCollectionReleases": true,
     "MxStoredObjListReleases": true,
-    "MxStoredObjTupleReleases": true
+    "MxStoredObjTupleReleases": true,
+    "SibLSiblingWrites": true,
+    "SibSSiblingWrites": true
   },
   "refuses": {
     "RefuseListThenTuple": "already owned",
@@ -575,6 +589,8 @@
     "MxObjDictMutated": true,
     "MxObjSetMutated": true,
     "MxObjListEntryMutated": true,
-    "MxObjClassListMutated": true
+    "MxObjClassListMutated": true,
+    "SibLSiblingEdit": true,
+    "SibSSiblingEdit": true
   }
 }
