@@ -1981,6 +1981,40 @@ namespace NeoCompose.Runtime
             }
         }
 
+        /// <summary>
+        /// <paramref name="binding"/> as NeoScript reads it, the
+        /// <see cref="ReadDialogueSets(TypeInfo)"/> rule over a runtime type: a
+        /// <c>Set&lt;NeoDialogueReference&gt;</c> at any depth is the
+        /// <c>Set&lt;string&gt;</c> it compiles as. A declaration (a base class's
+        /// or an interface's arguments) spells the declared one; interface
+        /// dispatch reads it here. The same instance when it names no dialogue set.
+        /// </summary>
+        internal static TypeBinding ReadDialogueSets(TypeBinding binding)
+        {
+            if (binding.Kind != TypeBindingKind.Closed || binding.Bindings is not { Count: > 0 } arguments)
+                return binding;
+            if (binding.Head!.Type == MemberKind.Set
+                && arguments.TryGetValue("0", out TypeBinding? element)
+                && element.Kind == TypeBindingKind.Closed
+                && element.Head!.Type == MemberKind.DialogueLookup)
+            {
+                return TypeBinding.Closed(binding.Head, new Dictionary<string, TypeBinding>(1, StringComparer.Ordinal)
+                {
+                    ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.String, true)),
+                });
+            }
+            Dictionary<string, TypeBinding>? read = null;
+            foreach (KeyValuePair<string, TypeBinding> pair in arguments)
+            {
+                TypeBinding next = ReadDialogueSets(pair.Value);
+                if (ReferenceEquals(next, pair.Value))
+                    continue;
+                read ??= new Dictionary<string, TypeBinding>(arguments, StringComparer.Ordinal);
+                read[pair.Key] = next;
+            }
+            return read is null ? binding : TypeBinding.Closed(binding.Head, read);
+        }
+
         private static TypeInfo WithEntry(TypeInfo type, TypeInfo entry, Action<TypeInfo, TypeInfo> set)
         {
             TypeInfo read = ReadDialogueSets(entry);

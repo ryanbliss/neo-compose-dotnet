@@ -17,6 +17,7 @@ namespace NeoCompose.Runtime
         private readonly NeoClient client;
         private readonly object schema;
         private readonly bool schemaValidation;
+        private readonly bool readsScriptTypes;
         private readonly Dictionary<TypeBinding, List<TypeBinding>> closures = new();
         private readonly Dictionary<(TypeBinding, TypeBinding), bool> primitiveConformance = new();
         private readonly Dictionary<TypeBinding, bool> ownEquatable = new();
@@ -63,10 +64,11 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private NeoInterfaceDispatch(NeoClient client, bool schemaValidation = false)
+        private NeoInterfaceDispatch(NeoClient client, bool schemaValidation = false, bool readsScriptTypes = false)
         {
             this.client = client;
             this.schemaValidation = schemaValidation;
+            this.readsScriptTypes = readsScriptTypes;
             schema = client.SchemaResolution;
         }
 
@@ -74,8 +76,14 @@ namespace NeoCompose.Runtime
         // runtime dispatch continues to require fully closed constructions.
         internal static NeoInterfaceDispatch ForSchemaValidation(NeoClient client) => new(client, schemaValidation: true);
 
+        // Runtime dispatch compares types as NeoScript reads them, so a dialogue
+        // set a declaration spells (Box<Set<NeoDialogueReference>> as a base,
+        // IHolder<Set<NeoDialogueReference>> listed) is the Set<string> a row's
+        // own arguments and script's types already read as (P105). Every
+        // construction enters through here, declared or requested.
         private TypeBinding DispatchIdentity(TypeBinding binding) => schemaValidation
-            ? SchemaIdentity(binding) : Identity(binding);
+            ? SchemaIdentity(binding)
+            : Identity(readsScriptTypes ? NeoGenericResolution.ReadDialogueSets(binding) : binding);
 
         private static TypeBinding SchemaIdentity(TypeBinding binding) => binding.Kind is TypeBindingKind.Open or TypeBindingKind.MethodParam ? binding
             : TypeBinding.Closed(binding.Head!.WithoutNames().WithRequired(
@@ -84,11 +92,11 @@ namespace NeoCompose.Runtime
 
         internal static NeoInterfaceDispatch Of(NeoClient client)
         {
-            var cache = Caches.GetValue(client, owner => new NeoInterfaceDispatch(owner));
+            var cache = Caches.GetValue(client, owner => new NeoInterfaceDispatch(owner, readsScriptTypes: true));
             if (!ReferenceEquals(cache.schema, client.SchemaResolution))
             {
                 Caches.Remove(client);
-                cache = Caches.GetValue(client, owner => new NeoInterfaceDispatch(owner));
+                cache = Caches.GetValue(client, owner => new NeoInterfaceDispatch(owner, readsScriptTypes: true));
             }
             return cache;
         }
@@ -255,8 +263,15 @@ namespace NeoCompose.Runtime
                         yield return entry;
         }
 
+        private NeoInterfaceDispatch? declaredDispatch;
+
         internal IReadOnlyDictionary<string, NeoGenericEnvEntry> Environment(TypeBinding construction)
         {
+            // An environment types a construction's members, static storage
+            // among them, so it binds the declared arguments; script reads a
+            // closed parameter through CloseContextType.
+            if (readsScriptTypes)
+                return (declaredDispatch ??= new NeoInterfaceDispatch(client)).Environment(construction);
             if (environments.TryGetValue(construction, out var cached))
                 return cached;
             var result = new Dictionary<string, NeoGenericEnvEntry>();
@@ -787,7 +802,7 @@ namespace NeoCompose.Runtime
                 index.Levels.Add(owner.Head!.ClassId!, level);
                 foreach (var symbolic in DeclarationDispatch.Listings(owner.Head.ClassId!).Listed)
                 {
-                    var construction = SchemaIdentity(Substitute(symbolic, owner));
+                    var construction = DispatchIdentity(Substitute(symbolic, owner));
                     var entry = new ListingEntry(level, index.All.Count, symbolic, construction);
                     index.All.Add(entry);
                     IndexConstruction(index, construction, entry);
