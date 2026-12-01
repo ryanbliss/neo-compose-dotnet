@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.82.1] - 2026-12-01
+
+- Fixed: `x is T` and `x is T name`, with `T` a type parameter of the enclosing class, test against the type the receiver binds `T` to. They were always false, so `if (Effects.Index.Kind[effect.Kind] is T existing) { Effects.Remove(existing); }` never removed the old entry and a unique index later failed with "contains duplicate key(s)". A `T` that nothing binds matches any non-null value, as in the Compose runtime. No API changes.
+
 ## [0.82.0] - 2026-11-28
 
 - Fixed: edit-mode loads no longer hang waiting for audio data. `NeoAssetDatabase.LoadDefaultAsync`, `PreloadAudioAsync`, and `NeoLoader` still request preloaded audio data in edit mode, but only wait for it in play mode. In edit mode a background-loading clip whose data was unloaded can stay `Loading` until play mode runs, so editor tooling such as the post-synchronize processor could wait forever. No API changes.

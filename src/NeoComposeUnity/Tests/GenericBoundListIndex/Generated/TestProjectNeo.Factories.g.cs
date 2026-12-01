@@ -16,10 +16,11 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         internal static readonly IReadOnlyDictionary<string, Func<NeoClient, NeoDetachedValue, bool, NeoGeneratedClassValue?>> NeoDetachedValueFactories =
             new Dictionary<string, Func<NeoClient, NeoDetachedValue, bool, NeoGeneratedClassValue?>>
             {
-                ["45b5b263-67d1-4220-93ef-25f2ece33898"] = (client, value, saved) => global::NeoCompose.Tests.GenericBoundListIndex.Burn.CreateDetached(client, value, saved),
+                ["135b683d-7d49-4f67-b034-01c33a49bd7c"] = (client, value, saved) => global::NeoCompose.Tests.GenericBoundListIndex.Poison.CreateDetached(client, value, saved),
+                ["2ef9f4a1-34c9-495a-b0b8-022e05e6aaff"] = (client, value, saved) => global::NeoCompose.Tests.GenericBoundListIndex.Burns.CreateDetached(client, value, saved),
                 ["96c616e0-e204-5f56-9f77-90b195896a5a"] = (client, value, saved) => global::NeoCompose.Tests.GenericBoundListIndex.User.CreateDetached(client, value, saved),
-                ["a864a8e2-fba3-4a11-830c-2046dcb09596"] = (client, value, saved) => global::NeoCompose.Tests.GenericBoundListIndex.Poison.CreateDetached(client, value, saved),
-                ["dfeda1ce-021a-4d64-afe4-57b0d3830c25"] = (client, value, saved) => global::NeoCompose.Tests.GenericBoundListIndex.Probe.CreateDetached(client, value, saved),
+                ["be8c2815-45bf-4eaf-a6e3-1226bd01c3a7"] = (client, value, saved) => global::NeoCompose.Tests.GenericBoundListIndex.Burn.CreateDetached(client, value, saved),
+                ["dca1c35a-0a51-4c1e-86f4-826fff2cc1be"] = (client, value, saved) => global::NeoCompose.Tests.GenericBoundListIndex.Probe.CreateDetached(client, value, saved),
                 ["root-assets-class-id"] = (client, value, saved) => global::NeoCompose.Tests.GenericBoundListIndex.Assets.CreateDetached(client, value, saved),
                 ["root-save-class-id"] = (client, value, saved) => global::NeoCompose.Tests.GenericBoundListIndex.Save.CreateDetached(client, value, saved),
                 ["root-session-class-id"] = (client, value, saved) => global::NeoCompose.Tests.GenericBoundListIndex.Session.CreateDetached(client, value, saved),
@@ -28,10 +29,11 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         private static readonly IReadOnlyDictionary<string, NeoGeneratedTypesSupport.ReadOnlyClassFactory> DialogueReadOnlyValueFactories =
             new Dictionary<string, NeoGeneratedTypesSupport.ReadOnlyClassFactory>
             {
-                ["45b5b263-67d1-4220-93ef-25f2ece33898"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Burn.Create(client, node),
+                ["135b683d-7d49-4f67-b034-01c33a49bd7c"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Poison.Create(client, node),
+                ["2ef9f4a1-34c9-495a-b0b8-022e05e6aaff"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Burns.Create(client, node),
                 ["96c616e0-e204-5f56-9f77-90b195896a5a"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.User.Create(client, node),
-                ["a864a8e2-fba3-4a11-830c-2046dcb09596"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Poison.Create(client, node),
-                ["dfeda1ce-021a-4d64-afe4-57b0d3830c25"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Probe.Create(client, node),
+                ["be8c2815-45bf-4eaf-a6e3-1226bd01c3a7"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Burn.Create(client, node),
+                ["dca1c35a-0a51-4c1e-86f4-826fff2cc1be"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Probe.Create(client, node),
                 ["root-assets-class-id"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Assets.Create(client, node),
                 ["root-save-class-id"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Save.Create(client, node),
                 ["root-session-class-id"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Session.Create(client, node),
@@ -43,10 +45,11 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         private static readonly IReadOnlyDictionary<string, NeoGeneratedTypesSupport.WritableClassFactory> DialogueWritableValueFactories =
             new Dictionary<string, NeoGeneratedTypesSupport.WritableClassFactory>
             {
-                ["45b5b263-67d1-4220-93ef-25f2ece33898"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Burn.CreateWritable(client, node),
+                ["135b683d-7d49-4f67-b034-01c33a49bd7c"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Poison.CreateWritable(client, node),
+                ["2ef9f4a1-34c9-495a-b0b8-022e05e6aaff"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Burns.CreateWritable(client, node),
                 ["96c616e0-e204-5f56-9f77-90b195896a5a"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.User.CreateWritable(client, node),
-                ["a864a8e2-fba3-4a11-830c-2046dcb09596"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Poison.CreateWritable(client, node),
-                ["dfeda1ce-021a-4d64-afe4-57b0d3830c25"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Probe.CreateWritable(client, node),
+                ["be8c2815-45bf-4eaf-a6e3-1226bd01c3a7"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Burn.CreateWritable(client, node),
+                ["dca1c35a-0a51-4c1e-86f4-826fff2cc1be"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Probe.CreateWritable(client, node),
                 ["root-assets-class-id"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Assets.CreateWritable(client, node),
                 ["root-save-class-id"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Save.CreateWritable(client, node),
                 ["root-session-class-id"] = (client, node) => global::NeoCompose.Tests.GenericBoundListIndex.Session.CreateWritable(client, node),
@@ -58,10 +61,11 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         internal static readonly IReadOnlyDictionary<Type, string> NeoClassIdsByType =
             new Dictionary<Type, string>
             {
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Burn)] = "45b5b263-67d1-4220-93ef-25f2ece33898",
+                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Poison)] = "135b683d-7d49-4f67-b034-01c33a49bd7c",
+                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Burns)] = "2ef9f4a1-34c9-495a-b0b8-022e05e6aaff",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.User)] = "96c616e0-e204-5f56-9f77-90b195896a5a",
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Poison)] = "a864a8e2-fba3-4a11-830c-2046dcb09596",
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Probe)] = "dfeda1ce-021a-4d64-afe4-57b0d3830c25",
+                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Burn)] = "be8c2815-45bf-4eaf-a6e3-1226bd01c3a7",
+                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Probe)] = "dca1c35a-0a51-4c1e-86f4-826fff2cc1be",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Assets)] = "root-assets-class-id",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Save)] = "root-save-class-id",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Session)] = "root-session-class-id",
@@ -70,18 +74,20 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         internal static readonly IReadOnlyDictionary<Type, string> NeoTypeArgumentClassIds =
             new Dictionary<Type, string>
             {
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.StatusEffectBase)] = "2bbddced-78ef-4e78-b30e-5f86ae1b5992",
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyStatusEffectBase)] = "2bbddced-78ef-4e78-b30e-5f86ae1b5992",
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Burn)] = "45b5b263-67d1-4220-93ef-25f2ece33898",
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyBurn)] = "45b5b263-67d1-4220-93ef-25f2ece33898",
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.StatusEffects<>)] = "498f3353-c96b-4799-91e2-7b2106f8f833",
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyStatusEffects<>)] = "498f3353-c96b-4799-91e2-7b2106f8f833",
+                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Poison)] = "135b683d-7d49-4f67-b034-01c33a49bd7c",
+                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyPoison)] = "135b683d-7d49-4f67-b034-01c33a49bd7c",
+                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Burns)] = "2ef9f4a1-34c9-495a-b0b8-022e05e6aaff",
+                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyBurns)] = "2ef9f4a1-34c9-495a-b0b8-022e05e6aaff",
+                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.StatusEffects<>)] = "3594e0fe-17a6-4fd2-b80e-00ed7ffc18b7",
+                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyStatusEffects<>)] = "3594e0fe-17a6-4fd2-b80e-00ed7ffc18b7",
+                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.StatusEffectBase)] = "5d67a6c6-27de-4514-ad81-d8b90e671b70",
+                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyStatusEffectBase)] = "5d67a6c6-27de-4514-ad81-d8b90e671b70",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.User)] = "96c616e0-e204-5f56-9f77-90b195896a5a",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyUser)] = "96c616e0-e204-5f56-9f77-90b195896a5a",
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Poison)] = "a864a8e2-fba3-4a11-830c-2046dcb09596",
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyPoison)] = "a864a8e2-fba3-4a11-830c-2046dcb09596",
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Probe)] = "dfeda1ce-021a-4d64-afe4-57b0d3830c25",
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyProbe)] = "dfeda1ce-021a-4d64-afe4-57b0d3830c25",
+                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Burn)] = "be8c2815-45bf-4eaf-a6e3-1226bd01c3a7",
+                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyBurn)] = "be8c2815-45bf-4eaf-a6e3-1226bd01c3a7",
+                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Probe)] = "dca1c35a-0a51-4c1e-86f4-826fff2cc1be",
+                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyProbe)] = "dca1c35a-0a51-4c1e-86f4-826fff2cc1be",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Assets)] = "root-assets-class-id",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyAssets)] = "root-assets-class-id",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Save)] = "root-save-class-id",
@@ -93,7 +99,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         internal static readonly IReadOnlyDictionary<Type, string> NeoTypeArgumentEnumIds =
             new Dictionary<Type, string>
             {
-                [typeof(StatusEffectKind)] = "fa9d43f6-d600-4c64-8da4-e9e6357e5f07",
+                [typeof(StatusEffectKind)] = "8793ae1f-d474-4e97-bbf8-029beb5be6c7",
             };
     }
 }

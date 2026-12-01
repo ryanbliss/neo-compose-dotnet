@@ -44,9 +44,9 @@ namespace NeoCompose.Tests.GenericBoundListIndex
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "a864a8e2-fba3-4a11-830c-2046dcb09596",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Kind", "8e1d69cd-2715-49aa-8462-14c1721d0c55", Kind),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Turns", "26eab1ab-4478-4b9f-902f-835a4e81d1be", Turns)
+                "135b683d-7d49-4f67-b034-01c33a49bd7c",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Kind", "b8f02d07-9be9-42f7-8921-d8edaebc8aa4", Kind),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Turns", "8efa7fe2-b80a-4d84-afc2-53aebf80c534", Turns)
             );
         }
 

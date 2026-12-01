@@ -40,6 +40,13 @@ namespace NeoCompose.Tests
                 "MissingKey" => G.Probe.MissingKey(),
                 "RekeyedLookup" => G.Probe.RekeyedLookup(),
                 "MixedLookup" => G.Probe.MixedLookup(),
+                "SetReplaces" => G.Probe.SetReplaces(),
+                "StoredSetReplaces" => G.Probe.StoredSetReplaces(),
+                "StoredUnorderedSetReplaces" => G.Probe.StoredUnorderedSetReplaces(),
+                "StoredIndexedEntryPosition" => G.Probe.StoredIndexedEntryPosition(),
+                "StoredUnorderedIndexedEntryContained" => G.Probe.StoredUnorderedIndexedEntryContained(),
+                "StoredRemoveAbsent" => G.Probe.StoredRemoveAbsent(),
+                "TemporaryIsT" => G.Probe.TemporaryIsT(),
                 _ => throw new AssertionException("Unmapped case " + name),
             };
             Assert.That(JToken.DeepEquals(JToken.FromObject(actual), expected), Is.True, $"{name}: expected {expected}, got {actual}");
@@ -63,6 +70,15 @@ namespace NeoCompose.Tests
             Assert.IsNull(kind[G.StatusEffectKind.Burn]);
             Assert.AreEqual(5, kind[G.StatusEffectKind.Poison]!.Heat);
             Assert.AreEqual(5, effects.Get(G.StatusEffectKind.Poison).Heat);
+        }
+
+        [Test]
+        public void TemporaryOfAnotherClassIsNotT()
+        {
+            using NeoClient client = Client();
+            using var project = new G.TestProjectNeo(client);
+            // Not in the shared fixture: `neo test` answers `is T` true here (neo-compose#2699).
+            Assert.AreEqual(0, G.Probe.Live.Accepts(new G.Poison(Kind: G.StatusEffectKind.Poison)));
         }
 
         private static NeoClient Client() =>

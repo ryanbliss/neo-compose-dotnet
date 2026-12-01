@@ -46,10 +46,10 @@ namespace NeoCompose.Tests.GenericBoundListIndex
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "45b5b263-67d1-4220-93ef-25f2ece33898",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Kind", "8e1d69cd-2715-49aa-8462-14c1721d0c55", Kind),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Turns", "26eab1ab-4478-4b9f-902f-835a4e81d1be", Turns),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Heat", "593abbe9-df64-4708-a8b9-b8d5056680a1", Heat)
+                "be8c2815-45bf-4eaf-a6e3-1226bd01c3a7",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Kind", "b8f02d07-9be9-42f7-8921-d8edaebc8aa4", Kind),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Turns", "8efa7fe2-b80a-4d84-afc2-53aebf80c534", Turns),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Heat", "68d17dc0-2b07-4f4c-88fc-c19ccdc9ed3c", Heat)
             );
         }
 
@@ -114,7 +114,6 @@ namespace NeoCompose.Tests.GenericBoundListIndex
             }
             set
             {
-                ThrowIfReadOnly("Burn.Heat");
                 NeoGeneratedTypesSupport.SetValue(writableNode, "Heat", NeoGeneratedTypesSupport.Value(value));
             }
         }

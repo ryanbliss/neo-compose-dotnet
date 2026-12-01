@@ -10012,6 +10012,15 @@ namespace NeoCompose.Runtime.NeoScript
                 return false;
             if (value is NeoBox box)
                 return BoxMatches(box, checkType, ctx);
+            // A class type parameter tests as the type its receiver binds. One
+            // nothing closes admits any value, as in the Compose runtime.
+            if (checkType.type == MemberKind.Generic)
+            {
+                TypeInfo closed = CloseContextType(checkType, ctx);
+                if (closed.type == MemberKind.Generic && !NeoFunctionTypeArguments.IsFunctionGeneric(closed))
+                    return true;
+                return RuntimeTypeCheck(value, closed, ctx, seenCollections);
+            }
             if (value is NeoScriptObject { attachedId: null }
                 && checkType.type is not (MemberKind.Class or MemberKind.Interface or MemberKind.Dictionary or MemberKind.Object))
             {
