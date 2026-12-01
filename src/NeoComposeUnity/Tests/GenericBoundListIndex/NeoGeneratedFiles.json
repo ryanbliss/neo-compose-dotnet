@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "projectId": "project-id",
+  "codegenRevision": "f03e30f3bb152fd9f036d6f7dda532c33a0ab73cb21104a53c5c534eb559247f",
+  "files": [
+    {
+      "id": "class:root-assets-class-id",
+      "path": "Generated/Classes/Assets.g.cs",
+      "hash": "ec5f723e1a23bec5a18a5277a82bac038f7bfe78606fd4b78eb778398d343301"
+    },
+    {
+      "id": "class:45b5b263-67d1-4220-93ef-25f2ece33898",
+      "path": "Generated/Classes/Burn.g.cs",
+      "hash": "3d08a2b4e97bab6416c4b562a776ec3db12e7a0582256ed6c72443ea40cc20f5"
+    },
+    {
+      "id": "class:a864a8e2-fba3-4a11-830c-2046dcb09596",
+      "path": "Generated/Classes/Poison.g.cs",
+      "hash": "6b6f3f8c7b3671bda65eb525640bc5659d1626effc06e02c7d79a6a06b37a26a"
+    },
+    {
+      "id": "class:dfeda1ce-021a-4d64-afe4-57b0d3830c25",
+      "path": "Generated/Classes/Probe.g.cs",
+      "hash": "d186dbd2bc7bb8041d6069152278fd4f434e70888afc7b2fd3ee71aa1e8b186b"
+    },
+    {
+      "id": "class:root-save-class-id",
+      "path": "Generated/Classes/Save.g.cs",
+      "hash": "6a8490688e95e8cfec08fe11066c22ac73157fc8402b6e599bb16c4ef06d7269"
+    },
+    {
+      "id": "class:root-session-class-id",
+      "path": "Generated/Classes/Session.g.cs",
+      "hash": "b7889d89ee5ed8ede70041880da7bf94b95c8ac7c520eb6e596fefc344acc04e"
+    },
+    {
+      "id": "class:2bbddced-78ef-4e78-b30e-5f86ae1b5992",
+      "path": "Generated/Classes/StatusEffectBase.g.cs",
+      "hash": "2c0ab9e4085c81b1d18772bd111d2fe3c3f0e3c8dd8350b965bb9ca087dc1514"
+    },
+    {
+      "id": "class:498f3353-c96b-4799-91e2-7b2106f8f833",
+      "path": "Generated/Classes/StatusEffects.g.cs",
+      "hash": "1dfe6f6c8df5ca57ac6cb3d98e9671cb4cef45f86e3eb9c720ec2bc7aab7b6f3"
+    },
+    {
+      "id": "class:96c616e0-e204-5f56-9f77-90b195896a5a",
+      "path": "Generated/Classes/User.g.cs",
+      "hash": "9dd6ed006736d26eaecd513c66ac96a5882f114781f4beb17422cf130bb1d8f3"
+    },
+    {
+      "id": "dialogues:root",
+      "path": "Generated/Dialogues/NeoDialogues.g.cs",
+      "hash": "9130bccd54575ee81a154ad38f69d71f4502f18ab692489ff134fa62100c41e4"
+    },
+    {
+      "id": "enum:fa9d43f6-d600-4c64-8da4-e9e6357e5f07",
+      "path": "Generated/Enums/StatusEffectKind.g.cs",
+      "hash": "520801a8344559770e8068799bce375c215c89ada50ab4ca1ac659ec38300fbe"
+    },
+    {
+      "id": "project:factories",
+      "path": "Generated/TestProjectNeo.Factories.g.cs",
+      "hash": "eaaa86d6df8b73aeb29c5885287768f05d17691697dfe502f6c64db6cf9dc5c8"
+    },
+    {
+      "id": "project:functions",
+      "path": "Generated/TestProjectNeo.Functions.g.cs",
+      "hash": "31b8b033040f95c0ef29437b47ef9b9bed9cc639041d39d5d53d64963ef88fb7"
+    },
+    {
+      "id": "project:client",
+      "path": "Generated/TestProjectNeo.g.cs",
+      "hash": "854b6126b94298a418680394f7f734e2edd3d63915adfa0bc2d85e118fafd4c5"
+    },
+    {
+      "id": "project:user-client",
+      "path": "Generated/TestProjectUserNeo.g.cs",
+      "hash": "69bf4bbce308f2e48820d9b34d56b4182e53a63fdac1ae388946d3a8ca6a3589"
+    }
+  ]
+}
