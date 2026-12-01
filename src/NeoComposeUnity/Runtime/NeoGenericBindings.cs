@@ -989,7 +989,9 @@ namespace NeoCompose.Runtime
         // Class codec — dispatches through the generated per-class
         // Create/CreateWritable factories (reflected once per T), the same
         // registry+checked-cast semantics constructed-Class slots use
-        // (spec Decision 12: instances stay nominal).
+        // (spec Decision 12: instances stay nominal). A construction known
+        // only at runtime resolves its factories through
+        // NeoGeneratedTypesSupport.CreateGenericClassValue instead.
         // ------------------------------------------------------------------
 
         private static class GeneratedFactoryOps<T>

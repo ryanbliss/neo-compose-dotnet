@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.82.2] - 2026-12-01
+
+- Fixed: C# reads an instance of a generic class, such as a `StatusEffect<int>`, through a type it derives from, such as its abstract base `StatusEffectBase`. A member, return value or list entry of the base type builds the closed construction (`StatusEffect<int>`) from the row's own type arguments. Through a base-typed member or return value it failed with "Cannot instantiate abstract generated type 'StatusEffectBase' without a concrete client type id.", and through a generic `StatusEffects<T>.Get` with "Native Function argument 'NSProperty result' could not be converted to StatusEffectBase." Existing generated code picks this up without a new `neo export`. No API changes.
+
 ## [0.82.1] - 2026-12-01
 
 - Fixed: `x is T` and `x is T name`, with `T` a type parameter of the enclosing class, test against the type the receiver binds `T` to. They were always false, so `if (Effects.Index.Kind[effect.Kind] is T existing) { Effects.Remove(existing); }` never removed the old entry and a unique index later failed with "contains duplicate key(s)". A `T` that nothing binds matches any non-null value, as in the Compose runtime. No API changes.

@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "projectId": "project-id",
+  "codegenRevision": "f03e30f3bb152fd9f036d6f7dda532c33a0ab73cb21104a53c5c534eb559247f",
+  "files": [
+    {
+      "id": "class:root-assets-class-id",
+      "path": "Generated/Classes/Assets.g.cs",
+      "hash": "88ba3453d8d870080acdb86b1147970ca0af7c7bf5dc4ce5f1e4eef8fc0f8d9d"
+    },
+    {
+      "id": "class:57d22439-d689-4d07-b468-2ed653d426a4",
+      "path": "Generated/Classes/Effect.g.cs",
+      "hash": "d46a0e1bf99932aaf2b69434a0debe8250770f71913b0ab4ffe72b68ff2d4fa9"
+    },
+    {
+      "id": "class:7f81e058-3964-4f89-ad6a-1b7e465fa7b6",
+      "path": "Generated/Classes/Pair.g.cs",
+      "hash": "26f45ad42b84d2965571c9ea439c83a1abd93219812213bbc10afa1819683c09"
+    },
+    {
+      "id": "class:0eac0993-0e52-49f3-8f26-606df8681a45",
+      "path": "Generated/Classes/Poison.g.cs",
+      "hash": "98da8363fcecdecdc2e9fa735a56c04da50ff85161c0fe588cc353c5fd19356e"
+    },
+    {
+      "id": "class:f4282923-78e2-451b-835c-911a07020d6a",
+      "path": "Generated/Classes/Probe.g.cs",
+      "hash": "2e8c7fad4dfb4055c81ab0ba0e26e0052898bceef33b6e049970fffb16f2ecea"
+    },
+    {
+      "id": "class:root-save-class-id",
+      "path": "Generated/Classes/Save.g.cs",
+      "hash": "67221663022d6fa09157e12d297754e6052cb63ae581169e1a6c116d584da64a"
+    },
+    {
+      "id": "class:root-session-class-id",
+      "path": "Generated/Classes/Session.g.cs",
+      "hash": "75600d35b2049c38de40eac1a8193a174d8eccd06cb966708e6acce538b1331f"
+    },
+    {
+      "id": "class:dccfcb79-ce31-4838-b8da-b30956fc4be1",
+      "path": "Generated/Classes/Stacked.g.cs",
+      "hash": "6cf6dc9bbb8a709f982e2c768fd7587aa1d0a1bd8998872bfaa389676f44a358"
+    },
+    {
+      "id": "class:5ac1a6db-8793-4a49-9dfd-4ad35746cf43",
+      "path": "Generated/Classes/StatusEffect.g.cs",
+      "hash": "f70ba41d1683cf93c44df0df68fd8a3623eb906063c9002717011113cad373bd"
+    },
+    {
+      "id": "class:566e4058-1025-4c22-96c2-872ace6bd521",
+      "path": "Generated/Classes/StatusEffectBase.g.cs",
+      "hash": "8e7d4a56ae8bac814e4206c0a4ee057ea1e12b19f31c5bc4e522d2fe0f2f0662"
+    },
+    {
+      "id": "class:e7014bda-4cfe-4285-aee6-c915e2c5669f",
+      "path": "Generated/Classes/StatusEffects.g.cs",
+      "hash": "37f1cad2c8f6176ad1f447ea7d44577d770c335824893c27cce0f86b395d2065"
+    },
+    {
+      "id": "class:e621d379-3fde-4c09-bcfe-75188daf1db4",
+      "path": "Generated/Classes/StatusEffectsManager.g.cs",
+      "hash": "e17446ac9cf62d83354c63f2a3317a0f3908b85ecdcbe8b71b68ef7fc17b46f9"
+    },
+    {
+      "id": "class:956bb879-0604-4a1c-b575-71b0f6413086",
+      "path": "Generated/Classes/Timed.g.cs",
+      "hash": "28891b6c6fadb290656c3348939f20e73667b41d162fbf282ef54c6750d4158d"
+    },
+    {
+      "id": "class:96c616e0-e204-5f56-9f77-90b195896a5a",
+      "path": "Generated/Classes/User.g.cs",
+      "hash": "a8f59585ed6c7dbb550f25a96e1e02d1f9c42d451555d333022aa2bdd8badbdf"
+    },
+    {
+      "id": "dialogues:root",
+      "path": "Generated/Dialogues/NeoDialogues.g.cs",
+      "hash": "3e5be3a3d5bbec56c6596cbaf6f37d3e869b5ca601910228bee6704827982274"
+    },
+    {
+      "id": "enum:4a3846f0-c563-4f13-ab81-01988d9d2149",
+      "path": "Generated/Enums/StatusEffectKind.g.cs",
+      "hash": "36f2891cde539c1ffc5c186bc47ebda52c06fe397cfb59ec6f12c33d6628310c"
+    },
+    {
+      "id": "project:factories",
+      "path": "Generated/TestProjectNeo.Factories.g.cs",
+      "hash": "f8322d09e464d7fbc858cf834476e54ed9441750449fae587cb12a83cf6cd395"
+    },
+    {
+      "id": "project:functions",
+      "path": "Generated/TestProjectNeo.Functions.g.cs",
+      "hash": "5ebb3e71ef4790e848969eafd427b7377bb27cc3e63be44575f6f73436045d0b"
+    },
+    {
+      "id": "project:client",
+      "path": "Generated/TestProjectNeo.g.cs",
+      "hash": "7772d3de6a52ea430e50366de1342a1513a7831326d96703793c86463962fb5d"
+    },
+    {
+      "id": "project:user-client",
+      "path": "Generated/TestProjectUserNeo.g.cs",
+      "hash": "d7d9377361871d94c3420ea7bdd77aa01e70bef3d820c353efa582dc5dec8df6"
+    }
+  ]
+}
