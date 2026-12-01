@@ -46,6 +46,7 @@ namespace NeoCompose.Tests
                 "StoredIndexedEntryPosition" => G.Probe.StoredIndexedEntryPosition(),
                 "StoredUnorderedIndexedEntryContained" => G.Probe.StoredUnorderedIndexedEntryContained(),
                 "StoredRemoveAbsent" => G.Probe.StoredRemoveAbsent(),
+                "TemporaryIsT" => G.Probe.TemporaryIsT(),
                 _ => throw new AssertionException("Unmapped case " + name),
             };
             Assert.That(JToken.DeepEquals(JToken.FromObject(actual), expected), Is.True, $"{name}: expected {expected}, got {actual}");

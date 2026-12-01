@@ -9,24 +9,24 @@
       "hash": "ec5f723e1a23bec5a18a5277a82bac038f7bfe78606fd4b78eb778398d343301"
     },
     {
-      "id": "class:b47cd61c-aeb4-4527-bce9-9f00312478bd",
+      "id": "class:be8c2815-45bf-4eaf-a6e3-1226bd01c3a7",
       "path": "Generated/Classes/Burn.g.cs",
-      "hash": "47e93e7cd6c53e928410998fb128891cc8510bf5c04de3dd5531204fbd9c33eb"
+      "hash": "1f0b96a7a74e7a964ab6cdb4b23456c4f0ab2924052e3261d148f0f10571f803"
     },
     {
-      "id": "class:c502bd32-ff5a-4faa-a5bf-f783724bcd11",
+      "id": "class:2ef9f4a1-34c9-495a-b0b8-022e05e6aaff",
       "path": "Generated/Classes/Burns.g.cs",
-      "hash": "387f1a678013ddcf9cc2a057abfe1194cf857a486de2bc5d1b648b9e9d25fe6d"
+      "hash": "e4ece2230544fdada7f5d79f28389e42118a0139a3a043482d78e033334f5ecb"
     },
     {
-      "id": "class:69935d8e-3e73-47b1-807d-02eb2b5dce52",
+      "id": "class:135b683d-7d49-4f67-b034-01c33a49bd7c",
       "path": "Generated/Classes/Poison.g.cs",
-      "hash": "e5b685812047aa68424f72a7d1d73dc89fc160a6b848dd99dab777eda57556b4"
+      "hash": "64a3f0bdca5885f96459c36bf22bdbb0d36f31a75b91e6262a6a81d2bd86dfa8"
     },
     {
-      "id": "class:a4608ca0-21a7-443e-9810-270caf01a4dd",
+      "id": "class:dca1c35a-0a51-4c1e-86f4-826fff2cc1be",
       "path": "Generated/Classes/Probe.g.cs",
-      "hash": "ec616cc4338e56dd24e6fca2250e0cdb19ca82e9bf5dde8585a210b527206c75"
+      "hash": "d843eac84876df9a7afce900292b58f9d020aa98a0462726dc95cd1d9c0e7644"
     },
     {
       "id": "class:root-save-class-id",
@@ -39,14 +39,14 @@
       "hash": "b7889d89ee5ed8ede70041880da7bf94b95c8ac7c520eb6e596fefc344acc04e"
     },
     {
-      "id": "class:1348b864-e2d8-43ab-a1b2-d1832a6fa957",
+      "id": "class:5d67a6c6-27de-4514-ad81-d8b90e671b70",
       "path": "Generated/Classes/StatusEffectBase.g.cs",
-      "hash": "05535dc4a9c63aaf71c4b366919bd7c1b4db9fb80633ea5dc8480f09332a8d99"
+      "hash": "ef96f064c4a375a533f58ca2015a9cc40734a625679fe518de864b5d9c20c7ab"
     },
     {
-      "id": "class:9628d4b9-d490-4976-a5f1-ae7a4888e965",
+      "id": "class:3594e0fe-17a6-4fd2-b80e-00ed7ffc18b7",
       "path": "Generated/Classes/StatusEffects.g.cs",
-      "hash": "9c06f3338e6ae485f77fd00d3dc2668f536378ad37427eaa9d796110dbcf62c0"
+      "hash": "bd948cd1a5c90ba9b3a892a3b9c44e65b28715dbb38262d30180894df2f57f6e"
     },
     {
       "id": "class:96c616e0-e204-5f56-9f77-90b195896a5a",
@@ -59,14 +59,14 @@
       "hash": "9130bccd54575ee81a154ad38f69d71f4502f18ab692489ff134fa62100c41e4"
     },
     {
-      "id": "enum:15f6ef74-f182-4d55-8210-0577c22cbb09",
+      "id": "enum:8793ae1f-d474-4e97-bbf8-029beb5be6c7",
       "path": "Generated/Enums/StatusEffectKind.g.cs",
-      "hash": "cfe716ff2a125e341ae9ad686c6af26f7f6b5f9afd96c000d88fd937e22181de"
+      "hash": "60b6b0880bd4776eb33ec2d8731dd1a24fc9947a341cb32db09b3e263592288f"
     },
     {
       "id": "project:factories",
       "path": "Generated/TestProjectNeo.Factories.g.cs",
-      "hash": "322111d71200f4bd41b3b06f06fc1460eecb803554b7a06303f64afb0f865972"
+      "hash": "0a5a5a72a0d9051a9f3a940848a59d010bf9c8ee0d327fd75989b0cd66e9190e"
     },
     {
       "id": "project:functions",

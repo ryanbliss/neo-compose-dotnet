@@ -2,7 +2,7 @@
 
 ## [0.82.1] - 2026-12-01
 
-- Fixed: `x is T` and `x is T name`, with `T` a type parameter of the enclosing class, match any non-null value, as in the Compose runtime. They were always false, so `if (Effects.Index.Kind[effect.Kind] is T existing) { Effects.Remove(existing); }` never removed the old entry and a unique index later failed with "contains duplicate key(s)". A function's own type parameter still tests against its bound type argument. No API changes.
+- Fixed: `x is T` and `x is T name`, with `T` a type parameter of the enclosing class, test against the type the receiver binds `T` to. They were always false, so `if (Effects.Index.Kind[effect.Kind] is T existing) { Effects.Remove(existing); }` never removed the old entry and a unique index later failed with "contains duplicate key(s)". A `T` that nothing binds matches any non-null value, as in the Compose runtime. No API changes.
 
 ## [0.82.0] - 2026-11-28
 

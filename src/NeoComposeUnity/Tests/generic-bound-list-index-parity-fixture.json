@@ -10,6 +10,7 @@
     " public T? Get(StatusEffectKind kind) => Effects.Index.Kind[kind];",
     " public void Add(T effect) { Effects.Add(effect); }",
     " public void Set(T effect) { if (Effects.Index.Kind[effect.Kind] is T existing) { Effects.Remove(existing); } Effects.Add(effect); }",
+    " public int Accepts(StatusEffectBase effect) { int n = 0; if (effect is T) { n += 1; } if (effect as T != null) { n += 10; } return n; }",
     "}",
     "class Burns {",
     " @settings(kind: .Unordered) @index(member: Kind, kind: .Unique)",
@@ -29,6 +30,7 @@
     " public static int StoredIndexedEntryPosition() { Live.Add(new Burn() { Kind = .Burn, Heat = 5 }); Live.Add(new Burn() { Kind = .Chill, Heat = 1 }); Burn chill = Live.Effects.Index.Kind[.Chill]!; return Live.Effects.Contains(chill) ? Live.Effects.IndexOf(chill) : -1; }",
     " public static bool StoredUnorderedIndexedEntryContained() { Bag.Set(new Burn() { Kind = .Burn, Heat = 5 }); return Bag.Loose.Contains(Bag.Loose.Index.Kind[.Burn]!); }",
     " public static int StoredRemoveAbsent() { Live.Add(new Burn() { Kind = .Burn, Heat = 5 }); Live.Effects.Remove(new Burn() { Kind = .Burn, Heat = 9 }); return Live.Effects.Count; }",
+    " public static int TemporaryIsT() { StatusEffects<Burn> effects = new(); return effects.Accepts(new Burn() { Kind = .Burn }); }",
     "}"
   ],
   "returns": {
@@ -41,6 +43,7 @@
     "StoredUnorderedSetReplaces": 17,
     "StoredIndexedEntryPosition": 1,
     "StoredUnorderedIndexedEntryContained": true,
-    "StoredRemoveAbsent": 1
+    "StoredRemoveAbsent": 1,
+    "TemporaryIsT": 11
   }
 }

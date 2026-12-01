@@ -19,6 +19,8 @@ namespace NeoCompose.Tests.GenericBoundListIndex
 
         bool TryWritable<TWritable>(out TWritable writable) where TWritable : class, INeoValueReference;
 
+        int Accepts(IReadOnlyStatusEffectBase effect);
+
         void Add(T effect);
 
         NeoList<T> Effects { get; }
@@ -31,7 +33,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
     public partial class StatusEffects<T> : NeoGeneratedClassValue, IReadOnlyStatusEffects<T> where T : StatusEffectBase
     {
         internal StatusEffects(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "9628d4b9-d490-4976-a5f1-ae7a4888e965", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "3594e0fe-17a6-4fd2-b80e-00ed7ffc18b7", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -84,7 +86,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "9628d4b9-d490-4976-a5f1-ae7a4888e965" => new StatusEffects<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "3594e0fe-17a6-4fd2-b80e-00ed7ffc18b7" => new StatusEffects<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'StatusEffects' without a concrete client type id."),
                 };
             });
@@ -97,7 +99,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "9628d4b9-d490-4976-a5f1-ae7a4888e965" => new StatusEffects<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "3594e0fe-17a6-4fd2-b80e-00ed7ffc18b7" => new StatusEffects<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'StatusEffects' without a concrete client type id."),
                 };
             });
@@ -124,6 +126,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         }
 
 
+
         public StatusEffects<T>.EffectsList Effects
         {
             get
@@ -146,7 +149,13 @@ namespace NeoCompose.Tests.GenericBoundListIndex
 
 
 
-        [NeoMemberMethod("f4173a68-17a2-4056-898a-50bdd59f9cf4")]
+        public int Accepts(IReadOnlyStatusEffectBase effect)
+        {
+            var result = InvokeFunction("Accepts", (object?)(effect));
+            return Convert.ToInt32(result);
+        }
+
+        [NeoMemberMethod("fe5bd3ee-b7f8-4688-b0d7-966efd619566")]
         public void Add(T effect)
         {
             InvokeFunction("Add", (object?)(effect));
@@ -158,7 +167,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
             return NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<T>(client, result, false, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "NSProperty result")!;
         }
 
-        [NeoMemberMethod("ae66c9c5-8180-4f1f-a801-7174960d53a2")]
+        [NeoMemberMethod("fc6094ec-1a67-4957-aecf-a21951a4a1bc")]
         public void Set(T effect)
         {
             InvokeFunction("Set", (object?)(effect));
