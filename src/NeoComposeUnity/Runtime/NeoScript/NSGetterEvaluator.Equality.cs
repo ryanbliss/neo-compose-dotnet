@@ -341,6 +341,49 @@ namespace NeoCompose.Runtime.NeoScript
         internal static BoundEquality BindEquality(EqualitySite site, NeoScriptScope scope, Context ctx) =>
             new(RuntimeTypeOf(CloseContextType(site.type, ctx)), site.comparer is null ? null : EvalPointer(site.comparer, scope, ctx), ctx);
 
+        /// <summary>
+        /// P127 §9.2. Whether a site without a comparer keeps its key and
+        /// identity paths: its type's default equality agrees with its keys.
+        /// </summary>
+        internal static bool KeepsKeyPath(EqualitySite site, Context ctx) =>
+            site.comparer is null
+            && SiteKeyEquivalent(NeoInterfaceDispatch.Identity(RuntimeTypeOf(CloseContextType(site.type, ctx))), ctx);
+
+        private static bool SiteKeyEquivalent(TypeBinding type, Context ctx)
+        {
+            switch (type.Head!.Type)
+            {
+                // Equals treats a NaN component as unequal to itself; keys don't.
+                case MemberKind.Vector2:
+                case MemberKind.Vector3:
+                case MemberKind.NSDelegate:
+                    return false;
+                case MemberKind.Tuple:
+                    for (int index = 0; index < type.Bindings!.Count; index++)
+                        if (!SiteKeyEquivalent(type.At(index), ctx))
+                            return false;
+                    return true;
+                case MemberKind.Class:
+                    return HasOnlyIdentityClasses(type.Head.ClassId!, ctx);
+                // object and ValueType can hold a NaN vector's box or a comparer.
+                case MemberKind.Object:
+                    if (type.Head.ObjectType is null or NeoObjectTypeKind.ValueType)
+                        return false;
+                    return !HasCustomEquality(ctx);
+                case MemberKind.Interface:
+                    return !HasCustomEquality(ctx);
+                default:
+                    return true;
+            }
+        }
+
+        private static bool HasCustomEquality(Context ctx)
+        {
+            var cache = ComparerCache(ctx);
+            cache.CustomEquality ??= ClassesWithCustomEquality(ctx);
+            return cache.CustomEquality.Count > 0;
+        }
+
         private sealed class BoundComparison
         {
             internal readonly RuntimeComparison Default;

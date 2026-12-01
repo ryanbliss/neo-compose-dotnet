@@ -56,7 +56,7 @@ namespace NeoCompose.Runtime
 
         internal void RegisterRetainedRoot(string id, Member member, NeoScriptAllocationTracker tracker)
         {
-            tracker.RegisterSessionRoot(id, member);
+            tracker.RegisterSessionRoot(Plan.Client, id, member);
             (retainedRootOwners ??= new(StringComparer.Ordinal)).Add(id, tracker);
         }
 
@@ -642,6 +642,16 @@ namespace NeoCompose.Runtime
             (collection as PendingList)?.Snapshot();
             (collection as PendingDictionary)?.Snapshot();
             return collection.Row;
+        }
+
+        /// <summary>
+        /// The pending collections' ids. One may hold an entry no committed
+        /// row places yet, beside the one collection the entry last joined.
+        /// </summary>
+        internal void CollectPendingCollectionIds(HashSet<string> into)
+        {
+            foreach (var key in collections.Keys)
+                into.Add(key.id);
         }
 
         /// <summary>Moves row <paramref name="id"/>'s pending membership and collection with the graph that owns it.</summary>

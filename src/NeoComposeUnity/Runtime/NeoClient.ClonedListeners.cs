@@ -193,11 +193,16 @@ namespace NeoCompose.Runtime
             private readonly ClonedValueOccurrence? parent;
             internal readonly System.Security.Cryptography.SHA1 Hash;
             internal ClonedGraph? Snapshot;
+            // A retained copy of a let-go graph (P127 §8.1): the shared rows
+            // a slot outside the graph still holds, which the copy refers to
+            // instead of copying. Null for every other copy.
+            internal IReadOnlyDictionary<string, Member?>? Kept;
             internal ClonedValueOccurrence(ClonedValueOccurrence? parent, System.Security.Cryptography.SHA1 hash)
             {
                 this.parent = parent;
                 Hash = hash;
                 Snapshot = parent?.Snapshot;
+                Kept = parent?.Kept;
             }
             private Dictionary<string, string>? identities;
             internal string? ResolveIdentity(NeoClient client, string id)

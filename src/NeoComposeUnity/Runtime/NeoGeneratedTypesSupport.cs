@@ -3859,8 +3859,11 @@ namespace NeoCompose.Runtime
                     && client.TryFindOwnedParent(
                         ownership,
                         reference.sourceValueId,
-                        out string? parentValueId)
+                        out string? parentValueId,
+                        out NeoValueOwnership parentOwnership)
                     && !client.HasSharedGetterAncestor(parentValueId)
+                    // P127 §8.1. An unplaced owner shares the value.
+                    && client.IsPlacedValue(parentOwnership, parentValueId)
                     && !client.IsReferenceOwnedByReplayingVirtualInstance(
                         ownership,
                         reference.sourceValueId))

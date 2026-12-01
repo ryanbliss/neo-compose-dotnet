@@ -84,7 +84,11 @@ namespace NeoCompose.Tests
             object? value = InvokeProbe(reloaded, probe);
             JToken actual = value is null ? JValue.CreateNull() : JToken.FromObject(value);
             JToken expected = Fixture()["persists"]![probe]!;
-            Assert.That(JToken.DeepEquals(expected, actual), Is.True, $"{probe}: {actual}");
+            // NeoScript numbers reach C# as doubles.
+            if (expected.Type is JTokenType.Integer or JTokenType.Float)
+                Assert.That(actual.Value<double>(), Is.EqualTo(expected.Value<double>()), probe);
+            else
+                Assert.That(JToken.DeepEquals(expected, actual), Is.True, $"{probe}: {actual}");
         }
 
         public static IEnumerable<string> ReviewFixReturns() => Returns().Where(name =>
@@ -616,6 +620,24 @@ namespace NeoCompose.Tests
         {
             using NeoClient client = Client();
             Exception error = Assert.Catch(() => InvokeProbe(client, probe))!;
+            Exception cause = error;
+            while (cause.InnerException is not null)
+                cause = cause.InnerException;
+            StringAssert.Contains("is already owned by parent value", cause.Message, error.ToString());
+        }
+
+        /// <summary>
+        /// P127 §8.1. A graph the host holds after an invocation is placed,
+        /// though no slot holds it, so storing it in the next one checks what
+        /// it shares: a row a static owns refuses.
+        /// </summary>
+        [Test]
+        public void HostHeldGraphRefusesARowAStaticOwns()
+        {
+            using NeoClient client = Client();
+            object? held = InvokeProbe(client, "HostShared");
+            Exception error = Assert.Catch(() => NeoMemberNSFunction.GetOrCreateStatic(client, Probe(client, "HostPlaced").id)
+                .InvokeStatic(new[] { held }))!;
             Exception cause = error;
             while (cause.InnerException is not null)
                 cause = cause.InnerException;

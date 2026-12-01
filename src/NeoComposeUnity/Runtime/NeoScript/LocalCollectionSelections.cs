@@ -354,7 +354,7 @@ namespace NeoCompose.Runtime.NeoScript
                         if (plan.HeldBy is { } batch)
                             batch.RegisterRetainedRoot(change.Target, origin.Member, origin.Context.allocationTracker);
                         else
-                            origin.Context.allocationTracker.RegisterSessionRoot(change.Target, origin.Member);
+                            origin.Context.allocationTracker.RegisterSessionRoot(plan.Client, change.Target, origin.Member);
                     }
                     NSGetterEvaluator.InstallLocalSelectionBinding(origin.Value, change.Snapshot, origin.Member,
                         change.Target, change.Ownership, origin.Context);

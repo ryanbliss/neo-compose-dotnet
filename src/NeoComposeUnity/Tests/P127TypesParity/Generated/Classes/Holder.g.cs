@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class Holder<T> : NeoGeneratedClassValue, IReadOnlyHolder<T>
     {
         internal Holder(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "ce9f63fe-cc20-4348-b4dd-d903ed61e28e", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "ec9a8e23-7c2f-49b8-82da-7925faca7c07", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -36,7 +36,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "ce9f63fe-cc20-4348-b4dd-d903ed61e28e" => new Holder<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "ec9a8e23-7c2f-49b8-82da-7925faca7c07" => new Holder<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'Holder' without a concrete client type id."),
                 };
             });
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "ce9f63fe-cc20-4348-b4dd-d903ed61e28e" => new Holder<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "ec9a8e23-7c2f-49b8-82da-7925faca7c07" => new Holder<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'Holder' without a concrete client type id."),
                 };
             });

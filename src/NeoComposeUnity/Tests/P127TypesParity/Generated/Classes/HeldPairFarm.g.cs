@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class HeldPairFarm : NeoGeneratedClassValue, IReadOnlyHeldPairFarm
     {
         internal HeldPairFarm(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "24f10854-6d9e-40df-8979-1d94cd1bc44a", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "81e0876d-c306-402b-8095-bab3df46826a", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -48,9 +48,9 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "24f10854-6d9e-40df-8979-1d94cd1bc44a",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pair", "62cb9a8a-5ccb-4c17-903d-2b5063bfe6c9", Pair),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pairs", "105b315b-ac4a-4bc0-9ca6-b9457f2318bb", Pairs)
+                "81e0876d-c306-402b-8095-bab3df46826a",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pair", "aaa2379f-a418-4e1f-9cba-f99473746100", Pair),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pairs", "91f71e10-5c9e-4367-a831-0457c2f95a75", Pairs)
             );
         }
 

@@ -33,7 +33,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class ImplicitObject : NeoGeneratedClassValue, IReadOnlyImplicitObject
     {
         internal ImplicitObject(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "58c17e33-cbb5-433b-8b2c-45af86ab73d1", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "46056110-0243-487c-b5d4-c514c9541368", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127TypesParity
         public static bool StaticSame(object o, object p)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "addaeb9b-b59c-47ed-a471-9a396d476363");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "e4d8ff34-6649-49c9-9a36-2c6254e6575a");
             var result = node.InvokeStatic(o, p);
             return (bool)result!;
         }
@@ -58,7 +58,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "58c17e33-cbb5-433b-8b2c-45af86ab73d1");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "46056110-0243-487c-b5d4-c514c9541368");
         }
 
         internal static ImplicitObject Create(NeoClient client, NeoMemberClass node)

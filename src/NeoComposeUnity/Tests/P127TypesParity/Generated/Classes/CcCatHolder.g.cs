@@ -31,7 +31,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class CcCatHolder : NeoGeneratedClassValue, IReadOnlyCcCatHolder
     {
         internal CcCatHolder(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "28cef6be-fee5-4c7f-8677-010ccde5d481", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "901ec2a1-47bc-479a-b7ac-200d773bb6f0", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -50,10 +50,10 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "28cef6be-fee5-4c7f-8677-010ccde5d481",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cats", "fb2efccd-8d06-43ec-bd36-f43e96f2c95b", Cats),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("CatSet", "f853e28a-98cc-4f1d-814b-0c54ad6a94da", CatSet),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("CatMap", "95fb811a-6a20-4eb2-8350-3cf85a27ef6f", CatMap)
+                "901ec2a1-47bc-479a-b7ac-200d773bb6f0",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cats", "dc6e54aa-2da8-4c83-9369-61b403964980", Cats),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("CatSet", "a7fab995-a750-4ef9-9bab-d9e63d7dbfc8", CatSet),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("CatMap", "5940b6ca-6bcb-49df-ba18-a806717f41d0", CatMap)
             );
         }
 

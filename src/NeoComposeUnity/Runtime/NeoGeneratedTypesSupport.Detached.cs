@@ -444,6 +444,12 @@ namespace NeoCompose.Runtime
             && (NSGetterEvaluator.AssignedListIdentity(value, (ListMember)slot.member, ctx) is not null
                 || NSGetterEvaluator.IsUnboundMutableCollection(value, ctx));
 
+        /// <summary>Whether <paramref name="value"/> is a list another detached slot handed out.</summary>
+        internal static bool HoldsOtherDetachedSlot(NeoScriptObject target, int index, object? value) =>
+            value is object?[] entries
+            && TryGetDetachedArrayOrigin(entries, out DetachedArrayOrigin? origin)
+            && !(ReferenceEquals(origin!.owner, target) && origin.index == index);
+
         /// <summary>
         /// Writes <paramref name="value"/> into a slot when it can stay
         /// detached: a leaf in the slot's stored shape, an unowned detached

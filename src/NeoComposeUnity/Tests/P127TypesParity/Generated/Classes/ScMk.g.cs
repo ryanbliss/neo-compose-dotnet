@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class ScMk : NeoGeneratedClassValue, IReadOnlyScMk
     {
         internal ScMk(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "7a9362d0-3b79-4337-9ab6-a1424cb131ea", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "890528e1-a6ae-41ce-839e-20bdc11aef62", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127TypesParity
         public static int I()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "b189f9fd-20a5-4dea-a607-718544a04040");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "5f36583d-b34f-4c01-9a44-f21608709f71");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -50,7 +50,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "7a9362d0-3b79-4337-9ab6-a1424cb131ea");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "890528e1-a6ae-41ce-839e-20bdc11aef62");
         }
 
         internal static ScMk Create(NeoClient client, NeoMemberClass node)

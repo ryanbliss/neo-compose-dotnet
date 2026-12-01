@@ -1149,6 +1149,11 @@ namespace NeoCompose.Runtime
             // A null slot holds nothing a type parameter types.
             if (ContainerValue(row) is null)
                 return;
+            // A row two unplaced slots share keeps the placement of the slot
+            // that made it; read through the other, the reader's environment
+            // types it (P127 §8.1).
+            if (client.IsSharedValue(rowId))
+                return;
             Member declared = SchemaMember(client, member);
             string? classId = row.classId ?? (declared as ClassMember)?.DeclaredClassId;
             if (classId is not null)
