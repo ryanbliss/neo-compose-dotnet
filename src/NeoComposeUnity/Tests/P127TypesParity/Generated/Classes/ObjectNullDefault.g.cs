@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class ObjectNullDefault : NeoGeneratedClassValue, IReadOnlyObjectNullDefault
     {
         internal ObjectNullDefault(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "e454b7f7-edd4-4e3a-bb1d-f22f47e7a51c", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "56bf384a-c56e-4524-98a1-6b70480f689c", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "e454b7f7-edd4-4e3a-bb1d-f22f47e7a51c",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("O", "c9890617-a5c2-4595-99d7-baf2c94ba349", O)
+                "56bf384a-c56e-4524-98a1-6b70480f689c",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("O", "5748019f-3955-42f2-bfef-37155bc18c84", O)
             );
         }
 
