@@ -7972,6 +7972,11 @@ namespace NeoCompose.Runtime
                 existing.Dispose();
             }
 
+            // A generic class's row read through another type's factory, such
+            // as an abstract base's, is its own closed construction, which
+            // registers itself under this key.
+            if (NeoGeneratedTypesSupport.CreateGenericClassValue(this, node, typeof(TGenerated)) is TGenerated construction)
+                return construction;
             TGenerated generated = create(state);
             registry[key] = generated;
             if (committed)

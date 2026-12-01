@@ -1563,6 +1563,56 @@ namespace NeoCompose.Runtime
             return client.GetOrCreateGeneratedClassValue(node, create);
         }
 
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, (Func<NeoClient, NeoMemberClass, NeoGeneratedClassValue>? Create, Func<NeoClient, NeoMemberClassWritable, NeoGeneratedClassValue>? CreateWritable)> genericClassFactories = new();
+
+        /// <summary>
+        /// A row whose class is generic, as its closed construction: what a
+        /// generated factory for another type, such as an abstract base, builds
+        /// for it. The construction comes from the row's own bindings. Null
+        /// when the row's class isn't generic, when <paramref name="requested"/>
+        /// already constructs it, or when the construction isn't a
+        /// <paramref name="requested"/>.
+        /// </summary>
+        internal static NeoGeneratedClassValue? CreateGenericClassValue(NeoClient client, NeoMemberClass node, Type requested)
+        {
+            string classId = node.ClassId;
+            if (!client.TypeArguments.TryGetClassType(classId, out Type definition) || !definition.IsGenericTypeDefinition)
+                return null;
+            if (requested.IsGenericType && requested.GetGenericTypeDefinition() == definition)
+                return null;
+            if (!client.TryGetClass(classId, out NeoSchemaClass? schemaClass) || schemaClass.genericParams is not { Count: > 0 } parameters)
+                return null;
+            IReadOnlyDictionary<string, NeoGenericEnvEntry> env = node.GenericEnv;
+            var bindings = new Dictionary<string, TypeBinding>(parameters.Count, StringComparer.Ordinal);
+            foreach (GenericParamDeclaration parameter in parameters)
+            {
+                if (!env.TryGetValue(parameter.id, out NeoGenericEnvEntry? entry) || !entry.IsBound)
+                    return null;
+                bindings[parameter.id] = Erased(NeoTypeBindings.OfEntry(client, entry, env));
+            }
+            TypeBinding construction = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: classId), bindings);
+            if (ClrTypeOf(client, construction) is not Type closed || !requested.IsAssignableFrom(closed))
+                return null;
+            var (create, createWritable) = genericClassFactories.GetOrAdd(closed, GenericClassFactories);
+            if (node is NeoMemberClassWritable writable && createWritable is not null)
+                return createWritable(client, writable);
+            return create?.Invoke(client, node);
+        }
+
+        /// <summary>The generated <c>Create</c> and <c>CreateWritable</c> a closed generic class declares.</summary>
+        private static (Func<NeoClient, NeoMemberClass, NeoGeneratedClassValue>?, Func<NeoClient, NeoMemberClassWritable, NeoGeneratedClassValue>?) GenericClassFactories(Type closed)
+        {
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Public
+                | System.Reflection.BindingFlags.NonPublic
+                | System.Reflection.BindingFlags.Static
+                | System.Reflection.BindingFlags.DeclaredOnly;
+            System.Reflection.MethodInfo? create = closed.GetMethod("Create", flags, null, new[] { typeof(NeoClient), typeof(NeoMemberClass) }, null);
+            System.Reflection.MethodInfo? createWritable = closed.GetMethod("CreateWritable", flags, null, new[] { typeof(NeoClient), typeof(NeoMemberClassWritable) }, null);
+            return (
+                (Func<NeoClient, NeoMemberClass, NeoGeneratedClassValue>?)create?.CreateDelegate(typeof(Func<NeoClient, NeoMemberClass, NeoGeneratedClassValue>)),
+                (Func<NeoClient, NeoMemberClassWritable, NeoGeneratedClassValue>?)createWritable?.CreateDelegate(typeof(Func<NeoClient, NeoMemberClassWritable, NeoGeneratedClassValue>)));
+        }
+
         /// <summary>
         /// P67 §7.1 — resolves one declared variant of <typeparamref name="T"/>.
         /// Generated `Class.Variants` entries call this helper.
@@ -2037,12 +2087,14 @@ namespace NeoCompose.Runtime
                 return readOnlyFactory(client, new NeoMemberClass(client, member, valueId, ownership, bindsOnRead: true));
             }
 
-            if (interfaceResolver is null)
-                return null;
-            NeoMemberClass resolverNode = saved
+            NeoMemberClass classNode = saved
                 ? new NeoMemberClassWritable(client, member, valueId, ownership, bindsOnRead: true)
                 : new NeoMemberClass(client, member, valueId, ownership, bindsOnRead: true);
-            return interfaceResolver(client, resolverNode, readOnly: false);
+            // A generic class has no factory of its own here: build its
+            // construction, unless the caller converts to an interface.
+            return interfaceResolver is null
+                ? CreateGenericClassValue(client, classNode, typeof(NeoGeneratedClassValue))
+                : interfaceResolver(client, classNode, readOnly: false);
         }
 
         /// <summary>

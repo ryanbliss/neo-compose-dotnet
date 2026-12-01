@@ -1,0 +1,32 @@
+{
+  "source": [
+    "enum StatusEffectKind { Poison, Burn, Chill }",
+    "abstract class StatusEffectBase { public StatusEffectKind Kind = .Poison; public int Turns = 1; }",
+    "class Poison : StatusEffectBase {}",
+    "class StatusEffect<T> : StatusEffectBase { public List<T> Steps = []; }",
+    "class StatusEffects<T extends StatusEffectBase> {",
+    " @index(member: Kind, kind: .Unique)",
+    " public List<T> Effects = [];",
+    " public T? Get(StatusEffectKind kind) => Effects.Index.Kind[kind];",
+    " public void Add(T effect) { Effects.Add(effect); }",
+    "}",
+    "class StatusEffectsManager {",
+    " public StatusEffects<StatusEffectBase> Effects = new();",
+    " public StatusEffectBase? Get(StatusEffectKind kind) => Effects.Get(kind);",
+    "}",
+    "class Probe {",
+    " @storage(allowed: .Session) public static StatusEffectsManager Live = new();",
+    " public static StatusEffectBase Temporary() => new StatusEffect<float>() { Kind = .Chill, Turns = 3, Steps = [0.5] };",
+    " public static int Fill() { Live.Effects.Add(new StatusEffect<int>() { Kind = .Burn, Turns = 4, Steps = [1, 2] }); Live.Effects.Add(new StatusEffect<float>() { Kind = .Chill, Turns = 6 }); Live.Effects.Add(new Poison() { Kind = .Poison, Turns = 2 }); return Live.Effects.Effects.Count; }",
+    " public static int FilledTurns() { Fill(); return Live.Get(.Burn)!.Turns * 100 + Live.Effects.Get(.Chill)!.Turns * 10 + Live.Get(.Poison)!.Turns; }",
+    " public static bool FilledIsInstantiation() { Fill(); return Live.Get(.Burn) is StatusEffect<int> && Live.Get(.Chill) is StatusEffect<float>; }",
+    " public static int TemporaryTurns() => Temporary().Turns;",
+    "}"
+  ],
+  "returns": {
+    "Fill": 3,
+    "FilledTurns": 462,
+    "FilledIsInstantiation": true,
+    "TemporaryTurns": 3
+  }
+}
