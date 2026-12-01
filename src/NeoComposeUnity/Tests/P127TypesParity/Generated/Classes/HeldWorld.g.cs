@@ -35,7 +35,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class HeldWorld : NeoGeneratedClassValue, IReadOnlyHeldWorld
     {
         internal HeldWorld(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "901febe6-508f-4f3a-ac5e-4c9a9d22cfb0", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "3ce47ace-417a-4608-9c8b-06205d1bbe03", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -54,12 +54,12 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "901febe6-508f-4f3a-ac5e-4c9a9d22cfb0",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("One", "831c2c9f-5441-41a7-a8ce-8dd4bfc70360", One),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Main", "c7ed4c3d-de5b-46e3-9336-2322178703ec", Main),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Two", "2bcc5ca0-54e2-4625-99e5-eea7fcde7bb9", Two),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Farms", "ca7af165-1ed1-4658-84c2-64423ee9ac8d", Farms),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("ByName", "607c38d2-fd99-43c4-89f8-6b9af1c2db70", ByName)
+                "3ce47ace-417a-4608-9c8b-06205d1bbe03",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("One", "c17280e5-4772-4ac6-8593-9002a9188625", One),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Main", "e7a89aa2-9cf0-4d82-a0fd-9cd22d11af89", Main),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Two", "23be3d2a-38a8-4152-b43f-ebb8e3a621dd", Two),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Farms", "0fc76c27-5b1b-4ee5-bf80-b2f0bee320d3", Farms),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("ByName", "55a73612-bf22-4d21-98e0-71b2f0df1940", ByName)
             );
         }
 

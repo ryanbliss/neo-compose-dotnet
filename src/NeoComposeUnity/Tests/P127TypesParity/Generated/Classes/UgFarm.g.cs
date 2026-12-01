@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class UgFarm : NeoGeneratedClassValue, IReadOnlyUgFarm
     {
         internal UgFarm(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "61083223-1b1a-4be7-b833-35debc50257a", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "5329033b-f282-4fbe-86e4-a175c80aaa73", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -48,9 +48,9 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "61083223-1b1a-4be7-b833-35debc50257a",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cats", "6abea566-1b0c-46bf-88af-a60a5334b93b", Cats),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pet", "0c7fed9f-2e00-47b2-b957-43f413052824", Pet)
+                "5329033b-f282-4fbe-86e4-a175c80aaa73",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cats", "54d3abfa-9cf5-4a9f-b856-a45329dcc45e", Cats),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pet", "37b7f8cb-0c0e-4d11-89ff-a1c0f0ea0b50", Pet)
             );
         }
 

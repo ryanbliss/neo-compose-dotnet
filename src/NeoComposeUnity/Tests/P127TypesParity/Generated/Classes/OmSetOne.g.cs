@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class OmSetOne : NeoGeneratedClassValue, IReadOnlyOmSetOne
     {
         internal OmSetOne(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "dc41de2b-911c-4f66-a642-dc30f3ccdcae", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "fe509f8b-fcfe-44d5-a93e-f23187087de5", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127TypesParity
         public static object Of(INeoReadOnlySet<object> s)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "7304453e-36f9-411c-9d96-99308b665ebd");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "e7a4c2bb-644a-4db1-a694-c350ffc5e3db");
             var result = node.InvokeStatic((object?)(s));
             return result!;
         }
@@ -50,7 +50,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "dc41de2b-911c-4f66-a642-dc30f3ccdcae");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "fe509f8b-fcfe-44d5-a93e-f23187087de5");
         }
 
         internal static OmSetOne Create(NeoClient client, NeoMemberClass node)

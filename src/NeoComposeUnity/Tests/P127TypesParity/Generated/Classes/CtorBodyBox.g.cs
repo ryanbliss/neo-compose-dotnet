@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class CtorBodyBox : NeoGeneratedClassValue, IReadOnlyCtorBodyBox
     {
         internal CtorBodyBox(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "755db18d-968c-4277-a591-cbe8265e4f79", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "1e26ba86-d33c-4733-b429-500e9a05dec4", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127TypesParity
         }
 
         public CtorBodyBox()
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "755db18d-968c-4277-a591-cbe8265e4f79", "a752004e-3306-4ff5-9241-70271ab65a52", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "1e26ba86-d33c-4733-b429-500e9a05dec4", "ea30cfc9-113b-4287-88b0-e23dd97dc9fa", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
         {
         }
 

@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class RcGPen<T> : NeoGeneratedClassValue, IReadOnlyRcGPen<T>
     {
         internal RcGPen(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "ef517c5a-ae6f-4258-898e-a585d32046d9", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "4b8d01d3-a706-4919-9f92-24dce0d58cbc", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -38,7 +38,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "ef517c5a-ae6f-4258-898e-a585d32046d9" => new RcGPen<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "4b8d01d3-a706-4919-9f92-24dce0d58cbc" => new RcGPen<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'RcGPen' without a concrete client type id."),
                 };
             });
@@ -51,7 +51,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "ef517c5a-ae6f-4258-898e-a585d32046d9" => new RcGPen<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "4b8d01d3-a706-4919-9f92-24dce0d58cbc" => new RcGPen<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'RcGPen' without a concrete client type id."),
                 };
             });

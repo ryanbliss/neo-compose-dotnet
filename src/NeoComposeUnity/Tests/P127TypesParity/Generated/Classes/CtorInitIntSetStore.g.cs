@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class CtorInitIntSetStore : NeoGeneratedClassValue, IReadOnlyCtorInitIntSetStore
     {
         internal CtorInitIntSetStore(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "075a471c-29eb-4e79-8809-ff0bc9b6b785", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "055312e8-4f4f-4d28-a7de-725fcd1fd92b", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,14 +39,14 @@ namespace NeoCompose.Tests.P127TypesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "9ba4e23a-37b8-4503-8745-12f426a8a10d", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "3922a2ed-7ae4-4f40-9fff-a4af92efda37", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberClassWritable>();
                 return global::NeoCompose.Tests.P127TypesParity.CtorInitIntSet.CreateWritable(client, (NeoMemberClassWritable)child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "9ba4e23a-37b8-4503-8745-12f426a8a10d", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "3922a2ed-7ae4-4f40-9fff-a4af92efda37", NeoValueOwnership.Session);
                 binding.BindValue(value);
             }
         }
@@ -59,7 +59,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "075a471c-29eb-4e79-8809-ff0bc9b6b785");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "055312e8-4f4f-4d28-a7de-725fcd1fd92b");
         }
 
         internal static CtorInitIntSetStore Create(NeoClient client, NeoMemberClass node)

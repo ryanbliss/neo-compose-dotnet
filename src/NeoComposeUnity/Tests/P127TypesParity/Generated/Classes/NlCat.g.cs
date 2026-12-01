@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class NlCat : NeoGeneratedClassValue, IReadOnlyNlCat
     {
         internal NlCat(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "14c37d9b-7a95-42ce-95ce-c94595f4305f", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "7c333d56-215e-421a-adb5-5156bfae78d3", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "14c37d9b-7a95-42ce-95ce-c94595f4305f");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "7c333d56-215e-421a-adb5-5156bfae78d3");
         }
 
         internal static NlCat Create(NeoClient client, NeoMemberClass node)
