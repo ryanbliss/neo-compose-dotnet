@@ -23,7 +23,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
     public partial class GP<T> : NeoGeneratedClassValue, IReadOnlyGP<T>
     {
         internal GP(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "99a247d5-11e2-4f84-bada-1cb4f3ab8628", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "265888a8-1ae0-4a5f-bd04-22e214b81671", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -34,7 +34,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "99a247d5-11e2-4f84-bada-1cb4f3ab8628" => new GP<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "265888a8-1ae0-4a5f-bd04-22e214b81671" => new GP<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GP' without a concrete client type id."),
                 };
             });
@@ -47,7 +47,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "99a247d5-11e2-4f84-bada-1cb4f3ab8628" => new GP<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "265888a8-1ae0-4a5f-bd04-22e214b81671" => new GP<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GP' without a concrete client type id."),
                 };
             });
@@ -76,14 +76,14 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         int global::System.IComparable<GP<T>>.CompareTo(GP<T> otherArgument)
         {
             var o = (IReadOnlyGP<T>?)(object)otherArgument!;
-            var result = InvokeFunction("CompareTo#f57de1db-1bb2-4d93-9b40-2ca996f32578", (object?)(o));
+            var result = InvokeFunction("CompareTo#7850bb76-889c-4fb7-a76d-8469b51556e4", (object?)(o));
             return Convert.ToInt32(result);
         }
 
         int IX<GP<T>>.X(GP<T> oArgument)
         {
             var o = (IReadOnlyGP<T>)(object)oArgument!;
-            var result = InvokeFunction("X#1defeaa9-dbef-4ac0-b986-0e6d14457418", (object?)(o));
+            var result = InvokeFunction("X#ffcd9289-c3be-4bf0-9d6c-b9ef3c262dc0", (object?)(o));
             return Convert.ToInt32(result);
         }
 

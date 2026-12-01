@@ -31,7 +31,7 @@ namespace NeoCompose.Tests
         {
             Assert.That(File.Exists(Export), Is.True, "The shared export is required; missing delivery must fail.");
             var fixture = JObject.Parse(File.ReadAllText(Fixture));
-            Assert.That(fixture["returns"]!.Children().Count(), Is.EqualTo(47));
+            Assert.That(fixture["returns"]!.Children().Count(), Is.EqualTo(51));
             Assert.That(fixture["csharpBridges"]!.Children().Count(), Is.EqualTo(39));
         }
 
@@ -92,6 +92,10 @@ namespace NeoCompose.Tests
                     "RelistedEqualityComparer" => G.Probe.RelistedEqualityComparer(),
                     "RelistedPublic" => G.Probe.RelistedPublic(),
                     "RelistedPublicComparer" => G.Probe.RelistedPublicComparer(),
+                    "DeclaredIdTemporary" => G.Probe.DeclaredIdTemporary(),
+                    "DeclaredIdStored" => G.Probe.DeclaredIdStored(),
+                    "DeclaredIdInherited" => G.Probe.DeclaredIdInherited(),
+                    "DeclaredIdInterface" => G.Probe.DeclaredIdInterface(),
                     _ => throw new InvalidOperationException("Unconsumed shared case: " + name),
                 };
             else

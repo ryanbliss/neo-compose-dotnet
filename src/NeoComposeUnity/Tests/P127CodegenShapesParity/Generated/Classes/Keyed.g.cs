@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
     public abstract partial class Keyed : NeoGeneratedClassValue, IReadOnlyKeyed
     {
         internal Keyed(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "954cd475-d12d-4d91-a187-ba8f14ceebb5", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "a0c66b9c-bb5d-4181-b339-e07399846e21", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -41,7 +41,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "e0392eee-386a-4ae8-93a9-6d6ee78749b3" => new KeyedN(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "9b4b3619-599e-453d-9b9d-e352bbb60486" => new KeyedN(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'Keyed' without a concrete client type id."),
                 };
             });
@@ -54,7 +54,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "e0392eee-386a-4ae8-93a9-6d6ee78749b3" => new KeyedN(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "9b4b3619-599e-453d-9b9d-e352bbb60486" => new KeyedN(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'Keyed' without a concrete client type id."),
                 };
             });
@@ -64,7 +64,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "e0392eee-386a-4ae8-93a9-6d6ee78749b3" => new KeyedN(client, value, !saved),
+                "9b4b3619-599e-453d-9b9d-e352bbb60486" => new KeyedN(client, value, !saved),
                 _ => null,
             };
         }
