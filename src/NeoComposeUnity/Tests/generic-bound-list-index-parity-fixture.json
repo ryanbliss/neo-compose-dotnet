@@ -1,0 +1,27 @@
+{
+  "source": [
+    "enum StatusEffectKind { Poison, Burn, Chill }",
+    "abstract class StatusEffectBase { public StatusEffectKind Kind = .Poison; public int Turns = 1; }",
+    "class Poison : StatusEffectBase {}",
+    "class Burn : StatusEffectBase { public int Heat = 2; }",
+    "class StatusEffects<T extends StatusEffectBase> {",
+    " @index(member: Kind, kind: .Unique)",
+    " public List<T> Effects = [];",
+    " public T? Get(StatusEffectKind kind) => Effects.Index.Kind[kind];",
+    " public void Add(T effect) { Effects.Add(effect); }",
+    "}",
+    "class Probe {",
+    " @storage(allowed: .Session) public static StatusEffects<Burn> Live = new();",
+    " public static int ClosedLookup() { StatusEffects<Burn> effects = new(); effects.Add(new Burn() { Kind = .Burn, Heat = 5 }); effects.Add(new Burn() { Kind = .Chill, Heat = 1 }); return effects.Get(.Burn)!.Heat; }",
+    " public static bool MissingKey() { StatusEffects<Burn> effects = new(); effects.Add(new Burn() { Kind = .Burn }); return effects.Get(.Poison) == null; }",
+    " public static int RekeyedLookup() { StatusEffects<Burn> effects = new(); Burn burn = new() { Kind = .Burn, Heat = 4 }; effects.Add(burn); burn.Kind = .Chill; return effects.Get(.Burn) == null ? effects.Get(.Chill)!.Heat : -1; }",
+    " public static int MixedLookup() { StatusEffects<StatusEffectBase> effects = new(); effects.Add(new Poison() { Kind = .Poison, Turns = 3 }); effects.Add(new Burn() { Kind = .Burn, Turns = 6 }); return effects.Get(.Poison)!.Turns * 10 + effects.Get(.Burn)!.Turns; }",
+    "}"
+  ],
+  "returns": {
+    "ClosedLookup": 5,
+    "MissingKey": true,
+    "RekeyedLookup": 4,
+    "MixedLookup": 36
+  }
+}
