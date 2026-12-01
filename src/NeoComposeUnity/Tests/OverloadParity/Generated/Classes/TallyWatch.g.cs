@@ -33,7 +33,7 @@ namespace NeoCompose.Tests.OverloadParity
     public partial class TallyWatch : NeoGeneratedClassValue, IReadOnlyTallyWatch
     {
         internal TallyWatch(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "d1a2d21f-d438-437d-beff-17e87813e02c", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "6f665cb2-92f9-4aa0-b15e-e40fd87b18a1", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -52,9 +52,9 @@ namespace NeoCompose.Tests.OverloadParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "d1a2d21f-d438-437d-beff-17e87813e02c",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("LocalCalls", "0f5278ba-e0b3-4cd5-b1d9-717fd432515b", LocalCalls),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("OnTally", "ce18d617-0865-4cc2-aa8f-93407d9aae49", OnTally)
+                "6f665cb2-92f9-4aa0-b15e-e40fd87b18a1",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("LocalCalls", "f0f83f12-a866-45ff-b500-5e6ffece74af", LocalCalls),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("OnTally", "b6606ab1-a43f-4ffb-944f-a5dcff07c810", OnTally)
             );
         }
 
@@ -137,13 +137,13 @@ namespace NeoCompose.Tests.OverloadParity
             }
         }
 
-        [NeoMemberMethod("eb3b741f-a42b-4040-b0d4-4b404b747eb7")]
+        [NeoMemberMethod("3a94eb92-f55c-458a-9078-e7db64bb3232")]
         public void Fire()
         {
             InvokeFunction("Fire");
         }
 
-        [NeoMemberMethod("0707a3b0-d509-421a-b280-d3927ff6d27c")]
+        [NeoMemberMethod("92f9f498-66c6-4f1d-9304-95b22e844bac")]
         public void Handle(IReadOnlyTally item)
         {
             InvokeFunction("Handle", (object?)(item));

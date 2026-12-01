@@ -41,9 +41,9 @@ namespace NeoCompose.Tests.OverloadParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "8bce0f9f-a58d-4375-9b87-dba1b8a50c34",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Calls", "a3792293-9266-495d-be97-07d8adadf4bc", Calls),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pair", "c7ff1c56-59c0-4bcd-8668-c5cdbcc4fcf0", Pair)
+                "80c0c118-fb2a-421d-be41-3710a00c18f4",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Calls", "496ff99d-8112-44c1-90bc-1e7f1b6ea68c", Calls),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pair", "f2e87a8c-fa1c-42d0-a57e-08bfd71e12b0", Pair)
             );
         }
 
