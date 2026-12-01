@@ -120,6 +120,7 @@ namespace NeoCompose.Tests
             ["RefuseDupClassList"] = (null, false),
             ["DupBoxedField"] = ("would share", false),
             ["ReplacedFieldBoxedItem"] = ("takes a payload from", true),
+            ["NulledFieldSiblingBoxedItem"] = ("takes a payload from", true),
             ["ReplacedStaticTupleEntry"] = ("already owned", false),
             ["ReplacedEntryTupleEntry"] = ("already owned", false),
             ["ReplacedFieldFreeBox"] = ("would share", false),

@@ -754,6 +754,17 @@
     "  public static bool RefuseReplacedOuterFieldTupleEntry() { Item x = new(); Hs.HF.H.B.IRows.Add((x, 1)); Hs.HF.H = new Hold(); St.C.Values.Add(x); return true; }",
     "  public static bool RefuseReplacedOuterFieldList() { Item x = new(); Hs.HF.H.I.Values.Add(x); Hs.HF.H = new Hold(); St.C.Values.Add(x); return true; }",
     "  public static bool RefuseReplacedOuterFieldHeldBag() { Item x = new(); Hs.HF.H.B.IRows.Add((x, 1)); Bag b = Hs.HF.H.B; Hs.HF.H = new Hold(); St.C.Values.Add(x); return true; }",
+    "  public static bool NulledFieldSiblingRead() { Item x = new(); Hs.N.B!.IRows.Add((x, 1)); Hs.N.B = null; St.C.Values.Add(x); int n = Hs.N.I!.Values.Count; Item y = new(); return n == 0; }",
+    "  public static bool NulledFieldSiblingWrite() { Item x = new(); Hs.N.B!.IRows.Add((x, 1)); Hs.N.B = null; St.C.Values.Add(x); Hs.N.I!.Values.Add(new Item()); return Hs.N.B == null; }",
+    "  public static bool NulledFieldSiblingMove() { Item x = new(); Hs.N.B!.IRows.Add((x, 1)); Hs.N.B = null; St.C.Values.Add(x); int n = Hs.N.I!.Values.Count; St.C.Values.RemoveAt(0); Hs.HH.I.Values.Add(x); return n == 0; }",
+    "  public static bool NulledFieldSiblingPair() { Item x = new(); Hs.N.B!.IPair = (x, 1); Hs.N.B = null; St.C.Values.Add(x); Hs.N.I!.Values.Add(new Item()); return Hs.N.B == null; }",
+    "  public static bool NulledFieldSiblingDictList() { Item x = new(); Hs.N.B!.MIL[\"a\"] = [x]; Hs.N.B = null; St.C.Values.Add(x); Hs.N.I!.Values.Add(new Item()); return Hs.N.B == null; }",
+    "  public static bool NulledFieldSiblingBoxedList() { Item x = new(); Hs.N.B!.O = [x]; Hs.N.B = null; St.C.Values.Add(x); Hs.N.I!.Values.Add(new Item()); return Hs.N.B == null; }",
+    "  public static bool NulledFieldSiblingBoxedItem() { Item x = new(); Hs.N.B!.O = x; Hs.N.B = null; St.C.Values.Add(x); Hs.N.I!.Values.Add(new Item()); return Hs.N.B == null; }",
+    "  public static bool NulledFieldSiblingListList() { Item x = new(); Hs.N.B!.LIL.Add([x]); Hs.N.B = null; St.C.Values.Add(x); Hs.N.I!.Values.Add(new Item()); return Hs.N.B == null; }",
+    "  public static bool NulledListSiblingWrite() { Item x = new(); Hs.N.I!.Values.Add(x); Hs.N.I = null; St.C.Values.Add(x); Hs.N.B!.Values.Add(1); Item y = new(); return Hs.N.I == null; }",
+    "  public static void NulledFieldSiblingStoredWrite() { Item x = new(); Hs.N.B!.IRows.Add((x, 1)); Hs.N.B = null; St.C.Values.Add(x); Hs.N.I!.Values.Add(new Item()); }",
+    "  public static bool NulledFieldSiblingStored() => Hs.N.B == null && St.C.Values.Count == 1 && Hs.N.I!.Values.Count == 1;",
     "}"
   ],
   "returns": {
@@ -1002,7 +1013,16 @@
     "ReplacedFieldFreeBox": true,
     "RemovedEntryReaddTupleEntry": true,
     "RemovedEntryReaddDictList": true,
-    "RemovedEntryReaddBoxedTupleList": true
+    "RemovedEntryReaddBoxedTupleList": true,
+    "NulledFieldSiblingRead": true,
+    "NulledFieldSiblingWrite": true,
+    "NulledFieldSiblingMove": true,
+    "NulledFieldSiblingPair": true,
+    "NulledFieldSiblingDictList": true,
+    "NulledFieldSiblingBoxedList": true,
+    "NulledFieldSiblingBoxedItem": true,
+    "NulledFieldSiblingListList": true,
+    "NulledListSiblingWrite": true
   },
   "refuses": {
     "RefuseListThenTuple": "already owned",
@@ -1242,6 +1262,7 @@
     "BoxReaddAfterReload": true,
     "BoxReaddWhole": true,
     "BoxKeepAfterReload": true,
-    "BoxKeepRewrite": true
+    "BoxKeepRewrite": true,
+    "NulledFieldSiblingStored": true
   }
 }
