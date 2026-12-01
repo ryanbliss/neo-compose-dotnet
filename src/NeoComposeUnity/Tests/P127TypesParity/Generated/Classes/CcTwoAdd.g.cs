@@ -31,7 +31,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class CcTwoAdd : NeoGeneratedClassValue, IReadOnlyCcTwoAdd
     {
         internal CcTwoAdd(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "488f96bf-9abd-40c5-82c9-497ccb9184ca", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "de22fd1f-13de-42b3-b5b8-83094150891e", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -41,12 +41,12 @@ namespace NeoCompose.Tests.P127TypesParity
         }
 
         public CcTwoAdd(IReadOnlyList<int> v)
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "488f96bf-9abd-40c5-82c9-497ccb9184ca", "02104055-802c-4adf-acde-42b63f01933c", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("v", v) }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "de22fd1f-13de-42b3-b5b8-83094150891e", "0a369542-08eb-427b-a5d8-2594efa0b0d4", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("v", v) }), false, NeoValueOwnership.Session)
         {
         }
 
         public CcTwoAdd()
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "488f96bf-9abd-40c5-82c9-497ccb9184ca", null, new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "de22fd1f-13de-42b3-b5b8-83094150891e", null, new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
         {
         }
 

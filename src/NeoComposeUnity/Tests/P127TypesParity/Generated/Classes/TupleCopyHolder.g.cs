@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class TupleCopyHolder : NeoGeneratedClassValue, IReadOnlyTupleCopyHolder
     {
         internal TupleCopyHolder(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "75bc0403-76f9-4bba-83de-9df3d1b07129", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "5d1e8214-049a-4559-995f-593f33c226fe", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "75bc0403-76f9-4bba-83de-9df3d1b07129",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Val", "c66f28f1-8727-4ca9-8620-29c155741fad", Val)
+                "5d1e8214-049a-4559-995f-593f33c226fe",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Val", "87d47dc4-2a6c-48ec-b0ea-35249d50a0d5", Val)
             );
         }
 

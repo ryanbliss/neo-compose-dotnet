@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class CcTupSetMake : NeoGeneratedClassValue, IReadOnlyCcTupSetMake
     {
         internal CcTupSetMake(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "49942dac-2d95-4c48-8900-73d171eea12a", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "ff506b61-e5d9-4ed1-b8ef-e1e65785d1b2", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127TypesParity
         public static INeoReadOnlySet<(int, int)> Make()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ce91d17e-b951-4bf5-a691-34037f19a2a0");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "f461f70c-71a2-48c6-af90-c72139ab7d4b");
             var result = node.InvokeStatic();
             return NeoGeneratedTypesSupport.ReadScriptSet<(int, int)>(result, resultEntry => { return NeoGeneratedTypesSupport.ReadTuple<(int, int)>(resultEntry, 2, resultEntryTuple => { int Element0() { return Convert.ToInt32(NeoGeneratedTypesSupport.TupleElement(resultEntryTuple, 0)); } int Element1() { return Convert.ToInt32(NeoGeneratedTypesSupport.TupleElement(resultEntryTuple, 1)); } return (Element0(), Element1()); }); });
         }
@@ -50,7 +50,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "49942dac-2d95-4c48-8900-73d171eea12a");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "ff506b61-e5d9-4ed1-b8ef-e1e65785d1b2");
         }
 
         internal static CcTupSetMake Create(NeoClient client, NeoMemberClass node)

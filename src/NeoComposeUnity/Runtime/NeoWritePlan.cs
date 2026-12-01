@@ -1324,6 +1324,13 @@ namespace NeoCompose.Runtime
             HashSet<string> reachable;
             using (ReadCandidate(plan))
             {
+                // A row a slot outside the removed graph shares stays.
+                if (SharedRowsKept(ownership, removals) is { } kept)
+                {
+                    removals.RemoveAll(kept.ContainsKey);
+                    if (removals.Count == 0)
+                        return;
+                }
                 if (CanProveUnreachable(ownership, removals))
                 {
                     beforeRemovals?.Invoke(removals);

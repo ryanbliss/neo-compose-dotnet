@@ -144,7 +144,7 @@ namespace NeoCompose.Tests
                         : SelectionCounts(SelectionVariable("a"), early, late, fieldReference, field));
                     break;
                 case "rebind":
-                case "field-copy":
+                case "field-share":
                     JToken create = original[3]!.DeepClone();
                     create["variable"]!["id"] = "p";
                     steps.Add(create);
@@ -152,7 +152,7 @@ namespace NeoCompose.Tests
                         steps.Add(Replace(1));
                     JToken assign = original[4]!.DeepClone();
                     assign["target"]!["pointer"] = second.DeepClone();
-                    if (mode == "field-copy")
+                    if (mode == "field-share")
                         assign["pointer"] = field.DeepClone();
                     steps.Add(assign);
                     steps.Add(Add(mode == "rebind" ? early : field));
@@ -206,7 +206,7 @@ namespace NeoCompose.Tests
         [TestCase("early-late-detach", 22333)]
         [TestCase("late-detach", 1444)]
         [TestCase("rebind", 1222)]
-        [TestCase("field-copy", 212)]
+        [TestCase("field-share", 222)]
         public void EarlyLocalSelectionPreservesExistingBindingRules(string mode, int expected)
         {
             foreach (bool native in new[] { false, true })
@@ -267,7 +267,7 @@ namespace NeoCompose.Tests
         [TestCase("early-late-detach", 22333)]
         [TestCase("late-detach", 1444)]
         [TestCase("rebind", 1222)]
-        [TestCase("field-copy", 212)]
+        [TestCase("field-share", 222)]
         public void PublishedHostCollectionViewsKeepFixedLiveTargets(string mode, int expected)
         {
             var setup = SelectionBoundary(mode, true, finalBoundary: true);

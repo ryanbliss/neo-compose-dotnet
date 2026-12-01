@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class OmRead : NeoGeneratedClassValue, IReadOnlyOmRead
     {
         internal OmRead(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "009c2cbc-b6bb-433e-a1f1-4c81b9c2c5fc", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "e122890f-bf7f-4f76-b204-74d4e47a2188", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127TypesParity
         public static string DerN(IReadOnlyOmDerN x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "b0c0733f-480e-46ff-93d7-424e77b709ea");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "51f7009e-5939-4f11-8a27-498e1357a367");
             var result = node.InvokeStatic((object?)(x));
             return (string)result!;
         }
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127TypesParity
         public static string G(IReadOnlyOmG<int> x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ce8f015e-d12a-4674-8d86-7f7955edb06d");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "e1c6cb82-be53-42e2-8440-e916eae85b20");
             var result = node.InvokeStatic((object?)(x));
             return (string)result!;
         }
@@ -53,7 +53,7 @@ namespace NeoCompose.Tests.P127TypesParity
         public static string Ng(IReadOnlyOmNg x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "4d58ce62-026c-438d-be50-ddc3dd002911");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "4b016adc-025b-47f1-a0c5-e86da10211b1");
             var result = node.InvokeStatic((object?)(x));
             return (string)result!;
         }
@@ -61,7 +61,7 @@ namespace NeoCompose.Tests.P127TypesParity
         public static string Seg(IReadOnlyOmDerG<int> x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ae39ccc0-8128-4113-84d5-1fe57fbb68c9");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "c928eea2-edf3-422a-8d6f-a758680dba8b");
             var result = node.InvokeStatic((object?)(x));
             return (string)result!;
         }
@@ -74,7 +74,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "009c2cbc-b6bb-433e-a1f1-4c81b9c2c5fc");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "e122890f-bf7f-4f76-b204-74d4e47a2188");
         }
 
         internal static OmRead Create(NeoClient client, NeoMemberClass node)

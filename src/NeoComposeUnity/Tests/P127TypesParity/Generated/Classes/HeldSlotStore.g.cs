@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class HeldSlotStore : NeoGeneratedClassValue, IReadOnlyHeldSlotStore
     {
         internal HeldSlotStore(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "3763d674-6bc4-4245-9f69-1d22fb1b1d2f", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "22e2beb8-d5e1-458a-8851-289649a2397a", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -34,19 +34,64 @@ namespace NeoCompose.Tests.P127TypesParity
         {
         }
 
+        public static HeldFarm? E
+        {
+            get
+            {
+                var client = TestProjectNeo.RequireInstance().Client;
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "e36a232e-1205-41b8-b7b5-3d65792b0786", NeoValueOwnership.Session);
+                if (!binding.TryGetNode<NeoMemberClassWritable>(out var child) || child is null) return null;
+                return ((NeoMemberClass)child).value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateWritable(client, (NeoMemberClassWritable)child);
+            }
+            set
+            {
+                var client = TestProjectNeo.RequireInstance().Client;
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "e36a232e-1205-41b8-b7b5-3d65792b0786", NeoValueOwnership.Session);
+                binding.BindValue(value);
+            }
+        }
+
         public static HeldFarm F
         {
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "a0c2eec4-8010-4c92-ad21-8e018c9fb6fd", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "e9994172-1783-4e8f-b7d2-b4e51dec88a2", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberClassWritable>();
                 return global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateWritable(client, (NeoMemberClassWritable)child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "a0c2eec4-8010-4c92-ad21-8e018c9fb6fd", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "e9994172-1783-4e8f-b7d2-b4e51dec88a2", NeoValueOwnership.Session);
+                binding.BindValue(value);
+            }
+        }
+
+        public static NeoList<HeldFarm> L
+        {
+            get
+            {
+                var client = TestProjectNeo.RequireInstance().Client;
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "a5265bd9-2211-49ad-a62f-d0e196806fe5", NeoValueOwnership.Session);
+                var child = binding.GetNodeOrEmpty<NeoMemberListWritable>();
+                return new NeoList<HeldFarm>(client, child, () => binding.GetOrCreateWritableNode<NeoMemberListWritable>(Array.Empty<string>()), (client, child) => global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateWritable(client, (NeoMemberClassWritable)child), item => NeoGeneratedTypesSupport.ValueReference(item));
+            }
+        }
+
+        public static HeldFarm? N
+        {
+            get
+            {
+                var client = TestProjectNeo.RequireInstance().Client;
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "d34010c8-0fbc-43b9-9956-935adfbdc026", NeoValueOwnership.Session);
+                if (!binding.TryGetNode<NeoMemberClassWritable>(out var child) || child is null) return null;
+                return ((NeoMemberClass)child).value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateWritable(client, (NeoMemberClassWritable)child);
+            }
+            set
+            {
+                var client = TestProjectNeo.RequireInstance().Client;
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "d34010c8-0fbc-43b9-9956-935adfbdc026", NeoValueOwnership.Session);
                 binding.BindValue(value);
             }
         }
@@ -59,7 +104,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "3763d674-6bc4-4245-9f69-1d22fb1b1d2f");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "22e2beb8-d5e1-458a-8851-289649a2397a");
         }
 
         internal static HeldSlotStore Create(NeoClient client, NeoMemberClass node)
