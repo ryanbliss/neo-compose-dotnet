@@ -72,6 +72,15 @@ namespace NeoCompose.Tests
             Assert.AreEqual(5, effects.Get(G.StatusEffectKind.Poison).Heat);
         }
 
+        [Test]
+        public void TemporaryOfAnotherClassIsNotT()
+        {
+            using NeoClient client = Client();
+            using var project = new G.TestProjectNeo(client);
+            // Not in the shared fixture: `neo test` answers `is T` true here (neo-compose#2699).
+            Assert.AreEqual(0, G.Probe.Live.Accepts(new G.Poison(Kind: G.StatusEffectKind.Poison)));
+        }
+
         private static NeoClient Client() =>
             NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
     }
