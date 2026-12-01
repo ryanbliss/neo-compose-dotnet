@@ -38,7 +38,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "e6751acb-ae74-4e50-b147-85386bc1c71b" => new Pair<A, B>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "7f81e058-3964-4f89-ad6a-1b7e465fa7b6" => new Pair<A, B>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'Pair' without a concrete client type id."),
                 };
             });
@@ -51,7 +51,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "e6751acb-ae74-4e50-b147-85386bc1c71b" => new Pair<A, B>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "7f81e058-3964-4f89-ad6a-1b7e465fa7b6" => new Pair<A, B>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'Pair' without a concrete client type id."),
                 };
             });

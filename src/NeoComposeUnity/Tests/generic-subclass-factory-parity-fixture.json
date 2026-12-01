@@ -25,6 +25,7 @@
     " @storage(allowed: .Session) public static StatusEffect<int> Deep = new Stacked<int>() { Turns = 7 };",
     " @storage(allowed: .Session) public static StatusEffectBase Paired = new Pair<int, bool>() { Turns = 9, Left = [1], Right = [true, false] };",
     " @storage(allowed: .Session) public static StatusEffectBase Listed = new StatusEffect<List<int>>() { Turns = 2 };",
+    " @storage(allowed: .Session) public static StatusEffectBase Precise = new StatusEffect<decimal>() { Turns = 11, Steps = [1.5] };",
     " public static StatusEffectBase Temporary() => new StatusEffect<float>() { Kind = .Chill, Turns = 3, Steps = [0.5] };",
     " public static int Fill() { Live.Effects.Add(new StatusEffect<int>() { Kind = .Burn, Turns = 4, Steps = [1, 2] }); Live.Effects.Add(new StatusEffect<float>() { Kind = .Chill, Turns = 6 }); Live.Effects.Add(new Poison() { Kind = .Poison, Turns = 2 }); return Live.Effects.Effects.Count; }",
     " public static int FilledTurns() { Fill(); return Live.Get(.Burn)!.Turns * 100 + Live.Effects.Get(.Chill)!.Turns * 10 + Live.Get(.Poison)!.Turns; }",
@@ -35,6 +36,7 @@
     " public static int DeepDepth() => Deep is Stacked<int> stacked ? stacked.Depth : -1;",
     " public static int PairedRight() => Paired is Pair<int, bool> pair ? pair.Right.Count : -1;",
     " public static bool ListedIsInstantiation() => Listed is StatusEffect<List<int>>;",
+    " public static int PreciseTurns() => Precise is StatusEffect<decimal> precise ? precise.Turns : -1;",
     "}"
   ],
   "returns": {
@@ -46,6 +48,7 @@
     "PlainIsTimed": true,
     "DeepDepth": 2,
     "PairedRight": 2,
-    "ListedIsInstantiation": true
+    "ListedIsInstantiation": true,
+    "PreciseTurns": 11
   }
 }

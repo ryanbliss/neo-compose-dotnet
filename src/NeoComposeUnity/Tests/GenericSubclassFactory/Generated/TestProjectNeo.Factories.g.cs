@@ -16,11 +16,11 @@ namespace NeoCompose.Tests.GenericSubclassFactory
         internal static readonly IReadOnlyDictionary<string, Func<NeoClient, NeoDetachedValue, bool, NeoGeneratedClassValue?>> NeoDetachedValueFactories =
             new Dictionary<string, Func<NeoClient, NeoDetachedValue, bool, NeoGeneratedClassValue?>>
             {
-                ["2a4acb25-6b27-4ce1-96bb-e57482c8195b"] = (client, value, saved) => global::NeoCompose.Tests.GenericSubclassFactory.Poison.CreateDetached(client, value, saved),
-                ["5a7484b6-f70d-4114-b92a-f76a54a055d2"] = (client, value, saved) => global::NeoCompose.Tests.GenericSubclassFactory.Probe.CreateDetached(client, value, saved),
-                ["60fbf994-3777-456e-8b69-005e3ef5d8f3"] = (client, value, saved) => global::NeoCompose.Tests.GenericSubclassFactory.StatusEffectsManager.CreateDetached(client, value, saved),
-                ["76e2ad76-01a4-4024-a596-a0671798b715"] = (client, value, saved) => global::NeoCompose.Tests.GenericSubclassFactory.Effect.CreateDetached(client, value, saved),
+                ["0eac0993-0e52-49f3-8f26-606df8681a45"] = (client, value, saved) => global::NeoCompose.Tests.GenericSubclassFactory.Poison.CreateDetached(client, value, saved),
+                ["57d22439-d689-4d07-b468-2ed653d426a4"] = (client, value, saved) => global::NeoCompose.Tests.GenericSubclassFactory.Effect.CreateDetached(client, value, saved),
                 ["96c616e0-e204-5f56-9f77-90b195896a5a"] = (client, value, saved) => global::NeoCompose.Tests.GenericSubclassFactory.User.CreateDetached(client, value, saved),
+                ["e621d379-3fde-4c09-bcfe-75188daf1db4"] = (client, value, saved) => global::NeoCompose.Tests.GenericSubclassFactory.StatusEffectsManager.CreateDetached(client, value, saved),
+                ["f4282923-78e2-451b-835c-911a07020d6a"] = (client, value, saved) => global::NeoCompose.Tests.GenericSubclassFactory.Probe.CreateDetached(client, value, saved),
                 ["root-assets-class-id"] = (client, value, saved) => global::NeoCompose.Tests.GenericSubclassFactory.Assets.CreateDetached(client, value, saved),
                 ["root-save-class-id"] = (client, value, saved) => global::NeoCompose.Tests.GenericSubclassFactory.Save.CreateDetached(client, value, saved),
                 ["root-session-class-id"] = (client, value, saved) => global::NeoCompose.Tests.GenericSubclassFactory.Session.CreateDetached(client, value, saved),
@@ -29,11 +29,11 @@ namespace NeoCompose.Tests.GenericSubclassFactory
         private static readonly IReadOnlyDictionary<string, NeoGeneratedTypesSupport.ReadOnlyClassFactory> DialogueReadOnlyValueFactories =
             new Dictionary<string, NeoGeneratedTypesSupport.ReadOnlyClassFactory>
             {
-                ["2a4acb25-6b27-4ce1-96bb-e57482c8195b"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Poison.Create(client, node),
-                ["5a7484b6-f70d-4114-b92a-f76a54a055d2"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Probe.Create(client, node),
-                ["60fbf994-3777-456e-8b69-005e3ef5d8f3"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.StatusEffectsManager.Create(client, node),
-                ["76e2ad76-01a4-4024-a596-a0671798b715"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Effect.Create(client, node),
+                ["0eac0993-0e52-49f3-8f26-606df8681a45"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Poison.Create(client, node),
+                ["57d22439-d689-4d07-b468-2ed653d426a4"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Effect.Create(client, node),
                 ["96c616e0-e204-5f56-9f77-90b195896a5a"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.User.Create(client, node),
+                ["e621d379-3fde-4c09-bcfe-75188daf1db4"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.StatusEffectsManager.Create(client, node),
+                ["f4282923-78e2-451b-835c-911a07020d6a"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Probe.Create(client, node),
                 ["root-assets-class-id"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Assets.Create(client, node),
                 ["root-save-class-id"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Save.Create(client, node),
                 ["root-session-class-id"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Session.Create(client, node),
@@ -45,11 +45,11 @@ namespace NeoCompose.Tests.GenericSubclassFactory
         private static readonly IReadOnlyDictionary<string, NeoGeneratedTypesSupport.WritableClassFactory> DialogueWritableValueFactories =
             new Dictionary<string, NeoGeneratedTypesSupport.WritableClassFactory>
             {
-                ["2a4acb25-6b27-4ce1-96bb-e57482c8195b"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Poison.CreateWritable(client, node),
-                ["5a7484b6-f70d-4114-b92a-f76a54a055d2"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Probe.CreateWritable(client, node),
-                ["60fbf994-3777-456e-8b69-005e3ef5d8f3"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.StatusEffectsManager.CreateWritable(client, node),
-                ["76e2ad76-01a4-4024-a596-a0671798b715"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Effect.CreateWritable(client, node),
+                ["0eac0993-0e52-49f3-8f26-606df8681a45"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Poison.CreateWritable(client, node),
+                ["57d22439-d689-4d07-b468-2ed653d426a4"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Effect.CreateWritable(client, node),
                 ["96c616e0-e204-5f56-9f77-90b195896a5a"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.User.CreateWritable(client, node),
+                ["e621d379-3fde-4c09-bcfe-75188daf1db4"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.StatusEffectsManager.CreateWritable(client, node),
+                ["f4282923-78e2-451b-835c-911a07020d6a"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Probe.CreateWritable(client, node),
                 ["root-assets-class-id"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Assets.CreateWritable(client, node),
                 ["root-save-class-id"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Save.CreateWritable(client, node),
                 ["root-session-class-id"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Session.CreateWritable(client, node),
@@ -61,11 +61,11 @@ namespace NeoCompose.Tests.GenericSubclassFactory
         internal static readonly IReadOnlyDictionary<Type, string> NeoClassIdsByType =
             new Dictionary<Type, string>
             {
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Poison)] = "2a4acb25-6b27-4ce1-96bb-e57482c8195b",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Probe)] = "5a7484b6-f70d-4114-b92a-f76a54a055d2",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.StatusEffectsManager)] = "60fbf994-3777-456e-8b69-005e3ef5d8f3",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Effect)] = "76e2ad76-01a4-4024-a596-a0671798b715",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Poison)] = "0eac0993-0e52-49f3-8f26-606df8681a45",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Effect)] = "57d22439-d689-4d07-b468-2ed653d426a4",
                 [typeof(global::NeoCompose.Tests.GenericSubclassFactory.User)] = "96c616e0-e204-5f56-9f77-90b195896a5a",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.StatusEffectsManager)] = "e621d379-3fde-4c09-bcfe-75188daf1db4",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Probe)] = "f4282923-78e2-451b-835c-911a07020d6a",
                 [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Assets)] = "root-assets-class-id",
                 [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Save)] = "root-save-class-id",
                 [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Session)] = "root-session-class-id",
@@ -74,28 +74,28 @@ namespace NeoCompose.Tests.GenericSubclassFactory
         internal static readonly IReadOnlyDictionary<Type, string> NeoTypeArgumentClassIds =
             new Dictionary<Type, string>
             {
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Poison)] = "2a4acb25-6b27-4ce1-96bb-e57482c8195b",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyPoison)] = "2a4acb25-6b27-4ce1-96bb-e57482c8195b",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Stacked<>)] = "53261873-03f3-41e8-ad11-fc6b6b125a7b",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyStacked<>)] = "53261873-03f3-41e8-ad11-fc6b6b125a7b",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Probe)] = "5a7484b6-f70d-4114-b92a-f76a54a055d2",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyProbe)] = "5a7484b6-f70d-4114-b92a-f76a54a055d2",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.StatusEffectsManager)] = "60fbf994-3777-456e-8b69-005e3ef5d8f3",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyStatusEffectsManager)] = "60fbf994-3777-456e-8b69-005e3ef5d8f3",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Effect)] = "76e2ad76-01a4-4024-a596-a0671798b715",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyEffect)] = "76e2ad76-01a4-4024-a596-a0671798b715",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.StatusEffectBase)] = "91197e5c-1efc-498d-9641-a479fe88e46d",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyStatusEffectBase)] = "91197e5c-1efc-498d-9641-a479fe88e46d",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Poison)] = "0eac0993-0e52-49f3-8f26-606df8681a45",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyPoison)] = "0eac0993-0e52-49f3-8f26-606df8681a45",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.StatusEffectBase)] = "566e4058-1025-4c22-96c2-872ace6bd521",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyStatusEffectBase)] = "566e4058-1025-4c22-96c2-872ace6bd521",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Effect)] = "57d22439-d689-4d07-b468-2ed653d426a4",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyEffect)] = "57d22439-d689-4d07-b468-2ed653d426a4",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<>)] = "5ac1a6db-8793-4a49-9dfd-4ad35746cf43",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyStatusEffect<>)] = "5ac1a6db-8793-4a49-9dfd-4ad35746cf43",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Pair<,>)] = "7f81e058-3964-4f89-ad6a-1b7e465fa7b6",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyPair<,>)] = "7f81e058-3964-4f89-ad6a-1b7e465fa7b6",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Timed<>)] = "956bb879-0604-4a1c-b575-71b0f6413086",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyTimed<>)] = "956bb879-0604-4a1c-b575-71b0f6413086",
                 [typeof(global::NeoCompose.Tests.GenericSubclassFactory.User)] = "96c616e0-e204-5f56-9f77-90b195896a5a",
                 [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyUser)] = "96c616e0-e204-5f56-9f77-90b195896a5a",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Timed<>)] = "b09254cd-92a8-41b6-8ec7-930ced65e1fb",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyTimed<>)] = "b09254cd-92a8-41b6-8ec7-930ced65e1fb",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.StatusEffects<>)] = "bf65270c-a7e7-4c21-b6f9-19bdde6ed97a",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyStatusEffects<>)] = "bf65270c-a7e7-4c21-b6f9-19bdde6ed97a",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Pair<,>)] = "e6751acb-ae74-4e50-b147-85386bc1c71b",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyPair<,>)] = "e6751acb-ae74-4e50-b147-85386bc1c71b",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<>)] = "fa009aa4-2a5a-4c4d-b404-7801736518cd",
-                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyStatusEffect<>)] = "fa009aa4-2a5a-4c4d-b404-7801736518cd",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Stacked<>)] = "dccfcb79-ce31-4838-b8da-b30956fc4be1",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyStacked<>)] = "dccfcb79-ce31-4838-b8da-b30956fc4be1",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.StatusEffectsManager)] = "e621d379-3fde-4c09-bcfe-75188daf1db4",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyStatusEffectsManager)] = "e621d379-3fde-4c09-bcfe-75188daf1db4",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.StatusEffects<>)] = "e7014bda-4cfe-4285-aee6-c915e2c5669f",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyStatusEffects<>)] = "e7014bda-4cfe-4285-aee6-c915e2c5669f",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Probe)] = "f4282923-78e2-451b-835c-911a07020d6a",
+                [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyProbe)] = "f4282923-78e2-451b-835c-911a07020d6a",
                 [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Assets)] = "root-assets-class-id",
                 [typeof(global::NeoCompose.Tests.GenericSubclassFactory.IReadOnlyAssets)] = "root-assets-class-id",
                 [typeof(global::NeoCompose.Tests.GenericSubclassFactory.Save)] = "root-save-class-id",
@@ -107,7 +107,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
         internal static readonly IReadOnlyDictionary<Type, string> NeoTypeArgumentEnumIds =
             new Dictionary<Type, string>
             {
-                [typeof(StatusEffectKind)] = "59b5abe9-c9ba-497c-a67b-924b0cb6e3a4",
+                [typeof(StatusEffectKind)] = "4a3846f0-c563-4f13-ab81-01988d9d2149",
             };
     }
 }

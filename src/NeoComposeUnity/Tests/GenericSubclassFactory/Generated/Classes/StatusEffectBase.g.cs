@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
     public abstract partial class StatusEffectBase : NeoGeneratedClassValue, IReadOnlyStatusEffectBase
     {
         internal StatusEffectBase(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "91197e5c-1efc-498d-9641-a479fe88e46d", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "566e4058-1025-4c22-96c2-872ace6bd521", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "2a4acb25-6b27-4ce1-96bb-e57482c8195b" => new Poison(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "0eac0993-0e52-49f3-8f26-606df8681a45" => new Poison(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'StatusEffectBase' without a concrete client type id."),
                 };
             });
@@ -58,7 +58,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "2a4acb25-6b27-4ce1-96bb-e57482c8195b" => new Poison(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "0eac0993-0e52-49f3-8f26-606df8681a45" => new Poison(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'StatusEffectBase' without a concrete client type id."),
                 };
             });
@@ -68,7 +68,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "2a4acb25-6b27-4ce1-96bb-e57482c8195b" => new Poison(client, value, !saved),
+                "0eac0993-0e52-49f3-8f26-606df8681a45" => new Poison(client, value, !saved),
                 _ => null,
             };
         }

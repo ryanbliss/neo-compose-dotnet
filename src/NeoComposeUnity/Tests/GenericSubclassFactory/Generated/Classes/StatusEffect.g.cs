@@ -36,7 +36,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "fa009aa4-2a5a-4c4d-b404-7801736518cd" => new StatusEffect<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "5ac1a6db-8793-4a49-9dfd-4ad35746cf43" => new StatusEffect<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'StatusEffect' without a concrete client type id."),
                 };
             });
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "fa009aa4-2a5a-4c4d-b404-7801736518cd" => new StatusEffect<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "5ac1a6db-8793-4a49-9dfd-4ad35746cf43" => new StatusEffect<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'StatusEffect' without a concrete client type id."),
                 };
             });

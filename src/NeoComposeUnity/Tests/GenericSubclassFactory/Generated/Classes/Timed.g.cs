@@ -36,7 +36,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "b09254cd-92a8-41b6-8ec7-930ced65e1fb" => new Timed<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "956bb879-0604-4a1c-b575-71b0f6413086" => new Timed<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'Timed' without a concrete client type id."),
                 };
             });
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "b09254cd-92a8-41b6-8ec7-930ced65e1fb" => new Timed<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "956bb879-0604-4a1c-b575-71b0f6413086" => new Timed<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'Timed' without a concrete client type id."),
                 };
             });

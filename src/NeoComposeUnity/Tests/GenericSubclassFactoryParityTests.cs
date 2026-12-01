@@ -45,6 +45,7 @@ namespace NeoCompose.Tests
                 "DeepDepth" => G.Probe.DeepDepth(),
                 "PairedRight" => G.Probe.PairedRight(),
                 "ListedIsInstantiation" => G.Probe.ListedIsInstantiation(),
+                "PreciseTurns" => G.Probe.PreciseTurns(),
                 _ => throw new AssertionException("Unmapped case " + name),
             };
             Assert.That(JToken.DeepEquals(JToken.FromObject(actual), expected), Is.True, $"{name}: expected {expected}, got {actual}");
@@ -132,6 +133,17 @@ namespace NeoCompose.Tests
             var pair = (G.Pair<int, bool>)G.Probe.Paired;
             Assert.AreEqual(1, pair.Left[0]);
             Assert.AreEqual(new[] { true, false }, pair.Right);
+        }
+
+        [Test]
+        public void DecimalArgumentReadsTheInstantiation()
+        {
+            using NeoClient client = Client();
+            using var project = new G.TestProjectNeo(client);
+
+            var precise = (G.StatusEffect<decimal>)G.Probe.Precise;
+            Assert.AreEqual(11, precise.Turns);
+            Assert.AreEqual(1.5m, precise.Steps[0]);
         }
 
         [Test]

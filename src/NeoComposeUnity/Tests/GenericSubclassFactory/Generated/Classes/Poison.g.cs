@@ -44,9 +44,9 @@ namespace NeoCompose.Tests.GenericSubclassFactory
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "2a4acb25-6b27-4ce1-96bb-e57482c8195b",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Kind", "da9b4f59-9f4a-4e62-b77f-0883edba20c4", Kind),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Turns", "96ab43c7-2957-41c6-b676-afb09cbb17ff", Turns)
+                "0eac0993-0e52-49f3-8f26-606df8681a45",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Kind", "aedf39bd-7df3-47a9-a300-d2406b32b8db", Kind),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Turns", "c7b959f9-ecd4-415e-862c-be20ac0c4806", Turns)
             );
         }
 

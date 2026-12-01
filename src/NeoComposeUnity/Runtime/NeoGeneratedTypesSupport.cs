@@ -1603,8 +1603,8 @@ namespace NeoCompose.Runtime
         /// <summary>
         /// Whether generated code names <paramref name="closed"/>'s type
         /// arguments the same way in every context, as <see cref="ClrTypeOf"/>
-        /// does: scalars, enums and generated classes. A collection or vector
-        /// argument is spelled per context (<c>NeoList&lt;int&gt;</c>,
+        /// does: scalars, enums and generated classes. A collection
+        /// or vector argument is spelled per context (<c>NeoList&lt;int&gt;</c>,
         /// <c>NeoReadOnlyVector3</c>), so its construction can't be named here.
         /// </summary>
         private static bool SpelledOneWay(Type closed)
@@ -1612,7 +1612,7 @@ namespace NeoCompose.Runtime
             foreach (Type argument in closed.GetGenericArguments())
             {
                 Type type = Nullable.GetUnderlyingType(argument) ?? argument;
-                if (type.IsPrimitive || type.IsEnum || type == typeof(string))
+                if (type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal))
                     continue;
                 if (!typeof(NeoGeneratedClassValue).IsAssignableFrom(type) || !SpelledOneWay(type))
                     return false;

@@ -9,24 +9,24 @@
       "hash": "88ba3453d8d870080acdb86b1147970ca0af7c7bf5dc4ce5f1e4eef8fc0f8d9d"
     },
     {
-      "id": "class:76e2ad76-01a4-4024-a596-a0671798b715",
+      "id": "class:57d22439-d689-4d07-b468-2ed653d426a4",
       "path": "Generated/Classes/Effect.g.cs",
-      "hash": "c542b76ad169916378fb6b8bc6885c995b38115196b654b962357f6409ac1c32"
+      "hash": "d46a0e1bf99932aaf2b69434a0debe8250770f71913b0ab4ffe72b68ff2d4fa9"
     },
     {
-      "id": "class:e6751acb-ae74-4e50-b147-85386bc1c71b",
+      "id": "class:7f81e058-3964-4f89-ad6a-1b7e465fa7b6",
       "path": "Generated/Classes/Pair.g.cs",
-      "hash": "55321b921f35ae8fc94d1d5e7e19538b79e5f17c8dcc977cb566285c560701bb"
+      "hash": "26f45ad42b84d2965571c9ea439c83a1abd93219812213bbc10afa1819683c09"
     },
     {
-      "id": "class:2a4acb25-6b27-4ce1-96bb-e57482c8195b",
+      "id": "class:0eac0993-0e52-49f3-8f26-606df8681a45",
       "path": "Generated/Classes/Poison.g.cs",
-      "hash": "0c317f4b233f3c8a60133960ce933cac56ce00208e1072810a856850d326917b"
+      "hash": "98da8363fcecdecdc2e9fa735a56c04da50ff85161c0fe588cc353c5fd19356e"
     },
     {
-      "id": "class:5a7484b6-f70d-4114-b92a-f76a54a055d2",
+      "id": "class:f4282923-78e2-451b-835c-911a07020d6a",
       "path": "Generated/Classes/Probe.g.cs",
-      "hash": "a92920e3a34525c0232d632bd9ebd35dfb06a0849b50a9048bbd32266525c1f2"
+      "hash": "2e8c7fad4dfb4055c81ab0ba0e26e0052898bceef33b6e049970fffb16f2ecea"
     },
     {
       "id": "class:root-save-class-id",
@@ -39,34 +39,34 @@
       "hash": "75600d35b2049c38de40eac1a8193a174d8eccd06cb966708e6acce538b1331f"
     },
     {
-      "id": "class:53261873-03f3-41e8-ad11-fc6b6b125a7b",
+      "id": "class:dccfcb79-ce31-4838-b8da-b30956fc4be1",
       "path": "Generated/Classes/Stacked.g.cs",
-      "hash": "dd40d7bb1cd5cf2287628c86c127d495d7bf727fed676a9aba52f9e65ca542d0"
+      "hash": "6cf6dc9bbb8a709f982e2c768fd7587aa1d0a1bd8998872bfaa389676f44a358"
     },
     {
-      "id": "class:fa009aa4-2a5a-4c4d-b404-7801736518cd",
+      "id": "class:5ac1a6db-8793-4a49-9dfd-4ad35746cf43",
       "path": "Generated/Classes/StatusEffect.g.cs",
-      "hash": "568180616ba14658d8e600eb7d20814d3f174f29bb8e6437ce30d381866ada5e"
+      "hash": "f70ba41d1683cf93c44df0df68fd8a3623eb906063c9002717011113cad373bd"
     },
     {
-      "id": "class:91197e5c-1efc-498d-9641-a479fe88e46d",
+      "id": "class:566e4058-1025-4c22-96c2-872ace6bd521",
       "path": "Generated/Classes/StatusEffectBase.g.cs",
-      "hash": "f856ce5770eeb8fe092032f83e35f1a61c2ed2ee44fe40aa5ca905449adfd901"
+      "hash": "8e7d4a56ae8bac814e4206c0a4ee057ea1e12b19f31c5bc4e522d2fe0f2f0662"
     },
     {
-      "id": "class:bf65270c-a7e7-4c21-b6f9-19bdde6ed97a",
+      "id": "class:e7014bda-4cfe-4285-aee6-c915e2c5669f",
       "path": "Generated/Classes/StatusEffects.g.cs",
-      "hash": "b0d969b77e944f9e9d032b257656f082cf8f05b186cc0f6b094beda081ccabf4"
+      "hash": "37f1cad2c8f6176ad1f447ea7d44577d770c335824893c27cce0f86b395d2065"
     },
     {
-      "id": "class:60fbf994-3777-456e-8b69-005e3ef5d8f3",
+      "id": "class:e621d379-3fde-4c09-bcfe-75188daf1db4",
       "path": "Generated/Classes/StatusEffectsManager.g.cs",
-      "hash": "e343b067323989d90a47d8f5ee768d7378d613db26781d261995d30be0cbd33d"
+      "hash": "e17446ac9cf62d83354c63f2a3317a0f3908b85ecdcbe8b71b68ef7fc17b46f9"
     },
     {
-      "id": "class:b09254cd-92a8-41b6-8ec7-930ced65e1fb",
+      "id": "class:956bb879-0604-4a1c-b575-71b0f6413086",
       "path": "Generated/Classes/Timed.g.cs",
-      "hash": "04afe8b0a681bf9798ff13e2206d99a780983c7616302296ec12f256f30923e0"
+      "hash": "28891b6c6fadb290656c3348939f20e73667b41d162fbf282ef54c6750d4158d"
     },
     {
       "id": "class:96c616e0-e204-5f56-9f77-90b195896a5a",
@@ -79,14 +79,14 @@
       "hash": "3e5be3a3d5bbec56c6596cbaf6f37d3e869b5ca601910228bee6704827982274"
     },
     {
-      "id": "enum:59b5abe9-c9ba-497c-a67b-924b0cb6e3a4",
+      "id": "enum:4a3846f0-c563-4f13-ab81-01988d9d2149",
       "path": "Generated/Enums/StatusEffectKind.g.cs",
-      "hash": "3908375e35c3c7086684a1fe90388716c093bc1afdca080392ffb583dc320d3a"
+      "hash": "36f2891cde539c1ffc5c186bc47ebda52c06fe397cfb59ec6f12c33d6628310c"
     },
     {
       "id": "project:factories",
       "path": "Generated/TestProjectNeo.Factories.g.cs",
-      "hash": "4a6574bcea53abf0660e4f7b4fac6ecdb9828d00f6ddcf731c710ae36359e933"
+      "hash": "f8322d09e464d7fbc858cf834476e54ed9441750449fae587cb12a83cf6cd395"
     },
     {
       "id": "project:functions",

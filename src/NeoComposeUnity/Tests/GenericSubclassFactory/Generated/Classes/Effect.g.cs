@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
     public partial class Effect : NeoGeneratedClassValue, IReadOnlyEffect
     {
         internal Effect(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "76e2ad76-01a4-4024-a596-a0671798b715", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "57d22439-d689-4d07-b468-2ed653d426a4", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.GenericSubclassFactory
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "76e2ad76-01a4-4024-a596-a0671798b715",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Turns", "7c021edb-d25f-4fae-b81e-c1e7641ee3a8", Turns)
+                "57d22439-d689-4d07-b468-2ed653d426a4",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Turns", "aa9a8df9-8f48-40b8-aa8e-b045cbe63177", Turns)
             );
         }
 

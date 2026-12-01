@@ -28,9 +28,9 @@ namespace NeoCompose.Tests.GenericSubclassFactory
         {
             return optionId switch
             {
-                "01fc93a6-3615-41c9-9c1c-bf22cae060ca" => StatusEffectKind.Poison,
-                "5b3eab64-eee4-4b4c-83f4-60fc6150a88f" => StatusEffectKind.Burn,
-                "e155a67e-0e04-4720-940d-02f19c423555" => StatusEffectKind.Chill,
+                "34f9ae21-6be5-4a3c-a76a-bcc870f3259d" => StatusEffectKind.Poison,
+                "e63a161f-e0e5-4510-b002-2cf668cb3fd3" => StatusEffectKind.Burn,
+                "10c49b2b-0296-4e34-afd7-2dad7bf91510" => StatusEffectKind.Chill,
                 _ => NeoUndeclaredEnumOptions<StatusEffectKind>.FromOptionId(optionId),
             };
         }
@@ -39,9 +39,9 @@ namespace NeoCompose.Tests.GenericSubclassFactory
         {
             return value switch
             {
-                StatusEffectKind.Poison => "01fc93a6-3615-41c9-9c1c-bf22cae060ca",
-                StatusEffectKind.Burn => "5b3eab64-eee4-4b4c-83f4-60fc6150a88f",
-                StatusEffectKind.Chill => "e155a67e-0e04-4720-940d-02f19c423555",
+                StatusEffectKind.Poison => "34f9ae21-6be5-4a3c-a76a-bcc870f3259d",
+                StatusEffectKind.Burn => "e63a161f-e0e5-4510-b002-2cf668cb3fd3",
+                StatusEffectKind.Chill => "10c49b2b-0296-4e34-afd7-2dad7bf91510",
                 _ => NeoUndeclaredEnumOptions<StatusEffectKind>.OptionId(value),
             };
         }
@@ -58,9 +58,9 @@ namespace NeoCompose.Tests.GenericSubclassFactory
         {
             return optionId switch
             {
-                "01fc93a6-3615-41c9-9c1c-bf22cae060ca" => true,
-                "5b3eab64-eee4-4b4c-83f4-60fc6150a88f" => true,
-                "e155a67e-0e04-4720-940d-02f19c423555" => true,
+                "34f9ae21-6be5-4a3c-a76a-bcc870f3259d" => true,
+                "e63a161f-e0e5-4510-b002-2cf668cb3fd3" => true,
+                "10c49b2b-0296-4e34-afd7-2dad7bf91510" => true,
                 _ => false,
             };
         }

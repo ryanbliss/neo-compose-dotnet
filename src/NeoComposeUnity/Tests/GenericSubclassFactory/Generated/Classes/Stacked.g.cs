@@ -36,7 +36,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "53261873-03f3-41e8-ad11-fc6b6b125a7b" => new Stacked<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "dccfcb79-ce31-4838-b8da-b30956fc4be1" => new Stacked<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'Stacked' without a concrete client type id."),
                 };
             });
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "53261873-03f3-41e8-ad11-fc6b6b125a7b" => new Stacked<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "dccfcb79-ce31-4838-b8da-b30956fc4be1" => new Stacked<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'Stacked' without a concrete client type id."),
                 };
             });

@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
     public partial class StatusEffects<T> : NeoGeneratedClassValue, IReadOnlyStatusEffects<T> where T : StatusEffectBase
     {
         internal StatusEffects(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "bf65270c-a7e7-4c21-b6f9-19bdde6ed97a", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "e7014bda-4cfe-4285-aee6-c915e2c5669f", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -82,7 +82,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "bf65270c-a7e7-4c21-b6f9-19bdde6ed97a" => new StatusEffects<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "e7014bda-4cfe-4285-aee6-c915e2c5669f" => new StatusEffects<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'StatusEffects' without a concrete client type id."),
                 };
             });
@@ -95,7 +95,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "bf65270c-a7e7-4c21-b6f9-19bdde6ed97a" => new StatusEffects<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "e7014bda-4cfe-4285-aee6-c915e2c5669f" => new StatusEffects<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'StatusEffects' without a concrete client type id."),
                 };
             });
@@ -143,7 +143,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
         }
 
 
-        [NeoMemberMethod("38be2c0a-8f12-4dcb-aabc-3d5160d15188")]
+        [NeoMemberMethod("fed4f3f2-549b-483a-9d4a-db2a174908c1")]
         public void Add(T effect)
         {
             InvokeFunction("Add", (object?)(effect));

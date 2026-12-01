@@ -27,6 +27,7 @@ namespace NeoCompose.Runtime
         /// <summary>The effective class, including the member type when its row omits classId.</summary>
         public string ClassId => schemaClass.id;
 
+        /// <summary>The effective class's schema.</summary>
         internal NeoSchemaClass SchemaClass => schemaClass;
 
         internal string SchemaClassName => schemaClass.name;
