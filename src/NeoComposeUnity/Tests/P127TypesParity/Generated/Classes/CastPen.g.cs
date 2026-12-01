@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class CastPen<T> : NeoGeneratedClassValue, IReadOnlyCastPen<T>
     {
         internal CastPen(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "33a97fa1-c065-4918-9de1-033f2aeedf9a", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "6d8e7f7a-bdd6-41fd-91a8-dc0995c9b186", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -36,7 +36,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "33a97fa1-c065-4918-9de1-033f2aeedf9a" => new CastPen<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "6d8e7f7a-bdd6-41fd-91a8-dc0995c9b186" => new CastPen<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'CastPen' without a concrete client type id."),
                 };
             });
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "33a97fa1-c065-4918-9de1-033f2aeedf9a" => new CastPen<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "6d8e7f7a-bdd6-41fd-91a8-dc0995c9b186" => new CastPen<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'CastPen' without a concrete client type id."),
                 };
             });

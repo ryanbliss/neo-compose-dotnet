@@ -6232,7 +6232,8 @@ namespace NeoCompose.Runtime
                 expectValue: false,
                 "Constructor",
                 null,
-                record.id);
+                record.id,
+                record.argumentTypes);
         }
 
         /// <summary>
@@ -6352,7 +6353,8 @@ namespace NeoCompose.Runtime
             bool expectValue,
             string subjectKind,
             string? subjectName,
-            string constructorId)
+            string constructorId,
+            FunctionArgumentTypeInfo[]? collectionParameters = null)
         {
             NeoScript.NeoScriptScopeLayout layout = body.scopeLayout ??= new NeoScript.NeoScriptScopeLayout(body);
             NeoScript.NeoScriptScope scope = layout.RentScope();
@@ -6380,6 +6382,9 @@ namespace NeoCompose.Runtime
             NeoScriptExecutionOptions options = NeoScriptExecutionOptions.ForImmediate(client);
             int frame = ctx.EnterThis(thisValue);
             ctx.constructorBody = true;
+            // Writable-context spec §7: an assignment in this body's own frame
+            // stores its own copy of a collection argument.
+            ctx.constructorArguments = NeoScript.NSGetterEvaluator.ConstructorCollectionArguments(collectionParameters, argumentValues);
             bool completed = false;
             try
             {
@@ -7020,9 +7025,29 @@ namespace NeoCompose.Runtime
                         return null;
                     // A replayed nested collection supplies source metadata for the copy.
                     // It already belongs to this replay; importing it would claim another owner.
-                    if (item is object?[] or NeoScript.RuntimeSet
+                    bool collection = item is object?[] or NeoScript.RuntimeSet;
+                    if (collection
                         && reference.Value.ownership is NeoValueOwnership sourceOwnership
                         && client.IsReferenceOwnedByReplayingVirtualInstance(sourceOwnership, reference.Value.valueId))
+                        return reference;
+                    // So does a Class entry the replayed row's stored slots own, as
+                    // when a static's constructor copies its argument. The plan
+                    // names the store that holds the row.
+                    if (!collection && client.IsReplayingVirtualInstance)
+                    {
+                        NeoValueOwnership entryStore = plan is not null
+                            && plan.TryGetOwnership(reference.Value.valueId, out NeoValueOwnership held) ? held : ownership;
+                        if (client.IsReferenceOwnedByReplayingVirtualInstance(entryStore, reference.Value.valueId))
+                            return new NeoConstructorValueReference(reference.Value.valueId, entryStore);
+                    }
+                    // A Class entry of the collection this assignment replaces
+                    // in place stays its entry, as when a constructor stores
+                    // its collection argument twice.
+                    if (currentDestinationValueId is not null
+                        && reference.Value.ownership == ownership
+                        && client.TryFindOwnedParent(ownership, reference.Value.valueId, out string? entryParent, out NeoValueOwnership entryParentOwnership)
+                        && entryParentOwnership == ownership
+                        && entryParent == currentDestinationValueId)
                         return reference;
                     string imported = plan is null
                         ? NeoScriptExecutor.ImportClassValueReference(client, ownership, reference.Value.valueId, ctx)
