@@ -170,7 +170,7 @@ namespace NeoCompose.Runtime
                 new List<MemberValue>(),
                 item => NSGetterEvaluator.ConstructorReferenceOf(item, context) is { valueId: { Length: > 0 } } source
                     ? new NeoConstructorValueReference(plan is null ? source.valueId
-                        : client.ImportValueReference(plan, ownership, source.valueId, out bool _), ownership)
+                        : NeoScriptExecutor.ImportClassValueReference(plan, client, ownership, source.valueId, context), ownership)
                     : null, insertion,
                 value is NeoBox heldBox && insertion?.Destination(destinationId)?.valueType?.Equals(heldBox.ValueType) == true ? destinationId : null);
             // Constructor provenance must reuse the box the body stored,
@@ -233,7 +233,8 @@ namespace NeoCompose.Runtime
             var rows = new List<MemberValue>();
             NeoTimestamp now = NeoTimestamp.Now();
             object? rawPayload = ComputeRuntimeConstructorPayload(client, held, box.Payload, rows, now,
-                item => NSGetterEvaluator.ConstructorReferenceOf(item, context), NeoGenericResolution.EmptyEnv,
+                // A class value in a boxed collection is placed as one in a typed collection is.
+                item => ImportCollectionItem(client, ownership, item, context, plan, insertion), NeoGenericResolution.EmptyEnv,
                 slot.name, scope: null, insertion: insertion,
                 selections: plan is null ? null : new LocalCollectionSelections.Materialization(plan, context, ownership));
             var payload = NeoValuePayload.Boxed(rawPayload, box.ValueType, held, rows, box);

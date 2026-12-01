@@ -6987,15 +6987,72 @@ namespace NeoCompose.Runtime
                 return replacement;
             }
 
+            internal NeoConstructorValueReference? Source(object? value) =>
+                NeoScript.NSGetterEvaluator.ConstructorReferenceOf(value, context);
+
             internal NeoConstructorValueReference? Reference(object? value)
             {
                 var source = NeoScript.NSGetterEvaluator.ConstructorReferenceOf(value, context);
                 if (source is null)
                     return null;
+                // A replayed class value returns to the slot the replay rebuilds (P75).
+                string? destination = source.Value.ownership is NeoValueOwnership sourceOwnership
+                    && context.client.IsReferenceOwnedByReplayingVirtualInstance(sourceOwnership, source.Value.valueId)
+                        ? source.Value.valueId
+                        : destinationId;
                 string imported = NeoScriptExecutor.ImportClassValueReference(plan, context.client, ownership,
-                    source.Value.valueId, context, destinationId);
+                    source.Value.valueId, context, destination);
                 return new NeoConstructorValueReference(imported, ownership);
             }
+        }
+
+        /// <summary>
+        /// The reference a collection entry stores for <paramref name="item"/>:
+        /// a class value is imported as a field assignment imports it, adopted,
+        /// copied or refused when another slot owns it.
+        /// </summary>
+        internal static NeoConstructorValueReference? ImportCollectionItem(
+            NeoClient client, NeoValueOwnership ownership, object? item,
+            NeoScript.NSGetterEvaluator.Context ctx, NeoWritePlan? plan, CollectionInsertion? insertion,
+            string? currentDestinationValueId = null)
+        {
+            var reference = NeoScript.NSGetterEvaluator.ConstructorReferenceOf(item, ctx);
+            if (reference is null)
+                return null;
+            // A replayed nested collection supplies source metadata for the copy.
+            // It already belongs to this replay; importing it would claim another owner.
+            bool collection = item is object?[] or NeoScript.RuntimeSet;
+            bool replayed = reference.Value.ownership is NeoValueOwnership sourceOwnership
+                && client.IsReferenceOwnedByReplayingVirtualInstance(sourceOwnership, reference.Value.valueId);
+            if (replayed && collection)
+                return reference;
+            // So does a Class entry the replayed row's stored slots own, as
+            // when a static's constructor copies its argument. The plan
+            // names the store that holds the row.
+            if (!collection && client.IsReplayingVirtualInstance)
+            {
+                NeoValueOwnership entryStore = plan is not null
+                    && plan.TryGetOwnership(reference.Value.valueId, out NeoValueOwnership held) ? held : ownership;
+                if (client.IsReferenceOwnedByReplayingVirtualInstance(entryStore, reference.Value.valueId))
+                    return new NeoConstructorValueReference(reference.Value.valueId, entryStore);
+            }
+            // A Class entry of the collection this assignment replaces
+            // in place stays its entry, as when a constructor stores
+            // its collection argument twice.
+            if (currentDestinationValueId is not null
+                && reference.Value.ownership == ownership
+                && client.TryFindOwnedParent(ownership, reference.Value.valueId, out string? entryParent, out NeoValueOwnership entryParentOwnership)
+                && entryParentOwnership == ownership
+                && entryParent == currentDestinationValueId)
+                return reference;
+            // A replayed class value returns to the slot the replay rebuilds (P75).
+            string? destination = replayed ? reference.Value.valueId : null;
+            string imported = plan is null
+                ? NeoScriptExecutor.ImportClassValueReference(client, ownership, reference.Value.valueId, ctx, destination)
+                : NeoScriptExecutor.ImportClassValueReference(plan, client, ownership, reference.Value.valueId, ctx, destination);
+            if (item is not null)
+                insertion?.Imported(item);
+            return new NeoConstructorValueReference(imported, ownership);
         }
 
         internal static object? MaterializeCollectionAssignment(
@@ -7015,50 +7072,15 @@ namespace NeoCompose.Runtime
                 return value;
             if (value is NeoScript.RuntimeTuple)
                 value = NeoScript.NSGetterEvaluator.ResolveStoredCollection(value, ctx);
-            insertion ??= new CollectionInsertion(plan, ctx, ownership, trackCollections: false);
+            // A tuple's local collection element becomes its row, as a tuple entry's does.
+            insertion ??= new CollectionInsertion(plan, ctx, ownership, trackCollections: member is TupleMember && plan is not null);
             var rows = new List<MemberValue>();
             var env = targetEnv ?? (ctx.thisValue is null
                 ? NeoGenericResolution.EmptyEnv
                 : NeoNSFunctionRuntime.ResolveReceiverGenericEnv(client, ctx.thisValue, ctx, "Collection assignment"));
             object? payload = ComputeRuntimeConstructorPayload(client, member, value, rows,
-                NeoTimestamp.Now(), item =>
-                {
-                    var reference = NeoScript.NSGetterEvaluator.ConstructorReferenceOf(item, ctx);
-                    if (reference is null)
-                        return null;
-                    // A replayed nested collection supplies source metadata for the copy.
-                    // It already belongs to this replay; importing it would claim another owner.
-                    bool collection = item is object?[] or NeoScript.RuntimeSet;
-                    if (collection
-                        && reference.Value.ownership is NeoValueOwnership sourceOwnership
-                        && client.IsReferenceOwnedByReplayingVirtualInstance(sourceOwnership, reference.Value.valueId))
-                        return reference;
-                    // So does a Class entry the replayed row's stored slots own, as
-                    // when a static's constructor copies its argument. The plan
-                    // names the store that holds the row.
-                    if (!collection && client.IsReplayingVirtualInstance)
-                    {
-                        NeoValueOwnership entryStore = plan is not null
-                            && plan.TryGetOwnership(reference.Value.valueId, out NeoValueOwnership held) ? held : ownership;
-                        if (client.IsReferenceOwnedByReplayingVirtualInstance(entryStore, reference.Value.valueId))
-                            return new NeoConstructorValueReference(reference.Value.valueId, entryStore);
-                    }
-                    // A Class entry of the collection this assignment replaces
-                    // in place stays its entry, as when a constructor stores
-                    // its collection argument twice.
-                    if (currentDestinationValueId is not null
-                        && reference.Value.ownership == ownership
-                        && client.TryFindOwnedParent(ownership, reference.Value.valueId, out string? entryParent, out NeoValueOwnership entryParentOwnership)
-                        && entryParentOwnership == ownership
-                        && entryParent == currentDestinationValueId)
-                        return reference;
-                    string imported = plan is null
-                        ? NeoScriptExecutor.ImportClassValueReference(client, ownership, reference.Value.valueId, ctx)
-                        : NeoScriptExecutor.ImportClassValueReference(plan, client, ownership, reference.Value.valueId, ctx);
-                    if (item is not null)
-                        insertion?.Imported(item);
-                    return new NeoConstructorValueReference(imported, ownership);
-                }, env, member.name, scope: null, insertion,
+                NeoTimestamp.Now(), item => ImportCollectionItem(client, ownership, item, ctx, plan, insertion, currentDestinationValueId),
+                env, member.name, scope: null, insertion,
                 selections: plan is null ? null : new NeoScript.LocalCollectionSelections.Materialization(plan, ctx, ownership),
                 tupleAssignment: member is TupleMember && plan is not null && currentDestinationValueId is not null
                     ? new TupleAssignment(plan, ctx, ownership, currentDestinationValueId) : null,
@@ -8473,10 +8495,15 @@ namespace NeoCompose.Runtime
 
             // An object slot boxes a value, and holds a class value by
             // reference as a class field does (P127 §1.2).
+            // A box written over a class value takes a new row: the old row stays that value's.
+            string? boxId = insertion?.Destination(destinationId) is ObjectMemberValue { valueType: null } classRow
+                && !string.IsNullOrEmpty(classRow.classId) ? null : destinationId;
             if (member is ObjectMember objectSlot && runtimeValue is not null)
             {
-                if (HeldClassId(client, runtimeValue, valueReference) is not string heldClassId)
-                    return MaterializeObjectBox(client, objectSlot, runtimeValue, rows, nowIso, valueReference, path, insertion, destinationId);
+                // A tuple element imports its class value below, where a rewrite may keep it.
+                Func<object?, NeoConstructorValueReference?> heldReference = tupleAssignment is { } element ? element.Source : valueReference;
+                if (HeldClassId(client, runtimeValue, heldReference) is not string heldClassId)
+                    return MaterializeObjectBox(client, objectSlot, runtimeValue, rows, nowIso, valueReference, path, insertion, boxId);
                 RequireObjectSlotHolds(client, member, member.name, new ObjectMemberValue { id = member.name, classId = heldClassId }, new NeoSlotContext(client));
             }
             if (member is ClassMember { DeclaredInterfaceId: not null }
@@ -8486,7 +8513,7 @@ namespace NeoCompose.Runtime
                 TypeInfo declared = NeoNSFunctionRuntime.TypeInfoFromBindingMember(client, member, genericEnv, new HashSet<string>());
                 NeoScriptExecutor.RequireStoredInterfaceValue(declared, runtimeValue, context, member.name);
                 var slot = new ObjectMember { id = member.id, name = member.name, kind = MemberKind.Object };
-                return MaterializeObjectBox(client, slot, runtimeValue, rows, nowIso, valueReference, path, insertion, destinationId);
+                return MaterializeObjectBox(client, slot, runtimeValue, rows, nowIso, valueReference, path, insertion, boxId);
             }
             if (runtimeValue is not null && member is ClassMember comparerSlot
                 && NeoScript.NSGetterEvaluator.UnwrapComparer(runtimeValue) is { } runtimeComparer)

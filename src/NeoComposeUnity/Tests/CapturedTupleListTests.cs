@@ -21,8 +21,7 @@ namespace NeoCompose.Tests
         // tuple can't join a second one; ClassListCopyClone and
         // ClassPairWriteBackClone copy it instead. An unplaced bag shares it,
         // as C# does (ClassListCopyControl, ClassPairWriteBack). The CLI
-        // shares the placed one too until ryanbliss/neo-compose#2596 checks
-        // owners in tuples.
+        // refuses the placed one too.
         [TestCase("ClassListCopyPlaced")]
         [TestCase("ClassPairWriteBackPlaced")]
         public void AnOwnedClassValueCantJoinASecondStoredTuple(string name)
