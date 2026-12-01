@@ -10159,6 +10159,10 @@ namespace NeoCompose.Runtime.NeoScript
                             return false;
                         return NeoInterfaceDispatch.Of(ctx.client).Converts(RuntimeTypeOfValue(value, null, ctx), RuntimeTypeOf(CloseContextType(interfaceType, ctx)));
                     }
+                case MemberKind.Generic:
+                    // A class type parameter admits any value, as in the
+                    // Compose runtime: the static check already proved the bound.
+                    return true;
                 default:
                     return false;
             }

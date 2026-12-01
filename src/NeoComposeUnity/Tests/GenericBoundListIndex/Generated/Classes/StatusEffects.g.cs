@@ -24,12 +24,14 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         NeoList<T> Effects { get; }
 
         T Get(StatusEffectKind kind);
+
+        void Set(T effect);
     }
 
     public partial class StatusEffects<T> : NeoGeneratedClassValue, IReadOnlyStatusEffects<T> where T : StatusEffectBase
     {
         internal StatusEffects(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "498f3353-c96b-4799-91e2-7b2106f8f833", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "9628d4b9-d490-4976-a5f1-ae7a4888e965", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -82,7 +84,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "498f3353-c96b-4799-91e2-7b2106f8f833" => new StatusEffects<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "9628d4b9-d490-4976-a5f1-ae7a4888e965" => new StatusEffects<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'StatusEffects' without a concrete client type id."),
                 };
             });
@@ -95,7 +97,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "498f3353-c96b-4799-91e2-7b2106f8f833" => new StatusEffects<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "9628d4b9-d490-4976-a5f1-ae7a4888e965" => new StatusEffects<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'StatusEffects' without a concrete client type id."),
                 };
             });
@@ -143,7 +145,8 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         }
 
 
-        [NeoMemberMethod("b27b395e-1867-4903-9b48-c09b3fa67c62")]
+
+        [NeoMemberMethod("f4173a68-17a2-4056-898a-50bdd59f9cf4")]
         public void Add(T effect)
         {
             InvokeFunction("Add", (object?)(effect));
@@ -153,6 +156,12 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         {
             var result = InvokeFunction("Get", (object?)(kind.OptionId()));
             return NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<T>(client, result, false, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "NSProperty result")!;
+        }
+
+        [NeoMemberMethod("ae66c9c5-8180-4f1f-a801-7174960d53a2")]
+        public void Set(T effect)
+        {
+            InvokeFunction("Set", (object?)(effect));
         }
 
         public sealed class Fields

@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
     public partial class Probe : NeoGeneratedClassValue, IReadOnlyProbe
     {
         internal Probe(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "dfeda1ce-021a-4d64-afe4-57b0d3830c25", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "a4608ca0-21a7-443e-9810-270caf01a4dd", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -34,10 +34,27 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         {
         }
 
+        public static Burns Bag
+        {
+            get
+            {
+                var client = TestProjectNeo.RequireInstance().Client;
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "1c3f8983-d68d-4d34-a316-31bd320ce7ae", NeoValueOwnership.Session);
+                var child = binding.GetRequiredNode<NeoMemberClassWritable>();
+                return global::NeoCompose.Tests.GenericBoundListIndex.Burns.CreateWritable(client, (NeoMemberClassWritable)child);
+            }
+            set
+            {
+                var client = TestProjectNeo.RequireInstance().Client;
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "1c3f8983-d68d-4d34-a316-31bd320ce7ae", NeoValueOwnership.Session);
+                binding.BindValue(value);
+            }
+        }
+
         public static int ClosedLookup()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "19c8ed9b-138e-46be-ab10-639837d96264");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "4b57202d-f504-46fa-a4e5-8534bad6f90a");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -47,14 +64,14 @@ namespace NeoCompose.Tests.GenericBoundListIndex
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "5ddc71c8-c4ca-4560-9ff0-7d2b9bd2f648", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "00650783-ee91-41dd-af43-2eebb7eb39d4", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberClassWritable>();
                 return global::NeoCompose.Tests.GenericBoundListIndex.StatusEffects<Burn>.CreateWritable(client, (NeoMemberClassWritable)child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "5ddc71c8-c4ca-4560-9ff0-7d2b9bd2f648", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "00650783-ee91-41dd-af43-2eebb7eb39d4", NeoValueOwnership.Session);
                 binding.BindValue(value);
             }
         }
@@ -62,7 +79,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         public static bool MissingKey()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "b28e22cc-e9f7-4afd-b9e1-19d74a6c114e");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a681f2ce-94d0-4089-95e5-f9a64c291c35");
             var result = node.InvokeStatic();
             return (bool)result!;
         }
@@ -70,7 +87,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         public static int MixedLookup()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "9e84aeba-5ded-4ba2-ac30-6168a7ecd715");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "4c1c779b-283d-4519-8951-e20bf40fba2b");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -78,7 +95,55 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         public static int RekeyedLookup()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "b47ad311-9437-4f8b-aa92-07c34de72c24");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "4463d260-228f-4a1b-b677-dc4b76ddab69");
+            var result = node.InvokeStatic();
+            return Convert.ToInt32(result);
+        }
+
+        public static int SetReplaces()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "77ebe126-5866-49f0-9117-f57f698673a8");
+            var result = node.InvokeStatic();
+            return Convert.ToInt32(result);
+        }
+
+        public static int StoredIndexedEntryPosition()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "57c08e4d-06d7-4ab9-8021-ea244d62572e");
+            var result = node.InvokeStatic();
+            return Convert.ToInt32(result);
+        }
+
+        public static int StoredRemoveAbsent()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "941028a7-7f15-400c-a806-f5a4f3f7ef75");
+            var result = node.InvokeStatic();
+            return Convert.ToInt32(result);
+        }
+
+        public static int StoredSetReplaces()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "7230ef72-1aa1-445b-a6fa-d0a2790a3c77");
+            var result = node.InvokeStatic();
+            return Convert.ToInt32(result);
+        }
+
+        public static bool StoredUnorderedIndexedEntryContained()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "b04d0577-ddf6-4477-83ac-ccbc94012919");
+            var result = node.InvokeStatic();
+            return (bool)result!;
+        }
+
+        public static int StoredUnorderedSetReplaces()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "94a8e71d-32f9-4477-8479-9f4ff2031350");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -91,7 +156,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "dfeda1ce-021a-4d64-afe4-57b0d3830c25");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a4608ca0-21a7-443e-9810-270caf01a4dd");
         }
 
         internal static Probe Create(NeoClient client, NeoMemberClass node)

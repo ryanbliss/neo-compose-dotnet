@@ -40,6 +40,12 @@ namespace NeoCompose.Tests
                 "MissingKey" => G.Probe.MissingKey(),
                 "RekeyedLookup" => G.Probe.RekeyedLookup(),
                 "MixedLookup" => G.Probe.MixedLookup(),
+                "SetReplaces" => G.Probe.SetReplaces(),
+                "StoredSetReplaces" => G.Probe.StoredSetReplaces(),
+                "StoredUnorderedSetReplaces" => G.Probe.StoredUnorderedSetReplaces(),
+                "StoredIndexedEntryPosition" => G.Probe.StoredIndexedEntryPosition(),
+                "StoredUnorderedIndexedEntryContained" => G.Probe.StoredUnorderedIndexedEntryContained(),
+                "StoredRemoveAbsent" => G.Probe.StoredRemoveAbsent(),
                 _ => throw new AssertionException("Unmapped case " + name),
             };
             Assert.That(JToken.DeepEquals(JToken.FromObject(actual), expected), Is.True, $"{name}: expected {expected}, got {actual}");
