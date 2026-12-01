@@ -95,7 +95,7 @@ namespace NeoCompose.Tests.ReferenceParity
     public partial class Gauge : NeoGeneratedClassValue, IReadOnlyGauge
     {
         internal Gauge(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "bd63bf31-ead9-4019-ab66-7eb5dc05b070", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "0856f410-f295-49e8-aaee-76377042e553", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -105,7 +105,7 @@ namespace NeoCompose.Tests.ReferenceParity
         }
 
         public Gauge()
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "bd63bf31-ead9-4019-ab66-7eb5dc05b070", "4c51fc45-1562-45ee-a871-369c30263ea1", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "0856f410-f295-49e8-aaee-76377042e553", "baf91ba2-75aa-41dc-b667-dd64fe74d8b6", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
         {
         }
 
@@ -640,7 +640,7 @@ namespace NeoCompose.Tests.ReferenceParity
             }
         }
 
-        [NeoMemberMethod("998e745e-a5d8-4fc0-a0ce-0f4069412cb2")]
+        [NeoMemberMethod("b6723168-2045-416d-8bc9-8c876026a1fb")]
         public void Hear(int v)
         {
             InvokeFunction("Hear", (object?)(v));

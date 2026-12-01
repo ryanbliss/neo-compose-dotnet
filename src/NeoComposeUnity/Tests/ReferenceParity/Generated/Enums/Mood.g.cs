@@ -27,8 +27,8 @@ namespace NeoCompose.Tests.ReferenceParity
         {
             return optionId switch
             {
-                "d39596cc-3717-4096-9c32-078c6fbfa2a5" => Mood.Calm,
-                "450798e6-b77d-48eb-ab97-f0891d3f9f07" => Mood.Happy,
+                "03b46294-9788-4e16-82ec-0cad4c196167" => Mood.Calm,
+                "584fd85d-0e3d-4104-86be-97707e725b8f" => Mood.Happy,
                 _ => NeoUndeclaredEnumOptions<Mood>.FromOptionId(optionId),
             };
         }
@@ -37,8 +37,8 @@ namespace NeoCompose.Tests.ReferenceParity
         {
             return value switch
             {
-                Mood.Calm => "d39596cc-3717-4096-9c32-078c6fbfa2a5",
-                Mood.Happy => "450798e6-b77d-48eb-ab97-f0891d3f9f07",
+                Mood.Calm => "03b46294-9788-4e16-82ec-0cad4c196167",
+                Mood.Happy => "584fd85d-0e3d-4104-86be-97707e725b8f",
                 _ => NeoUndeclaredEnumOptions<Mood>.OptionId(value),
             };
         }
@@ -55,8 +55,8 @@ namespace NeoCompose.Tests.ReferenceParity
         {
             return optionId switch
             {
-                "d39596cc-3717-4096-9c32-078c6fbfa2a5" => true,
-                "450798e6-b77d-48eb-ab97-f0891d3f9f07" => true,
+                "03b46294-9788-4e16-82ec-0cad4c196167" => true,
+                "584fd85d-0e3d-4104-86be-97707e725b8f" => true,
                 _ => false,
             };
         }

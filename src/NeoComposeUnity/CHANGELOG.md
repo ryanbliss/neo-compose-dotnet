@@ -4,6 +4,7 @@
 
 - An unbound Lookup judges a generic class row by its stored `genericBindings` before its slot, as the server does. A row stamped `DerivedPair<Seed, Tool>` that no member places is refused as a `DerivedPair<Seed, Seed>`. It used to be accepted. An interface slot that loses an argument to an owner's param nothing closes, such as `IHolds<T>` read without its owner's `T`, now leaves the row open, as the matching `Box<T>` class slot does. Before, the row was refused.
 - A NeoScript read of a member a class declares or inherits named `Id` returns that member, as the generated C# property does. `class Tagged { public int Id = 0; }` stored in a static read the row's string id instead, so `TaggedStored.Id * 10` failed with "Arithmetic operand is not numeric: string". Classes without an `Id` member still read their row id.
+- A default value moved out of its field by a script, as in `var c = p.Pet; p.Pet = new Cat(); p.Other = c;`, can be stored in another field. When `p` was stored, the write failed with "Class value '…' is already owned by parent value '…'", because the SDK still counted the value's old field as its owner. No API changes.
 
 ## [0.82.2] - 2026-12-01
 

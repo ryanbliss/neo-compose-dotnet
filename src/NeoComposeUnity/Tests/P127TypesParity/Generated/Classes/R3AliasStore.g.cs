@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class R3AliasStore : NeoGeneratedClassValue, IReadOnlyR3AliasStore
     {
         internal R3AliasStore(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "febcf1e8-71d0-4052-8e46-6e2f011599d6", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "a0d98953-bbad-4389-bb58-90ae482833b5", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127TypesParity
         public static IReadOnlyList<object> Pair()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "f887519c-e4e9-4e51-809d-fcb5e2cfbdb2");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "182718f5-4c71-4e87-89fc-fd8fa27fde27");
             var result = node.InvokeStatic();
             return NeoGeneratedTypesSupport.ReadScriptList<object>(result, resultEntry => { return resultEntry!; });
         }
@@ -47,14 +47,14 @@ namespace NeoCompose.Tests.P127TypesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "76216fe6-9f7b-4cc8-bd72-c0163f74fb8f", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "29fec271-7525-4bfc-85a7-d7b937b26cef", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberClassWritable>();
                 return global::NeoCompose.Tests.P127TypesParity.R3ListTake.CreateWritable(client, (NeoMemberClassWritable)child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "76216fe6-9f7b-4cc8-bd72-c0163f74fb8f", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "29fec271-7525-4bfc-85a7-d7b937b26cef", NeoValueOwnership.Session);
                 binding.BindValue(value);
             }
         }
@@ -67,7 +67,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "febcf1e8-71d0-4052-8e46-6e2f011599d6");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a0d98953-bbad-4389-bb58-90ae482833b5");
         }
 
         internal static R3AliasStore Create(NeoClient client, NeoMemberClass node)

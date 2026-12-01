@@ -4550,7 +4550,8 @@ namespace NeoCompose.Runtime
                     childValueId,
                     out VirtualClassPlacement? virtualPlacement)
                 && virtualPlacement.ownership == childOwnership
-                && CandidateRetainsVirtualParent(childValueId, virtualPlacement);
+                && CandidateRetainsVirtualParent(childValueId, virtualPlacement)
+                && !VirtualParentRebound(childValueId, virtualPlacement);
             if (virtualHit)
             {
                 parentValueId = virtualPlacement!.parentValueId;
@@ -4600,6 +4601,14 @@ namespace NeoCompose.Runtime
             parentValueId = null;
             return false;
         }
+
+        // A write that put another value in the field moved this one out:
+        // the placement names where it was expanded, not who holds it now.
+        private bool VirtualParentRebound(string childId, VirtualClassPlacement placement) =>
+            placement.schemaKey is string key
+            && TryGetValue(placement.parentOwnership, placement.parentValueId, out ObjectMemberValue? parent)
+            && parent.value?.TryGetValue(key, out string? next) == true
+            && next != childId;
 
         private bool CandidateRetainsVirtualParent(string childId, VirtualClassPlacement placement)
         {
