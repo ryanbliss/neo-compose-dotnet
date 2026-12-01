@@ -135,6 +135,9 @@
     "class HoldF { public Hold H = new Hold(); }",
     "class HoldN { public Bag? B = new Bag(); public Items? I = new Items(); }",
     "class Hs { public static Hold HH = new Hold(); public static List<Bag> BL = []; public static HoldF HF = new HoldF(); public static HoldN N = new HoldN(); }",
+    "class HoldNN { public HoldN? Inner = new HoldN(); public Items? I = new Items(); }",
+    "class DN { public Dictionary<string, Items?> D = {\"a\": new Items()}; public List<Items?> L = [new Items()]; public Items? I = new Items(); }",
+    "class Hy { public static HoldNN NN = new HoldNN(); public static DN D = new DN(); }",
     "class Probe {",
     "  public static void PairWrite() { St.B.Pair = (3, 4); }",
     "  public static bool Pair() => St.B.Pair.Item1 == 3 && St.B.Pair.Item2 == 4;",
@@ -765,6 +768,26 @@
     "  public static bool NulledListSiblingWrite() { Item x = new(); Hs.N.I!.Values.Add(x); Hs.N.I = null; St.C.Values.Add(x); Hs.N.B!.Values.Add(1); Item y = new(); return Hs.N.I == null; }",
     "  public static void NulledFieldSiblingStoredWrite() { Item x = new(); Hs.N.B!.IRows.Add((x, 1)); Hs.N.B = null; St.C.Values.Add(x); Hs.N.I!.Values.Add(new Item()); }",
     "  public static bool NulledFieldSiblingStored() => Hs.N.B == null && St.C.Values.Count == 1 && Hs.N.I!.Values.Count == 1;",
+    "  public static bool NestedNulledSiblingRead() { Item x = new(); Hy.NN.Inner!.B!.IRows.Add((x, 1)); Hy.NN.Inner!.B = null; St.C.Values.Add(x); int n = Hy.NN.I!.Values.Count; Item y = new(); return n == 0; }",
+    "  public static bool NestedNulledInnerSiblingWrite() { Item x = new(); Hy.NN.Inner!.B!.IRows.Add((x, 1)); Hy.NN.Inner!.B = null; St.C.Values.Add(x); Hy.NN.Inner!.I!.Values.Add(new Item()); return Hy.NN.Inner!.B == null; }",
+    "  public static bool NestedNulledInnerSiblingRead() { Item x = new(); Hy.NN.Inner!.B!.IRows.Add((x, 1)); Hy.NN.Inner!.B = null; St.C.Values.Add(x); int n = Hy.NN.Inner!.I!.Values.Count; Item y = new(); return n == 0; }",
+    "  public static bool NestedNulledSiblingWrite() { Item x = new(); Hy.NN.Inner!.B!.IRows.Add((x, 1)); Hy.NN.Inner!.B = null; St.C.Values.Add(x); Hy.NN.I!.Values.Add(new Item()); return Hy.NN.Inner!.B == null; }",
+    "  public static void NulledReloadTupleWrite() { Item x = new(); Hs.N.B!.IRows.Add((x, 1)); Hs.N.B = null; St.C.Values.Add(x); }",
+    "  public static bool NulledReloadTuple() { Item x = St.C.Values[0]; St.C.Values.RemoveAt(0); Hs.N.I!.Values.Add(x); return Hs.N.I!.Values.Count == 1 && Hs.N.B == null; }",
+    "  public static void NulledReloadReadMoveWrite() { Item x = new(); Hs.N.B!.IRows.Add((x, 1)); Hs.N.B = null; St.C.Values.Add(x); }",
+    "  public static bool NulledReloadReadMove() { Item x = St.C.Values[0]; int n = Hs.N.I!.Values.Count; St.C.Values.RemoveAt(0); Hs.HH.I.Values.Add(x); return n == 0 && Hs.HH.I.Values.Count == 1; }",
+    "  public static void NulledReloadPairWrite() { Item x = new(); Hs.N.B!.IPair = (x, 1); Hs.N.B = null; St.C.Values.Add(x); }",
+    "  public static bool NulledReloadPair() { Item x = St.C.Values[0]; St.C.Values.RemoveAt(0); Hs.N.I!.Values.Add(x); return Hs.N.I!.Values.Count == 1 && Hs.N.B == null; }",
+    "  public static void NulledReloadDictListWrite() { Item x = new(); Hs.N.B!.MIL[\"a\"] = [x]; Hs.N.B = null; St.C.Values.Add(x); }",
+    "  public static bool NulledReloadDictList() { Item x = St.C.Values[0]; St.C.Values.RemoveAt(0); Hs.N.I!.Values.Add(x); return Hs.N.I!.Values.Count == 1 && Hs.N.B == null; }",
+    "  public static void NulledReloadListWrite() { Item x = new(); Hs.N.I!.Values.Add(x); Hs.N.I = null; St.C.Values.Add(x); }",
+    "  public static bool NulledReloadList() { Item x = St.C.Values[0]; St.C.Values.RemoveAt(0); Hs.N.B!.Values.Add(1); Hs.HH.I.Values.Add(x); return Hs.N.I == null && Hs.HH.I.Values.Count == 1; }",
+    "  public static bool NulledListEntry() { Item x = new(); Hy.D.L[0]!.Values.Add(x); Hy.D.L[0] = null; St.C.Values.Add(x); return Hy.D.L[0] == null; }",
+    "  public static bool NulledListEntrySibling() { Item x = new(); Hy.D.L[0]!.Values.Add(x); Hy.D.L[0] = null; int n = Hy.D.I!.Values.Count; Hy.D.I!.Values.Add(new Item()); St.C.Values.Add(x); return n == 0; }",
+    "  public static bool NulledListEntryThenAdd() { Item x = new(); Hy.D.L[0]!.Values.Add(x); Hy.D.L[0] = null; St.C.Values.Add(x); Hy.D.L.Add(new Items()); return Hy.D.L.Count == 2; }",
+    "  public static bool NulledDictEntry() { Item x = new(); Hy.D.D[\"a\"]!.Values.Add(x); Hy.D.D[\"a\"] = null; St.C.Values.Add(x); return Hy.D.D[\"a\"] == null; }",
+    "  public static bool NulledDictEntrySibling() { Item x = new(); Hy.D.D[\"a\"]!.Values.Add(x); Hy.D.D[\"a\"] = null; int n = Hy.D.I!.Values.Count; Hy.D.I!.Values.Add(new Item()); St.C.Values.Add(x); return n == 0; }",
+    "  public static bool NulledDictEntryThenSet() { Item x = new(); Hy.D.D[\"a\"]!.Values.Add(x); Hy.D.D[\"a\"] = null; St.C.Values.Add(x); Hy.D.D[\"b\"] = new Items(); return Hy.D.D.Count == 2; }",
     "}"
   ],
   "returns": {
@@ -1022,7 +1045,17 @@
     "NulledFieldSiblingBoxedList": true,
     "NulledFieldSiblingBoxedItem": true,
     "NulledFieldSiblingListList": true,
-    "NulledListSiblingWrite": true
+    "NulledListSiblingWrite": true,
+    "NestedNulledSiblingRead": true,
+    "NestedNulledInnerSiblingWrite": true,
+    "NestedNulledInnerSiblingRead": true,
+    "NestedNulledSiblingWrite": true,
+    "NulledListEntry": true,
+    "NulledListEntrySibling": true,
+    "NulledListEntryThenAdd": true,
+    "NulledDictEntry": true,
+    "NulledDictEntrySibling": true,
+    "NulledDictEntryThenSet": true
   },
   "refuses": {
     "RefuseListThenTuple": "already owned",
@@ -1263,6 +1296,11 @@
     "BoxReaddWhole": true,
     "BoxKeepAfterReload": true,
     "BoxKeepRewrite": true,
-    "NulledFieldSiblingStored": true
+    "NulledFieldSiblingStored": true,
+    "NulledReloadTuple": true,
+    "NulledReloadReadMove": true,
+    "NulledReloadPair": true,
+    "NulledReloadDictList": true,
+    "NulledReloadList": true
   }
 }
