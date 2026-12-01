@@ -66,6 +66,8 @@ namespace NeoCompose.Tests
         /// Each case the SDK still fails, with the error it throws now, or
         /// null when it still accepts a write the CLI refuses, and whether
         /// Unity also logs that error as an exception.
+        /// ryanbliss/neo-compose-dotnet#543. A class value can't be stored in an
+        /// object field.
         /// ryanbliss/neo-compose-dotnet#531. A tuple read through First() or
         /// passed to Remove keeps its class value owned after it is removed.
         /// ryanbliss/neo-compose-dotnet#544. A tuple added to an unstored
@@ -87,6 +89,12 @@ namespace NeoCompose.Tests
         /// local List&lt;Item&gt; twice stores its class value in two rows.
         /// ryanbliss/neo-compose-dotnet#555. Boxing a collection that lists one
         /// inner list twice is refused "would share".
+        /// ryanbliss/neo-compose-dotnet#556. Replacing a static or a list entry
+        /// keeps the class values its old instance held owned.
+        /// ReplacedFieldFreeBox is #553's "would share" refusal of a box that
+        /// left its slot. RefuseRemovedEntryTupleEntry is accepted because the
+        /// SDK copies a removed entry's graph when it is placed again, where
+        /// the CLI keeps the entry owning it (#547).
         /// A persists case's error can come from its write.
         /// Remove a case here once the SDK passes it.
         /// </summary>
@@ -111,6 +119,11 @@ namespace NeoCompose.Tests
             ["TypedReaddToOtherEntry"] = (Unbacked, true),
             ["RefuseDupClassList"] = (null, false),
             ["DupBoxedField"] = ("would share", false),
+            ["ReplacedFieldBoxedItem"] = ("takes a payload from", true),
+            ["ReplacedStaticTupleEntry"] = ("already owned", false),
+            ["ReplacedEntryTupleEntry"] = ("already owned", false),
+            ["ReplacedFieldFreeBox"] = ("would share", false),
+            ["RefuseRemovedEntryTupleEntry"] = (null, false),
         });
 
         private const string DuplicateRow = "An item with the same key has already been added";
