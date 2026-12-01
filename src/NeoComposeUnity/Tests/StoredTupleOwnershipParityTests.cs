@@ -90,7 +90,9 @@ namespace NeoCompose.Tests
         /// ryanbliss/neo-compose-dotnet#555. Boxing a collection that lists one
         /// inner list twice is refused "would share".
         /// ryanbliss/neo-compose-dotnet#556. Replacing a static or a list entry
-        /// keeps the class values its old instance held owned.
+        /// keeps the class values its old instance held owned. After a reload
+        /// a replaced list or dictionary entry still owns them, also when it
+        /// held them in a plain List&lt;Item&gt;.
         /// ReplacedFieldFreeBox is #553's "would share" refusal of a box that
         /// left its slot. RefuseRemovedEntryTupleEntry is accepted because the
         /// SDK copies a removed entry's graph when it is placed again, where
@@ -123,6 +125,9 @@ namespace NeoCompose.Tests
             ["NulledFieldSiblingBoxedItem"] = ("takes a payload from", true),
             ["ReplacedStaticTupleEntry"] = ("already owned", false),
             ["ReplacedEntryTupleEntry"] = ("already owned", false),
+            ["ReloadReplacedEntryTuple"] = ("already owned", false),
+            ["ReloadReplacedDefaultListEntry"] = ("already owned", false),
+            ["ReloadReplacedDefaultDictEntry"] = ("already owned", false),
             ["ReplacedFieldFreeBox"] = ("would share", false),
             ["RefuseRemovedEntryTupleEntry"] = (null, false),
         });
