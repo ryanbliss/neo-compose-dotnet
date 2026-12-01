@@ -32,7 +32,7 @@ namespace NeoCompose.Tests.P127TypesParity
         }
 
         public OmDerN(int v, IEnumerable<int>? Xs = null, int? W = null)
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "3731d682-f899-4bed-b2e6-25dc137ca201", "7696896a-0d5e-54cc-a5d2-5a06d42f129d", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("v", v) }, new global::NeoCompose.Runtime.NeoGeneratedConstructorValue[] { new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Xs", "bd5f3541-21ef-4e37-bd3f-afbd4f2c9b99", Xs), new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("W", "8c2683ce-1dd2-4109-a228-e28d0fb1048e", W) }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "d9620d2d-6984-43f3-9bdc-03927658a3cf", "1e355124-c51b-5d6a-bc27-53ef99f3798d", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("v", v) }, new global::NeoCompose.Runtime.NeoGeneratedConstructorValue[] { new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Xs", "e6bcbaef-cfd4-4686-887b-f22260a219f9", Xs), new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("W", "ffe78108-9260-4ba1-a11c-8e5495a7b440", W) }), false, NeoValueOwnership.Session)
         {
         }
 

@@ -630,6 +630,25 @@ namespace NeoCompose.Tests
             Assert.AreEqual(5, Parity.Probe.Unbox(5));
         }
 
+        /// <summary>
+        /// #521. A null list default stores a null list row. The generated
+        /// <c>NeoList</c> still reads it as empty and binds it on the first write.
+        /// </summary>
+        [Test]
+        public void CSharpWritesANullListDefault()
+        {
+            using var app = new Parity.TestProjectNeo(Client());
+            var holder = new Parity.NlHolder();
+            Assert.AreEqual(0, holder.L.Count);
+            Assert.AreEqual(0, holder.S.Count);
+            holder.L.Add(new Parity.NlCat());
+            holder.S.Add(3);
+            holder.S.Add(3);
+            Assert.AreEqual(1, holder.L.Count);
+            Assert.AreEqual(1, holder.S.Count);
+            Assert.AreEqual(1, holder.Filled.Count);
+        }
+
         [Test]
         public void StoredBoxConstructorArgumentRecordsTheExistingRow()
         {

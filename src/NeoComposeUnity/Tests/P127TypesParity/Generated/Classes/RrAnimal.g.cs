@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class RrAnimal : NeoGeneratedClassValue, IReadOnlyRrAnimal
     {
         internal RrAnimal(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "5253aa8f-720d-47d3-889a-2be8a5033648", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "28d717ac-6fd6-4442-b421-da4347fcce2f", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "5253aa8f-720d-47d3-889a-2be8a5033648",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Legs", "82eb1572-376b-4587-ba73-3a653d65cbcf", Legs)
+                "28d717ac-6fd6-4442-b421-da4347fcce2f",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Legs", "439b1717-ee5d-4168-959f-784abb7db8cf", Legs)
             );
         }
 
