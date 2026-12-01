@@ -162,13 +162,48 @@ namespace NeoCompose.Runtime
         {
             if (currentId is not null && currentId == incomingId)
                 return currentId;
-            if (storedConstructorReplayRoot is not { } replay
-                || !isReplayingVirtualInstance
-                || replay.temporaryId != temporaryRootId
-                || replay.durableRoot.id != replayingVirtualInstanceRootId
-                || replay.durableRoot.classId != replayingVirtualInstanceClassId)
+            if (!IsStoredReplayRoot(temporaryRootId))
                 return currentId;
-            return replay.durableRoot.value?.GetValueOrDefault(key) ?? currentId;
+            string? stored = storedConstructorReplayRoot!.Value.durableRoot.value?.GetValueOrDefault(key);
+            return stored is null || (stored == incomingId && !ClaimReplayPlacement(stored, ReplaySlot(temporaryRootId!, key)))
+                ? currentId
+                : stored;
+        }
+
+        internal static string ReplaySlot(string parentRowId, string key) => parentRowId + "\n" + key;
+
+        /// <summary>
+        /// P75. Whether <paramref name="temporaryRootId"/> is the temporary
+        /// root a stored constructor replay rebuilds the stored instance into.
+        /// </summary>
+        internal bool IsStoredReplayRoot(string? temporaryRootId)
+            => storedConstructorReplayRoot is { } replay
+                && isReplayingVirtualInstance
+                && replay.temporaryId == temporaryRootId
+                && replay.durableRoot.id == replayingVirtualInstanceRootId
+                && replay.durableRoot.classId == replayingVirtualInstanceClassId;
+
+        /// <summary>
+        /// P75. The slot each value the replaying instance already owns was put
+        /// back in during this replay, or null for a collection entry. That
+        /// placement is the one the replay rebuilds, so it is stale once. A
+        /// second placement elsewhere is an ordinary attachment, refused as
+        /// the original construction refused it.
+        /// </summary>
+        private Dictionary<string, string?>? replayPlacedValueSlots;
+
+        /// <summary>
+        /// P75. Claims <paramref name="valueId"/>'s one replayed placement at
+        /// <paramref name="slot"/>. False when an earlier write in this replay
+        /// already put it somewhere else.
+        /// </summary>
+        internal bool ClaimReplayPlacement(string valueId, string? slot)
+        {
+            replayPlacedValueSlots ??= new Dictionary<string, string?>(StringComparer.Ordinal);
+            if (replayPlacedValueSlots.TryGetValue(valueId, out string? claimed))
+                return slot is not null && claimed == slot;
+            replayPlacedValueSlots[valueId] = slot;
+            return true;
         }
 
         internal bool IsReferenceOwnedByReplayingVirtualInstance(
@@ -1481,6 +1516,8 @@ namespace NeoCompose.Runtime
                     replayingVirtualInstanceGenericBindings;
             HashSet<string>? previousAllocatedSessionValueIds =
                 replayingVirtualInstanceAllocatedSessionValueIds;
+            Dictionary<string, string?>? previousPlacedValueSlots = replayPlacedValueSlots;
+            replayPlacedValueSlots = null;
             isReplayingVirtualInstance = true;
             replayingVirtualInstanceRootId = instanceRoot.id;
             replayingVirtualInstanceClassId = instanceRoot.classId;
@@ -1544,6 +1581,7 @@ namespace NeoCompose.Runtime
                     previousReplayingGenericBindings;
                 replayingVirtualInstanceAllocatedSessionValueIds =
                     previousAllocatedSessionValueIds;
+                replayPlacedValueSlots = previousPlacedValueSlots;
             }
 
             string temporaryRootId = constructed.value?.id

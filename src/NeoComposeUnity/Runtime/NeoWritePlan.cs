@@ -1365,29 +1365,65 @@ namespace NeoCompose.Runtime
             // Retained implicit listeners still capture the initializer's owner.
             if (next is ActionMemberValue && previous is ActionMemberValue)
                 next.sourceValueId ??= previous.sourceValueId;
-            plan.HeldBy?.Discard(ownership, next.id);
-            plan.Set(ownership, next, changedField);
-            plan.RecordReplacement(ownership, next.id);
-            StageVirtualFootprintRemoval(plan, ownership, next.id);
-            if (previous is null)
-                return;
             // The replacement keeps the slot, so it reads its children from
             // the slot's placement until the caller places it again (P127 §12.1).
-            if (next.genericBindings is null && next.typeSource is null)
+            if (previous is not null && next.genericBindings is null && next.typeSource is null)
             {
                 next.genericBindings = previous.genericBindings;
                 next.typeSource = previous.typeSource;
             }
+            // A released child's type can read from the row being replaced, so
+            // the walk that finds what it owned runs before the replacement
+            // hides that row.
+            List<string>? removals = previous is null ? null : ReleasedRows(plan, ownership, previous, next, member);
+            plan.HeldBy?.Discard(ownership, next.id);
+            plan.Set(ownership, next, changedField);
+            plan.RecordReplacement(ownership, next.id);
+            StageVirtualFootprintRemoval(plan, ownership, next.id);
+            if (removals is null)
+                return;
+            try
+            {
+                RemoveUnreachable(plan, ownership, removals, beforeRemovals);
+            }
+            finally
+            {
+                ReturnIdList(removals);
+            }
+        }
+
+        /// <summary>
+        /// The rows <paramref name="previous"/> owns that <paramref name="next"/>
+        /// no longer links, or null when there are none. Rented; the caller returns it.
+        /// </summary>
+        private List<string>? ReleasedRows(
+            NeoWritePlan plan, NeoValueOwnership ownership, MemberValue previous, MemberValue next, Member? member)
+        {
             List<(string valueId, Member? member)>? released = null;
             foreach (var child in EnumerateOwnedChildLinks(previous, member))
                 if (ChildOwnership(child.member, ownership) == ownership)
                     (released ??= new()).Add(child);
             if (released is null)
-                return;
+                return null;
             var kept = new HashSet<string>(EnumerateOwnedChildLinks(next, member).Select(child => child.valueId));
             released.RemoveAll(child => kept.Contains(child.valueId));
-            if (released.Count != 0)
-                StageUnlinkedRemovals(plan, ownership, released, beforeRemovals);
+            if (released.Count == 0)
+                return null;
+            List<string> removals = RentIdList();
+            HashSet<string> visited = RentIdSet();
+            try
+            {
+                foreach (var child in released)
+                    StageOwnedRemoval(plan, ownership, child.valueId, child.member, false, visited, null, removals);
+            }
+            finally
+            {
+                ReturnIdSet(visited);
+            }
+            if (removals.Count != 0)
+                return removals;
+            ReturnIdList(removals);
+            return null;
         }
 
         internal void StageOwnedRemoval(

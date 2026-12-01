@@ -5397,6 +5397,34 @@ namespace NeoCompose.Runtime
                 NeoTypeSources.PlaceCreatedUnder(batch.Plan.Client, batch.Plan, row.id, row, member, entryId);
         }
 
+        /// <summary>
+        /// P75. Where a replayed constructor puts a class value it adds to a
+        /// collection: back in its own row when the replaying instance already
+        /// owns it, otherwise null for an ordinary import.
+        /// </summary>
+        private static string? ReplayedDestination(NeoWritePlan plan, NeoClient client, string sourceValueId,
+            string? slot = null)
+            => plan.TryGetOwnership(sourceValueId, out NeoValueOwnership sourceOwnership)
+                && client.IsReferenceOwnedByReplayingVirtualInstance(sourceOwnership, sourceValueId)
+                && client.ClaimReplayPlacement(sourceValueId, slot)
+                    ? sourceValueId
+                    : null;
+
+        /// <summary>
+        /// P75. Where a replayed constructor's class field write puts a class
+        /// value. A field of the replay root takes the value the stored
+        /// instance holds at that key. A field of any other row, as a nested
+        /// constructor's, takes the value's own row when the replaying instance
+        /// already owns it, as a replayed list or dictionary write does. Either
+        /// placement happens once per replay; a second one elsewhere imports
+        /// as an ordinary attachment and is refused.
+        /// </summary>
+        private static string? ReplayedFieldDestination(NeoWritePlan plan, NeoClient client,
+            string parentRowId, string key, string? currentId, string referenceId)
+            => client.IsStoredReplayRoot(parentRowId) || (currentId is not null && currentId == referenceId)
+                ? client.StoredReplayDestinationValueId(parentRowId, key, currentId, referenceId)
+                : ReplayedDestination(plan, client, referenceId, NeoClient.ReplaySlot(parentRowId, key)) ?? currentId;
+
         /// <param name="destinationParentId">The row that will hold the slot; null when the caller doesn't name it.</param>
         internal static string ImportClassValueReference(NeoWritePlan plan, NeoClient client,
             NeoValueOwnership ownership, string sourceValueId, NSGetterEvaluator.Context ctx,
@@ -5667,14 +5695,26 @@ namespace NeoCompose.Runtime
                             {
                                 string id = binding.PayloadValueId ?? NSGetterEvaluator.StaticSlotId(binding.MemberId);
                                 NeoValuePayload boxed = NeoGeneratedTypesSupport.EvaluatorObjectPayload(client, objectSlot, binding.Ownership, value!, ctx, id, plan);
-                                binding.PreparePayload(plan, boxed);
+                                binding.PreparePayload(plan, boxed,
+                                    removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, ctx, binding.Ownership, removed));
                             });
                             return;
                         }
                         object? payload = value is INeoValuePayloadProvider provider
                             ? provider.ToNeoValuePayload()
                             : value;
-                        binding.SetValue(NeoValueWritePayload.FromValue(payload));
+                        // A scalar over a boxed collection lets the class values it held go,
+                        // as the same write to a field does.
+                        if (binding.Member is ObjectMember && payload is not null && binding.ValueId is not null)
+                        {
+                            var written = NeoValueWritePayload.FromValue(payload);
+                            client.RequireStoredValue(binding.Member, written);
+                            client.RequireNoGenericStaticTargets(binding.Member, null, binding.Member.name, written);
+                            PrepareWrite(client, plan => binding.PreparePayload(plan, payload,
+                                removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, ctx, binding.Ownership, removed)));
+                        }
+                        else
+                            binding.SetValue(NeoValueWritePayload.FromValue(payload));
                     }
                     if (binding.ValueId is string updatedId
                         && client.TryGetOverlaidValue(
@@ -6047,7 +6087,8 @@ namespace NeoCompose.Runtime
                                 ownership,
                                 referenceId!,
                                 ctx,
-                                client.StoredReplayDestinationValueId(parentRowId, key, existingId, referenceId),
+                                ReplayedFieldDestination(plan, client, parentRowId, key, existingId, referenceId!),
+
                                 parentRowId);
                             if (importedId == existingId)
                                 return;
@@ -6099,7 +6140,8 @@ namespace NeoCompose.Runtime
                             ownership,
                             linkedReferenceId!,
                             ctx,
-                            client.StoredReplayDestinationValueId(parentRowId, key, null, linkedReferenceId),
+                            ReplayedFieldDestination(plan, client, parentRowId, key, null, linkedReferenceId!),
+
                             parentRowId);
                         client.RestampAdoptedValue(plan, ownership, linked.value[key], member, linked);
                         plan.AfterCommit(() => ctx.allocationTracker.RegisterConstructedParent(
@@ -6894,6 +6936,8 @@ namespace NeoCompose.Runtime
                                         ownership,
                                         referenceId,
                                         ctx,
+                                        ReplayedDestination(batch.Plan, client, referenceId),
+
                                         destinationParentId: list.Row.id);
                                     client.RestampAdoptedValue(batch.Plan, ownership, childId,
                                         entryMember ?? EntryMember(client, list.Row, entryTypeInfo), list.Row);
@@ -7205,6 +7249,8 @@ namespace NeoCompose.Runtime
                             ownership,
                             referenceId,
                             ctx,
+                            ReplayedDestination(plan, client, referenceId),
+
                             destinationParentId: current!.id);
                         client.RestampAdoptedValue(plan, ownership, childId, entryMember, current!);
                         string importedId = childId;
