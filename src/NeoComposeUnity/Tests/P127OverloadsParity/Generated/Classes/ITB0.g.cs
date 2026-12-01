@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class ITB0<T> : NeoGeneratedClassValue, IReadOnlyITB0<T>
     {
         internal ITB0(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "1a025a8b-bab3-42dd-b6dd-6a302f26f1f1", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "05e41ae8-56a2-493a-a602-0f4531791dc6", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -36,8 +36,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "44995bbb-5032-4ca6-92b3-14c8765c6c66" => (ITB0<T>)(object)new ITOPD(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "1a025a8b-bab3-42dd-b6dd-6a302f26f1f1" => new ITB0<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "501702e7-8119-4b90-bfdd-bcd0f8da77da" => (ITB0<T>)(object)new ITOPD(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "05e41ae8-56a2-493a-a602-0f4531791dc6" => new ITB0<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'ITB0' without a concrete client type id."),
                 };
             });
@@ -50,8 +50,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "44995bbb-5032-4ca6-92b3-14c8765c6c66" => (ITB0<T>)(object)new ITOPD(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "1a025a8b-bab3-42dd-b6dd-6a302f26f1f1" => new ITB0<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "501702e7-8119-4b90-bfdd-bcd0f8da77da" => (ITB0<T>)(object)new ITOPD(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "05e41ae8-56a2-493a-a602-0f4531791dc6" => new ITB0<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'ITB0' without a concrete client type id."),
                 };
             });

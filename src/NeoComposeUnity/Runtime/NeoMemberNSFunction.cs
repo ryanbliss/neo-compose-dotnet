@@ -749,7 +749,7 @@ namespace NeoCompose.Runtime
                 staticConstruction = implementation.StaticConstruction;
                 interfaceConstruction = implementation.InterfaceConstruction;
             }
-            ValidateInvocation(client, function, receiver, site?.args.Length ?? args.Length, ctx, staticConstruction is not null);
+            ValidateInvocation(client, function, receiver, site?.args.Length ?? args.Length, ctx, staticConstruction is not null, site);
             if (staticConstruction is not null)
                 client.EnsureStaticConstruction(staticConstruction);
             FunctionWithReturnType action = function.Action;
@@ -866,7 +866,8 @@ namespace NeoCompose.Runtime
             object? receiver,
             int argumentCount,
             NSGetterEvaluator.Context ctx,
-            bool hasStaticConstruction)
+            bool hasStaticConstruction,
+            CallFunctionPointer? site)
         {
             // The usual full-arity call passes every check below without
             // entering the method that names a failure.
@@ -879,7 +880,7 @@ namespace NeoCompose.Runtime
             {
                 return;
             }
-            ValidateUnusualInvocation(client, function, receiver, argumentCount, ctx, hasStaticConstruction);
+            ValidateUnusualInvocation(client, function, receiver, argumentCount, ctx, hasStaticConstruction, site);
         }
 
         private static void ValidateUnusualInvocation(
@@ -888,7 +889,8 @@ namespace NeoCompose.Runtime
             object? receiver,
             int argumentCount,
             NSGetterEvaluator.Context ctx,
-            bool hasStaticConstruction)
+            bool hasStaticConstruction,
+            CallFunctionPointer? site)
         {
             bool isStatic = function.IsStatic;
             if (receiver is null && !isStatic && NeoExtensionRuntime.Descriptor(function.Member)?.receiverType.required != false)
@@ -911,7 +913,7 @@ namespace NeoCompose.Runtime
             {
                 NeoParameterDefaults.ValidateArity(
                     argumentCount,
-                    function.ArgumentTypes,
+                    CallDefaults(client, function, site),
                     function.CallSubject);
             }
             if (ctx.functionDepth >= MaxCallableDepth)
@@ -1084,6 +1086,28 @@ namespace NeoCompose.Runtime
         /// <summary>The leading parameter slots <see cref="BindParameters"/> binds on every call.</summary>
         private static int BoundParameterCount(NeoResolvedNSFunction function) => function.ArgumentTypes.Length + 2;
 
+        /// <summary>
+        /// #2395. The parameters whose defaults complete a short call: the
+        /// declaration the site binds to statically, else the callee's own.
+        /// </summary>
+        private static FunctionArgumentTypeInfo[] CallDefaults(
+            NeoClient client,
+            NeoResolvedNSFunction function,
+            CallFunctionPointer? site)
+        {
+            if (site is null)
+                return function.ArgumentTypes;
+            FunctionArgumentTypeInfo[]? bound = NSGetterEvaluator.StaticCalleeArguments(client, site);
+            if (bound is null)
+                return function.ArgumentTypes;
+            if (bound.Length != function.ArgumentTypes.Length)
+            {
+                throw new NSGetterRuntimeError(
+                    $"{function.CallSubject} declares {function.ArgumentTypes.Length} parameter(s), but the declaration its call binds to declares {bound.Length}.");
+            }
+            return bound;
+        }
+
         private static void BindParameters(
             NeoClient client,
             NeoResolvedNSFunction function,
@@ -1105,6 +1129,9 @@ namespace NeoCompose.Runtime
             if (function.ArgumentTypes.Length == 0)
                 return;
             int argumentCount = site?.args.Length ?? args.Length;
+            FunctionArgumentTypeInfo[] defaults = argumentCount < function.ArgumentTypes.Length
+                ? CallDefaults(client, function, site)
+                : function.ArgumentTypes;
             NeoScriptValueMarshaller.ValueSubject[] subjects = function.Subjects;
             for (int i = 0; i < function.ArgumentTypes.Length; i++)
             {
@@ -1120,7 +1147,7 @@ namespace NeoCompose.Runtime
                 try
                 {
                     if (i >= argumentCount)
-                        value = NSGetterEvaluator.ParameterDefault(client, argument, argumentTypes[i], function.CallSubject);
+                        value = NSGetterEvaluator.ParameterDefault(client, defaults[i], argumentTypes[i], function.CallSubject);
                     if (argument.mode == NeoParameterModeKind.Out)
                     {
                         if (value is not NeoOutReference)
@@ -1952,6 +1979,8 @@ namespace NeoCompose.Runtime
             bool actionResolved = false;
             TypeInfo? returnTypeInfo = null;
             FunctionArgumentTypeInfo[]? argumentTypes = null;
+            // #2395. The nearest override that redeclares its defaults wins over the declaration's.
+            ParameterDefaultValue?[]? ownDefaults = null;
             for (int hops = 0; !string.IsNullOrEmpty(cursor) && hops < 32; hops++)
             {
                 if (!visited.Add(cursor!))
@@ -1970,11 +1999,15 @@ namespace NeoCompose.Runtime
                         actionResolved = true;
                     }
                     returnTypeInfo ??= function.returnTypeInfo;
+                    if (argumentTypes is null)
+                        ownDefaults ??= function.argumentDefaults;
                     argumentTypes ??= function.argumentTypes;
                 }
                 else if (current is FunctionMember native && effectiveMember is not null)
                 {
                     returnTypeInfo ??= native.returnTypeInfo;
+                    if (argumentTypes is null)
+                        ownDefaults ??= native.argumentDefaults;
                     argumentTypes ??= native.argumentTypes;
                 }
                 else
@@ -1990,7 +2023,10 @@ namespace NeoCompose.Runtime
                             effectiveMember,
                             action,
                             returnTypeInfo,
-                            argumentTypes,
+                            ownDefaults is null
+                                ? argumentTypes
+                                : NeoParameterDefaults.WithOverrideDefaults(
+                                    argumentTypes, ownDefaults, $"Override '{memberId}'"),
                             effectiveMember.Dispatch
                                 == NeoFunctionDispatchKind.Asynchronous));
                 }

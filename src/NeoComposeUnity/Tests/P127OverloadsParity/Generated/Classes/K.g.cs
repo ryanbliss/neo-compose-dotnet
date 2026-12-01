@@ -41,7 +41,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static int M(float x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "575c135d-8d13-48dd-be37-2e65d4ac26ad");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "812bde23-5719-4e4f-80c0-796e63417320");
             var result = node.InvokeStatic((object?)(x));
             return Convert.ToInt32(result);
         }
@@ -49,13 +49,13 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static int StaticCall()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ad70bfd4-42f1-4609-b1ae-f72ff24c19d9");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "beaccc53-58cb-4dea-b504-37a2df353649");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
 
         public K()
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "96d39cdc-37b5-4213-81c1-20357eda41bc", "dc839990-2333-49b5-a1f6-8fe5ceab2577", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "de8df7d6-43a8-46b2-9e50-f7bbaacbacae", "534d76cf-ffae-4d14-950d-1acd0912f1d2", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
         {
         }
 
@@ -128,7 +128,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
 
         public int M(int x)
         {
-            var result = InvokeFunction("M#57f6e26c-8a7c-4427-a716-0b0b3966ac26", (object?)(x));
+            var result = InvokeFunction("M#ab1dde91-6e3d-4596-96d9-f3a524e5f46e", (object?)(x));
             return Convert.ToInt32(result);
         }
 

@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "c6543fe0-249e-478b-b6fc-ba57b6c4d472");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "af477811-5334-4319-ba9d-f73b19b530f3");
         }
 
         internal new static SB Create(NeoClient client, NeoMemberClass node)
@@ -54,7 +54,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "e3a56aec-a3dd-41fc-b1ab-0cdd76a2b258" => new SC(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "33d3cd12-0d32-462f-83f9-6b8805a86e2a" => new SC(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new SB(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -67,7 +67,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "e3a56aec-a3dd-41fc-b1ab-0cdd76a2b258" => new SC(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "33d3cd12-0d32-462f-83f9-6b8805a86e2a" => new SC(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new SB(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
@@ -77,8 +77,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "e3a56aec-a3dd-41fc-b1ab-0cdd76a2b258" => new SC(client, value, !saved),
-                "c6543fe0-249e-478b-b6fc-ba57b6c4d472" => new SB(client, value, !saved),
+                "33d3cd12-0d32-462f-83f9-6b8805a86e2a" => new SC(client, value, !saved),
+                "af477811-5334-4319-ba9d-f73b19b530f3" => new SB(client, value, !saved),
                 _ => null,
             };
         }
@@ -106,7 +106,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
 
         public virtual int G(string s)
         {
-            var result = InvokeFunction("G#45305245-fcee-498e-814a-14d0f639997c", (object?)(s));
+            var result = InvokeFunction("G#d017f8d2-340a-4481-afff-f4aeb4bf0468", (object?)(s));
             return Convert.ToInt32(result);
         }
 
