@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
     public abstract partial class StatusEffectBase : NeoGeneratedClassValue, IReadOnlyStatusEffectBase
     {
         internal StatusEffectBase(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "accd6454-90cd-4f2e-a801-4d642de72cc3", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "91197e5c-1efc-498d-9641-a479fe88e46d", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "4ebf6add-447b-4f3c-a945-1ca8d1c7b155" => new Poison(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "2a4acb25-6b27-4ce1-96bb-e57482c8195b" => new Poison(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'StatusEffectBase' without a concrete client type id."),
                 };
             });
@@ -58,7 +58,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "4ebf6add-447b-4f3c-a945-1ca8d1c7b155" => new Poison(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "2a4acb25-6b27-4ce1-96bb-e57482c8195b" => new Poison(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'StatusEffectBase' without a concrete client type id."),
                 };
             });
@@ -68,7 +68,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "4ebf6add-447b-4f3c-a945-1ca8d1c7b155" => new Poison(client, value, !saved),
+                "2a4acb25-6b27-4ce1-96bb-e57482c8195b" => new Poison(client, value, !saved),
                 _ => null,
             };
         }
@@ -106,7 +106,6 @@ namespace NeoCompose.Tests.GenericSubclassFactory
             }
             set
             {
-                ThrowIfReadOnly("StatusEffectBase.Kind");
                 NeoGeneratedTypesSupport.SetValue(writableNode, "Kind", NeoGeneratedTypesSupport.Value(new[] { value.OptionId() }));
             }
         }
@@ -123,7 +122,6 @@ namespace NeoCompose.Tests.GenericSubclassFactory
             }
             set
             {
-                ThrowIfReadOnly("StatusEffectBase.Turns");
                 NeoGeneratedTypesSupport.SetValue(writableNode, "Turns", NeoGeneratedTypesSupport.Value(value));
             }
         }

@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
     public partial class StatusEffectsManager : NeoGeneratedClassValue, IReadOnlyStatusEffectsManager
     {
         internal StatusEffectsManager(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "c9d98559-ec2c-43c4-a9fc-3387377a9b74", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "60fbf994-3777-456e-8b69-005e3ef5d8f3", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -48,8 +48,8 @@ namespace NeoCompose.Tests.GenericSubclassFactory
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "c9d98559-ec2c-43c4-a9fc-3387377a9b74",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Effects", "f68c9e82-8b22-4e15-8ad5-a38fd8251669", Effects)
+                "60fbf994-3777-456e-8b69-005e3ef5d8f3",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Effects", "a0c5b87f-8370-47e5-b6a8-f3d8dbe8061c", Effects)
             );
         }
 

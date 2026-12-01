@@ -1563,24 +1563,25 @@ namespace NeoCompose.Runtime
             return client.GetOrCreateGeneratedClassValue(node, create);
         }
 
-        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, (Func<NeoClient, NeoMemberClass, NeoGeneratedClassValue>? Create, Func<NeoClient, NeoMemberClassWritable, NeoGeneratedClassValue>? CreateWritable)> genericClassFactories = new();
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, (ReadOnlyClassFactory? Create, WritableClassFactory? CreateWritable)> genericClassFactories = new();
 
         /// <summary>
         /// A row whose class is generic, as its closed construction: what a
         /// generated factory for another type, such as an abstract base, builds
         /// for it. The construction comes from the row's own bindings. Null
         /// when the row's class isn't generic, when <paramref name="requested"/>
-        /// already constructs it, or when the construction isn't a
-        /// <paramref name="requested"/>.
+        /// already constructs it, when the construction isn't a
+        /// <paramref name="requested"/>, or when a type argument has no single
+        /// C# spelling.
         /// </summary>
         internal static NeoGeneratedClassValue? CreateGenericClassValue(NeoClient client, NeoMemberClass node, Type requested)
         {
+            if (node.SchemaClass.genericParams is not { Count: > 0 } parameters)
+                return null;
             string classId = node.ClassId;
             if (!client.TypeArguments.TryGetClassType(classId, out Type definition) || !definition.IsGenericTypeDefinition)
                 return null;
             if (requested.IsGenericType && requested.GetGenericTypeDefinition() == definition)
-                return null;
-            if (!client.TryGetClass(classId, out NeoSchemaClass? schemaClass) || schemaClass.genericParams is not { Count: > 0 } parameters)
                 return null;
             IReadOnlyDictionary<string, NeoGenericEnvEntry> env = node.GenericEnv;
             var bindings = new Dictionary<string, TypeBinding>(parameters.Count, StringComparer.Ordinal);
@@ -1591,16 +1592,40 @@ namespace NeoCompose.Runtime
                 bindings[parameter.id] = Erased(NeoTypeBindings.OfEntry(client, entry, env));
             }
             TypeBinding construction = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: classId), bindings);
-            if (ClrTypeOf(client, construction) is not Type closed || !requested.IsAssignableFrom(closed))
+            if (ClrTypeOf(client, construction) is not Type closed || !requested.IsAssignableFrom(closed) || !SpelledOneWay(closed))
                 return null;
             var (create, createWritable) = genericClassFactories.GetOrAdd(closed, GenericClassFactories);
             if (node is NeoMemberClassWritable writable && createWritable is not null)
-                return createWritable(client, writable);
-            return create?.Invoke(client, node);
+                return (NeoGeneratedClassValue)createWritable(client, writable);
+            return create?.Invoke(client, node) as NeoGeneratedClassValue;
         }
 
-        /// <summary>The generated <c>Create</c> and <c>CreateWritable</c> a closed generic class declares.</summary>
-        private static (Func<NeoClient, NeoMemberClass, NeoGeneratedClassValue>?, Func<NeoClient, NeoMemberClassWritable, NeoGeneratedClassValue>?) GenericClassFactories(Type closed)
+        /// <summary>
+        /// Whether generated code names <paramref name="closed"/>'s type
+        /// arguments the same way in every context, as <see cref="ClrTypeOf"/>
+        /// does: scalars, enums and generated classes. A collection or vector
+        /// argument is spelled per context (<c>NeoList&lt;int&gt;</c>,
+        /// <c>NeoReadOnlyVector3</c>), so its construction can't be named here.
+        /// </summary>
+        private static bool SpelledOneWay(Type closed)
+        {
+            foreach (Type argument in closed.GetGenericArguments())
+            {
+                Type type = Nullable.GetUnderlyingType(argument) ?? argument;
+                if (type.IsPrimitive || type.IsEnum || type == typeof(string))
+                    continue;
+                if (!typeof(NeoGeneratedClassValue).IsAssignableFrom(type) || !SpelledOneWay(type))
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// The generated <c>Create</c> and <c>CreateWritable</c> a closed
+        /// generic class declares: what <c>NeoGenericBindings.GeneratedFactoryOps&lt;T&gt;</c>
+        /// finds for a class known at compile time.
+        /// </summary>
+        private static (ReadOnlyClassFactory?, WritableClassFactory?) GenericClassFactories(Type closed)
         {
             const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Public
                 | System.Reflection.BindingFlags.NonPublic
@@ -1609,8 +1634,8 @@ namespace NeoCompose.Runtime
             System.Reflection.MethodInfo? create = closed.GetMethod("Create", flags, null, new[] { typeof(NeoClient), typeof(NeoMemberClass) }, null);
             System.Reflection.MethodInfo? createWritable = closed.GetMethod("CreateWritable", flags, null, new[] { typeof(NeoClient), typeof(NeoMemberClassWritable) }, null);
             return (
-                (Func<NeoClient, NeoMemberClass, NeoGeneratedClassValue>?)create?.CreateDelegate(typeof(Func<NeoClient, NeoMemberClass, NeoGeneratedClassValue>)),
-                (Func<NeoClient, NeoMemberClassWritable, NeoGeneratedClassValue>?)createWritable?.CreateDelegate(typeof(Func<NeoClient, NeoMemberClassWritable, NeoGeneratedClassValue>)));
+                (ReadOnlyClassFactory?)create?.CreateDelegate(typeof(ReadOnlyClassFactory)),
+                (WritableClassFactory?)createWritable?.CreateDelegate(typeof(WritableClassFactory)));
         }
 
         /// <summary>

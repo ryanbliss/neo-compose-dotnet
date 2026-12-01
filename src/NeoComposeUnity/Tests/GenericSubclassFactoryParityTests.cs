@@ -40,6 +40,11 @@ namespace NeoCompose.Tests
                 "FilledTurns" => G.Probe.FilledTurns(),
                 "FilledIsInstantiation" => G.Probe.FilledIsInstantiation(),
                 "TemporaryTurns" => G.Probe.TemporaryTurns(),
+                "SeededTurns" => G.Probe.SeededTurns(),
+                "PlainIsTimed" => G.Probe.PlainIsTimed(),
+                "DeepDepth" => G.Probe.DeepDepth(),
+                "PairedRight" => G.Probe.PairedRight(),
+                "ListedIsInstantiation" => G.Probe.ListedIsInstantiation(),
                 _ => throw new AssertionException("Unmapped case " + name),
             };
             Assert.That(JToken.DeepEquals(JToken.FromObject(actual), expected), Is.True, $"{name}: expected {expected}, got {actual}");
@@ -82,6 +87,63 @@ namespace NeoCompose.Tests
             var temporary = G.Probe.Temporary();
             Assert.IsInstanceOf<G.StatusEffect<float>>(temporary);
             Assert.AreEqual(3, temporary.Turns);
+        }
+
+        [Test]
+        public void AssetRowReadsTheInstantiationOnce()
+        {
+            using NeoClient client = Client();
+            using var project = new G.TestProjectNeo(client);
+
+            G.StatusEffectBase seeded = G.Probe.Seeded;
+            Assert.IsInstanceOf<G.StatusEffect<int>>(seeded);
+            Assert.AreEqual(8, seeded.Turns);
+            Assert.AreSame(seeded, G.Probe.Seeded);
+        }
+
+        [Test]
+        public void ConcreteBaseReadsTheInstantiation()
+        {
+            using NeoClient client = Client();
+            using var project = new G.TestProjectNeo(client);
+
+            // Before #561 the base's default case wrapped it as a plain Effect.
+            Assert.IsInstanceOf<G.Timed<int>>(G.Probe.Plain);
+            Assert.AreEqual(5, G.Probe.Plain.Turns);
+        }
+
+        [Test]
+        public void GenericParentReadsTheGenericSubclass()
+        {
+            using NeoClient client = Client();
+            using var project = new G.TestProjectNeo(client);
+
+            G.StatusEffect<int> deep = G.Probe.Deep;
+            Assert.IsInstanceOf<G.Stacked<int>>(deep);
+            Assert.AreEqual(2, ((G.Stacked<int>)deep).Depth);
+        }
+
+        [Test]
+        public void TypeArgumentsKeepTheirOrder()
+        {
+            using NeoClient client = Client();
+            using var project = new G.TestProjectNeo(client);
+
+            var pair = (G.Pair<int, bool>)G.Probe.Paired;
+            Assert.AreEqual(1, pair.Left[0]);
+            Assert.AreEqual(new[] { true, false }, pair.Right);
+        }
+
+        [Test]
+        public void CollectionArgumentIsNotGuessed()
+        {
+            using NeoClient client = Client();
+            using var project = new G.TestProjectNeo(client);
+
+            // Generated code spells a List argument per context (NeoList or
+            // NeoReadOnlyList), so the base declines rather than build a
+            // construction no generated slot names.
+            Assert.Throws<System.InvalidOperationException>(() => _ = G.Probe.Listed);
         }
 
         private static NeoClient Client() =>

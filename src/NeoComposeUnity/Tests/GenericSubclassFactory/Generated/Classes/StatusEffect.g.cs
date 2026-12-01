@@ -19,7 +19,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
 
         new bool TryWritable<TWritable>(out TWritable writable) where TWritable : class, INeoValueReference;
 
-        NeoReadOnlyList<T> Steps { get; }
+        NeoList<T> Steps { get; }
     }
 
     public partial class StatusEffect<T> : StatusEffectBase, IReadOnlyStatusEffect<T>
@@ -36,7 +36,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "b53ede94-1f4d-47dc-b1d9-07c92b437b7c" => new StatusEffect<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "fa009aa4-2a5a-4c4d-b404-7801736518cd" => new StatusEffect<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'StatusEffect' without a concrete client type id."),
                 };
             });
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "b53ede94-1f4d-47dc-b1d9-07c92b437b7c" => new StatusEffect<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "fa009aa4-2a5a-4c4d-b404-7801736518cd" => new StatusEffect<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'StatusEffect' without a concrete client type id."),
                 };
             });
@@ -81,17 +81,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Steps");
                 if (TryGetStoredView<NeoList<T>>("Steps", memberNode, out var cached)) return cached;
-                return CacheStoredView("Steps", memberNode, new NeoList<T>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Steps"), (client, child) => NeoGenericBindings.Resolve<T>(client, (NeoMember)child).Read((NeoMember)child), item => NeoGenericBindings.Resolve<T>(client, writableNode.Get<NeoMemberListWritable>("Steps")).Serialize(item), () => ThrowIfReadOnly("StatusEffect.Steps"), () => IsReadOnly));
-            }
-        }
-
-        NeoReadOnlyList<T> IReadOnlyStatusEffect<T>.Steps
-        {
-            get
-            {
-                var memberNode = node.Get<NeoMemberList>("Steps");
-                if (TryGetStoredView<NeoReadOnlyList<T>>("Steps", memberNode, out var cached)) return cached;
-                return CacheStoredView("Steps", memberNode, new NeoReadOnlyList<T>(client, memberNode, (client, child) => NeoGenericBindings.Resolve<T>(client, (NeoMember)child).Read((NeoMember)child)));
+                return CacheStoredView("Steps", memberNode, new NeoList<T>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Steps"), (client, child) => NeoGenericBindings.Resolve<T>(client, (NeoMember)child).Read((NeoMember)child), item => NeoGenericBindings.Resolve<T>(client, writableNode.Get<NeoMemberListWritable>("Steps")).Serialize(item)));
             }
         }
 
