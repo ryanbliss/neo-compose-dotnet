@@ -17,6 +17,7 @@ namespace NeoCompose.Runtime
         private readonly NeoClient client;
         private readonly object schema;
         private readonly bool schemaValidation;
+        private readonly bool readsScriptTypes;
         private readonly Dictionary<TypeBinding, List<TypeBinding>> closures = new();
         private readonly Dictionary<(TypeBinding, TypeBinding), bool> primitiveConformance = new();
         private readonly Dictionary<TypeBinding, bool> ownEquatable = new();
@@ -63,10 +64,11 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private NeoInterfaceDispatch(NeoClient client, bool schemaValidation = false)
+        private NeoInterfaceDispatch(NeoClient client, bool schemaValidation = false, bool readsScriptTypes = false)
         {
             this.client = client;
             this.schemaValidation = schemaValidation;
+            this.readsScriptTypes = readsScriptTypes;
             schema = client.SchemaResolution;
         }
 
@@ -74,8 +76,25 @@ namespace NeoCompose.Runtime
         // runtime dispatch continues to require fully closed constructions.
         internal static NeoInterfaceDispatch ForSchemaValidation(NeoClient client) => new(client, schemaValidation: true);
 
+        // A requested or held type is already the type script reads: each
+        // source reads a dialogue set as Set<string> where it names one (P105),
+        // so a Set<NeoDialogueReference> here is a Set<U> whose U binds one
+        // NeoDialogueReference, not a dialogue set.
         private TypeBinding DispatchIdentity(TypeBinding binding) => schemaValidation
-            ? SchemaIdentity(binding) : Identity(binding);
+            ? SchemaIdentity(binding)
+            : Identity(binding);
+
+        // A base class or interface a declaration spells, closed over its owner.
+        // Runtime dispatch reads a dialogue set the declaration spells closed
+        // (Box<Set<NeoDialogueReference>> as a base, IHolder<Set<NeoDialogueReference>>
+        // listed) before substituting, so a Set<U> whose U binds one
+        // NeoDialogueReference stays the Set<NeoDialogueReference> it is, as the
+        // row's own arguments read it.
+        private TypeBinding DeclaredConstruction(TypeBinding symbolic, TypeBinding owner)
+        {
+            TypeBinding closed = Substitute(readsScriptTypes ? NeoGenericResolution.ReadDialogueSets(symbolic) : symbolic, owner);
+            return schemaValidation ? SchemaIdentity(closed) : Identity(closed);
+        }
 
         private static TypeBinding SchemaIdentity(TypeBinding binding) => binding.Kind is TypeBindingKind.Open or TypeBindingKind.MethodParam ? binding
             : TypeBinding.Closed(binding.Head!.WithoutNames().WithRequired(
@@ -84,11 +103,11 @@ namespace NeoCompose.Runtime
 
         internal static NeoInterfaceDispatch Of(NeoClient client)
         {
-            var cache = Caches.GetValue(client, owner => new NeoInterfaceDispatch(owner));
+            var cache = Caches.GetValue(client, owner => new NeoInterfaceDispatch(owner, readsScriptTypes: true));
             if (!ReferenceEquals(cache.schema, client.SchemaResolution))
             {
                 Caches.Remove(client);
-                cache = Caches.GetValue(client, owner => new NeoInterfaceDispatch(owner));
+                cache = Caches.GetValue(client, owner => new NeoInterfaceDispatch(owner, readsScriptTypes: true));
             }
             return cache;
         }
@@ -118,8 +137,8 @@ namespace NeoCompose.Runtime
         }
 
         private TypeBinding Construct(InterfaceConstruction declared, TypeBinding owner) =>
-            DispatchIdentity(TypeBinding.Closed(new TypeHead(MemberKind.Interface, true, interfaceId: declared.interfaceId),
-                declared.arguments?.ToDictionary(pair => pair.Key, pair => Substitute(pair.Value, owner))));
+            DeclaredConstruction(TypeBinding.Closed(new TypeHead(MemberKind.Interface, true, interfaceId: declared.interfaceId),
+                declared.arguments), owner);
 
         internal IReadOnlyList<TypeBinding> ClassChain(TypeBinding type) => ClassChainIdentity(DispatchIdentity(type));
 
@@ -136,8 +155,8 @@ namespace NeoCompose.Runtime
                 var declaration = client.ProjectDataForRuntime.classes[id];
                 if (declaration.extendsClassId is not string parent)
                     break;
-                current = DispatchIdentity(TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: parent),
-                    declaration.extendsGenericBindings?.ToDictionary(pair => pair.Key, pair => Substitute(pair.Value, current))));
+                current = DeclaredConstruction(TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: parent),
+                    declaration.extendsGenericBindings), current);
             }
             classes[type] = chain;
             return chain;
@@ -255,8 +274,23 @@ namespace NeoCompose.Runtime
                         yield return entry;
         }
 
+        private NeoInterfaceDispatch? declaredDispatch;
+
+        /// <summary>
+        /// This dispatch over the types declarations spell, a dialogue set as
+        /// <c>Set&lt;NeoDialogueReference&gt;</c>: what stored-slot validation
+        /// compares against a slot's declared type, as the server does.
+        /// </summary>
+        internal NeoInterfaceDispatch Declared => readsScriptTypes
+            ? declaredDispatch ??= new NeoInterfaceDispatch(client) : this;
+
         internal IReadOnlyDictionary<string, NeoGenericEnvEntry> Environment(TypeBinding construction)
         {
+            // An environment types a construction's members, static storage
+            // among them, so it binds the declared arguments; script reads a
+            // closed parameter through CloseContextType.
+            if (readsScriptTypes)
+                return Declared.Environment(construction);
             if (environments.TryGetValue(construction, out var cached))
                 return cached;
             var result = new Dictionary<string, NeoGenericEnvEntry>();
@@ -787,7 +821,7 @@ namespace NeoCompose.Runtime
                 index.Levels.Add(owner.Head!.ClassId!, level);
                 foreach (var symbolic in DeclarationDispatch.Listings(owner.Head.ClassId!).Listed)
                 {
-                    var construction = SchemaIdentity(Substitute(symbolic, owner));
+                    var construction = DeclaredConstruction(symbolic, owner);
                     var entry = new ListingEntry(level, index.All.Count, symbolic, construction);
                     index.All.Add(entry);
                     IndexConstruction(index, construction, entry);

@@ -398,7 +398,7 @@ namespace NeoCompose.Runtime
                         if (context.Client is not NeoClient client || BindingOfKey(parsed) is not { } binding)
                             return $"holds '{shown}', which doesn't implement {closed.Text}";
                         var constructions = new List<NeoClosedConstruction>();
-                        foreach (var construction in NeoInterfaceDispatch.Of(client).Closure(binding))
+                        foreach (var construction in NeoInterfaceDispatch.Of(client).Declared.Closure(binding))
                         {
                             string id = construction.Head!.InterfaceId!;
                             var arguments = new List<NeoRuntimeTypeKey>();
@@ -1504,7 +1504,7 @@ namespace NeoCompose.Runtime
         {
             if (context.Client is not NeoClient client || BindingOfKey(holder) is not { } source || BindingOfKey(to) is not { } target)
                 return false;
-            return NeoInterfaceDispatch.Of(client).Converts(source, target);
+            return NeoInterfaceDispatch.Of(client).Declared.Converts(source, target);
         }
 
         /// <summary>

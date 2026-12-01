@@ -1461,7 +1461,8 @@ namespace NeoCompose.Runtime
         private static FunctionArgumentTypeInfo SubstituteFunctionArgument(
             NeoClient client,
             FunctionArgumentTypeInfo argument,
-            IReadOnlyDictionary<string, NeoGenericEnvEntry> env)
+            IReadOnlyDictionary<string, NeoGenericEnvEntry> env,
+            bool read = false)
         {
             if (argument.type == MemberKind.Generic && argument.ownerMemberId is not null)
                 return argument;
@@ -1475,6 +1476,8 @@ namespace NeoCompose.Runtime
                 if (signature is null)
                     return argument;
                 FunctionArgumentTypeInfo resolved = FunctionArgumentFromSignature(argument.name, signature);
+                if (read)
+                    resolved = (FunctionArgumentTypeInfo)ReadDialogueSets(resolved);
                 resolved.mode = argument.mode;
                 resolved.flow = argument.flow;
                 resolved.defaultValue = argument.defaultValue;
@@ -1486,7 +1489,7 @@ namespace NeoCompose.Runtime
             }
             if (argument.type == MemberKind.Tuple)
             {
-                TupleElementTypeInfo[] elements = TupleTypeInfo.MapElements(argument.elements!, type => SubstituteNestedTypeInfo(client, type, env));
+                TupleElementTypeInfo[] elements = TupleTypeInfo.MapElements(argument.elements!, type => SubstituteNestedTypeInfo(client, type, env, read));
                 if (ReferenceEquals(elements, argument.elements))
                     return argument;
                 var substituted = (FunctionArgumentTypeInfo)argument.ShallowClone();
@@ -1501,7 +1504,8 @@ namespace NeoCompose.Runtime
                 TypeInfo entryTypeInfo = SubstituteNestedTypeInfo(
                     client,
                     argument.entryTypeInfo!,
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(entryTypeInfo, argument.entryTypeInfo))
                 {
                     return argument;
@@ -1519,7 +1523,8 @@ namespace NeoCompose.Runtime
                     SubstituteTypeArguments(
                         client,
                         argument.typeArguments,
-                        env);
+                        env,
+                        read);
                 if (ReferenceEquals(typeArguments, argument.typeArguments))
                 {
                     return argument;
@@ -1534,11 +1539,13 @@ namespace NeoCompose.Runtime
                 TypeInfo returnTypeInfo = SubstituteNestedTypeInfo(
                     client,
                     argument.returnTypeInfo!,
-                    env);
+                    env,
+                    read);
                 TypeInfo[] argumentTypes = SubstituteNestedTypeInfos(
                     client,
                     argument.argumentTypes!,
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(returnTypeInfo, argument.returnTypeInfo)
                     && ReferenceEquals(argumentTypes, argument.argumentTypes))
                 {
@@ -1555,7 +1562,8 @@ namespace NeoCompose.Runtime
                 TypeInfo[] argumentTypes = SubstituteNestedTypeInfos(
                     client,
                     argument.argumentTypes!,
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(argumentTypes, argument.argumentTypes))
                 {
                     return argument;
@@ -1578,14 +1586,29 @@ namespace NeoCompose.Runtime
             IReadOnlyDictionary<string, NeoGenericEnvEntry> env) =>
             SubstituteNestedTypeInfo(client, typeInfo, env);
 
+        /// <summary>
+        /// <see cref="SubstituteTypeInfo"/> for a type script reads: each param
+        /// closes to its binding as <see cref="ScriptTypeOfEntry"/> reads it, so
+        /// a param closed to a dialogue set is the <c>Set&lt;string&gt;</c> it
+        /// compiles as (P105). The reading applies where a param is replaced, not
+        /// to the result: a <c>Set&lt;U&gt;</c> whose <c>U</c> binds one
+        /// <c>NeoDialogueReference</c> stays the <c>Set&lt;NeoDialogueReference&gt;</c> it is.
+        /// </summary>
+        internal static TypeInfo SubstituteScriptTypeInfo(
+            NeoClient client,
+            TypeInfo typeInfo,
+            IReadOnlyDictionary<string, NeoGenericEnvEntry> env) =>
+            SubstituteNestedTypeInfo(client, typeInfo, env, read: true);
+
         private static TypeInfo SubstituteNestedTypeInfo(
             NeoClient client,
             TypeInfo typeInfo,
-            IReadOnlyDictionary<string, NeoGenericEnvEntry> env)
+            IReadOnlyDictionary<string, NeoGenericEnvEntry> env,
+            bool read = false)
         {
             if (typeInfo is FunctionArgumentTypeInfo argument)
             {
-                return SubstituteFunctionArgument(client, argument, env);
+                return SubstituteFunctionArgument(client, argument, env, read);
             }
             if (typeInfo is GenericTypeInfo generic)
             {
@@ -1596,6 +1619,8 @@ namespace NeoCompose.Runtime
                     "callable type");
                 if (resolved is null)
                     return typeInfo;
+                if (read)
+                    resolved = ReadDialogueSets(resolved);
                 resolved.required = NeoGeneratedTypesSupport.ClosedSlotRequired(
                     resolved,
                     declaredNullable: !generic.required,
@@ -1604,7 +1629,7 @@ namespace NeoCompose.Runtime
             }
             if (typeInfo is TupleTypeInfo tuple)
             {
-                TupleElementTypeInfo[] elements = TupleTypeInfo.MapElements(tuple.elements, type => SubstituteNestedTypeInfo(client, type, env));
+                TupleElementTypeInfo[] elements = TupleTypeInfo.MapElements(tuple.elements, type => SubstituteNestedTypeInfo(client, type, env, read));
                 if (ReferenceEquals(elements, tuple.elements))
                     return tuple;
                 var substituted = (TupleTypeInfo)tuple.ShallowClone();
@@ -1616,7 +1641,8 @@ namespace NeoCompose.Runtime
                 TypeInfo entryTypeInfo = SubstituteNestedTypeInfo(
                     client,
                     collection.entryTypeInfo,
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(entryTypeInfo, collection.entryTypeInfo))
                 {
                     return typeInfo;
@@ -1631,7 +1657,8 @@ namespace NeoCompose.Runtime
                 TypeInfo entryTypeInfo = SubstituteNestedTypeInfo(
                     client,
                     lookup.entryTypeInfo,
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(entryTypeInfo, lookup.entryTypeInfo))
                 {
                     return typeInfo;
@@ -1645,7 +1672,8 @@ namespace NeoCompose.Runtime
                 TypeInfo target = SubstituteNestedTypeInfo(
                     client,
                     reference.targetTypeInfo,
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(target, reference.targetTypeInfo))
                 {
                     return typeInfo;
@@ -1662,7 +1690,8 @@ namespace NeoCompose.Runtime
                     SubstituteTypeArguments(
                         client,
                         classType.typeArguments,
-                        env);
+                        env,
+                        read);
                 if (ReferenceEquals(typeArguments, classType.typeArguments))
                 {
                     return typeInfo;
@@ -1679,7 +1708,8 @@ namespace NeoCompose.Runtime
                     SubstituteTypeArguments(
                         client,
                         interfaceType.typeArguments,
-                        env);
+                        env,
+                        read);
                 if (ReferenceEquals(typeArguments, interfaceType.typeArguments))
                 {
                     return typeInfo;
@@ -1693,11 +1723,13 @@ namespace NeoCompose.Runtime
                 TypeInfo returnTypeInfo = SubstituteNestedTypeInfo(
                     client,
                     delegateType.returnTypeInfo,
-                    env);
+                    env,
+                    read);
                 TypeInfo[] argumentTypes = SubstituteNestedTypeInfos(
                     client,
                     delegateType.argumentTypes,
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(returnTypeInfo, delegateType.returnTypeInfo)
                     && ReferenceEquals(argumentTypes, delegateType.argumentTypes))
                 {
@@ -1714,7 +1746,8 @@ namespace NeoCompose.Runtime
                 TypeInfo[] argumentTypes = SubstituteNestedTypeInfos(
                     client,
                     actionType.argumentTypes,
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(argumentTypes, actionType.argumentTypes))
                 {
                     return typeInfo;
@@ -1729,7 +1762,8 @@ namespace NeoCompose.Runtime
         private static Dictionary<string, TypeInfo> SubstituteTypeArguments(
             NeoClient client,
             Dictionary<string, TypeInfo> arguments,
-            IReadOnlyDictionary<string, NeoGenericEnvEntry> env)
+            IReadOnlyDictionary<string, NeoGenericEnvEntry> env,
+            bool read = false)
         {
             Dictionary<string, TypeInfo>? substituted = null;
             foreach (var pair in arguments)
@@ -1737,7 +1771,8 @@ namespace NeoCompose.Runtime
                 TypeInfo next = SubstituteNestedTypeInfo(
                     client,
                     pair.Value,
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(next, pair.Value))
                     continue;
                 substituted ??= new Dictionary<string, TypeInfo>(arguments);
@@ -1749,7 +1784,8 @@ namespace NeoCompose.Runtime
         private static TypeInfo[] SubstituteNestedTypeInfos(
             NeoClient client,
             TypeInfo[] typeInfos,
-            IReadOnlyDictionary<string, NeoGenericEnvEntry> env)
+            IReadOnlyDictionary<string, NeoGenericEnvEntry> env,
+            bool read = false)
         {
             TypeInfo[]? substituted = null;
             for (int index = 0; index < typeInfos.Length; index++)
@@ -1757,7 +1793,8 @@ namespace NeoCompose.Runtime
                 TypeInfo next = SubstituteNestedTypeInfo(
                     client,
                     typeInfos[index],
-                    env);
+                    env,
+                    read);
                 if (ReferenceEquals(next, typeInfos[index]))
                     continue;
                 substituted ??= (TypeInfo[])typeInfos.Clone();
@@ -1890,6 +1927,154 @@ namespace NeoCompose.Runtime
                 return single;
             single.required = true;
             return new LookupTypeInfo { type = MemberKind.Lookup, required = signature.required, entryTypeInfo = single };
+        }
+
+        /// <summary>
+        /// A bound entry's argument type as NeoScript reads it: its signature
+        /// (<see cref="SignatureOfEntry"/>), which keeps <c>Reference&lt;T&gt;</c>
+        /// and a declared <c>Set&lt;NeoDialogueReference&gt;</c>, read through
+        /// <see cref="ReadDialogueSets(TypeInfo)"/>. A row's <c>GetType()</c>,
+        /// <c>is</c>, interface dispatch and catch coverage read its arguments
+        /// here, as the web's checks do; <c>CloseContextType</c> reads a closed
+        /// <c>T</c> the same way.
+        /// </summary>
+        internal static TypeInfo ScriptTypeOfEntry(
+            NeoClient client,
+            NeoGenericEnvEntry entry,
+            IReadOnlyDictionary<string, NeoGenericEnvEntry> env) =>
+            ReadDialogueSets(TypeInfoFromArgumentSignature(SignatureOfEntry(client, entry, env)));
+
+        /// <summary>
+        /// <paramref name="type"/> as NeoScript reads it. A binding's signature keeps a
+        /// dialogue set's declared <c>Set&lt;NeoDialogueReference&gt;</c> (P127 §1.3);
+        /// script reads it as the <c>Set&lt;string&gt;</c> of dialogue ids it compiles as
+        /// (P105), the type the web's <c>runtimeTypeInfoForMember</c> closes a class
+        /// param to. Compiled code never spells the declared one, so only a closed
+        /// param changes. The same instance when it names no dialogue set.
+        /// </summary>
+        internal static TypeInfo ReadDialogueSets(TypeInfo type)
+        {
+            switch (type)
+            {
+                case LookupTypeInfo { collectionMemberId: null, entryTypeInfo: PrimitiveTypeInfo { type: MemberKind.DialogueLookup } } lookup:
+                    {
+                        var read = (LookupTypeInfo)lookup.ShallowClone();
+                        read.entryTypeInfo = new PrimitiveTypeInfo { type = MemberKind.String, required = true };
+                        return read;
+                    }
+                case LookupTypeInfo lookup:
+                    return WithEntry(lookup, lookup.entryTypeInfo, (copy, entry) => ((LookupTypeInfo)copy).entryTypeInfo = entry);
+                case CollectionTypeInfo collection:
+                    return WithEntry(collection, collection.entryTypeInfo, (copy, entry) => ((CollectionTypeInfo)copy).entryTypeInfo = entry);
+                case ReferenceTypeInfo reference:
+                    return WithEntry(reference, reference.targetTypeInfo, (copy, entry) => ((ReferenceTypeInfo)copy).targetTypeInfo = entry);
+                case TupleTypeInfo tuple:
+                    {
+                        TupleElementTypeInfo[] elements = TupleTypeInfo.MapElements(tuple.elements, ReadDialogueSets);
+                        if (ReferenceEquals(elements, tuple.elements))
+                            return type;
+                        var read = (TupleTypeInfo)tuple.ShallowClone();
+                        read.elements = elements;
+                        return read;
+                    }
+                case ClassTypeInfo { typeArguments: { } arguments } classType:
+                    {
+                        Dictionary<string, TypeInfo>? read = ReadDialogueSets(arguments);
+                        if (read is null)
+                            return type;
+                        var copy = (ClassTypeInfo)classType.ShallowClone();
+                        copy.typeArguments = read;
+                        return copy;
+                    }
+                case InterfaceTypeInfo { typeArguments: { } arguments } interfaceType:
+                    {
+                        Dictionary<string, TypeInfo>? read = ReadDialogueSets(arguments);
+                        if (read is null)
+                            return type;
+                        var copy = (InterfaceTypeInfo)interfaceType.ShallowClone();
+                        copy.typeArguments = read;
+                        return copy;
+                    }
+                case FunctionArgumentTypeInfo argument:
+                    {
+                        // A substituted argument carries every arm's fields on one shape.
+                        TypeInfo? entry = argument.entryTypeInfo;
+                        TypeInfo? readEntry = entry is null ? null
+                            : argument.type == MemberKind.Lookup && entry is PrimitiveTypeInfo { type: MemberKind.DialogueLookup } && argument.collectionMemberId is null
+                                ? new PrimitiveTypeInfo { type = MemberKind.String, required = true }
+                                : ReadDialogueSets(entry);
+                        Dictionary<string, TypeInfo>? readArguments = argument.typeArguments is { } arguments ? ReadDialogueSets(arguments) : null;
+                        TupleElementTypeInfo[]? readElements = argument.elements is { } elements ? TupleTypeInfo.MapElements(elements, ReadDialogueSets) : null;
+                        if (ReferenceEquals(readEntry, entry) && readArguments is null && ReferenceEquals(readElements, argument.elements))
+                            return type;
+                        var copy = (FunctionArgumentTypeInfo)argument.ShallowClone();
+                        copy.entryTypeInfo = readEntry;
+                        copy.typeArguments = readArguments ?? argument.typeArguments;
+                        copy.elements = readElements;
+                        return copy;
+                    }
+                default:
+                    return type;
+            }
+        }
+
+        /// <summary>
+        /// <paramref name="binding"/> as NeoScript reads it, the
+        /// <see cref="ReadDialogueSets(TypeInfo)"/> rule over a runtime type: a
+        /// <c>Set&lt;NeoDialogueReference&gt;</c> at any depth is the
+        /// <c>Set&lt;string&gt;</c> it compiles as. A declaration (a base class's
+        /// or an interface's arguments) spells the declared one; interface
+        /// dispatch reads it here. The same instance when it names no dialogue set.
+        /// </summary>
+        internal static TypeBinding ReadDialogueSets(TypeBinding binding)
+        {
+            if (binding.Kind != TypeBindingKind.Closed || binding.Bindings is not { Count: > 0 } arguments)
+                return binding;
+            if (binding.Head!.Type == MemberKind.Set
+                && arguments.TryGetValue("0", out TypeBinding? element)
+                && element.Kind == TypeBindingKind.Closed
+                && element.Head!.Type == MemberKind.DialogueLookup)
+            {
+                return TypeBinding.Closed(binding.Head, new Dictionary<string, TypeBinding>(1, StringComparer.Ordinal)
+                {
+                    ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.String, true)),
+                });
+            }
+            Dictionary<string, TypeBinding>? read = null;
+            foreach (KeyValuePair<string, TypeBinding> pair in arguments)
+            {
+                TypeBinding next = ReadDialogueSets(pair.Value);
+                if (ReferenceEquals(next, pair.Value))
+                    continue;
+                read ??= new Dictionary<string, TypeBinding>(arguments, StringComparer.Ordinal);
+                read[pair.Key] = next;
+            }
+            return read is null ? binding : TypeBinding.Closed(binding.Head, read);
+        }
+
+        private static TypeInfo WithEntry(TypeInfo type, TypeInfo entry, Action<TypeInfo, TypeInfo> set)
+        {
+            TypeInfo read = ReadDialogueSets(entry);
+            if (ReferenceEquals(read, entry))
+                return type;
+            TypeInfo copy = type.ShallowClone();
+            set(copy, read);
+            return copy;
+        }
+
+        /// <summary>Type arguments as <see cref="ReadDialogueSets(TypeInfo)"/> reads them; null when none change.</summary>
+        private static Dictionary<string, TypeInfo>? ReadDialogueSets(Dictionary<string, TypeInfo> arguments)
+        {
+            Dictionary<string, TypeInfo>? read = null;
+            foreach (KeyValuePair<string, TypeInfo> pair in arguments)
+            {
+                TypeInfo next = ReadDialogueSets(pair.Value);
+                if (ReferenceEquals(next, pair.Value))
+                    continue;
+                read ??= new Dictionary<string, TypeInfo>(arguments);
+                read[pair.Key] = next;
+            }
+            return read;
         }
 
         /// <summary>A Lookup argument as the reference, or set of them, it is (P112 §2.1).</summary>
