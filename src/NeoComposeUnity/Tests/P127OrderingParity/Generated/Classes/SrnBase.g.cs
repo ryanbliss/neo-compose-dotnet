@@ -31,7 +31,7 @@ namespace NeoCompose.Tests.P127OrderingParity
     public partial class SrnBase : NeoGeneratedClassValue, IReadOnlySrnBase
     {
         internal SrnBase(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "63882633-c858-4206-a361-ae3d94305cbe", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "607330e3-a919-4808-ab92-aaa455f5d0bc", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -50,9 +50,9 @@ namespace NeoCompose.Tests.P127OrderingParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "63882633-c858-4206-a361-ae3d94305cbe",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("V", "6063fb32-4d5a-4d89-b01c-2e329f17c36e", V),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("I", "49948219-df95-4a58-92b2-e021bb50891c", I)
+                "607330e3-a919-4808-ab92-aaa455f5d0bc",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("V", "9b919210-d760-4bd1-88af-bcae10dd90b7", V),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("I", "f3aa2f9e-4cdb-4a31-8468-e70fa4fce0e3", I)
             );
         }
 
@@ -63,7 +63,7 @@ namespace NeoCompose.Tests.P127OrderingParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "4fb88a8d-9c90-483a-b657-b1c33eb420dc" => new SrnSub(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "efb59555-6b5f-4d8e-ab14-ef19d6001f5e" => new SrnSub(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new SrnBase(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -76,7 +76,7 @@ namespace NeoCompose.Tests.P127OrderingParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "4fb88a8d-9c90-483a-b657-b1c33eb420dc" => new SrnSub(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "efb59555-6b5f-4d8e-ab14-ef19d6001f5e" => new SrnSub(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new SrnBase(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
@@ -86,8 +86,8 @@ namespace NeoCompose.Tests.P127OrderingParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "4fb88a8d-9c90-483a-b657-b1c33eb420dc" => new SrnSub(client, value, !saved),
-                "63882633-c858-4206-a361-ae3d94305cbe" => new SrnBase(client, value, !saved),
+                "efb59555-6b5f-4d8e-ab14-ef19d6001f5e" => new SrnSub(client, value, !saved),
+                "607330e3-a919-4808-ab92-aaa455f5d0bc" => new SrnBase(client, value, !saved),
                 _ => null,
             };
         }

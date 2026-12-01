@@ -38,6 +38,29 @@ namespace NeoCompose.Runtime.NeoScript.Ordering
     {
         private const int IntrosortSizeThreshold = 16;
 
+        /// <summary>The range checks <c>List&lt;T&gt;.Sort</c> and <c>List&lt;T&gt;.Reverse</c> share.</summary>
+        private static void RequireListRange(int length, int index, int count)
+        {
+            if (index < 0)
+                throw NeoOrderingErrors.NeedNonNegative("index");
+            if (count < 0)
+                throw NeoOrderingErrors.NeedNonNegative("count");
+            if (length - index < count)
+                throw NeoOrderingErrors.InvalidOffsetLength();
+        }
+
+        /// <summary>
+        /// <c>List&lt;T&gt;.Reverse(index, count)</c>, with its argument checks.
+        /// </summary>
+        internal static void ReverseList<T>(IList<T> items, int index, int count)
+        {
+            RequireListRange(items.Count, index, count);
+            for (int lo = index, hi = index + count - 1; lo < hi; lo++, hi--)
+            {
+                (items[lo], items[hi]) = (items[hi], items[lo]);
+            }
+        }
+
         /// <summary>
         /// <c>List&lt;T&gt;.Sort(index, count, comparer)</c>, with its argument
         /// checks.
@@ -74,12 +97,7 @@ namespace NeoCompose.Runtime.NeoScript.Ordering
             Func<T, bool>? isNull = null)
         {
             isNull ??= value => value is null;
-            if (index < 0)
-                throw NeoOrderingErrors.NeedNonNegative("index");
-            if (count < 0)
-                throw NeoOrderingErrors.NeedNonNegative("count");
-            if (items.Count - index < count)
-                throw NeoOrderingErrors.InvalidOffsetLength();
+            RequireListRange(items.Count, index, count);
             if (count <= 1)
                 return;
             int hi = index + count - 1;

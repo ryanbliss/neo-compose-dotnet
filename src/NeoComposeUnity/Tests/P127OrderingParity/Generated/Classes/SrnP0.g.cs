@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127OrderingParity
     public partial class SrnP0 : NeoGeneratedClassValue, IReadOnlySrnP0
     {
         internal SrnP0(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "7c8a6303-658a-4415-bc85-9957f2f6546f", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "a11d3d33-74a4-4523-9e82-68252c5903dd", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127OrderingParity
         private static string Ids(IReadOnlyList<IReadOnlySrnM> l)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "1cfb8d46-53a8-4ce6-b56c-379800311817");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "7c8b2378-649c-4309-a075-de6b58740d52");
             var result = node.InvokeStatic((object?)(l));
             return (string)result!;
         }
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127OrderingParity
         private static string IdsI(IReadOnlyList<int> l)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "c4911b70-95a6-48e1-aaee-628f43e8e4dd");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "7d335c53-386f-41c3-9bdd-d6ca18706bb3");
             var result = node.InvokeStatic((object?)(l));
             return (string)result!;
         }
@@ -53,7 +53,7 @@ namespace NeoCompose.Tests.P127OrderingParity
         private static string IdsN(IReadOnlyList<IReadOnlySrnM?> l)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ccc8aa2b-0cc6-4c3b-aad8-2294f509b82d");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "2da0a408-c003-4989-8cc0-d6a1332d86cb");
             var result = node.InvokeStatic((object?)(l));
             return (string)result!;
         }
@@ -61,7 +61,7 @@ namespace NeoCompose.Tests.P127OrderingParity
         private static string IdsS(IReadOnlyList<IReadOnlySrnSub> l)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "b0010e25-d160-4cf6-9de5-e9157b4cb4ba");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "22e48fa3-462e-4673-ba3c-43c527e46b66");
             var result = node.InvokeStatic((object?)(l));
             return (string)result!;
         }
@@ -69,7 +69,7 @@ namespace NeoCompose.Tests.P127OrderingParity
         private static IReadOnlyList<IReadOnlySrnM> Mk(int n, int p)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "56997f5f-1b6f-4147-9b2f-630b4efd5d5c");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "6f39ebf7-58d7-4247-b4d2-356e806aed6a");
             var result = node.InvokeStatic(n, p);
             return NeoGeneratedTypesSupport.ReadScriptList<IReadOnlySrnM>(result, resultEntry => { return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultEntry, false, static (factoryClient, factoryNode) => SrnM.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => SrnM.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => SrnM.CreateDetached(factoryClient, factoryValue, factorySaved)); });
         }
@@ -77,7 +77,7 @@ namespace NeoCompose.Tests.P127OrderingParity
         private static IReadOnlyList<int> MkI(int n, int p)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "0217181c-a7f8-49b6-8123-33c30106d3a5");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a1623708-3b6a-4072-acaa-6c543d5d6325");
             var result = node.InvokeStatic(n, p);
             return NeoGeneratedTypesSupport.ReadScriptList<int>(result, resultEntry => { return Convert.ToInt32(resultEntry); });
         }
@@ -85,7 +85,7 @@ namespace NeoCompose.Tests.P127OrderingParity
         private static IReadOnlyList<IReadOnlySrnM?> MkN(int n, int p)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a6155a4a-a0d7-4aca-ac92-9c5417a291c7");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "89453a81-149d-4e5b-8057-68cff565484a");
             var result = node.InvokeStatic(n, p);
             return NeoGeneratedTypesSupport.ReadScriptList<IReadOnlySrnM?>(result, resultEntry => { return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, resultEntry, false, false, static (factoryClient, factoryNode) => SrnM.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => SrnM.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => SrnM.CreateDetached(factoryClient, factoryValue, factorySaved)); });
         }
@@ -93,7 +93,7 @@ namespace NeoCompose.Tests.P127OrderingParity
         private static IReadOnlyList<IReadOnlySrnSub> MkS(int n, int p)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "0cb94f95-2e9c-4b09-8941-ab9c3e718600");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "1d0172e0-b9b0-47a4-a219-5855be6e3e0b");
             var result = node.InvokeStatic(n, p);
             return NeoGeneratedTypesSupport.ReadScriptList<IReadOnlySrnSub>(result, resultEntry => { return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultEntry, false, static (factoryClient, factoryNode) => SrnSub.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => SrnSub.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => SrnSub.CreateDetached(factoryClient, factoryValue, factorySaved)); });
         }
@@ -101,7 +101,7 @@ namespace NeoCompose.Tests.P127OrderingParity
         private static string R(string order)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "8608dd29-ba23-4c5f-9462-6b5911aaa34e");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "4f712d8f-03fa-4565-b570-d7f2310e6a2b");
             var result = node.InvokeStatic((object?)(order));
             return (string)result!;
         }
@@ -109,7 +109,7 @@ namespace NeoCompose.Tests.P127OrderingParity
         public static string SortNulls(int n, int p)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "fa59d0f0-fef9-404d-93bc-bd0d14731532");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ac6bfa39-05a9-4c9d-b570-c8c330a12ebd");
             var result = node.InvokeStatic(n, p);
             return (string)result!;
         }
@@ -117,16 +117,16 @@ namespace NeoCompose.Tests.P127OrderingParity
         private static int Val(int i, int n, int p)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "1fa95877-c606-489a-ac90-5d474155e7fe");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "1eaaeae9-cd43-4c90-87ef-7a1b3009d936");
             var result = node.InvokeStatic(i, n, p);
             return Convert.ToInt32(result);
         }
 
-        [NeoMemberMethod("df078afe-b8af-4a25-b56b-86a1068edf66")]
+        [NeoMemberMethod("a9e6e884-ef30-4fdc-b76c-3557d4971ece")]
         private static void Z()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "df078afe-b8af-4a25-b56b-86a1068edf66");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a9e6e884-ef30-4fdc-b76c-3557d4971ece");
             node.InvokeStatic();
         }
 
@@ -138,7 +138,7 @@ namespace NeoCompose.Tests.P127OrderingParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "7c8a6303-658a-4415-bc85-9957f2f6546f");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a11d3d33-74a4-4523-9e82-68252c5903dd");
         }
 
         internal static SrnP0 Create(NeoClient client, NeoMemberClass node)

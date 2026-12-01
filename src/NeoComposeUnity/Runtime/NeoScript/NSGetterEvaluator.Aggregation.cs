@@ -26,6 +26,34 @@ namespace NeoCompose.Runtime.NeoScript
                 throw new NeoSortIntegrityError("Cannot change a stored list while its Sort comparison is running.");
         }
 
+        /// <summary>
+        /// <c>List&lt;T&gt;.Reverse()</c> and <c>Reverse(index, count)</c>: the
+        /// list's raw entries in their reversed order.
+        /// </summary>
+        internal static object?[] ReverseCollection(object? collection, CollectionCallInstruction instruction, NeoScriptScope scope, Context ctx)
+        {
+            if (collection is not object?[])
+                throw new NSGetterRuntimeError("Reverse requires a list target.");
+            if (FindRowReference(collection, ctx)?.CollectionMember(ctx.client) is ListMember listMember && ctx.client.IsUnorderedList(listMember))
+                throw new NSGetterRuntimeError("Reverse requires an ordered list.");
+            int index = instruction.index is null ? 0 : NeoInt32.Wrap(Number(EvalPointer(instruction.index, scope, ctx)!));
+            int? count = instruction.count is null ? null : NeoInt32.Wrap(Number(EvalPointer(instruction.count, scope, ctx)!));
+            var entries = new List<object?>();
+            var cursor = new CollectionCursor(collection, ctx);
+            try
+            {
+                while (cursor.MoveNextUnresolved())
+                    entries.Add(cursor.Raw);
+            }
+            catch (Exception error) when (cursor.CaptureFailure(error)) { throw; }
+            finally
+            {
+                cursor.Dispose();
+            }
+            NeoIntroSort.ReverseList(entries, index, count ?? entries.Count - index);
+            return entries.ToArray();
+        }
+
         internal static object?[] SortCollection(object? collection, CollectionCallInstruction instruction, NeoScriptScope scope, Context ctx)
         {
             AssertNotSorting(collection, ctx);
