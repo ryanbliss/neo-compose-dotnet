@@ -205,6 +205,31 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void Set_DispatchesThroughAnOverrideChainDeeperThanTheOldCap()
+        {
+            // #2487. C# puts no limit on override depth; property walks stopped at 16.
+            const int depth = 40;
+            using var client = BuildClient(
+                out NSPropertyMember baseProperty,
+                baseSetter: SetterWritingTarget(NumberLiteral(1)),
+                derivedSetter: SetterWritingTarget(NumberLiteral(2)),
+                derivedDepth: depth);
+            Assert.IsTrue(client.TryGetMember($"member-derived-property-{depth}", out NSPropertyMember? leaf));
+            var leafNode = new NeoMemberNSProperty(client, leaf!, null);
+            Assert.AreEqual(MemberKind.Int, leafNode.resolvedReturnTypeInfo?.type);
+
+            NSSetterResult result = new NeoMemberNSProperty(client, baseProperty, null)
+                .Set("value-deep-receiver", 73);
+
+            Assert.IsTrue(result.ok, result.error);
+            Assert.IsTrue(client.TryGetValue(
+                NeoValueOwnership.Save,
+                "value-target",
+                out NumberMemberValue? target));
+            Assert.AreEqual(73, target!.value);
+        }
+
+        [Test]
         public void Set_NormalizesRepresentativeGeneratedValueFamiliesThroughOneBoundary()
         {
             AssertNormalized(
@@ -1566,7 +1591,8 @@ namespace NeoCompose.Tests
             out NSPropertyMember baseProperty,
             FunctionWithReturnType? baseSetter = null,
             FunctionWithReturnType? derivedSetter = null,
-            TypeInfo? propertyType = null)
+            TypeInfo? propertyType = null,
+            int derivedDepth = 1)
         {
             baseSetter ??= SetterWritingTarget(ValueVariable());
             propertyType ??= IntType();
@@ -1759,6 +1785,32 @@ namespace NeoCompose.Tests
                 },
                 enums = new Dictionary<string, NeoCompose.Runtime.Json.Enum>(),
             }.WithUserRoot();
+            // Deeper overrides inherit their return type; the deepest one
+            // writes the assigned value.
+            string parentId = derivedProperty.id;
+            string parentClassId = "class-derived-receiver";
+            for (int level = 2; level <= derivedDepth; level++)
+            {
+                var property = Property(
+                    $"member-derived-property-{level}",
+                    "Computed",
+                    level == derivedDepth ? SetterWritingTarget(ValueVariable()) : null,
+                    parentId);
+                property.returnTypeInfo = null!;
+                data.members[property.id] = property;
+                var schemaClass = NeoSchemaClass(
+                    $"class-derived-receiver-{level}",
+                    $"DerivedReceiver{level}",
+                    ("Computed", property.id),
+                    extendsClassId: parentClassId);
+                data.classes[schemaClass.id] = schemaClass;
+                parentId = property.id;
+                parentClassId = schemaClass.id;
+            }
+            if (derivedDepth > 1)
+            {
+                data.values["value-deep-receiver"] = ObjectValue("value-deep-receiver", parentClassId);
+            }
             return NeoTestSaveStack.ClientFromSchema(data);
         }
 
