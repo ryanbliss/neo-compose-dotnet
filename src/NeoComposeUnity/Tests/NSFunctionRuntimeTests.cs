@@ -4401,16 +4401,13 @@ namespace NeoCompose.Tests
             second.extendsMemberId = "fn-a";
             second.returnTypeInfo = null!;
             second.argumentTypes = null!;
-            NeoClient client = BuildClient(
-                new JsonMember[] { first, second },
-                ReceiverClass(("Compute", first.id)));
+            first.DeclaredDispatch = null;
+            second.DeclaredDispatch = null;
 
-            var resolve = Assert.Throws<NSGetterRuntimeError>(
-                () => NeoNSFunctionRuntime.TryResolve(client, "fn-a"));
-            StringAssert.Contains("detected at 'fn-a' while resolving 'fn-a'", resolve.Message);
-            var arguments = Assert.Throws<NSGetterRuntimeError>(
-                () => NSGetterEvaluator.CallableArguments(client, "fn-b"));
-            StringAssert.Contains("detected at 'fn-b' while resolving 'fn-b'", arguments.Message);
+            var error = Assert.Catch(() => BuildClient(
+                new JsonMember[] { first, second },
+                ReceiverClass(("Compute", first.id))));
+            StringAssert.Contains("Circular override chain detected at 'fn-", error.Message);
         }
 
         [TestCase(false, false)]

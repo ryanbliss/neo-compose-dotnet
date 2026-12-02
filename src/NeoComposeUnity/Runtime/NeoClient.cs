@@ -9968,20 +9968,26 @@ namespace NeoCompose.Runtime
                     $"Concrete NSFunction declaration '{member.id}' is missing its compiled action.");
             }
 
-            NSFunctionMember? signature = ResolveNSFunctionSignature(member.id);
-            FunctionWithReturnType? action = ResolveNSFunctionAction(member.id);
-            if (signature is null || action is null)
+            // The cached fold keeps validating every override in a chain linear.
+            NeoChainSignature? signature = NeoScript.NSGetterEvaluator.CallableSignature(this, member.id);
+            FunctionWithReturnType? action = member.action;
+            if (action is null)
             {
                 throw new System.InvalidOperationException(
-                    $"Concrete NSFunction member '{member.id}' is missing its compiled action or inherited signature.");
+                    $"Concrete NSFunction member '{member.id}' is missing its compiled action.");
             }
-            FunctionArgumentTypeInfo[] argumentTypes = signature.argumentTypes;
-            Json.TypeInfo returnTypeInfo = signature.returnTypeInfo;
+            if (signature?.ReturnTypeInfo is null)
+            {
+                throw new System.InvalidOperationException(
+                    $"Concrete NSFunction member '{member.id}' is missing its inherited signature.");
+            }
+            FunctionArgumentTypeInfo[] argumentTypes = signature.ArgumentTypes;
+            Json.TypeInfo returnTypeInfo = signature.ReturnTypeInfo;
             Dictionary<(string? owner, string? param), (string? owner, string? param)>? genericForwards = null;
             // An override compiles against its own class's bindings, so an
             // inherited generic signature closes through that class first
             // (MinIntWatcher : ValueWatcher<int> compiles Apply(T) as Apply(int)).
-            if (!ReferenceEquals(signature, member)
+            if ((member.returnTypeInfo is null || member.argumentTypes is null)
                 && (NeoNSFunctionRuntime.ContainsGeneric(returnTypeInfo)
                     || System.Array.Exists(argumentTypes, NeoNSFunctionRuntime.ContainsGeneric))
                 && SchemaOwnerClassId(member.id) is string ownerClassId)
@@ -10080,14 +10086,6 @@ namespace NeoCompose.Runtime
                     },
                     _ => null,
                 });
-        }
-
-        private FunctionWithReturnType? ResolveNSFunctionAction(string memberId)
-        {
-            return data.members.TryGetValue(memberId, out Member? member)
-                && member is NSFunctionMember function
-                    ? function.action
-                    : null;
         }
 
         internal static bool TypeInfoMatches(Json.TypeInfo? left, Json.TypeInfo? right,

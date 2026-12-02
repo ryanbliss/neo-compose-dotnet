@@ -291,10 +291,10 @@ namespace NeoCompose.Runtime.Json
         ///   <item><description>a non-matching kind appears in the chain
         ///   when <paramref name="requireKind"/> is set (returns
         ///   <c>default(T)</c>),</description></item>
-        ///   <item><description>the iteration cap
-        ///   <paramref name="maxHops"/> (default 16) is exceeded —
-        ///   defends against accidental cycles.</description></item>
         /// </list></para>
+        ///
+        /// <para>Override depth is unlimited; a cycle throws
+        /// <see cref="InvalidOperationException"/>.</para>
         ///
         /// <para>Used by the NSProperty evaluator to find an inherited
         /// compiled <c>getter</c> or <c>returnTypeInfo</c> on
@@ -304,16 +304,14 @@ namespace NeoCompose.Runtime.Json
             string startId,
             Func<string, Member?> memberLookup,
             Func<Member, T?> picker,
-            MemberKind? requireKind = null,
-            int maxHops = 16)
+            MemberKind? requireKind = null)
             where T : class
         {
             return WalkExtendsMemberChain(
                 memberLookup(startId),
                 memberLookup,
                 picker,
-                requireKind,
-                maxHops);
+                requireKind);
         }
 
         /// <summary>
@@ -325,12 +323,15 @@ namespace NeoCompose.Runtime.Json
             Member? start,
             Func<string, Member?> memberLookup,
             Func<Member, T?> picker,
-            MemberKind? requireKind = null,
-            int maxHops = 16)
+            MemberKind? requireKind = null)
             where T : class
         {
             var cursor = start;
-            for (int i = 0; cursor is not null && i < maxHops; i++)
+            // Floyd's cycle check: a trailing cursor at half speed finds a
+            // cycle without allocating on this hot path.
+            var trailing = start;
+            bool advanceTrailing = false;
+            while (cursor is not null)
             {
                 if (requireKind.HasValue && cursor.kind != requireKind.Value)
                 {
@@ -342,6 +343,14 @@ namespace NeoCompose.Runtime.Json
                 if (string.IsNullOrEmpty(cursor.extendsMemberId))
                     return null;
                 cursor = memberLookup(cursor.extendsMemberId!);
+                if (advanceTrailing)
+                    trailing = memberLookup(trailing!.extendsMemberId!);
+                advanceTrailing = !advanceTrailing;
+                if (cursor is not null && cursor.id == trailing?.id)
+                {
+                    throw new InvalidOperationException(
+                        $"Circular override chain detected at '{cursor.id}' while walking from '{start!.id}'.");
+                }
             }
             return null;
         }
