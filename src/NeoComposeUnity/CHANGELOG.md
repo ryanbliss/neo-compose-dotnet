@@ -5,6 +5,7 @@
 ## [0.83.2] - 2026-12-02
 
 - Fixed: a NeoScript `float` divided by zero gives an infinity or NaN, as in .NET and the TypeScript runtime: `1f / 0f` is positive infinity, `-1f / 0f` and `1f / -0f` are negative infinity, and `0f / 0f` and `x % 0f` are NaN. It threw `NeoDivideByZeroError` instead (ryanbliss/neo-compose#2377). `int` and `decimal` division by zero still throw, and so does float vector division (ryanbliss/neo-compose#2728). No API changes.
+- Fixed: a sum of negative zeros stays negative zero, as in .NET. With `z = -0f`, `z + z` came out as positive zero, so `1f / (z + z)` was positive infinity (ryanbliss/neo-compose#2377). No API changes.
 
 ## [0.83.1] - 2026-12-01
 

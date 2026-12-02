@@ -12,6 +12,8 @@
     "public static bool ConstantRemainder(){float r=5f%0f;return r!=r;}",
     "public static bool LiteralNegativeZero(){float a=1f;return a/-0f==float.NegativeInfinity;}",
     "public static bool ConstantNegativeZero(){return 1f/-0f==float.NegativeInfinity;}",
+    "public static bool NegativeZeroSum(){float z=-0f;return 1f/(z+z)==float.NegativeInfinity;}",
+    "public static bool NegativeZeroChain(){float z=-0f;return 1f/(z+z+z)==float.NegativeInfinity;}",
     "}"
   ],
   "returns": {
@@ -25,6 +27,8 @@
     "ConstantDivide": true,
     "ConstantRemainder": true,
     "LiteralNegativeZero": true,
-    "ConstantNegativeZero": true
+    "ConstantNegativeZero": true,
+    "NegativeZeroSum": true,
+    "NegativeZeroChain": true
   }
 }
