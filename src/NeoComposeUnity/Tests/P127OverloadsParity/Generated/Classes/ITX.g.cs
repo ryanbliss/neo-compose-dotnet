@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class ITX<T> : NeoGeneratedClassValue, IReadOnlyITX<T>
     {
         internal ITX(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "d5d8426b-bb1b-4734-9e99-bc77a75ca92a", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "d6bc9189-089f-4c25-b30c-5f7a6462cdef", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -38,8 +38,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "46eb98c3-451b-46d3-896e-455a8a695d56" => (ITX<T>)(object)new ITXD(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "d5d8426b-bb1b-4734-9e99-bc77a75ca92a" => new ITX<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "c600d633-1225-4ef8-816c-96e49d04c71b" => (ITX<T>)(object)new ITXD(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "d6bc9189-089f-4c25-b30c-5f7a6462cdef" => new ITX<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'ITX' without a concrete client type id."),
                 };
             });
@@ -52,8 +52,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "46eb98c3-451b-46d3-896e-455a8a695d56" => (ITX<T>)(object)new ITXD(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "d5d8426b-bb1b-4734-9e99-bc77a75ca92a" => new ITX<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "c600d633-1225-4ef8-816c-96e49d04c71b" => (ITX<T>)(object)new ITXD(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "d6bc9189-089f-4c25-b30c-5f7a6462cdef" => new ITX<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'ITX' without a concrete client type id."),
                 };
             });
@@ -89,7 +89,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
 
         public int M(T a, int b)
         {
-            var result = InvokeFunction("M#48d0c63d-3e80-4a26-9570-fbf036d03392", a, b);
+            var result = InvokeFunction("M#5768ff83-2eda-47be-886b-2a64201b20f5", a, b);
             return Convert.ToInt32(result);
         }
 

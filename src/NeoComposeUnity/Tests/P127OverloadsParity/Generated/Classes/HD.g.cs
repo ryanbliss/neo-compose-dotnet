@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static int Base()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "d4098263-351b-4c0f-bf70-6a3199f13a88");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "db2f4bf3-9c5d-4c44-9312-d26c12aa3020");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static int Own()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a7b3057e-1ce2-422c-9721-7fa3bb838fbc");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "4742e2f1-c5a8-4b32-9b8b-9ce8e2dd329d");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -53,7 +53,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static int S()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "df710b7f-4c21-4b51-9280-3890f099e879");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "d424b11f-bf82-4cb8-9802-20daff241b64");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -66,7 +66,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "abc13635-2919-48c9-9189-8d8ae2c2ca7d");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "c53a1976-d2ea-43c2-af39-0e7143d1df15");
         }
 
         internal new static HD Create(NeoClient client, NeoMemberClass node)

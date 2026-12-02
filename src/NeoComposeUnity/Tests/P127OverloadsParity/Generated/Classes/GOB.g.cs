@@ -31,14 +31,14 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class GOB<T> : NeoGeneratedClassValue, IReadOnlyGOB<T>
     {
         internal GOB(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "ba87f1b5-6946-4b9d-a0cd-3d6e3e1f4947", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "b69c01d8-f726-41cd-97ad-7b1fa4a232a4", isReadOnly, inheritedStorageOwnership)
         {
         }
 
         public static int S(T a, int b)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "1aa2db0c-ffa8-4a40-874b-f9977609d634", client.TypeArguments.Of<GOB<T>>());
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "6077c394-1208-420d-ba8c-f03229e38573", client.TypeArguments.Of<GOB<T>>());
             var result = node.InvokeStatic(a, b);
             return Convert.ToInt32(result);
         }
@@ -46,7 +46,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static int S(int c, T d)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "b207c63d-a9c5-4099-8cff-bc2dbcb517ab", client.TypeArguments.Of<GOB<T>>());
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "57236e56-0bfe-4301-b364-7ccfdc8d4ca5", client.TypeArguments.Of<GOB<T>>());
             var result = node.InvokeStatic(c, d);
             return Convert.ToInt32(result);
         }
@@ -58,8 +58,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "fee53dbf-69fd-49af-8f5e-9ec3c106b082" => (GOB<T>)(object)new GOD(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "ba87f1b5-6946-4b9d-a0cd-3d6e3e1f4947" => new GOB<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "75826218-6624-4055-939d-5dc97396815b" => (GOB<T>)(object)new GOD(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "b69c01d8-f726-41cd-97ad-7b1fa4a232a4" => new GOB<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GOB' without a concrete client type id."),
                 };
             });
@@ -72,8 +72,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "fee53dbf-69fd-49af-8f5e-9ec3c106b082" => (GOB<T>)(object)new GOD(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "ba87f1b5-6946-4b9d-a0cd-3d6e3e1f4947" => new GOB<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "75826218-6624-4055-939d-5dc97396815b" => (GOB<T>)(object)new GOD(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "b69c01d8-f726-41cd-97ad-7b1fa4a232a4" => new GOB<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GOB' without a concrete client type id."),
                 };
             });
@@ -105,25 +105,25 @@ namespace NeoCompose.Tests.P127OverloadsParity
 
         public int M(T a, int b)
         {
-            var result = InvokeFunction("M#27ecb6d5-c428-4a81-a30a-cc43a9be670a", a, b);
+            var result = InvokeFunction("M#cb3003b9-f22d-4f5c-ad88-10bec1f0c361", a, b);
             return Convert.ToInt32(result);
         }
 
         public int M(int c, T d)
         {
-            var result = InvokeFunction("M#070713b6-3342-4fde-8d3b-ba817ed4d7c1", c, d);
+            var result = InvokeFunction("M#0d1001ed-cf35-46b7-b631-cdeaa9c9dc90", c, d);
             return Convert.ToInt32(result);
         }
 
         public virtual int V(T a, int b)
         {
-            var result = InvokeFunction("V#68276686-ccf2-4f8a-ae68-38a99c3e398e", a, b);
+            var result = InvokeFunction("V#3d9c54b3-a0cf-453b-9286-066ecd01ce01", a, b);
             return Convert.ToInt32(result);
         }
 
         public virtual int V(int c, T d)
         {
-            var result = InvokeFunction("V#f0a53a96-087b-43ec-95c6-1535aabdd0d0", c, d);
+            var result = InvokeFunction("V#ddb6eaaf-b48b-496a-9efc-72f15cf0c6fe", c, d);
             return Convert.ToInt32(result);
         }
 

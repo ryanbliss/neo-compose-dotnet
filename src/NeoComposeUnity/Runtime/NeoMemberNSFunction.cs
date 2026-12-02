@@ -2009,8 +2009,9 @@ namespace NeoCompose.Runtime
             bool actionResolved = false;
             TypeInfo? returnTypeInfo = null;
             FunctionArgumentTypeInfo[]? argumentTypes = null;
-            // #2395. The nearest override that redeclares its defaults wins over the declaration's.
+            // #2395, #2410. The nearest override that redeclares its defaults or names wins over the declaration's.
             ParameterDefaultValue?[]? ownDefaults = null;
+            string[]? ownNames = null;
             for (int hops = 0; !string.IsNullOrEmpty(cursor) && hops < 32; hops++)
             {
                 if (!visited.Add(cursor!))
@@ -2030,14 +2031,20 @@ namespace NeoCompose.Runtime
                     }
                     returnTypeInfo ??= function.returnTypeInfo;
                     if (argumentTypes is null)
+                    {
                         ownDefaults ??= function.argumentDefaults;
+                        ownNames ??= function.argumentNames;
+                    }
                     argumentTypes ??= function.argumentTypes;
                 }
                 else if (current is FunctionMember native && effectiveMember is not null)
                 {
                     returnTypeInfo ??= native.returnTypeInfo;
                     if (argumentTypes is null)
+                    {
                         ownDefaults ??= native.argumentDefaults;
+                        ownNames ??= native.argumentNames;
+                    }
                     argumentTypes ??= native.argumentTypes;
                 }
                 else
@@ -2053,10 +2060,8 @@ namespace NeoCompose.Runtime
                             effectiveMember,
                             action,
                             returnTypeInfo,
-                            ownDefaults is null
-                                ? argumentTypes
-                                : NeoParameterDefaults.WithOverrideDefaults(
-                                    argumentTypes, ownDefaults, $"Override '{memberId}'"),
+                            NeoParameterDefaults.WithOverrides(
+                                argumentTypes, ownDefaults, ownNames, $"Override '{memberId}'"),
                             effectiveMember.Dispatch
                                 == NeoFunctionDispatchKind.Asynchronous));
                 }

@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class ITL1<T> : NeoGeneratedClassValue, IReadOnlyITL1<T>
     {
         internal ITL1(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "a7257717-8034-4a03-9c79-c8a2fb57cd89", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "20149cb7-9c81-49f1-9c5d-bee3f8b46410", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -36,8 +36,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "dd6fe81a-889a-47a8-aeb1-ba168fbe7423" => (ITL1<T>)(object)new ITL3D(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "a7257717-8034-4a03-9c79-c8a2fb57cd89" => new ITL1<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "1b788310-c3df-4c81-a799-dd8a41a0eefe" => (ITL1<T>)(object)new ITL3D(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "20149cb7-9c81-49f1-9c5d-bee3f8b46410" => new ITL1<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'ITL1' without a concrete client type id."),
                 };
             });
@@ -50,8 +50,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "dd6fe81a-889a-47a8-aeb1-ba168fbe7423" => (ITL1<T>)(object)new ITL3D(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "a7257717-8034-4a03-9c79-c8a2fb57cd89" => new ITL1<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "1b788310-c3df-4c81-a799-dd8a41a0eefe" => (ITL1<T>)(object)new ITL3D(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "20149cb7-9c81-49f1-9c5d-bee3f8b46410" => new ITL1<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'ITL1' without a concrete client type id."),
                 };
             });

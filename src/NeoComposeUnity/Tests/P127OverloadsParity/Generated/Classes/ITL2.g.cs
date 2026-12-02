@@ -36,8 +36,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "dd6fe81a-889a-47a8-aeb1-ba168fbe7423" => (ITL2<T>)(object)new ITL3D(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "5032e39a-4527-4b69-865f-bb5d78e07682" => new ITL2<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "1b788310-c3df-4c81-a799-dd8a41a0eefe" => (ITL2<T>)(object)new ITL3D(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "f912b115-2afe-464c-a9b7-66701df7b97f" => new ITL2<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'ITL2' without a concrete client type id."),
                 };
             });
@@ -50,8 +50,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "dd6fe81a-889a-47a8-aeb1-ba168fbe7423" => (ITL2<T>)(object)new ITL3D(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "5032e39a-4527-4b69-865f-bb5d78e07682" => new ITL2<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "1b788310-c3df-4c81-a799-dd8a41a0eefe" => (ITL2<T>)(object)new ITL3D(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "f912b115-2afe-464c-a9b7-66701df7b97f" => new ITL2<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'ITL2' without a concrete client type id."),
                 };
             });
@@ -80,7 +80,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
 
         public virtual int M(int c, T d)
         {
-            var result = InvokeFunction("M#f4e74d1a-6e69-4ee1-aa87-906a288ad612", c, d);
+            var result = InvokeFunction("M#fa23c19d-846e-4d2d-b522-72d9298dfca1", c, d);
             return Convert.ToInt32(result);
         }
 

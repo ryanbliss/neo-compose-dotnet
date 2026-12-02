@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class OPB : NeoGeneratedClassValue, IReadOnlyOPB
     {
         internal OPB(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "1b736b87-899d-4a03-9afd-b6f906f94fdd", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "b3d03422-844a-41f8-b871-d7ad53e2cffd", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,7 +46,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "1b736b87-899d-4a03-9afd-b6f906f94fdd");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "b3d03422-844a-41f8-b871-d7ad53e2cffd");
         }
 
         internal static OPB Create(NeoClient client, NeoMemberClass node)
@@ -56,10 +56,10 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "09f50a2b-5aca-4771-84b3-23fb56feba5e" => new OPH(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "36be0c83-9c01-4aac-935d-79a9eb6b40b1" => new OPF(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "87358117-1993-416b-a5d1-1764611389d2" => new OPE(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "f649d15d-197a-4030-9ab2-4d599c6c64cf" => new OPD(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "032bb24d-1c73-452e-8f55-1deefb348064" => new OPF(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "25357661-a3eb-439f-8fe4-4cdd66c84090" => new OPE(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "320471aa-11ee-4306-ae9c-2643cba8fb18" => new OPD(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "ba0bdef3-f3ed-4d3a-9b0c-ffeb94df8801" => new OPH(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new OPB(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -72,10 +72,10 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "09f50a2b-5aca-4771-84b3-23fb56feba5e" => new OPH(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "36be0c83-9c01-4aac-935d-79a9eb6b40b1" => new OPF(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "87358117-1993-416b-a5d1-1764611389d2" => new OPE(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "f649d15d-197a-4030-9ab2-4d599c6c64cf" => new OPD(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "032bb24d-1c73-452e-8f55-1deefb348064" => new OPF(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "25357661-a3eb-439f-8fe4-4cdd66c84090" => new OPE(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "320471aa-11ee-4306-ae9c-2643cba8fb18" => new OPD(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "ba0bdef3-f3ed-4d3a-9b0c-ffeb94df8801" => new OPH(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new OPB(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
@@ -85,11 +85,11 @@ namespace NeoCompose.Tests.P127OverloadsParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "09f50a2b-5aca-4771-84b3-23fb56feba5e" => new OPH(client, value, !saved),
-                "36be0c83-9c01-4aac-935d-79a9eb6b40b1" => new OPF(client, value, !saved),
-                "87358117-1993-416b-a5d1-1764611389d2" => new OPE(client, value, !saved),
-                "f649d15d-197a-4030-9ab2-4d599c6c64cf" => new OPD(client, value, !saved),
-                "1b736b87-899d-4a03-9afd-b6f906f94fdd" => new OPB(client, value, !saved),
+                "032bb24d-1c73-452e-8f55-1deefb348064" => new OPF(client, value, !saved),
+                "25357661-a3eb-439f-8fe4-4cdd66c84090" => new OPE(client, value, !saved),
+                "320471aa-11ee-4306-ae9c-2643cba8fb18" => new OPD(client, value, !saved),
+                "ba0bdef3-f3ed-4d3a-9b0c-ffeb94df8801" => new OPH(client, value, !saved),
+                "b3d03422-844a-41f8-b871-d7ad53e2cffd" => new OPB(client, value, !saved),
                 _ => null,
             };
         }

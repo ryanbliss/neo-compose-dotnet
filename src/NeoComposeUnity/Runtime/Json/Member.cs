@@ -1722,6 +1722,12 @@ namespace NeoCompose.Runtime.Json
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         [JsonConverter(typeof(ArgumentDefaultsConverter))]
         public ParameterDefaultValue?[]? argumentDefaults;
+        /// <summary>
+        /// #2410. An override's own parameter names, aligned with its
+        /// declaration's parameters. Absent inherits the nearest declared names.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string[]? argumentNames;
         /// <summary>P110 §4. The function's own type parameters; null when it has none.</summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public FunctionGenericParam[]? genericParams;
@@ -1821,6 +1827,12 @@ namespace NeoCompose.Runtime.Json
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         [JsonConverter(typeof(ArgumentDefaultsConverter))]
         public ParameterDefaultValue?[]? argumentDefaults;
+        /// <summary>
+        /// #2410. An override's own parameter names, aligned with its
+        /// declaration's parameters. Absent inherits the nearest declared names.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string[]? argumentNames;
         /// <summary>P110 §4. The function's own type parameters; null when it has none.</summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public FunctionGenericParam[]? genericParams;
