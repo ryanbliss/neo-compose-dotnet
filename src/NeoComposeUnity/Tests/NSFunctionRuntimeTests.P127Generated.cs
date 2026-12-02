@@ -270,6 +270,12 @@ namespace NeoCompose.Tests
             Assert.That(
                 () => client.InvokeNativeFunction(leaf.id, null, new object?[] { 1 }),
                 Throws.TypeOf<NSGetterRuntimeError>().With.Message.EqualTo("Parameter 'leafName' requires an out argument."));
+
+            arg.mode = default;
+            Assert.That(
+                () => client.InvokeNativeFunction(leaf.id, null, new object?[] { null }),
+                Throws.TypeOf<NSGetterRuntimeError>().With.Message.Contains("argument 0 'leafName' is incompatible")
+                    .And.Message.Not.Contains("rootName"));
         }
 
         [TestCase(false)]

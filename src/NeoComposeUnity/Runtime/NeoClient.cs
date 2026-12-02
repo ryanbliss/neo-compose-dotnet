@@ -8821,7 +8821,7 @@ namespace NeoCompose.Runtime
                 {
                     throw new NeoScript.NSGetterRuntimeError(
                         $"Function '{functionName}' ({memberId}) argument {i} " +
-                        $"'{argument.name}' is incompatible with declared {argument.type}; " +
+                        $"'{function.ParameterName(i)}' is incompatible with declared {argument.type}; " +
                         "compiled call IR or caller is stale/corrupt: " +
                         exception.Message);
                 }
