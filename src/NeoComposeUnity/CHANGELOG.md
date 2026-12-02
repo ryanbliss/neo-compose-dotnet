@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 - An override that renames its parameters, as in `public override bool Equals(object? other)`, reports its own names. A null passed to `S(string t)` overriding `S(string s)` fails with "Function 'S' was passed null for non-nullable parameter 't'." instead of naming `s`. Function rows read the new optional `argumentNames` field (`FunctionMember.argumentNames` and `NSFunctionMember.argumentNames`), aligned with the declaration's parameters; a row without it inherits the nearest declared names, so existing exports load unchanged (ryanbliss/neo-compose#2410).
-- An override chain may be any depth, as in C#. A schema with a chain deeper than 16 overrides failed to load, and calls through one deeper than 32 failed to resolve the override's signature. A cyclic chain fails to load with an error naming a member on the cycle, as in "Circular override chain detected at 'fn-a' while resolving 'fn-a'." (ryanbliss/neo-compose#2487).
+- An override chain may be any depth, as in C#. A schema with a chain deeper than 16 overrides failed to load, and calls through one deeper than 32 failed to resolve the override's signature. A cyclic chain fails to load with an error naming a member on the cycle, as in "Circular override chain detected at 'fn-a' while resolving 'fn-a'." `NeoSchemaClassInheritance.WalkExtendsMemberChain` drops its `maxHops` parameter (ryanbliss/neo-compose#2487).
 
 ## [0.83.2] - 2026-12-02
 
