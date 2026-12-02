@@ -53,6 +53,50 @@ namespace NeoCompose.Tests
             Assert.That(rows["closure"], Is.InstanceOf<DelegateMemberValue>());
         }
 
+        // The typed conversions keep a game's JsonConvert.DefaultSettings.
+        [Test]
+        public void TypedConversionsKeepTheDefaultSettings()
+        {
+            var counter = new CountingRowsConverter();
+            Func<JsonSerializerSettings>? previous = JsonConvert.DefaultSettings;
+            JsonConvert.DefaultSettings = () => new JsonSerializerSettings
+            {
+                Converters = { counter },
+            };
+            try
+            {
+                new NeoValuePartitions(
+                    new Dictionary<string, string> { ["scene"] = "scene.json" },
+                    _ => DeepClosureRows()).Load("scene");
+                LocalGameSaveLoader.Load("{\"values\":" + DeepClosureRows() + "}").TryDeserializeValues(out _);
+            }
+            finally
+            {
+                JsonConvert.DefaultSettings = previous;
+            }
+            Assert.That(counter.Reads, Is.EqualTo(2));
+        }
+
+        private sealed class CountingRowsConverter : JsonConverter<Dictionary<string, MemberValue>>
+        {
+            public int Reads;
+
+            public override Dictionary<string, MemberValue> ReadJson(
+                JsonReader reader,
+                Type objectType,
+                Dictionary<string, MemberValue>? existingValue,
+                bool hasExistingValue,
+                JsonSerializer serializer)
+            {
+                Reads++;
+                reader.Skip();
+                return new Dictionary<string, MemberValue>();
+            }
+
+            public override void WriteJson(JsonWriter writer, Dictionary<string, MemberValue>? value, JsonSerializer serializer) =>
+                throw new NotSupportedException();
+        }
+
         /// <summary>One closure row with <see cref="DeepBody"/>.</summary>
         private static string DeepClosureRows() =>
             "{\"closure\":{\"id\":\"closure\",\"mapKey\":\"scene\",\"value\":{\"action\":" + DeepBody() + "}}}";

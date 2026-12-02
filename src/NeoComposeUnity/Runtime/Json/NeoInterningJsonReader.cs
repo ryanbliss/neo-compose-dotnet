@@ -48,9 +48,11 @@ namespace NeoCompose.Runtime.Json
         /// <summary>
         /// Converts parsed rows to typed values at <see cref="MaxReadDepth"/>.
         /// A parameterless <c>ToObject</c> reads at Json.NET's default of 64
-        /// and throws on a deep compiled body.
+        /// and throws on a deep compiled body. Built per call with
+        /// <c>CreateDefault</c>, as that <c>ToObject</c> was, so a game's
+        /// <see cref="JsonConvert.DefaultSettings"/> still apply.
         /// </summary>
-        internal static readonly JsonSerializer ProjectSerializer = JsonSerializer.Create(ProjectSettings);
+        internal static JsonSerializer ProjectSerializer => JsonSerializer.CreateDefault(ProjectSettings);
 
         internal static T? Deserialize<T>(string json, JsonSerializerSettings? settings = null) =>
             Deserialize<T>(new NeoInterningJsonReader(json, null), settings ?? ProjectSettings);
