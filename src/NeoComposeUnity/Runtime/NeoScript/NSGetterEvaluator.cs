@@ -6122,13 +6122,8 @@ namespace NeoCompose.Runtime.NeoScript
                 if (numeric)
                 {
                     double result = operands[0].Number;
-                    if (info.pointers.Length == 1)
-                    {
-                        if (!IsArithmeticOp(info.type))
-                            throw new NSGetterRuntimeError($"Unknown arithmetic op '{info.type}'");
-                        if (info.type == ArithmeticOpKind.Addition)
-                            result += 0d;
-                    }
+                    if (info.pointers.Length == 1 && !IsArithmeticOp(info.type))
+                        throw new NSGetterRuntimeError($"Unknown arithmetic op '{info.type}'");
                     for (int i = 1; i < info.pointers.Length; i++)
                         result = ApplyNumericArithmetic(info.type, result, operands[i].Number, info.numeric, info.isChecked == true);
                     number = result;
@@ -6176,13 +6171,8 @@ namespace NeoCompose.Runtime.NeoScript
             }
             // Numeric path. Coerce every operand to double; ints round-trip.
             double folded = ToArithmeticOperand(operands[0]);
-            if (operands.Length == 1)
-            {
-                if (!IsArithmeticOp(op))
-                    throw new NSGetterRuntimeError($"Unknown arithmetic op '{op}'");
-                if (op == ArithmeticOpKind.Addition)
-                    folded += 0d;
-            }
+            if (operands.Length == 1 && !IsArithmeticOp(op))
+                throw new NSGetterRuntimeError($"Unknown arithmetic op '{op}'");
             for (int i = 1; i < operands.Length; i++)
             {
                 folded = ApplyNumericArithmetic(op, folded, ToArithmeticOperand(operands[i]), numeric, isChecked);
@@ -6215,20 +6205,20 @@ namespace NeoCompose.Runtime.NeoScript
             // jump table; a string switch compares the op to each case in turn.
             switch (op.Length == 1 ? op[0] : '\0')
             {
-                // The TS evaluator folds addition from a 0 seed, which turns a
-                // -0 sum into +0; the trailing 0 keeps that parity.
                 case '+':
-                    return RoundArithmetic(left + right + 0d, numeric);
+                    return RoundArithmetic(left + right, numeric);
                 case '-':
                     return RoundArithmetic(left - right, numeric);
                 case '*':
                     return RoundArithmetic(left * right, numeric);
+                // A float divides by zero as IEEE 754 does, to an infinity or
+                // NaN. Unstamped IR keeps throwing.
                 case '/':
-                    if (right == 0)
+                    if (right == 0 && numeric != ArithmeticNumeric.Float)
                         throw new NeoRuntimeError(NeoErrorClass.NeoDivideByZeroError, "Division by zero");
                     return RoundArithmetic(left / right, numeric);
                 case '%':
-                    if (right == 0)
+                    if (right == 0 && numeric != ArithmeticNumeric.Float)
                         throw new NeoRuntimeError(NeoErrorClass.NeoDivideByZeroError, "Modulo by zero");
                     return RoundArithmetic(left % right, numeric);
                 default:

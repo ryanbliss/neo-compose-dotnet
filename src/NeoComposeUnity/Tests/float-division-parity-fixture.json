@@ -1,0 +1,34 @@
+{
+  "source": [
+    "class Probe{",
+    "public static bool PositiveOverZero(){float a=1f;float z=0f;return a/z==float.PositiveInfinity;}",
+    "public static bool NegativeOverZero(){float a=-1f;float z=0f;return a/z==float.NegativeInfinity;}",
+    "public static bool OverNegativeZero(){float a=1f;float n=-1f;float z=0f;return a/(n*z)==float.NegativeInfinity;}",
+    "public static bool ZeroOverZero(){float z=0f;float r=z/z;return r!=r;}",
+    "public static bool IntOverFloatZero(){int a=3;float z=0f;return a/z==float.PositiveInfinity;}",
+    "public static bool CompoundDivide(){float a=2f;float z=0f;a/=z;return a==float.PositiveInfinity;}",
+    "public static bool RemainderByZero(){float a=5f;float z=0f;float r=a%z;return r!=r;}",
+    "public static bool ConstantDivide(){return 1f/0f==float.PositiveInfinity;}",
+    "public static bool ConstantRemainder(){float r=5f%0f;return r!=r;}",
+    "public static bool LiteralNegativeZero(){float a=1f;return a/-0f==float.NegativeInfinity;}",
+    "public static bool ConstantNegativeZero(){return 1f/-0f==float.NegativeInfinity;}",
+    "public static bool NegativeZeroSum(){float z=-0f;return 1f/(z+z)==float.NegativeInfinity;}",
+    "public static bool NegativeZeroChain(){float z=-0f;return 1f/(z+z+z)==float.NegativeInfinity;}",
+    "}"
+  ],
+  "returns": {
+    "PositiveOverZero": true,
+    "NegativeOverZero": true,
+    "OverNegativeZero": true,
+    "ZeroOverZero": true,
+    "IntOverFloatZero": true,
+    "CompoundDivide": true,
+    "RemainderByZero": true,
+    "ConstantDivide": true,
+    "ConstantRemainder": true,
+    "LiteralNegativeZero": true,
+    "ConstantNegativeZero": true,
+    "NegativeZeroSum": true,
+    "NegativeZeroChain": true
+  }
+}
