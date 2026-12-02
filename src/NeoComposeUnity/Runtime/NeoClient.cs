@@ -154,6 +154,9 @@ namespace NeoCompose.Runtime
         private readonly HashSet<NeoDeferredFunctionBase> activeDirectDeferredFunctions = new();
         private readonly object activeDirectDeferredFunctionsLock = new();
         private readonly Dictionary<string, NeoResolvedNSFunction> resolvedNSFunctions = new();
+        /// <summary>#2487. Each callable row's signature, so chains fold once per schema.</summary>
+        private readonly Dictionary<string, NeoChainSignature?> callableSignatures =
+            new(System.StringComparer.Ordinal);
         private readonly object resolvedNSFunctionsLock = new();
         private readonly Dictionary<string, NeoClassNode> classNodes = new(System.StringComparer.Ordinal);
         private NeoInterfaceImplementers? interfaceImplementers;
@@ -180,6 +183,26 @@ namespace NeoCompose.Runtime
             lock (resolvedNSFunctionsLock)
             {
                 return resolvedNSFunctions.TryGetValue(memberId, out function);
+            }
+        }
+
+        internal bool TryGetCallableSignature(
+            string memberId,
+            out NeoChainSignature? signature)
+        {
+            lock (resolvedNSFunctionsLock)
+            {
+                return callableSignatures.TryGetValue(memberId, out signature);
+            }
+        }
+
+        internal void CacheCallableSignature(
+            string memberId,
+            NeoChainSignature? signature)
+        {
+            lock (resolvedNSFunctionsLock)
+            {
+                callableSignatures[memberId] = signature;
             }
         }
 
@@ -1011,7 +1034,10 @@ namespace NeoCompose.Runtime
                 deferred.DisposeFromOwner("NeoClient disposed");
             }
             lock (resolvedNSFunctionsLock)
+            {
                 resolvedNSFunctions.Clear();
+                callableSignatures.Clear();
+            }
             ClearDirectFunctionContexts();
             ForgetSchemaResolutionSites();
             animationCoordinator.Dispose();
@@ -2697,7 +2723,10 @@ namespace NeoCompose.Runtime
             // Function bodies, signatures, and terminal normalizers belong to the
             // current schema just like getter and dispatch metadata.
             lock (resolvedNSFunctionsLock)
+            {
                 resolvedNSFunctions.Clear();
+                callableSignatures.Clear();
+            }
             schemaOwnerClassIds = null;
             authoredValueInferenceIndex = null;
             authoredClassOwnedRoots = null;

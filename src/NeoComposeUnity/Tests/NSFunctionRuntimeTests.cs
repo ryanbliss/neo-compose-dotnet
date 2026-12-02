@@ -4314,6 +4314,64 @@ namespace NeoCompose.Tests
             Assert.AreEqual(0, NSGetterEvaluator.CallableArguments(client, $"fn-{depth - 1}")!.Length);
         }
 
+        [TestCase(32)]
+        [TestCase(64)]
+        [TestCase(128)]
+        public void OverrideChainSignature_FoldsEveryRowInOneWalk(int depth)
+        {
+            // #2487. Resolving the leaf caches every row's signature, so the
+            // other rows resolve without walking: N rows, not N²/2 hops.
+            var functions = new List<JsonMember>
+            {
+                ScriptFunction(
+                    "fn-0",
+                    "Compute",
+                    deferred: false,
+                    IntType(),
+                    new[] { Argument("p0", MemberKind.Int) },
+                    Action(
+                        IntType(),
+                        new[] { Argument("p0", MemberKind.Int) },
+                        Return(Number(0)))),
+            };
+            for (int level = 1; level < depth; level++)
+            {
+                functions.Add(new NSFunctionMember
+                {
+                    id = $"fn-{level}",
+                    projectId = ProjectId,
+                    name = "Compute",
+                    kind = MemberKind.NSFunction,
+                    code = $"return {level};",
+                    extendsMemberId = $"fn-{level - 1}",
+                    returnTypeInfo = null!,
+                    argumentTypes = null!,
+                    argumentNames = level % 2 == 0 ? new[] { $"p{level}" } : null,
+                    DeclaredDispatch = null,
+                    action = Action(
+                        IntType(),
+                        new[] { Argument("p", MemberKind.Int) },
+                        Return(Number(level))),
+                    createdAt = "x",
+                    updatedAt = "x",
+                });
+            }
+            NeoClient client = BuildClient(
+                functions.ToArray(),
+                ReceiverClass(("Compute", "fn-0")));
+
+            NeoResolvedNSFunction leaf = NeoNSFunctionRuntime.ResolveSignature(client, $"fn-{depth - 1}");
+
+            Assert.AreEqual($"p{depth - 2}", leaf.ArgumentTypes[0].name);
+            for (int level = 0; level < depth; level++)
+            {
+                Assert.IsTrue(
+                    client.TryGetCallableSignature($"fn-{level}", out NeoChainSignature? signature),
+                    $"fn-{level} was not cached by the leaf's walk.");
+                Assert.AreEqual($"p{level - level % 2}", signature!.ArgumentTypes[0].name);
+            }
+        }
+
         [Test]
         public void OverrideChainCycle_ThrowsNamingTheMember()
         {

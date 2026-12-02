@@ -3372,46 +3372,107 @@ namespace NeoCompose.Runtime.NeoScript
         /// </summary>
         internal static FunctionArgumentTypeInfo[]? CallableArguments(NeoClient client, string memberId)
         {
-            ParameterDefaultValue?[]? ownDefaults = null;
-            string[]? ownNames = null;
+            return CallableSignature(client, memberId)?.ArgumentTypes;
+        }
+
+        /// <summary>
+        /// A callable's signature: each row redeclares its own defaults and
+        /// names over its parent's. #2487. Every row walked is cached for the
+        /// schema, so resolving every row of a chain N deep takes N steps.
+        /// </summary>
+        internal static NeoChainSignature? CallableSignature(NeoClient client, string memberId)
+        {
+            if (client.TryGetCallableSignature(memberId, out NeoChainSignature? cached))
+                return cached;
+            var unresolved = new List<JsonMember>();
             HashSet<string>? visited = null;
+            NeoChainSignature? inherited = null;
             string? cursor = memberId;
-            // #2487. C# puts no limit on override depth; only a cycle stops the walk.
+            // C# puts no limit on override depth; only a cycle stops the walk.
             while (!string.IsNullOrEmpty(cursor))
             {
+                if (unresolved.Count > 0
+                    && client.TryGetCallableSignature(cursor!, out inherited))
+                {
+                    break;
+                }
                 if (!client.TryGetMember(cursor!, out JsonMember? current))
-                    return null;
-                FunctionArgumentTypeInfo[]? declared;
-                switch (current)
-                {
-                    case NSFunctionMember script:
-                        ownDefaults ??= script.argumentDefaults;
-                        ownNames ??= script.argumentNames;
-                        declared = script.argumentTypes;
-                        break;
-                    case FunctionMember native:
-                        ownDefaults ??= native.argumentDefaults;
-                        ownNames ??= native.argumentNames;
-                        declared = native.argumentTypes;
-                        break;
-                    default:
-                        return null;
-                }
-                if (declared is not null)
-                {
-                    return NeoParameterDefaults.WithOverrides(
-                        declared, ownDefaults, ownNames, $"Override '{memberId}'");
-                }
-                cursor = current.extendsMemberId;
+                    break;
+                if (current is not NSFunctionMember && current is not FunctionMember)
+                    break;
                 // Most calls stop at their own row, so the guard allocates on the first hop.
-                visited ??= new HashSet<string>(StringComparer.Ordinal) { memberId };
-                if (!string.IsNullOrEmpty(cursor) && !visited.Add(cursor!))
+                if (unresolved.Count > 0)
                 {
-                    throw new NSGetterRuntimeError(
-                        $"Circular override chain detected at '{cursor}' while resolving '{memberId}'.");
+                    visited ??= new HashSet<string>(StringComparer.Ordinal) { memberId };
+                    if (!visited.Add(cursor!))
+                    {
+                        throw new NSGetterRuntimeError(
+                            $"Circular override chain detected at '{cursor}' while resolving '{memberId}'.");
+                    }
                 }
+                unresolved.Add(current);
+                if (DeclaredArguments(current) is not null)
+                    break;
+                cursor = current.extendsMemberId;
             }
-            return null;
+            NeoChainSignature? signature = inherited;
+            for (int index = unresolved.Count - 1; index >= 0; index--)
+            {
+                signature = RefineCallableSignature(unresolved[index], signature);
+                client.CacheCallableSignature(unresolved[index].id, signature);
+            }
+            return signature;
+        }
+
+        private static NeoChainSignature? RefineCallableSignature(
+            JsonMember row,
+            NeoChainSignature? inherited)
+        {
+            return row switch
+            {
+                NSFunctionMember script => RefineCallableSignature(
+                    script.id,
+                    script.returnTypeInfo,
+                    script.argumentTypes,
+                    script.argumentDefaults,
+                    script.argumentNames,
+                    inherited),
+                FunctionMember native => RefineCallableSignature(
+                    native.id,
+                    native.returnTypeInfo,
+                    native.argumentTypes,
+                    native.argumentDefaults,
+                    native.argumentNames,
+                    inherited),
+                _ => null,
+            };
+        }
+
+        private static NeoChainSignature? RefineCallableSignature(
+            string rowId,
+            TypeInfo? returnTypeInfo,
+            FunctionArgumentTypeInfo[]? declared,
+            ParameterDefaultValue?[]? defaults,
+            string[]? names,
+            NeoChainSignature? inherited)
+        {
+            FunctionArgumentTypeInfo[]? arguments = declared ?? inherited?.ArgumentTypes;
+            if (arguments is null)
+                return null;
+            return new NeoChainSignature(
+                returnTypeInfo ?? inherited?.ReturnTypeInfo,
+                NeoParameterDefaults.WithOverrides(
+                    arguments, defaults, names, $"Override '{rowId}'"));
+        }
+
+        private static FunctionArgumentTypeInfo[]? DeclaredArguments(JsonMember row)
+        {
+            return row switch
+            {
+                NSFunctionMember script => script.argumentTypes,
+                FunctionMember native => native.argumentTypes,
+                _ => null,
+            };
         }
 
         /// <summary>

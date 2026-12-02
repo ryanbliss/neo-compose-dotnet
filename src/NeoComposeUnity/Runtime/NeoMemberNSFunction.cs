@@ -428,6 +428,32 @@ namespace NeoCompose.Runtime
 
     }
 
+    /// <summary>
+    /// A callable row's signature after its override chain: the nearest
+    /// return type, and the declaration's parameters under the nearest
+    /// redeclared defaults and names.
+    /// </summary>
+    internal sealed class NeoChainSignature
+    {
+        internal NeoChainSignature(
+            TypeInfo? returnTypeInfo,
+            FunctionArgumentTypeInfo[] argumentTypes)
+        {
+            ReturnTypeInfo = returnTypeInfo;
+            ArgumentTypes = argumentTypes;
+        }
+
+        internal TypeInfo? ReturnTypeInfo
+        {
+            get;
+        }
+
+        internal FunctionArgumentTypeInfo[] ArgumentTypes
+        {
+            get;
+        }
+    }
+
     internal sealed class NeoResolvedNSFunction
     {
         internal NeoResolvedNSFunction(
@@ -2002,73 +2028,25 @@ namespace NeoCompose.Runtime
             {
                 return cached;
             }
-            var visited = new HashSet<string>(StringComparer.Ordinal);
-            string? cursor = memberId;
-            NSFunctionMember? effectiveMember = null;
-            FunctionWithReturnType? action = null;
-            bool actionResolved = false;
-            TypeInfo? returnTypeInfo = null;
-            FunctionArgumentTypeInfo[]? argumentTypes = null;
-            // #2395, #2410. The nearest override that redeclares its defaults or names wins over the declaration's.
-            ParameterDefaultValue?[]? ownDefaults = null;
-            string[]? ownNames = null;
-            // #2487. C# puts no limit on override depth; only a cycle stops the walk.
-            while (!string.IsNullOrEmpty(cursor))
-            {
-                if (!visited.Add(cursor!))
-                {
-                    throw new NSGetterRuntimeError(
-                        $"Circular override chain detected at '{cursor}' while resolving '{memberId}'.");
-                }
-                if (!client.TryGetMember(cursor!, out Member? current))
-                    return null;
-                if (current is NSFunctionMember function)
-                {
-                    effectiveMember ??= function;
-                    if (!actionResolved)
-                    {
-                        action = function.action;
-                        actionResolved = true;
-                    }
-                    returnTypeInfo ??= function.returnTypeInfo;
-                    if (argumentTypes is null)
-                    {
-                        ownDefaults ??= function.argumentDefaults;
-                        ownNames ??= function.argumentNames;
-                    }
-                    argumentTypes ??= function.argumentTypes;
-                }
-                else if (current is FunctionMember native && effectiveMember is not null)
-                {
-                    returnTypeInfo ??= native.returnTypeInfo;
-                    if (argumentTypes is null)
-                    {
-                        ownDefaults ??= native.argumentDefaults;
-                        ownNames ??= native.argumentNames;
-                    }
-                    argumentTypes ??= native.argumentTypes;
-                }
-                else
-                    return null;
-                if (action is not null
-                    && returnTypeInfo is not null
-                    && argumentTypes is not null)
-                {
-                    return client.CacheResolvedNSFunction(
-                        new NeoResolvedNSFunction(
-                            client.SchemaResolution,
-                            memberId,
-                            effectiveMember,
-                            action,
-                            returnTypeInfo,
-                            NeoParameterDefaults.WithOverrides(
-                                argumentTypes, ownDefaults, ownNames, $"Override '{memberId}'"),
-                            effectiveMember.Dispatch
-                                == NeoFunctionDispatchKind.Asynchronous));
-                }
-                cursor = current.extendsMemberId;
-            }
-            return null;
+            if (!client.TryGetMember(memberId, out Member? member))
+                return null;
+            if (member is not NSFunctionMember function)
+                return null;
+            if (function.action is null)
+                return null;
+            // #2395, #2410, #2487. The chain's signature, cached per row for the schema.
+            NeoChainSignature? signature = NSGetterEvaluator.CallableSignature(client, memberId);
+            if (signature?.ReturnTypeInfo is not TypeInfo returnTypeInfo)
+                return null;
+            return client.CacheResolvedNSFunction(
+                new NeoResolvedNSFunction(
+                    client.SchemaResolution,
+                    memberId,
+                    function,
+                    function.action,
+                    returnTypeInfo,
+                    signature.ArgumentTypes,
+                    function.Dispatch == NeoFunctionDispatchKind.Asynchronous));
         }
     }
 
