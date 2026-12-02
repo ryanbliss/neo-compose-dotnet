@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class ITV1<T> : NeoGeneratedClassValue, IReadOnlyITV1<T>
     {
         internal ITV1(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "fba903ce-8848-4a63-a556-a6c13a6c9ab0", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "e569e672-f29f-4dcb-8820-58be99f4b50a", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -38,8 +38,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "3e087cbb-196d-40e3-820a-8b19a7369fa3" => (ITV1<T>)(object)new ITV1D(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "fba903ce-8848-4a63-a556-a6c13a6c9ab0" => new ITV1<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "8dcbbfe3-10ce-4ebb-b0aa-2172a677234c" => (ITV1<T>)(object)new ITV1D(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "e569e672-f29f-4dcb-8820-58be99f4b50a" => new ITV1<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'ITV1' without a concrete client type id."),
                 };
             });
@@ -52,8 +52,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "3e087cbb-196d-40e3-820a-8b19a7369fa3" => (ITV1<T>)(object)new ITV1D(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "fba903ce-8848-4a63-a556-a6c13a6c9ab0" => new ITV1<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "8dcbbfe3-10ce-4ebb-b0aa-2172a677234c" => (ITV1<T>)(object)new ITV1D(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "e569e672-f29f-4dcb-8820-58be99f4b50a" => new ITV1<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'ITV1' without a concrete client type id."),
                 };
             });
@@ -83,13 +83,13 @@ namespace NeoCompose.Tests.P127OverloadsParity
 
         public virtual int M(T a, int b)
         {
-            var result = InvokeFunction("M#0c8d6daa-f3b3-485b-9c11-bd4c35f65880", a, b);
+            var result = InvokeFunction("M#642104c6-4001-4209-b350-07cc0d07d897", a, b);
             return Convert.ToInt32(result);
         }
 
         public virtual int M(int c, T d)
         {
-            var result = InvokeFunction("M#1a8f9e03-8540-4c3f-b221-1c1775e3c4e4", c, d);
+            var result = InvokeFunction("M#c3c0560f-64c7-4ced-955f-96622cef9268", c, d);
             return Convert.ToInt32(result);
         }
 

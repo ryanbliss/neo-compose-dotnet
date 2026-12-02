@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a68ac7f4-2f82-4d5d-8024-02e21633f48d");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "9e609f1c-d640-4236-adc8-e849b5e07b0f");
         }
 
         internal new static DDerived Create(NeoClient client, NeoMemberClass node)
@@ -99,7 +99,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
 
         public int N(float x)
         {
-            var result = InvokeFunction("N#ffb13312-0227-4e26-b4dc-36528e640fac", (object?)(x));
+            var result = InvokeFunction("N#5c3a1008-4507-4622-a23d-e277159d7c66", (object?)(x));
             return Convert.ToInt32(result);
         }
 

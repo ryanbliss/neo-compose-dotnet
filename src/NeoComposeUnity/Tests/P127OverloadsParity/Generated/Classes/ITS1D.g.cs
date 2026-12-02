@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "8d8a6d1e-98e3-41a5-b7bc-92a7ffcec4b2");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a472e905-7b1c-435a-9f6a-b7baf3d94c42");
         }
 
         internal new static ITS1D Create(NeoClient client, NeoMemberClass node)

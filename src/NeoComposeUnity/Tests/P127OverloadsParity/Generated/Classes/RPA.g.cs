@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class RPA : NeoGeneratedClassValue, IReadOnlyRPA
     {
         internal RPA(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "f596efc1-2238-42ce-b4c9-2604b68af386", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "a1f06f47-d0e9-4368-9d6b-dbb896e5cd50", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "f596efc1-2238-42ce-b4c9-2604b68af386",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("P", "3a14f1bc-4b92-48b1-abe3-7dcf84756581", P)
+                "a1f06f47-d0e9-4368-9d6b-dbb896e5cd50",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("P", "95efb515-1d9e-4f98-b63a-c81a24b740cc", P)
             );
         }
 

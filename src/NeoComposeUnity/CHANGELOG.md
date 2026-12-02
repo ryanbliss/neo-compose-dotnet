@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- An override that renames its parameters, as in `public override bool Equals(object? other)`, reports its own names. A null passed to `S(string t)` overriding `S(string s)` fails with "Function 'S' was passed null for non-nullable parameter 't'." instead of naming `s`. Function rows read the new optional `argumentNames` field (`FunctionMember.argumentNames` and `NSFunctionMember.argumentNames`), aligned with the declaration's parameters; a row without it inherits the nearest declared names, so existing exports load unchanged (ryanbliss/neo-compose#2410).
+
 ## [0.83.2] - 2026-12-02
 
 - Fixed: a NeoScript `float` divided by zero gives an infinity or NaN, as in .NET and the TypeScript runtime: `1f / 0f` is positive infinity, `-1f / 0f` and `1f / -0f` are negative infinity, and `0f / 0f` and `x % 0f` are NaN. It threw `NeoDivideByZeroError` instead (ryanbliss/neo-compose#2377). `int` and `decimal` division by zero still throw, and so does float vector division (ryanbliss/neo-compose#2728). No API changes.

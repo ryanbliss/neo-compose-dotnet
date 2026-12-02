@@ -75,25 +75,37 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// #2395. <paramref name="argumentTypes"/> with each parameter's
-        /// default replaced by an override's own <paramref name="defaults"/>.
-        /// Names, types and modes stay the declaration's.
+        /// #2395, #2410. <paramref name="argumentTypes"/> as an override
+        /// redeclares them: its own <paramref name="defaults"/> and its own
+        /// <paramref name="names"/> replace the declaration's when present.
+        /// Types and modes stay the declaration's.
         /// </summary>
-        internal static FunctionArgumentTypeInfo[] WithOverrideDefaults(
+        internal static FunctionArgumentTypeInfo[] WithOverrides(
             FunctionArgumentTypeInfo[] argumentTypes,
-            ParameterDefaultValue?[] defaults,
+            ParameterDefaultValue?[]? defaults,
+            string[]? names,
             string subject)
         {
-            if (defaults.Length != argumentTypes.Length)
+            if (defaults is null && names is null)
+                return argumentTypes;
+            if (defaults is not null && defaults.Length != argumentTypes.Length)
             {
                 throw new NSGetterRuntimeError(
                     $"{subject} declares {defaults.Length} parameter default(s) for {argumentTypes.Length} parameter(s).");
+            }
+            if (names is not null && names.Length != argumentTypes.Length)
+            {
+                throw new NSGetterRuntimeError(
+                    $"{subject} declares {names.Length} parameter name(s) for {argumentTypes.Length} parameter(s).");
             }
             var redeclared = new FunctionArgumentTypeInfo[argumentTypes.Length];
             for (int index = 0; index < argumentTypes.Length; index++)
             {
                 var parameter = (FunctionArgumentTypeInfo)argumentTypes[index].ShallowClone();
-                parameter.defaultValue = defaults[index];
+                if (defaults is not null)
+                    parameter.defaultValue = defaults[index];
+                if (names is not null)
+                    parameter.name = names[index];
                 redeclared[index] = parameter;
             }
             return redeclared;

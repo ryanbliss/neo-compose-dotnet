@@ -8637,6 +8637,8 @@ namespace NeoCompose.Runtime
             /// <summary>The name of <see cref="member"/>, or of the signature when the schema has no such member.</summary>
             internal readonly string name;
             internal readonly FunctionMember signature;
+            /// <summary>#2410. The nearest override's own parameter names, or null to use the signature's.</summary>
+            private readonly string[]? argumentNames;
             /// <summary>Whether a platform intrinsic (a cell pattern or grid query) may answer the call instead of its invoker.</summary>
             internal readonly bool intrinsic;
             /// <summary>The type arguments of a call that supplies none, or null when a parameter has no default (P110 §5).</summary>
@@ -8650,13 +8652,15 @@ namespace NeoCompose.Runtime
                 object schemaResolution,
                 string memberId,
                 Member? member,
-                FunctionMember signature)
+                FunctionMember signature,
+                string[]? argumentNames)
             {
                 this.schemaResolution = schemaResolution;
                 this.memberId = memberId;
                 this.member = member;
                 name = member?.name ?? signature.name;
                 this.signature = signature;
+                this.argumentNames = argumentNames;
                 intrinsic = memberId.StartsWith("system_", System.StringComparison.Ordinal);
                 defaultTypeArguments = NeoScript.NeoFunctionTypeArguments.Defaults(signature.genericParams);
             }
@@ -8677,21 +8681,25 @@ namespace NeoCompose.Runtime
                 return true;
             }
 
+            /// <summary>The parameter's name as the called override declares it.</summary>
+            internal string ParameterName(int index) =>
+                argumentNames?[index] ?? signature.argumentTypes[index].name;
+
             internal string ArgumentSubject(int index) =>
-                $"argument {index} '{signature.argumentTypes[index].name}' of Function '{name}' ({memberId})";
+                $"argument {index} '{ParameterName(index)}' of Function '{name}' ({memberId})";
         }
 
         internal bool TryResolveNativeFunction(
             string memberId,
             [NotNullWhen(true)] out ResolvedNativeFunction? function)
         {
-            if (!TryResolveFunctionMember(memberId, out FunctionMember? signature))
+            if (!TryResolveFunctionMember(memberId, out FunctionMember? signature, out string[]? argumentNames))
             {
                 function = null;
                 return false;
             }
             data.members.TryGetValue(memberId, out Member? effectiveMember);
-            function = new ResolvedNativeFunction(SchemaResolution, memberId, effectiveMember, signature);
+            function = new ResolvedNativeFunction(SchemaResolution, memberId, effectiveMember, signature, argumentNames);
             return true;
         }
 
@@ -8759,7 +8767,7 @@ namespace NeoCompose.Runtime
                     {
                         NeoScript.NeoOutReference reference => new NeoOutArgument { NativeTarget = reference },
                         NeoOutArgument host => host,
-                        _ => throw new NeoScript.NSGetterRuntimeError($"Parameter '{argument.name}' requires an out argument."),
+                        _ => throw new NeoScript.NSGetterRuntimeError($"Parameter '{function.ParameterName(i)}' requires an out argument."),
                     };
                     continue;
                 }
@@ -8813,7 +8821,7 @@ namespace NeoCompose.Runtime
                 {
                     throw new NeoScript.NSGetterRuntimeError(
                         $"Function '{functionName}' ({memberId}) argument {i} " +
-                        $"'{argument.name}' is incompatible with declared {argument.type}; " +
+                        $"'{function.ParameterName(i)}' is incompatible with declared {argument.type}; " +
                         "compiled call IR or caller is stale/corrupt: " +
                         exception.Message);
                 }
@@ -9125,8 +9133,19 @@ namespace NeoCompose.Runtime
 
         internal bool TryResolveFunctionMember(
             string memberId,
-            [NotNullWhen(true)] out FunctionMember? member)
+            [NotNullWhen(true)] out FunctionMember? member) =>
+            TryResolveFunctionMember(memberId, out member, out _);
+
+        /// <summary>
+        /// The declaring row's signature, and the nearest override's own
+        /// parameter names (#2410), or null when no override renames them.
+        /// </summary>
+        internal bool TryResolveFunctionMember(
+            string memberId,
+            [NotNullWhen(true)] out FunctionMember? member,
+            out string[]? argumentNames)
         {
+            argumentNames = null;
             HashSet<string>? visited = null;
             string? currentId = memberId;
             while (!string.IsNullOrEmpty(currentId))
@@ -9142,6 +9161,7 @@ namespace NeoCompose.Runtime
                     member = function;
                     return true;
                 }
+                argumentNames ??= (current as FunctionMember)?.argumentNames;
                 // Most members resolve without a hop; only a hop needs the cycle guard.
                 visited ??= new HashSet<string>();
                 if (!visited.Add(currentId!))

@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class OPGB<T> : NeoGeneratedClassValue, IReadOnlyOPGB<T>
     {
         internal OPGB(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "66c880c9-159c-4f8a-880d-333def531f34", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "89cd4b43-911c-4755-af26-ec71670520a0", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -36,8 +36,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "21ec64f6-a643-4bae-9c2a-58f343f4e59d" => (OPGB<T>)(object)new OPGD(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "66c880c9-159c-4f8a-880d-333def531f34" => new OPGB<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "1da3b32a-24f6-49a1-8d4f-9aa961a9cab8" => (OPGB<T>)(object)new OPGD(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "89cd4b43-911c-4755-af26-ec71670520a0" => new OPGB<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'OPGB' without a concrete client type id."),
                 };
             });
@@ -50,8 +50,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "21ec64f6-a643-4bae-9c2a-58f343f4e59d" => (OPGB<T>)(object)new OPGD(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "66c880c9-159c-4f8a-880d-333def531f34" => new OPGB<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "1da3b32a-24f6-49a1-8d4f-9aa961a9cab8" => (OPGB<T>)(object)new OPGD(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "89cd4b43-911c-4755-af26-ec71670520a0" => new OPGB<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'OPGB' without a concrete client type id."),
                 };
             });

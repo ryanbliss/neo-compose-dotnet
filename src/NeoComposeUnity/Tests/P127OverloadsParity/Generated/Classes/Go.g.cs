@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class Go : NeoGeneratedClassValue, IReadOnlyGo
     {
         internal Go(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "669117ad-d744-4d92-82c4-8849e7147e86", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "79bdd0f4-7eee-42fb-912c-365b0b7dee68", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,7 +46,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "669117ad-d744-4d92-82c4-8849e7147e86");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "79bdd0f4-7eee-42fb-912c-365b0b7dee68");
         }
 
         internal static Go Create(NeoClient client, NeoMemberClass node)
@@ -102,13 +102,13 @@ namespace NeoCompose.Tests.P127OverloadsParity
 
         public string M(int x)
         {
-            var result = InvokeFunction("M#c8cb8bfd-35ee-43f5-81c0-a8dc1c5fecc0", (object?)(x));
+            var result = InvokeFunction("M#6c198d34-9c4d-4372-84da-8d88127d4a84", (object?)(x));
             return (string)result!;
         }
 
         public string M(string s)
         {
-            var result = InvokeFunction("M#a847371d-6629-4921-a64c-c6a2c4ee71d3", (object?)(s));
+            var result = InvokeFunction("M#9291dea2-c05e-48c7-9bab-b3987ff2c78c", (object?)(s));
             return (string)result!;
         }
 

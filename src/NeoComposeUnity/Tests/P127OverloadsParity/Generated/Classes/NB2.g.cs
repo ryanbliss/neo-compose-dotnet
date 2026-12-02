@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class NB2 : NeoGeneratedClassValue, IReadOnlyNB2
     {
         internal NB2(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "bd7c813e-18a5-4d79-932d-31b6683e14c1", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "332f0abc-f17e-44b1-a120-88692a927045", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static int N(int? x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "d94cc7ac-1596-43dd-98ee-a86405986ace");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ad9ea279-bc88-494b-93f5-a7b37b0a400d");
             var result = node.InvokeStatic((object?)(x));
             return Convert.ToInt32(result);
         }
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static int N(object? o)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "11cdd268-0d92-4f93-8eda-993ee55bdff0");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "2ab6e6e7-5066-4447-af86-c738a5d99e73");
             var result = node.InvokeStatic((object?)(o));
             return Convert.ToInt32(result);
         }
@@ -58,7 +58,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "bd7c813e-18a5-4d79-932d-31b6683e14c1");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "332f0abc-f17e-44b1-a120-88692a927045");
         }
 
         internal static NB2 Create(NeoClient client, NeoMemberClass node)

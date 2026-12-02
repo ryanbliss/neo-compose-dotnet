@@ -3366,13 +3366,14 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         /// <summary>
-        /// #2395. A callable's parameters, with the defaults of the nearest
-        /// row in its override chain that redeclares them. Null when the
-        /// chain declares no signature.
+        /// #2395, #2410. A callable's parameters, with the defaults and names
+        /// of the nearest row in its override chain that redeclares them.
+        /// Null when the chain declares no signature.
         /// </summary>
         internal static FunctionArgumentTypeInfo[]? CallableArguments(NeoClient client, string memberId)
         {
-            ParameterDefaultValue?[]? own = null;
+            ParameterDefaultValue?[]? ownDefaults = null;
+            string[]? ownNames = null;
             string? cursor = memberId;
             for (int hops = 0; !string.IsNullOrEmpty(cursor) && hops < 32; hops++)
             {
@@ -3382,11 +3383,13 @@ namespace NeoCompose.Runtime.NeoScript
                 switch (current)
                 {
                     case NSFunctionMember script:
-                        own ??= script.argumentDefaults;
+                        ownDefaults ??= script.argumentDefaults;
+                        ownNames ??= script.argumentNames;
                         declared = script.argumentTypes;
                         break;
                     case FunctionMember native:
-                        own ??= native.argumentDefaults;
+                        ownDefaults ??= native.argumentDefaults;
+                        ownNames ??= native.argumentNames;
                         declared = native.argumentTypes;
                         break;
                     default:
@@ -3394,9 +3397,8 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 if (declared is not null)
                 {
-                    return own is null
-                        ? declared
-                        : NeoParameterDefaults.WithOverrideDefaults(declared, own, $"Override '{memberId}'");
+                    return NeoParameterDefaults.WithOverrides(
+                        declared, ownDefaults, ownNames, $"Override '{memberId}'");
                 }
                 cursor = current.extendsMemberId;
             }
