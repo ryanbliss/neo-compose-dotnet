@@ -240,6 +240,38 @@ namespace NeoCompose.Tests
             }
         }
 
+        [Test]
+        public void NativeOverrideArgumentErrorsNameTheOverridesOwnParameter()
+        {
+            var root = NativeFunction("native-root", "TryGet", false);
+            var arg = Argument("rootName", MemberKind.Int);
+            arg.mode = NeoParameterModeKind.Out;
+            root.argumentTypes = new[] { arg };
+            root.Modifier = NeoMemberModifierKind.Static;
+            var renamed = NativeFunction("native-renamed", "TryGet", false);
+            renamed.extendsMemberId = root.id;
+            renamed.returnTypeInfo = null!;
+            renamed.argumentTypes = null!;
+            renamed.Modifier = NeoMemberModifierKind.Static;
+            renamed.argumentNames = new[] { "leafName" };
+            var leaf = NativeFunction("native-leaf", "TryGet", false);
+            leaf.extendsMemberId = renamed.id;
+            leaf.returnTypeInfo = null!;
+            leaf.argumentTypes = null!;
+            leaf.Modifier = NeoMemberModifierKind.Static;
+            using var client = BuildClient(new JsonMember[] { root, renamed, leaf }, ReceiverClass(("TryGet", leaf.id)));
+            client.RegisterNativeFunctionInvokers(new Dictionary<string, NeoClient.NeoNativeFunctionInvoker>
+            {
+                [leaf.id] = (_, _, _, _) => 1,
+            });
+
+            var function = client.ResolveNativeFunction(leaf.id);
+            Assert.That(function.ArgumentSubject(0), Does.Contain("'leafName'"));
+            Assert.That(
+                () => client.InvokeNativeFunction(leaf.id, null, new object?[] { 1 }),
+                Throws.TypeOf<NSGetterRuntimeError>().With.Message.EqualTo("Parameter 'leafName' requires an out argument."));
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void P127GeneratedBoxAndTypeResultsAreClrValues(bool typeValue)
