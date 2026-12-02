@@ -27,7 +27,7 @@ namespace NeoCompose.Runtime.Json
             var settings = new JsonSerializerSettings
             {
                 DateParseHandling = DateParseHandling.None,
-                MaxDepth = NeoInterningJsonReader.MaxDepth,
+                MaxDepth = NeoInterningJsonReader.MaxReadDepth,
             };
             settings.Converters.Add(new TolerantIntegerConverter());
             return settings;

@@ -30,8 +30,8 @@ namespace NeoCompose.Tests
         [TestCaseSource(nameof(Readers))]
         public void ReadsTheSharedLimit(Func<string, JToken?> read)
         {
-            Assert.That(read(Nested(NeoInterningJsonReader.MaxDepth)), Is.Not.Null);
-            Assert.Throws<JsonReaderException>(() => read(Nested(NeoInterningJsonReader.MaxDepth + 1)));
+            Assert.That(read(Nested(NeoInterningJsonReader.MaxReadDepth)), Is.Not.Null);
+            Assert.Throws<JsonReaderException>(() => read(Nested(NeoInterningJsonReader.MaxReadDepth + 1)));
         }
 
         /// <summary><paramref name="depth"/> nested objects.</summary>

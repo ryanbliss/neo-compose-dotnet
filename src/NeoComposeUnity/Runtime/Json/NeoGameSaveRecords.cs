@@ -543,11 +543,13 @@ namespace NeoCompose.Runtime.Json
             try
             {
                 // JToken.Parse at the save depth limit, since a stored
-                // closure carries its compiled body. Reading on past the
-                // value makes trailing text throw, as Parse does.
+                // closure carries its compiled body. Dates stay strings, as
+                // NeoSaveJson requires. Reading on past the value makes
+                // trailing text throw, as Parse does.
                 using var reader = new JsonTextReader(new StringReader(state.dataJson))
                 {
-                    MaxDepth = NeoInterningJsonReader.MaxDepth,
+                    MaxDepth = NeoInterningJsonReader.MaxReadDepth,
+                    DateParseHandling = DateParseHandling.None,
                 };
                 parsed = JToken.Load(reader);
                 while (reader.Read())

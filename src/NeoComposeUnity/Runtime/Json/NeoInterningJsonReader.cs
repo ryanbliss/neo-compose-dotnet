@@ -41,9 +41,9 @@ namespace NeoCompose.Runtime.Json
         /// (<c>NEOSCRIPT_MAX_COMPILED_DEPTH</c>), which leaves 64 for the
         /// export or save around it. Json.NET's default is 64.
         /// </summary>
-        internal const int MaxDepth = 256;
+        internal const int MaxReadDepth = 256;
 
-        internal static readonly JsonSerializerSettings ProjectSettings = new() { MaxDepth = MaxDepth };
+        internal static readonly JsonSerializerSettings ProjectSettings = new() { MaxDepth = MaxReadDepth };
 
         internal static T? Deserialize<T>(string json, JsonSerializerSettings? settings = null) =>
             Deserialize<T>(new NeoInterningJsonReader(json, null), settings ?? ProjectSettings);
