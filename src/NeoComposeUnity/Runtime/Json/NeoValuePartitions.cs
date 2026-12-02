@@ -69,7 +69,7 @@ namespace NeoCompose.Runtime.Json
                     $"Value partition '{mapKey}' file '{file}' is empty. {NeoProjectExportContract.RegenerateAction}");
             // P76 §5: a partition's rows expand on their way in, as main's do.
             JObject logical = NeoPackedValue.Expand(physical, $"value partition '{mapKey}'");
-            Dictionary<string, MemberValue> rows = logical.ToObject<Dictionary<string, MemberValue>>()!;
+            Dictionary<string, MemberValue> rows = logical.ToObject<Dictionary<string, MemberValue>>(NeoInterningJsonReader.ProjectSerializer)!;
             foreach (var pair in rows)
             {
                 MemberValue row = pair.Value;
@@ -117,7 +117,7 @@ namespace NeoCompose.Runtime.Json
         /// </summary>
         internal static IEnumerable<string> ReadIndexFiles(string projectJson)
         {
-            using var reader = new JsonTextReader(new StringReader(projectJson)) { MaxDepth = NeoInterningJsonReader.ProjectSettings.MaxDepth };
+            using var reader = new JsonTextReader(new StringReader(projectJson)) { MaxDepth = NeoInterningJsonReader.MaxReadDepth };
             if (!reader.Read() || reader.TokenType != JsonToken.StartObject)
                 yield break;
             while (reader.Read() && reader.TokenType == JsonToken.PropertyName)

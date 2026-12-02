@@ -2521,14 +2521,14 @@ namespace NeoCompose.Runtime.NeoScript
             }
             if (NeoDelegateValueConverter.LooksLikeValue(vp.value.value))
             {
-                vp.valueTemplate = vp.value.value!.ToObject<NeoDelegateValue>()!;
+                vp.valueTemplate = vp.value.value!.ToObject<NeoDelegateValue>(NeoInterningJsonReader.ProjectSerializer)!;
                 return EvalValueLiteral(vp, ctx);
             }
             // Clear() lowers to an action literal assignment. Preserve
             // its listener-set type instead of unwrapping it as a map.
             if (vp.value.typeInfo.type == MemberKind.NSAction)
             {
-                vp.valueTemplate = vp.value.value?.ToObject<NeoActionValue>() ?? new NeoActionValue();
+                vp.valueTemplate = vp.value.value?.ToObject<NeoActionValue>(NeoInterningJsonReader.ProjectSerializer) ?? new NeoActionValue();
                 return EvalValueLiteral(vp, ctx);
             }
             JToken? literal = vp.value.value;
@@ -3418,7 +3418,7 @@ namespace NeoCompose.Runtime.NeoScript
             NeoDelegateValue delegateValue = value switch
             {
                 NeoDelegateValue typed => typed,
-                JObject json => json.ToObject<NeoDelegateValue>()!,
+                JObject json => json.ToObject<NeoDelegateValue>(NeoInterningJsonReader.ProjectSerializer)!,
                 _ => throw new NSGetterRuntimeError(
                     "NeoDelegate value is neither a closure nor a bound member target."),
             };
@@ -3567,7 +3567,7 @@ namespace NeoCompose.Runtime.NeoScript
                 case NeoActionValue typed:
                     return typed;
                 case JObject json:
-                    return json.ToObject<NeoActionValue>();
+                    return json.ToObject<NeoActionValue>(NeoInterningJsonReader.ProjectSerializer);
                 default:
                     throw new NSGetterRuntimeError(
                         $"NSAction value is not a listener set; received {value.GetType().Name}.");

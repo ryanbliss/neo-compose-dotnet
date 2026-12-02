@@ -403,7 +403,7 @@ namespace NeoCompose.Runtime
             MemberValueBase source, System.Type carrierType)
         {
             if (source.init is null)
-                return (MemberValueBase)JObject.FromObject(source).ToObject(carrierType)!;
+                return (MemberValueBase)JObject.FromObject(source).ToObject(carrierType, NeoInterningJsonReader.ProjectSerializer)!;
             System.Type concreteType = TypedHierarchyMap.ResolveByContext(carrierType, typeof(MemberValueBase<>))
                 ?? throw new System.InvalidOperationException($"No default carrier exists for '{carrierType}'.");
             var result = (MemberValueBase)System.Activator.CreateInstance(concreteType);

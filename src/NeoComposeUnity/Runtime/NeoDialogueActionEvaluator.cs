@@ -2716,7 +2716,7 @@ namespace NeoCompose.Runtime
             NeoDelegateValue? listener = evaluated switch
             {
                 NeoDelegateValue typed => typed,
-                JObject json => json.ToObject<NeoDelegateValue>(),
+                JObject json => json.ToObject<NeoDelegateValue>(NeoInterningJsonReader.ProjectSerializer),
                 _ => null,
             };
             if (listener is null)
@@ -2745,7 +2745,7 @@ namespace NeoCompose.Runtime
                 case NeoActionValue typed:
                     return typed;
                 case JObject json:
-                    return json.ToObject<NeoActionValue>() ?? new NeoActionValue();
+                    return json.ToObject<NeoActionValue>(NeoInterningJsonReader.ProjectSerializer) ?? new NeoActionValue();
                 default:
                     throw new NSGetterRuntimeError(
                         $"NSAction '{operatorLabel}' target holds {current.GetType().Name}, which is not a listener set.");

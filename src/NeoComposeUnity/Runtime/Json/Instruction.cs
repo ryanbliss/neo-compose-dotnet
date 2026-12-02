@@ -639,7 +639,7 @@ namespace NeoCompose.Runtime.Json
                     return false;
                 try
                 {
-                    call.ToObject<CallFunctionPointer>();
+                    call.ToObject<CallFunctionPointer>(NeoInterningJsonReader.ProjectSerializer);
                 }
                 catch (JsonException) { return false; }
             }

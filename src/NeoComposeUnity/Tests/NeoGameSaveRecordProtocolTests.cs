@@ -159,6 +159,56 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void Cache_ReadsDataAtTheSharedDepthLimit()
+        {
+            var cache = new GameSaveRecordCache();
+            var descriptor = Descriptor("token-1", "hash-1");
+            cache.StoreStates(
+                new[] { descriptor },
+                new[]
+                {
+                    new GameSaveRecordState
+                    {
+                        id = "state-1",
+                        recordKind = NeoGameSaveRecordKinds.Value,
+                        recordId = "value-1",
+                        dataJson = "{\"value\":" + NeoJsonDepthTests.Nested(NeoInterningJsonReader.MaxReadDepth - 1) + "}",
+                    },
+                });
+            var values = new JObject();
+            cache.ApplyDescriptors(
+                new[] { descriptor }, values, new Dictionary<string, string?>());
+
+            Assert.That(values["value-1"]!["value"], Is.InstanceOf<JObject>());
+        }
+
+        [Test]
+        public void Cache_KeepsDateLookingDataAsStrings()
+        {
+            var cache = new GameSaveRecordCache();
+            var descriptor = Descriptor("token-1", "hash-1");
+            cache.StoreStates(
+                new[] { descriptor },
+                new[]
+                {
+                    new GameSaveRecordState
+                    {
+                        id = "state-1",
+                        recordKind = NeoGameSaveRecordKinds.Value,
+                        recordId = "value-1",
+                        dataJson = "{\"value\":\"2026-01-02T03:04:05Z\"}",
+                    },
+                });
+            var values = new JObject();
+            cache.ApplyDescriptors(
+                new[] { descriptor }, values, new Dictionary<string, string?>());
+
+            var value = values["value-1"]!["value"]!;
+            Assert.That(value.Type, Is.EqualTo(JTokenType.String));
+            Assert.That(value.Value<string>(), Is.EqualTo("2026-01-02T03:04:05Z"));
+        }
+
+        [Test]
         public void BuildLivePatch_EmitsSparseFieldsWithRecordOccBase()
         {
             var baseline = JObject.Parse(

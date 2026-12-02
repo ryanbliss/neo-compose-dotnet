@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -456,7 +457,7 @@ namespace NeoCompose.Runtime.Json
                     else
                     {
                         var data = ParseDataObject(RequireCachedState(descriptor), descriptor);
-                        changeListeners[descriptor.recordId] = data["changeListeners"]?.ToObject<NeoChangeListenerMap>()
+                        changeListeners[descriptor.recordId] = data["changeListeners"]?.ToObject<NeoChangeListenerMap>(NeoInterningJsonReader.ProjectSerializer)
                             ?? throw new JsonSerializationException("Listener metadata record has no map.");
                     }
                     continue;
@@ -541,7 +542,19 @@ namespace NeoCompose.Runtime.Json
             JToken parsed;
             try
             {
-                parsed = JToken.Parse(state.dataJson);
+                // JToken.Parse at the save depth limit, since a stored
+                // closure carries its compiled body. Dates stay strings, as
+                // NeoSaveJson requires. Reading on past the value makes
+                // trailing text throw, as Parse does.
+                using var reader = new JsonTextReader(new StringReader(state.dataJson))
+                {
+                    MaxDepth = NeoInterningJsonReader.MaxReadDepth,
+                    DateParseHandling = DateParseHandling.None,
+                };
+                parsed = JToken.Load(reader);
+                while (reader.Read())
+                {
+                }
             }
             catch (JsonException exception)
             {

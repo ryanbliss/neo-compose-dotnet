@@ -35,8 +35,24 @@ namespace NeoCompose.Runtime.Json
             saving = savePool is not null;
         }
 
-        // Compiled expression trees can exceed Json.NET's default depth of 64.
-        internal static readonly JsonSerializerSettings ProjectSettings = new() { MaxDepth = 256 };
+        /// <summary>
+        /// The deepest a project, partition or save may nest. Compose refuses
+        /// to export a project deeper than this
+        /// (<c>UNITY_SDK_MAX_JSON_DEPTH</c>) and compiles a body at most 64
+        /// levels below it. Json.NET's default is 64.
+        /// </summary>
+        internal const int MaxReadDepth = 256;
+
+        internal static readonly JsonSerializerSettings ProjectSettings = new() { MaxDepth = MaxReadDepth };
+
+        /// <summary>
+        /// Converts parsed rows to typed values at <see cref="MaxReadDepth"/>.
+        /// A parameterless <c>ToObject</c> reads at Json.NET's default of 64
+        /// and throws on a deep compiled body. Built per call with
+        /// <c>CreateDefault</c>, as that <c>ToObject</c> was, so a game's
+        /// <see cref="JsonConvert.DefaultSettings"/> still apply.
+        /// </summary>
+        internal static JsonSerializer ProjectSerializer => JsonSerializer.CreateDefault(ProjectSettings);
 
         internal static T? Deserialize<T>(string json, JsonSerializerSettings? settings = null) =>
             Deserialize<T>(new NeoInterningJsonReader(json, null), settings ?? ProjectSettings);
@@ -47,7 +63,7 @@ namespace NeoCompose.Runtime.Json
         /// only within this read.
         /// </summary>
         internal static T? DeserializeSave<T>(string json, JsonSerializerSettings? settings = null) =>
-            Deserialize<T>(new NeoInterningJsonReader(json, new Dictionary<string, string>(StringComparer.Ordinal)), settings);
+            Deserialize<T>(new NeoInterningJsonReader(json, new Dictionary<string, string>(StringComparer.Ordinal)), settings ?? ProjectSettings);
 
         private static T? Deserialize<T>(NeoInterningJsonReader reader, JsonSerializerSettings? settings)
         {

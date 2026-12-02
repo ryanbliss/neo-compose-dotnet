@@ -1929,8 +1929,8 @@ namespace NeoCompose.Runtime
                 MemberKind.Float => StoredFloatArgument(token),
                 MemberKind.Decimal => StoredDecimalArgument(token),
                 MemberKind.Bool => token.ToObject<bool>(),
-                MemberKind.NSDelegate => token.ToObject<NeoDelegateValue>(),
-                MemberKind.NSAction => token.ToObject<NeoActionValue>(),
+                MemberKind.NSDelegate => token.ToObject<NeoDelegateValue>(NeoInterningJsonReader.ProjectSerializer),
+                MemberKind.NSAction => token.ToObject<NeoActionValue>(NeoInterningJsonReader.ProjectSerializer),
                 MemberKind.Vector2 or MemberKind.Vector2Int =>
                     token.ToObject<NeoVector2Value>(),
                 MemberKind.Vector3 or MemberKind.Vector3Int =>
