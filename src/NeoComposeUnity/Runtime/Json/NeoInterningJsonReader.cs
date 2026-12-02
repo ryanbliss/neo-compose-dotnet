@@ -35,8 +35,15 @@ namespace NeoCompose.Runtime.Json
             saving = savePool is not null;
         }
 
-        // Compiled expression trees can exceed Json.NET's default depth of 64.
-        internal static readonly JsonSerializerSettings ProjectSettings = new() { MaxDepth = 256 };
+        /// <summary>
+        /// The deepest a project, partition or save may nest. The compiler
+        /// caps a compiled body at 192 levels
+        /// (<c>NEOSCRIPT_MAX_COMPILED_DEPTH</c>), which leaves 64 for the
+        /// export or save around it. Json.NET's default is 64.
+        /// </summary>
+        internal const int MaxDepth = 256;
+
+        internal static readonly JsonSerializerSettings ProjectSettings = new() { MaxDepth = MaxDepth };
 
         internal static T? Deserialize<T>(string json, JsonSerializerSettings? settings = null) =>
             Deserialize<T>(new NeoInterningJsonReader(json, null), settings ?? ProjectSettings);
@@ -47,7 +54,7 @@ namespace NeoCompose.Runtime.Json
         /// only within this read.
         /// </summary>
         internal static T? DeserializeSave<T>(string json, JsonSerializerSettings? settings = null) =>
-            Deserialize<T>(new NeoInterningJsonReader(json, new Dictionary<string, string>(StringComparer.Ordinal)), settings);
+            Deserialize<T>(new NeoInterningJsonReader(json, new Dictionary<string, string>(StringComparer.Ordinal)), settings ?? ProjectSettings);
 
         private static T? Deserialize<T>(NeoInterningJsonReader reader, JsonSerializerSettings? settings)
         {

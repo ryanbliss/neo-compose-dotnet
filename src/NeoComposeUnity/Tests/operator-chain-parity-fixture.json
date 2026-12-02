@@ -1,0 +1,20 @@
+{
+  "source": [
+    "class Probe{",
+    "public static int IntSum(){int x=1;return x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x+x;}",
+    "public static int IntWrapsEachStep(){int m=2147483647;return m+1+1;}",
+    "public static float FloatRoundsEachStep(){float a=16777216;return a+1+1;}",
+    "public static string Concat(){string s=\"ab\";return s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s;}",
+    "public static string ConcatFormatsEachOperand(){int n=1;return \"n\"+n+2+n;}",
+    "public static string SumThenConcat(){int n=1;return n+2+\"x\";}",
+    "}"
+  ],
+  "returns": {
+    "IntSum": 200,
+    "IntWrapsEachStep": -2147483647,
+    "FloatRoundsEachStep": 16777216,
+    "Concat": "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab",
+    "ConcatFormatsEachOperand": "n121",
+    "SumThenConcat": "3x"
+  }
+}

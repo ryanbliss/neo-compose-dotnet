@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -541,7 +542,17 @@ namespace NeoCompose.Runtime.Json
             JToken parsed;
             try
             {
-                parsed = JToken.Parse(state.dataJson);
+                // JToken.Parse at the save depth limit, since a stored
+                // closure carries its compiled body. Reading on past the
+                // value makes trailing text throw, as Parse does.
+                using var reader = new JsonTextReader(new StringReader(state.dataJson))
+                {
+                    MaxDepth = NeoInterningJsonReader.MaxDepth,
+                };
+                parsed = JToken.Load(reader);
+                while (reader.Read())
+                {
+                }
             }
             catch (JsonException exception)
             {
