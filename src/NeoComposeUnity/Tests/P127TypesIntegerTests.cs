@@ -92,18 +92,6 @@ namespace NeoCompose.Tests
             Assert.That(error.Message, Is.EqualTo(message));
         }
 
-        // P127 §3.5: float division by zero keeps its message and throws NeoDivideByZeroError too.
-        [TestCase("/", "Division by zero")]
-        [TestCase("%", "Modulo by zero")]
-        public void FloatDivisionByZeroThrowsDivideByZero(string op, string message)
-        {
-            var error = Fails(() => EvaluateReturn(
-                Arithmetic(op, ArithmeticNumeric.Float, Number(7d), Number(0d)),
-                MemberKind.Float));
-            Assert.That(error.ErrorClass, Is.EqualTo(NeoErrorClass.NeoDivideByZeroError));
-            Assert.That(error.Message, Is.EqualTo(message));
-        }
-
         [TestCase("/")]
         [TestCase("%")]
         public void MinValueOverMinusOneOverflowsUnchecked(string op)

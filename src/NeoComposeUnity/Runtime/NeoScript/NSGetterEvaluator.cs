@@ -6223,12 +6223,14 @@ namespace NeoCompose.Runtime.NeoScript
                     return RoundArithmetic(left - right, numeric);
                 case '*':
                     return RoundArithmetic(left * right, numeric);
+                // A float divides by zero as IEEE 754 does, to an infinity or
+                // NaN. Unstamped IR keeps throwing.
                 case '/':
-                    if (right == 0)
+                    if (right == 0 && numeric != ArithmeticNumeric.Float)
                         throw new NeoRuntimeError(NeoErrorClass.NeoDivideByZeroError, "Division by zero");
                     return RoundArithmetic(left / right, numeric);
                 case '%':
-                    if (right == 0)
+                    if (right == 0 && numeric != ArithmeticNumeric.Float)
                         throw new NeoRuntimeError(NeoErrorClass.NeoDivideByZeroError, "Modulo by zero");
                     return RoundArithmetic(left % right, numeric);
                 default:

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.83.2] - 2026-12-02
+
+- Fixed: a NeoScript `float` divided by zero gives an infinity or NaN, as in .NET and the TypeScript runtime: `1f / 0f` is positive infinity, `-1f / 0f` and `1f / -0f` are negative infinity, and `0f / 0f` and `x % 0f` are NaN. It threw `NeoDivideByZeroError` instead (ryanbliss/neo-compose#2377). `int` and `decimal` division by zero still throw, and so does float vector division (ryanbliss/neo-compose#2728). No API changes.
+
 ## [0.83.1] - 2026-12-01
 
 - Fixed: a save, including a save record's `dataJson`, loads when it nests up to 256 JSON levels deep, the limit `project.json` already had. Saves stopped at Json.NET's default of 64, and a stored closure carries its compiled body, so a saved lambda with a long expression could fail to load with "The reader's MaxDepth of 64 has been exceeded". Compose now exports a chain of one operator as a single node and refuses a statement nested past 192 levels, so any body it compiles fits with 64 levels to spare (#472). No API changes.
