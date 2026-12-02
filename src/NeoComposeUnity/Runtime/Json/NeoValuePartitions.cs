@@ -69,7 +69,7 @@ namespace NeoCompose.Runtime.Json
                     $"Value partition '{mapKey}' file '{file}' is empty. {NeoProjectExportContract.RegenerateAction}");
             // P76 §5: a partition's rows expand on their way in, as main's do.
             JObject logical = NeoPackedValue.Expand(physical, $"value partition '{mapKey}'");
-            Dictionary<string, MemberValue> rows = logical.ToObject<Dictionary<string, MemberValue>>()!;
+            Dictionary<string, MemberValue> rows = logical.ToObject<Dictionary<string, MemberValue>>(NeoInterningJsonReader.ProjectSerializer)!;
             foreach (var pair in rows)
             {
                 MemberValue row = pair.Value;

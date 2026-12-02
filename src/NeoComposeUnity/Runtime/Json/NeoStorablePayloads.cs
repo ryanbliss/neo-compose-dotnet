@@ -242,7 +242,7 @@ namespace NeoCompose.Runtime.Json
             {
                 if (delegates[i] is not JObject storedDelegate)
                     throw Error(context, $"Create delegate {i} must be an object");
-                NeoDelegateValue value = storedDelegate.ToObject<NeoDelegateValue>()!;
+                NeoDelegateValue value = storedDelegate.ToObject<NeoDelegateValue>(NeoInterningJsonReader.ProjectSerializer)!;
                 if (value.IsClosure && string.IsNullOrWhiteSpace(value.code))
                     throw Error(context, $"stores a Create comparer whose delegate {i} has no source to compile");
                 if (value.captures is { Length: > 0 })

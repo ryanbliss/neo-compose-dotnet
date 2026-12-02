@@ -4,7 +4,8 @@
 
 ## [0.83.1] - 2026-12-01
 
-- Fixed: a save, including a save record's `dataJson`, loads when it nests up to 256 JSON levels deep, the limit a project and value partition already had. Saves stopped at Json.NET's default of 64, and a stored closure carries its compiled body, so a saved lambda with a long expression could fail to load with "The reader's MaxDepth of 64 has been exceeded". Compose now exports a chain of one operator as a single node and refuses a statement nested past 192 levels, so any body it compiles fits with 64 levels to spare (#472). No API changes.
+- Fixed: a save, including a save record's `dataJson`, loads when it nests up to 256 JSON levels deep, the limit `project.json` already had. Saves stopped at Json.NET's default of 64, and a stored closure carries its compiled body, so a saved lambda with a long expression could fail to load with "The reader's MaxDepth of 64 has been exceeded". Compose now exports a chain of one operator as a single node and refuses a statement nested past 192 levels, so any body it compiles fits with 64 levels to spare (#472). No API changes.
+- Fixed: a value partition and a save's value rows convert to typed values at the same 256 levels. They converted at Json.NET's default of 64, so a partition holding a closure with a deep body threw "The reader's MaxDepth of 64 has been exceeded", and a save holding one was reported as unreadable (#472). No API changes.
 - Fixed: a save record's `dataJson` keeps a date-looking string as a string, as the rest of a save does. It was read as a date and could be reformatted on the next save. No API changes.
 
 ## [0.83.0] - 2026-12-01

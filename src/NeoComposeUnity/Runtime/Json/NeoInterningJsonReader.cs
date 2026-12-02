@@ -45,6 +45,13 @@ namespace NeoCompose.Runtime.Json
 
         internal static readonly JsonSerializerSettings ProjectSettings = new() { MaxDepth = MaxReadDepth };
 
+        /// <summary>
+        /// Converts parsed rows to typed values at <see cref="MaxReadDepth"/>.
+        /// A parameterless <c>ToObject</c> reads at Json.NET's default of 64
+        /// and throws on a deep compiled body.
+        /// </summary>
+        internal static readonly JsonSerializer ProjectSerializer = JsonSerializer.Create(ProjectSettings);
+
         internal static T? Deserialize<T>(string json, JsonSerializerSettings? settings = null) =>
             Deserialize<T>(new NeoInterningJsonReader(json, null), settings ?? ProjectSettings);
 

@@ -34,6 +34,41 @@ namespace NeoCompose.Tests
             Assert.Throws<JsonReaderException>(() => read(Nested(NeoInterningJsonReader.MaxReadDepth + 1)));
         }
 
+        // A partition and a save convert their parsed rows to typed values at
+        // the same limit, past Json.NET's default of 64.
+        [Test]
+        public void PartitionLoadsATypedRowWithADeepBody()
+        {
+            var partitions = new NeoValuePartitions(
+                new Dictionary<string, string> { ["scene"] = "scene.json" },
+                _ => DeepClosureRows());
+            Assert.That(partitions.Load("scene").Rows["closure"], Is.InstanceOf<DelegateMemberValue>());
+        }
+
+        [Test]
+        public void SaveDeserializesATypedRowWithADeepBody()
+        {
+            LocalGameSave save = LocalGameSaveLoader.Load("{\"values\":" + DeepClosureRows() + "}");
+            Assert.That(save.TryDeserializeValues(out Dictionary<string, MemberValue> rows), Is.True);
+            Assert.That(rows["closure"], Is.InstanceOf<DelegateMemberValue>());
+        }
+
+        /// <summary>One closure row with <see cref="DeepBody"/>.</summary>
+        private static string DeepClosureRows() =>
+            "{\"closure\":{\"id\":\"closure\",\"mapKey\":\"scene\",\"value\":{\"action\":" + DeepBody() + "}}}";
+
+        /// <summary>A compiled body returning a 30-term nested sum, 4 levels a term.</summary>
+        private static string DeepBody()
+        {
+            const string one = "{\"type\":\"value\",\"value\":{\"typeInfo\":{\"type\":2,\"required\":true},\"value\":1}}";
+            string sum = one;
+            for (int term = 1; term < 30; term++)
+                sum = "{\"type\":\"operation\",\"operation\":{\"type\":\"arithmetic\",\"arithmetic\":{\"type\":\"+\",\"pointers\":[" + sum + "," + one + "],\"numeric\":\"int\"}}}";
+            return "{\"compilerRevision\":" + FunctionWithReturnType.CurrentCompilerRevision
+                + ",\"parameters\":[],\"instructions\":[{\"type\":\"return\",\"pointer\":" + sum
+                + "}],\"typeInfo\":{\"type\":2,\"required\":true}}";
+        }
+
         /// <summary><paramref name="depth"/> nested objects.</summary>
         internal static string Nested(int depth) =>
             string.Concat(Enumerable.Repeat("{\"a\":", depth - 1)) + "{}" + new string('}', depth - 1);

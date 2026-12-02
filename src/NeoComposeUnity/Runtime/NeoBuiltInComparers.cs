@@ -114,7 +114,7 @@ namespace NeoCompose.Runtime
             var stored = (JArray)payload["delegates"]!;
             delegates = new NeoDelegateValue[stored.Count];
             for (int index = 0; index < delegates.Length; index++)
-                delegates[index] = stored[index].ToObject<NeoDelegateValue>()!;
+                delegates[index] = stored[index].ToObject<NeoDelegateValue>(NeoInterningJsonReader.ProjectSerializer)!;
         }
 
         /// <summary>The <c>BuiltInComparer</c> payload this comparer stores as.</summary>

@@ -62,7 +62,7 @@ namespace NeoCompose.Runtime.Json
                 return false;
             try
             {
-                var deserialized = raw.ToObject<Dictionary<string, MemberValue>>();
+                var deserialized = raw.ToObject<Dictionary<string, MemberValue>>(NeoInterningJsonReader.ProjectSerializer);
                 if (deserialized == null)
                     return false;
                 values = deserialized;

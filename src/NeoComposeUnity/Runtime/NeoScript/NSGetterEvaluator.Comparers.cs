@@ -96,7 +96,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return DefaultComparer(type, family, ctx);
             if (kind == NeoBuiltInComparerKind.SetEquality)
                 return SetComparer(type, ctx);
-            var delegates = payload["delegates"]?.ToObject<NeoDelegateValue[]>();
+            var delegates = payload["delegates"]?.ToObject<NeoDelegateValue[]>(NeoInterningJsonReader.ProjectSerializer);
             return new NeoBuiltInComparer(kind, family, type, delegates);
         }
 

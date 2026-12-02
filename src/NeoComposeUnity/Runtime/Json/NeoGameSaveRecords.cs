@@ -457,7 +457,7 @@ namespace NeoCompose.Runtime.Json
                     else
                     {
                         var data = ParseDataObject(RequireCachedState(descriptor), descriptor);
-                        changeListeners[descriptor.recordId] = data["changeListeners"]?.ToObject<NeoChangeListenerMap>()
+                        changeListeners[descriptor.recordId] = data["changeListeners"]?.ToObject<NeoChangeListenerMap>(NeoInterningJsonReader.ProjectSerializer)
                             ?? throw new JsonSerializationException("Listener metadata record has no map.");
                     }
                     continue;
