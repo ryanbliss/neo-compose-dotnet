@@ -36,10 +36,10 @@ namespace NeoCompose.Runtime.Json
         }
 
         /// <summary>
-        /// The deepest a project, partition or save may nest. The compiler
-        /// caps a compiled body at 192 levels
-        /// (<c>NEOSCRIPT_MAX_COMPILED_DEPTH</c>), which leaves 64 for the
-        /// export or save around it. Json.NET's default is 64.
+        /// The deepest a project, partition or save may nest. Compose refuses
+        /// to export a project deeper than this
+        /// (<c>UNITY_SDK_MAX_JSON_DEPTH</c>) and compiles a body at most 64
+        /// levels below it. Json.NET's default is 64.
         /// </summary>
         internal const int MaxReadDepth = 256;
 
