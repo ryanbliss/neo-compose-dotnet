@@ -10,6 +10,8 @@
     "public static bool RemainderByZero(){float a=5f;float z=0f;float r=a%z;return r!=r;}",
     "public static bool ConstantDivide(){return 1f/0f==float.PositiveInfinity;}",
     "public static bool ConstantRemainder(){float r=5f%0f;return r!=r;}",
+    "public static bool LiteralNegativeZero(){float a=1f;return a/-0f==float.NegativeInfinity;}",
+    "public static bool ConstantNegativeZero(){return 1f/-0f==float.NegativeInfinity;}",
     "}"
   ],
   "returns": {
@@ -21,6 +23,8 @@
     "CompoundDivide": true,
     "RemainderByZero": true,
     "ConstantDivide": true,
-    "ConstantRemainder": true
+    "ConstantRemainder": true,
+    "LiteralNegativeZero": true,
+    "ConstantNegativeZero": true
   }
 }
