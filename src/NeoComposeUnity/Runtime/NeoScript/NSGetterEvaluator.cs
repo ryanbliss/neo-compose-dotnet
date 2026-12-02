@@ -3374,8 +3374,10 @@ namespace NeoCompose.Runtime.NeoScript
         {
             ParameterDefaultValue?[]? ownDefaults = null;
             string[]? ownNames = null;
+            HashSet<string>? visited = null;
             string? cursor = memberId;
-            for (int hops = 0; !string.IsNullOrEmpty(cursor) && hops < 32; hops++)
+            // #2487. C# puts no limit on override depth; only a cycle stops the walk.
+            while (!string.IsNullOrEmpty(cursor))
             {
                 if (!client.TryGetMember(cursor!, out JsonMember? current))
                     return null;
@@ -3401,6 +3403,13 @@ namespace NeoCompose.Runtime.NeoScript
                         declared, ownDefaults, ownNames, $"Override '{memberId}'");
                 }
                 cursor = current.extendsMemberId;
+                // Most calls stop at their own row, so the guard allocates on the first hop.
+                visited ??= new HashSet<string>(StringComparer.Ordinal) { memberId };
+                if (!string.IsNullOrEmpty(cursor) && !visited.Add(cursor!))
+                {
+                    throw new NSGetterRuntimeError(
+                        $"Circular override chain detected at '{cursor}' while resolving '{memberId}'.");
+                }
             }
             return null;
         }

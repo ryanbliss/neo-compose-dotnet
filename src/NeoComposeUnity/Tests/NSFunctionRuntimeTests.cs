@@ -4255,6 +4255,106 @@ namespace NeoCompose.Tests
                 node.Invoke(derivedValue.id, Array.Empty<object?>())));
         }
 
+        [Test]
+        public void Invoke_DispatchesThroughAnOverrideChainDeeperThanTheOldCap()
+        {
+            // #2487. C# puts no limit on override depth; the walks used to stop at 32.
+            const int depth = 40;
+            NSFunctionMember baseFunction = ScriptFunction(
+                "fn-0",
+                "Compute",
+                deferred: false,
+                IntType(),
+                Array.Empty<FunctionArgumentTypeInfo>(),
+                Action(
+                    IntType(),
+                    Array.Empty<FunctionArgumentTypeInfo>(),
+                    Return(Number(0))));
+            var functions = new List<JsonMember> { baseFunction };
+            NeoSchemaClass baseClass = ReceiverClass(("Compute", baseFunction.id));
+            var classes = new List<NeoSchemaClass>();
+            string parentClassId = baseClass.id;
+            for (int level = 1; level < depth; level++)
+            {
+                functions.Add(new NSFunctionMember
+                {
+                    id = $"fn-{level}",
+                    projectId = ProjectId,
+                    name = "Compute",
+                    kind = MemberKind.NSFunction,
+                    code = $"return {level};",
+                    extendsMemberId = $"fn-{level - 1}",
+                    returnTypeInfo = null!,
+                    argumentTypes = null!,
+                    DeclaredDispatch = null,
+                    action = Action(
+                        IntType(),
+                        Array.Empty<FunctionArgumentTypeInfo>(),
+                        Return(Number(level))),
+                    createdAt = "x",
+                    updatedAt = "x",
+                });
+                NeoSchemaClass levelClass = ReceiverClass(("Compute", $"fn-{level}"));
+                levelClass.id = $"receiver-class-{level}";
+                levelClass.name = $"Receiver{level}";
+                levelClass.extendsClassId = parentClassId;
+                classes.Add(levelClass);
+                parentClassId = levelClass.id;
+            }
+            var leafValue = ObjectValue("leaf-receiver-value", parentClassId);
+            NeoClient client = BuildClient(
+                functions.ToArray(),
+                baseClass,
+                classes.ToArray(),
+                new MemberValue[] { leafValue });
+            var node = new NeoMemberNSFunction(client, baseFunction, null);
+
+            Assert.AreEqual(depth - 1L, Convert.ToInt64(
+                node.Invoke(leafValue.id, Array.Empty<object?>())));
+            Assert.AreEqual(0, NSGetterEvaluator.CallableArguments(client, $"fn-{depth - 1}")!.Length);
+        }
+
+        [Test]
+        public void OverrideChainCycle_ThrowsNamingTheMember()
+        {
+            NSFunctionMember first = ScriptFunction(
+                "fn-a",
+                "Compute",
+                deferred: false,
+                IntType(),
+                Array.Empty<FunctionArgumentTypeInfo>(),
+                Action(
+                    IntType(),
+                    Array.Empty<FunctionArgumentTypeInfo>(),
+                    Return(Number(1))));
+            first.extendsMemberId = "fn-b";
+            first.returnTypeInfo = null!;
+            first.argumentTypes = null!;
+            NSFunctionMember second = ScriptFunction(
+                "fn-b",
+                "Compute",
+                deferred: false,
+                IntType(),
+                Array.Empty<FunctionArgumentTypeInfo>(),
+                Action(
+                    IntType(),
+                    Array.Empty<FunctionArgumentTypeInfo>(),
+                    Return(Number(2))));
+            second.extendsMemberId = "fn-a";
+            second.returnTypeInfo = null!;
+            second.argumentTypes = null!;
+            NeoClient client = BuildClient(
+                new JsonMember[] { first, second },
+                ReceiverClass(("Compute", first.id)));
+
+            var resolve = Assert.Throws<NSGetterRuntimeError>(
+                () => NeoNSFunctionRuntime.TryResolve(client, "fn-a"));
+            StringAssert.Contains("detected at 'fn-a' while resolving 'fn-a'", resolve.Message);
+            var arguments = Assert.Throws<NSGetterRuntimeError>(
+                () => NSGetterEvaluator.CallableArguments(client, "fn-b"));
+            StringAssert.Contains("detected at 'fn-b' while resolving 'fn-b'", arguments.Message);
+        }
+
         [TestCase(false, false)]
         [TestCase(false, true)]
         [TestCase(true, false)]

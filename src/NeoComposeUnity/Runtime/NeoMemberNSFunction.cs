@@ -2002,7 +2002,7 @@ namespace NeoCompose.Runtime
             {
                 return cached;
             }
-            var visited = new HashSet<string>();
+            var visited = new HashSet<string>(StringComparer.Ordinal);
             string? cursor = memberId;
             NSFunctionMember? effectiveMember = null;
             FunctionWithReturnType? action = null;
@@ -2012,12 +2012,13 @@ namespace NeoCompose.Runtime
             // #2395, #2410. The nearest override that redeclares its defaults or names wins over the declaration's.
             ParameterDefaultValue?[]? ownDefaults = null;
             string[]? ownNames = null;
-            for (int hops = 0; !string.IsNullOrEmpty(cursor) && hops < 32; hops++)
+            // #2487. C# puts no limit on override depth; only a cycle stops the walk.
+            while (!string.IsNullOrEmpty(cursor))
             {
                 if (!visited.Add(cursor!))
                 {
                     throw new NSGetterRuntimeError(
-                        $"Circular NSFunction override chain detected at '{cursor}' while resolving '{memberId}'.");
+                        $"Circular override chain detected at '{cursor}' while resolving '{memberId}'.");
                 }
                 if (!client.TryGetMember(cursor!, out Member? current))
                     return null;
