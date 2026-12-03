@@ -31,7 +31,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class OVI : NeoGeneratedClassValue, IReadOnlyOVI
     {
         internal OVI(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "8f171355-3d8f-499f-8a34-9b8b85b7dcad", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "070d653b-39fa-488e-9e13-e636d70021de", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -48,7 +48,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "8f171355-3d8f-499f-8a34-9b8b85b7dcad");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "070d653b-39fa-488e-9e13-e636d70021de");
         }
 
         internal static OVI Create(NeoClient client, NeoMemberClass node)
@@ -58,8 +58,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "14c7b256-32bc-497b-97f0-86b30f4d65af" => new OVIM(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "5b50ec5a-3d45-45d6-84e5-4694a404dafa" => new OVIF(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "258cc23b-35b4-47b5-96b4-53172a15054c" => new OVIF(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "d68895dd-971d-4103-807e-f46424ca4b10" => new OVIM(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new OVI(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -72,8 +72,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "14c7b256-32bc-497b-97f0-86b30f4d65af" => new OVIM(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "5b50ec5a-3d45-45d6-84e5-4694a404dafa" => new OVIF(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "258cc23b-35b4-47b5-96b4-53172a15054c" => new OVIF(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "d68895dd-971d-4103-807e-f46424ca4b10" => new OVIM(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new OVI(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
@@ -83,9 +83,9 @@ namespace NeoCompose.Tests.P127OverloadsParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "14c7b256-32bc-497b-97f0-86b30f4d65af" => new OVIM(client, value, !saved),
-                "5b50ec5a-3d45-45d6-84e5-4694a404dafa" => new OVIF(client, value, !saved),
-                "8f171355-3d8f-499f-8a34-9b8b85b7dcad" => new OVI(client, value, !saved),
+                "258cc23b-35b4-47b5-96b4-53172a15054c" => new OVIF(client, value, !saved),
+                "d68895dd-971d-4103-807e-f46424ca4b10" => new OVIM(client, value, !saved),
+                "070d653b-39fa-488e-9e13-e636d70021de" => new OVI(client, value, !saved),
                 _ => null,
             };
         }
@@ -115,19 +115,19 @@ namespace NeoCompose.Tests.P127OverloadsParity
 
         public virtual int F(int x)
         {
-            var result = InvokeFunction("F#0deb94fa-e2e7-4b42-8dac-9d716b0ce87b", (object?)(x));
+            var result = InvokeFunction("F#abcb7cb4-5d17-4d21-9cdf-308adaabf88a", (object?)(x));
             return Convert.ToInt32(result);
         }
 
         public virtual int F(string s)
         {
-            var result = InvokeFunction("F#323e51a1-b6f4-491f-b632-726334941285", (object?)(s));
+            var result = InvokeFunction("F#4da78a7b-1c19-40c4-a8b3-b772e6542a74", (object?)(s));
             return Convert.ToInt32(result);
         }
 
         public virtual int F(bool b)
         {
-            var result = InvokeFunction("F#e6a879ef-6fdd-46ff-8b05-c2ff9318c984", (object?)(b));
+            var result = InvokeFunction("F#e98fa0ad-4aac-453e-9e1e-ebff8e29801d", (object?)(b));
             return Convert.ToInt32(result);
         }
 

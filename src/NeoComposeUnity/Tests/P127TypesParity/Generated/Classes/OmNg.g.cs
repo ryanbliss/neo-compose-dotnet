@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class OmNg : NeoGeneratedClassValue, IReadOnlyOmNg
     {
         internal OmNg(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "8b8bb7c6-a50c-438b-936e-5dfb207781fb", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "54472aab-9beb-4188-b92a-ca311236d816", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,7 +39,7 @@ namespace NeoCompose.Tests.P127TypesParity
         }
 
         public OmNg(int v, IEnumerable<int>? Xs = null, int? Y = null)
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "8b8bb7c6-a50c-438b-936e-5dfb207781fb", "9371af48-824b-54ca-a399-3e88ed1dba6b", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("v", v) }, new global::NeoCompose.Runtime.NeoGeneratedConstructorValue[] { new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Xs", "8e25549b-d198-4d75-a8f4-24d8f3acc8d7", Xs), new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Y", "25088b04-117a-44d0-8ea3-8a39a334c8d5", Y) }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "54472aab-9beb-4188-b92a-ca311236d816", "aa24ecc7-7cbf-5c74-bbfb-d42ff1d7fc04", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("v", v) }, new global::NeoCompose.Runtime.NeoGeneratedConstructorValue[] { new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Xs", "56bf4e64-293a-4a72-b7df-d75184ba13e2", Xs), new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Y", "de19a286-1aba-4a4a-8aff-8ea1c5b1a835", Y) }), false, NeoValueOwnership.Session)
         {
         }
 

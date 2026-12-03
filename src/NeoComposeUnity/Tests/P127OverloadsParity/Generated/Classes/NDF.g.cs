@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class NDF : NeoGeneratedClassValue, IReadOnlyNDF
     {
         internal NDF(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "833f8a4b-7756-499d-91af-37a6aac6fc0d", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "2191d819-204b-4562-ab55-9d0818428ab5", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static int O(object o = default!)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "0b6c754e-56eb-4e6c-b06f-b383cd9ad507");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "d2d605ac-bdfc-435a-8e18-a1e5758a1af6");
             var result = node.InvokeStatic((object?)(o));
             return Convert.ToInt32(result);
         }
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static int S(string x = default!)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "576d8c4a-c9e8-47be-9a51-cb01d4a97838");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "39f781ff-eefc-4b87-8caf-7312ed9308a7");
             var result = node.InvokeStatic((object?)(x));
             return Convert.ToInt32(result);
         }
@@ -58,7 +58,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "833f8a4b-7756-499d-91af-37a6aac6fc0d");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "2191d819-204b-4562-ab55-9d0818428ab5");
         }
 
         internal static NDF Create(NeoClient client, NeoMemberClass node)

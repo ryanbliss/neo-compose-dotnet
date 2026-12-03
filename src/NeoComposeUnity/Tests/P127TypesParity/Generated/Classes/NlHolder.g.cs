@@ -31,7 +31,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class NlHolder : NeoGeneratedClassValue, IReadOnlyNlHolder
     {
         internal NlHolder(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "148bbca3-95ce-4d8d-9b09-f7de34598513", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "a5a4ed36-6c3b-414a-8b63-61bee4a61f61", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -50,10 +50,10 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "148bbca3-95ce-4d8d-9b09-f7de34598513",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("L", "3e16ba36-f0fd-4071-9c87-d8003ad4a22d", L),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("S", "02972c9d-3fc0-4d8d-a9d8-eef1ec0c52c2", S),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Filled", "44743275-c0f4-4077-9f94-839546e42825", Filled)
+                "a5a4ed36-6c3b-414a-8b63-61bee4a61f61",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("L", "03307cc6-0054-4b03-a5c8-a95e45918300", L),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("S", "eb35f663-fe19-49b9-b1c3-792dfc1ec4d9", S),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Filled", "ce3323b9-78c7-4d11-aca3-2a6f771e8294", Filled)
             );
         }
 

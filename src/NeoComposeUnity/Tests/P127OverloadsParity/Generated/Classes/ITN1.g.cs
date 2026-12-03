@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class ITN1<T> : NeoGeneratedClassValue, IReadOnlyITN1<T>
     {
         internal ITN1(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "9790cf4f-5497-4818-9e6d-d85c4ec425d5", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "b59d6256-86ef-4ae2-b3bd-41034e7f1c3a", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -38,8 +38,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "8efd4dc6-bc26-426c-8f54-ece053568296" => (ITN1<T>)(object)new ITN1D(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "9790cf4f-5497-4818-9e6d-d85c4ec425d5" => new ITN1<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "4b919807-b860-4852-910d-25bd3f8b7a29" => (ITN1<T>)(object)new ITN1D(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "b59d6256-86ef-4ae2-b3bd-41034e7f1c3a" => new ITN1<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'ITN1' without a concrete client type id."),
                 };
             });
@@ -52,8 +52,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "8efd4dc6-bc26-426c-8f54-ece053568296" => (ITN1<T>)(object)new ITN1D(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "9790cf4f-5497-4818-9e6d-d85c4ec425d5" => new ITN1<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "4b919807-b860-4852-910d-25bd3f8b7a29" => (ITN1<T>)(object)new ITN1D(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "b59d6256-86ef-4ae2-b3bd-41034e7f1c3a" => new ITN1<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'ITN1' without a concrete client type id."),
                 };
             });
@@ -83,13 +83,13 @@ namespace NeoCompose.Tests.P127OverloadsParity
 
         public int M(T a, int b)
         {
-            var result = InvokeFunction("M#385a6cff-bbdd-4ee2-9420-1eb529b1adeb", a, b);
+            var result = InvokeFunction("M#914cb4ef-d500-4bbf-9b40-05122b3a21c6", a, b);
             return Convert.ToInt32(result);
         }
 
         public int M(int c, T d)
         {
-            var result = InvokeFunction("M#e1e0b5af-0782-4fd7-b2f5-dc6cae54fcf6", c, d);
+            var result = InvokeFunction("M#0b5d3966-f8e7-453a-8be3-d8d18b93ce27", c, d);
             return Convert.ToInt32(result);
         }
 

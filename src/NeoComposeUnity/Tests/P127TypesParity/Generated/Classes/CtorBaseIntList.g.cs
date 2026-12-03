@@ -35,12 +35,12 @@ namespace NeoCompose.Tests.P127TypesParity
         }
 
         public CtorBaseIntList(IReadOnlyList<int> w)
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "bc822709-510d-4fb4-b354-3a8cf6b97d3b", "f1ed4623-b818-4023-ba37-729b5e79f68a", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("w", w) }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "d3bb0293-640c-409f-8ac9-7f01d1ec7f89", "851ab6dd-6a16-430e-ae94-48d33286de15", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("w", w) }), false, NeoValueOwnership.Session)
         {
         }
 
         public CtorBaseIntList()
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "bc822709-510d-4fb4-b354-3a8cf6b97d3b", null, new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "d3bb0293-640c-409f-8ac9-7f01d1ec7f89", null, new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
         {
         }
 

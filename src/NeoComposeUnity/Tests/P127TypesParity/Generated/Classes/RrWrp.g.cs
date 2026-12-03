@@ -34,7 +34,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "5a4c4ee6-e4e7-4f64-acfc-e0e34f7b6edc" => new RrWrp<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "749d74bf-3ce6-4cc9-b343-cabb7d2a702a" => new RrWrp<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'RrWrp' without a concrete client type id."),
                 };
             });
@@ -47,7 +47,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "5a4c4ee6-e4e7-4f64-acfc-e0e34f7b6edc" => new RrWrp<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "749d74bf-3ce6-4cc9-b343-cabb7d2a702a" => new RrWrp<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'RrWrp' without a concrete client type id."),
                 };
             });

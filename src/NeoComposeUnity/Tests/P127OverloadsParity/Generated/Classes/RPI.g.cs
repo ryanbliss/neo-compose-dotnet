@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class RPI : NeoGeneratedClassValue, IReadOnlyRPI
     {
         internal RPI(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "8246e481-d5e1-47e8-b1ae-be2cd88674e6", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "c67655d6-83ea-4d1b-a877-4cd0e963e2b2", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "8246e481-d5e1-47e8-b1ae-be2cd88674e6",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("P", "1eaa3080-f4ef-4387-8ef5-ac8aad44c128", P)
+                "c67655d6-83ea-4d1b-a877-4cd0e963e2b2",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("P", "1fce17ed-3d13-4945-a70d-80c90e079abb", P)
             );
         }
 

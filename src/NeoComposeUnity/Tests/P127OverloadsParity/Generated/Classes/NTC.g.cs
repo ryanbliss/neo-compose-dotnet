@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class NTC<T> : NeoGeneratedClassValue, IReadOnlyNTC<T>
     {
         internal NTC(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "88e94857-c303-4623-bac8-5a1364b2bf83", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "24a128d5-45ab-4ff1-87c6-0fd2e131a60a", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -36,7 +36,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "88e94857-c303-4623-bac8-5a1364b2bf83" => new NTC<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "24a128d5-45ab-4ff1-87c6-0fd2e131a60a" => new NTC<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'NTC' without a concrete client type id."),
                 };
             });
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "88e94857-c303-4623-bac8-5a1364b2bf83" => new NTC<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "24a128d5-45ab-4ff1-87c6-0fd2e131a60a" => new NTC<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'NTC' without a concrete client type id."),
                 };
             });

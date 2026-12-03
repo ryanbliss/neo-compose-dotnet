@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class GOItem : NeoGeneratedClassValue, IReadOnlyGOItem
     {
         internal GOItem(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "e00fa3cb-67ee-47b7-afbf-9dbab8d7a79e", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "c74632e2-91de-47e7-98db-8f12d9285768", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "e00fa3cb-67ee-47b7-afbf-9dbab8d7a79e");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "c74632e2-91de-47e7-98db-8f12d9285768");
         }
 
         internal static GOItem Create(NeoClient client, NeoMemberClass node)

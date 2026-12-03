@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class SRD : NeoGeneratedClassValue, IReadOnlySRD
     {
         internal SRD(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "0fbcf09e-b91d-4f65-a0b3-61a5d23f37d7", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "a025c55e-0ee8-41ce-88be-5fa8e083fd7b", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,7 +39,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "e5fe268b-ef71-44ab-89f8-e94b314df09b", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "9373bc1f-68e7-4023-a7ef-29551f63be35", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberInt>();
                 return NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'P' has no value.");
             }
@@ -53,7 +53,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "0fbcf09e-b91d-4f65-a0b3-61a5d23f37d7");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a025c55e-0ee8-41ce-88be-5fa8e083fd7b");
         }
 
         internal static SRD Create(NeoClient client, NeoMemberClass node)

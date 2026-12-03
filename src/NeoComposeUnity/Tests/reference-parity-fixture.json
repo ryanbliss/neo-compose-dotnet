@@ -134,6 +134,12 @@
     "  public static int ReplacedRead() { var g = Probe.G; g.T.N = 4; g.A = Reference(g.T.N); g.T = new Tally(); return g.A; }",
     "  public static int EntryReplaced() { var g = Probe.G; g.Tallies.Add(new Tally()); g.Tallies[0].N = 4; g.A = Reference(g.Tallies[0].N); g.Tallies[0] = new Tally(); return g.A; }",
     "  public static int StaticReplaced() { var s = Probe.Spare; if (s == null) { return 0; } s.N = 4; Reference<int> r = Reference(s.N); Probe.Spare = new Tally(); return r; }",
+    "  public static int TypedBoxRef() { var g = Probe.G; Box<Reference<int>> b = new Box<Reference<int>>(v: Reference(g.Count)); b.Value = 4; return g.Count; }",
+    "  public static int NewRefList() { var g = Probe.G; g.RefList.Add(Reference(g.Other)); g.RefList = new(); g.RefList.Add(Reference(g.Count)); g.Count = 6; return g.RefList[0] * 10 + g.RefList.Count; }",
+    "  public static int FillRefs(List<Reference<int>> rs) { var g = Probe.G; rs.Add(Reference(g.Count)); g.Count = 8; return rs[0] * 10 + rs.Count; }",
+    "  public static int NewRefArgument() { return Probe.FillRefs(new()); }",
+    "  public static Dictionary<string, Reference<int>> NewRefMap() { return new(); }",
+    "  public static int NewRefReturn() { var g = Probe.G; var m = Probe.NewRefMap(); m[\"c\"] = Reference(g.Count); var r = m[\"c\"]; r = 5; return g.Count; }",
     "}"
   ],
   "returns": {
@@ -176,7 +182,11 @@
     "Dangling": 121,
     "RefListByTarget": 111,
     "BagAdd": 14,
-    "BagRemove": 7
+    "BagRemove": 7,
+    "TypedBoxRef": 4,
+    "NewRefList": 61,
+    "NewRefArgument": 81,
+    "NewRefReturn": 5
   },
   "refuses": {
     "ReadonlyTarget": "`Gauge.Fixed` is readonly, so",

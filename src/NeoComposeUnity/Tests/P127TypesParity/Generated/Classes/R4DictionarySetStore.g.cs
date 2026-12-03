@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class R4DictionarySetStore : NeoGeneratedClassValue, IReadOnlyR4DictionarySetStore
     {
         internal R4DictionarySetStore(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "dd09fc94-6e78-468d-bf3e-6e026620ba8a", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "fa6bcbe6-c14d-4f0a-ab3c-5503f6071d58", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,14 +39,14 @@ namespace NeoCompose.Tests.P127TypesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "15409a19-b6d0-4862-a640-4e0a1fe44962", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "1970e6ff-6f34-4d50-85e5-9fd88545c9bf", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberClassWritable>();
                 return global::NeoCompose.Tests.P127TypesParity.R4DictionarySetTake.CreateWritable(client, (NeoMemberClassWritable)child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "15409a19-b6d0-4862-a640-4e0a1fe44962", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "1970e6ff-6f34-4d50-85e5-9fd88545c9bf", NeoValueOwnership.Session);
                 binding.BindValue(value);
             }
         }
@@ -59,7 +59,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "dd09fc94-6e78-468d-bf3e-6e026620ba8a");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "fa6bcbe6-c14d-4f0a-ab3c-5503f6071d58");
         }
 
         internal static R4DictionarySetStore Create(NeoClient client, NeoMemberClass node)

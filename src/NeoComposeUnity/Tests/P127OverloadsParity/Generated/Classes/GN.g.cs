@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class GN : NeoGeneratedClassValue, IReadOnlyGN
     {
         internal GN(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "a4f41e10-a80c-4dd5-bd41-8a4e8e77c492", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "02fdc33a-1e82-485d-92d7-3bfe41fc75c8", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static int N(string s)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "945b6604-ee60-41be-9bba-853e4afea6e7");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "bc677d24-4e93-45f3-9335-f767cd670e7c");
             var result = node.InvokeStatic((object?)(s));
             return Convert.ToInt32(result);
         }
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static string N(object o)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "d11b6221-8068-4f3a-8097-0db8a88a9864");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "650ca413-30d0-4e47-9d02-95b5cc2ab437");
             var result = node.InvokeStatic((object?)(o));
             return (string)result!;
         }
@@ -58,7 +58,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a4f41e10-a80c-4dd5-bd41-8a4e8e77c492");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "02fdc33a-1e82-485d-92d7-3bfe41fc75c8");
         }
 
         internal static GN Create(NeoClient client, NeoMemberClass node)

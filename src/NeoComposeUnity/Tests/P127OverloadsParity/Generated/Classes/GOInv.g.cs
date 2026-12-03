@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class GOInv<T> : NeoGeneratedClassValue, IReadOnlyGOInv<T>
     {
         internal GOInv(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "c538c05e-a5bd-4143-9f9f-5130e818d60e", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "709960de-c89e-43a1-b08e-45aee278dea5", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -38,8 +38,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "5944e4cb-313b-44ed-aaf8-3e19f40e01c7" => (GOInv<T>)(object)new GOBag(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "c538c05e-a5bd-4143-9f9f-5130e818d60e" => new GOInv<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "00c5218d-ccd1-450a-84bf-0bdb57c9d6e3" => (GOInv<T>)(object)new GOBag(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "709960de-c89e-43a1-b08e-45aee278dea5" => new GOInv<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GOInv' without a concrete client type id."),
                 };
             });
@@ -52,8 +52,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "5944e4cb-313b-44ed-aaf8-3e19f40e01c7" => (GOInv<T>)(object)new GOBag(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "c538c05e-a5bd-4143-9f9f-5130e818d60e" => new GOInv<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "00c5218d-ccd1-450a-84bf-0bdb57c9d6e3" => (GOInv<T>)(object)new GOBag(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "709960de-c89e-43a1-b08e-45aee278dea5" => new GOInv<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GOInv' without a concrete client type id."),
                 };
             });
@@ -83,13 +83,13 @@ namespace NeoCompose.Tests.P127OverloadsParity
 
         public int Add(T value)
         {
-            var result = InvokeFunction("Add#d1d85940-2751-4554-9770-5cb56316d77b", (object?)(value));
+            var result = InvokeFunction("Add#0ce1c7fd-5ed3-4a76-944c-84a7b39076c6", (object?)(value));
             return Convert.ToInt32(result);
         }
 
         public int Add(IReadOnlyGOItem item)
         {
-            var result = InvokeFunction("Add#b27cc319-bee6-4f9d-b79b-952ca82b051e", (object?)(item));
+            var result = InvokeFunction("Add#dfecebf2-1c16-4394-9863-9c4aec5046c6", (object?)(item));
             return Convert.ToInt32(result);
         }
 

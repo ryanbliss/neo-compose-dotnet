@@ -31,7 +31,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class LX : NeoGeneratedClassValue, IReadOnlyLX
     {
         internal LX(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "95eabb30-39d1-4eae-9c0d-e8e84466b9e6", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "2e045bea-2bd0-4f42-9aed-ad51701f8599", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -43,7 +43,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static T Apply<T>(NeoDelegateValue f)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "eb178f4f-2ef4-4d23-b20e-2b2d689acb03");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "1724cf07-1c47-448a-88d1-7d6e34bba13e");
             var result = node.InvokeGenericStatic(new object?[] { f }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, result, "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
         }
@@ -51,7 +51,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static int M(float x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "1b5d74c3-bf4c-4e8a-b898-c327857795e2");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "c7388dfc-6899-4f12-a6d7-793e7f0a4004");
             var result = node.InvokeStatic((object?)(x));
             return Convert.ToInt32(result);
         }
@@ -66,8 +66,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "95eabb30-39d1-4eae-9c0d-e8e84466b9e6",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("X", "37f50719-d585-4e63-a2d0-362ed832d655", X)
+                "2e045bea-2bd0-4f42-9aed-ad51701f8599",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("X", "95366293-b6a3-4251-b853-06eba7e655e8", X)
             );
         }
 
@@ -141,7 +141,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
 
         public int M(int x)
         {
-            var result = InvokeFunction("M#dd7e2218-314b-4762-b0ec-7034d96211af", (object?)(x));
+            var result = InvokeFunction("M#fe32551d-c863-44db-aa7b-e96633ef9d84", (object?)(x));
             return Convert.ToInt32(result);
         }
 
