@@ -36,7 +36,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "ee5d6ecd-2098-4e0d-8031-04b005d1c5c1" => new G36PerkData<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "f0ea5c65-d510-4156-8199-2095ac5c8f2c" => new G36PerkData<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'G36PerkData' without a concrete client type id."),
                 };
             });
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "ee5d6ecd-2098-4e0d-8031-04b005d1c5c1" => new G36PerkData<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "f0ea5c65-d510-4156-8199-2095ac5c8f2c" => new G36PerkData<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'G36PerkData' without a concrete client type id."),
                 };
             });

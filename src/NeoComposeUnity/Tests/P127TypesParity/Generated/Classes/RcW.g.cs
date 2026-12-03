@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class RcW : NeoGeneratedClassValue, IReadOnlyRcW
     {
         internal RcW(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "84d2b6e1-8b05-40da-b4a0-89141f9c9097", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "59c31adf-7af1-44ee-8965-0172bb5f29d9", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127TypesParity
         }
 
         public RcW(IReadOnlyRcAn a, RcAn? A = null)
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "84d2b6e1-8b05-40da-b4a0-89141f9c9097", "cbfab1ea-1b1b-5cc1-906c-bd41e19f8a9b", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("a", a) }, new global::NeoCompose.Runtime.NeoGeneratedConstructorValue[] { new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("A", "e0e9eb2d-f719-4ef7-ab35-a39647f9ccab", A) }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "59c31adf-7af1-44ee-8965-0172bb5f29d9", "64a17643-9462-524b-ab01-8230d30cf497", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("a", a) }, new global::NeoCompose.Runtime.NeoGeneratedConstructorValue[] { new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("A", "4b5176fc-f7d2-473e-8f75-60dd25985c61", A) }), false, NeoValueOwnership.Session)
         {
         }
 

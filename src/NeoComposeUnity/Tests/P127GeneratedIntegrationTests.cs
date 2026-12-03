@@ -135,6 +135,25 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void GeneratedReadOnlyCollectionsTakeEntriesButKeepTheirSlots()
+        {
+            using var client = Client("types");
+            using var project = new T.TestProjectNeo(client);
+            // #2387: readonly guards the slot, not the collection it holds.
+            T.RoStore.Shared.Add(9);
+            Assert.That(T.RoStore.Shared, Is.EqualTo(new[] { 9 }));
+            T.RoBag bag = T.RoStore.Bag;
+            bag.Items.Add(1);
+            bag.Map["a"] = 2;
+            bag.Seen.Add(3);
+            Assert.That(bag.Items[0] + bag.Map["a"] + bag.Seen.Count, Is.EqualTo(4));
+            // A nested readonly collection is each instance's own.
+            T.RoStore.Nest.Inner.Xs.Add(5);
+            Assert.That(T.RoStore.Nest.Inner.Xs, Is.EqualTo(new[] { 5 }));
+            Assert.That(T.RoStore.Nest2.Inner.Xs, Is.Empty);
+        }
+
+        [Test]
         public void GeneratedCultureFormatAndAuthoredProviderShareWritesAndReloadPayloads()
         {
             NeoClient reloaded;

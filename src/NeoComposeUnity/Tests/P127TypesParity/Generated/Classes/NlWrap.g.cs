@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class NlWrap : NeoGeneratedClassValue, IReadOnlyNlWrap
     {
         internal NlWrap(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "f9e76cf2-332f-45cf-93fc-396d57165ae6", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "b7df2361-b813-4076-9c6b-b856664ce222", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -48,9 +48,9 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "f9e76cf2-332f-45cf-93fc-396d57165ae6",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("H", "fe67321b-839a-430e-b8a9-f93dc53d370a", H),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cleared", "cea62bf4-947e-4dcd-83dd-c734259120dd", Cleared)
+                "b7df2361-b813-4076-9c6b-b856664ce222",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("H", "7c7082be-9e1c-4197-8d45-1316f34e68e3", H),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cleared", "5006f587-6b15-43dc-9c1d-5c7c27dd0141", Cleared)
             );
         }
 

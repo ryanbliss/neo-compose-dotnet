@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class RrBy<T> : NeoGeneratedClassValue, IReadOnlyRrBy<T>
     {
         internal RrBy(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "f84b588a-24fc-4abe-a10a-54d25c346a39", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "6562be35-a23d-4e9d-90c8-dce5bd621a19", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -36,7 +36,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "f84b588a-24fc-4abe-a10a-54d25c346a39" => new RrBy<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "6562be35-a23d-4e9d-90c8-dce5bd621a19" => new RrBy<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'RrBy' without a concrete client type id."),
                 };
             });
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "f84b588a-24fc-4abe-a10a-54d25c346a39" => new RrBy<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "6562be35-a23d-4e9d-90c8-dce5bd621a19" => new RrBy<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'RrBy' without a concrete client type id."),
                 };
             });

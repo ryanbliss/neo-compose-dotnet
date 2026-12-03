@@ -395,7 +395,11 @@
     "class CcMapTup { public Dictionary<string, int> Val = {}; public CcMapTup((Dictionary<string, int>, int) t) { Val = t.Item1; } }",
     "class RoBag { public readonly List<int> Items = []; public List<int> Others { get; } = []; public readonly Dictionary<string, int> Map = {}; public readonly Set<int> Seen = []; public int Fill() { Items.Add(1); Items.Add(4); Others.Add(2); Items[0] = 3; Others.Clear(); Others.Add(5); Map[\"a\"] = 6; Seen.Add(7); return Items[0] + Items[1] + Others[0] + Map[\"a\"] + Seen.Count; } }",
     "class RoKid : RoBag { public int FillBase() { base.Items.Add(1); base.Items[0] = 2; base.Others.Add(3); base.Map[\"b\"] = 4; base.Seen.Add(5); return base.Items[0] + base.Others[0] + base.Map[\"b\"] + base.Seen.Count; } }",
-    "class RoStore { @storage(allowed: .Session) public static readonly List<int> Shared = []; @storage(allowed: .Session) public static RoBag Bag = new(); }",
+    "class RoGen<T> { public readonly T Val; public RoGen(T v) { Val = v; } }",
+    "class RoGenKid : RoGen<List<int>> { public RoGenKid() : base(v: []) { } public int Grow() { base.Val.Add(3); return base.Val.Count; } }",
+    "class RoQ { public readonly List<int> Xs = []; }",
+    "class RoP { public readonly RoQ Inner = new(); }",
+    "class RoStore { @storage(allowed: .Session) public static readonly List<int> Shared = []; @storage(allowed: .Session) public static RoBag Bag = new(); @storage(allowed: .Session) public static RoP Nest = new(); @storage(allowed: .Session) public static RoP Nest2 = new(); }",
     "class Probe {",
     "  public static int CountPets(IEnumerable<CastPet> pets) { int n = 0; foreach (CastPet p in pets) { n += 1; } return n; }",
     "  public static int CountPetCursor(IEnumerator<CastPet> pets) { int n = 0; while (pets.MoveNext()) { n += 1; } return n; }",
@@ -2097,8 +2101,10 @@
     "  public static int RoFill() { var b = new RoBag(); return b.Fill(); }",
     "  public static int RoBase() { return new RoKid().FillBase(); }",
     "  public static int RoStatic() { RoStore.Shared.Add(2); RoStore.Shared[0] = 9; return RoStore.Shared[0] + RoStore.Shared.Count; }",
-    "  public static void RoKeptWrite() { RoStore.Bag.Fill(); RoStore.Shared.Add(8); }",
-    "  public static int RoKept() { return RoStore.Bag.Items.Count * 100 + RoStore.Bag.Others[0] * 10 + RoStore.Shared[0]; }",
+    "  public static int RoGenBase() { return new RoGenKid().Grow(); }",
+    "  public static int RoNested() { var a = new RoP(); var b = new RoP(); a.Inner.Xs.Add(1); return b.Inner.Xs.Count * 10 + a.Inner.Xs.Count; }",
+    "  public static void RoKeptWrite() { RoStore.Bag.Fill(); RoStore.Shared.Add(8); RoStore.Nest.Inner.Xs.Add(1); }",
+    "  public static int RoKept() { return RoStore.Nest2.Inner.Xs.Count * 10000 + RoStore.Nest.Inner.Xs.Count * 1000 + RoStore.Bag.Items.Count * 100 + RoStore.Bag.Others[0] * 10 + RoStore.Shared[0]; }",
     "}"
   ],
   "returns": {
@@ -3111,7 +3117,9 @@
     "SharedDictionaryEntryReassigned": "1,2",
     "RoFill": 19,
     "RoBase": 10,
-    "RoStatic": 10
+    "RoStatic": 10,
+    "RoGenBase": 1,
+    "RoNested": 1
   },
   "refuses": {
     "CheckedAdd": "Arithmetic operation resulted in an overflow.",
@@ -3476,7 +3484,7 @@
     "SharedListReassignedByStaticKept": "1,5",
     "HeldStaticDefaultStoredPersists": "2,1",
     "HeldStaticDefaultStoredMovedNext": "2,1",
-    "RoKept": 258
+    "RoKept": 1258
   },
   "diagnostics": [
     {

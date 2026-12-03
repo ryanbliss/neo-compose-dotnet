@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class CcSetFill : NeoGeneratedClassValue, IReadOnlyCcSetFill
     {
         internal CcSetFill(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "d19f33d9-231c-4a4c-8539-05350769f3e6", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "cc0ba8c8-3215-4012-856c-7b9e5f888edb", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -36,21 +36,21 @@ namespace NeoCompose.Tests.P127TypesParity
         {
         }
 
-        [NeoMemberMethod("c0e7d871-3910-468e-9ba6-39fc7c34ef33")]
+        [NeoMemberMethod("ad5c171c-1fa3-479b-b330-995627de6e9f")]
         public static void Fill(IReadOnlyCcSetFill t, INeoReadOnlySet<int> x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "c0e7d871-3910-468e-9ba6-39fc7c34ef33");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ad5c171c-1fa3-479b-b330-995627de6e9f");
             node.InvokeStatic(t, x);
         }
 
         public CcSetFill(INeoReadOnlySet<int> v)
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "d19f33d9-231c-4a4c-8539-05350769f3e6", "e85c2f97-7cf1-4a0a-a614-53d5dbf3f746", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("v", v) }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "cc0ba8c8-3215-4012-856c-7b9e5f888edb", "c5ebad96-5d63-4516-bea5-670ae527ba53", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("v", v) }), false, NeoValueOwnership.Session)
         {
         }
 
         public CcSetFill()
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "d19f33d9-231c-4a4c-8539-05350769f3e6", null, new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "cc0ba8c8-3215-4012-856c-7b9e5f888edb", null, new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
         {
         }
 

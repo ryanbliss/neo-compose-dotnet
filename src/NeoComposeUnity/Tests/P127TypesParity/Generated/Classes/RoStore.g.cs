@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class RoStore : NeoGeneratedClassValue, IReadOnlyRoStore
     {
         internal RoStore(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "1ea7089c-0647-46b7-a3fe-a218ffc222d9", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "2bc146d3-7770-409d-af60-a93617a0c9d1", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,14 +39,48 @@ namespace NeoCompose.Tests.P127TypesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "6d5d2fe5-06dd-406c-b2c8-c9464fce20e3", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "89ce8591-091b-45e3-aff8-8dd9ce3f77a5", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberClassWritable>();
                 return global::NeoCompose.Tests.P127TypesParity.RoBag.CreateWritable(client, (NeoMemberClassWritable)child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "6d5d2fe5-06dd-406c-b2c8-c9464fce20e3", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "89ce8591-091b-45e3-aff8-8dd9ce3f77a5", NeoValueOwnership.Session);
+                binding.BindValue(value);
+            }
+        }
+
+        public static RoP Nest
+        {
+            get
+            {
+                var client = TestProjectNeo.RequireInstance().Client;
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "a6833e60-f737-4980-943b-192362d43783", NeoValueOwnership.Session);
+                var child = binding.GetRequiredNode<NeoMemberClassWritable>();
+                return global::NeoCompose.Tests.P127TypesParity.RoP.CreateWritable(client, (NeoMemberClassWritable)child);
+            }
+            set
+            {
+                var client = TestProjectNeo.RequireInstance().Client;
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "a6833e60-f737-4980-943b-192362d43783", NeoValueOwnership.Session);
+                binding.BindValue(value);
+            }
+        }
+
+        public static RoP Nest2
+        {
+            get
+            {
+                var client = TestProjectNeo.RequireInstance().Client;
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "6b171a65-8b42-409f-ae96-791190ce0cbb", NeoValueOwnership.Session);
+                var child = binding.GetRequiredNode<NeoMemberClassWritable>();
+                return global::NeoCompose.Tests.P127TypesParity.RoP.CreateWritable(client, (NeoMemberClassWritable)child);
+            }
+            set
+            {
+                var client = TestProjectNeo.RequireInstance().Client;
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "6b171a65-8b42-409f-ae96-791190ce0cbb", NeoValueOwnership.Session);
                 binding.BindValue(value);
             }
         }
@@ -56,7 +90,7 @@ namespace NeoCompose.Tests.P127TypesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "c3aea851-46e4-433f-91fe-16d83d3021e6", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "c2ce09a1-3e95-4696-958d-cf41acffff1e", NeoValueOwnership.Session);
                 var child = binding.GetNodeOrEmpty<NeoMemberListWritable>();
                 return new NeoList<int>(client, child, () => binding.GetOrCreateWritableNode<NeoMemberListWritable>(Array.Empty<string>()), (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item));
             }
@@ -70,7 +104,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "1ea7089c-0647-46b7-a3fe-a218ffc222d9");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "2bc146d3-7770-409d-af60-a93617a0c9d1");
         }
 
         internal static RoStore Create(NeoClient client, NeoMemberClass node)
