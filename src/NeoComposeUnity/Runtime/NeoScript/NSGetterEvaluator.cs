@@ -9802,24 +9802,6 @@ namespace NeoCompose.Runtime.NeoScript
             }
         }
 
-        private readonly struct OrderedRawCollectionEntry
-        {
-            internal OrderedRawCollectionEntry(object? raw, object key)
-            {
-                Raw = raw;
-                Key = key;
-            }
-
-            internal object? Raw
-            {
-                get;
-            }
-            internal object Key
-            {
-                get;
-            }
-        }
-
         /// <summary>
         /// The ordered raw memberships retained at <c>foreach</c> entry. A
         /// removed Save/Session child row is retained by reference so the
@@ -9970,28 +9952,6 @@ namespace NeoCompose.Runtime.NeoScript
             }
         }
 
-        private static IEnumerable<OrderedRawCollectionEntry>
-            OrderedRawCollectionEntries(object? collection)
-        {
-            if (collection is RuntimeSet set)
-                collection = set.Snapshot();
-            if (collection is object?[] array)
-            {
-                for (int i = 0; i < array.Length; i++)
-                {
-                    yield return new OrderedRawCollectionEntry(array[i], i);
-                }
-                yield break;
-            }
-            if (collection is IDictionary<string, object?> dictionary)
-            {
-                foreach (var pair in dictionary)
-                {
-                    yield return new OrderedRawCollectionEntry(pair.Value, pair.Key);
-                }
-            }
-        }
-
         private static bool CollectionIsList(object? collection)
         {
             if (collection is object?[] or RuntimeSet or EnumerableQuery)
@@ -10010,7 +9970,10 @@ namespace NeoCompose.Runtime.NeoScript
         private struct CollectionCursor : IDisposable
         {
             private readonly object?[]? array;
-            private readonly List<OrderedRawCollectionEntry>? ordered;
+            // A dictionary's keys, taken up front; each value is read live
+            // and a removed key is skipped, as .NET's enumerator does.
+            private readonly IDictionary<string, object?>? dictionary;
+            private readonly string[]? keys;
             private readonly Context? sequenceContext;
             private object? sequenceCursor;
             private object? current;
@@ -10063,10 +10026,12 @@ namespace NeoCompose.Runtime.NeoScript
                     this.array = array;
                     count = array.Length;
                 }
-                else
+                else if (collection is IDictionary<string, object?> dictionary)
                 {
-                    ordered = new List<OrderedRawCollectionEntry>(OrderedRawCollectionEntries(collection));
-                    count = ordered.Count;
+                    this.dictionary = dictionary;
+                    keys = new string[dictionary.Count];
+                    dictionary.Keys.CopyTo(keys, 0);
+                    count = keys.Length;
                 }
                 Index = -1;
             }
@@ -10075,7 +10040,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 get; private set;
             }
-            internal readonly object Key => sequenceContext is not null || array is not null ? Index : ordered![Index].Key;
+            internal readonly object Key => keys is null ? Index : keys[Index];
             internal readonly string? ValueId => values ? null : Raw as string;
 
             /// <summary>Whether the collection holds values rather than value ids.</summary>
@@ -10083,7 +10048,7 @@ namespace NeoCompose.Runtime.NeoScript
 
             // The current entry's stored value, read again rather than kept:
             // a field store through the cursor's byref costs a write barrier.
-            internal readonly object? Raw => sequenceContext is not null ? current : array is not null ? array[Index] : ordered![Index].Raw;
+            internal readonly object? Raw => array is null ? current : array[Index];
 
             /// <summary>
             /// Advances to the next entry's stored value; <see cref="ResolveEntry"/>
@@ -10092,6 +10057,13 @@ namespace NeoCompose.Runtime.NeoScript
             internal bool MoveNextUnresolved()
             {
                 ++Index;
+                if (keys is not null)
+                {
+                    while (Index < count && !dictionary!.TryGetValue(keys[Index], out current))
+                    {
+                        ++Index;
+                    }
+                }
                 if (sequenceContext is null)
                     return Index < count;
                 if (!AdvanceSequenceCursor(sequenceCursor, sequenceContext))

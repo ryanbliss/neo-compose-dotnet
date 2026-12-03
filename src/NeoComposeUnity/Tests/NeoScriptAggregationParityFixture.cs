@@ -19161,6 +19161,754 @@ namespace NeoCompose.Tests
           ""typeNames"": []
         }
       }
+    },
+    {
+      ""name"": ""dictionary select reads an overwritten entry and skips a removed one"",
+      ""source"": ""enum Tone { Red, Blue } class Query { public List<int> Result { get { Dictionary<string, int> d = { \""1\"": 1, \""2\"": 2, \""3\"": 3 }; return d.Select((k, v) => { if (k == \""1\"") { d[\""2\""] = 99; d.Remove(\""3\""); } return v; }); } } }"",
+      ""expected"": [1, 99],
+      ""expectedError"": null,
+      ""getter"": {
+        ""compilerRevision"": 20,
+        ""source"": {
+          ""name"": ""Query.Result"",
+          ""uri"": ""Query.neo"",
+          ""coordinateSpace"": ""file""
+        },
+        ""parameters"": [
+          {
+            ""id"": ""__this__"",
+            ""typeInfo"": {
+              ""type"": 7,
+              ""required"": true,
+              ""classId"": ""pending:class:Query.neo:Query""
+            },
+            ""pointer"": {
+              ""type"": ""value"",
+              ""value"": {
+                ""typeInfo"": {
+                  ""type"": 7,
+                  ""required"": true,
+                  ""classId"": ""pending:class:Query.neo:Query""
+                },
+                ""value"": null
+              }
+            }
+          },
+          {
+            ""id"": ""__root__"",
+            ""typeInfo"": {
+              ""type"": 7,
+              ""required"": true,
+              ""classId"": ""builtin:Root""
+            },
+            ""pointer"": {
+              ""type"": ""value"",
+              ""value"": {
+                ""typeInfo"": {
+                  ""type"": 7,
+                  ""required"": true,
+                  ""classId"": ""builtin:Root""
+                },
+                ""value"": null
+              }
+            }
+          }
+        ],
+        ""instructions"": [
+          {
+            ""type"": ""variable"",
+            ""variable"": {
+              ""id"": ""d"",
+              ""typeInfo"": {
+                ""type"": 5,
+                ""required"": true,
+                ""entryTypeInfo"": {
+                  ""type"": 2,
+                  ""required"": true
+                }
+              },
+              ""pointer"": {
+                ""type"": ""dictLiteral"",
+                ""typeInfo"": {
+                  ""type"": 5,
+                  ""required"": true,
+                  ""entryTypeInfo"": {
+                    ""type"": 2,
+                    ""required"": true
+                  }
+                },
+                ""entries"": [
+                  {
+                    ""key"": {
+                      ""type"": ""value"",
+                      ""value"": {
+                        ""typeInfo"": {
+                          ""type"": 3,
+                          ""required"": true
+                        },
+                        ""value"": ""1""
+                      }
+                    },
+                    ""value"": {
+                      ""type"": ""value"",
+                      ""value"": {
+                        ""typeInfo"": {
+                          ""type"": 2,
+                          ""required"": true
+                        },
+                        ""value"": 1
+                      }
+                    }
+                  },
+                  {
+                    ""key"": {
+                      ""type"": ""value"",
+                      ""value"": {
+                        ""typeInfo"": {
+                          ""type"": 3,
+                          ""required"": true
+                        },
+                        ""value"": ""2""
+                      }
+                    },
+                    ""value"": {
+                      ""type"": ""value"",
+                      ""value"": {
+                        ""typeInfo"": {
+                          ""type"": 2,
+                          ""required"": true
+                        },
+                        ""value"": 2
+                      }
+                    }
+                  },
+                  {
+                    ""key"": {
+                      ""type"": ""value"",
+                      ""value"": {
+                        ""typeInfo"": {
+                          ""type"": 3,
+                          ""required"": true
+                        },
+                        ""value"": ""3""
+                      }
+                    },
+                    ""value"": {
+                      ""type"": ""value"",
+                      ""value"": {
+                        ""typeInfo"": {
+                          ""type"": 2,
+                          ""required"": true
+                        },
+                        ""value"": 3
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            ""source"": {
+              ""line"": 1,
+              ""column"": 71
+            }
+          },
+          {
+            ""type"": ""return"",
+            ""pointer"": {
+              ""type"": ""sequenceConversion"",
+              ""operation"": ""retainCollectionType"",
+              ""pointer"": {
+                ""type"": ""function"",
+                ""function"": {
+                  ""type"": ""select"",
+                  ""info"": {
+                    ""collectionPointer"": {
+                      ""type"": ""variable"",
+                      ""variableId"": ""d""
+                    },
+                    ""function"": {
+                      ""compilerRevision"": 20,
+                      ""source"": {
+                        ""uri"": ""Query.neo"",
+                        ""coordinateSpace"": ""file"",
+                        ""name"": ""Query.Result <callback>""
+                      },
+                      ""parameters"": [
+                        {
+                          ""id"": ""k"",
+                          ""typeInfo"": {
+                            ""type"": 3,
+                            ""required"": true
+                          },
+                          ""pointer"": {
+                            ""type"": ""value"",
+                            ""value"": {
+                              ""typeInfo"": {
+                                ""type"": 3,
+                                ""required"": true
+                              },
+                              ""value"": null
+                            }
+                          }
+                        },
+                        {
+                          ""id"": ""v"",
+                          ""typeInfo"": {
+                            ""type"": 2,
+                            ""required"": true
+                          },
+                          ""pointer"": {
+                            ""type"": ""value"",
+                            ""value"": {
+                              ""typeInfo"": {
+                                ""type"": 2,
+                                ""required"": true
+                              },
+                              ""value"": null
+                            }
+                          }
+                        }
+                      ],
+                      ""instructions"": [
+                        {
+                          ""type"": ""if"",
+                          ""branches"": [
+                            {
+                              ""expression"": {
+                                ""condition"": {
+                                  ""type"": ""equalTo"",
+                                  ""operand1"": {
+                                    ""type"": ""variable"",
+                                    ""variableId"": ""k""
+                                  },
+                                  ""operand2"": {
+                                    ""type"": ""value"",
+                                    ""value"": {
+                                      ""typeInfo"": {
+                                        ""type"": 3,
+                                        ""required"": true
+                                      },
+                                      ""value"": ""1""
+                                    }
+                                  }
+                                }
+                              },
+                              ""instructions"": [
+                                {
+                                  ""type"": ""assign"",
+                                  ""target"": {
+                                    ""pointer"": {
+                                      ""type"": ""keyOf"",
+                                      ""keyOf"": {
+                                        ""pointer"": {
+                                          ""type"": ""variable"",
+                                          ""variableId"": ""d""
+                                        },
+                                        ""key"": {
+                                          ""type"": ""value"",
+                                          ""value"": {
+                                            ""typeInfo"": {
+                                              ""type"": 3,
+                                              ""required"": true
+                                            },
+                                            ""value"": ""2""
+                                          }
+                                        }
+                                      }
+                                    },
+                                    ""typeInfo"": {
+                                      ""type"": 2,
+                                      ""required"": true
+                                    },
+                                    ""writability"": ""local""
+                                  },
+                                  ""operator"": ""="",
+                                  ""pointer"": {
+                                    ""type"": ""value"",
+                                    ""value"": {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      },
+                                      ""value"": 99
+                                    }
+                                  },
+                                  ""source"": {
+                                    ""line"": 1,
+                                    ""column"": 171
+                                  }
+                                },
+                                {
+                                  ""type"": ""collectionCall"",
+                                  ""target"": {
+                                    ""pointer"": {
+                                      ""type"": ""variable"",
+                                      ""variableId"": ""d""
+                                    },
+                                    ""typeInfo"": {
+                                      ""type"": 5,
+                                      ""required"": true,
+                                      ""entryTypeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      }
+                                    },
+                                    ""writability"": ""local""
+                                  },
+                                  ""mutation"": ""Remove"",
+                                  ""args"": [
+                                    {
+                                      ""type"": ""value"",
+                                      ""value"": {
+                                        ""typeInfo"": {
+                                          ""type"": 3,
+                                          ""required"": true
+                                        },
+                                        ""value"": ""3""
+                                      }
+                                    }
+                                  ],
+                                  ""source"": {
+                                    ""line"": 1,
+                                    ""column"": 184
+                                  }
+                                }
+                              ]
+                            }
+                          ],
+                          ""else"": null,
+                          ""source"": {
+                            ""line"": 1,
+                            ""column"": 155
+                          }
+                        },
+                        {
+                          ""type"": ""return"",
+                          ""pointer"": {
+                            ""type"": ""variable"",
+                            ""variableId"": ""v""
+                          },
+                          ""source"": {
+                            ""line"": 1,
+                            ""column"": 201
+                          }
+                        }
+                      ],
+                      ""typeInfo"": {
+                        ""type"": 2,
+                        ""required"": true
+                      }
+                    }
+                  }
+                },
+                ""source"": {
+                  ""line"": 1,
+                  ""column"": 142
+                }
+              },
+              ""collectionType"": {
+                ""type"": 6,
+                ""required"": true,
+                ""entryTypeInfo"": {
+                  ""type"": 2,
+                  ""required"": true
+                },
+                ""readOnly"": true
+              }
+            },
+            ""source"": {
+              ""line"": 1,
+              ""column"": 127
+            }
+          }
+        ],
+        ""typeInfo"": {
+          ""type"": 6,
+          ""required"": true,
+          ""entryTypeInfo"": {
+            ""type"": 2,
+            ""required"": true
+          }
+        },
+        ""dependencies"": {
+          ""recordIds"": [""builtin:Root"", ""pending:class:Query.neo:Query""],
+          ""typeNames"": []
+        }
+      }
+    },
+    {
+      ""name"": ""dictionary select reads an overwritten string-keyed entry and skips a removed one"",
+      ""source"": ""enum Tone { Red, Blue } class Query { public List<int> Result { get { Dictionary<string, int> d = { \""a\"": 1, \""b\"": 2, \""c\"": 3 }; return d.Select((k, v) => { if (k == \""a\"") { d[\""b\""] = 99; d.Remove(\""c\""); } return v; }); } } }"",
+      ""expected"": [1, 99],
+      ""expectedError"": null,
+      ""getter"": {
+        ""compilerRevision"": 20,
+        ""source"": {
+          ""name"": ""Query.Result"",
+          ""uri"": ""Query.neo"",
+          ""coordinateSpace"": ""file""
+        },
+        ""parameters"": [
+          {
+            ""id"": ""__this__"",
+            ""typeInfo"": {
+              ""type"": 7,
+              ""required"": true,
+              ""classId"": ""pending:class:Query.neo:Query""
+            },
+            ""pointer"": {
+              ""type"": ""value"",
+              ""value"": {
+                ""typeInfo"": {
+                  ""type"": 7,
+                  ""required"": true,
+                  ""classId"": ""pending:class:Query.neo:Query""
+                },
+                ""value"": null
+              }
+            }
+          },
+          {
+            ""id"": ""__root__"",
+            ""typeInfo"": {
+              ""type"": 7,
+              ""required"": true,
+              ""classId"": ""builtin:Root""
+            },
+            ""pointer"": {
+              ""type"": ""value"",
+              ""value"": {
+                ""typeInfo"": {
+                  ""type"": 7,
+                  ""required"": true,
+                  ""classId"": ""builtin:Root""
+                },
+                ""value"": null
+              }
+            }
+          }
+        ],
+        ""instructions"": [
+          {
+            ""type"": ""variable"",
+            ""variable"": {
+              ""id"": ""d"",
+              ""typeInfo"": {
+                ""type"": 5,
+                ""required"": true,
+                ""entryTypeInfo"": {
+                  ""type"": 2,
+                  ""required"": true
+                }
+              },
+              ""pointer"": {
+                ""type"": ""dictLiteral"",
+                ""typeInfo"": {
+                  ""type"": 5,
+                  ""required"": true,
+                  ""entryTypeInfo"": {
+                    ""type"": 2,
+                    ""required"": true
+                  }
+                },
+                ""entries"": [
+                  {
+                    ""key"": {
+                      ""type"": ""value"",
+                      ""value"": {
+                        ""typeInfo"": {
+                          ""type"": 3,
+                          ""required"": true
+                        },
+                        ""value"": ""a""
+                      }
+                    },
+                    ""value"": {
+                      ""type"": ""value"",
+                      ""value"": {
+                        ""typeInfo"": {
+                          ""type"": 2,
+                          ""required"": true
+                        },
+                        ""value"": 1
+                      }
+                    }
+                  },
+                  {
+                    ""key"": {
+                      ""type"": ""value"",
+                      ""value"": {
+                        ""typeInfo"": {
+                          ""type"": 3,
+                          ""required"": true
+                        },
+                        ""value"": ""b""
+                      }
+                    },
+                    ""value"": {
+                      ""type"": ""value"",
+                      ""value"": {
+                        ""typeInfo"": {
+                          ""type"": 2,
+                          ""required"": true
+                        },
+                        ""value"": 2
+                      }
+                    }
+                  },
+                  {
+                    ""key"": {
+                      ""type"": ""value"",
+                      ""value"": {
+                        ""typeInfo"": {
+                          ""type"": 3,
+                          ""required"": true
+                        },
+                        ""value"": ""c""
+                      }
+                    },
+                    ""value"": {
+                      ""type"": ""value"",
+                      ""value"": {
+                        ""typeInfo"": {
+                          ""type"": 2,
+                          ""required"": true
+                        },
+                        ""value"": 3
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            ""source"": {
+              ""line"": 1,
+              ""column"": 71
+            }
+          },
+          {
+            ""type"": ""return"",
+            ""pointer"": {
+              ""type"": ""sequenceConversion"",
+              ""operation"": ""retainCollectionType"",
+              ""pointer"": {
+                ""type"": ""function"",
+                ""function"": {
+                  ""type"": ""select"",
+                  ""info"": {
+                    ""collectionPointer"": {
+                      ""type"": ""variable"",
+                      ""variableId"": ""d""
+                    },
+                    ""function"": {
+                      ""compilerRevision"": 20,
+                      ""source"": {
+                        ""uri"": ""Query.neo"",
+                        ""coordinateSpace"": ""file"",
+                        ""name"": ""Query.Result <callback>""
+                      },
+                      ""parameters"": [
+                        {
+                          ""id"": ""k"",
+                          ""typeInfo"": {
+                            ""type"": 3,
+                            ""required"": true
+                          },
+                          ""pointer"": {
+                            ""type"": ""value"",
+                            ""value"": {
+                              ""typeInfo"": {
+                                ""type"": 3,
+                                ""required"": true
+                              },
+                              ""value"": null
+                            }
+                          }
+                        },
+                        {
+                          ""id"": ""v"",
+                          ""typeInfo"": {
+                            ""type"": 2,
+                            ""required"": true
+                          },
+                          ""pointer"": {
+                            ""type"": ""value"",
+                            ""value"": {
+                              ""typeInfo"": {
+                                ""type"": 2,
+                                ""required"": true
+                              },
+                              ""value"": null
+                            }
+                          }
+                        }
+                      ],
+                      ""instructions"": [
+                        {
+                          ""type"": ""if"",
+                          ""branches"": [
+                            {
+                              ""expression"": {
+                                ""condition"": {
+                                  ""type"": ""equalTo"",
+                                  ""operand1"": {
+                                    ""type"": ""variable"",
+                                    ""variableId"": ""k""
+                                  },
+                                  ""operand2"": {
+                                    ""type"": ""value"",
+                                    ""value"": {
+                                      ""typeInfo"": {
+                                        ""type"": 3,
+                                        ""required"": true
+                                      },
+                                      ""value"": ""a""
+                                    }
+                                  }
+                                }
+                              },
+                              ""instructions"": [
+                                {
+                                  ""type"": ""assign"",
+                                  ""target"": {
+                                    ""pointer"": {
+                                      ""type"": ""keyOf"",
+                                      ""keyOf"": {
+                                        ""pointer"": {
+                                          ""type"": ""variable"",
+                                          ""variableId"": ""d""
+                                        },
+                                        ""key"": {
+                                          ""type"": ""value"",
+                                          ""value"": {
+                                            ""typeInfo"": {
+                                              ""type"": 3,
+                                              ""required"": true
+                                            },
+                                            ""value"": ""b""
+                                          }
+                                        }
+                                      }
+                                    },
+                                    ""typeInfo"": {
+                                      ""type"": 2,
+                                      ""required"": true
+                                    },
+                                    ""writability"": ""local""
+                                  },
+                                  ""operator"": ""="",
+                                  ""pointer"": {
+                                    ""type"": ""value"",
+                                    ""value"": {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      },
+                                      ""value"": 99
+                                    }
+                                  },
+                                  ""source"": {
+                                    ""line"": 1,
+                                    ""column"": 171
+                                  }
+                                },
+                                {
+                                  ""type"": ""collectionCall"",
+                                  ""target"": {
+                                    ""pointer"": {
+                                      ""type"": ""variable"",
+                                      ""variableId"": ""d""
+                                    },
+                                    ""typeInfo"": {
+                                      ""type"": 5,
+                                      ""required"": true,
+                                      ""entryTypeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      }
+                                    },
+                                    ""writability"": ""local""
+                                  },
+                                  ""mutation"": ""Remove"",
+                                  ""args"": [
+                                    {
+                                      ""type"": ""value"",
+                                      ""value"": {
+                                        ""typeInfo"": {
+                                          ""type"": 3,
+                                          ""required"": true
+                                        },
+                                        ""value"": ""c""
+                                      }
+                                    }
+                                  ],
+                                  ""source"": {
+                                    ""line"": 1,
+                                    ""column"": 184
+                                  }
+                                }
+                              ]
+                            }
+                          ],
+                          ""else"": null,
+                          ""source"": {
+                            ""line"": 1,
+                            ""column"": 155
+                          }
+                        },
+                        {
+                          ""type"": ""return"",
+                          ""pointer"": {
+                            ""type"": ""variable"",
+                            ""variableId"": ""v""
+                          },
+                          ""source"": {
+                            ""line"": 1,
+                            ""column"": 201
+                          }
+                        }
+                      ],
+                      ""typeInfo"": {
+                        ""type"": 2,
+                        ""required"": true
+                      }
+                    }
+                  }
+                },
+                ""source"": {
+                  ""line"": 1,
+                  ""column"": 142
+                }
+              },
+              ""collectionType"": {
+                ""type"": 6,
+                ""required"": true,
+                ""entryTypeInfo"": {
+                  ""type"": 2,
+                  ""required"": true
+                },
+                ""readOnly"": true
+              }
+            },
+            ""source"": {
+              ""line"": 1,
+              ""column"": 127
+            }
+          }
+        ],
+        ""typeInfo"": {
+          ""type"": 6,
+          ""required"": true,
+          ""entryTypeInfo"": {
+            ""type"": 2,
+            ""required"": true
+          }
+        },
+        ""dependencies"": {
+          ""recordIds"": [""builtin:Root"", ""pending:class:Query.neo:Query""],
+          ""typeNames"": []
+        }
+      }
     }
   ]
 }

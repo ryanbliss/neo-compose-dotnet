@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Fixed: a NeoScript `Dictionary<string, V>` enumerates in insertion order for every key, as a .NET `Dictionary` does. Keys such as `"1"` and `"2"` were listed first, in numeric order, to copy JavaScript's object order, so `d["b"] = 0; d["2"] = 0;` enumerated `2, b`. It now enumerates `b, 2` (ryanbliss/neo-compose#2451). No API changes.
+- Fixed: a NeoScript `Dictionary<string, V>` enumerates in insertion order for every key, as a .NET `Dictionary` does. Keys such as `"1"` and `"2"` were listed first, in numeric order, to copy JavaScript's object order, so `d["b"] = 0; d["2"] = 0;` enumerated `2, b`. It now enumerates `b, 2` (ryanbliss/neo-compose#2451). A callback operator such as `Select` reads each dictionary value when its entry comes up, as .NET does, so a callback that overwrites a later entry sees the new value and one that removes a later entry skips it. Both used to see the entries as they were before the first callback. No API changes.
 
 ## [0.84.0] - 2026-12-02
 
