@@ -9971,9 +9971,11 @@ namespace NeoCompose.Runtime.NeoScript
         {
             private readonly object?[]? array;
             // A dictionary's keys, taken up front; each value is read live
-            // and a removed key is skipped, as .NET's enumerator does.
+            // and a removed key is skipped, as .NET's enumerator does. A
+            // RuntimeDictionary's are its stored keys, read back by identity,
+            // so enumerating calls no scripted comparer.
             private readonly IDictionary<string, object?>? dictionary;
-            private readonly string[]? keys;
+            private readonly object[]? keys;
             private readonly Context? sequenceContext;
             private object? sequenceCursor;
             private object? current;
@@ -10026,12 +10028,19 @@ namespace NeoCompose.Runtime.NeoScript
                     this.array = array;
                     count = array.Length;
                 }
+                else if (collection is RuntimeDictionary runtime)
+                {
+                    this.dictionary = runtime;
+                    keys = runtime.StoredKeys();
+                    count = keys.Length;
+                }
                 else if (collection is IDictionary<string, object?> dictionary)
                 {
                     this.dictionary = dictionary;
-                    keys = new string[dictionary.Count];
-                    dictionary.Keys.CopyTo(keys, 0);
-                    count = keys.Length;
+                    var text = new string[dictionary.Count];
+                    dictionary.Keys.CopyTo(text, 0);
+                    keys = text;
+                    count = text.Length;
                 }
                 Index = -1;
             }
@@ -10040,7 +10049,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 get; private set;
             }
-            internal readonly object Key => keys is null ? Index : keys[Index];
+            internal readonly object Key => keys is null ? Index : RuntimeDictionary.StoredKeyText(keys[Index]);
             internal readonly string? ValueId => values ? null : Raw as string;
 
             /// <summary>Whether the collection holds values rather than value ids.</summary>
@@ -10059,7 +10068,7 @@ namespace NeoCompose.Runtime.NeoScript
                 ++Index;
                 if (keys is not null)
                 {
-                    while (Index < count && !dictionary!.TryGetValue(keys[Index], out current))
+                    while (Index < count && !TryReadEntry(keys[Index], out current))
                     {
                         ++Index;
                     }
@@ -10073,6 +10082,10 @@ namespace NeoCompose.Runtime.NeoScript
                     : ReadSequenceCurrent(sequenceCursor, sequenceContext);
                 return true;
             }
+
+            private readonly bool TryReadEntry(object key, out object? raw) => dictionary is RuntimeDictionary runtime
+                ? runtime.TryGetStoredValue(key, out raw)
+                : dictionary!.TryGetValue((string)key, out raw);
 
             // An exception filter records fatal termination before finally runs.
             internal bool CaptureFailure(Exception error)

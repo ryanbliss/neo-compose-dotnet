@@ -44,7 +44,8 @@ namespace NeoCompose.Runtime.NeoScript
             get => TryGetValue(key, out object? value) ? value : throw new KeyNotFoundException();
             set => Insert(key, value, NeoInsertBehavior.Overwrite);
         }
-        private static string KeyString(object? key) => key is object?[] options ? (string)options[0]! : (string)key!;
+        /// <summary>A stored key's text: an enum key's option id, or the key itself.</summary>
+        internal static string StoredKeyText(object? key) => key is object?[] options ? (string)options[0]! : (string)key!;
         public int Count => Table.Count;
         public bool IsReadOnly => false;
         public ICollection<string> Keys
@@ -53,7 +54,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 var keys = new List<string>(Count);
                 foreach (var entry in entries.Values)
-                    keys.Add(KeyString(entry.Key));
+                    keys.Add(StoredKeyText(entry.Key));
                 return keys;
             }
         }
@@ -81,6 +82,27 @@ namespace NeoCompose.Runtime.NeoScript
             entries.Remove(removed!);
             return true;
         }
+        /// <summary>
+        /// The stored keys in insertion order. <see cref="TryGetStoredValue"/>
+        /// reads each back by identity, so enumerating calls no scripted comparer.
+        /// </summary>
+        internal object[] StoredKeys()
+        {
+            KeyValuePair<object, object?>[] snapshot = entries.Snapshot();
+            var keys = new object[snapshot.Length];
+            for (int i = 0; i < keys.Length; i++)
+                keys[i] = snapshot[i].Key;
+            return keys;
+        }
+
+        /// <summary>A stored key's current value; false once the key is removed.</summary>
+        internal bool TryGetStoredValue(object storedKey, out object? value)
+        {
+            bool found = entries.TryGetValue(storedKey, out KeyValuePair<object, object?> entry);
+            value = entry.Value;
+            return found;
+        }
+
         public bool TryGetValue(string key, out object? value)
         {
             int slot = Table.IndexOf(Equality.DictionaryKey(key));
@@ -103,7 +125,7 @@ namespace NeoCompose.Runtime.NeoScript
         public IEnumerator<KeyValuePair<string, object?>> GetEnumerator()
         {
             foreach (var entry in entries.Values)
-                yield return new KeyValuePair<string, object?>(KeyString(entry.Key), entry.Value);
+                yield return new KeyValuePair<string, object?>(StoredKeyText(entry.Key), entry.Value);
         }
         object? IDictionary.this[object key]
         {
