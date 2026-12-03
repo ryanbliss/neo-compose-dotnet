@@ -5413,10 +5413,11 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         /// <summary>.NET's missing-key failure, which names an enum key by its option.</summary>
+        /// <remarks>An enum key is its option id; its value is the one-option selection holding it.</remarks>
         private static NSGetterRuntimeError KeyNotFound(string? keyEnumId, string key, Context ctx) =>
             NeoCollectionErrors.KeyNotFound(keyEnumId is null
                 ? key
-                : PayloadText(key, TypeBinding.Closed(new TypeHead(MemberKind.Enum, true, enumId: keyEnumId)), ctx));
+                : PayloadText(new object?[] { key }, TypeBinding.Closed(new TypeHead(MemberKind.Enum, true, enumId: keyEnumId)), ctx));
 
         private static object? ResolvePendingEntry(NeoWriteBatch.PendingCollection pending, string entryId, Context ctx)
         {
