@@ -9972,8 +9972,9 @@ namespace NeoCompose.Runtime.NeoScript
             private readonly object?[]? array;
             // A dictionary's keys, taken up front; each value is read live
             // and a removed key is skipped, as .NET's enumerator does. A
-            // RuntimeDictionary's are its stored keys, read back by identity,
-            // so only a key removed mid-enumeration calls the scripted comparer.
+            // RuntimeDictionary's are its stored keys, read back by identity.
+            // Only a key removed mid-enumeration calls the scripted comparer,
+            // once, and reads on only if the same key text was added back.
             private readonly IDictionary<string, object?>? dictionary;
             private readonly object[]? keys;
             private readonly Context? sequenceContext;

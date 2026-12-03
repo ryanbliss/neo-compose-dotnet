@@ -601,17 +601,24 @@ namespace NeoCompose.Tests
 
         // Select over a dictionary with an authored comparer. Reading entries
         // calls it zero times. In the mutating shapes the callback, on key
-        // "a", overwrites "c", removes "b" and adds "b" back as the same string
-        // object or a fresh equal one. Both read "b" live, as TS does: the same
-        // object is found by identity, a fresh one by one lookup.
+        // "a", overwrites "c", removes "b" and adds a key back: "b" as the same
+        // string object or a fresh equal one, or "B" under a case-insensitive
+        // comparer. As in TS, only the same key text reads on: the same object
+        // is found by identity, the others by one lookup.
         [TestCase("counting")]
         [TestCase("nonReflexive")]
         [TestCase("sameKey")]
         [TestCase("freshKey")]
+        [TestCase("caseInsensitive")]
         public void SelectReadsDictionaryEntriesWithoutTheComparer(string shape)
         {
-            bool mutate = shape is "sameKey" or "freshKey";
-            var comparer = new CountingComparer(reflexive: shape != "nonReflexive");
+            bool mutate = shape is "sameKey" or "freshKey" or "caseInsensitive";
+            var comparer = new CountingComparer(shape switch
+            {
+                "nonReflexive" => (_, _) => false,
+                "caseInsensitive" => (entry, candidate) => string.Equals((string?)entry, (string?)candidate, StringComparison.OrdinalIgnoreCase),
+                _ => (entry, candidate) => object.Equals(entry, candidate),
+            });
             var dictionary = new RuntimeDictionary(
                 new NSGetterEvaluator.BoundEquality(TestTypeBindings.Of(MemberKind.String), null, ctx),
                 new NeoHashTable<object?, object?>(comparer, NeoHashTableKind.Dictionary));
@@ -643,7 +650,12 @@ namespace NeoCompose.Tests
                         comparer.Paused = true;
                         dictionary["c"] = 30d;
                         dictionary.Remove(removed);
-                        dictionary.Add(shape == "sameKey" ? removed : new string(removed[0], 1), 99d);
+                        dictionary.Add(shape switch
+                        {
+                            "sameKey" => removed,
+                            "freshKey" => new string(removed[0], 1),
+                            _ => "B",
+                        }, 99d);
                         comparer.Paused = false;
                     }
                     return args[1];
@@ -688,25 +700,30 @@ namespace NeoCompose.Tests
                     },
                 },
             });
-            Assert.That(result, Is.EqualTo(mutate ? new object[] { 1d, 99d, 30d } : new object[] { 1d, 2d, 3d }));
+            Assert.That(result, Is.EqualTo(shape switch
+            {
+                "sameKey" or "freshKey" => new object[] { 1d, 99d, 30d },
+                "caseInsensitive" => new object[] { 1d, 30d },
+                _ => new object[] { 1d, 2d, 3d },
+            }));
             int calls = comparer.Calls;
             comparer.Calls = 0;
-            if (shape == "freshKey")
+            if (shape is "freshKey" or "caseInsensitive")
                 dictionary.ContainsKey(removed);
-            Assert.That(calls, Is.EqualTo(comparer.Calls), "only a fresh re-added key costs one lookup");
+            Assert.That(calls, Is.EqualTo(comparer.Calls), "only a key re-added under another object costs one lookup");
             if (mutate)
-                Assert.That(dictionary.Keys, Is.EqualTo(new[] { "a", "c", "b" }));
+                Assert.That(dictionary.Keys, Is.EqualTo(new[] { "a", "c", shape == "caseInsensitive" ? "B" : "b" }));
         }
 
         // A constant hash puts every key in one bucket, so any lookup by key
         // compares against the whole chain.
         private sealed class CountingComparer : IEqualityComparer<object?>
         {
-            private readonly bool reflexive;
+            private readonly Func<object?, object?, bool> equals;
 
-            internal CountingComparer(bool reflexive)
+            internal CountingComparer(Func<object?, object?, bool> equals)
             {
-                this.reflexive = reflexive;
+                this.equals = equals;
             }
 
             internal int Calls
@@ -724,7 +741,7 @@ namespace NeoCompose.Tests
             public new bool Equals(object? entry, object? candidate)
             {
                 Count();
-                return reflexive && object.Equals(entry, candidate);
+                return equals(entry, candidate);
             }
 
             public int GetHashCode(object? key)

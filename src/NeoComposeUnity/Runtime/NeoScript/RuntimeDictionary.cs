@@ -98,8 +98,9 @@ namespace NeoCompose.Runtime.NeoScript
 
         /// <summary>
         /// A stored key's current value, found by identity. A key removed since
-        /// is looked up once by its text, as a callback may have added it back
-        /// under another key object; false if it is gone.
+        /// is looked up once, as a callback may have added it back under another
+        /// key object, and counts only when the found key has the same key text;
+        /// false if it is gone.
         /// </summary>
         internal bool TryGetStoredValue(object storedKey, out object? value)
         {
@@ -108,7 +109,10 @@ namespace NeoCompose.Runtime.NeoScript
                 value = entry.Value;
                 return true;
             }
-            return TryGetValue(StoredKeyText(storedKey), out value);
+            string text = StoredKeyText(storedKey);
+            int slot = Table.IndexOf(Equality.DictionaryKey(text));
+            value = slot < 0 ? null : Table.ValueAt(slot);
+            return slot >= 0 && StoredKeyText(Table.KeyAt(slot)) == text;
         }
 
         public bool TryGetValue(string key, out object? value)
