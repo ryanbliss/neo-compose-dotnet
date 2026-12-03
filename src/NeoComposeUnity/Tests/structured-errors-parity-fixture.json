@@ -10578,8 +10578,8 @@
     },
     {
       "name": "list bounds taxonomy",
-      "source": "List<int> values = []; try { int value = values[0]; } catch (NeoIndexOutOfRangeError error) { return \"bounds\"; } return \"wrong\";",
-      "expected": "bounds",
+      "source": "List<int> values = []; try { int value = values[0]; } catch (NeoArgumentOutOfRangeError error) { return error.Message; } return \"wrong\";",
+      "expected": "Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')",
       "getter": {
         "compilerRevision": 20,
         "source": {
@@ -10699,7 +10699,7 @@
                   "typeInfo": {
                     "type": 7,
                     "required": true,
-                    "classId": "system_0f2970bc-bd11-5173-847c-713e88b47a44"
+                    "classId": "system_c7bd056b-9f80-4905-85e4-f33e1ac5093b"
                   },
                   "readonly": true
                 },
@@ -10707,18 +10707,28 @@
                   {
                     "type": "return",
                     "pointer": {
-                      "type": "value",
-                      "value": {
-                        "typeInfo": {
-                          "type": 3,
-                          "required": true
+                      "type": "keyOf",
+                      "memberId": "system_691a0a22-9c6b-5046-a617-a0176c2f6f5d",
+                      "keyOf": {
+                        "pointer": {
+                          "type": "variable",
+                          "variableId": "__catch:0:error"
                         },
-                        "value": "bounds"
+                        "key": {
+                          "type": "value",
+                          "value": {
+                            "typeInfo": {
+                              "type": 3,
+                              "required": true
+                            },
+                            "value": "Message"
+                          }
+                        }
                       }
                     },
                     "source": {
                       "line": 1,
-                      "column": 95
+                      "column": 98
                     }
                   }
                 ]
@@ -10743,7 +10753,7 @@
             },
             "source": {
               "line": 1,
-              "column": 114
+              "column": 122
             }
           }
         ],
@@ -10754,16 +10764,224 @@
         "dependencies": {
           "recordIds": [
             "__root__",
-            "system_0f2970bc-bd11-5173-847c-713e88b47a44"
+            "system_691a0a22-9c6b-5046-a617-a0176c2f6f5d",
+            "system_c7bd056b-9f80-4905-85e4-f33e1ac5093b"
           ],
-          "typeNames": ["NeoIndexOutOfRangeError"]
+          "typeNames": ["NeoArgumentOutOfRangeError"]
+        }
+      }
+    },
+    {
+      "name": "list insert bounds taxonomy",
+      "source": "List<int> values = []; try { values.Insert(1, 0); } catch (NeoArgumentOutOfRangeError error) { return error.Message; } return \"wrong\";",
+      "expected": "Index must be within the bounds of the List. (Parameter 'index')",
+      "getter": {
+        "compilerRevision": 20,
+        "source": {
+          "name": "getter",
+          "coordinateSpace": "body"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "values",
+              "typeInfo": {
+                "type": 6,
+                "required": true,
+                "entryTypeInfo": {
+                  "type": 2,
+                  "required": true
+                }
+              },
+              "pointer": {
+                "type": "listLiteral",
+                "typeInfo": {
+                  "type": 6,
+                  "required": true,
+                  "entryTypeInfo": {
+                    "type": 2,
+                    "required": true
+                  }
+                },
+                "entries": []
+              }
+            },
+            "source": {
+              "line": 1,
+              "column": 1
+            }
+          },
+          {
+            "type": "try",
+            "instructions": [
+              {
+                "type": "collectionCall",
+                "target": {
+                  "pointer": {
+                    "type": "variable",
+                    "variableId": "values"
+                  },
+                  "typeInfo": {
+                    "type": 6,
+                    "required": true,
+                    "entryTypeInfo": {
+                      "type": 2,
+                      "required": true
+                    }
+                  },
+                  "writability": "local"
+                },
+                "mutation": "Insert",
+                "args": [
+                  {
+                    "type": "value",
+                    "value": {
+                      "typeInfo": {
+                        "type": 2,
+                        "required": true
+                      },
+                      "value": 1
+                    }
+                  },
+                  {
+                    "type": "value",
+                    "value": {
+                      "typeInfo": {
+                        "type": 2,
+                        "required": true
+                      },
+                      "value": 0
+                    }
+                  }
+                ],
+                "source": {
+                  "line": 1,
+                  "column": 30
+                }
+              }
+            ],
+            "catches": [
+              {
+                "binding": {
+                  "id": "__catch:0:error",
+                  "typeInfo": {
+                    "type": 7,
+                    "required": true,
+                    "classId": "system_c7bd056b-9f80-4905-85e4-f33e1ac5093b"
+                  },
+                  "readonly": true
+                },
+                "instructions": [
+                  {
+                    "type": "return",
+                    "pointer": {
+                      "type": "keyOf",
+                      "memberId": "system_691a0a22-9c6b-5046-a617-a0176c2f6f5d",
+                      "keyOf": {
+                        "pointer": {
+                          "type": "variable",
+                          "variableId": "__catch:0:error"
+                        },
+                        "key": {
+                          "type": "value",
+                          "value": {
+                            "typeInfo": {
+                              "type": 3,
+                              "required": true
+                            },
+                            "value": "Message"
+                          }
+                        }
+                      }
+                    },
+                    "source": {
+                      "line": 1,
+                      "column": 96
+                    }
+                  }
+                ]
+              }
+            ],
+            "source": {
+              "line": 1,
+              "column": 24
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 3,
+                  "required": true
+                },
+                "value": "wrong"
+              }
+            },
+            "source": {
+              "line": 1,
+              "column": 120
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        },
+        "dependencies": {
+          "recordIds": [
+            "__root__",
+            "system_691a0a22-9c6b-5046-a617-a0176c2f6f5d",
+            "system_c7bd056b-9f80-4905-85e4-f33e1ac5093b"
+          ],
+          "typeNames": ["NeoArgumentOutOfRangeError"]
         }
       }
     },
     {
       "name": "missing key taxonomy",
-      "source": "Dictionary<string, int> values = {}; try { int value = values[\"missing\"]; } catch (NeoKeyNotFoundError error) { return \"key\"; } return \"wrong\";",
-      "expected": "key",
+      "source": "Dictionary<string, int> values = {}; try { int value = values[\"missing\"]; } catch (NeoKeyNotFoundError error) { return error.Message; } return \"wrong\";",
+      "expected": "The given key 'missing' was not present in the dictionary.",
       "getter": {
         "compilerRevision": 20,
         "source": {
@@ -10891,13 +11109,23 @@
                   {
                     "type": "return",
                     "pointer": {
-                      "type": "value",
-                      "value": {
-                        "typeInfo": {
-                          "type": 3,
-                          "required": true
+                      "type": "keyOf",
+                      "memberId": "system_691a0a22-9c6b-5046-a617-a0176c2f6f5d",
+                      "keyOf": {
+                        "pointer": {
+                          "type": "variable",
+                          "variableId": "__catch:0:error"
                         },
-                        "value": "key"
+                        "key": {
+                          "type": "value",
+                          "value": {
+                            "typeInfo": {
+                              "type": 3,
+                              "required": true
+                            },
+                            "value": "Message"
+                          }
+                        }
                       }
                     },
                     "source": {
@@ -10927,7 +11155,7 @@
             },
             "source": {
               "line": 1,
-              "column": 129
+              "column": 137
             }
           }
         ],
@@ -10938,6 +11166,7 @@
         "dependencies": {
           "recordIds": [
             "__root__",
+            "system_691a0a22-9c6b-5046-a617-a0176c2f6f5d",
             "system_89737f3c-fc9c-5ad3-89a4-0fc92b5f2183"
           ],
           "typeNames": ["NeoKeyNotFoundError"]
@@ -10946,8 +11175,8 @@
     },
     {
       "name": "argument taxonomy",
-      "source": "string text = \"abc\"; int index = -1; try { string value = text.Substring(index); } catch (NeoArgumentError error) { return \"argument\"; } return \"wrong\";",
-      "expected": "argument",
+      "source": "string text = \"abc\"; int index = -1; try { string value = text.Substring(index); } catch (NeoArgumentError error) { return error is NeoArgumentOutOfRangeError ? error.Message : \"wrong\"; } return \"wrong\";",
+      "expected": "startIndex ('-1') must be a non-negative value. (Parameter 'startIndex')\nActual value was -1.",
       "getter": {
         "compilerRevision": 20,
         "source": {
@@ -11097,13 +11326,48 @@
                   {
                     "type": "return",
                     "pointer": {
-                      "type": "value",
-                      "value": {
-                        "typeInfo": {
-                          "type": 3,
-                          "required": true
+                      "type": "conditional",
+                      "condition": {
+                        "type": "isCheck",
+                        "pointer": {
+                          "type": "variable",
+                          "variableId": "__catch:0:error"
                         },
-                        "value": "argument"
+                        "checkType": {
+                          "type": 7,
+                          "required": true,
+                          "classId": "system_c7bd056b-9f80-4905-85e4-f33e1ac5093b"
+                        }
+                      },
+                      "whenTrue": {
+                        "type": "keyOf",
+                        "memberId": "system_691a0a22-9c6b-5046-a617-a0176c2f6f5d",
+                        "keyOf": {
+                          "pointer": {
+                            "type": "variable",
+                            "variableId": "__catch:0:error"
+                          },
+                          "key": {
+                            "type": "value",
+                            "value": {
+                              "typeInfo": {
+                                "type": 3,
+                                "required": true
+                              },
+                              "value": "Message"
+                            }
+                          }
+                        }
+                      },
+                      "whenFalse": {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 3,
+                            "required": true
+                          },
+                          "value": "wrong"
+                        }
                       }
                     },
                     "source": {
@@ -11133,7 +11397,7 @@
             },
             "source": {
               "line": 1,
-              "column": 138
+              "column": 189
             }
           }
         ],
@@ -11144,9 +11408,11 @@
         "dependencies": {
           "recordIds": [
             "__root__",
-            "system_8c9fb766-c6aa-597a-a027-38a2dbc01687"
+            "system_691a0a22-9c6b-5046-a617-a0176c2f6f5d",
+            "system_8c9fb766-c6aa-597a-a027-38a2dbc01687",
+            "system_c7bd056b-9f80-4905-85e4-f33e1ac5093b"
           ],
-          "typeNames": ["NeoArgumentError"]
+          "typeNames": ["NeoArgumentError", "NeoArgumentOutOfRangeError"]
         }
       }
     },

@@ -12066,7 +12066,7 @@ namespace NeoCompose.Tests
           }
         }
       },
-      ""expectedError"": ""string.Substring startIndex must not be negative.""
+      ""expectedError"": ""startIndex ('-1') must be a non-negative value. (Parameter 'startIndex')\nActual value was -1.""
     },
     {
       ""name"": ""Substring start past Length"",
@@ -12105,7 +12105,7 @@ namespace NeoCompose.Tests
           }
         }
       },
-      ""expectedError"": ""string.Substring startIndex must not exceed the string length.""
+      ""expectedError"": ""startIndex cannot be larger than length of string. (Parameter 'startIndex')""
     },
     {
       ""name"": ""Substring negative length"",
@@ -12154,7 +12154,7 @@ namespace NeoCompose.Tests
           }
         }
       },
-      ""expectedError"": ""string.Substring length must not be negative.""
+      ""expectedError"": ""length ('-1') must be a non-negative value. (Parameter 'length')\nActual value was -1.""
     },
     {
       ""name"": ""Substring range past Length"",
@@ -12203,7 +12203,7 @@ namespace NeoCompose.Tests
           }
         }
       },
-      ""expectedError"": ""string.Substring startIndex plus length must not exceed the string length.""
+      ""expectedError"": ""Index and length must refer to a location within the string. (Parameter 'length')""
     },
     {
       ""name"": ""PadLeft negative width"",
@@ -12242,7 +12242,7 @@ namespace NeoCompose.Tests
           }
         }
       },
-      ""expectedError"": ""string.PadLeft totalWidth must not be negative.""
+      ""expectedError"": ""totalWidth ('-1') must be a non-negative value. (Parameter 'totalWidth')\nActual value was -1.""
     },
     {
       ""name"": ""PadLeft empty padding char"",
@@ -12379,7 +12379,7 @@ namespace NeoCompose.Tests
           }
         }
       },
-      ""expectedError"": ""string.PadRight totalWidth must not be negative.""
+      ""expectedError"": ""totalWidth ('-1') must be a non-negative value. (Parameter 'totalWidth')\nActual value was -1.""
     },
     {
       ""name"": ""PadRight empty padding char"",

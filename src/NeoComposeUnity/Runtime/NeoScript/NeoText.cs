@@ -8,6 +8,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 using System.Text.RegularExpressions;
+using NeoCompose.Runtime.NeoScript.Globalization;
 
 namespace NeoCompose.Runtime.NeoScript
 {
@@ -110,21 +111,35 @@ namespace NeoCompose.Runtime.NeoScript
             return FirstKept(value, IsWhiteSpace) == value.Length;
         }
 
+        /// <summary>.NET's message for a negative <paramref name="parameter"/>.</summary>
+        private static NeoRuntimeError NegativeArgument(string parameter, int value)
+        {
+            string text = NeoNumberFormatting.Int32Text(value);
+            return new NeoRuntimeError(
+                NeoErrorClass.NeoArgumentOutOfRangeError,
+                $"{parameter} ('{text}') must be a non-negative value. (Parameter '{parameter}')\nActual value was {text}.");
+        }
+
         /// <summary><paramref name="length"/> null means "to the end".</summary>
         internal static string Substring(string value, int startIndex, int? length)
         {
             if (startIndex < 0)
-                throw new NSGetterRuntimeError("string.Substring startIndex must not be negative.", NeoErrorContract.NeoArgumentError);
+                throw NegativeArgument("startIndex", startIndex);
             if (startIndex > value.Length)
-                throw new NSGetterRuntimeError("string.Substring startIndex must not exceed the string length.", NeoErrorContract.NeoArgumentError);
+            {
+                throw new NeoRuntimeError(
+                    NeoErrorClass.NeoArgumentOutOfRangeError,
+                    "startIndex cannot be larger than length of string. (Parameter 'startIndex')");
+            }
             if (length is not int count)
                 return value.Substring(startIndex);
             if (count < 0)
-                throw new NSGetterRuntimeError("string.Substring length must not be negative.", NeoErrorContract.NeoArgumentError);
+                throw NegativeArgument("length", count);
             if ((long)startIndex + count > value.Length)
             {
-                throw new NSGetterRuntimeError(
-                    "string.Substring startIndex plus length must not exceed the string length.", NeoErrorContract.NeoArgumentError);
+                throw new NeoRuntimeError(
+                    NeoErrorClass.NeoArgumentOutOfRangeError,
+                    "Index and length must refer to a location within the string. (Parameter 'length')");
             }
             return value.Substring(startIndex, count);
         }
@@ -157,7 +172,7 @@ namespace NeoCompose.Runtime.NeoScript
         internal static string Pad(string side, string value, int totalWidth, string paddingChar)
         {
             if (totalWidth < 0)
-                throw new NSGetterRuntimeError($"string.{side} totalWidth must not be negative.", NeoErrorContract.NeoArgumentError);
+                throw NegativeArgument("totalWidth", totalWidth);
             if (paddingChar.Length != 1)
                 throw new NSGetterRuntimeError($"string.{side} paddingChar must be exactly one character.", NeoErrorContract.NeoArgumentError);
             return side == "PadLeft"
