@@ -39,7 +39,7 @@ namespace NeoCompose.Tests
             "foreach dictionary binds values in collection order",
             "return escapes nested loops",
             "nested loops run past 10,000 total iterations",
-            "foreach dictionary uses JavaScript Object.values order for numeric-like keys",
+            "foreach dictionary keeps insertion order for numeric-like keys",
             "foreach over an empty collection consumes no iteration",
             "foreach iterates a hand-authored derived Where collection",
             "foreach evaluates its derived collection receiver exactly once",
@@ -119,7 +119,7 @@ namespace NeoCompose.Tests
                     .Replace("-", string.Empty)
                     .ToLowerInvariant();
                 Assert.AreEqual(
-                    "f5691429d0103205de804fc6205b92a5ba1cea4dbdd7e89f85376d7846a48c49",
+                    "facbbef4e41279ef2ea690d6e4c64552f9250288bcd6d7b1198269ce41e1d8a5",
                     actual,
                     "The vendored fixture bytes drifted from the reviewed web source.");
             }

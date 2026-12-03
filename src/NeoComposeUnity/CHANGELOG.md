@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Fixed: a NeoScript `Dictionary<string, V>` enumerates in insertion order for every key, as a .NET `Dictionary` does. Keys such as `"1"` and `"2"` were listed first, in numeric order, to copy JavaScript's object order, so `d["b"] = 0; d["2"] = 0;` enumerated `2, b`. It now enumerates `b, 2` (ryanbliss/neo-compose#2451). A callback operator such as `Select` reads each dictionary value when its entry comes up, as .NET does, so a callback that overwrites a later entry sees the new value and one that removes a later entry skips it. Both used to see the entries as they were before the first callback. No API changes.
+
 ## [0.84.0] - 2026-12-02
 
 - An override that renames its parameters, as in `public override bool Equals(object? other)`, reports its own names. A null passed to `S(string t)` overriding `S(string s)` fails with "Function 'S' was passed null for non-nullable parameter 't'." instead of naming `s`. Function rows read the new optional `argumentNames` field (`FunctionMember.argumentNames` and `NSFunctionMember.argumentNames`), aligned with the declaration's parameters; a row without it inherits the nearest declared names, so existing exports load unchanged (ryanbliss/neo-compose#2410).

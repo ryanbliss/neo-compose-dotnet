@@ -9802,24 +9802,6 @@ namespace NeoCompose.Runtime.NeoScript
             }
         }
 
-        private readonly struct OrderedRawCollectionEntry
-        {
-            internal OrderedRawCollectionEntry(object? raw, object key)
-            {
-                Raw = raw;
-                Key = key;
-            }
-
-            internal object? Raw
-            {
-                get;
-            }
-            internal object Key
-            {
-                get;
-            }
-        }
-
         /// <summary>
         /// The ordered raw memberships retained at <c>foreach</c> entry. A
         /// removed Save/Session child row is retained by reference so the
@@ -9889,15 +9871,9 @@ namespace NeoCompose.Runtime.NeoScript
                     Array.Copy(array, raws, array.Length);
                     count = array.Length;
                 }
-                else if (!TryTakeInsertionOrder((IDictionary<string, object?>)collection, out count))
+                else
                 {
-                    foreach (OrderedRawCollectionEntry entry in
-                        OrderedRawCollectionEntries(collection))
-                    {
-                        if (count == raws.Length)
-                            Array.Resize(ref raws, Math.Max(4, count * 2));
-                        raws[count++] = entry.Raw;
-                    }
+                    count = TakeInsertionOrder((IDictionary<string, object?>)collection);
                 }
                 for (int index = 0; index < count && !values && slotTarget is null; index++)
                 {
@@ -9921,36 +9897,20 @@ namespace NeoCompose.Runtime.NeoScript
                 Count = count;
             }
 
-            // Without an array-index key, a dictionary's ordered entries are
-            // its own order, so its values copy without sorting.
-            private bool TryTakeInsertionOrder(IDictionary<string, object?> dictionary, out int count)
+            // A dictionary enumerates in insertion order, as .NET's does.
+            private int TakeInsertionOrder(IDictionary<string, object?> dictionary)
             {
-                count = 0;
                 if (raws.Length < dictionary.Count)
                     raws = new object?[dictionary.Count];
                 if (dictionary is Dictionary<string, object?> concrete)
                 {
-                    // Keys and values enumerate in the same order.
-                    foreach (string key in concrete.Keys)
-                    {
-                        if (TryGetEcmaArrayIndex(key, out _))
-                            return false;
-                    }
                     concrete.Values.CopyTo(raws, 0);
-                    count = concrete.Count;
-                    return true;
+                    return concrete.Count;
                 }
+                int count = 0;
                 foreach (var pair in dictionary)
-                {
-                    if (TryGetEcmaArrayIndex(pair.Key, out _))
-                    {
-                        Array.Clear(raws, 0, count);
-                        count = 0;
-                        return false;
-                    }
                     raws[count++] = pair.Value;
-                }
-                return true;
+                return count;
             }
 
             internal object? Resolve(int index, Context ctx)
@@ -9992,73 +9952,6 @@ namespace NeoCompose.Runtime.NeoScript
             }
         }
 
-        private static IEnumerable<OrderedRawCollectionEntry>
-            OrderedRawCollectionEntries(object? collection)
-        {
-            if (collection is RuntimeSet set)
-                collection = set.Snapshot();
-            if (collection is object?[] array)
-            {
-                for (int i = 0; i < array.Length; i++)
-                {
-                    yield return new OrderedRawCollectionEntry(array[i], i);
-                }
-                yield break;
-            }
-            if (collection is IDictionary<string, object?> dictionary)
-            {
-                // ECMAScript Object.keys/Object.values order: canonical array
-                // indices first in ascending numeric order, then every other
-                // string key in insertion order. Newtonsoft preserves textual
-                // object insertion order in Dictionary, but JavaScript has
-                // already canonicalized its integer-index keys by the time the
-                // web evaluator sees Object.values, so .NET must do the same.
-                var indexed = new SortedDictionary<uint, OrderedRawCollectionEntry>();
-                var strings = new List<OrderedRawCollectionEntry>();
-                foreach (var pair in dictionary)
-                {
-                    var entry = new OrderedRawCollectionEntry(
-                        pair.Value,
-                        pair.Key);
-                    if (TryGetEcmaArrayIndex(pair.Key, out uint index))
-                    {
-                        indexed[index] = entry;
-                    }
-                    else
-                    {
-                        strings.Add(entry);
-                    }
-                }
-                foreach (OrderedRawCollectionEntry entry in indexed.Values)
-                {
-                    yield return entry;
-                }
-                foreach (OrderedRawCollectionEntry entry in strings)
-                {
-                    yield return entry;
-                }
-            }
-        }
-
-        private static bool TryGetEcmaArrayIndex(string key, out uint index)
-        {
-            // An index is digits only, so most keys fail on their first char.
-            if (key.Length == 0
-                || key[0] is < '0' or > '9'
-                || !uint.TryParse(
-                    key,
-                    NumberStyles.None,
-                    CultureInfo.InvariantCulture,
-                    out index)
-                || index == uint.MaxValue)
-            {
-                index = 0;
-                return false;
-            }
-            // Canonical text only: "01" is a plain key.
-            return key.Length == 1 || key[0] != '0';
-        }
-
         private static bool CollectionIsList(object? collection)
         {
             if (collection is object?[] or RuntimeSet or EnumerableQuery)
@@ -10077,7 +9970,13 @@ namespace NeoCompose.Runtime.NeoScript
         private struct CollectionCursor : IDisposable
         {
             private readonly object?[]? array;
-            private readonly List<OrderedRawCollectionEntry>? ordered;
+            // A dictionary's keys, taken up front; each value is read live
+            // and a removed key is skipped, as .NET's enumerator does. A
+            // RuntimeDictionary's are its stored keys, read back by identity.
+            // Only a key removed mid-enumeration calls the scripted comparer,
+            // once, and reads on only if the same key text was added back.
+            private readonly IDictionary<string, object?>? dictionary;
+            private readonly object[]? keys;
             private readonly Context? sequenceContext;
             private object? sequenceCursor;
             private object? current;
@@ -10130,10 +10029,19 @@ namespace NeoCompose.Runtime.NeoScript
                     this.array = array;
                     count = array.Length;
                 }
-                else
+                else if (collection is RuntimeDictionary runtime)
                 {
-                    ordered = new List<OrderedRawCollectionEntry>(OrderedRawCollectionEntries(collection));
-                    count = ordered.Count;
+                    this.dictionary = runtime;
+                    keys = runtime.StoredKeys();
+                    count = keys.Length;
+                }
+                else if (collection is IDictionary<string, object?> dictionary)
+                {
+                    this.dictionary = dictionary;
+                    var text = new string[dictionary.Count];
+                    dictionary.Keys.CopyTo(text, 0);
+                    keys = text;
+                    count = text.Length;
                 }
                 Index = -1;
             }
@@ -10142,7 +10050,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 get; private set;
             }
-            internal readonly object Key => sequenceContext is not null || array is not null ? Index : ordered![Index].Key;
+            internal readonly object Key => keys is null ? Index : RuntimeDictionary.StoredKeyText(keys[Index]);
             internal readonly string? ValueId => values ? null : Raw as string;
 
             /// <summary>Whether the collection holds values rather than value ids.</summary>
@@ -10150,7 +10058,7 @@ namespace NeoCompose.Runtime.NeoScript
 
             // The current entry's stored value, read again rather than kept:
             // a field store through the cursor's byref costs a write barrier.
-            internal readonly object? Raw => sequenceContext is not null ? current : array is not null ? array[Index] : ordered![Index].Raw;
+            internal readonly object? Raw => array is null ? current : array[Index];
 
             /// <summary>
             /// Advances to the next entry's stored value; <see cref="ResolveEntry"/>
@@ -10159,6 +10067,13 @@ namespace NeoCompose.Runtime.NeoScript
             internal bool MoveNextUnresolved()
             {
                 ++Index;
+                if (keys is not null)
+                {
+                    while (Index < count && !TryReadEntry(keys[Index], out current))
+                    {
+                        ++Index;
+                    }
+                }
                 if (sequenceContext is null)
                     return Index < count;
                 if (!AdvanceSequenceCursor(sequenceCursor, sequenceContext))
@@ -10168,6 +10083,10 @@ namespace NeoCompose.Runtime.NeoScript
                     : ReadSequenceCurrent(sequenceCursor, sequenceContext);
                 return true;
             }
+
+            private readonly bool TryReadEntry(object key, out object? raw) => dictionary is RuntimeDictionary runtime
+                ? runtime.TryGetStoredValue(key, out raw)
+                : dictionary!.TryGetValue((string)key, out raw);
 
             // An exception filter records fatal termination before finally runs.
             internal bool CaptureFailure(Exception error)

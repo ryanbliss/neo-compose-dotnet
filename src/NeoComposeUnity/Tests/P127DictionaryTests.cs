@@ -8,6 +8,7 @@ using System.Linq;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
+using NeoCompose.Runtime.NeoScript.Hashing;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
@@ -596,6 +597,164 @@ namespace NeoCompose.Tests
             var json = JObject.FromObject(p, JsonSerializer.Create(new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore }));
             Assert.That(json.Property("entries"), Is.Null);
             Assert.DoesNotThrow(() => json.ToObject<Pointer>());
+        }
+
+        // Select over a dictionary with an authored comparer. Reading entries
+        // calls it zero times. In the mutating shapes the callback, on key
+        // "a", overwrites "c", removes "b" and adds a key back: "b" as the same
+        // string object or a fresh equal one, or "B" under a case-insensitive
+        // comparer. As in TS, only the same key text reads on: the same object
+        // is found by identity, the others by one lookup.
+        [TestCase("counting")]
+        [TestCase("nonReflexive")]
+        [TestCase("sameKey")]
+        [TestCase("freshKey")]
+        [TestCase("caseInsensitive")]
+        public void SelectReadsDictionaryEntriesWithoutTheComparer(string shape)
+        {
+            bool mutate = shape is "sameKey" or "freshKey" or "caseInsensitive";
+            var comparer = new CountingComparer(shape switch
+            {
+                "nonReflexive" => (_, _) => false,
+                "caseInsensitive" => (entry, candidate) => string.Equals((string?)entry, (string?)candidate, StringComparison.OrdinalIgnoreCase),
+                _ => (entry, candidate) => object.Equals(entry, candidate),
+            });
+            var dictionary = new RuntimeDictionary(
+                new NSGetterEvaluator.BoundEquality(TestTypeBindings.Of(MemberKind.String), null, ctx),
+                new NeoHashTable<object?, object?>(comparer, NeoHashTableKind.Dictionary));
+            const string removed = "b";
+            dictionary.Add("a", 1d);
+            dictionary.Add(removed, 2d);
+            dictionary.Add("c", 3d);
+            const string hostId = "b6-select-host";
+            data.members[hostId] = new FunctionMember
+            {
+                id = hostId,
+                name = "SelectHost",
+                kind = MemberKind.Function,
+                Modifier = NeoMemberModifierKind.Static,
+                argumentTypes = new[]
+                {
+                    new FunctionArgumentTypeInfo { name = "k", type = MemberKind.String, required = true },
+                    new FunctionArgumentTypeInfo { name = "v", type = MemberKind.Float, required = true },
+                },
+                returnTypeInfo = Type(MemberKind.Float),
+            };
+            client.RegisterNativeFunctionInvokers(new Dictionary<string, NeoClient.NeoNativeFunctionInvoker>
+            {
+                [hostId] = (_, _, args, _) =>
+                {
+                    if (mutate && (string)args[0]! == "a")
+                    {
+                        // The callback's own lookups may use the comparer.
+                        comparer.Paused = true;
+                        dictionary["c"] = 30d;
+                        dictionary.Remove(removed);
+                        dictionary.Add(shape switch
+                        {
+                            "sameKey" => removed,
+                            "freshKey" => new string(removed[0], 1),
+                            _ => "B",
+                        }, 99d);
+                        comparer.Paused = false;
+                    }
+                    return args[1];
+                },
+            });
+            Pointer Read(string id) => new VariablePointer { type = PointerKind.Variable, variableId = id };
+            comparer.Calls = 0;
+            object? result = Eval(new FunctionPointer
+            {
+                type = PointerKind.Function,
+                function = new SelectFunction
+                {
+                    type = FunctionKind.Select,
+                    info = new FunctionCollectionSelectInfo
+                    {
+                        collectionPointer = Value(dictionary),
+                        function = new FunctionWithReturnType
+                        {
+                            compilerRevision = FunctionWithReturnType.CurrentCompilerRevision,
+                            parameters = new[]
+                            {
+                                new Variable { id = "k", typeInfo = Type(MemberKind.String) },
+                                new Variable { id = "v", typeInfo = Type(MemberKind.Float) },
+                            },
+                            typeInfo = Type(MemberKind.Float),
+                            instructions = new Instruction[]
+                            {
+                                new ReturnInstruction
+                                {
+                                    type = InstructionKind.Return,
+                                    pointer = new CallFunctionPointer
+                                    {
+                                        type = PointerKind.CallFunction,
+                                        memberId = hostId,
+                                        receiver = new CallReceiver { kind = CallReceiverKind.Static, memberId = hostId },
+                                        args = new[] { Read("k"), Read("v") },
+                                        callSiteId = "select-host",
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            });
+            Assert.That(result, Is.EqualTo(shape switch
+            {
+                "sameKey" or "freshKey" => new object[] { 1d, 99d, 30d },
+                "caseInsensitive" => new object[] { 1d, 30d },
+                _ => new object[] { 1d, 2d, 3d },
+            }));
+            int calls = comparer.Calls;
+            comparer.Calls = 0;
+            if (shape is "freshKey" or "caseInsensitive")
+                dictionary.ContainsKey(removed);
+            Assert.That(calls, Is.EqualTo(comparer.Calls), "only a key re-added under another object costs one lookup");
+            if (mutate)
+                Assert.That(dictionary.Keys, Is.EqualTo(new[] { "a", "c", shape == "caseInsensitive" ? "B" : "b" }));
+        }
+
+        // A constant hash puts every key in one bucket, so any lookup by key
+        // compares against the whole chain.
+        private sealed class CountingComparer : IEqualityComparer<object?>
+        {
+            private readonly Func<object?, object?, bool> equals;
+
+            internal CountingComparer(Func<object?, object?, bool> equals)
+            {
+                this.equals = equals;
+            }
+
+            internal int Calls
+            {
+                get;
+                set;
+            }
+
+            internal bool Paused
+            {
+                get;
+                set;
+            }
+
+            public new bool Equals(object? entry, object? candidate)
+            {
+                Count();
+                return equals(entry, candidate);
+            }
+
+            public int GetHashCode(object? key)
+            {
+                Count();
+                return 0;
+            }
+
+            private void Count()
+            {
+                if (!Paused)
+                    Calls++;
+            }
         }
     }
 }
