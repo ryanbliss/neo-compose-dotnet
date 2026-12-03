@@ -84,7 +84,8 @@ namespace NeoCompose.Runtime.NeoScript
         }
         /// <summary>
         /// The stored keys in insertion order. <see cref="TryGetStoredValue"/>
-        /// reads each back by identity, so enumerating calls no scripted comparer.
+        /// reads each back by identity, so enumerating calls no scripted
+        /// comparer unless a key is removed along the way.
         /// </summary>
         internal object[] StoredKeys()
         {
@@ -95,12 +96,19 @@ namespace NeoCompose.Runtime.NeoScript
             return keys;
         }
 
-        /// <summary>A stored key's current value; false once the key is removed.</summary>
+        /// <summary>
+        /// A stored key's current value, found by identity. A key removed since
+        /// is looked up once by its text, as a callback may have added it back
+        /// under another key object; false if it is gone.
+        /// </summary>
         internal bool TryGetStoredValue(object storedKey, out object? value)
         {
-            bool found = entries.TryGetValue(storedKey, out KeyValuePair<object, object?> entry);
-            value = entry.Value;
-            return found;
+            if (entries.TryGetValue(storedKey, out KeyValuePair<object, object?> entry))
+            {
+                value = entry.Value;
+                return true;
+            }
+            return TryGetValue(StoredKeyText(storedKey), out value);
         }
 
         public bool TryGetValue(string key, out object? value)

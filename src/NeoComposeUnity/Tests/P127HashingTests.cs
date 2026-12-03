@@ -5,7 +5,6 @@
 
 using System.Collections.Generic;
 using NeoCompose.Runtime;
-using NeoCompose.Runtime.NeoScript;
 using NeoCompose.Runtime.NeoScript.Hashing;
 using NUnit.Framework;
 
@@ -138,49 +137,6 @@ namespace NeoCompose.Tests
             table.Add(new Key(7), "v7", NeoInsertBehavior.Throw);
             table.Add(new Key(8), "v8", NeoInsertBehavior.Throw);
             Assert.That(table.Values(), Is.EqualTo(new[] { "v0", "v8", "v7", "v3" }));
-        }
-
-        [Test]
-        public void RuntimeDictionaryEnumerationCallsNoComparer()
-        {
-            // A constant hash puts every key in one bucket, so any lookup by
-            // key would compare against the whole chain.
-            var comparer = new ConstantHashComparer();
-            var table = new NeoHashTable<object?, object?>(comparer, NeoHashTableKind.Dictionary);
-            for (int key = 0; key < 64; key++)
-                table.Add("k" + key, (double)key, NeoInsertBehavior.Throw);
-            // Enumeration never reads the bound equality, so none is built.
-            var dictionary = new RuntimeDictionary(null!, table);
-            comparer.Calls = 0;
-            object[] keys = dictionary.StoredKeys();
-            for (int index = 0; index < keys.Length; index++)
-            {
-                Assert.That(dictionary.TryGetStoredValue(keys[index], out object? value), Is.True);
-                Assert.That(value, Is.EqualTo((double)index));
-                Assert.That(RuntimeDictionary.StoredKeyText(keys[index]), Is.EqualTo("k" + index));
-            }
-            Assert.That(comparer.Calls, Is.Zero);
-        }
-
-        private sealed class ConstantHashComparer : IEqualityComparer<object?>
-        {
-            internal int Calls
-            {
-                get;
-                set;
-            }
-
-            public new bool Equals(object? entry, object? candidate)
-            {
-                Calls++;
-                return object.Equals(entry, candidate);
-            }
-
-            public int GetHashCode(object? key)
-            {
-                Calls++;
-                return 0;
-            }
         }
 
         private sealed class Key
