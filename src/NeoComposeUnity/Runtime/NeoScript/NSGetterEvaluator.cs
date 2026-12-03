@@ -5007,6 +5007,8 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 if (missingAsNull)
                     return null;
+                if (!declaredMember)
+                    throw KeyNotFound((HeldCollectionType(record, ctx) as CollectionTypeInfo)?.keyEnumId, k, ctx);
                 throw new NSGetterRuntimeError($"Missing key '{k}' on object", NeoErrorContract.NeoKeyNotFoundError);
             }
 
@@ -5384,6 +5386,7 @@ namespace NeoCompose.Runtime.NeoScript
                 && keyPointer is VariablePointer indexVariable && scope.TryReadNumber(indexVariable, out double position))
                 return indexed[ListPosition(indexed.Count, position)];
             NeoWriteBatch batch = ctx.client.PendingScriptWrites!;
+            Member? member = pending.CollectionMember;
             var key = EvalPointer(keyPointer, scope, ctx);
             // Evaluating the key can call a function that commits the held
             // batch, so the entry is the collection's current one.
@@ -5396,18 +5399,25 @@ namespace NeoCompose.Runtime.NeoScript
                 else if (row is ArrayMemberValue array)
                     pending = new NeoWriteBatch.PendingList(array, pending.Ownership, null);
                 else
-                    return ObjectEntryId(row, key);
+                    return ObjectEntryId(row, key, member, ctx);
             }
-            return pending is NeoWriteBatch.PendingList list ? PendingListEntry(list, key) : ObjectEntryId(pending.Row, key);
+            return pending is NeoWriteBatch.PendingList list ? PendingListEntry(list, key) : ObjectEntryId(pending.Row, key, member, ctx);
         }
 
-        private static string ObjectEntryId(MemberValue row, object? key)
+        private static string ObjectEntryId(MemberValue row, object? key, Member? member, Context ctx)
         {
             string k = key as string ?? key?.ToString() ?? "null";
             if (!((ObjectMemberValue)row).value!.TryGetValue(k, out string? entryId))
-                throw new NSGetterRuntimeError($"Missing key '{k}' on object", NeoErrorContract.NeoKeyNotFoundError);
+                throw KeyNotFound((member as DictionaryMember)?.keyEnumId, k, ctx);
             return entryId;
         }
+
+        /// <summary>.NET's missing-key failure, which names an enum key by its option.</summary>
+        /// <remarks>An enum key is its option id; its value is the one-option selection holding it.</remarks>
+        private static NSGetterRuntimeError KeyNotFound(string? keyEnumId, string key, Context ctx) =>
+            NeoCollectionErrors.KeyNotFound(keyEnumId is null
+                ? key
+                : PayloadText(new object?[] { key }, TypeBinding.Closed(new TypeHead(MemberKind.Enum, true, enumId: keyEnumId)), ctx));
 
         private static object? ResolvePendingEntry(NeoWriteBatch.PendingCollection pending, string entryId, Context ctx)
         {
@@ -5436,10 +5446,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (!NeoNumbers.IsWhole(position))
                 throw new NSGetterRuntimeError($"List index must be an integer; got '{position}'", NeoErrorContract.NeoIndexOutOfRangeError);
             if (position < 0 || position >= length)
-            {
-                throw new NSGetterRuntimeError(
-                    $"List index out of bounds: {position}", NeoErrorContract.NeoIndexOutOfRangeError);
-            }
+                throw NeoCollectionErrors.ListIndexRange();
             return (int)position;
         }
 

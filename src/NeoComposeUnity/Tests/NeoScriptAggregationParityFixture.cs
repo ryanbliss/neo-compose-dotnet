@@ -8,6 +8,31 @@ namespace NeoCompose.Tests
     {
         public const string Json = @"{
   ""classes"": [],
+  ""enums"": [
+    {
+      ""id"": ""pending:enum:Query.neo:Tone"",
+      ""name"": ""Tone"",
+      ""options"": {
+        ""pending:enum-option:pending:enum:Query.neo:Tone:Red"": {
+          ""id"": ""pending:enum-option:pending:enum:Query.neo:Tone:Red"",
+          ""name"": ""Red"",
+          ""text"": ""Red""
+        },
+        ""pending:enum-option:pending:enum:Query.neo:Tone:Blue"": {
+          ""id"": ""pending:enum-option:pending:enum:Query.neo:Tone:Blue"",
+          ""name"": ""Blue"",
+          ""text"": ""Blue""
+        }
+      },
+      ""optionKeyOrder"": [
+        ""pending:enum-option:pending:enum:Query.neo:Tone:Red"",
+        ""pending:enum-option:pending:enum:Query.neo:Tone:Blue""
+      ],
+      ""projectId"": ""test-project"",
+      ""createdAt"": 0,
+      ""updatedAt"": 0
+    }
+  ],
   ""evaluateCases"": [
     {
       ""name"": ""group preserves entry identity"",
@@ -16315,7 +16340,7 @@ namespace NeoCompose.Tests
       ""name"": ""dictionary duplicate"",
       ""source"": ""enum Tone { Red, Blue } class Query { public Dictionary<string, int> Result => [1, 2].ToDictionary((n) => \""same\""); }"",
       ""expected"": null,
-      ""expectedError"": ""ToDictionary() found duplicate key 'same'."",
+      ""expectedError"": ""An item with the same key has already been added. Key: same"",
       ""getter"": {
         ""compilerRevision"": 20,
         ""source"": {
@@ -16500,6 +16525,354 @@ namespace NeoCompose.Tests
         ""dependencies"": {
           ""recordIds"": [""builtin:Root"", ""pending:class:Query.neo:Query""],
           ""typeNames"": []
+        }
+      }
+    },
+    {
+      ""name"": ""enum dictionary duplicate"",
+      ""source"": ""enum Tone { Red, Blue } class Query { public Dictionary<Tone, int> Result => [1, 2].ToDictionary((n) => Tone.Blue); }"",
+      ""expected"": null,
+      ""expectedError"": ""An item with the same key has already been added. Key: Blue"",
+      ""getter"": {
+        ""compilerRevision"": 20,
+        ""source"": {
+          ""name"": ""Query.Result"",
+          ""uri"": ""Query.neo"",
+          ""coordinateSpace"": ""file""
+        },
+        ""parameters"": [
+          {
+            ""id"": ""__this__"",
+            ""typeInfo"": {
+              ""type"": 7,
+              ""required"": true,
+              ""classId"": ""pending:class:Query.neo:Query""
+            },
+            ""pointer"": {
+              ""type"": ""value"",
+              ""value"": {
+                ""typeInfo"": {
+                  ""type"": 7,
+                  ""required"": true,
+                  ""classId"": ""pending:class:Query.neo:Query""
+                },
+                ""value"": null
+              }
+            }
+          },
+          {
+            ""id"": ""__root__"",
+            ""typeInfo"": {
+              ""type"": 7,
+              ""required"": true,
+              ""classId"": ""builtin:Root""
+            },
+            ""pointer"": {
+              ""type"": ""value"",
+              ""value"": {
+                ""typeInfo"": {
+                  ""type"": 7,
+                  ""required"": true,
+                  ""classId"": ""builtin:Root""
+                },
+                ""value"": null
+              }
+            }
+          }
+        ],
+        ""instructions"": [
+          {
+            ""type"": ""return"",
+            ""pointer"": {
+              ""type"": ""sequenceConversion"",
+              ""operation"": ""retainCollectionType"",
+              ""pointer"": {
+                ""type"": ""function"",
+                ""function"": {
+                  ""type"": ""collectionQuery"",
+                  ""info"": {
+                    ""collectionPointer"": {
+                      ""type"": ""sequenceConversion"",
+                      ""operation"": ""queryEnumerable"",
+                      ""pointer"": {
+                        ""type"": ""listLiteral"",
+                        ""typeInfo"": {
+                          ""type"": 6,
+                          ""required"": true,
+                          ""entryTypeInfo"": {
+                            ""type"": 2,
+                            ""required"": true
+                          }
+                        },
+                        ""entries"": [
+                          {
+                            ""type"": ""value"",
+                            ""value"": {
+                              ""typeInfo"": {
+                                ""type"": 2,
+                                ""required"": true
+                              },
+                              ""value"": 1
+                            }
+                          },
+                          {
+                            ""type"": ""value"",
+                            ""value"": {
+                              ""typeInfo"": {
+                                ""type"": 2,
+                                ""required"": true
+                              },
+                              ""value"": 2
+                            }
+                          }
+                        ]
+                      },
+                      ""elementType"": {
+                        ""type"": 2,
+                        ""required"": true
+                      }
+                    },
+                    ""op"": ""ToDictionary"",
+                    ""function"": {
+                      ""compilerRevision"": 20,
+                      ""source"": {
+                        ""uri"": ""Query.neo"",
+                        ""coordinateSpace"": ""file"",
+                        ""name"": ""Query.Result <callback>""
+                      },
+                      ""parameters"": [
+                        {
+                          ""id"": ""n"",
+                          ""typeInfo"": {
+                            ""type"": 2,
+                            ""required"": true
+                          },
+                          ""pointer"": {
+                            ""type"": ""value"",
+                            ""value"": {
+                              ""typeInfo"": {
+                                ""type"": 2,
+                                ""required"": true
+                              },
+                              ""value"": null
+                            }
+                          }
+                        }
+                      ],
+                      ""instructions"": [
+                        {
+                          ""type"": ""return"",
+                          ""pointer"": {
+                            ""type"": ""value"",
+                            ""value"": {
+                              ""typeInfo"": {
+                                ""type"": 8,
+                                ""required"": true,
+                                ""enumId"": ""pending:enum:Query.neo:Tone""
+                              },
+                              ""value"": [
+                                ""pending:enum-option:pending:enum:Query.neo:Tone:Blue""
+                              ]
+                            }
+                          },
+                          ""source"": {
+                            ""line"": 1,
+                            ""column"": 105
+                          }
+                        }
+                      ],
+                      ""typeInfo"": {
+                        ""type"": 8,
+                        ""required"": true,
+                        ""enumId"": ""pending:enum:Query.neo:Tone""
+                      }
+                    },
+                    ""enumKey"": true
+                  }
+                },
+                ""source"": {
+                  ""line"": 1,
+                  ""column"": 97
+                }
+              },
+              ""collectionType"": {
+                ""type"": 5,
+                ""required"": true,
+                ""entryTypeInfo"": {
+                  ""type"": 2,
+                  ""required"": true
+                },
+                ""keyEnumId"": ""pending:enum:Query.neo:Tone"",
+                ""readOnly"": true
+              }
+            },
+            ""source"": {
+              ""line"": 1,
+              ""column"": 78
+            }
+          }
+        ],
+        ""typeInfo"": {
+          ""type"": 5,
+          ""required"": true,
+          ""entryTypeInfo"": {
+            ""type"": 2,
+            ""required"": true
+          },
+          ""keyEnumId"": ""pending:enum:Query.neo:Tone""
+        },
+        ""dependencies"": {
+          ""recordIds"": [
+            ""builtin:Root"",
+            ""pending:class:Query.neo:Query"",
+            ""pending:enum:Query.neo:Tone""
+          ],
+          ""typeNames"": [""Tone""]
+        }
+      }
+    },
+    {
+      ""name"": ""enum dictionary missing key"",
+      ""source"": ""enum Tone { Red, Blue } class Query { public int Result { get { Dictionary<Tone, int> d = { [Tone.Red]: 1 }; return d[Tone.Blue]; } } }"",
+      ""expected"": null,
+      ""expectedError"": ""The given key 'Blue' was not present in the dictionary."",
+      ""getter"": {
+        ""compilerRevision"": 20,
+        ""source"": {
+          ""name"": ""Query.Result"",
+          ""uri"": ""Query.neo"",
+          ""coordinateSpace"": ""file""
+        },
+        ""parameters"": [
+          {
+            ""id"": ""__this__"",
+            ""typeInfo"": {
+              ""type"": 7,
+              ""required"": true,
+              ""classId"": ""pending:class:Query.neo:Query""
+            },
+            ""pointer"": {
+              ""type"": ""value"",
+              ""value"": {
+                ""typeInfo"": {
+                  ""type"": 7,
+                  ""required"": true,
+                  ""classId"": ""pending:class:Query.neo:Query""
+                },
+                ""value"": null
+              }
+            }
+          },
+          {
+            ""id"": ""__root__"",
+            ""typeInfo"": {
+              ""type"": 7,
+              ""required"": true,
+              ""classId"": ""builtin:Root""
+            },
+            ""pointer"": {
+              ""type"": ""value"",
+              ""value"": {
+                ""typeInfo"": {
+                  ""type"": 7,
+                  ""required"": true,
+                  ""classId"": ""builtin:Root""
+                },
+                ""value"": null
+              }
+            }
+          }
+        ],
+        ""instructions"": [
+          {
+            ""type"": ""variable"",
+            ""variable"": {
+              ""id"": ""d"",
+              ""typeInfo"": {
+                ""type"": 5,
+                ""required"": true,
+                ""entryTypeInfo"": {
+                  ""type"": 2,
+                  ""required"": true
+                },
+                ""keyEnumId"": ""pending:enum:Query.neo:Tone""
+              },
+              ""pointer"": {
+                ""type"": ""dictLiteral"",
+                ""typeInfo"": {
+                  ""type"": 5,
+                  ""required"": true,
+                  ""entryTypeInfo"": {
+                    ""type"": 2,
+                    ""required"": true
+                  },
+                  ""keyEnumId"": ""pending:enum:Query.neo:Tone""
+                },
+                ""entries"": [
+                  {
+                    ""key"": {
+                      ""type"": ""value"",
+                      ""value"": {
+                        ""typeInfo"": {
+                          ""type"": 3,
+                          ""required"": true
+                        },
+                        ""value"": ""pending:enum-option:pending:enum:Query.neo:Tone:Red""
+                      }
+                    },
+                    ""value"": {
+                      ""type"": ""value"",
+                      ""value"": {
+                        ""typeInfo"": {
+                          ""type"": 2,
+                          ""required"": true
+                        },
+                        ""value"": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            ""source"": {
+              ""line"": 1,
+              ""column"": 65
+            }
+          },
+          {
+            ""type"": ""return"",
+            ""pointer"": {
+              ""type"": ""keyOf"",
+              ""keyOf"": {
+                ""pointer"": {
+                  ""type"": ""variable"",
+                  ""variableId"": ""d""
+                },
+                ""key"": {
+                  ""type"": ""value"",
+                  ""value"": {
+                    ""typeInfo"": {
+                      ""type"": 3,
+                      ""required"": true
+                    },
+                    ""value"": ""pending:enum-option:pending:enum:Query.neo:Tone:Blue""
+                  }
+                }
+              }
+            },
+            ""source"": {
+              ""line"": 1,
+              ""column"": 110
+            }
+          }
+        ],
+        ""typeInfo"": {
+          ""type"": 2,
+          ""required"": true
+        },
+        ""dependencies"": {
+          ""recordIds"": [""builtin:Root"", ""pending:class:Query.neo:Query""],
+          ""typeNames"": [""Tone""]
         }
       }
     },

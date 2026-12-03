@@ -285,7 +285,7 @@ namespace NeoCompose.Tests
             using var client = BuildClient(new JsonMember[] { inner, outer }, ReceiverClass(("Despawn", inner.id), ("Break", outer.id)));
             var node = new NeoMemberNSFunction(client, outer, null);
             var error = Assert.Catch<NSGetterRuntimeError>(() => node.Invoke("receiver-value", Array.Empty<object?>()))!;
-            const string raw = "List index out of bounds: 0";
+            const string raw = "Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')";
             Assert.AreEqual(raw + "\n  NeoScript PlacedObject.Despawn (Classes/PlacedObject.neo:24:17)\n  NeoScript Destructible.Break (Classes/Destructible.neo:11:5)", error.Message);
             Assert.AreEqual(raw, error.Payload.Message);
             Assert.AreEqual(error.Message, NeoScriptDebug.FormatError(error));

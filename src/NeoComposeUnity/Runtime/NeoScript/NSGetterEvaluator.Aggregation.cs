@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using NeoCompose.Runtime.Json;
+using NeoCompose.Runtime.NeoScript.Hashing;
 using NeoCompose.Runtime.NeoScript.Numerics;
 using NeoCompose.Runtime.NeoScript.Ordering;
 
@@ -294,7 +295,8 @@ namespace NeoCompose.Runtime.NeoScript
                     while (cursor.MoveNextUnresolved())
                     {
                         object? entry = cursor.ResolveEntry(ctx);
-                        object? key = keySelector.Project(in cursor, entry);
+                        object? selected = keySelector.Project(in cursor, entry);
+                        object? key = selected;
                         if (info.enumKey && key is object?[] { Length: 1 } options)
                             key = options[0];
                         if (key is not string text)
@@ -302,8 +304,9 @@ namespace NeoCompose.Runtime.NeoScript
                         object? value = info.valueFunction is null ? QueryEntry(entry, info.enumEntries) : valueSelector.Project(in cursor, entry);
                         if (info.op == "ToDictionary")
                         {
+                            // A comparer's Add throws with its own key text, so it hashes once.
                             if (equality is null && result.ContainsKey(text))
-                                throw new NSGetterRuntimeError($"ToDictionary() found duplicate key '{text}'.");
+                                throw NeoHashingErrors.DuplicateKey(info.enumKey ? PayloadText(selected, HeldTypeOf(info.function!.typeInfo), ctx) : text);
                             result.Add(text, value);
                         }
                         else

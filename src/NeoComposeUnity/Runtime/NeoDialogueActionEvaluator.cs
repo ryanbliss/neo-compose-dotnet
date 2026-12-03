@@ -2485,7 +2485,7 @@ namespace NeoCompose.Runtime
                     throw new NSGetterRuntimeError(ListIdAssignmentError);
                 int index = ToInt(indexKey, "List assignment index");
                 if (index < 0 || index >= array.Length)
-                    throw new NSGetterRuntimeError($"List index out of bounds: {index}");
+                    throw NeoCollectionErrors.ListIndexRange();
                 array[index] = assigned;
                 return;
             }
@@ -5101,7 +5101,7 @@ namespace NeoCompose.Runtime
                     int index = mutation == CollectionMutationKind.Insert
                         ? ToInt(args[0], "Insert index") : array.Length;
                     if (index < 0 || index > array.Length)
-                        throw new NSGetterRuntimeError("List.Insert index is out of range.");
+                        throw NeoCollectionErrors.ListInsertRange();
                     var added = new object?[array.Length + 1];
                     Array.Copy(array, 0, added, 0, index);
                     Array.Copy(array, index, added, index + 1, array.Length - index);
@@ -5142,7 +5142,7 @@ namespace NeoCompose.Runtime
                 case CollectionMutationKind.Insert:
                     int index = ToInt(args[0], "Insert index");
                     if (index < 0 || index > list.Count)
-                        throw new NSGetterRuntimeError("List.Insert index is out of range.");
+                        throw NeoCollectionErrors.ListInsertRange();
                     list.Insert(index, args[1]);
                     return;
                 case CollectionMutationKind.Add:
@@ -5179,7 +5179,10 @@ namespace NeoCompose.Runtime
                     }
                     return;
                 case CollectionMutationKind.RemoveAt:
-                    list.RemoveAt(ToInt(args[0], "RemoveAt index"));
+                    int at = ToInt(args[0], "RemoveAt index");
+                    if (at < 0 || at >= list.Count)
+                        throw NeoCollectionErrors.ListIndexRange();
+                    list.RemoveAt(at);
                     return;
                 case CollectionMutationKind.Clear:
                     list.Clear();
@@ -6624,7 +6627,7 @@ namespace NeoCompose.Runtime
                     || index >= parent.value.Length
                     || !client.TryGetValue(parent.value[index], out MemberValue? child))
                 {
-                    throw new NSGetterRuntimeError($"List index out of bounds: {index}");
+                    throw NeoCollectionErrors.ListIndexRange();
                 }
                 return ReadRowValue(child);
             }
@@ -6657,7 +6660,7 @@ namespace NeoCompose.Runtime
                         throw new NSGetterRuntimeError($"Missing list row '{parentRowId}'.");
                     int count = pending?.Count ?? committed!.value?.Length ?? 0;
                     if (index < 0 || index >= count)
-                        throw new NSGetterRuntimeError($"List index out of bounds: {index}");
+                        throw NeoCollectionErrors.ListIndexRange();
                     MemberValue listRow = pending?.Row ?? committed!;
                     string childId = pending is not null ? pending[index] : committed!.value![index];
                     JsonMember entryMember = pending?.EntryMember
@@ -6812,17 +6815,10 @@ namespace NeoCompose.Runtime
                         break;
                     case CollectionMutationKind.RemoveAt:
                         int index = ToInt(args[0], "RemoveAt index");
-                        try
-                        {
-                            var ids = list.ResolveEntryValueIds();
-                            if (index < 0 || index >= ids.Count)
-                                throw new ArgumentOutOfRangeException(nameof(index));
-                            WriteCollection(client, rowId, preparedPlan, batch => list.PrepareRemoveUnorderedEntry(batch.Plan, ids[index]), unordered: true);
-                        }
-                        catch (ArgumentOutOfRangeException)
-                        {
-                            throw new NSGetterRuntimeError($"List index out of bounds: {index}");
-                        }
+                        var ids = list.ResolveEntryValueIds();
+                        if (index < 0 || index >= ids.Count)
+                            throw NeoCollectionErrors.ListIndexRange();
+                        WriteCollection(client, rowId, preparedPlan, batch => list.PrepareRemoveUnorderedEntry(batch.Plan, ids[index]), unordered: true);
                         break;
                     case CollectionMutationKind.Clear:
                         var removedIds = list.ResolveEntryValueIds();
@@ -6925,7 +6921,7 @@ namespace NeoCompose.Runtime
                                     ? ToInt(args[0], "Insert index")
                                     : list.Count;
                                 if (insertionIndex < 0 || insertionIndex > list.Count)
-                                    throw new NSGetterRuntimeError("List.Insert index is out of range.");
+                                    throw NeoCollectionErrors.ListInsertRange();
                                 if (isSet && FindSetEntry(batch, list, args[0], referenceId, ctx) is not null)
                                     return;
                                 string childId;
@@ -6974,7 +6970,7 @@ namespace NeoCompose.Runtime
                             {
                                 int index = ToInt(args[0], "RemoveAt index");
                                 if (index < 0 || index >= list.Count)
-                                    throw new NSGetterRuntimeError($"List index out of bounds: {index}");
+                                    throw NeoCollectionErrors.ListIndexRange();
                                 batch.Release(ownership, list.RemoveAt(index, now), entryMember ?? EntryMember(batch, list, entryTypeInfo), rowId);
                                 return;
                             }

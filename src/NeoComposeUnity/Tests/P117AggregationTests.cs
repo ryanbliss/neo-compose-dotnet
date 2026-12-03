@@ -30,8 +30,11 @@ namespace NeoCompose.Tests
                     test = candidate;
             var getter = JsonConvert.DeserializeObject<FunctionWithReturnType>(test["getter"]!.ToString())!;
             var document = JObject.Parse(File.ReadAllText(Root + "synth-example.json"));
-            foreach (JObject schemaClass in (JArray)JObject.Parse(NeoScriptAggregationParityFixture.Json)["classes"]!)
+            JObject fixture = JObject.Parse(NeoScriptAggregationParityFixture.Json);
+            foreach (JObject schemaClass in (JArray)fixture["classes"]!)
                 document["classes"]![schemaClass["id"]!.Value<string>()!] = schemaClass;
+            foreach (JObject schemaEnum in (JArray)fixture["enums"]!)
+                document["enums"]![schemaEnum["id"]!.Value<string>()!] = schemaEnum;
             using NeoClient client = NeoTestSaveStack.LoadClient(document.ToString());
             var logs = new List<string>();
             var events = new List<NeoScriptDebugEvent>();
