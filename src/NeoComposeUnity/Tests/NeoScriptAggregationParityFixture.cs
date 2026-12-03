@@ -16957,9 +16957,9 @@ namespace NeoCompose.Tests
       }
     },
     {
-      ""name"": ""dictionary numeric key order"",
+      ""name"": ""dictionary numeric keys keep insertion order"",
       ""source"": ""enum Tone { Red, Blue } class Query { public List<string> Result => [2, 10, 1].GroupBy((n) => \""\"" + n).Keys; }"",
-      ""expected"": [""1"", ""2"", ""10""],
+      ""expected"": [""2"", ""10"", ""1""],
       ""expectedError"": null,
       ""getter"": {
         ""compilerRevision"": 20,

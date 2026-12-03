@@ -9889,15 +9889,9 @@ namespace NeoCompose.Runtime.NeoScript
                     Array.Copy(array, raws, array.Length);
                     count = array.Length;
                 }
-                else if (!TryTakeInsertionOrder((IDictionary<string, object?>)collection, out count))
+                else
                 {
-                    foreach (OrderedRawCollectionEntry entry in
-                        OrderedRawCollectionEntries(collection))
-                    {
-                        if (count == raws.Length)
-                            Array.Resize(ref raws, Math.Max(4, count * 2));
-                        raws[count++] = entry.Raw;
-                    }
+                    count = TakeInsertionOrder((IDictionary<string, object?>)collection);
                 }
                 for (int index = 0; index < count && !values && slotTarget is null; index++)
                 {
@@ -9921,36 +9915,20 @@ namespace NeoCompose.Runtime.NeoScript
                 Count = count;
             }
 
-            // Without an array-index key, a dictionary's ordered entries are
-            // its own order, so its values copy without sorting.
-            private bool TryTakeInsertionOrder(IDictionary<string, object?> dictionary, out int count)
+            // A dictionary enumerates in insertion order, as .NET's does.
+            private int TakeInsertionOrder(IDictionary<string, object?> dictionary)
             {
-                count = 0;
                 if (raws.Length < dictionary.Count)
                     raws = new object?[dictionary.Count];
                 if (dictionary is Dictionary<string, object?> concrete)
                 {
-                    // Keys and values enumerate in the same order.
-                    foreach (string key in concrete.Keys)
-                    {
-                        if (TryGetEcmaArrayIndex(key, out _))
-                            return false;
-                    }
                     concrete.Values.CopyTo(raws, 0);
-                    count = concrete.Count;
-                    return true;
+                    return concrete.Count;
                 }
+                int count = 0;
                 foreach (var pair in dictionary)
-                {
-                    if (TryGetEcmaArrayIndex(pair.Key, out _))
-                    {
-                        Array.Clear(raws, 0, count);
-                        count = 0;
-                        return false;
-                    }
                     raws[count++] = pair.Value;
-                }
-                return true;
+                return count;
             }
 
             internal object? Resolve(int index, Context ctx)
@@ -10007,56 +9985,11 @@ namespace NeoCompose.Runtime.NeoScript
             }
             if (collection is IDictionary<string, object?> dictionary)
             {
-                // ECMAScript Object.keys/Object.values order: canonical array
-                // indices first in ascending numeric order, then every other
-                // string key in insertion order. Newtonsoft preserves textual
-                // object insertion order in Dictionary, but JavaScript has
-                // already canonicalized its integer-index keys by the time the
-                // web evaluator sees Object.values, so .NET must do the same.
-                var indexed = new SortedDictionary<uint, OrderedRawCollectionEntry>();
-                var strings = new List<OrderedRawCollectionEntry>();
                 foreach (var pair in dictionary)
                 {
-                    var entry = new OrderedRawCollectionEntry(
-                        pair.Value,
-                        pair.Key);
-                    if (TryGetEcmaArrayIndex(pair.Key, out uint index))
-                    {
-                        indexed[index] = entry;
-                    }
-                    else
-                    {
-                        strings.Add(entry);
-                    }
-                }
-                foreach (OrderedRawCollectionEntry entry in indexed.Values)
-                {
-                    yield return entry;
-                }
-                foreach (OrderedRawCollectionEntry entry in strings)
-                {
-                    yield return entry;
+                    yield return new OrderedRawCollectionEntry(pair.Value, pair.Key);
                 }
             }
-        }
-
-        private static bool TryGetEcmaArrayIndex(string key, out uint index)
-        {
-            // An index is digits only, so most keys fail on their first char.
-            if (key.Length == 0
-                || key[0] is < '0' or > '9'
-                || !uint.TryParse(
-                    key,
-                    NumberStyles.None,
-                    CultureInfo.InvariantCulture,
-                    out index)
-                || index == uint.MaxValue)
-            {
-                index = 0;
-                return false;
-            }
-            // Canonical text only: "01" is a plain key.
-            return key.Length == 1 || key[0] != '0';
         }
 
         private static bool CollectionIsList(object? collection)

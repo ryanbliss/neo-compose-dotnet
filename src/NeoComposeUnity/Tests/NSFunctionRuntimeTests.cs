@@ -5903,7 +5903,7 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void Invoke_ForEachDictionaryMatchesEcmaScriptPropertyOrder()
+        public void Invoke_ForEachDictionaryKeepsInsertionOrder()
         {
             PrimitiveTypeInfo stringType = StringType();
             CollectionTypeInfo dictionaryType = DictionaryType(stringType);
@@ -5940,22 +5940,21 @@ namespace NeoCompose.Tests
                 },
                 Return(Variable("seen")));
             NSFunctionMember function = ScriptFunction(
-                "fn-foreach-ecma-order",
-                "ForEachEcmaOrder",
+                "fn-foreach-insertion-order",
+                "ForEachInsertionOrder",
                 false,
                 stringType,
                 Array.Empty<FunctionArgumentTypeInfo>(),
                 body);
             NeoClient client = BuildClient(
                 new JsonMember[] { function },
-                ReceiverClass(("ForEachEcmaOrder", function.id)));
+                ReceiverClass(("ForEachInsertionOrder", function.id)));
 
             object? result = new NeoMemberNSFunction(client, function, null)
                 .Invoke("receiver-value", Array.Empty<object?>());
 
-            // Array indices: 0, 2, 10, 4294967294. Remaining string keys
-            // retain insertion order: a, 01, 4294967295.
-            Assert.AreEqual("GBAECDF", result);
+            // Integer-like keys keep their place, as in .NET (#2451).
+            Assert.AreEqual("ABCDEFG", result);
         }
 
         [Test]
