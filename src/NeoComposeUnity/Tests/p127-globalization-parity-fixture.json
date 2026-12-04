@@ -429,14 +429,14 @@
       "source": [
         "class D { public static void M() { IFormatProvider p = \"x\"; } }"
       ],
-      "message": "Classes/Diag.neo:1:36 — project-function-compile: Function 'D.M': Cannot use string as assign of type IFormatProvider"
+      "message": "Classes/Diag.neo:1:56 — no-implicit-conversion: Type 'string' does not convert implicitly to 'IFormatProvider'."
     },
     {
       "name": "NumberFormatAsCulture",
       "source": [
         "class D { public static void M() { CultureInfo c = NumberFormatInfo.InvariantInfo; } }"
       ],
-      "message": "Classes/Diag.neo:1:36 — project-function-compile: Function 'D.M': Cannot use NumberFormatInfo as assign of type CultureInfo"
+      "message": "Classes/Diag.neo:1:52 — no-implicit-conversion: Type 'NumberFormatInfo' does not convert implicitly to 'CultureInfo'."
     }
   ]
 }
