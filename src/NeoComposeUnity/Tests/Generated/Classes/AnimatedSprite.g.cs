@@ -117,7 +117,7 @@ namespace Assets.Scripts.Neo
             return NeoGeneratedTypesSupport.ApplyVariant(this, variant);
         }
 
-        public static NeoClassRef<AnimatedSprite> Definition { get; } = new NeoClassRef<AnimatedSprite>("class-animated-sprite");
+        public new static NeoClassRef<AnimatedSprite> Definition { get; } = new NeoClassRef<AnimatedSprite>("class-animated-sprite");
 
         public virtual int X
         {
