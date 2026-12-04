@@ -142,11 +142,12 @@ namespace NeoCompose.Tests
                 type = PointerKind.Function,
                 function = new TextOpFunction { type = FunctionKind.TextOp, info = new FunctionTextOpInfo { number = number, op = op, argPointers = args.Select(Value).ToArray() } },
             });
-            Assert.That(Text("int", TextOpKind.Format, 255d, "X"), Is.EqualTo("FF"));
             Assert.That(Text("float", TextOpKind.Parse, "1e1000"), Is.EqualTo(double.PositiveInfinity));
             Assert.That(Text("float", TextOpKind.TryParse, "NaN"), Is.NaN);
             Assert.That(Text("decimal", TextOpKind.Parse, "1,234.5"), Is.EqualTo("1234.5"));
             Assert.That(Text("int", TextOpKind.TryParse, "garbage"), Is.Null);
+            var retired = Assert.Throws<NeoScriptPreExecutionValidationError>(() => Text("int", "format", 255d, "X"));
+            Assert.AreEqual("Unknown numeric text operation 'format'.", retired!.Message);
             Assert.That(Primitive(Type(MemberKind.String), "ToString", "text", new Provider()), Is.EqualTo("text"));
             Assert.That(Primitive(Type(MemberKind.Bool), "ToString", true, new Provider()), Is.EqualTo("True"));
         }

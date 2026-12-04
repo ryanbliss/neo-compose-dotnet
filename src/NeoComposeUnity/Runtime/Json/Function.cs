@@ -423,8 +423,8 @@ namespace NeoCompose.Runtime.Json
         /// <summary>One of <see cref="TextOpKind"/>.</summary>
         public string op = null!;
         /// <summary>
-        /// The primitive a number op parses or formats (<c>int</c>,
-        /// <c>float</c>, or <c>decimal</c>); absent on string ops.
+        /// The primitive a number op parses (<c>int</c>, <c>float</c>, or
+        /// <c>decimal</c>); absent on string ops.
         /// </summary>
         public string? number;
         /// <summary>

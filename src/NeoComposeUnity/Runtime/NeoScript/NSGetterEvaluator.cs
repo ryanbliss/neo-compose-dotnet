@@ -9210,21 +9210,6 @@ namespace NeoCompose.Runtime.NeoScript
             return (int)number;
         }
 
-        /// <summary>A <c>decimal</c> as its canonical string, an <c>int</c> or <c>float</c> as a double.</summary>
-        private static object TextNumberArgument(object?[] args, int index, string member, string number)
-        {
-            object? value = TextArgument(args, index, member);
-            if (number == NeoText.Decimal)
-            {
-                if (value is not string text)
-                    throw new NSGetterRuntimeError($"{member} argument {index + 1} must be a decimal.", NeoErrorContract.NeoArgumentError);
-                return text;
-            }
-            if (!TryAsDouble(value, out double numeric))
-                throw new NSGetterRuntimeError($"{member} argument {index + 1} must be a {number}.", NeoErrorContract.NeoArgumentError);
-            return numeric;
-        }
-
         /// <summary>A <see cref="TextOpKind"/> as authors write it, for runtime error text.</summary>
         private static string TextOpMemberName(string op)
         {
@@ -9258,8 +9243,6 @@ namespace NeoCompose.Runtime.NeoScript
                     return "Parse";
                 case TextOpKind.TryParse:
                     return "TryParse";
-                case TextOpKind.Format:
-                    return "ToString";
                 default:
                     return op;
             }
