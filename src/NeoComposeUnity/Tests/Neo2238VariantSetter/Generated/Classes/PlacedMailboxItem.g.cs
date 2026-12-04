@@ -121,7 +121,7 @@ namespace NeoCompose.Tests.VariantOverrides
                     "d92773cf-c698-4c96-8eb3-d941e7527399");
         }
 
-        public static NeoClassRef<PlacedMailboxItem> Definition { get; } = new NeoClassRef<PlacedMailboxItem>("87c6539c-9525-4953-9839-73151b1aa227");
+        public new static NeoClassRef<PlacedMailboxItem> Definition { get; } = new NeoClassRef<PlacedMailboxItem>("87c6539c-9525-4953-9839-73151b1aa227");
 
         NeoReadOnlyList<IReadOnlyNeoPlacementTile> IReadOnlyNeoObject.PlacementTiles
         {
