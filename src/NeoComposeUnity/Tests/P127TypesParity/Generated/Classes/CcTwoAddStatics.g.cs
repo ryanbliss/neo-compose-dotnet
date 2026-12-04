@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class CcTwoAddStatics : NeoGeneratedClassValue, IReadOnlyCcTwoAddStatics
     {
         internal CcTwoAddStatics(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "fe0698c2-ec7e-48b4-8b6f-cd523f13ded9", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "9b2d6b62-f4ef-4a0b-9d7b-ca1ce8db50d4", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,14 +39,14 @@ namespace NeoCompose.Tests.P127TypesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "b947dceb-481a-41ed-a99e-67b44503518e", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "ea155a2b-3277-4493-b662-1ec02c7ce77f", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberClassWritable>();
                 return global::NeoCompose.Tests.P127TypesParity.CcTwoAdd.CreateWritable(client, (NeoMemberClassWritable)child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "b947dceb-481a-41ed-a99e-67b44503518e", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "ea155a2b-3277-4493-b662-1ec02c7ce77f", NeoValueOwnership.Session);
                 binding.BindValue(value);
             }
         }
@@ -59,7 +59,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "fe0698c2-ec7e-48b4-8b6f-cd523f13ded9");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "9b2d6b62-f4ef-4a0b-9d7b-ca1ce8db50d4");
         }
 
         internal static CcTwoAddStatics Create(NeoClient client, NeoMemberClass node)

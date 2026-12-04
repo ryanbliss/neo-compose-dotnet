@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class RoGen<T> : NeoGeneratedClassValue, IReadOnlyRoGen<T>
     {
         internal RoGen(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "eb1f2060-8e92-4a94-ad57-f2f4fed97f51", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "f32296c5-03a8-4a35-9821-2f6ac23e9719", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -36,8 +36,8 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "0076be54-acc0-4b07-807e-6e49e2d2e520" => (RoGen<T>)(object)new RoGenKid(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "eb1f2060-8e92-4a94-ad57-f2f4fed97f51" => new RoGen<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "2e583acc-2533-40d4-9081-6b96d0e46b5a" => (RoGen<T>)(object)new RoGenKid(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "f32296c5-03a8-4a35-9821-2f6ac23e9719" => new RoGen<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'RoGen' without a concrete client type id."),
                 };
             });
@@ -50,8 +50,8 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "0076be54-acc0-4b07-807e-6e49e2d2e520" => (RoGen<T>)(object)new RoGenKid(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "eb1f2060-8e92-4a94-ad57-f2f4fed97f51" => new RoGen<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "2e583acc-2533-40d4-9081-6b96d0e46b5a" => (RoGen<T>)(object)new RoGenKid(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "f32296c5-03a8-4a35-9821-2f6ac23e9719" => new RoGen<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'RoGen' without a concrete client type id."),
                 };
             });

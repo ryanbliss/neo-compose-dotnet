@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class Shape : NeoGeneratedClassValue, IReadOnlyShape
     {
         internal Shape(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "78b5c337-7b70-4282-adbd-06532b4b7a5c", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "e6000640-bfc9-4938-a1ff-9a17121a8f11", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "78b5c337-7b70-4282-adbd-06532b4b7a5c");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "e6000640-bfc9-4938-a1ff-9a17121a8f11");
         }
 
         internal static Shape Create(NeoClient client, NeoMemberClass node)

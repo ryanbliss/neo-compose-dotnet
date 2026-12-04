@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class Silent : NeoGeneratedClassValue, IReadOnlySilent
     {
         internal Silent(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "63bc4e93-bca4-4072-9764-090165b2e072", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "a4adb2fd-6da1-481b-a6b2-d61b353d5ab5", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "63bc4e93-bca4-4072-9764-090165b2e072");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a4adb2fd-6da1-481b-a6b2-d61b353d5ab5");
         }
 
         internal static Silent Create(NeoClient client, NeoMemberClass node)

@@ -73,6 +73,14 @@ namespace NeoCompose.Tests.P127TypesParity
             return TryWritable<NeoLayerGroupBase>(out writable);
         }
 
+        IReadOnlyNeoCollider? IReadOnlyNeoObjectBase.Collider
+        {
+            get
+            {
+                return (IReadOnlyNeoCollider?)(object)((NeoObjectBase)this).Collider!;
+            }
+        }
+
         NeoReadOnlyVector3 IReadOnlyNeoObjectBase.Position
         {
             get
@@ -89,38 +97,30 @@ namespace NeoCompose.Tests.P127TypesParity
             }
         }
 
-        IReadOnlyNeoCollider? IReadOnlyNeoObjectBase.Collider
-        {
-            get
-            {
-                return (IReadOnlyNeoCollider?)(object)((NeoObjectBase)this).Collider!;
-            }
-        }
-
         public new sealed class Fields
         {
             private Fields() {}
+
+            public static readonly NeoField<NeoCollider?> Collider = new("Collider");
+
+            public static readonly NeoField<bool> Enabled = new("Enabled");
 
             public static readonly NeoField<string> Name = new("Name");
 
             public static readonly NeoField<NeoVector3> Position = new("Position");
 
             public static readonly NeoField<NeoVector3> Size = new("Size");
-
-            public static readonly NeoField<bool> Enabled = new("Enabled");
-
-            public static readonly NeoField<NeoCollider?> Collider = new("Collider");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
         {
             return new Dictionary<INeoField, Func<string?>>
             {
+                [Fields.Collider] = () => null,
+                [Fields.Enabled] = () => null,
                 [Fields.Name] = () => null,
                 [Fields.Position] = () => null,
                 [Fields.Size] = () => null,
-                [Fields.Enabled] = () => null,
-                [Fields.Collider] = () => null,
             };
         }
 
@@ -138,11 +138,11 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return new Dictionary<INeoField, Func<object?>>
             {
+                [Fields.Collider] = () => Collider,
+                [Fields.Enabled] = () => Enabled,
                 [Fields.Name] = () => Name,
                 [Fields.Position] = () => Position,
                 [Fields.Size] = () => Size,
-                [Fields.Enabled] = () => Enabled,
-                [Fields.Collider] = () => Collider,
             };
         }
 
