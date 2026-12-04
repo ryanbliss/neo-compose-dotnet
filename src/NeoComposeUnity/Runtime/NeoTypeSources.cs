@@ -966,9 +966,11 @@ namespace NeoCompose.Runtime
                         .Where(property => property.Value.Type != JTokenType.Undefined)
                         .Where(property => !unlabeled || property.Name != "names")
                         .OrderBy(property => property.Name, StringComparer.Ordinal)
-                        .Select(property => JsonConvert.SerializeObject(property.Name) + ":" + Canonical(property.Value, labels))) + "}";
+                        .Select(property => NeoJsonString.Quote(property.Name) + ":" + Canonical(property.Value, labels))) + "}";
                 case JArray array:
                     return "[" + string.Join(",", array.Select(item => Canonical(item, labels))) + "]";
+                case JValue { Type: JTokenType.String } text:
+                    return NeoJsonString.Quote((string)text.Value!);
                 default:
                     return token.ToString(Formatting.None);
             }

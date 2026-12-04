@@ -3169,31 +3169,16 @@ namespace NeoCompose.Runtime
         {
             string encodedValue = numericValue
                 ? value
-                : EncodeVirtualPathString(value);
+                : NeoJsonString.Quote(value);
             return string.Concat(
                 parent,
                 "/{\"kind\":\"",
                 kind,
                 "\",",
-                EncodeVirtualPathString(valueName),
+                NeoJsonString.Quote(valueName),
                 ":",
                 encodedValue,
                 "}");
-        }
-
-        /// <summary>
-        /// <see cref="Newtonsoft.Json.JsonConvert.ToString(string)"/>, without
-        /// its writer for the printable ASCII that names and keys almost
-        /// always are: such a string needs no escape, only its quotes.
-        /// </summary>
-        private static string EncodeVirtualPathString(string value)
-        {
-            foreach (char c in value)
-            {
-                if (c < ' ' || c > '~' || c == '"' || c == '\\')
-                    return Newtonsoft.Json.JsonConvert.ToString(value);
-            }
-            return string.Concat("\"", value, "\"");
         }
 
         /// <summary>
