@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 - Tests: the vendored registry and globalization parity fixtures carry Compose's new wording for a value that does not convert implicitly, such as "Type 'string' does not convert implicitly to 'ImageRef'.", under the `no-implicit-conversion` rule (ryanbliss/neo-compose#2385). No runtime or API changes.
-- Removed: the evaluator no longer reads the legacy `textOp` `format` IR, and `TextOpKind.Format` is gone. Compiler revision 20 lowers `ToString(format)` through the primitive member, and the SDK runs only revision 20, so no export it accepts carries the old form. A body that still did would fail with "Unknown numeric text operation 'format'." `int.Parse(s)` and `int.TryParse(s)` keep their `textOp` form (ryanbliss/neo-compose#2464).
+- Removed: the evaluator no longer reads the legacy `textOp` `format` IR, and `TextOpKind.Format` is gone. Compiler revision 20 lowers `ToString(format)` through the primitive member, and only a revision 19 or earlier body carries the old form. Loading such an export still works. Running one of its bodies fails the existing revision check first, which says to run `neo pull` and `neo export`. "Unknown numeric text operation 'format'." appears only for a stale op inside a body stamped revision 20. `int.Parse(s)` and `int.TryParse(s)` keep their `textOp` form (ryanbliss/neo-compose#2464).
 
 ## [0.84.1] - 2026-12-03
 
