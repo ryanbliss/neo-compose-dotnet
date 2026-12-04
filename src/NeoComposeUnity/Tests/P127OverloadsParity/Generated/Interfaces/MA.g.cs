@@ -16,7 +16,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         int M(int x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "8b3a3e6d-b981-471d-96b2-ad373f9ce42a", NeoInterfaceBody.Function, client.TypeArguments.Of<MA>(), "8b3a3e6d-b981-471d-96b2-ad373f9ce42a", client.TypeArguments.Of<MA>(), new object?[] { x });
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "ca8888d2-1fe5-49bb-b112-a5121f9683b3", NeoInterfaceBody.Function, client.TypeArguments.Of<MA>(), "ca8888d2-1fe5-49bb-b112-a5121f9683b3", client.TypeArguments.Of<MA>(), new object?[] { x });
             return Convert.ToInt32(result);
         }
     }

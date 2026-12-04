@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class RcMoveStore : NeoGeneratedClassValue, IReadOnlyRcMoveStore
     {
         internal RcMoveStore(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "a061290b-b7e6-421a-8a54-d51dec2b92a7", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "ff231391-48df-4e2f-98c8-6f294861c904", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,14 +39,14 @@ namespace NeoCompose.Tests.P127TypesParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "502ca288-cfb7-4593-97c8-8eae18140329", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "16f26b62-dd0d-4a01-aafb-d2fad1fc9a3c", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberClassWritable>();
                 return global::NeoCompose.Tests.P127TypesParity.RcPen.CreateWritable(client, (NeoMemberClassWritable)child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "502ca288-cfb7-4593-97c8-8eae18140329", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "16f26b62-dd0d-4a01-aafb-d2fad1fc9a3c", NeoValueOwnership.Session);
                 binding.BindValue(value);
             }
         }
@@ -59,7 +59,7 @@ namespace NeoCompose.Tests.P127TypesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a061290b-b7e6-421a-8a54-d51dec2b92a7");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "ff231391-48df-4e2f-98c8-6f294861c904");
         }
 
         internal static RcMoveStore Create(NeoClient client, NeoMemberClass node)

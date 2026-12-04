@@ -141,6 +141,28 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void ReadOnlySessionList_AddsButKeepsItsSlot()
+        {
+            NeoClient client = BuildClient(data =>
+                data.members["static-names"].Mutability = NeoMemberMutabilityKind.ReadOnly);
+            NeoStaticBinding binding = NeoGeneratedTypesSupport.StaticBinding(
+                client,
+                "static-names",
+                NeoValueOwnership.Session);
+
+            // #2387: readonly guards the slot, not the list it holds.
+            NeoMemberListWritable writable =
+                binding.GetOrCreateWritableNode<NeoMemberListWritable>(
+                    Array.Empty<string>());
+            writable.AddSerialized(NeoGeneratedTypesSupport.Value("Ada"));
+
+            Assert.AreEqual(1, binding.GetRequiredNode<NeoMemberListWritable>().Count);
+            InvalidOperationException error = Assert.Throws<InvalidOperationException>(() =>
+                binding.SetValue(null));
+            StringAssert.Contains("is read-only", error.Message);
+        }
+
+        [Test]
         public void ClassSchemaProjection_ExcludesStaticMembersFromInstances()
         {
             NeoClient client = BuildClient();

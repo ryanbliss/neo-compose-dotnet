@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class CcKitten : NeoGeneratedClassValue, IReadOnlyCcKitten
     {
         internal CcKitten(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "de438214-09fa-44dc-9d1c-b0e774578b06", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "12f1f976-51c1-4297-8f69-86b17d785be0", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "de438214-09fa-44dc-9d1c-b0e774578b06",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("N", "cd3100b1-b706-427c-80ad-20edbbd300ed", N)
+                "12f1f976-51c1-4297-8f69-86b17d785be0",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("N", "dddd06a9-0fd2-4157-96c8-129905b56ef2", N)
             );
         }
 

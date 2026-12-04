@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class CSF : NeoGeneratedClassValue, IReadOnlyCSF
     {
         internal CSF(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "20403667-b93f-401d-b7e0-118ca80c93b8", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "61d4d312-389d-42b3-921d-1aeaea4c4854", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "20403667-b93f-401d-b7e0-118ca80c93b8");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "61d4d312-389d-42b3-921d-1aeaea4c4854");
         }
 
         internal static CSF Create(NeoClient client, NeoMemberClass node)

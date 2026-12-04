@@ -204,10 +204,14 @@ namespace NeoCompose.Runtime
         public TNode GetOrCreateWritableNode<TNode>(object? initialValue)
             where TNode : NeoMember
         {
-            EnsureWritable();
+            // readonly guards a collection's slot, not its membership, so an
+            // unset readonly collection static publishes its initial value here.
+            EnsureWritable(initializing: member is ListMember or DictionaryMember);
             if (!TryGetNode(out TNode? node))
             {
-                Materialize(initialValue);
+                var plan = new NeoWritePlan(client);
+                PrepareInitialValue(plan, initialValue);
+                plan.Commit();
                 if (!TryGetNode(out node))
                 {
                     throw new System.InvalidOperationException(
@@ -301,11 +305,6 @@ namespace NeoCompose.Runtime
         {
             EnsureWritable();
             return client.RestoreStaticBinding(member.id, Ownership);
-        }
-
-        private void Materialize(object? initialValue)
-        {
-            WritePayload(initialValue);
         }
 
         private void WritePayload(object? payload)

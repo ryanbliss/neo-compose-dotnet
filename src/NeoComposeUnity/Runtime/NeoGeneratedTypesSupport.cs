@@ -7832,10 +7832,6 @@ namespace NeoCompose.Runtime
                 return false;
             }
             Fixedness fixedness = FixednessOf(member, Fixedness.Writable);
-            // An instance's constructor can still change the membership of
-            // its readonly collection.
-            if (fixedness == Fixedness.ReadOnly && member is ListMember or DictionaryMember)
-                return false;
             ConstructorSchemaCache cache = ConstructorSchemaCaches.GetOrCreateValue(client);
             string identity = member.RuntimeDeclarationIdentity;
             lock (cache.gate)
@@ -8040,6 +8036,9 @@ namespace NeoCompose.Runtime
                     }
                 case ListMember listMember:
                     {
+                        // Each instance can change a readonly collection's membership.
+                        if (scope.fixedness == Fixedness.ReadOnly)
+                            return true;
                         string[]? entries = body switch
                         {
                             ArrayMemberValueBase declared => declared.value,
@@ -8058,6 +8057,8 @@ namespace NeoCompose.Runtime
                     }
                 case DictionaryMember dictionaryMember:
                     {
+                        if (scope.fixedness == Fixedness.ReadOnly)
+                            return true;
                         Dictionary<string, string>? entries = body switch
                         {
                             ObjectMemberValueBase declared => declared.value,
@@ -8097,8 +8098,8 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// Whether a fixed collection's entries vary. Its membership is fixed;
-        /// each entry keeps its own storage.
+        /// Whether a fixed collection's entries vary. Only an Immutable
+        /// collection's membership is fixed; each entry keeps its own storage.
         /// </summary>
         private static bool EntriesVary(
             NeoClient client,
@@ -8164,6 +8165,9 @@ namespace NeoCompose.Runtime
                         if (EntryTypeHoldsWritable(client, id, fixedness, walk))
                             return true;
                     return false;
+                // A readonly collection's membership can change.
+                case ListMember or DictionaryMember when fixedness == Fixedness.ReadOnly:
+                    return true;
                 case ListMember listMember:
                     return EntryTypeHoldsWritable(client, listMember.entryMemberId, fixedness, walk);
                 case DictionaryMember dictionaryMember:

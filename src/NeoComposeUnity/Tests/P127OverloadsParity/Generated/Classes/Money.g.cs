@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class Money : NeoGeneratedClassValue, IReadOnlyMoney
     {
         internal Money(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "19b9ca6c-ad65-48e1-a0db-dc637dda0632", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "842cd5a7-4a2f-44c9-9f45-d6e33023c7a7", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -41,14 +41,14 @@ namespace NeoCompose.Tests.P127OverloadsParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "1b0aa076-9332-44ba-9a1d-3e2db4355590", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "59ea6e44-7d89-4d0d-a911-48da1348beec", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberInt>();
                 return NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Count' has no value.");
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "1b0aa076-9332-44ba-9a1d-3e2db4355590", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "59ea6e44-7d89-4d0d-a911-48da1348beec", NeoValueOwnership.Session);
                 binding.SetValue(NeoGeneratedTypesSupport.Value(value));
             }
         }
@@ -56,7 +56,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static int K(int x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "6ab96df7-6a2b-4fa9-89ac-e2e94bfc51c1");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "213e1f93-b69d-4ff9-902b-c1eae1bff9c9");
             var result = node.InvokeStatic((object?)(x));
             return Convert.ToInt32(result);
         }
@@ -69,7 +69,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "19b9ca6c-ad65-48e1-a0db-dc637dda0632");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "842cd5a7-4a2f-44c9-9f45-d6e33023c7a7");
         }
 
         internal static Money Create(NeoClient client, NeoMemberClass node)
@@ -124,7 +124,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
 
         public int K(float x)
         {
-            var result = InvokeFunction("K#1be938f7-f184-4bd8-a9d7-ff335c5931e7", (object?)(x));
+            var result = InvokeFunction("K#8eed95e1-1969-4ca2-b7c6-f17c1ce7524e", (object?)(x));
             return Convert.ToInt32(result);
         }
 

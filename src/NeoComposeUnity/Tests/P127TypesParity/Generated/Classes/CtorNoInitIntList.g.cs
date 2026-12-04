@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class CtorNoInitIntList : NeoGeneratedClassValue, IReadOnlyCtorNoInitIntList
     {
         internal CtorNoInitIntList(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "9d454afe-0575-4461-bb99-1f82add93659", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "a9d15eb3-b5a2-404f-9e95-54b8d030a4c1", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,12 +37,12 @@ namespace NeoCompose.Tests.P127TypesParity
         }
 
         public CtorNoInitIntList(IReadOnlyList<int> v)
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "9d454afe-0575-4461-bb99-1f82add93659", "7d399b05-6891-4faf-b01d-26e7b1c71970", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("v", v) }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "a9d15eb3-b5a2-404f-9e95-54b8d030a4c1", "1e524798-d7e5-494e-b114-5abeab199625", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("v", v) }), false, NeoValueOwnership.Session)
         {
         }
 
         public CtorNoInitIntList()
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "9d454afe-0575-4461-bb99-1f82add93659", null, new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "a9d15eb3-b5a2-404f-9e95-54b8d030a4c1", null, new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { }), false, NeoValueOwnership.Session)
         {
         }
 
@@ -53,7 +53,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "bc822709-510d-4fb4-b354-3a8cf6b97d3b" => new CtorBaseIntList(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "158a08ad-c366-47bc-bf4c-366495c090ad" => new CtorBaseIntList(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new CtorNoInitIntList(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -66,7 +66,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "bc822709-510d-4fb4-b354-3a8cf6b97d3b" => new CtorBaseIntList(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "158a08ad-c366-47bc-bf4c-366495c090ad" => new CtorBaseIntList(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new CtorNoInitIntList(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
@@ -76,8 +76,8 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "bc822709-510d-4fb4-b354-3a8cf6b97d3b" => new CtorBaseIntList(client, value, !saved),
-                "9d454afe-0575-4461-bb99-1f82add93659" => new CtorNoInitIntList(client, value, !saved),
+                "158a08ad-c366-47bc-bf4c-366495c090ad" => new CtorBaseIntList(client, value, !saved),
+                "a9d15eb3-b5a2-404f-9e95-54b8d030a4c1" => new CtorNoInitIntList(client, value, !saved),
                 _ => null,
             };
         }

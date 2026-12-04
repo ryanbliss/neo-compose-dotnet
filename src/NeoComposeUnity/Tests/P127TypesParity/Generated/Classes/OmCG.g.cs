@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class OmCG<T> : NeoGeneratedClassValue, IReadOnlyOmCG<T>
     {
         internal OmCG(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "f0b327a8-54ea-4d3a-bab8-0e958203398b", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "80d72fe4-1e0f-4bb9-98ed-47b304e6ecc7", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -36,7 +36,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "f0b327a8-54ea-4d3a-bab8-0e958203398b" => new OmCG<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "80d72fe4-1e0f-4bb9-98ed-47b304e6ecc7" => new OmCG<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'OmCG' without a concrete client type id."),
                 };
             });
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "f0b327a8-54ea-4d3a-bab8-0e958203398b" => new OmCG<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "80d72fe4-1e0f-4bb9-98ed-47b304e6ecc7" => new OmCG<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'OmCG' without a concrete client type id."),
                 };
             });

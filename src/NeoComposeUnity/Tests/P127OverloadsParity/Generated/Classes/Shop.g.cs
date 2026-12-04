@@ -35,7 +35,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class Shop : NeoGeneratedClassValue, IReadOnlyShop
     {
         internal Shop(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "7f3c03dc-3663-4927-9e08-389dac93e8d7", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "a16d6b17-672e-4e74-862c-d4e27f56578c", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -54,8 +54,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "7f3c03dc-3663-4927-9e08-389dac93e8d7",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Money", "5d01a46a-a6b8-485d-b5a5-0f22a9d816b9", Money)
+                "a16d6b17-672e-4e74-862c-d4e27f56578c",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Money", "0e0141f6-3e0d-4387-951b-15ecddf05a11", Money)
             );
         }
 

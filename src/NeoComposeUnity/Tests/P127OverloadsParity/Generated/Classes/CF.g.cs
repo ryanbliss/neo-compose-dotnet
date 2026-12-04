@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class CF : NeoGeneratedClassValue, IReadOnlyCF
     {
         internal CF(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "fe35075e-179d-400c-a5b3-08eb3c73eff6", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "124e1c4c-595d-42dc-a031-721764ea5146", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static int M<T>(T t) where T : class, INum<T>
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "89de9aff-d3b5-4050-8a03-c215bb2415ff");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "fbfce05a-d24d-442f-a803-1a5f5771e210");
             var result = node.InvokeGenericStatic(new object?[] { t }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return Convert.ToInt32(result);
         }
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static int M(object o)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "3ba4101b-64f1-4b53-b7bb-df17a7e86dbe");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "31935de6-000f-4872-93db-c055eb92291a");
             var result = node.InvokeStatic((object?)(o));
             return Convert.ToInt32(result);
         }
@@ -58,7 +58,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "fe35075e-179d-400c-a5b3-08eb3c73eff6");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "124e1c4c-595d-42dc-a031-721764ea5146");
         }
 
         internal static CF Create(NeoClient client, NeoMemberClass node)

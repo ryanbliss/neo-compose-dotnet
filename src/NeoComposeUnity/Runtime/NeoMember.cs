@@ -978,8 +978,10 @@ namespace NeoCompose.Runtime
 
         private void RequireMutableStaticValue()
         {
-            // A read-only class handle still permits writes to the referenced object's fields.
-            if (member is not ClassMember && member.Modifier == NeoMemberModifierKind.Static
+            // readonly guards the slot: a class handle's fields and a collection's
+            // entries stay writable.
+            if (member is not (ClassMember or ListMember or DictionaryMember)
+                && member.Modifier == NeoMemberModifierKind.Static
                 && member.Mutability == NeoMemberMutabilityKind.ReadOnly)
                 throw new System.InvalidOperationException(
                     $"Static member '{member.name}' is read-only and is set only in its initializer.");

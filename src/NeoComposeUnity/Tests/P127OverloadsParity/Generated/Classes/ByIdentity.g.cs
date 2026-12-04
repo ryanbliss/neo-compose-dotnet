@@ -31,7 +31,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class ByIdentity : NeoGeneratedClassValue, IReadOnlyByIdentity
     {
         internal ByIdentity(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "facf8d26-668d-4030-8b0a-f148b786950e", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "f044176f-d609-48a9-956e-3092e2f5dc44", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -48,7 +48,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "facf8d26-668d-4030-8b0a-f148b786950e");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "f044176f-d609-48a9-956e-3092e2f5dc44");
         }
 
         internal static ByIdentity Create(NeoClient client, NeoMemberClass node)

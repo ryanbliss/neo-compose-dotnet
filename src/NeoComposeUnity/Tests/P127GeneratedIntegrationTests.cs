@@ -5,9 +5,11 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using G = NeoCompose.Tests.P127GlobalizationParity;
 using O = NeoCompose.Tests.P127OperatorsParity;
@@ -20,8 +22,11 @@ namespace NeoCompose.Tests
 {
     public sealed class P127GeneratedIntegrationTests
     {
-        private static NeoClient Client(string family) => NeoTestSaveStack.ClientFromSchema(
-            NeoTestExport.Read(File.ReadAllText("Packages/com.ryanbliss.neocompose/Tests/p127-" + family + "-parity-export.json")), assumeCurrentSchema: false);
+        private static NeoClient Client(string family) => ClientFromExport(File.ReadAllText(ExportPath(family)));
+
+        private static string ExportPath(string family) => "Packages/com.ryanbliss.neocompose/Tests/p127-" + family + "-parity-export.json";
+
+        private static NeoClient ClientFromExport(string json) => NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(json), assumeCurrentSchema: false);
 
         [Test]
         public void GeneratedOperatorsOutAndComparerBridgesRunTheirAuthoredBodies()
@@ -132,6 +137,45 @@ namespace NeoCompose.Tests
                 Assert.That(T.Probe.Echo<IFormatProvider>(original), Is.SameAs(original));
                 Assert.That(((NumberFormatInfo)T.Probe.Echo<IFormatProvider>(original).GetFormat(typeof(NumberFormatInfo))!).NegativeSign, Is.EqualTo("provider"));
             }
+        }
+
+        [Test]
+        public void GeneratedReadOnlyCollectionsTakeEntriesButKeepTheirSlots()
+        {
+            using var client = Client("types");
+            using var project = new T.TestProjectNeo(client);
+            // #2387: readonly guards the slot, not the collection it holds.
+            T.RoStore.Shared.Add(9);
+            Assert.That(T.RoStore.Shared, Is.EqualTo(new[] { 9 }));
+            T.RoBag bag = T.RoStore.Bag;
+            bag.Items.Add(1);
+            bag.Map["a"] = 2;
+            bag.Seen.Add(3);
+            Assert.That(bag.Items[0] + bag.Map["a"] + bag.Seen.Count, Is.EqualTo(4));
+            // A nested readonly collection is each instance's own.
+            T.RoStore.Nest.Inner.Xs.Add(5);
+            Assert.That(T.RoStore.Nest.Inner.Xs, Is.EqualTo(new[] { 5 }));
+            Assert.That(T.RoStore.Nest2.Inner.Xs, Is.Empty);
+        }
+
+        [Test]
+        public void GeneratedReadOnlyStaticListWithoutAnAuthoredRowTakesEntries()
+        {
+            // With no authored row, the first write creates the node, so it
+            // reaches both NeoStaticBinding.EnsureWritable and
+            // NeoMember.RequireMutableStaticValue.
+            var export = JObject.Parse(File.ReadAllText(ExportPath("types")));
+            var shared = ((JObject)export["members"]!).Properties().Single(p => (string?)p.Value["name"] == "Shared").Value;
+            shared["valueId"] = JValue.CreateNull();
+            using var client = ClientFromExport(export.ToString());
+            using var project = new T.TestProjectNeo(client);
+            T.RoStore.Shared.Add(9);
+            T.RoStore.Shared.Add(10);
+            Assert.That(T.RoStore.Shared, Is.EqualTo(new[] { 9, 10 }));
+            T.RoStore.Shared.Clear();
+            Assert.That(T.RoStore.Shared, Is.Empty);
+            T.RoStore.Shared.Add(11);
+            Assert.That(T.RoStore.Shared, Is.EqualTo(new[] { 11 }));
         }
 
         [Test]

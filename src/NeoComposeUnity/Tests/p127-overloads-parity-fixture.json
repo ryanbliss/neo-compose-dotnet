@@ -1,5 +1,5 @@
 {
-  "$comment": "P127 B4 cross-runtime overloads parity fixture: dispatched and interface overloads, most-derived lookup, receiver-form filters, Color Color, constraint and method-group selection, hiding, #1385 default frames, and static read-only storage (static readonly fields, class or interface, and get-only auto-properties, per generic construction and implementing interface properties), closed generic static method groups, inherited overloads that collide only after substitution (more specific declared types, static hiding, dispatch through a type parameter), `default!` target-typed through `!`, interface functions two inherited functions implement, in each declaration order, overriding one of several virtual overloads, overloads spread across a base and derived interface, most-derived lookup that ignores conversions C# lacks (sequence, float literal to decimal), nullable-to-object boxing in betterness, every bound of a type parameter, an initializer lambda on the detached construction path, #2395 override parameter defaults (a call fills omitted arguments from the declaration it binds to statically: the receiver's static type, `base`, or the interface member), and #2410 override parameter renames (each override body binds its own names), run as .NET runs them. Each case calls a static Probe function of `source` on a fresh session; `returns` pins its result. Expected values match .NET 10 except the Default* cases C# refuses because they read an instance member with no instance, which follow NeoScript's #1385 instance-frame fallback. `refuses` pins the NullArgument* cases, which .NET runs with only a nullable warning: by P127 §1.3 a null argument for a non-nullable reference parameter throws NeoNullReferenceError with that text at the call: a function call, a constructor call or a `: base(...)` argument. A generic method's parameter closes over the call's type argument, so `G<string>(null)` throws, while `G<string?>(null)`, a `T?` parameter and `G2(\"s\", null)` (inferred `string?`) run. A default filled for an omitted argument isn't checked, so `string x = default`, `object o = default` and `T x = default` under `string` give null, in a call, a constructor or `: base()`, and a class `T` return gives that null back; a `null` passed into `T x = default` under `string` throws, as it does into a constructor's class `T` or `List<T>`. The web half runs through `neo test` (cli/src/commands/p127-overloads-parity.test.ts); the Unity half runs the same cases over a `neo export`. Vendor this file verbatim.",
+  "$comment": "P127 B4 cross-runtime overloads parity fixture: dispatched and interface overloads, most-derived lookup, receiver-form filters, Color Color, constraint and method-group selection, hiding, #1385 default frames, and static read-only storage (static readonly fields, class or interface, and get-only auto-properties, per generic construction and implementing interface properties), closed generic static method groups, inherited overloads that collide only after substitution (more specific declared types, static hiding, dispatch through a type parameter), `default!` target-typed through `!`, interface functions two inherited functions implement, in each declaration order, overriding one of several virtual overloads, overloads spread across a base and derived interface, most-derived lookup that ignores conversions C# lacks (sequence, float literal to decimal), nullable-to-object boxing in betterness, every bound of a type parameter, an initializer lambda on the detached construction path, #2395 override parameter defaults (a call fills omitted arguments from the declaration it binds to statically: the receiver's static type, `base`, or the interface member), and #2410 override parameter renames (each override body binds its own names), run as .NET runs them. Each case calls a static Probe function of `source` on a fresh session; `returns` pins its result. Expected values match .NET 10 except the Default* cases C# refuses because they read an instance member with no instance, which follow NeoScript's #1385 instance-frame fallback. `refuses` pins the NullArgument* cases, which .NET runs with only a nullable warning: by P127 §1.3 a null argument for a non-nullable reference parameter throws NeoNullReferenceError with that text at the call: a function call, a delegate invocation, a constructor call or a `: base(...)` argument. A method group converts to a delegate whose parameter is `string?` with only a nullable warning, so `NullArgumentNullableDelegate` reaches `S(string s)` with null, and `NA2.S` selects `S(string)` over `S(object)`, as .NET does. A generic method's parameter closes over the call's type argument, so `G<string>(null)` throws, while `G<string?>(null)`, a `T?` parameter and `G2(\"s\", null)` (inferred `string?`) run. A default filled for an omitted argument isn't checked, so `string x = default`, `object o = default` and `T x = default` under `string` give null, in a call, a constructor or `: base()`, and a class `T` return gives that null back; a `null` passed into `T x = default` under `string` throws, as it does into a constructor's class `T` or `List<T>`. The web half runs through `neo test` (cli/src/commands/p127-overloads-parity.test.ts); the Unity half runs the same cases over a `neo export`. Vendor this file verbatim.",
   "source": [
     "class VA { public virtual int F(int x) => 1; public virtual int F(string s) => 2; }",
     "class VB : VA { public override int F(int x) => 10; public override int F(string s) => 20; }",
@@ -368,6 +368,9 @@
     "  public static int OverrideNameBack() { ONB b = new ONC(); return b.F(1); }",
     "  public static int OverrideNameEquals() => new ONE(1).Equals(new ONE(1)) ? 1 : 0;",
     "  public static int NullArgumentRenamedOverride() { ONA a = new ONB(); return a.S(null); }",
+    "  public static int NullArgumentDelegate() { NeoDelegate<int, string> f = NA1.S; return f(null); }",
+    "  public static int NullArgumentNullableDelegate() { NeoDelegate<int, string?> f = NA1.S; return f(null); }",
+    "  public static int NullArgumentNullableDelegateValue() { NeoDelegate<int, string?> f = NA2.S; return f(\"s\"); }",
     "}"
   ],
   "returns": {
@@ -468,7 +471,8 @@
     "OverrideNameOwn": 2,
     "OverrideNameThroughBase": 2,
     "OverrideNameBack": 3,
-    "OverrideNameEquals": 1
+    "OverrideNameEquals": 1,
+    "NullArgumentNullableDelegateValue": 5
   },
   "refuses": {
     "NullArgumentSingle": "Function 'S' was passed null for non-nullable parameter 's'.",
@@ -480,6 +484,8 @@
     "NullArgumentTypeDefaultPassed": "Function 'F' was passed null for non-nullable parameter 'x'.",
     "NullArgumentConstructorClassType": "Constructor 'NCT' was passed null for non-nullable parameter 'x'.",
     "NullArgumentConstructorClassTypeList": "Constructor 'NCL' was passed null for non-nullable parameter 'x'.",
-    "NullArgumentRenamedOverride": "Function 'S' was passed null for non-nullable parameter 't'."
+    "NullArgumentRenamedOverride": "Function 'S' was passed null for non-nullable parameter 't'.",
+    "NullArgumentDelegate": "Function 'S' was passed null for non-nullable parameter 's'.",
+    "NullArgumentNullableDelegate": "Function 'S' was passed null for non-nullable parameter 's'."
   }
 }

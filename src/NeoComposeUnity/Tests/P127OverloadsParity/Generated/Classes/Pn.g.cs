@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
     public partial class Pn : NeoGeneratedClassValue, IReadOnlyPn
     {
         internal Pn(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "98b99f18-c9cb-4adc-b96d-5ea059df6fca", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "73c0883d-1a02-473e-a6d6-85fb4f13559d", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static int Parse(string s)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "89453a90-3fdc-4779-8b1e-09837e606464");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "4cb33139-a0e8-4ee9-bba0-73f443617ca7");
             var result = node.InvokeStatic((object?)(s));
             return Convert.ToInt32(result);
         }
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         public static int Parse(string s, int style)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "77958dcb-1173-4aef-9d9e-0f28c458bb97");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ade4409a-df86-4c08-a7ad-aab7f772150a");
             var result = node.InvokeStatic(s, style);
             return Convert.ToInt32(result);
         }
@@ -58,7 +58,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "98b99f18-c9cb-4adc-b96d-5ea059df6fca");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "73c0883d-1a02-473e-a6d6-85fb4f13559d");
         }
 
         internal static Pn Create(NeoClient client, NeoMemberClass node)

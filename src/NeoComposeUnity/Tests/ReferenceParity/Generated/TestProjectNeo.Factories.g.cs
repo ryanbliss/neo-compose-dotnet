@@ -16,11 +16,11 @@ namespace NeoCompose.Tests.ReferenceParity
         internal static readonly IReadOnlyDictionary<string, Func<NeoClient, NeoDetachedValue, bool, NeoGeneratedClassValue?>> NeoDetachedValueFactories =
             new Dictionary<string, Func<NeoClient, NeoDetachedValue, bool, NeoGeneratedClassValue?>>
             {
-                ["0856f410-f295-49e8-aaee-76377042e553"] = (client, value, saved) => global::NeoCompose.Tests.ReferenceParity.Gauge.CreateDetached(client, value, saved),
-                ["8ae6e6ba-a1aa-4e38-b914-c2ebc81a4530"] = (client, value, saved) => global::NeoCompose.Tests.ReferenceParity.Tally.CreateDetached(client, value, saved),
                 ["96c616e0-e204-5f56-9f77-90b195896a5a"] = (client, value, saved) => global::NeoCompose.Tests.ReferenceParity.User.CreateDetached(client, value, saved),
-                ["a9102d9c-3391-4281-aa58-504bb4134652"] = (client, value, saved) => global::NeoCompose.Tests.ReferenceParity.Probe.CreateDetached(client, value, saved),
-                ["d816e042-4236-4971-97ab-e5efa0a93740"] = (client, value, saved) => global::NeoCompose.Tests.ReferenceParity.Pinboard.CreateDetached(client, value, saved),
+                ["a1478ca6-7ca2-41ac-bbd2-87fa71388b81"] = (client, value, saved) => global::NeoCompose.Tests.ReferenceParity.Probe.CreateDetached(client, value, saved),
+                ["b7b6c832-f700-4d9b-8b2e-ed4e545a20ff"] = (client, value, saved) => global::NeoCompose.Tests.ReferenceParity.Pinboard.CreateDetached(client, value, saved),
+                ["bb47f24a-d453-4ad4-8322-5d839dcbfb79"] = (client, value, saved) => global::NeoCompose.Tests.ReferenceParity.Tally.CreateDetached(client, value, saved),
+                ["cc6b8565-e2a8-4734-91b1-9e5a9284358b"] = (client, value, saved) => global::NeoCompose.Tests.ReferenceParity.Gauge.CreateDetached(client, value, saved),
                 ["root-assets-class-id"] = (client, value, saved) => global::NeoCompose.Tests.ReferenceParity.Assets.CreateDetached(client, value, saved),
                 ["root-save-class-id"] = (client, value, saved) => global::NeoCompose.Tests.ReferenceParity.Save.CreateDetached(client, value, saved),
                 ["root-session-class-id"] = (client, value, saved) => global::NeoCompose.Tests.ReferenceParity.Session.CreateDetached(client, value, saved),
@@ -54,12 +54,12 @@ namespace NeoCompose.Tests.ReferenceParity
         private static readonly IReadOnlyDictionary<string, NeoGeneratedTypesSupport.ReadOnlyClassFactory> DialogueReadOnlyValueFactories =
             new Dictionary<string, NeoGeneratedTypesSupport.ReadOnlyClassFactory>
             {
-                ["0856f410-f295-49e8-aaee-76377042e553"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Gauge.Create(client, node),
-                ["4dbb970e-c40d-4f7a-886a-2065d674c751"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Critter.Create(client, node),
-                ["8ae6e6ba-a1aa-4e38-b914-c2ebc81a4530"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Tally.Create(client, node),
                 ["96c616e0-e204-5f56-9f77-90b195896a5a"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.User.Create(client, node),
-                ["a9102d9c-3391-4281-aa58-504bb4134652"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Probe.Create(client, node),
-                ["d816e042-4236-4971-97ab-e5efa0a93740"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Pinboard.Create(client, node),
+                ["a1478ca6-7ca2-41ac-bbd2-87fa71388b81"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Probe.Create(client, node),
+                ["b7b6c832-f700-4d9b-8b2e-ed4e545a20ff"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Pinboard.Create(client, node),
+                ["bb47f24a-d453-4ad4-8322-5d839dcbfb79"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Tally.Create(client, node),
+                ["cc6b8565-e2a8-4734-91b1-9e5a9284358b"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Gauge.Create(client, node),
+                ["e8f89656-02f7-42dd-b3bf-184444c79da2"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Critter.Create(client, node),
                 ["root-assets-class-id"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Assets.Create(client, node),
                 ["root-save-class-id"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Save.Create(client, node),
                 ["root-session-class-id"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Session.Create(client, node),
@@ -96,12 +96,12 @@ namespace NeoCompose.Tests.ReferenceParity
         private static readonly IReadOnlyDictionary<string, NeoGeneratedTypesSupport.WritableClassFactory> DialogueWritableValueFactories =
             new Dictionary<string, NeoGeneratedTypesSupport.WritableClassFactory>
             {
-                ["0856f410-f295-49e8-aaee-76377042e553"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Gauge.CreateWritable(client, node),
-                ["4dbb970e-c40d-4f7a-886a-2065d674c751"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Critter.CreateWritable(client, node),
-                ["8ae6e6ba-a1aa-4e38-b914-c2ebc81a4530"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Tally.CreateWritable(client, node),
                 ["96c616e0-e204-5f56-9f77-90b195896a5a"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.User.CreateWritable(client, node),
-                ["a9102d9c-3391-4281-aa58-504bb4134652"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Probe.CreateWritable(client, node),
-                ["d816e042-4236-4971-97ab-e5efa0a93740"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Pinboard.CreateWritable(client, node),
+                ["a1478ca6-7ca2-41ac-bbd2-87fa71388b81"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Probe.CreateWritable(client, node),
+                ["b7b6c832-f700-4d9b-8b2e-ed4e545a20ff"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Pinboard.CreateWritable(client, node),
+                ["bb47f24a-d453-4ad4-8322-5d839dcbfb79"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Tally.CreateWritable(client, node),
+                ["cc6b8565-e2a8-4734-91b1-9e5a9284358b"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Gauge.CreateWritable(client, node),
+                ["e8f89656-02f7-42dd-b3bf-184444c79da2"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Critter.CreateWritable(client, node),
                 ["root-assets-class-id"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Assets.CreateWritable(client, node),
                 ["root-save-class-id"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Save.CreateWritable(client, node),
                 ["root-session-class-id"] = (client, node) => global::NeoCompose.Tests.ReferenceParity.Session.CreateWritable(client, node),
@@ -138,12 +138,12 @@ namespace NeoCompose.Tests.ReferenceParity
         internal static readonly IReadOnlyDictionary<Type, string> NeoClassIdsByType =
             new Dictionary<Type, string>
             {
-                [typeof(global::NeoCompose.Tests.ReferenceParity.Gauge)] = "0856f410-f295-49e8-aaee-76377042e553",
-                [typeof(global::NeoCompose.Tests.ReferenceParity.Critter)] = "4dbb970e-c40d-4f7a-886a-2065d674c751",
-                [typeof(global::NeoCompose.Tests.ReferenceParity.Tally)] = "8ae6e6ba-a1aa-4e38-b914-c2ebc81a4530",
                 [typeof(global::NeoCompose.Tests.ReferenceParity.User)] = "96c616e0-e204-5f56-9f77-90b195896a5a",
-                [typeof(global::NeoCompose.Tests.ReferenceParity.Probe)] = "a9102d9c-3391-4281-aa58-504bb4134652",
-                [typeof(global::NeoCompose.Tests.ReferenceParity.Pinboard)] = "d816e042-4236-4971-97ab-e5efa0a93740",
+                [typeof(global::NeoCompose.Tests.ReferenceParity.Probe)] = "a1478ca6-7ca2-41ac-bbd2-87fa71388b81",
+                [typeof(global::NeoCompose.Tests.ReferenceParity.Pinboard)] = "b7b6c832-f700-4d9b-8b2e-ed4e545a20ff",
+                [typeof(global::NeoCompose.Tests.ReferenceParity.Tally)] = "bb47f24a-d453-4ad4-8322-5d839dcbfb79",
+                [typeof(global::NeoCompose.Tests.ReferenceParity.Gauge)] = "cc6b8565-e2a8-4734-91b1-9e5a9284358b",
+                [typeof(global::NeoCompose.Tests.ReferenceParity.Critter)] = "e8f89656-02f7-42dd-b3bf-184444c79da2",
                 [typeof(global::NeoCompose.Tests.ReferenceParity.Assets)] = "root-assets-class-id",
                 [typeof(global::NeoCompose.Tests.ReferenceParity.Save)] = "root-save-class-id",
                 [typeof(global::NeoCompose.Tests.ReferenceParity.Session)] = "root-session-class-id",
@@ -177,20 +177,20 @@ namespace NeoCompose.Tests.ReferenceParity
         internal static readonly IReadOnlyDictionary<Type, string> NeoTypeArgumentClassIds =
             new Dictionary<Type, string>
             {
-                [typeof(global::NeoCompose.Tests.ReferenceParity.Gauge)] = "0856f410-f295-49e8-aaee-76377042e553",
-                [typeof(global::NeoCompose.Tests.ReferenceParity.IReadOnlyGauge)] = "0856f410-f295-49e8-aaee-76377042e553",
-                [typeof(global::NeoCompose.Tests.ReferenceParity.Box<>)] = "19450382-3b8e-4af1-a1d9-5d9400ea06f4",
-                [typeof(global::NeoCompose.Tests.ReferenceParity.IReadOnlyBox<>)] = "19450382-3b8e-4af1-a1d9-5d9400ea06f4",
-                [typeof(global::NeoCompose.Tests.ReferenceParity.Critter)] = "4dbb970e-c40d-4f7a-886a-2065d674c751",
-                [typeof(global::NeoCompose.Tests.ReferenceParity.IReadOnlyCritter)] = "4dbb970e-c40d-4f7a-886a-2065d674c751",
-                [typeof(global::NeoCompose.Tests.ReferenceParity.Tally)] = "8ae6e6ba-a1aa-4e38-b914-c2ebc81a4530",
-                [typeof(global::NeoCompose.Tests.ReferenceParity.IReadOnlyTally)] = "8ae6e6ba-a1aa-4e38-b914-c2ebc81a4530",
                 [typeof(global::NeoCompose.Tests.ReferenceParity.User)] = "96c616e0-e204-5f56-9f77-90b195896a5a",
                 [typeof(global::NeoCompose.Tests.ReferenceParity.IReadOnlyUser)] = "96c616e0-e204-5f56-9f77-90b195896a5a",
-                [typeof(global::NeoCompose.Tests.ReferenceParity.Probe)] = "a9102d9c-3391-4281-aa58-504bb4134652",
-                [typeof(global::NeoCompose.Tests.ReferenceParity.IReadOnlyProbe)] = "a9102d9c-3391-4281-aa58-504bb4134652",
-                [typeof(global::NeoCompose.Tests.ReferenceParity.Pinboard)] = "d816e042-4236-4971-97ab-e5efa0a93740",
-                [typeof(global::NeoCompose.Tests.ReferenceParity.IReadOnlyPinboard)] = "d816e042-4236-4971-97ab-e5efa0a93740",
+                [typeof(global::NeoCompose.Tests.ReferenceParity.Probe)] = "a1478ca6-7ca2-41ac-bbd2-87fa71388b81",
+                [typeof(global::NeoCompose.Tests.ReferenceParity.IReadOnlyProbe)] = "a1478ca6-7ca2-41ac-bbd2-87fa71388b81",
+                [typeof(global::NeoCompose.Tests.ReferenceParity.Pinboard)] = "b7b6c832-f700-4d9b-8b2e-ed4e545a20ff",
+                [typeof(global::NeoCompose.Tests.ReferenceParity.IReadOnlyPinboard)] = "b7b6c832-f700-4d9b-8b2e-ed4e545a20ff",
+                [typeof(global::NeoCompose.Tests.ReferenceParity.Tally)] = "bb47f24a-d453-4ad4-8322-5d839dcbfb79",
+                [typeof(global::NeoCompose.Tests.ReferenceParity.IReadOnlyTally)] = "bb47f24a-d453-4ad4-8322-5d839dcbfb79",
+                [typeof(global::NeoCompose.Tests.ReferenceParity.Gauge)] = "cc6b8565-e2a8-4734-91b1-9e5a9284358b",
+                [typeof(global::NeoCompose.Tests.ReferenceParity.IReadOnlyGauge)] = "cc6b8565-e2a8-4734-91b1-9e5a9284358b",
+                [typeof(global::NeoCompose.Tests.ReferenceParity.Critter)] = "e8f89656-02f7-42dd-b3bf-184444c79da2",
+                [typeof(global::NeoCompose.Tests.ReferenceParity.IReadOnlyCritter)] = "e8f89656-02f7-42dd-b3bf-184444c79da2",
+                [typeof(global::NeoCompose.Tests.ReferenceParity.Box<>)] = "fe167fde-552c-4d19-b524-9cab216c0015",
+                [typeof(global::NeoCompose.Tests.ReferenceParity.IReadOnlyBox<>)] = "fe167fde-552c-4d19-b524-9cab216c0015",
                 [typeof(global::NeoCompose.Tests.ReferenceParity.Assets)] = "root-assets-class-id",
                 [typeof(global::NeoCompose.Tests.ReferenceParity.IReadOnlyAssets)] = "root-assets-class-id",
                 [typeof(global::NeoCompose.Tests.ReferenceParity.Save)] = "root-save-class-id",
@@ -264,7 +264,7 @@ namespace NeoCompose.Tests.ReferenceParity
             {
                 [typeof(global::System.Globalization.DigitShapes)] = "system_94a8cb10-30fb-482c-8898-f3f4a67b8520",
                 [typeof(global::System.Globalization.NumberStyles)] = "system_727c12c2-6d52-4b54-866e-f16b1fef95f1",
-                [typeof(Mood)] = "ff216762-0907-485e-a3e3-726377077c5b",
+                [typeof(Mood)] = "63667ffa-54bc-4249-a2ee-837b6c1964bb",
                 [typeof(NeoCellPatternExcluding)] = "system_072f749f-62fe-5917-9f7e-f9f29c3a7063",
                 [typeof(NeoPlayDirection)] = "system_705ccc39-e46e-4c9f-af3e-3ec8fd818709",
                 [typeof(NeoSelectorRefreshKind)] = "system_fb8a4243-fa52-4142-8097-765d9e86ff25",

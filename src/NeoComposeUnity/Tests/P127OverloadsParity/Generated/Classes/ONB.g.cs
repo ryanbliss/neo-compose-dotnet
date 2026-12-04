@@ -46,7 +46,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "645b929e-773e-4d05-9c74-11b9e06d2a31");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "2027ef98-709b-4580-ad34-b2c72c09b849");
         }
 
         internal new static ONB Create(NeoClient client, NeoMemberClass node)
@@ -56,7 +56,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "2c29a288-405a-4837-813d-61c73b1788d9" => new ONC(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "0d66896d-8259-42ff-aa4d-ce989b09036e" => new ONC(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new ONB(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -69,7 +69,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "2c29a288-405a-4837-813d-61c73b1788d9" => new ONC(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "0d66896d-8259-42ff-aa4d-ce989b09036e" => new ONC(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new ONB(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
@@ -79,8 +79,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "2c29a288-405a-4837-813d-61c73b1788d9" => new ONC(client, value, !saved),
-                "645b929e-773e-4d05-9c74-11b9e06d2a31" => new ONB(client, value, !saved),
+                "0d66896d-8259-42ff-aa4d-ce989b09036e" => new ONC(client, value, !saved),
+                "2027ef98-709b-4580-ad34-b2c72c09b849" => new ONB(client, value, !saved),
                 _ => null,
             };
         }
