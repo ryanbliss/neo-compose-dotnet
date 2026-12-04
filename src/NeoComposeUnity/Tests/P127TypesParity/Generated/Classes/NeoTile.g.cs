@@ -21,19 +21,7 @@ namespace NeoCompose.Tests.P127TypesParity
 
         bool TryWritable(out NeoTile writable);
 
-        string Name { get; }
-
-        NeoReadOnlySprite Sprite { get; }
-
-        new IReadOnlyNeoSmartTile? SmartTile { get; }
-
         NeoReadOnlyVector2Int Cell { get; }
-
-
-        /// <summary>
-        /// Converts this placement to the target's concrete tile class, preserving its identity and Cell. Use TryConvert&lt;T&gt;() when the target class is known statically.
-        /// </summary>
-        bool TryConvert(IReadOnlyNeoTile target);
 
 
         /// <summary>
@@ -92,6 +80,18 @@ namespace NeoCompose.Tests.P127TypesParity
         /// The cell in the owning grid, or null when this tile is not in a grid.
         /// </summary>
         Vector2Int? GridCell { get; }
+
+        string Name { get; }
+
+        new IReadOnlyNeoSmartTile? SmartTile { get; }
+
+        NeoReadOnlySprite Sprite { get; }
+
+
+        /// <summary>
+        /// Converts this placement to the target's concrete tile class, preserving its identity and Cell. Use TryConvert&lt;T&gt;() when the target class is known statically.
+        /// </summary>
+        bool TryConvert(IReadOnlyNeoTile target);
     }
 
     public abstract partial class NeoTile : NeoGeneratedTileValue, IReadOnlyNeoTile, INeoSmartTileSource
@@ -147,33 +147,6 @@ namespace NeoCompose.Tests.P127TypesParity
 
         INeoSmartTile? INeoSmartTileSource.SmartTile => SmartTile;
 
-        public virtual string Name
-        {
-            get
-            {
-                return node.Get<NeoMemberString>("Name").value?.value ?? throw new InvalidOperationException("Required string 'Name' has no value.");
-            }
-        }
-
-        public virtual NeoReadOnlySprite Sprite
-        {
-            get
-            {
-                var memberNode = node.Get<NeoMemberSprite>("Sprite");
-                if (TryGetStoredView<NeoReadOnlySprite>("Sprite", memberNode, out var cached)) return cached;
-                return CacheStoredView("Sprite", memberNode, new NeoReadOnlySprite(memberNode));
-            }
-        }
-
-        public virtual IReadOnlyNeoSmartTile? SmartTile
-        {
-            get
-            {
-                var child = node.Get<NeoMemberClass>("SmartTile");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.NeoSmartTile.Create(client, child);
-            }
-        }
-
         public virtual NeoVector2Int Cell
         {
             get
@@ -219,19 +192,38 @@ namespace NeoCompose.Tests.P127TypesParity
             }
         }
 
-
-        /// <summary>
-        /// Converts this placement to the target's concrete tile class, preserving its identity and Cell. Use TryConvert&lt;T&gt;() when the target class is known statically.
-        /// </summary>
-        public virtual bool TryConvert(IReadOnlyNeoTile target)
+        public virtual string Name
         {
-            return base.TryConvert(target);
+            get
+            {
+                return node.Get<NeoMemberString>("Name").value?.value ?? throw new InvalidOperationException("Required string 'Name' has no value.");
+            }
         }
+
+        public virtual IReadOnlyNeoSmartTile? SmartTile
+        {
+            get
+            {
+                var child = node.Get<NeoMemberClass>("SmartTile");
+                return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.NeoSmartTile.Create(client, child);
+            }
+        }
+
+        public virtual NeoReadOnlySprite Sprite
+        {
+            get
+            {
+                var memberNode = node.Get<NeoMemberSprite>("Sprite");
+                if (TryGetStoredView<NeoReadOnlySprite>("Sprite", memberNode, out var cached)) return cached;
+                return CacheStoredView("Sprite", memberNode, new NeoReadOnlySprite(memberNode));
+            }
+        }
+
 
         /// <summary>
         /// The nearest tile grid that owns this tile, or null when no grid owns it or that grid is not a T. A tile in an object's tile layer answers with the object's grid.
         /// </summary>
-        public virtual T? GetArea<T>() where T : class, IReadOnlyNeoTileGrid
+        public T? GetArea<T>() where T : class, IReadOnlyNeoTileGrid
         {
             var result = client.ScriptGridQueries.Invoke("system_a92b0911-8e7e-48ef-a12e-f3c55c33f64b", this, new object?[] { }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return result is null ? null : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoTileGrid.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoTileGrid.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoTileGrid.CreateDetached(factoryClient, factoryValue, factorySaved)), "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
@@ -242,6 +234,14 @@ namespace NeoCompose.Tests.P127TypesParity
         /// </summary>
         public IReadOnlyNeoTileGrid? GetArea()
             => GetArea<IReadOnlyNeoTileGrid>();
+
+        private Vector2Int? GetGridCell()
+        {
+            var result = client.ScriptGridQueries.Invoke("system_223292cc-c600-57b6-a927-69bee647d82a", this, new object?[] { });
+            if (result is null) return null;
+            var resolvedVector = NeoGeneratedTypesSupport.ReadVector2IntValue(result);
+            return resolvedVector;
+        }
 
         /// <summary>
         /// Objects of type T at the cells around this tile, shifted by offset, in pattern order. A repeated footprint can appear more than once.
@@ -288,38 +288,38 @@ namespace NeoCompose.Tests.P127TypesParity
         public global::System.Collections.Generic.IEnumerable<IReadOnlyNeoTile> GetTiles(IReadOnlyNeoCellPattern pattern, Vector2Int? offset = null)
             => GetTiles<IReadOnlyNeoTile>(pattern, offset);
 
-        private Vector2Int? GetGridCell()
+        /// <summary>
+        /// Converts this placement to the target's concrete tile class, preserving its identity and Cell. Use TryConvert&lt;T&gt;() when the target class is known statically.
+        /// </summary>
+        public bool TryConvert(IReadOnlyNeoTile target)
         {
-            var result = client.ScriptGridQueries.Invoke("system_223292cc-c600-57b6-a927-69bee647d82a", this, new object?[] { });
-            if (result is null) return null;
-            var resolvedVector = NeoGeneratedTypesSupport.ReadVector2IntValue(result);
-            return resolvedVector;
+            return base.TryConvert(target);
         }
 
         public sealed class Fields
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Name = new("Name");
-
-            public static readonly NeoField<NeoSprite> Sprite = new("Sprite");
-
-            public static readonly NeoField<NeoSmartTile?> SmartTile = new("SmartTile");
-
             public static readonly NeoField<NeoVector2Int> Cell = new("Cell");
 
             public static readonly NeoField<Vector2Int?> GridCell = new("GridCell");
+
+            public static readonly NeoField<string> Name = new("Name");
+
+            public static readonly NeoField<NeoSmartTile?> SmartTile = new("SmartTile");
+
+            public static readonly NeoField<NeoSprite> Sprite = new("Sprite");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
         {
             return new Dictionary<INeoField, Func<string?>>
             {
-                [Fields.Name] = () => null,
-                [Fields.Sprite] = () => null,
-                [Fields.SmartTile] = () => null,
                 [Fields.Cell] = () => null,
                 [Fields.GridCell] = () => null,
+                [Fields.Name] = () => null,
+                [Fields.SmartTile] = () => null,
+                [Fields.Sprite] = () => null,
             };
         }
 
@@ -337,11 +337,11 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return new Dictionary<INeoField, Func<object?>>
             {
-                [Fields.Name] = () => Name,
-                [Fields.Sprite] = () => Sprite,
-                [Fields.SmartTile] = () => SmartTile,
                 [Fields.Cell] = () => Cell,
                 [Fields.GridCell] = () => GridCell,
+                [Fields.Name] = () => Name,
+                [Fields.SmartTile] = () => SmartTile,
+                [Fields.Sprite] = () => Sprite,
             };
         }
 

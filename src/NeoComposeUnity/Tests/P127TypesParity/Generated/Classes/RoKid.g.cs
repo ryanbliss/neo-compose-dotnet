@@ -46,11 +46,11 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "e3b71588-1b52-4b81-86b6-f806e8abdd7c",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Items", "cb1ca91e-129e-45e1-9645-f9cc3828f0cd", Items),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Others", "c0536f25-26df-4ed9-a093-6a9f850979c4", Others),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Map", "264f48ef-80f8-4c2d-81d9-b7fb10ca3e33", Map),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Seen", "63561362-b31b-47c6-9c50-d15bca1b03ad", Seen)
+                "b16145fd-223d-4f31-8d46-e782e3fa6eeb",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Items", "b4f97fc3-2b8d-41e8-912a-a477a3e545ce", Items),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Others", "d7ae9ec5-0113-4022-a136-561e27b2ddf8", Others),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Map", "d1ddbeae-a0b5-46cf-b6b5-391a386c4c26", Map),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Seen", "d10757ba-fff8-4620-83e5-917aa0901ce8", Seen)
             );
         }
 

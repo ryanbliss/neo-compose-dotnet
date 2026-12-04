@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class RoQ : NeoGeneratedClassValue, IReadOnlyRoQ
     {
         internal RoQ(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "5626c3ec-90fa-4457-8bf7-e25ff6042ecc", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "e1b58d15-6858-4e64-8949-786c129f7a59", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "5626c3ec-90fa-4457-8bf7-e25ff6042ecc",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Xs", "537b6f0b-048a-4448-ade2-f0427d2260b7", Xs)
+                "e1b58d15-6858-4e64-8949-786c129f7a59",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Xs", "53d6de7b-3c02-43dc-9ecd-e2d5c0ea28b7", Xs)
             );
         }
 

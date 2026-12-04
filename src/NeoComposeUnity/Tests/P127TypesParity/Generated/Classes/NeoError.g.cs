@@ -21,9 +21,9 @@ namespace NeoCompose.Tests.P127TypesParity
 
         bool TryWritable(out NeoError writable);
 
-        string Message { get; }
-
         IReadOnlyNeoError? InnerError { get; }
+
+        string Message { get; }
     }
 
     public partial class NeoError : NeoErrorBase, IReadOnlyNeoError
@@ -174,17 +174,17 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
-
             public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
+
+            public static readonly NeoField<string> Message = new("Message");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
         {
             return new Dictionary<INeoField, Func<string?>>
             {
-                [Fields.Message] = () => null,
                 [Fields.InnerError] = () => null,
+                [Fields.Message] = () => null,
             };
         }
 
@@ -202,8 +202,8 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return new Dictionary<INeoField, Func<object?>>
             {
-                [Fields.Message] = () => Message,
                 [Fields.InnerError] = () => InnerError,
+                [Fields.Message] = () => Message,
             };
         }
 

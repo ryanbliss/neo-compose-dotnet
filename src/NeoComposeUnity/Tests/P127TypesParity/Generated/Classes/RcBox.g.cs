@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class RcBox<T> : NeoGeneratedClassValue, IReadOnlyRcBox<T>
     {
         internal RcBox(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "3fb8f70a-c9d4-4580-a125-5b9bddd5e2d2", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "f43a3342-929c-40e4-b30f-49d72f78b2ae", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -36,7 +36,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "3fb8f70a-c9d4-4580-a125-5b9bddd5e2d2" => new RcBox<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "f43a3342-929c-40e4-b30f-49d72f78b2ae" => new RcBox<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'RcBox' without a concrete client type id."),
                 };
             });
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "3fb8f70a-c9d4-4580-a125-5b9bddd5e2d2" => new RcBox<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "f43a3342-929c-40e4-b30f-49d72f78b2ae" => new RcBox<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'RcBox' without a concrete client type id."),
                 };
             });
