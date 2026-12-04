@@ -4,9 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-#if (UNITY_EDITOR || DEVELOPMENT_BUILD) && !UNITY_WEBGL
-using NeoCompose.Convex;
-#endif
 using NeoCompose.Runtime;
 using UnityEngine;
 
@@ -120,23 +117,11 @@ namespace HelloWorld.Assets.Scripts
         /// <summary>
         /// Builds the project store. Everything (schema, save store, cloud per
         /// <c>enableOAuthCloudSync</c>) is inferred from the project's
-        /// NeoComposeConfig in Resources. Registering the realtime provider is
-        /// all it takes for live save sync: the store configures it from the
-        /// same config and sign-in, connects it around the sign-in lifecycle,
-        /// and disposes it with the store.
+        /// NeoComposeConfig in Resources.
         /// </summary>
         private NeoProjectStore BuildProjectStore()
         {
-            return new NeoProjectStore(
-#if (UNITY_EDITOR || DEVELOPMENT_BUILD) && !UNITY_WEBGL
-                // Realtime is gated to the editor + development builds here —
-                // the free dev-sync posture. It is production-capable: remove
-                // the guard to ship it (see NeoComposeDotnet
-                // specs/convex-realtime-sync.md). WebGL is excluded because the
-                // transport needs System.Net.WebSockets.
-                realtimeProvider: new ConvexRealtimeProvider()
-#endif
-            );
+            return new NeoProjectStore();
         }
 
         /// <summary>

@@ -10,6 +10,7 @@ using System.Text;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Unity.Editor;
+using Newtonsoft.Json;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -28,7 +29,6 @@ namespace NeoCompose.Tests
             fixture.config.namespaceForGeneratedTypes = "Old.Namespace";
             fixture.sidecar.config.namespaceForGeneratedTypes = "Game.Generated";
             fixture.sidecar.config.singleton = false;
-            fixture.sidecar.config.convexUrl = " https://rig.convex.cloud ";
             fixture.sidecar.config.runtimeOAuth = new NeoComposeUnityRuntimeOAuthConfig
             {
                 configuredForVersion = true,
@@ -41,7 +41,6 @@ namespace NeoCompose.Tests
             CollectionAssert.IsEmpty(errors);
             Assert.AreEqual("Game.Generated", fixture.config.namespaceForGeneratedTypes);
             Assert.IsFalse(fixture.config.singleton);
-            Assert.AreEqual("https://rig.convex.cloud", fixture.config.convexUrl);
             Assert.AreEqual("client-1", fixture.config.runtimeOAuthClientId);
             CollectionAssert.AreEqual(new[] { "project:project-1:save:read" }, fixture.config.runtimeOAuthScopes);
             Assert.IsTrue(fixture.assets.savedConfig);
@@ -195,6 +194,49 @@ namespace NeoCompose.Tests
             var error = Assert.Throws<InvalidOperationException>(
                 () => NeoComposeExportIngest.ReadSidecar(fixture.projectRoot));
             StringAssert.Contains("is schema 2, but this SDK reads schema 1", error!.Message);
+        }
+
+        [Test]
+        public void Ingest_ASidecarConfigCarryingConvexUrlIngestsAsOneWithoutIt()
+        {
+            // The host's export writes `"convexUrl": null` (T377); an older CLI
+            // wrote a URL. The SDK has no Convex URL, so both ingest exactly as
+            // a sidecar without the member.
+            const string withoutMember = "\"namespaceForGeneratedTypes\":\"Game.Generated\",\"singleton\":false,\"runtimeOAuth\":null";
+            string expected = IngestSidecarFile(withoutMember);
+
+            Assert.AreEqual(expected, IngestSidecarFile(withoutMember + ",\"convexUrl\":null"));
+            Assert.AreEqual(expected, IngestSidecarFile(withoutMember + ",\"convexUrl\":\"https://rig.convex.cloud\""));
+        }
+
+        /// <summary>
+        /// Writes a sidecar file whose config holds <paramref name="configMembers"/>,
+        /// reads it and ingests it into a fresh fixture; returns the config and
+        /// asset-service state the ingest left.
+        /// </summary>
+        private static string IngestSidecarFile(string configMembers)
+        {
+            using var fixture = new IngestFixture("");
+            File.WriteAllText(
+                Path.Combine(fixture.projectRoot, NeoComposeExportIngest.SidecarPath),
+                "{\"schemaVersion\":1,\"exportId\":\"export-1\",\"workspaceRoot\":" + JsonConvert.ToString(fixture.workspaceRoot)
+                + ",\"projectId\":\"project-1\",\"versionId\":\"version-1\",\"config\":{" + configMembers + "},\"files\":{}}");
+            var sidecar = NeoComposeExportIngest.ReadSidecar(fixture.projectRoot)!;
+
+            var errors = NeoComposeExportIngest.Ingest(
+                fixture.projectRoot,
+                sidecar,
+                fixture.config,
+                new FakeConfirmationService(),
+                fixture.assets);
+
+            CollectionAssert.IsEmpty(errors);
+            Assert.AreEqual("export-1", fixture.Marker);
+            Assert.AreEqual("Game.Generated", fixture.config.namespaceForGeneratedTypes);
+            return JsonUtility.ToJson(fixture.config)
+                + "|saved=" + fixture.assets.savedConfig
+                + "|refreshed=" + fixture.assets.refreshed
+                + "|postSynchronize=" + fixture.assets.postSynchronizeProjectJsonPath;
         }
 
         [Test]

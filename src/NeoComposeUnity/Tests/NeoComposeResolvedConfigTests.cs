@@ -33,7 +33,6 @@ namespace NeoCompose.Tests
             committed = ScriptableObject.CreateInstance<NeoComposeConfig>();
             committed.name = "NeoComposeConfig";
             committed.apiBaseUrl = "https://neocompose.app";
-            committed.convexUrl = "https://production-deployment.convex.cloud";
             committed.projectId = "committed-project";
             committed.projectName = "Committed Project";
             committed.versionId = "committed-version";
@@ -85,7 +84,6 @@ namespace NeoCompose.Tests
             overlay = NeoComposeResolvedConfig.Apply(committed!, manifest);
 
             Assert.AreEqual(manifest.web.origin, overlay.apiBaseUrl);
-            Assert.AreEqual(manifest.deployment.url, overlay.convexUrl);
             // No seeded sample: the committed selection stays in force.
             Assert.AreEqual("committed-project", overlay.projectId);
             Assert.AreEqual("Committed Project", overlay.projectName);
@@ -102,7 +100,6 @@ namespace NeoCompose.Tests
             overlay = NeoComposeResolvedConfig.Apply(committed!, manifest);
 
             Assert.AreEqual(manifest.web.origin, overlay.apiBaseUrl);
-            Assert.AreEqual(manifest.deployment.url, overlay.convexUrl);
             Assert.AreEqual("k57c3n1q8w2m0v9xr4jb6d5haz", overlay.projectId);
             Assert.AreEqual("Hello World", overlay.projectName);
             Assert.AreEqual("j92f7t0p3s6y1k4nw8rc5b2mqe", overlay.versionId);
@@ -126,7 +123,6 @@ namespace NeoCompose.Tests
 
             Assert.AreNotSame(committed, overlay);
             Assert.AreEqual("https://neocompose.app", committed!.apiBaseUrl);
-            Assert.AreEqual("https://production-deployment.convex.cloud", committed.convexUrl);
             Assert.AreEqual("committed-project", committed.projectId);
             Assert.AreEqual(HideFlags.DontSave, overlay.hideFlags);
         }

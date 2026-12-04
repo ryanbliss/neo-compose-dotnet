@@ -104,7 +104,6 @@ namespace NeoCompose.Unity.Editor
             RigOverlayEntityIds.Add(overlay.GetEntityId());
 
             overlay.apiBaseUrl = manifest.web.origin;
-            overlay.convexUrl = manifest.deployment.url;
 
             var sample = manifest.sample;
             if (sample != null)

@@ -110,9 +110,9 @@ clone has no runtime secret until one is provisioned locally.
 ## Tests
 
 Open **Window → General → Test Runner**. The visible assemblies are the
-package test assemblies exposed through `testables` in `Packages/manifest.json`
-(`NeoCompose.Unity.Tests` and `NeoCompose.Unity.Convex.Tests`, living under
-`src/`) plus the sample's own: `Tests` (EditMode) and
+package test assembly exposed through `testables` in `Packages/manifest.json`
+(`NeoCompose.Unity.Tests`, living under `src/`) plus the sample's own:
+`Tests` (EditMode) and
 `HelloWorld.PlayMode.Tests` (PlayMode) under `Assets/Tests/`.
 
 All of them run from this same Test Runner window. Schema-level tests are

@@ -199,61 +199,6 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void Registration_ConfiguresAnUnconfiguredProviderFromConfigAndAuth()
-        {
-            var config = ScriptableObject.CreateInstance<NeoComposeConfig>();
-            config.projectId = "project-1";
-            config.apiBaseUrl = "https://api.example";
-            config.convexUrl = "https://deployment.convex.cloud";
-            var auth = CreateSignedOutAuthentication(new TestTokenStore());
-            var realtime = new FakeRealtimeProvider { IsConfigured = false };
-
-            var store = new NeoProjectStore(
-                config: config,
-                dataSource: NeoTestExport.Source(NeoSaveTestSupport.ProjectJson),
-                localStore: new NeoInMemoryLocalSaveStore(),
-                apiClient: new FakeApiClient(),
-                authentication: auth,
-                targetReleaseChannelId: NeoSaveTestSupport.TargetChannel,
-                realtimeProvider: realtime);
-
-            Assert.That(store.RealtimeProvider, Is.SameAs(realtime));
-            Assert.That(realtime.ConfiguredContext, Is.Not.Null);
-            Assert.That(
-                realtime.ConfiguredContext!.ConvexUrl,
-                Is.EqualTo("https://deployment.convex.cloud"));
-            Assert.That(realtime.ConfiguredContext.ApiBaseUrl, Is.EqualTo("https://api.example"));
-            Assert.That(realtime.ConfiguredContext.ProjectId, Is.EqualTo("project-1"));
-            Assert.That(
-                realtime.ConfiguredContext.SessionTokenProvider,
-                Is.SameAs(auth.AccessTokenProvider),
-                "the socket credential must derive from the store's own sign-in");
-        }
-
-        [Test]
-        public void Registration_DropsAnUnconfiguredProviderWhenTheConfigHasNoConvexUrl()
-        {
-            var config = ScriptableObject.CreateInstance<NeoComposeConfig>();
-            config.projectId = "project-1";
-            config.apiBaseUrl = "https://api.example";
-            var auth = CreateSignedOutAuthentication(new TestTokenStore());
-            var realtime = new FakeRealtimeProvider { IsConfigured = false };
-
-            var store = new NeoProjectStore(
-                config: config,
-                dataSource: NeoTestExport.Source(NeoSaveTestSupport.ProjectJson),
-                localStore: new NeoInMemoryLocalSaveStore(),
-                apiClient: new FakeApiClient(),
-                authentication: auth,
-                targetReleaseChannelId: NeoSaveTestSupport.TargetChannel,
-                realtimeProvider: realtime);
-
-            Assert.That(store.RealtimeProvider, Is.Null);
-            Assert.That(realtime.ConfiguredContext, Is.Null);
-            Assert.That(realtime.DisposeCalls, Is.EqualTo(1));
-        }
-
-        [Test]
         public async Task SignInLifecycle_ConnectsAndDisconnectsRealtime()
         {
             var tokenStore = new TestTokenStore();
@@ -319,7 +264,7 @@ namespace NeoCompose.Tests
         }
     }
 
-    internal sealed class FakeRealtimeProvider : INeoRealtimeProvider, INeoRealtimeConfigurable
+    internal sealed class FakeRealtimeProvider : INeoRealtimeProvider
     {
         public NeoRealtimeConnectionState State
         {
@@ -350,27 +295,6 @@ namespace NeoCompose.Tests
         public int ConnectCalls;
         public int DisconnectCalls;
         public int DisposeCalls;
-
-        // Configured by default so the store leaves the fake alone; set false
-        // to exercise the store's deferred-configuration path.
-        public bool IsConfigured { get; set; } = true;
-
-        public NeoRealtimeProviderContext? ConfiguredContext
-        {
-            get; private set;
-        }
-
-        public void Configure(NeoRealtimeProviderContext context)
-        {
-            if (IsConfigured)
-            {
-                throw new InvalidOperationException(
-                    "Configure must only be called while unconfigured (test).");
-            }
-
-            ConfiguredContext = context;
-            IsConfigured = true;
-        }
 
         public bool CanCommit => canCommit;
 

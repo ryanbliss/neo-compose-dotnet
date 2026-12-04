@@ -1,0 +1,296 @@
+{
+  "format": "t768-convex-removal/1",
+  "task": "T768",
+  "base": {
+    "commit": "076d3537cdfbae32d3ce2d8b9131ac36bcf5fd47",
+    "what": "the owner's merge of upstream tag v0.81.13 into neo-authoring"
+  },
+  "evidence": "evidence/task-768",
+  "plugin": "src/NeoComposeConvex/",
+  "deleted": [
+    "src/NeoComposeConvex/CHANGELOG.md",
+    "src/NeoComposeConvex/CHANGELOG.md.meta",
+    "src/NeoComposeConvex/NeoComposeConvex.Tests.csproj",
+    "src/NeoComposeConvex/NeoComposeConvex.Tests.csproj.meta",
+    "src/NeoComposeConvex/NeoComposeConvex.csproj",
+    "src/NeoComposeConvex/NeoComposeConvex.csproj.meta",
+    "src/NeoComposeConvex/README.md",
+    "src/NeoComposeConvex/README.md.meta",
+    "src/NeoComposeConvex/Runtime.meta",
+    "src/NeoComposeConvex/Runtime/AssemblyInfo.cs",
+    "src/NeoComposeConvex/Runtime/AssemblyInfo.cs.meta",
+    "src/NeoComposeConvex/Runtime/ConvexClientRealtimeSocket.cs",
+    "src/NeoComposeConvex/Runtime/ConvexClientRealtimeSocket.cs.meta",
+    "src/NeoComposeConvex/Runtime/ConvexJwtTokenProvider.cs",
+    "src/NeoComposeConvex/Runtime/ConvexJwtTokenProvider.cs.meta",
+    "src/NeoComposeConvex/Runtime/ConvexRealtimeOptions.cs",
+    "src/NeoComposeConvex/Runtime/ConvexRealtimeOptions.cs.meta",
+    "src/NeoComposeConvex/Runtime/ConvexRealtimeProvider.cs",
+    "src/NeoComposeConvex/Runtime/ConvexRealtimeProvider.cs.meta",
+    "src/NeoComposeConvex/Runtime/IConvexRealtimeSocket.cs",
+    "src/NeoComposeConvex/Runtime/IConvexRealtimeSocket.cs.meta",
+    "src/NeoComposeConvex/Runtime/NeoCompose.Unity.Convex.asmdef",
+    "src/NeoComposeConvex/Runtime/NeoCompose.Unity.Convex.asmdef.meta",
+    "src/NeoComposeConvex/Tests.meta",
+    "src/NeoComposeConvex/Tests/ConvexJwtTokenProviderTests.cs",
+    "src/NeoComposeConvex/Tests/ConvexJwtTokenProviderTests.cs.meta",
+    "src/NeoComposeConvex/Tests/ConvexRealtimeProviderTests.cs",
+    "src/NeoComposeConvex/Tests/ConvexRealtimeProviderTests.cs.meta",
+    "src/NeoComposeConvex/Tests/ConvexRealtimeSaveBridgeTests.cs",
+    "src/NeoComposeConvex/Tests/ConvexRealtimeSaveBridgeTests.cs.meta",
+    "src/NeoComposeConvex/Tests/ConvexRealtimeTestDoubles.cs",
+    "src/NeoComposeConvex/Tests/ConvexRealtimeTestDoubles.cs.meta",
+    "src/NeoComposeConvex/Tests/ConvexVendorSmokeTests.cs",
+    "src/NeoComposeConvex/Tests/ConvexVendorSmokeTests.cs.meta",
+    "src/NeoComposeConvex/Tests/MuteAudioDuringTests.cs",
+    "src/NeoComposeConvex/Tests/MuteAudioDuringTests.cs.meta",
+    "src/NeoComposeConvex/Tests/NeoCompose.Unity.Convex.Tests.asmdef",
+    "src/NeoComposeConvex/Tests/NeoCompose.Unity.Convex.Tests.asmdef.meta",
+    "src/NeoComposeConvex/package.json",
+    "src/NeoComposeConvex/package.json.meta",
+    "src/NeoComposeUnity/Runtime/INeoRealtimeConfigurable.cs",
+    "src/NeoComposeUnity/Runtime/INeoRealtimeConfigurable.cs.meta"
+  ],
+  "edited": [
+    {
+      "path": "NeoCompose.sln",
+      "left": "the NeoComposeConvex and NeoComposeConvex.Tests projects: their two Project entries, their eight configuration lines and their two nesting lines",
+      "absent": [
+        "NeoComposeConvex",
+        "2946BF09-A107-4045-8B08-B75838A631BD",
+        "A30511FB-1B42-4A3B-A33C-C8FBC71CE6B9"
+      ]
+    },
+    {
+      "path": "scripts/format-csharp.sh",
+      "left": "the two folders src/NeoComposeConvex/Runtime and src/NeoComposeConvex/Tests",
+      "absent": [
+        "NeoComposeConvex"
+      ]
+    },
+    {
+      "path": "samples/HelloWorld/HelloWorld.IDE.csproj",
+      "left": "the ProjectReference to src/NeoComposeConvex/NeoComposeConvex.csproj, its comment, and the clause of the NeoComposeUnity comment that named the Convex shim's reference",
+      "absent": [
+        "NeoComposeConvex",
+        "NeoCompose.Convex",
+        "NeoCompose.Unity.Convex",
+        "Convex shim"
+      ]
+    },
+    {
+      "path": "samples/HelloWorld/Packages/manifest.json",
+      "left": "the dependencies com.ryanbliss.convex-dotnet-unity and com.ryanbliss.neocompose.convex, and the testable com.ryanbliss.neocompose.convex",
+      "absent": [
+        "com.ryanbliss.convex-dotnet-unity",
+        "com.ryanbliss.neocompose.convex"
+      ]
+    },
+    {
+      "path": "samples/HelloWorld/Packages/packages-lock.json",
+      "left": "the entries com.ryanbliss.convex-dotnet-unity and com.ryanbliss.neocompose.convex",
+      "absent": [
+        "com.ryanbliss.convex-dotnet-unity",
+        "com.ryanbliss.neocompose.convex"
+      ]
+    },
+    {
+      "path": "samples/HelloWorld/Assets/Scripts/HelloWorld.asmdef",
+      "left": "the assembly reference NeoCompose.Unity.Convex",
+      "absent": [
+        "NeoCompose.Unity.Convex"
+      ]
+    },
+    {
+      "path": "samples/HelloWorld/Assets/Scripts/HelloWorldMenu.cs",
+      "left": "the guarded `using NeoCompose.Convex`, and in BuildProjectStore the guarded `realtimeProvider: new ConvexRealtimeProvider()` argument with its comment and the summary sentence about registering the provider; it returns `new NeoProjectStore()`",
+      "absent": [
+        "NeoCompose.Convex",
+        "ConvexRealtimeProvider",
+        "realtimeProvider"
+      ]
+    },
+    {
+      "path": "samples/HelloWorld/Assets/Resources/Neo/NeoComposeConfig.asset",
+      "left": "the serialized line `convexUrl: https://enduring-mouse-881.convex.cloud`; enableOAuthCloudSync stays 1",
+      "absent": [
+        "convexUrl",
+        "enduring-mouse-881"
+      ]
+    },
+    {
+      "path": "samples/HelloWorld/README.md",
+      "left": "the Tests section names one package test assembly, NeoCompose.Unity.Tests, without NeoCompose.Unity.Convex.Tests",
+      "absent": [
+        "NeoCompose.Unity.Convex.Tests",
+        "package test assemblies"
+      ]
+    },
+    {
+      "path": "src/NeoComposeUnity/Runtime/NeoComposeConfig.cs",
+      "left": "the public field NeoComposeConfig.convexUrl and its documentation",
+      "absent": [
+        "convexUrl"
+      ]
+    },
+    {
+      "path": "src/NeoComposeUnity/Runtime/NeoProjectStore.cs",
+      "left": "ResolveRealtimeProvider's deferred configuration: its config and authentication parameters, the INeoRealtimeConfigurable test, its three drops (no config, no Convex URL, no authentication) and the Configure call with a NeoRealtimeProviderContext; and the sentences documenting it. It keeps two answers: no provider, or the provider dropped with its warning and disposed when there is no API client; otherwise the provider as given",
+      "absent": [
+        "INeoRealtimeConfigurable",
+        "NeoRealtimeProviderContext",
+        "convexUrl",
+        "Configure("
+      ]
+    },
+    {
+      "path": "src/NeoComposeUnity/Editor/NeoComposeExportIngest.cs",
+      "left": "the sidecar config's field convexUrl, the ingest step ApplyConvexUrl(config, sidecar.config.convexUrl) and the internal method ApplyConvexUrl",
+      "absent": [
+        "fixture.sidecar.config.convexUrl",
+        "fixture.config.convexUrl"
+      ]
+    },
+    {
+      "path": "src/NeoComposeUnity/Editor/NeoComposeResolvedConfig.cs",
+      "left": "Apply's one rig assignment `overlay.convexUrl = manifest.deployment.url`",
+      "absent": [
+        "convexUrl"
+      ]
+    },
+    {
+      "path": "src/NeoComposeUnity/Tests/NeoComposeConfigCloudSyncTests.cs",
+      "left": "the class NeoComposeConvexUrlSyncTests and its two tests, NullLeavesAHandEnteredUrlAlone and APresentUrlOverwrites",
+      "absent": [
+        "NeoComposeConvexUrlSyncTests",
+        "convexUrl",
+        "ApplyConvexUrl"
+      ]
+    },
+    {
+      "path": "src/NeoComposeUnity/Tests/NeoRealtimeSaveTests.cs",
+      "left": "the tests Registration_ConfiguresAnUnconfiguredProviderFromConfigAndAuth and Registration_DropsAnUnconfiguredProviderWhenTheConfigHasNoConvexUrl, and FakeRealtimeProvider's configuration members (INeoRealtimeConfigurable, IsConfigured, ConfiguredContext, Configure)",
+      "absent": [
+        "INeoRealtimeConfigurable",
+        "NeoRealtimeProviderContext",
+        "IsConfigured",
+        "ConfiguredContext",
+        "convexUrl"
+      ]
+    },
+    {
+      "path": "src/NeoComposeUnity/Tests/NeoComposeResolvedConfigTests.cs",
+      "left": "the committed config's convexUrl assignment and the three convexUrl assertions",
+      "absent": [
+        "convexUrl"
+      ]
+    },
+    {
+      "path": "src/NeoComposeUnity/Tests/NeoComposeEditorTests.Ingest.cs",
+      "left": "Ingest_AppliesTheExportConfigAndSchedulesPostSynchronize's sidecar convexUrl and its assertion; the file gains `using Newtonsoft.Json`, the test Ingest_ASidecarConfigCarryingConvexUrlIngestsAsOneWithoutIt and its helper IngestSidecarFile",
+      "absent": [
+        "rig.convex.cloud\\\", fixture.config",
+        "fixture.sidecar.config.convexUrl",
+        "fixture.config.convexUrl"
+      ]
+    }
+  ],
+  "publicApiRemoved": [
+    {
+      "name": "NeoCompose.Convex.ConvexRealtimeProvider",
+      "kind": "public sealed class",
+      "from": "src/NeoComposeConvex/Runtime/ConvexRealtimeProvider.cs"
+    },
+    {
+      "name": "NeoCompose.Convex.ConvexJwtTokenProvider",
+      "kind": "public sealed class",
+      "from": "src/NeoComposeConvex/Runtime/ConvexJwtTokenProvider.cs"
+    },
+    {
+      "name": "NeoCompose.Convex.ConvexRealtimeOptions",
+      "kind": "public sealed class",
+      "from": "src/NeoComposeConvex/Runtime/ConvexRealtimeOptions.cs"
+    },
+    {
+      "name": "NeoCompose.Runtime.NeoComposeConfig.convexUrl",
+      "kind": "public field",
+      "from": "src/NeoComposeUnity/Runtime/NeoComposeConfig.cs"
+    },
+    {
+      "name": "NeoCompose.Runtime.INeoRealtimeConfigurable",
+      "kind": "public interface",
+      "from": "src/NeoComposeUnity/Runtime/INeoRealtimeConfigurable.cs"
+    },
+    {
+      "name": "NeoCompose.Runtime.NeoRealtimeProviderContext",
+      "kind": "public sealed class",
+      "from": "src/NeoComposeUnity/Runtime/INeoRealtimeConfigurable.cs"
+    }
+  ],
+  "unchanged": "the provider seam (INeoRealtimeProvider, NeoRealtimeConnectionState, the store's realtimeProvider parameter, live save sessions), specs/, changelogs, AGENTS.md, the rig manifest and its tests, samples/HelloWorld/neo/, and comments or constants that only use the word Convex",
+  "scan": {
+    "what": "every blob of the commit outside the excluded paths, as text (a blob holding a NUL byte is skipped), line by line, matching any name case-insensitively",
+    "names": [
+      "convexUrl",
+      "com.ryanbliss.neocompose.convex",
+      "com.ryanbliss.convex-dotnet-unity",
+      "NeoComposeConvex",
+      "NeoCompose.Convex",
+      "NeoCompose.Unity.Convex",
+      "ConvexRealtimeProvider",
+      "ConvexJwtTokenProvider",
+      "ConvexRealtimeOptions",
+      "ConvexClientRealtimeSocket",
+      "IConvexRealtimeSocket",
+      "INeoRealtimeConfigurable",
+      "NeoRealtimeProviderContext"
+    ],
+    "excluded": {
+      "prefixes": [
+        "specs/",
+        "evidence/"
+      ],
+      "files": [
+        "AGENTS.md"
+      ],
+      "basenames": [
+        "CHANGELOG.md"
+      ]
+    },
+    "mentions": {
+      "samples/HelloWorld/README.md": [
+        "duplicated in `neo.json`. `neo.json` also sets `apiBaseUrl`, `convexUrl`,"
+      ],
+      "samples/HelloWorld/neo/neo.json": [
+        "\"convexUrl\": \"https://enduring-mouse-881.convex.cloud\","
+      ],
+      "src/NeoComposeUnity/Tests/NeoComposeEditorTests.Ingest.cs": [
+        "public void Ingest_ASidecarConfigCarryingConvexUrlIngestsAsOneWithoutIt()",
+        "// The host's export writes `\"convexUrl\": null` (T377); an older CLI",
+        "Assert.AreEqual(expected, IngestSidecarFile(withoutMember + \",\\\"convexUrl\\\":null\"));",
+        "Assert.AreEqual(expected, IngestSidecarFile(withoutMember + \",\\\"convexUrl\\\":\\\"https://rig.convex.cloud\\\"\"));"
+      ],
+      "src/NeoComposeUnity/Tests/NeoLiveSaveSessionTests.cs": [
+        "new ObjectDisposedException(\"ConvexRealtimeProvider\");"
+      ]
+    },
+    "why": {
+      "samples/HelloWorld/README.md": "the README sentence about neo/neo.json, which still sets convexUrl",
+      "samples/HelloWorld/neo/neo.json": "the CLI workspace config under samples/HelloWorld/neo/, which the card leaves unchanged",
+      "src/NeoComposeUnity/Tests/NeoComposeEditorTests.Ingest.cs": "the new test: a sidecar carrying convexUrl null or a URL ingests as one without it",
+      "src/NeoComposeUnity/Tests/NeoLiveSaveSessionTests.cs": "a live-save-session test of the kept provider seam names a disposed provider by this string only"
+    }
+  },
+  "tests": {
+    "pluginAssembly": "NeoCompose.Unity.Convex.Tests",
+    "deleted": [
+      "NeoCompose.Tests.NeoComposeConvexUrlSyncTests.APresentUrlOverwrites",
+      "NeoCompose.Tests.NeoComposeConvexUrlSyncTests.NullLeavesAHandEnteredUrlAlone",
+      "NeoCompose.Tests.NeoRealtimeSaveTests.Registration_ConfiguresAnUnconfiguredProviderFromConfigAndAuth",
+      "NeoCompose.Tests.NeoRealtimeSaveTests.Registration_DropsAnUnconfiguredProviderWhenTheConfigHasNoConvexUrl"
+    ],
+    "added": [
+      "NeoCompose.Tests.NeoComposeEditorTests.Ingest_ASidecarConfigCarryingConvexUrlIngestsAsOneWithoutIt"
+    ]
+  }
+}

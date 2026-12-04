@@ -17,13 +17,6 @@
       },
       "hash": "c14de1e6dc01ab42d2bb358730cff954bce0ce6b"
     },
-    "com.ryanbliss.convex-dotnet-unity": {
-      "version": "https://github.com/ryanbliss/convex-dotnet-unity.git#v0.1.1",
-      "depth": 0,
-      "source": "git",
-      "dependencies": {},
-      "hash": "3519e81f082ca9c2bafaf374c2701141ab2b0151"
-    },
     "com.ryanbliss.neocompose": {
       "version": "file:../../../src/NeoComposeUnity",
       "depth": 0,
@@ -34,14 +27,6 @@
         "com.unity.nuget.newtonsoft-json": "3.2.1",
         "com.unity.modules.tilemap": "1.0.0",
         "com.unity.modules.unitywebrequest": "1.0.0"
-      }
-    },
-    "com.ryanbliss.neocompose.convex": {
-      "version": "file:../../../src/NeoComposeConvex",
-      "depth": 0,
-      "source": "local",
-      "dependencies": {
-        "com.ryanbliss.neocompose": "0.58.0"
       }
     },
     "com.unity.2d.animation": {

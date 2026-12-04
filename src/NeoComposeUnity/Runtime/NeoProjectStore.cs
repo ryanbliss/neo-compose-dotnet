@@ -74,8 +74,6 @@ namespace NeoCompose.Runtime
         /// <param name="realtimeProvider">
         /// Optional realtime transport (explicit registration; see
         /// <c>specs/convex-realtime-sync.md</c>). The store owns it from here:
-        /// an unconfigured <see cref="INeoRealtimeConfigurable"/> provider is
-        /// configured from the project config + this store's authentication,
         /// the socket connects around the sign-in lifecycle (during
         /// <see cref="LoadAsync"/> when already signed in, and automatically on
         /// later sign-in), and it is disposed with <see cref="Dispose"/>.
@@ -122,25 +120,18 @@ namespace NeoCompose.Runtime
             this.requireCloudCommit = requireCloudCommit;
             this.targetReleaseChannelId = targetReleaseChannelId ?? config?.targetReleaseChannelId ?? "";
             this.authentication = ResolveAuthentication(config, apiClient, authentication, out this.apiClient);
-            this.realtimeProvider = ResolveRealtimeProvider(
-                realtimeProvider, config, this.authentication, this.apiClient);
+            this.realtimeProvider = ResolveRealtimeProvider(realtimeProvider, this.apiClient);
         }
 
         /// <summary>
         /// Realtime registration. The store owns the provider from the moment
         /// it is passed in — it is disposed with the store, or immediately when
-        /// the registration is dropped here. An unconfigured
-        /// <see cref="INeoRealtimeConfigurable"/> provider is configured from
-        /// the project config + the store's authentication, so the socket
-        /// credential always derives from the same sign-in the REST client
-        /// uses; a provider constructed with explicit options is left as-is.
-        /// Every drop is graceful (warn, never throw): realtime is an overlay,
-        /// and the REST/local store must come up regardless.
+        /// the registration is dropped here. A drop is graceful (warn, never
+        /// throw): realtime is an overlay, and the REST/local store must come
+        /// up regardless.
         /// </summary>
         private static INeoRealtimeProvider? ResolveRealtimeProvider(
             INeoRealtimeProvider? provider,
-            NeoComposeConfig? config,
-            NeoAuthentication? authentication,
             INeoApiClient? apiClient)
         {
             if (provider == null)
@@ -155,48 +146,6 @@ namespace NeoCompose.Runtime
                 return null;
             }
 
-            if (provider is not INeoRealtimeConfigurable { IsConfigured: false } configurable)
-            {
-                return provider;
-            }
-
-            config ??= NeoComposeConfig.LoadDefault();
-            if (config == null)
-            {
-                Debug.LogWarning(
-                    "[NeoCompose] The realtime provider needs configuration but no " +
-                    "NeoComposeConfig was found in Resources; realtime stays off. Pass a " +
-                    "config to NeoProjectStore or construct the provider with explicit options.");
-                provider.Dispose();
-                return null;
-            }
-
-            if (string.IsNullOrWhiteSpace(config.convexUrl))
-            {
-                Debug.LogWarning(
-                    "[NeoCompose] The realtime provider needs configuration but the config has " +
-                    "no Convex URL; realtime stays off. Run `neo pull` and `neo export` " +
-                    "to receive it (NeoComposeConfig.convexUrl).");
-                provider.Dispose();
-                return null;
-            }
-
-            if (authentication == null)
-            {
-                Debug.LogWarning(
-                    "[NeoCompose] The realtime provider needs configuration but the store has " +
-                    "no NeoAuthentication to derive the socket credential from (an explicit " +
-                    "apiClient was supplied without one); realtime stays off. Pass " +
-                    "authentication, or construct the provider with explicit options.");
-                provider.Dispose();
-                return null;
-            }
-
-            configurable.Configure(new NeoRealtimeProviderContext(
-                config.convexUrl,
-                config.apiBaseUrl,
-                config.projectId,
-                authentication.AccessTokenProvider));
             return provider;
         }
 

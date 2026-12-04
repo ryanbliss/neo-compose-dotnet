@@ -240,29 +240,4 @@ namespace NeoCompose.Tests
             Assert.AreEqual(new[] { "project:project-1:save:write" }, config.runtimeOAuthScopes);
         }
     }
-
-    public class NeoComposeConvexUrlSyncTests
-    {
-        [Test]
-        public void NullLeavesAHandEnteredUrlAlone()
-        {
-            var config = UnityEngine.ScriptableObject.CreateInstance<NeoComposeConfig>();
-            config.convexUrl = "https://hand-entered.convex.cloud";
-
-            NeoComposeExportIngest.ApplyConvexUrl(config, null);
-
-            Assert.That(config.convexUrl, Is.EqualTo("https://hand-entered.convex.cloud"));
-        }
-
-        [Test]
-        public void APresentUrlOverwrites()
-        {
-            var config = UnityEngine.ScriptableObject.CreateInstance<NeoComposeConfig>();
-            config.convexUrl = "https://old.convex.cloud";
-
-            NeoComposeExportIngest.ApplyConvexUrl(config, " https://new.convex.cloud ");
-
-            Assert.That(config.convexUrl, Is.EqualTo("https://new.convex.cloud"));
-        }
-    }
 }

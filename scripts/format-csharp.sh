@@ -8,8 +8,6 @@ directories=(
     "src/NeoComposeUnity/Runtime"
     "src/NeoComposeUnity/Editor"
     "src/NeoComposeUnity/Tests"
-    "src/NeoComposeConvex/Runtime"
-    "src/NeoComposeConvex/Tests"
     "samples/HelloWorld/Assets/Scripts"
     "samples/HelloWorld/Assets/Tests"
     "scripts/performance"

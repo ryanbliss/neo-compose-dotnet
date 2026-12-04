@@ -57,7 +57,6 @@ namespace NeoCompose.Unity.Editor
     {
         public string? namespaceForGeneratedTypes;
         public bool? singleton;
-        public string? convexUrl;
         public NeoComposeUnityRuntimeOAuthConfig? runtimeOAuth;
     }
 
@@ -139,7 +138,6 @@ namespace NeoCompose.Unity.Editor
                 : namespaceForGeneratedTypes;
             config.singleton = sidecar.config.singleton ?? NeoComposeDefaults.Singleton;
             ApplyRuntimeOAuthConfig(config, sidecar.config.runtimeOAuth);
-            ApplyConvexUrl(config, sidecar.config.convexUrl);
             if (config.TryGetCloudSaveSyncWarning(
                     NeoComposeRuntimeSecretProvider.LoadRuntimeApiKey(),
                     out var cloudSyncWarning))
@@ -251,18 +249,6 @@ namespace NeoCompose.Unity.Editor
             {
                 config.enableOAuthCloudSync = true;
             }
-        }
-
-        /// <summary>
-        /// Writes the export's Convex deployment URL. Null means the deployment
-        /// has none configured and the field is left alone (a hand-entered URL
-        /// survives); a present value is the source of truth and overwrites.
-        /// </summary>
-        internal static void ApplyConvexUrl(NeoComposeConfig config, string? convexUrl)
-        {
-            if (convexUrl == null)
-                return;
-            config.convexUrl = convexUrl.Trim();
         }
     }
 

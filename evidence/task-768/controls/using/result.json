@@ -1,0 +1,74 @@
+{
+  "format": "unity-csharp/2",
+  "mode": "worktree",
+  "worktree": {
+    "path": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261203T040506Z-69219/task-768-a1-neo-compose-dotnet",
+    "head": "076d3537cdfbae32d3ce2d8b9131ac36bcf5fd47",
+    "merging": false,
+    "files": 2904,
+    "absent": []
+  },
+  "project": "samples/HelloWorld",
+  "arguments": [],
+  "outcome": "errors",
+  "errors": [
+    {
+      "file": "Assets/Scripts/HelloWorldMenu.cs",
+      "code": "CS0234",
+      "message": "The type or namespace name 'Convex' does not exist in the namespace 'NeoCompose' (are you missing an assembly reference?)"
+    }
+  ],
+  "errorCount": 1,
+  "editor": {
+    "path": "/Applications/Unity/Unity-6000.6.9f1/Unity.app/Contents/MacOS/Unity",
+    "version": "6000.6.9f1",
+    "revision": "8c45277fb9c5"
+  },
+  "runner": {
+    "commit": "cd8e181bd29a9122ef6fb21a48d640086b7de53d",
+    "changed": []
+  },
+  "copy": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261203T040506Z-69219/task-768-a1/.artifacts/unity-csharp/worktree/tree",
+  "copyChanges": [],
+  "worktreeChanges": [],
+  "exitCode": 1,
+  "signal": null,
+  "timedOut": false,
+  "wallSeconds": 25.9,
+  "graphics": false,
+  "userData": {
+    "company": "NeoLaneRun-3a6969c374b71d0b",
+    "product": "HelloWorld",
+    "settings": "rewritten",
+    "persistentDataPath": "/Users/jameshunt/Library/Application Support/NeoLaneRun-3a6969c374b71d0b/HelloWorld",
+    "preferences": "/Users/jameshunt/Library/Preferences/unity.NeoLaneRun-3a6969c374b71d0b.HelloWorld.plist",
+    "removed": [],
+    "left": [],
+    "restored": true,
+    "defaults": {
+      "status": 1,
+      "message": "2026-12-04 00:51:17.071 defaults[18919:358802897] \nDomain (unity.NeoLaneRun-3a6969c374b71d0b.HelloWorld) not found.\nDefaults have not been changed."
+    }
+  },
+  "assemblies": [
+    {
+      "name": "HelloWorld",
+      "definition": "Assets/Scripts/HelloWorld.asmdef",
+      "built": false
+    },
+    {
+      "name": "HelloWorld.PlayMode.Tests",
+      "definition": "Assets/Tests/PlayMode/HelloWorld.PlayMode.Tests.asmdef",
+      "built": false
+    },
+    {
+      "name": "Tests",
+      "definition": "Assets/Tests/HelloWorld.Tests.asmdef",
+      "built": false
+    }
+  ],
+  "lockChanges": [],
+  "manifestChanged": false,
+  "log": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261203T040506Z-69219/task-768-a1/.artifacts/unity-csharp/worktree/run/unity.log",
+  "result": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261203T040506Z-69219/task-768-a1/.artifacts/unity-csharp/worktree/run/result.json"
+}
