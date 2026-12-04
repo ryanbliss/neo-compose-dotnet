@@ -52,7 +52,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// </summary>
         new int? SortingOrder { get; }
 
-        new Sprite Sprite { get; }
+        new Sprite? Sprite { get; }
     }
 
     /// <summary>
@@ -163,8 +163,8 @@ namespace HelloWorld.Assets.Scripts.Neo
         public int? SortingOrder => GetSortingOrderContract();
         protected abstract int? GetSortingOrderContract();
 
-        public Sprite Sprite => GetSpriteContract();
-        protected abstract Sprite GetSpriteContract();
+        public Sprite? Sprite => GetSpriteContract();
+        protected abstract Sprite? GetSpriteContract();
 
         NeoReadOnlyList<IReadOnlyNeoPlacementTile> IReadOnlyNeoObject.PlacementTiles
         {
@@ -208,7 +208,7 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<int?> SortingOrder = new("SortingOrder");
 
-            public static readonly NeoField<Sprite> Sprite = new("Sprite");
+            public static readonly NeoField<Sprite?> Sprite = new("Sprite");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()

@@ -209,7 +209,7 @@ namespace HelloWorld.Assets.Scripts.Neo
             get
             {
                 var child = node.Get<NeoMemberDelegate>("Selector");
-                return child.Bind<IReadOnlyNeoObjectBase>(result => NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<IReadOnlyNeoObjectBase>(client, result, true, HelloWorldNeo.NeoReadOnlyValueFactories, HelloWorldNeo.NeoWritableValueFactories, "Selector delegate result"));
+                return child.Bind<IReadOnlyNeoObjectBase>(result => NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<IReadOnlyNeoObjectBase>(client, result, true, HelloWorldNeo.NeoReadOnlyValueFactories, HelloWorldNeo.NeoWritableValueFactories, "Selector delegate result")!);
             }
             set
             {

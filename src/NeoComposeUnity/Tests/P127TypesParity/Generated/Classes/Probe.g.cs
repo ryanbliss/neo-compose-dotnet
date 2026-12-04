@@ -119,7 +119,7 @@ namespace NeoCompose.Tests.P127TypesParity
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "4cdf7328-a8ae-49ad-8161-2d4557c28f37");
             var result = node.InvokeStatic();
             var selected = NeoGeneratedTypesSupport.ReadEnumSingle(result, static (factoryOptionId) => PlanetOptions.FromOptionId(factoryOptionId));
-            return selected ?? throw new InvalidOperationException("NSProperty returned null for a required enum value.");
+            return selected ?? throw new InvalidOperationException("NSFunction returned null for a required enum value.");
         }
 
         public static int BlockAssignment()
@@ -2098,7 +2098,7 @@ namespace NeoCompose.Tests.P127TypesParity
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "aa7189d2-0027-4e37-9922-7bf28c1e30fe");
             var result = node.InvokeStatic((object?)(p.OptionId()));
             var selected = NeoGeneratedTypesSupport.ReadEnumSingle(result, static (factoryOptionId) => PlanetOptions.FromOptionId(factoryOptionId));
-            return selected ?? throw new InvalidOperationException("NSProperty returned null for a required enum value.");
+            return selected ?? throw new InvalidOperationException("NSFunction returned null for a required enum value.");
         }
 
         public static float FloatIncrement()
@@ -10974,7 +10974,7 @@ namespace NeoCompose.Tests.P127TypesParity
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "0af585b6-77f0-41b5-9df5-8c0a7455f88e");
             var result = node.InvokeStatic((object?)(v));
             var resolvedVector = NeoGeneratedTypesSupport.ReadVector2Value(result);
-            return resolvedVector ?? throw new InvalidOperationException("NSProperty returned null for a required Vector2 value.");
+            return resolvedVector ?? throw new InvalidOperationException("NSFunction returned null for a required Vector2 value.");
         }
 
         public static int OutNestedTuple()
@@ -12973,7 +12973,7 @@ namespace NeoCompose.Tests.P127TypesParity
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ede9fabd-4b7b-4c10-bb9a-15a4e3ae0439");
             var result = node.InvokeStatic();
             var selected = NeoGeneratedTypesSupport.ReadEnumSingle(result, static (factoryOptionId) => PlanetOptions.FromOptionId(factoryOptionId));
-            return selected ?? throw new InvalidOperationException("NSProperty returned null for a required enum value.");
+            return selected ?? throw new InvalidOperationException("NSFunction returned null for a required enum value.");
         }
 
         public static int UnboxStringToInt()

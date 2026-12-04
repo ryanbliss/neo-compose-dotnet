@@ -11,7 +11,7 @@ using UnityEngine;
 
 namespace Assets.Scripts.Neo
 {
-    public interface IReadOnlyNeoSpriteAnimationSegmentTrack<TChild> : IReadOnlyNeoAnimationSegmentTrack<TChild, Sprite> where TChild : IReadOnlyNeoSpriteObject
+    public interface IReadOnlyNeoSpriteAnimationSegmentTrack<TChild> : IReadOnlyNeoAnimationSegmentTrack<TChild, Sprite?> where TChild : IReadOnlyNeoSpriteObject
     {
         new bool IsReadOnly { get; }
 
@@ -20,7 +20,7 @@ namespace Assets.Scripts.Neo
         new bool TryWritable<TWritable>(out TWritable writable) where TWritable : class, INeoValueReference;
     }
 
-    public abstract partial class NeoSpriteAnimationSegmentTrack<TChild> : NeoAnimationSegmentTrack<TChild, Sprite>, IReadOnlyNeoSpriteAnimationSegmentTrack<TChild> where TChild : NeoSpriteObject
+    public abstract partial class NeoSpriteAnimationSegmentTrack<TChild> : NeoAnimationSegmentTrack<TChild, Sprite?>, IReadOnlyNeoSpriteAnimationSegmentTrack<TChild> where TChild : NeoSpriteObject
     {
         internal NeoSpriteAnimationSegmentTrack(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, isReadOnly, inheritedStorageOwnership)
@@ -71,11 +71,11 @@ namespace Assets.Scripts.Neo
             return TryWritable<NeoSpriteAnimationSegmentTrack<TChild>>(out writable);
         }
 
-        IReadOnlyNeoAnimationSegment<Sprite> IReadOnlyNeoAnimationSegmentTrack<TChild, Sprite>.Segment
+        IReadOnlyNeoAnimationSegment<Sprite?> IReadOnlyNeoAnimationSegmentTrack<TChild, Sprite?>.Segment
         {
             get
             {
-                return (IReadOnlyNeoAnimationSegment<Sprite>)(object)((NeoAnimationSegmentTrack<TChild, Sprite>)this).Segment!;
+                return (IReadOnlyNeoAnimationSegment<Sprite?>)(object)((NeoAnimationSegmentTrack<TChild, Sprite?>)this).Segment!;
             }
         }
 
@@ -97,7 +97,7 @@ namespace Assets.Scripts.Neo
 
             internal static readonly NeoField<int> BaseDuration = new("BaseDuration");
 
-            public static readonly NeoField<NeoAnimationSegment<Sprite>> Segment = new("Segment");
+            public static readonly NeoField<NeoAnimationSegment<Sprite?>> Segment = new("Segment");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()

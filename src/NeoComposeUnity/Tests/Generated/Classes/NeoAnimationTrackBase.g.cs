@@ -100,7 +100,7 @@ namespace Assets.Scripts.Neo
             get
             {
                 var child = node.Get<NeoMemberDelegate>("Selector");
-                return child.Bind<IReadOnlyNeoObjectBase>(result => NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<IReadOnlyNeoObjectBase>(client, result, true, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "Selector delegate result"));
+                return child.Bind<IReadOnlyNeoObjectBase>(result => NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<IReadOnlyNeoObjectBase>(client, result, true, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "Selector delegate result")!);
             }
         }
 

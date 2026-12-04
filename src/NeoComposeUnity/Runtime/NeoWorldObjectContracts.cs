@@ -171,7 +171,10 @@ namespace NeoCompose.Runtime
     /// </summary>
     public interface INeoSpriteObjectValue : INeoWorldObjectValue
     {
-        Sprite Sprite
+        /// <summary>
+        /// Null for the Empty sprite, which a required sprite member can hold.
+        /// </summary>
+        Sprite? Sprite
         {
             get;
         }

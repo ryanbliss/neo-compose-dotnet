@@ -227,7 +227,7 @@ namespace HelloWorld.Assets.Scripts.Neo
                 NeoGeneratedTypesSupport.SetValue(writableNode, "Sprite", NeoGeneratedTypesSupport.Value(NeoGeneratedTypesSupport.SpriteValue(client, value)));
             }
         }
-        protected override Sprite GetSpriteContract() => Sprite;
+        protected override Sprite? GetSpriteContract() => Sprite;
 
         NeoReadOnlySprite IReadOnlyNeoSpriteObject.Sprite
         {

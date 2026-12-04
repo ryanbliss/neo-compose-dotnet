@@ -176,7 +176,7 @@
     {
       "id": "class:system_45755778-ecfe-4a6c-b65f-a08017a7fb56",
       "path": "Generated/Classes/NeoAnimationTrackBase.g.cs",
-      "hash": "fef002dc45db3eaebb55ca07e930e4710475ca61eb67a4a2813ce96fb86e9b4f"
+      "hash": "e35039d6d9a269252cab4c0f29700f14ad27a43151de6e1ec0d76f5ba2d1e278"
     },
     {
       "id": "class:class-choice-log",
@@ -216,12 +216,12 @@
     {
       "id": "class:system_ffc766b3-f3ac-4c20-91cf-38ff7e8e88f3",
       "path": "Generated/Classes/NeoSpriteAnimationSegment.g.cs",
-      "hash": "76e810c29ef1b12d929771ebd6fd69443901801f1fcf759d206dc2a18131d80a"
+      "hash": "56ab35f83bac36d5d45678b29d6f3575c3ffc58c1579daa061a2877d07577cbc"
     },
     {
       "id": "class:system_24b70585-0798-49ad-b650-4c118bac1eb1",
       "path": "Generated/Classes/NeoSpriteAnimationSegmentTrack.g.cs",
-      "hash": "cfd145f95810b67d7c9f8ecf6b35b9412cbe5cbf6d1172c334e746ee64553638"
+      "hash": "47aed49f2abe8478f3bd5d9e5ec827ab01fbf757096f9357bf55fabf74f8e52f"
     },
     {
       "id": "class:system_d48b66ab-4d59-47e7-a25a-591fe97062de",
@@ -386,7 +386,7 @@
     {
       "id": "project:functions",
       "path": "Generated/TestProjectNeo.Functions.g.cs",
-      "hash": "24f6df0e2b2a1665b6bcc18865174e645f1441fee069943f735641ad5d6378db"
+      "hash": "5c99fb10a418e4b59e6f36ef3c31c42e7158723f0784fbb7d5cb4ff36c396cef"
     },
     {
       "id": "project:client",

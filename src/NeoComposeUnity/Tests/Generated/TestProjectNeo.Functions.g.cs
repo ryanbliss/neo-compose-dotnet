@@ -126,7 +126,7 @@ namespace Assets.Scripts.Neo
                     DialogueWritableValueFactories,
                     "Transform",
                     "member-generic-function-transform");
-                var value = NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<Hero>(client, args[0], true, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "value");
+                var value = NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<Hero>(client, args[0], true, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "value")!;
                 if (target.FunctionHandler is null)
                 {
                     throw new NeoFunctionHandlerMissingException(
@@ -143,7 +143,7 @@ namespace Assets.Scripts.Neo
                     DialogueWritableValueFactories,
                     "TransformBox",
                     "member-generic-function-transform-box");
-                var value = NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<IReadOnlyGenericFunctionBox<Hero>>(client, args[0], true, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "value");
+                var value = NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<IReadOnlyGenericFunctionBox<Hero>>(client, args[0], true, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "value")!;
                 if (target.FunctionHandler is null)
                 {
                     throw new NeoFunctionHandlerMissingException(
@@ -165,7 +165,7 @@ namespace Assets.Scripts.Neo
                 {
                     case "class-generic-animal":
                     {
-                        var animals = NeoGeneratedTypesSupport.ReadScriptList<IReadOnlyGenericAnimal>(args[0], args0Entry => NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<IReadOnlyGenericAnimal>(client, args0Entry, true, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "animals"));
+                        var animals = NeoGeneratedTypesSupport.ReadScriptList<IReadOnlyGenericAnimal>(args[0], args0Entry => NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<IReadOnlyGenericAnimal>(client, args0Entry, true, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "animals")!);
                         if (target.FunctionHandler is null)
                         {
                             throw new NeoFunctionHandlerMissingException(
@@ -175,7 +175,7 @@ namespace Assets.Scripts.Neo
                     }
                     case "class-generic-cat":
                     {
-                        var animals = NeoGeneratedTypesSupport.ReadScriptList<IReadOnlyGenericAnimal>(args[0], args0Entry => NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<IReadOnlyGenericAnimal>(client, args0Entry, true, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "animals"));
+                        var animals = NeoGeneratedTypesSupport.ReadScriptList<IReadOnlyGenericAnimal>(args[0], args0Entry => NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<IReadOnlyGenericAnimal>(client, args0Entry, true, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "animals")!);
                         if (target.FunctionHandler is null)
                         {
                             throw new NeoFunctionHandlerMissingException(
@@ -185,7 +185,7 @@ namespace Assets.Scripts.Neo
                     }
                     case "class-generic-dog":
                     {
-                        var animals = NeoGeneratedTypesSupport.ReadScriptList<IReadOnlyGenericAnimal>(args[0], args0Entry => NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<IReadOnlyGenericAnimal>(client, args0Entry, true, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "animals"));
+                        var animals = NeoGeneratedTypesSupport.ReadScriptList<IReadOnlyGenericAnimal>(args[0], args0Entry => NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<IReadOnlyGenericAnimal>(client, args0Entry, true, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "animals")!);
                         if (target.FunctionHandler is null)
                         {
                             throw new NeoFunctionHandlerMissingException(
@@ -246,7 +246,7 @@ namespace Assets.Scripts.Neo
                     DialogueWritableValueFactories,
                     "TransformLater",
                     "member-generic-function-transform-later");
-                var value = NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<Hero>(client, args[0], true, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "value");
+                var value = NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<Hero>(client, args[0], true, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "value")!;
                 if (target.FunctionHandler is null)
                 {
                     throw new NeoFunctionHandlerMissingException(
