@@ -3205,7 +3205,9 @@ namespace NeoCompose.Runtime
         /// omitted value lands at two different ids. A member with no id is
         /// written as <see cref="InlineMemberSentinel"/> rather than as an
         /// empty segment, which is what the web emits for an inline
-        /// declaration. So is a binding view, whose id is process-local.</para>
+        /// declaration. A binding view's id is process-local, so a view is
+        /// written as the type it stands for, after
+        /// <see cref="StableViewPrefix"/>.</para>
         /// </summary>
         internal static string VirtualSourceIdentity(
             MemberValue row,
@@ -3217,12 +3219,18 @@ namespace NeoCompose.Runtime
             return PositionalSourceIdentity(member.id, path);
         }
 
-        internal static string PositionalSourceIdentity(string? memberId, string path)
+        internal static string PositionalSourceIdentity(string? memberId, string path) =>
+            $"path:{StablePositionMemberId(memberId)}:{path}";
+
+        /// <summary>The member id a position persists under. Byte-identical to the web's <c>stablePositionMemberId</c>.</summary>
+        internal static string StablePositionMemberId(string? memberId)
         {
-            string stable = string.IsNullOrEmpty(memberId) || NeoTypeBindingViews.IsViewId(memberId)
-                ? InlineMemberSentinel
-                : memberId;
-            return $"path:{stable}:{path}";
+            if (string.IsNullOrEmpty(memberId))
+                return InlineMemberSentinel;
+            if (!NeoTypeBindingViews.IsViewId(memberId))
+                return memberId;
+            return NeoTypeBindingViews.StableId(memberId)
+                ?? throw new InvalidOperationException($"Binding view {memberId} stands for no type argument.");
         }
 
         /// <summary>

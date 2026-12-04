@@ -91,6 +91,45 @@ namespace NeoCompose.Tests
                 Assert.That(JToken.DeepEquals(expected, actual), Is.True, $"{probe}: {actual}");
         }
 
+        /// <summary>
+        /// #2540. Compose exports <c>RrStrArgHold.TL</c>'s argument entries
+        /// at their positions under a binding view. Replay derives the same
+        /// ids, so its answer lies beneath each exported entry, and a saved
+        /// row at an entry's id still reads through the instance after it
+        /// replays on load.
+        /// </summary>
+        [Test]
+        public void ViewPositionedArgumentEntriesReplayUnderComposeIds()
+        {
+            const System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            ProjectData data = NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "p127-types-parity-export.json")));
+            NeoSchemaClass hold = data.classes.Values.Single(type => type.name == "RrStrArgHold");
+            // A Session static never reaches the save, so store TL where one does.
+            data.members[hold.schema["TL"]].Storage = NeoMemberStorage.Save;
+            string save;
+            using (NeoClient client = Open(data))
+            {
+                var root = (ObjectMemberValue)client.ResolveValueRow(client.members[hold.schema["TL"]].valueId!)!;
+                string[] entries = ((ArrayMemberValue)client.ResolveValueRow(root.constructorArgs!["__arg_0__"]!.Value<string>()!)!).value!;
+                object expansion = typeof(NeoClient).GetMethod("ExpandVirtualInstanceRootCore", Private)!
+                    .Invoke(client, new object?[] { root, true, null, null })!;
+                var replayed = (System.Collections.IDictionary)expansion.GetType().GetField("Values", Private)!.GetValue(expansion)!;
+                Assert.That(entries, Has.Length.EqualTo(2));
+                foreach (string entry in entries)
+                    Assert.That(replayed.Contains(entry), Is.True, $"Replay derived no row at exported entry {entry}.");
+                Assert.AreEqual("bTrueegTruej", InvokeProbe(client, "RrStringsArgument"));
+                // A string row holds a text id, so save entry 1 as the text entry 0 holds.
+                string first = ((StringMemberValue)client.ResolveValueRow(entries[0])!).value!;
+                var plan = new NeoWritePlan(client);
+                plan.Set(NeoValueOwnership.Save, new StringMemberValue { id = entries[1], value = first });
+                plan.Commit();
+                save = client.SerializeSaveData();
+            }
+            using NeoClient reloaded = Open(data, save);
+            // Only TL.Value[1], the fourth segment, reads the saved row.
+            Assert.AreEqual("bTrueefTruej", InvokeProbe(reloaded, "RrStringsArgument"));
+        }
+
         public static IEnumerable<string> ReviewFixReturns() => Returns().Where(name =>
             name.StartsWith("GenericTargetBox", StringComparison.Ordinal)
             || name is "StoredBoxTupleReplay" or "StoredBoxNestedTupleReplay" or "StoredBoxDeepTupleReplay"
