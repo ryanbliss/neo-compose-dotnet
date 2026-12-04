@@ -21,13 +21,13 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         bool TryWritable(out NeoRandom writable);
 
-        float Value();
+        float Range(float min, float max);
 
         int Range(int min, int max);
 
-        float Range(float min, float max);
-
         int Seed { get; set; }
+
+        float Value();
     }
 
     public sealed partial class NeoRandom : NeoGeneratedClassValue, IReadOnlyNeoRandom
@@ -103,18 +103,6 @@ namespace HelloWorld.Assets.Scripts.Neo
             return TryWritable<NeoRandom>(out writable);
         }
 
-        private int _constructorSeed
-        {
-            get
-            {
-                if (TryReadDetached("_constructorSeed", out object? detachedValue))
-                {
-                    return Convert.ToInt32(detachedValue);
-                }
-                return NeoGeneratedTypesSupport.ReadInt(node.Get<NeoMemberInt>("_constructorSeed")) ?? throw new InvalidOperationException("Required int '_constructorSeed' has no value.");
-            }
-        }
-
 
 
 
@@ -135,15 +123,21 @@ namespace HelloWorld.Assets.Scripts.Neo
 
 
 
-        public float Value()
+        private int _constructorSeed
         {
-            var result = NeoCompose.Runtime.NeoScript.NSGetterEvaluator.InvokeRandomFunction(client, "system_135e16a9-1996-5e5b-9c2a-730b2896a2cd", this, new object?[] { });
-            return Convert.ToSingle(result);
+            get
+            {
+                if (TryReadDetached("_constructorSeed", out object? detachedValue))
+                {
+                    return Convert.ToInt32(detachedValue);
+                }
+                return NeoGeneratedTypesSupport.ReadInt(node.Get<NeoMemberInt>("_constructorSeed")) ?? throw new InvalidOperationException("Required int '_constructorSeed' has no value.");
+            }
         }
 
-        public int Range(int min, int max)
+        private int GetSeed()
         {
-            var result = NeoCompose.Runtime.NeoScript.NSGetterEvaluator.InvokeRandomFunction(client, "system_60709cd5-8924-5a8c-93e5-482c1e678cdb", this, new object?[] { min, max });
+            var result = NeoCompose.Runtime.NeoScript.NSGetterEvaluator.InvokeRandomFunction(client, "system_9d442bde-25e8-51af-baab-08e99947edcd", this, new object?[] { });
             return Convert.ToInt32(result);
         }
 
@@ -153,9 +147,9 @@ namespace HelloWorld.Assets.Scripts.Neo
             return Convert.ToSingle(result);
         }
 
-        private int GetSeed()
+        public int Range(int min, int max)
         {
-            var result = NeoCompose.Runtime.NeoScript.NSGetterEvaluator.InvokeRandomFunction(client, "system_9d442bde-25e8-51af-baab-08e99947edcd", this, new object?[] { });
+            var result = NeoCompose.Runtime.NeoScript.NSGetterEvaluator.InvokeRandomFunction(client, "system_60709cd5-8924-5a8c-93e5-482c1e678cdb", this, new object?[] { min, max });
             return Convert.ToInt32(result);
         }
 
@@ -165,21 +159,27 @@ namespace HelloWorld.Assets.Scripts.Neo
             NeoCompose.Runtime.NeoScript.NSGetterEvaluator.InvokeRandomFunction(client, "system_1eea1de7-5a9b-55e6-8d59-5d27f829d4db", this, new object?[] { seed });
         }
 
+        public float Value()
+        {
+            var result = NeoCompose.Runtime.NeoScript.NSGetterEvaluator.InvokeRandomFunction(client, "system_135e16a9-1996-5e5b-9c2a-730b2896a2cd", this, new object?[] { });
+            return Convert.ToSingle(result);
+        }
+
         public sealed class Fields
         {
             private Fields() {}
 
-            internal static readonly NeoField<int> _constructorSeed = new("_constructorSeed");
-
             public static readonly NeoField<int> Seed = new("Seed");
+
+            internal static readonly NeoField<int> _constructorSeed = new("_constructorSeed");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
         {
             return new Dictionary<INeoField, Func<string?>>
             {
-                [Fields._constructorSeed] = () => null,
                 [Fields.Seed] = () => null,
+                [Fields._constructorSeed] = () => null,
             };
         }
 
@@ -197,8 +197,8 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return new Dictionary<INeoField, Func<object?>>
             {
-                [Fields._constructorSeed] = () => _constructorSeed,
                 [Fields.Seed] = () => Seed,
+                [Fields._constructorSeed] = () => _constructorSeed,
             };
         }
 

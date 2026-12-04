@@ -107,17 +107,17 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
-
             public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
+
+            public static readonly NeoField<string> Message = new("Message");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
         {
             return new Dictionary<INeoField, Func<string?>>
             {
-                [Fields.Message] = () => null,
                 [Fields.InnerError] = () => null,
+                [Fields.Message] = () => null,
             };
         }
 
@@ -135,8 +135,8 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return new Dictionary<INeoField, Func<object?>>
             {
-                [Fields.Message] = () => Message,
                 [Fields.InnerError] = () => InnerError,
+                [Fields.Message] = () => Message,
             };
         }
 

@@ -11,6 +11,11 @@ using UnityEngine;
 
 namespace HelloWorld.Assets.Scripts.Neo
 {
+    /// <summary>
+    /// The renderer's view of a sprite: what it reads, not how a sprite stores it.
+    /// `NeoSpriteObject` stores each member; a game class can implement them with
+    /// references or getters instead.
+    /// </summary>
     public interface IReadOnlyNeoSpriteObjectBase : IReadOnlyNeoObject, INeoSpriteObjectValue
     {
         new bool IsReadOnly { get; }
@@ -21,19 +26,40 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         bool TryWritable(out NeoSpriteObjectBase writable);
 
-        new string Name { get; }
 
-        new Sprite Sprite { get; }
-
+        /// <summary>
+        /// Mirrors the sprite horizontally about its own centre. Maps to SpriteRenderer.flipX.
+        /// </summary>
         new bool FlipX { get; }
 
+
+        /// <summary>
+        /// Mirrors the sprite vertically about its own centre. Maps to SpriteRenderer.flipY.
+        /// </summary>
         new bool FlipY { get; }
 
+
+        /// <summary>
+        /// How this sprite reacts to sprite masks. Maps to SpriteRenderer.maskInteraction. The web canvas has no real sprite mask, so anything other than None previews as a distinguishable treatment rather than as the mask itself — only Unity renders the real thing.
+        /// </summary>
         new NeoSpriteMaskInteraction MaskInteraction { get; }
 
+        new string Name { get; }
+
+
+        /// <summary>
+        /// Added to the object layer's sorting order; it does not replace it. The result competes with every renderer in the sorting layer, or in the enclosing sorting group, and among equal orders the renderer lower on screen draws in front. Leave unset to use the layer's order.
+        /// </summary>
         new int? SortingOrder { get; }
+
+        new Sprite Sprite { get; }
     }
 
+    /// <summary>
+    /// The renderer's view of a sprite: what it reads, not how a sprite stores it.
+    /// `NeoSpriteObject` stores each member; a game class can implement them with
+    /// references or getters instead.
+    /// </summary>
     public abstract partial class NeoSpriteObjectBase : NeoObject, IReadOnlyNeoSpriteObjectBase, INeoSpriteObjectValue
     {
         internal NeoSpriteObjectBase(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
@@ -100,6 +126,24 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         string INeoSpriteObjectValue.MaskInteraction => MaskInteraction.OptionId();
 
+        /// <summary>
+        /// Mirrors the sprite horizontally about its own centre. Maps to SpriteRenderer.flipX.
+        /// </summary>
+        public bool FlipX => GetFlipXContract();
+        protected abstract bool GetFlipXContract();
+
+        /// <summary>
+        /// Mirrors the sprite vertically about its own centre. Maps to SpriteRenderer.flipY.
+        /// </summary>
+        public bool FlipY => GetFlipYContract();
+        protected abstract bool GetFlipYContract();
+
+        /// <summary>
+        /// How this sprite reacts to sprite masks. Maps to SpriteRenderer.maskInteraction. The web canvas has no real sprite mask, so anything other than None previews as a distinguishable treatment rather than as the mask itself — only Unity renders the real thing.
+        /// </summary>
+        public NeoSpriteMaskInteraction MaskInteraction => GetMaskInteractionContract();
+        protected abstract NeoSpriteMaskInteraction GetMaskInteractionContract();
+
         public new virtual string Name
         {
             get
@@ -113,20 +157,14 @@ namespace HelloWorld.Assets.Scripts.Neo
             }
         }
 
-        public Sprite Sprite => GetSpriteContract();
-        protected abstract Sprite GetSpriteContract();
-
-        public bool FlipX => GetFlipXContract();
-        protected abstract bool GetFlipXContract();
-
-        public bool FlipY => GetFlipYContract();
-        protected abstract bool GetFlipYContract();
-
-        public NeoSpriteMaskInteraction MaskInteraction => GetMaskInteractionContract();
-        protected abstract NeoSpriteMaskInteraction GetMaskInteractionContract();
-
+        /// <summary>
+        /// Added to the object layer's sorting order; it does not replace it. The result competes with every renderer in the sorting layer, or in the enclosing sorting group, and among equal orders the renderer lower on screen draws in front. Leave unset to use the layer's order.
+        /// </summary>
         public int? SortingOrder => GetSortingOrderContract();
         protected abstract int? GetSortingOrderContract();
+
+        public Sprite Sprite => GetSpriteContract();
+        protected abstract Sprite GetSpriteContract();
 
         NeoReadOnlyList<IReadOnlyNeoPlacementTile> IReadOnlyNeoObject.PlacementTiles
         {
@@ -142,27 +180,25 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             private Fields() {}
 
+            public static readonly NeoField<NeoCollider?> Collider = new("Collider");
+
+            public static readonly NeoField<bool> Enabled = new("Enabled");
+
             public static readonly NeoField<string> Name = new("Name");
 
             public static readonly NeoField<NeoVector3> Position = new("Position");
 
             public static readonly NeoField<NeoVector3> Size = new("Size");
 
-            public static readonly NeoField<bool> Enabled = new("Enabled");
-
-            public static readonly NeoField<NeoCollider?> Collider = new("Collider");
-
-            public static readonly NeoField<NeoList<NeoPlacementTile>> PlacementTiles = new("PlacementTiles");
+            public static readonly NeoField<Vector2Int> Cell = new("Cell");
 
             internal static readonly NeoField<NeoList<NeoObjectBase>> Children = new("Children");
 
-            public static readonly NeoField<Vector2Int> Cell = new("Cell");
+            public static readonly NeoField<int> Count = new("Count");
 
             public static readonly NeoField<Vector2Int?> GridCell = new("GridCell");
 
-            public static readonly NeoField<int> Count = new("Count");
-
-            public static readonly NeoField<Sprite> Sprite = new("Sprite");
+            public static readonly NeoField<NeoList<NeoPlacementTile>> PlacementTiles = new("PlacementTiles");
 
             public static readonly NeoField<bool> FlipX = new("FlipX");
 
@@ -171,27 +207,29 @@ namespace HelloWorld.Assets.Scripts.Neo
             public static readonly NeoField<NeoSpriteMaskInteraction> MaskInteraction = new("MaskInteraction");
 
             public static readonly NeoField<int?> SortingOrder = new("SortingOrder");
+
+            public static readonly NeoField<Sprite> Sprite = new("Sprite");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
         {
             return new Dictionary<INeoField, Func<string?>>
             {
+                [Fields.Collider] = () => null,
+                [Fields.Enabled] = () => null,
                 [Fields.Name] = () => null,
                 [Fields.Position] = () => null,
                 [Fields.Size] = () => null,
-                [Fields.Enabled] = () => null,
-                [Fields.Collider] = () => null,
-                [Fields.PlacementTiles] = () => null,
-                [Fields.Children] = () => null,
                 [Fields.Cell] = () => null,
-                [Fields.GridCell] = () => null,
+                [Fields.Children] = () => null,
                 [Fields.Count] = () => null,
-                [Fields.Sprite] = () => null,
+                [Fields.GridCell] = () => null,
+                [Fields.PlacementTiles] = () => null,
                 [Fields.FlipX] = () => null,
                 [Fields.FlipY] = () => null,
                 [Fields.MaskInteraction] = () => null,
                 [Fields.SortingOrder] = () => null,
+                [Fields.Sprite] = () => null,
             };
         }
 
@@ -209,21 +247,21 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return new Dictionary<INeoField, Func<object?>>
             {
+                [Fields.Collider] = () => Collider,
+                [Fields.Enabled] = () => Enabled,
                 [Fields.Name] = () => Name,
                 [Fields.Position] = () => Position,
                 [Fields.Size] = () => Size,
-                [Fields.Enabled] = () => Enabled,
-                [Fields.Collider] = () => Collider,
-                [Fields.PlacementTiles] = () => PlacementTiles,
-                [Fields.Children] = () => Children,
                 [Fields.Cell] = () => Cell,
-                [Fields.GridCell] = () => GridCell,
+                [Fields.Children] = () => Children,
                 [Fields.Count] = () => Count,
-                [Fields.Sprite] = () => Sprite,
+                [Fields.GridCell] = () => GridCell,
+                [Fields.PlacementTiles] = () => PlacementTiles,
                 [Fields.FlipX] = () => FlipX,
                 [Fields.FlipY] = () => FlipY,
                 [Fields.MaskInteraction] = () => MaskInteraction,
                 [Fields.SortingOrder] = () => SortingOrder,
+                [Fields.Sprite] = () => Sprite,
             };
         }
 

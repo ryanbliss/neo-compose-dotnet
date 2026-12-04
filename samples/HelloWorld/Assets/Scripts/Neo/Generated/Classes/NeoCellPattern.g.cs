@@ -27,9 +27,9 @@ namespace HelloWorld.Assets.Scripts.Neo
 
 
         /// <summary>
-        /// Number of offsets, including any duplicates.
+        /// The ordered offsets translated to absolute cells around origin.
         /// </summary>
-        new int Count { get; }
+        IReadOnlyList<Vector2Int> Cells(Vector2Int origin);
 
 
         /// <summary>
@@ -39,21 +39,9 @@ namespace HelloWorld.Assets.Scripts.Neo
 
 
         /// <summary>
-        /// The ordered offsets translated to absolute cells around origin.
+        /// Number of offsets, including any duplicates.
         /// </summary>
-        IReadOnlyList<Vector2Int> Cells(Vector2Int origin);
-
-
-        /// <summary>
-        /// Prepend the origin when it is absent.
-        /// </summary>
-        IReadOnlyNeoCellPattern WithCenter();
-
-
-        /// <summary>
-        /// Remove every occurrence of the origin.
-        /// </summary>
-        IReadOnlyNeoCellPattern WithoutCenter();
+        new int Count { get; }
 
 
         /// <summary>
@@ -66,6 +54,18 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// Combine patterns, retaining each offset once in first-occurrence order.
         /// </summary>
         IReadOnlyNeoCellPattern Union(IReadOnlyNeoCellPattern other);
+
+
+        /// <summary>
+        /// Prepend the origin when it is absent.
+        /// </summary>
+        IReadOnlyNeoCellPattern WithCenter();
+
+
+        /// <summary>
+        /// Remove every occurrence of the origin.
+        /// </summary>
+        IReadOnlyNeoCellPattern WithoutCenter();
     }
 
     /// <summary>
@@ -85,6 +85,17 @@ namespace HelloWorld.Assets.Scripts.Neo
         }
 
         /// <summary>
+        /// A filled rectangle of offsets. Omitting radiusY uses radiusX on both axes.
+        /// </summary>
+        public static IReadOnlyNeoCellPattern Box(int radiusX, int? radiusY = null, NeoCellPatternExcluding excluding = NeoCellPatternExcluding.None)
+        {
+            var client = HelloWorldNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "system_aaad2df6-e31e-5f5d-95b9-e265211faed5");
+            var result = node.InvokeStatic(radiusX, radiusY, excluding.OptionId());
+            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => NeoCellPattern.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoCellPattern.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoCellPattern.CreateDetached(factoryClient, factoryValue, factorySaved));
+        }
+
+        /// <summary>
         /// Only the origin cell.
         /// </summary>
         public static IReadOnlyNeoCellPattern Center
@@ -99,17 +110,14 @@ namespace HelloWorld.Assets.Scripts.Neo
         }
 
         /// <summary>
-        /// The four edge-adjacent cells, excluding the origin.
+        /// Axis-aligned offsets. Omitting radiusY uses radiusX on both axes.
         /// </summary>
-        public static IReadOnlyNeoCellPattern FourNeighbors
+        public static IReadOnlyNeoCellPattern Cross(int radiusX, int? radiusY = null, NeoCellPatternExcluding excluding = NeoCellPatternExcluding.None)
         {
-            get
-            {
-                var client = HelloWorldNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "system_57290d57-16dd-54d6-ad1e-81a72bd7f457", NeoValueOwnership.Asset);
-                var child = binding.GetRequiredNode<NeoMemberClass>();
-                return global::HelloWorld.Assets.Scripts.Neo.NeoCellPattern.Create(client, (NeoMemberClass)child);
-            }
+            var client = HelloWorldNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "system_df8ebca6-a1d1-57c1-8762-227943fc51d8");
+            var result = node.InvokeStatic(radiusX, radiusY, excluding.OptionId());
+            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => NeoCellPattern.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoCellPattern.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoCellPattern.CreateDetached(factoryClient, factoryValue, factorySaved));
         }
 
         /// <summary>
@@ -141,35 +149,27 @@ namespace HelloWorld.Assets.Scripts.Neo
         }
 
         /// <summary>
-        /// A filled rectangle of offsets. Omitting radiusY uses radiusX on both axes.
+        /// The four edge-adjacent cells, excluding the origin.
         /// </summary>
-        public static IReadOnlyNeoCellPattern Box(int radiusX, int? radiusY = null, NeoCellPatternExcluding excluding = NeoCellPatternExcluding.None)
+        public static IReadOnlyNeoCellPattern FourNeighbors
         {
-            var client = HelloWorldNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "system_aaad2df6-e31e-5f5d-95b9-e265211faed5");
-            var result = node.InvokeStatic(radiusX, radiusY, excluding.OptionId());
-            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => NeoCellPattern.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoCellPattern.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoCellPattern.CreateDetached(factoryClient, factoryValue, factorySaved));
+            get
+            {
+                var client = HelloWorldNeo.RequireInstance().Client;
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "system_57290d57-16dd-54d6-ad1e-81a72bd7f457", NeoValueOwnership.Asset);
+                var child = binding.GetRequiredNode<NeoMemberClass>();
+                return global::HelloWorld.Assets.Scripts.Neo.NeoCellPattern.Create(client, (NeoMemberClass)child);
+            }
         }
 
         /// <summary>
-        /// Axis-aligned offsets. Omitting radiusY uses radiusX on both axes.
+        /// Offsets from the origin through length steps in direction. Center excludes only the origin.
         /// </summary>
-        public static IReadOnlyNeoCellPattern Cross(int radiusX, int? radiusY = null, NeoCellPatternExcluding excluding = NeoCellPatternExcluding.None)
+        public static IReadOnlyNeoCellPattern Line(Vector2Int direction, int length, NeoCellPatternExcluding excluding = NeoCellPatternExcluding.None)
         {
             var client = HelloWorldNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "system_df8ebca6-a1d1-57c1-8762-227943fc51d8");
-            var result = node.InvokeStatic(radiusX, radiusY, excluding.OptionId());
-            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => NeoCellPattern.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoCellPattern.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoCellPattern.CreateDetached(factoryClient, factoryValue, factorySaved));
-        }
-
-        /// <summary>
-        /// The square ring at the given Chebyshev radius. Zero returns the center.
-        /// </summary>
-        public static IReadOnlyNeoCellPattern Ring(int radius)
-        {
-            var client = HelloWorldNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "system_82222600-f67f-5127-bb2d-278381b4ef2f");
-            var result = node.InvokeStatic((object?)(radius));
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "system_ef0d4cbb-7182-5d93-9bb8-60a5a18f81a5");
+            var result = node.InvokeStatic(direction, length, excluding.OptionId());
             return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => NeoCellPattern.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoCellPattern.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoCellPattern.CreateDetached(factoryClient, factoryValue, factorySaved));
         }
 
@@ -185,13 +185,13 @@ namespace HelloWorld.Assets.Scripts.Neo
         }
 
         /// <summary>
-        /// Offsets from the origin through length steps in direction. Center excludes only the origin.
+        /// The square ring at the given Chebyshev radius. Zero returns the center.
         /// </summary>
-        public static IReadOnlyNeoCellPattern Line(Vector2Int direction, int length, NeoCellPatternExcluding excluding = NeoCellPatternExcluding.None)
+        public static IReadOnlyNeoCellPattern Ring(int radius)
         {
             var client = HelloWorldNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "system_ef0d4cbb-7182-5d93-9bb8-60a5a18f81a5");
-            var result = node.InvokeStatic(direction, length, excluding.OptionId());
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "system_82222600-f67f-5127-bb2d-278381b4ef2f");
+            var result = node.InvokeStatic((object?)(radius));
             return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => NeoCellPattern.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoCellPattern.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoCellPattern.CreateDetached(factoryClient, factoryValue, factorySaved));
         }
 
@@ -266,15 +266,7 @@ namespace HelloWorld.Assets.Scripts.Neo
             return TryWritable<NeoCellPattern>(out writable);
         }
 
-        private NeoReadOnlyList<NeoReadOnlyVector2Int> _offsets
-        {
-            get
-            {
-                var memberNode = node.Get<NeoMemberList>("_offsets");
-                if (TryGetStoredView<NeoReadOnlyList<NeoReadOnlyVector2Int>>("_offsets", memberNode, out var cached)) return cached;
-                return CacheStoredView("_offsets", memberNode, new NeoReadOnlyList<NeoReadOnlyVector2Int>(client, memberNode, (client, child) => new NeoReadOnlyVector2Int((NeoMemberVector2Int)child)));
-            }
-        }
+
 
         /// <summary>
         /// Number of offsets, including any duplicates.
@@ -293,15 +285,14 @@ namespace HelloWorld.Assets.Scripts.Neo
 
 
 
-
-
-        /// <summary>
-        /// Whether the pattern includes the offset.
-        /// </summary>
-        public bool Contains(Vector2Int offset)
+        private NeoReadOnlyList<NeoReadOnlyVector2Int> _offsets
         {
-            var result = client.ScriptGridQueries.Invoke("system_65a16908-05a6-52f9-a467-4e37e95ba0be", this, new object?[] { offset });
-            return (bool)result!;
+            get
+            {
+                var memberNode = node.Get<NeoMemberList>("_offsets");
+                if (TryGetStoredView<NeoReadOnlyList<NeoReadOnlyVector2Int>>("_offsets", memberNode, out var cached)) return cached;
+                return CacheStoredView("_offsets", memberNode, new NeoReadOnlyList<NeoReadOnlyVector2Int>(client, memberNode, (client, child) => new NeoReadOnlyVector2Int((NeoMemberVector2Int)child)));
+            }
         }
 
         /// <summary>
@@ -314,21 +305,12 @@ namespace HelloWorld.Assets.Scripts.Neo
         }
 
         /// <summary>
-        /// Prepend the origin when it is absent.
+        /// Whether the pattern includes the offset.
         /// </summary>
-        public IReadOnlyNeoCellPattern WithCenter()
+        public bool Contains(Vector2Int offset)
         {
-            var result = client.ScriptGridQueries.Invoke("system_1da9303d-c362-541a-a77b-244fb0ffcbb6", this, new object?[] { });
-            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoCellPattern.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoCellPattern.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoCellPattern.CreateDetached(factoryClient, factoryValue, factorySaved));
-        }
-
-        /// <summary>
-        /// Remove every occurrence of the origin.
-        /// </summary>
-        public IReadOnlyNeoCellPattern WithoutCenter()
-        {
-            var result = client.ScriptGridQueries.Invoke("system_7dce7f78-2c8f-5a1f-aa80-89dc217dcdff", this, new object?[] { });
-            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoCellPattern.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoCellPattern.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoCellPattern.CreateDetached(factoryClient, factoryValue, factorySaved));
+            var result = client.ScriptGridQueries.Invoke("system_65a16908-05a6-52f9-a467-4e37e95ba0be", this, new object?[] { offset });
+            return (bool)result!;
         }
 
         /// <summary>
@@ -349,21 +331,39 @@ namespace HelloWorld.Assets.Scripts.Neo
             return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoCellPattern.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoCellPattern.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoCellPattern.CreateDetached(factoryClient, factoryValue, factorySaved));
         }
 
+        /// <summary>
+        /// Prepend the origin when it is absent.
+        /// </summary>
+        public IReadOnlyNeoCellPattern WithCenter()
+        {
+            var result = client.ScriptGridQueries.Invoke("system_1da9303d-c362-541a-a77b-244fb0ffcbb6", this, new object?[] { });
+            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoCellPattern.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoCellPattern.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoCellPattern.CreateDetached(factoryClient, factoryValue, factorySaved));
+        }
+
+        /// <summary>
+        /// Remove every occurrence of the origin.
+        /// </summary>
+        public IReadOnlyNeoCellPattern WithoutCenter()
+        {
+            var result = client.ScriptGridQueries.Invoke("system_7dce7f78-2c8f-5a1f-aa80-89dc217dcdff", this, new object?[] { });
+            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoCellPattern.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoCellPattern.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoCellPattern.CreateDetached(factoryClient, factoryValue, factorySaved));
+        }
+
         public sealed class Fields
         {
             private Fields() {}
 
-            internal static readonly NeoField<NeoList<NeoVector2Int>> _offsets = new("_offsets");
-
             public static readonly NeoField<int> Count = new("Count");
+
+            internal static readonly NeoField<NeoList<NeoVector2Int>> _offsets = new("_offsets");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
         {
             return new Dictionary<INeoField, Func<string?>>
             {
-                [Fields._offsets] = () => null,
                 [Fields.Count] = () => null,
+                [Fields._offsets] = () => null,
             };
         }
 
@@ -381,8 +381,8 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return new Dictionary<INeoField, Func<object?>>
             {
-                [Fields._offsets] = () => _offsets,
                 [Fields.Count] = () => Count,
+                [Fields._offsets] = () => _offsets,
             };
         }
 
