@@ -129,7 +129,7 @@ probe_unity_editor() {
     return 1
   fi
   local probe_log
-  probe_log="$(mktemp -t neo-unity-version-probe)"
+  probe_log="$(mktemp "${TMPDIR:-/tmp}/neo-unity-version-probe.XXXXXX")"
   # Deliberately unpiped: a pipeline would replace the probe's exit status,
   # and what the binary actually did is the whole signal here. macOS ships no
   # timeout(1), so the deadline is enforced below by polling the child.
