@@ -107,7 +107,7 @@ namespace NeoCompose.Tests.VariantOverrides
             return NeoGeneratedTypesSupport.ApplyVariant(this, variant);
         }
 
-        public static NeoClassRef<PlacedPrimaryItem> Definition { get; } = new NeoClassRef<PlacedPrimaryItem>("d2e25ce2-1727-4048-aa5f-b19a02ee63ae");
+        public new static NeoClassRef<PlacedPrimaryItem> Definition { get; } = new NeoClassRef<PlacedPrimaryItem>("d2e25ce2-1727-4048-aa5f-b19a02ee63ae");
 
         NeoReadOnlyList<IReadOnlyNeoPlacementTile> IReadOnlyNeoObject.PlacementTiles
         {
