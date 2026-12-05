@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public partial class G31Copy : NeoGeneratedClassValue, IReadOnlyG31Copy
     {
         internal G31Copy(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "369562cc-a6a0-48fe-912b-bd83ec8c4552", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "48352cca-5787-40e8-857c-cc5272aabb9e", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,7 +39,7 @@ namespace NeoCompose.Tests.P127TypesParity
         }
 
         public G31Copy(IReadOnlyG31Bag source, int? First = null, IEnumerable<int>? Ns = null)
-            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "369562cc-a6a0-48fe-912b-bd83ec8c4552", "71f7915d-dc94-591d-a75c-efc3aa405f2c", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("source", source) }, new global::NeoCompose.Runtime.NeoGeneratedConstructorValue[] { new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("First", "bc37097f-9cd1-43b7-9af8-0ce5145dfd77", First), new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Ns", "10da661a-3b98-427c-bd16-52276a93b838", Ns) }), false, NeoValueOwnership.Session)
+            : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "48352cca-5787-40e8-857c-cc5272aabb9e", "1f89bc87-159e-5acb-8e56-cf67ddc4d174", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("source", source) }, new global::NeoCompose.Runtime.NeoGeneratedConstructorValue[] { new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("First", "b217a226-ff10-4d29-a838-1d1a3b41820b", First), new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Ns", "c59e059d-be88-4de8-8696-42c7bdb8fcdf", Ns) }), false, NeoValueOwnership.Session)
         {
         }
 

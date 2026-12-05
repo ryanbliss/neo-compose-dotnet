@@ -21,23 +21,17 @@ namespace NeoCompose.Tests.P127TypesParity
 
         bool TryWritable(out NeoObjectBase writable);
 
-        new string Name { get; }
 
-        new NeoReadOnlyVector3 Position { get; }
-
-        new NeoReadOnlyVector3 Size { get; }
+        /// <summary>
+        /// The object's box collider, or null for none. Any world object can carry one: placed objects, nested children, and sprites alike.
+        /// </summary>
+        new IReadOnlyNeoCollider? Collider { get; }
 
 
         /// <summary>
         /// When false, this object and its children are neither rendered nor collided with. The value stays live: member writes still apply and a running animation clip keeps playing. Disabling an object hides its whole subtree regardless of each child's own value, and re-enabling it restores exactly what was there.
         /// </summary>
         new bool Enabled { get; }
-
-
-        /// <summary>
-        /// The object's box collider, or null for none. Any world object can carry one: placed objects, nested children, and sprites alike.
-        /// </summary>
-        new IReadOnlyNeoCollider? Collider { get; }
 
 
         /// <summary>
@@ -51,6 +45,12 @@ namespace NeoCompose.Tests.P127TypesParity
         /// The nearest tile grid that owns this value, or null when no grid owns it or that grid is not a T. Nested children answer with their placed root's grid.
         /// </summary>
         IReadOnlyNeoTileGrid? GetArea();
+
+        new string Name { get; }
+
+        new NeoReadOnlyVector3 Position { get; }
+
+        new NeoReadOnlyVector3 Size { get; }
     }
 
     public abstract partial class NeoObjectBase : NeoGeneratedWorldObjectValue, IReadOnlyNeoObjectBase, INeoWorldObjectValue, INeoColliderSource
@@ -107,6 +107,62 @@ namespace NeoCompose.Tests.P127TypesParity
         NeoReadOnlyVector3 INeoWorldObjectValue.Position => Position;
         NeoReadOnlyVector3 INeoWorldObjectValue.Size => Size;
         INeoCollider? INeoColliderSource.Collider => Collider;
+
+        /// <summary>
+        /// The object's box collider, or null for none. Any world object can carry one: placed objects, nested children, and sprites alike.
+        /// </summary>
+        public virtual NeoCollider? Collider
+        {
+            get
+            {
+                if (IsReadOnly)
+                {
+                    var child = node.Get<NeoMemberClass>("Collider");
+                    return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.NeoCollider.Create(client, child);
+                }
+                else
+                {
+                    var child = writableNode.Get<NeoMemberClassWritable>("Collider");
+                    return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.NeoCollider.CreateWritable(client, child);
+                }
+            }
+            set
+            {
+                ThrowIfReadOnly("NeoObjectBase.Collider");
+                if (value is null)
+                {
+                    writableNode.Unset("Collider");
+                    return;
+                }
+                NeoGeneratedTypesSupport.SetValue(writableNode, "Collider", NeoGeneratedTypesSupport.ValueReference(value));
+            }
+        }
+
+        IReadOnlyNeoCollider? IReadOnlyNeoObjectBase.Collider
+        {
+            get
+            {
+                var child = node.Get<NeoMemberClass>("Collider");
+                return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.NeoCollider.Create(client, child);
+            }
+        }
+
+        /// <summary>
+        /// When false, this object and its children are neither rendered nor collided with. The value stays live: member writes still apply and a running animation clip keeps playing. Disabling an object hides its whole subtree regardless of each child's own value, and re-enabling it restores exactly what was there.
+        /// </summary>
+        public virtual bool Enabled
+        {
+            get
+            {
+                return node.Get<NeoMemberBool>("Enabled").value?.value ?? throw new InvalidOperationException("Required bool 'Enabled' has no value.");
+            }
+            set
+            {
+                ThrowIfReadOnly("NeoObjectBase.Enabled");
+                NeoGeneratedTypesSupport.SetValue(writableNode, "Enabled", NeoGeneratedTypesSupport.Value(value));
+            }
+        }
+
 
         public virtual string Name
         {
@@ -172,65 +228,9 @@ namespace NeoCompose.Tests.P127TypesParity
         }
 
         /// <summary>
-        /// When false, this object and its children are neither rendered nor collided with. The value stays live: member writes still apply and a running animation clip keeps playing. Disabling an object hides its whole subtree regardless of each child's own value, and re-enabling it restores exactly what was there.
-        /// </summary>
-        public virtual bool Enabled
-        {
-            get
-            {
-                return node.Get<NeoMemberBool>("Enabled").value?.value ?? throw new InvalidOperationException("Required bool 'Enabled' has no value.");
-            }
-            set
-            {
-                ThrowIfReadOnly("NeoObjectBase.Enabled");
-                NeoGeneratedTypesSupport.SetValue(writableNode, "Enabled", NeoGeneratedTypesSupport.Value(value));
-            }
-        }
-
-        /// <summary>
-        /// The object's box collider, or null for none. Any world object can carry one: placed objects, nested children, and sprites alike.
-        /// </summary>
-        public virtual NeoCollider? Collider
-        {
-            get
-            {
-                if (IsReadOnly)
-                {
-                    var child = node.Get<NeoMemberClass>("Collider");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.NeoCollider.Create(client, child);
-                }
-                else
-                {
-                    var child = writableNode.Get<NeoMemberClassWritable>("Collider");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.NeoCollider.CreateWritable(client, child);
-                }
-            }
-            set
-            {
-                ThrowIfReadOnly("NeoObjectBase.Collider");
-                if (value is null)
-                {
-                    writableNode.Unset("Collider");
-                    return;
-                }
-                NeoGeneratedTypesSupport.SetValue(writableNode, "Collider", NeoGeneratedTypesSupport.ValueReference(value));
-            }
-        }
-
-        IReadOnlyNeoCollider? IReadOnlyNeoObjectBase.Collider
-        {
-            get
-            {
-                var child = node.Get<NeoMemberClass>("Collider");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.NeoCollider.Create(client, child);
-            }
-        }
-
-
-        /// <summary>
         /// The nearest tile grid that owns this value, or null when no grid owns it or that grid is not a T. Nested children answer with their placed root's grid.
         /// </summary>
-        public virtual T? GetArea<T>() where T : class, IReadOnlyNeoTileGrid
+        public T? GetArea<T>() where T : class, IReadOnlyNeoTileGrid
         {
             var result = client.ScriptGridQueries.Invoke("system_7ad477e2-be5b-4892-b9ba-2a2f2476988d", this, new object?[] { }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return result is null ? null : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoTileGrid.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoTileGrid.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoTileGrid.CreateDetached(factoryClient, factoryValue, factorySaved)), "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
@@ -246,26 +246,26 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             private Fields() {}
 
+            public static readonly NeoField<NeoCollider?> Collider = new("Collider");
+
+            public static readonly NeoField<bool> Enabled = new("Enabled");
+
             public static readonly NeoField<string> Name = new("Name");
 
             public static readonly NeoField<NeoVector3> Position = new("Position");
 
             public static readonly NeoField<NeoVector3> Size = new("Size");
-
-            public static readonly NeoField<bool> Enabled = new("Enabled");
-
-            public static readonly NeoField<NeoCollider?> Collider = new("Collider");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
         {
             return new Dictionary<INeoField, Func<string?>>
             {
+                [Fields.Collider] = () => null,
+                [Fields.Enabled] = () => null,
                 [Fields.Name] = () => null,
                 [Fields.Position] = () => null,
                 [Fields.Size] = () => null,
-                [Fields.Enabled] = () => null,
-                [Fields.Collider] = () => null,
             };
         }
 
@@ -283,11 +283,11 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return new Dictionary<INeoField, Func<object?>>
             {
+                [Fields.Collider] = () => Collider,
+                [Fields.Enabled] = () => Enabled,
                 [Fields.Name] = () => Name,
                 [Fields.Position] = () => Position,
                 [Fields.Size] = () => Size,
-                [Fields.Enabled] = () => Enabled,
-                [Fields.Collider] = () => Collider,
             };
         }
 

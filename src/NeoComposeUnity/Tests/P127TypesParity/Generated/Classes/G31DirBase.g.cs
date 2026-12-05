@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127TypesParity
     public abstract partial class G31DirBase : NeoGeneratedClassValue, IReadOnlyG31DirBase
     {
         internal G31DirBase(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "a3e8f221-1dcd-40c3-8c8e-1923885c4782", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "1e821f20-604b-4e0c-99aa-6e814e2fc20f", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -43,8 +43,8 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "8501de41-28a2-43f7-b862-50eb5a3d0acc" => new G31DirAssets(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
-                    "d727d5f3-c5ff-4e4a-9a83-88ad9392ca3e" => new G31DirAll(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "3c423651-958f-450a-bd59-269942068ed9" => new G31DirAssets(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "b4219839-fd20-4105-aceb-b9aef6aacf95" => new G31DirAll(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'G31DirBase' without a concrete client type id."),
                 };
             });
@@ -57,8 +57,8 @@ namespace NeoCompose.Tests.P127TypesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "8501de41-28a2-43f7-b862-50eb5a3d0acc" => new G31DirAssets(factoryClient, factoryNode, false, factoryNode.ownership),
-                    "d727d5f3-c5ff-4e4a-9a83-88ad9392ca3e" => new G31DirAll(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "3c423651-958f-450a-bd59-269942068ed9" => new G31DirAssets(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "b4219839-fd20-4105-aceb-b9aef6aacf95" => new G31DirAll(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'G31DirBase' without a concrete client type id."),
                 };
             });
@@ -68,8 +68,8 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "8501de41-28a2-43f7-b862-50eb5a3d0acc" => new G31DirAssets(client, value, !saved),
-                "d727d5f3-c5ff-4e4a-9a83-88ad9392ca3e" => new G31DirAll(client, value, !saved),
+                "3c423651-958f-450a-bd59-269942068ed9" => new G31DirAssets(client, value, !saved),
+                "b4219839-fd20-4105-aceb-b9aef6aacf95" => new G31DirAll(client, value, !saved),
                 _ => null,
             };
         }
