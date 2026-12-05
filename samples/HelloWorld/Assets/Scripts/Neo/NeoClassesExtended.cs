@@ -106,7 +106,11 @@ namespace HelloWorld.Assets.Scripts.Neo
             // not a hard-coded asset path.
             if (AnimationPlayer is null)
                 return false;
-            AnimationPlayer.ShowRelicSprite(HelloWorldNeo.Instance.Assets.Art.VaultPlaqueSprite);
+            Sprite? relic = HelloWorldNeo.Instance.Assets.Art.VaultPlaqueSprite;
+            // Unity's == also treats a destroyed Sprite as null.
+            if (relic == null)
+                return false;
+            AnimationPlayer.ShowRelicSprite(relic);
             return true;
         }
     }
