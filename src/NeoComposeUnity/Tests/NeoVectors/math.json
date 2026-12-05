@@ -1,0 +1,2141 @@
+{
+  "format": "neo-runtime-math-vectors",
+  "fdlibm": "FDLIBM 5.3",
+  "sourcesDigest": "e7eddc38b09e3025a7443db0ea449e801ca26d2dec84ce67719729a6528de3b1",
+  "flags": [
+    "-std=gnu99",
+    "-O0",
+    "-ffp-contract=off",
+    "-fno-fast-math",
+    "-fno-strict-aliasing",
+    "-fno-builtin",
+    "-fwrapv",
+    "-D__LITTLE_ENDIAN",
+    "-w"
+  ],
+  "compiler": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+  "functions": {
+    "pow": [
+      {
+        "in": ["00000000", "00000000"],
+        "out": "3f800000",
+        "binary64": "3ff0000000000000",
+        "note": "pow(0,0)"
+      },
+      {
+        "in": ["7fc00000", "00000000"],
+        "out": "3f800000",
+        "binary64": "3ff0000000000000",
+        "note": "NaN**0"
+      },
+      {
+        "in": ["3f800000", "7fc00000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "1**NaN stays NaN in FDLIBM"
+      },
+      {
+        "in": ["7fc00000", "3f800000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "NaN**1"
+      },
+      {
+        "in": ["00000000", "bf800000"],
+        "out": "7f800000",
+        "binary64": "7ff0000000000000",
+        "note": "+0**-1"
+      },
+      {
+        "in": ["80000000", "bf800000"],
+        "out": "ff800000",
+        "binary64": "fff0000000000000",
+        "note": "-0**-1"
+      },
+      {
+        "in": ["80000000", "c0000000"],
+        "out": "7f800000",
+        "binary64": "7ff0000000000000",
+        "note": "-0**-2"
+      },
+      {
+        "in": ["80000000", "40400000"],
+        "out": "80000000",
+        "binary64": "8000000000000000",
+        "note": "-0**3"
+      },
+      {
+        "in": ["80000000", "40000000"],
+        "out": "00000000",
+        "binary64": "0000000000000000",
+        "note": "-0**2"
+      },
+      {
+        "in": ["7f800000", "40000000"],
+        "out": "7f800000",
+        "binary64": "7ff0000000000000",
+        "note": "inf**2"
+      },
+      {
+        "in": ["7f800000", "c0000000"],
+        "out": "00000000",
+        "binary64": "0000000000000000",
+        "note": "inf**-2"
+      },
+      {
+        "in": ["ff800000", "40400000"],
+        "out": "ff800000",
+        "binary64": "fff0000000000000",
+        "note": "-inf**3"
+      },
+      {
+        "in": ["ff800000", "40000000"],
+        "out": "7f800000",
+        "binary64": "7ff0000000000000",
+        "note": "-inf**2"
+      },
+      {
+        "in": ["ff800000", "c0400000"],
+        "out": "80000000",
+        "binary64": "8000000000000000",
+        "note": "-inf**-3"
+      },
+      {
+        "in": ["c1000000", "3eaaaaab"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "negative base, non-integer power"
+      },
+      {
+        "in": ["c1000000", "40400000"],
+        "out": "c4000000",
+        "binary64": "c080000000000000",
+        "note": "negative base, odd power"
+      },
+      {
+        "in": ["c1000000", "40000000"],
+        "out": "42800000",
+        "binary64": "4050000000000000",
+        "note": "negative base, even power"
+      },
+      {
+        "in": ["c0000000", "3f000000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "negative base, 0.5"
+      },
+      {
+        "in": ["40000000", "44800000"],
+        "out": "7f800000",
+        "binary64": "7ff0000000000000",
+        "note": "overflows binary64"
+      },
+      {
+        "in": ["40000000", "43000000"],
+        "out": "7f800000",
+        "binary64": "47f0000000000000",
+        "note": "overflows float32 only"
+      },
+      {
+        "in": ["40000000", "42fe0000"],
+        "out": "7f000000",
+        "binary64": "47e0000000000000",
+        "note": "largest power of two"
+      },
+      {
+        "in": ["40000000", "c3150000"],
+        "out": "00000001",
+        "binary64": "36a0000000000000",
+        "note": "smallest subnormal"
+      },
+      {
+        "in": ["40000000", "c3160000"],
+        "out": "00000000",
+        "binary64": "3690000000000000",
+        "note": "rounds to zero in float32"
+      },
+      {
+        "in": ["40000000", "c4864000"],
+        "out": "00000000",
+        "binary64": "0000000000000001",
+        "note": "smallest binary64"
+      },
+      {
+        "in": ["40000000", "c4866000"],
+        "out": "00000000",
+        "binary64": "0000000000000000",
+        "note": "underflows binary64"
+      },
+      {
+        "in": ["40800000", "3f000000"],
+        "out": "40000000",
+        "binary64": "4000000000000000",
+        "note": "y is 0.5: sqrt"
+      },
+      {
+        "in": ["40000000", "3f000000"],
+        "out": "3fb504f3",
+        "binary64": "3ff6a09e667f3bcd",
+        "note": "y is 0.5: sqrt, inexact"
+      },
+      {
+        "in": ["3f000000", "bf800000"],
+        "out": "40000000",
+        "binary64": "4000000000000000",
+        "note": "y is -1"
+      },
+      {
+        "in": ["40400000", "40000000"],
+        "out": "41100000",
+        "binary64": "4022000000000000",
+        "note": "y is 2"
+      },
+      {
+        "in": ["bf800000", "7f800000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "-1**inf"
+      },
+      {
+        "in": ["3f8ccccd", "7f800000"],
+        "out": "7f800000",
+        "binary64": "7ff0000000000000",
+        "note": "|x|>1, y inf"
+      },
+      {
+        "in": ["3f666666", "7f800000"],
+        "out": "00000000",
+        "binary64": "0000000000000000",
+        "note": "|x|<1, y inf"
+      },
+      {
+        "in": ["3f666666", "ff800000"],
+        "out": "7f800000",
+        "binary64": "7ff0000000000000",
+        "note": "|x|<1, y -inf"
+      },
+      {
+        "in": ["3f800001", "4f32d05e"],
+        "out": "7f800000",
+        "binary64": "602edd8f6a30ed27",
+        "note": "x near 1, huge y"
+      },
+      {
+        "in": ["3f7fffff", "4f32d05e"],
+        "out": "00000000",
+        "binary64": "2fd04a886aeb054c",
+        "note": "x near 1, huge y"
+      },
+      {
+        "in": ["41200000", "40400000"],
+        "out": "447a0000",
+        "binary64": "408f400000000000",
+        "note": "integer result"
+      },
+      {
+        "in": ["41200000", "c0400000"],
+        "out": "3a83126f",
+        "binary64": "3f50624dd2f1a9fc",
+        "note": "ordinary"
+      },
+      {
+        "in": ["40200000", "406ccccd"],
+        "out": "41ed64a0",
+        "binary64": "403dac9408eda2ea",
+        "note": "ordinary"
+      },
+      {
+        "in": ["c0200000", "40400000"],
+        "out": "c17a0000",
+        "binary64": "c02f400000000000",
+        "note": "ordinary"
+      },
+      {
+        "in": ["00000001", "3f000000"],
+        "out": "1a3504f3",
+        "binary64": "3b46a09e667f3bcd",
+        "note": "subnormal base"
+      }
+    ],
+    "exp": [
+      {
+        "in": ["00000000"],
+        "out": "3f800000",
+        "binary64": "3ff0000000000000",
+        "note": "+0"
+      },
+      {
+        "in": ["80000000"],
+        "out": "3f800000",
+        "binary64": "3ff0000000000000",
+        "note": "-0"
+      },
+      {
+        "in": ["00000001"],
+        "out": "3f800000",
+        "binary64": "3ff0000000000000",
+        "note": "smallest subnormal"
+      },
+      {
+        "in": ["80000001"],
+        "out": "3f800000",
+        "binary64": "3ff0000000000000",
+        "note": "-smallest subnormal"
+      },
+      {
+        "in": ["007fffff"],
+        "out": "3f800000",
+        "binary64": "3ff0000000000000",
+        "note": "largest subnormal"
+      },
+      {
+        "in": ["00800000"],
+        "out": "3f800000",
+        "binary64": "3ff0000000000000",
+        "note": "smallest normal"
+      },
+      {
+        "in": ["7f7fffff"],
+        "out": "7f800000",
+        "binary64": "7ff0000000000000",
+        "note": "largest float32"
+      },
+      {
+        "in": ["ff7fffff"],
+        "out": "00000000",
+        "binary64": "0000000000000000",
+        "note": "-largest float32"
+      },
+      {
+        "in": ["7f800000"],
+        "out": "7f800000",
+        "binary64": "7ff0000000000000",
+        "note": "+inf"
+      },
+      {
+        "in": ["ff800000"],
+        "out": "00000000",
+        "binary64": "0000000000000000",
+        "note": "-inf"
+      },
+      {
+        "in": ["7fc00000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "NaN"
+      },
+      {
+        "in": ["3f800000"],
+        "out": "402df854",
+        "binary64": "4005bf0a8b14576a",
+        "note": "ordinary"
+      },
+      {
+        "in": ["bf800000"],
+        "out": "3ebc5ab2",
+        "binary64": "3fd78b56362cef38",
+        "note": "ordinary"
+      },
+      {
+        "in": ["3f000000"],
+        "out": "3fd3094c",
+        "binary64": "3ffa61298e1e069c",
+        "note": "ordinary"
+      },
+      {
+        "in": ["3eb1719f"],
+        "out": "3fb504c8",
+        "binary64": "3ff6a0990de6fb4e",
+        "note": "0.5 ln2 boundary"
+      },
+      {
+        "in": ["3f8514e4"],
+        "out": "403503fd",
+        "binary64": "4006a07fa5527632",
+        "note": "1.5 ln2 boundary"
+      },
+      {
+        "in": ["31800000"],
+        "out": "3f800000",
+        "binary64": "3ff0000001000000",
+        "note": "small threshold"
+      },
+      {
+        "in": ["31000000"],
+        "out": "3f800000",
+        "binary64": "3ff0000000800000",
+        "note": "below the small threshold"
+      },
+      {
+        "in": ["41200000"],
+        "out": "46ac14ee",
+        "binary64": "40d5829dcf950560",
+        "note": "ordinary"
+      },
+      {
+        "in": ["c1200000"],
+        "out": "383e6bce",
+        "binary64": "3f07cd79b5647c9a",
+        "note": "ordinary"
+      },
+      {
+        "in": ["42b17217"],
+        "out": "7f7fff84",
+        "binary64": "47effff082e6c7ff",
+        "note": "largest finite float32 result"
+      },
+      {
+        "in": ["42b17218"],
+        "out": "7f800000",
+        "binary64": "47f00000417184b8",
+        "note": "float32 overflow threshold"
+      },
+      {
+        "in": ["42b1999a"],
+        "out": "7f800000",
+        "binary64": "47f14893e0f1044a",
+        "note": "overflows float32"
+      },
+      {
+        "in": ["c2aeac4f"],
+        "out": "00800026",
+        "binary64": "38100004bf94f63e",
+        "note": "smallest normal float32 result"
+      },
+      {
+        "in": ["c2cff0a4"],
+        "out": "00000001",
+        "binary64": "36900882f614c08e",
+        "note": "smallest subnormal float32 result"
+      },
+      {
+        "in": ["c2cff5c3"],
+        "out": "00000000",
+        "binary64": "368fbf531ad1f4b2",
+        "note": "rounds to zero in float32"
+      },
+      {
+        "in": ["443171ec"],
+        "out": "7f800000",
+        "binary64": "7fefea0ba28e3e02",
+        "note": "below the binary64 overflow threshold"
+      },
+      {
+        "in": ["4431728f"],
+        "out": "7f800000",
+        "binary64": "7ff0000000000000",
+        "note": "above the binary64 overflow threshold"
+      },
+      {
+        "in": ["c43a4852"],
+        "out": "00000000",
+        "binary64": "0000000000000001",
+        "note": "above the binary64 underflow threshold"
+      },
+      {
+        "in": ["c43a48f6"],
+        "out": "00000000",
+        "binary64": "0000000000000000",
+        "note": "below the binary64 underflow threshold"
+      },
+      {
+        "in": ["447a0000"],
+        "out": "7f800000",
+        "binary64": "7ff0000000000000",
+        "note": "overflow"
+      },
+      {
+        "in": ["c47a0000"],
+        "out": "00000000",
+        "binary64": "0000000000000000",
+        "note": "underflow"
+      }
+    ],
+    "log": [
+      {
+        "in": ["00000000"],
+        "out": "ff800000",
+        "binary64": "fff0000000000000",
+        "note": "+0"
+      },
+      {
+        "in": ["80000000"],
+        "out": "ff800000",
+        "binary64": "fff0000000000000",
+        "note": "-0"
+      },
+      {
+        "in": ["00000001"],
+        "out": "c2ce8ed0",
+        "binary64": "c059d1d9fccf4770",
+        "note": "smallest subnormal"
+      },
+      {
+        "in": ["80000001"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "-smallest subnormal"
+      },
+      {
+        "in": ["007fffff"],
+        "out": "c2aeac50",
+        "binary64": "c055d589f37e5108",
+        "note": "largest subnormal"
+      },
+      {
+        "in": ["00800000"],
+        "out": "c2aeac50",
+        "binary64": "c055d589f2fe5107",
+        "note": "smallest normal"
+      },
+      {
+        "in": ["7f7fffff"],
+        "out": "42b17218",
+        "binary64": "40562e42feba39ef",
+        "note": "largest float32"
+      },
+      {
+        "in": ["ff7fffff"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "-largest float32"
+      },
+      {
+        "in": ["7f800000"],
+        "out": "7f800000",
+        "binary64": "7ff0000000000000",
+        "note": "+inf"
+      },
+      {
+        "in": ["ff800000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "-inf"
+      },
+      {
+        "in": ["7fc00000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "NaN"
+      },
+      {
+        "in": ["bf800000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "domain edge"
+      },
+      {
+        "in": ["3f800000"],
+        "out": "00000000",
+        "binary64": "0000000000000000",
+        "note": "log(1) is +0"
+      },
+      {
+        "in": ["3f800001"],
+        "out": "33ffffff",
+        "binary64": "3e7fffffe000002b",
+        "note": "near 1"
+      },
+      {
+        "in": ["3f7fffff"],
+        "out": "b3800000",
+        "binary64": "be70000008000005",
+        "note": "near 1"
+      },
+      {
+        "in": ["3f800008"],
+        "out": "357ffff8",
+        "binary64": "3eafffff00000aab",
+        "note": "|f| under 2^-20 branch"
+      },
+      {
+        "in": ["40000000"],
+        "out": "3f317218",
+        "binary64": "3fe62e42fefa39ef",
+        "note": "exact binary power"
+      },
+      {
+        "in": ["3f000000"],
+        "out": "bf317218",
+        "binary64": "bfe62e42fefa39ef",
+        "note": "exact binary power"
+      },
+      {
+        "in": ["402df854"],
+        "out": "3f7fffff",
+        "binary64": "3fefffffefb245ea",
+        "note": "ordinary"
+      },
+      {
+        "in": ["41200000"],
+        "out": "40135d8e",
+        "binary64": "40026bb1bbb55516",
+        "note": "ordinary"
+      },
+      {
+        "in": ["3fb504f3"],
+        "out": "3eb17217",
+        "binary64": "3fd62e42ec99e42a",
+        "note": "reduction boundary"
+      },
+      {
+        "in": ["3f3504f3"],
+        "out": "beb17219",
+        "binary64": "bfd62e43115a8fb4",
+        "note": "reduction boundary"
+      },
+      {
+        "in": ["40400000"],
+        "out": "3f8c9f54",
+        "binary64": "3ff193ea7aad030a",
+        "note": "ordinary"
+      },
+      {
+        "in": ["3dcccccd"],
+        "out": "c0135d8e",
+        "binary64": "c0026bb1b9b55516",
+        "note": "ordinary"
+      },
+      {
+        "in": ["501502f9"],
+        "out": "41b834f1",
+        "binary64": "4037069e2aa2aa5b",
+        "note": "ordinary"
+      },
+      {
+        "in": ["2edbe6ff"],
+        "out": "c1b834f1",
+        "binary64": "c037069e2a69524d",
+        "note": "ordinary"
+      }
+    ],
+    "log10": [
+      {
+        "in": ["00000000"],
+        "out": "ff800000",
+        "binary64": "fff0000000000000",
+        "note": "+0"
+      },
+      {
+        "in": ["80000000"],
+        "out": "ff800000",
+        "binary64": "fff0000000000000",
+        "note": "-0"
+      },
+      {
+        "in": ["00000001"],
+        "out": "c23369f4",
+        "binary64": "c0466d3e7bd9a403",
+        "note": "smallest subnormal"
+      },
+      {
+        "in": ["80000001"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "-smallest subnormal"
+      },
+      {
+        "in": ["007fffff"],
+        "out": "c217b818",
+        "binary64": "c042f70303cc2a04",
+        "note": "largest subnormal"
+      },
+      {
+        "in": ["00800000"],
+        "out": "c217b818",
+        "binary64": "c042f703035cfc17",
+        "note": "smallest normal"
+      },
+      {
+        "in": ["7f7fffff"],
+        "out": "421a209b",
+        "binary64": "404344135067e309",
+        "note": "largest float32"
+      },
+      {
+        "in": ["ff7fffff"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "-largest float32"
+      },
+      {
+        "in": ["7f800000"],
+        "out": "7f800000",
+        "binary64": "7ff0000000000000",
+        "note": "+inf"
+      },
+      {
+        "in": ["ff800000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "-inf"
+      },
+      {
+        "in": ["7fc00000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "NaN"
+      },
+      {
+        "in": ["bf800000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "domain edge"
+      },
+      {
+        "in": ["3f800000"],
+        "out": "00000000",
+        "binary64": "0000000000000000",
+        "note": "log10(1) is +0"
+      },
+      {
+        "in": ["3f800001"],
+        "out": "335e5bd8",
+        "binary64": "3e6bcb7af95b6a1e",
+        "note": "near 1"
+      },
+      {
+        "in": ["3f7fffff"],
+        "out": "b2de5bd9",
+        "binary64": "be5bcb7b230ca2a1",
+        "note": "near 1"
+      },
+      {
+        "in": ["41200000"],
+        "out": "3f800000",
+        "binary64": "3ff0000000000000",
+        "note": "exact power of ten"
+      },
+      {
+        "in": ["42c80000"],
+        "out": "40000000",
+        "binary64": "4000000000000000",
+        "note": "exact power of ten"
+      },
+      {
+        "in": ["447a0000"],
+        "out": "40400000",
+        "binary64": "4008000000000000",
+        "note": "exact power of ten"
+      },
+      {
+        "in": ["501502f9"],
+        "out": "41200000",
+        "binary64": "4024000000000000",
+        "note": "exact power of ten"
+      },
+      {
+        "in": ["3dcccccd"],
+        "out": "bf800000",
+        "binary64": "bfeffffffc86909e",
+        "note": "nearest float32"
+      },
+      {
+        "in": ["3c23d70a"],
+        "out": "c0000000",
+        "binary64": "c0000000014d89c5",
+        "note": "nearest float32"
+      },
+      {
+        "in": ["40000000"],
+        "out": "3e9a209b",
+        "binary64": "3fd34413509f79ff",
+        "note": "ordinary"
+      },
+      {
+        "in": ["40a00000"],
+        "out": "3f32efb3",
+        "binary64": "3fe65df657b04301",
+        "note": "ordinary"
+      },
+      {
+        "in": ["3f000000"],
+        "out": "be9a209b",
+        "binary64": "bfd34413509f79ff",
+        "note": "negative exponent"
+      },
+      {
+        "in": ["2edbe6ff"],
+        "out": "c1200000",
+        "binary64": "c023ffffffce3111",
+        "note": "ordinary"
+      },
+      {
+        "in": ["404a62c2"],
+        "out": "3f000000",
+        "binary64": "3fe0000002d3d6db",
+        "note": "ordinary"
+      }
+    ],
+    "sin": [
+      {
+        "in": ["00000000"],
+        "out": "00000000",
+        "binary64": "0000000000000000",
+        "note": "+0"
+      },
+      {
+        "in": ["80000000"],
+        "out": "80000000",
+        "binary64": "8000000000000000",
+        "note": "-0"
+      },
+      {
+        "in": ["00000001"],
+        "out": "00000001",
+        "binary64": "36a0000000000000",
+        "note": "smallest subnormal"
+      },
+      {
+        "in": ["80000001"],
+        "out": "80000001",
+        "binary64": "b6a0000000000000",
+        "note": "-smallest subnormal"
+      },
+      {
+        "in": ["007fffff"],
+        "out": "007fffff",
+        "binary64": "380fffffc0000000",
+        "note": "largest subnormal"
+      },
+      {
+        "in": ["00800000"],
+        "out": "00800000",
+        "binary64": "3810000000000000",
+        "note": "smallest normal"
+      },
+      {
+        "in": ["7f7fffff"],
+        "out": "bf0599b3",
+        "binary64": "bfe0b33665089575",
+        "note": "largest float32"
+      },
+      {
+        "in": ["ff7fffff"],
+        "out": "3f0599b3",
+        "binary64": "3fe0b33665089575",
+        "note": "-largest float32"
+      },
+      {
+        "in": ["7f800000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "+inf"
+      },
+      {
+        "in": ["ff800000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "-inf"
+      },
+      {
+        "in": ["7fc00000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "NaN"
+      },
+      {
+        "in": ["3f490fda"],
+        "out": "3f3504f3",
+        "binary64": "3fe6a09e582aa394",
+        "note": "below pi/4"
+      },
+      {
+        "in": ["3f490fdb"],
+        "out": "3f3504f3",
+        "binary64": "3fe6a09e6ecb41fe",
+        "note": "pi/4"
+      },
+      {
+        "in": ["3f490fdc"],
+        "out": "3f3504f4",
+        "binary64": "3fe6a09e856be051",
+        "note": "above pi/4"
+      },
+      {
+        "in": ["3fc90fdb"],
+        "out": "3f800000",
+        "binary64": "3feffffffffffff7",
+        "note": "pi/2"
+      },
+      {
+        "in": ["4016cbe4"],
+        "out": "3f3504f3",
+        "binary64": "3fe6a09e643bc79a",
+        "note": "3pi/4 boundary"
+      },
+      {
+        "in": ["40490fdb"],
+        "out": "b3bbbd2e",
+        "binary64": "be7777a5cf72cec6",
+        "note": "pi"
+      },
+      {
+        "in": ["4096cbe4"],
+        "out": "bf800000",
+        "binary64": "bfefffffffffffff",
+        "note": "3pi/2"
+      },
+      {
+        "in": ["40c90fdb"],
+        "out": "343bbd2e",
+        "binary64": "3e8777a5cf72cead",
+        "note": "2pi"
+      },
+      {
+        "in": ["3f000000"],
+        "out": "3ef57744",
+        "binary64": "3fdeaee8744b05f0",
+        "note": "ordinary"
+      },
+      {
+        "in": ["3f800000"],
+        "out": "3f576aa4",
+        "binary64": "3feaed548f090cee",
+        "note": "ordinary"
+      },
+      {
+        "in": ["c0200000"],
+        "out": "bf193578",
+        "binary64": "bfe326af0dcfcab0",
+        "note": "ordinary"
+      },
+      {
+        "in": ["32000000"],
+        "out": "32000000",
+        "binary64": "3e40000000000000",
+        "note": "kernel threshold"
+      },
+      {
+        "in": ["31000000"],
+        "out": "31000000",
+        "binary64": "3e20000000000000",
+        "note": "below the kernel threshold"
+      },
+      {
+        "in": ["42c80000"],
+        "out": "bf01a12e",
+        "binary64": "bfe03425b78c4db8",
+        "note": "medium"
+      },
+      {
+        "in": ["49490fda"],
+        "out": "bd221692",
+        "binary64": "bfa442d24b7f8901",
+        "note": "2^19 pi/2, medium limit"
+      },
+      {
+        "in": ["49742400"],
+        "out": "beb33259",
+        "binary64": "bfd6664b2568d867",
+        "note": "past the medium limit"
+      },
+      {
+        "in": ["501502f9"],
+        "out": "bef99a64",
+        "binary64": "bfdf334c7896a4e3",
+        "note": "needs k_rem_pio2"
+      },
+      {
+        "in": ["64078678"],
+        "out": "bf3becc4",
+        "binary64": "bfe77d988f563719",
+        "note": "needs k_rem_pio2"
+      },
+      {
+        "in": ["e4078678"],
+        "out": "3f3becc4",
+        "binary64": "3fe77d988f563719",
+        "note": "needs k_rem_pio2"
+      },
+      {
+        "in": ["7149f2ca"],
+        "out": "bf4a89b0",
+        "binary64": "bfe95135fcc7c53c",
+        "note": "needs k_rem_pio2"
+      },
+      {
+        "in": ["7f7fc99e"],
+        "out": "be79f163",
+        "binary64": "bfcf3e2c5484217f",
+        "note": "needs k_rem_pio2"
+      }
+    ],
+    "cos": [
+      {
+        "in": ["00000000"],
+        "out": "3f800000",
+        "binary64": "3ff0000000000000",
+        "note": "+0"
+      },
+      {
+        "in": ["80000000"],
+        "out": "3f800000",
+        "binary64": "3ff0000000000000",
+        "note": "-0"
+      },
+      {
+        "in": ["00000001"],
+        "out": "3f800000",
+        "binary64": "3ff0000000000000",
+        "note": "smallest subnormal"
+      },
+      {
+        "in": ["80000001"],
+        "out": "3f800000",
+        "binary64": "3ff0000000000000",
+        "note": "-smallest subnormal"
+      },
+      {
+        "in": ["007fffff"],
+        "out": "3f800000",
+        "binary64": "3ff0000000000000",
+        "note": "largest subnormal"
+      },
+      {
+        "in": ["00800000"],
+        "out": "3f800000",
+        "binary64": "3ff0000000000000",
+        "note": "smallest normal"
+      },
+      {
+        "in": ["7f7fffff"],
+        "out": "3f5a5f96",
+        "binary64": "3feb4bf2c79bdfce",
+        "note": "largest float32"
+      },
+      {
+        "in": ["ff7fffff"],
+        "out": "3f5a5f96",
+        "binary64": "3feb4bf2c79bdfce",
+        "note": "-largest float32"
+      },
+      {
+        "in": ["7f800000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "+inf"
+      },
+      {
+        "in": ["ff800000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "-inf"
+      },
+      {
+        "in": ["7fc00000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "NaN"
+      },
+      {
+        "in": ["3f490fda"],
+        "out": "3f3504f4",
+        "binary64": "3fe6a09e74d3d3fc",
+        "note": "below pi/4"
+      },
+      {
+        "in": ["3f490fdb"],
+        "out": "3f3504f3",
+        "binary64": "3fe6a09e5e333598",
+        "note": "pi/4"
+      },
+      {
+        "in": ["3f490fdc"],
+        "out": "3f3504f2",
+        "binary64": "3fe6a09e4792971e",
+        "note": "above pi/4"
+      },
+      {
+        "in": ["3fc90fdb"],
+        "out": "b33bbd2e",
+        "binary64": "be6777a5cf72cecc",
+        "note": "pi/2"
+      },
+      {
+        "in": ["4016cbe4"],
+        "out": "bf3504f3",
+        "binary64": "bfe6a09e68c2affe",
+        "note": "3pi/4 boundary"
+      },
+      {
+        "in": ["40490fdb"],
+        "out": "bf800000",
+        "binary64": "bfefffffffffffde",
+        "note": "pi"
+      },
+      {
+        "in": ["4096cbe4"],
+        "out": "324cde2e",
+        "binary64": "3e499bc5b961b1ad",
+        "note": "3pi/2"
+      },
+      {
+        "in": ["40c90fdb"],
+        "out": "3f800000",
+        "binary64": "3fefffffffffff76",
+        "note": "2pi"
+      },
+      {
+        "in": ["3f000000"],
+        "out": "3f60a940",
+        "binary64": "3fec1528065b7d50",
+        "note": "ordinary"
+      },
+      {
+        "in": ["3f800000"],
+        "out": "3f0a5140",
+        "binary64": "3fe14a280fb5068c",
+        "note": "ordinary"
+      },
+      {
+        "in": ["c0200000"],
+        "out": "bf4d17bf",
+        "binary64": "bfe9a2f7ef858b7d",
+        "note": "ordinary"
+      },
+      {
+        "in": ["32000000"],
+        "out": "3f800000",
+        "binary64": "3ff0000000000000",
+        "note": "kernel threshold"
+      },
+      {
+        "in": ["31000000"],
+        "out": "3f800000",
+        "binary64": "3ff0000000000000",
+        "note": "below the kernel threshold"
+      },
+      {
+        "in": ["42c80000"],
+        "out": "3f5cc0ee",
+        "binary64": "3feb981dbf665fdf",
+        "note": "medium"
+      },
+      {
+        "in": ["49490fda"],
+        "out": "3f7fccab",
+        "binary64": "3feff9955219f48f",
+        "note": "2^19 pi/2, medium limit"
+      },
+      {
+        "in": ["49742400"],
+        "out": "3f6fcefd",
+        "binary64": "3fedf9df9906d32c",
+        "note": "past the medium limit"
+      },
+      {
+        "in": ["501502f9"],
+        "out": "3f5f84c5",
+        "binary64": "3febf098901c931a",
+        "note": "needs k_rem_pio2"
+      },
+      {
+        "in": ["64078678"],
+        "out": "3f2dd6f7",
+        "binary64": "3fe5baded759a40d",
+        "note": "needs k_rem_pio2"
+      },
+      {
+        "in": ["e4078678"],
+        "out": "3f2dd6f7",
+        "binary64": "3fe5baded759a40d",
+        "note": "needs k_rem_pio2"
+      },
+      {
+        "in": ["7149f2ca"],
+        "out": "bf1c9222",
+        "binary64": "bfe3924432ee4d87",
+        "note": "needs k_rem_pio2"
+      },
+      {
+        "in": ["7f7fc99e"],
+        "out": "3f7841ca",
+        "binary64": "3fef0839462e7fbd",
+        "note": "needs k_rem_pio2"
+      },
+      {
+        "in": ["3e99999a"],
+        "out": "3f7490ef",
+        "binary64": "3fee921dd24adb91",
+        "note": "0.3 branch"
+      },
+      {
+        "in": ["3f480000"],
+        "out": "3f35c4c8",
+        "binary64": "3fe6b898fa9efb5d",
+        "note": "0.78125 branch"
+      }
+    ],
+    "tan": [
+      {
+        "in": ["00000000"],
+        "out": "00000000",
+        "binary64": "0000000000000000",
+        "note": "+0"
+      },
+      {
+        "in": ["80000000"],
+        "out": "80000000",
+        "binary64": "8000000000000000",
+        "note": "-0"
+      },
+      {
+        "in": ["00000001"],
+        "out": "00000001",
+        "binary64": "36a0000000000000",
+        "note": "smallest subnormal"
+      },
+      {
+        "in": ["80000001"],
+        "out": "80000001",
+        "binary64": "b6a0000000000000",
+        "note": "-smallest subnormal"
+      },
+      {
+        "in": ["007fffff"],
+        "out": "007fffff",
+        "binary64": "380fffffc0000000",
+        "note": "largest subnormal"
+      },
+      {
+        "in": ["00800000"],
+        "out": "00800000",
+        "binary64": "3810000000000000",
+        "note": "smallest normal"
+      },
+      {
+        "in": ["7f7fffff"],
+        "out": "bf1c9eca",
+        "binary64": "bfe393d94b4988c2",
+        "note": "largest float32"
+      },
+      {
+        "in": ["ff7fffff"],
+        "out": "3f1c9eca",
+        "binary64": "3fe393d94b4988c2",
+        "note": "-largest float32"
+      },
+      {
+        "in": ["7f800000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "+inf"
+      },
+      {
+        "in": ["ff800000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "-inf"
+      },
+      {
+        "in": ["7fc00000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "NaN"
+      },
+      {
+        "in": ["3f490fda"],
+        "out": "3f7fffff",
+        "binary64": "3fefffffd777a5e9",
+        "note": "below pi/4"
+      },
+      {
+        "in": ["3f490fdb"],
+        "out": "3f800000",
+        "binary64": "3ff000000bbbd2ec",
+        "note": "pi/4"
+      },
+      {
+        "in": ["3f490fdc"],
+        "out": "3f800001",
+        "binary64": "3ff000002bbbd323",
+        "note": "above pi/4"
+      },
+      {
+        "in": ["3fc90fdb"],
+        "out": "cbae8a4a",
+        "binary64": "c175d14946dc9897",
+        "note": "pi/2"
+      },
+      {
+        "in": ["4016cbe4"],
+        "out": "bf800000",
+        "binary64": "bfeffffff9990e92",
+        "note": "3pi/4 boundary"
+      },
+      {
+        "in": ["40490fdb"],
+        "out": "33bbbd2e",
+        "binary64": "3e7777a5cf72cedf",
+        "note": "pi"
+      },
+      {
+        "in": ["4096cbe4"],
+        "out": "cc9ff26d",
+        "binary64": "c193fe4dac06d831",
+        "note": "3pi/2"
+      },
+      {
+        "in": ["40c90fdb"],
+        "out": "343bbd2e",
+        "binary64": "3e8777a5cf72cf12",
+        "note": "2pi"
+      },
+      {
+        "in": ["3f000000"],
+        "out": "3f0bda7b",
+        "binary64": "3fe17b4f5bf3474a",
+        "note": "ordinary"
+      },
+      {
+        "in": ["3f800000"],
+        "out": "3fc75923",
+        "binary64": "3ff8eb245cbee3a6",
+        "note": "ordinary"
+      },
+      {
+        "in": ["c0200000"],
+        "out": "3f3f3cda",
+        "binary64": "3fe7e79b4e00bb15",
+        "note": "ordinary"
+      },
+      {
+        "in": ["32000000"],
+        "out": "32000000",
+        "binary64": "3e40000000000000",
+        "note": "kernel threshold"
+      },
+      {
+        "in": ["31000000"],
+        "out": "31000000",
+        "binary64": "3e20000000000000",
+        "note": "below the kernel threshold"
+      },
+      {
+        "in": ["42c80000"],
+        "out": "bf1653a7",
+        "binary64": "bfe2ca74d62b5d38",
+        "note": "medium"
+      },
+      {
+        "in": ["49490fda"],
+        "out": "bd223719",
+        "binary64": "bfa446e32f19eada",
+        "note": "2^19 pi/2, medium limit"
+      },
+      {
+        "in": ["49742400"],
+        "out": "bebf4bb4",
+        "binary64": "bfd7e9768ab734c0",
+        "note": "past the medium limit"
+      },
+      {
+        "in": ["501502f9"],
+        "out": "bf0ef000",
+        "binary64": "bfe1de000f443f50",
+        "note": "needs k_rem_pio2"
+      },
+      {
+        "in": ["64078678"],
+        "out": "bf8a5efe",
+        "binary64": "bff14bdfb7ac8b93",
+        "note": "needs k_rem_pio2"
+      },
+      {
+        "in": ["e4078678"],
+        "out": "3f8a5efe",
+        "binary64": "3ff14bdfb7ac8b93",
+        "note": "needs k_rem_pio2"
+      },
+      {
+        "in": ["7149f2ca"],
+        "out": "3fa5943b",
+        "binary64": "3ff4b28751fb4af0",
+        "note": "needs k_rem_pio2"
+      },
+      {
+        "in": ["7f7fc99e"],
+        "out": "be80de87",
+        "binary64": "bfd01bd0e86aee31",
+        "note": "needs k_rem_pio2"
+      },
+      {
+        "in": ["3f2ca57a"],
+        "out": "3f4ca82a",
+        "binary64": "3fe9950535f3b9c4",
+        "note": "0.6744 branch"
+      },
+      {
+        "in": ["bf2ca57a"],
+        "out": "bf4ca82a",
+        "binary64": "bfe9950535f3b9c4",
+        "note": "-0.6744 branch"
+      }
+    ],
+    "asin": [
+      {
+        "in": ["00000000"],
+        "out": "00000000",
+        "binary64": "0000000000000000",
+        "note": "+0"
+      },
+      {
+        "in": ["80000000"],
+        "out": "80000000",
+        "binary64": "8000000000000000",
+        "note": "-0"
+      },
+      {
+        "in": ["00000001"],
+        "out": "00000001",
+        "binary64": "36a0000000000000",
+        "note": "smallest subnormal"
+      },
+      {
+        "in": ["80000001"],
+        "out": "80000001",
+        "binary64": "b6a0000000000000",
+        "note": "-smallest subnormal"
+      },
+      {
+        "in": ["007fffff"],
+        "out": "007fffff",
+        "binary64": "380fffffc0000000",
+        "note": "largest subnormal"
+      },
+      {
+        "in": ["00800000"],
+        "out": "00800000",
+        "binary64": "3810000000000000",
+        "note": "smallest normal"
+      },
+      {
+        "in": ["7f7fffff"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "largest float32"
+      },
+      {
+        "in": ["ff7fffff"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "-largest float32"
+      },
+      {
+        "in": ["7f800000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "+inf"
+      },
+      {
+        "in": ["ff800000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "-inf"
+      },
+      {
+        "in": ["7fc00000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "NaN"
+      },
+      {
+        "in": ["3f800000"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb54442d18",
+        "note": "domain edge"
+      },
+      {
+        "in": ["bf800000"],
+        "out": "bfc90fdb",
+        "binary64": "bff921fb54442d18",
+        "note": "domain edge"
+      },
+      {
+        "in": ["3f800001"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "past the domain"
+      },
+      {
+        "in": ["bf800001"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "past the domain"
+      },
+      {
+        "in": ["3f7fffff"],
+        "out": "3fc9048a",
+        "binary64": "3ff920914a5da6f9",
+        "note": "just inside the domain"
+      },
+      {
+        "in": ["3f000000"],
+        "out": "3f060a92",
+        "binary64": "3fe0c152382d7366",
+        "note": "0.5 branch"
+      },
+      {
+        "in": ["bf000000"],
+        "out": "bf060a92",
+        "binary64": "bfe0c152382d7366",
+        "note": "-0.5 branch"
+      },
+      {
+        "in": ["3effffff"],
+        "out": "3f060a91",
+        "binary64": "3fe0c15225b3cc23",
+        "note": "below 0.5"
+      },
+      {
+        "in": ["3f79999a"],
+        "out": "3fac615c",
+        "binary64": "3ff58c2b79ae249d",
+        "note": "0.975 branch"
+      },
+      {
+        "in": ["3f7ae148"],
+        "out": "3faf6b49",
+        "binary64": "3ff5ed691f3e5c14",
+        "note": "past 0.975"
+      },
+      {
+        "in": ["bf7ae148"],
+        "out": "bfaf6b49",
+        "binary64": "bff5ed691f3e5c14",
+        "note": "past -0.975"
+      },
+      {
+        "in": ["3f333333"],
+        "out": "3f468073",
+        "binary64": "3fe8d00e6034c58e",
+        "note": "ordinary"
+      },
+      {
+        "in": ["bf333333"],
+        "out": "bf468073",
+        "binary64": "bfe8d00e6034c58e",
+        "note": "ordinary"
+      },
+      {
+        "in": ["3e800000"],
+        "out": "3e815f4e",
+        "binary64": "3fd02be9ce0b87cd",
+        "note": "ordinary"
+      },
+      {
+        "in": ["3dcccccd"],
+        "out": "3dcd2494",
+        "binary64": "3fb9a4927c721fed",
+        "note": "ordinary"
+      },
+      {
+        "in": ["32000000"],
+        "out": "32000000",
+        "binary64": "3e40000000000000",
+        "note": "small threshold"
+      },
+      {
+        "in": ["31800000"],
+        "out": "31800000",
+        "binary64": "3e30000000000000",
+        "note": "below the small threshold"
+      },
+      {
+        "in": ["23000000"],
+        "out": "23000000",
+        "binary64": "3c60000000000000",
+        "note": "acos threshold"
+      },
+      {
+        "in": ["22800000"],
+        "out": "22800000",
+        "binary64": "3c50000000000000",
+        "note": "below the acos threshold"
+      }
+    ],
+    "acos": [
+      {
+        "in": ["00000000"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb54442d18",
+        "note": "+0"
+      },
+      {
+        "in": ["80000000"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb54442d18",
+        "note": "-0"
+      },
+      {
+        "in": ["00000001"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb54442d18",
+        "note": "smallest subnormal"
+      },
+      {
+        "in": ["80000001"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb54442d18",
+        "note": "-smallest subnormal"
+      },
+      {
+        "in": ["007fffff"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb54442d18",
+        "note": "largest subnormal"
+      },
+      {
+        "in": ["00800000"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb54442d18",
+        "note": "smallest normal"
+      },
+      {
+        "in": ["7f7fffff"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "largest float32"
+      },
+      {
+        "in": ["ff7fffff"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "-largest float32"
+      },
+      {
+        "in": ["7f800000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "+inf"
+      },
+      {
+        "in": ["ff800000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "-inf"
+      },
+      {
+        "in": ["7fc00000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "NaN"
+      },
+      {
+        "in": ["3f800000"],
+        "out": "00000000",
+        "binary64": "0000000000000000",
+        "note": "domain edge"
+      },
+      {
+        "in": ["bf800000"],
+        "out": "40490fdb",
+        "binary64": "400921fb54442d18",
+        "note": "domain edge"
+      },
+      {
+        "in": ["3f800001"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "past the domain"
+      },
+      {
+        "in": ["bf800001"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "past the domain"
+      },
+      {
+        "in": ["3f7fffff"],
+        "out": "39b504f3",
+        "binary64": "3f36a09e6861f3ab",
+        "note": "just inside the domain"
+      },
+      {
+        "in": ["3f000000"],
+        "out": "3f860a92",
+        "binary64": "3ff0c152382d7366",
+        "note": "0.5 branch"
+      },
+      {
+        "in": ["bf000000"],
+        "out": "40060a92",
+        "binary64": "4000c152382d7366",
+        "note": "-0.5 branch"
+      },
+      {
+        "in": ["3effffff"],
+        "out": "3f860a92",
+        "binary64": "3ff0c152416a4707",
+        "note": "below 0.5"
+      },
+      {
+        "in": ["3f79999a"],
+        "out": "3e6573f7",
+        "binary64": "3fccae7ed4b043d9",
+        "note": "0.975 branch"
+      },
+      {
+        "in": ["3f7ae148"],
+        "out": "3e4d248d",
+        "binary64": "3fc9a491a82e881f",
+        "note": "past 0.975"
+      },
+      {
+        "in": ["bf7ae148"],
+        "out": "403c3d92",
+        "binary64": "400787b239c14496",
+        "note": "past -0.975"
+      },
+      {
+        "in": ["3f333333"],
+        "out": "3f4b9f42",
+        "binary64": "3fe973e8485394a3",
+        "note": "ordinary"
+      },
+      {
+        "in": ["bf333333"],
+        "out": "4016280a",
+        "binary64": "4002c501422f47f0",
+        "note": "ordinary"
+      },
+      {
+        "in": ["3e800000"],
+        "out": "3fa8b807",
+        "binary64": "3ff51700e0c14b25",
+        "note": "ordinary"
+      },
+      {
+        "in": ["3dcccccd"],
+        "out": "3fbc3d91",
+        "binary64": "3ff787b22c7d0b19",
+        "note": "ordinary"
+      },
+      {
+        "in": ["32000000"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb52442d18",
+        "note": "small threshold"
+      },
+      {
+        "in": ["31800000"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb53442d18",
+        "note": "below the small threshold"
+      },
+      {
+        "in": ["23000000"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb54442d18",
+        "note": "acos threshold"
+      },
+      {
+        "in": ["22800000"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb54442d18",
+        "note": "below the acos threshold"
+      }
+    ],
+    "atan": [
+      {
+        "in": ["00000000"],
+        "out": "00000000",
+        "binary64": "0000000000000000",
+        "note": "+0"
+      },
+      {
+        "in": ["80000000"],
+        "out": "80000000",
+        "binary64": "8000000000000000",
+        "note": "-0"
+      },
+      {
+        "in": ["00000001"],
+        "out": "00000001",
+        "binary64": "36a0000000000000",
+        "note": "smallest subnormal"
+      },
+      {
+        "in": ["80000001"],
+        "out": "80000001",
+        "binary64": "b6a0000000000000",
+        "note": "-smallest subnormal"
+      },
+      {
+        "in": ["007fffff"],
+        "out": "007fffff",
+        "binary64": "380fffffc0000000",
+        "note": "largest subnormal"
+      },
+      {
+        "in": ["00800000"],
+        "out": "00800000",
+        "binary64": "3810000000000000",
+        "note": "smallest normal"
+      },
+      {
+        "in": ["7f7fffff"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb54442d18",
+        "note": "largest float32"
+      },
+      {
+        "in": ["ff7fffff"],
+        "out": "bfc90fdb",
+        "binary64": "bff921fb54442d18",
+        "note": "-largest float32"
+      },
+      {
+        "in": ["7f800000"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb54442d18",
+        "note": "+inf"
+      },
+      {
+        "in": ["ff800000"],
+        "out": "bfc90fdb",
+        "binary64": "bff921fb54442d18",
+        "note": "-inf"
+      },
+      {
+        "in": ["7fc00000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "NaN"
+      },
+      {
+        "in": ["3ee00000"],
+        "out": "3ed32776",
+        "binary64": "3fda64eec3cc23fd",
+        "note": "reduction boundary"
+      },
+      {
+        "in": ["3edfffff"],
+        "out": "3ed32775",
+        "binary64": "3fda64eea8f03b78",
+        "note": "below 0.4375"
+      },
+      {
+        "in": ["3f300000"],
+        "out": "3f1a2f81",
+        "binary64": "3fe345f01cce37bb",
+        "note": "reduction boundary"
+      },
+      {
+        "in": ["3f980000"],
+        "out": "3f5ef387",
+        "binary64": "3febde70ed439fe7",
+        "note": "reduction boundary"
+      },
+      {
+        "in": ["401c0000"],
+        "out": "3f973ab9",
+        "binary64": "3ff2e75728833a54",
+        "note": "reduction boundary"
+      },
+      {
+        "in": ["3f800000"],
+        "out": "3f490fdb",
+        "binary64": "3fe921fb54442d18",
+        "note": "atan(1)"
+      },
+      {
+        "in": ["bf800000"],
+        "out": "bf490fdb",
+        "binary64": "bfe921fb54442d18",
+        "note": "atan(-1)"
+      },
+      {
+        "in": ["3f000000"],
+        "out": "3eed6338",
+        "binary64": "3fddac670561bb4f",
+        "note": "ordinary"
+      },
+      {
+        "in": ["3fc00000"],
+        "out": "3f7b985f",
+        "binary64": "3fef730bd281f69b",
+        "note": "ordinary"
+      },
+      {
+        "in": ["31000000"],
+        "out": "31000000",
+        "binary64": "3e20000000000000",
+        "note": "small threshold"
+      },
+      {
+        "in": ["30800000"],
+        "out": "30800000",
+        "binary64": "3e10000000000000",
+        "note": "below the small threshold"
+      },
+      {
+        "in": ["60800000"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb54442d18",
+        "note": "large threshold"
+      },
+      {
+        "in": ["60000000"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb54442d18",
+        "note": "below the large threshold"
+      },
+      {
+        "in": ["501502f9"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb543d4de0",
+        "note": "ordinary"
+      },
+      {
+        "in": ["d01502f9"],
+        "out": "bfc90fdb",
+        "binary64": "bff921fb543d4de0",
+        "note": "ordinary"
+      },
+      {
+        "in": ["40400000"],
+        "out": "3f9fe0bb",
+        "binary64": "3ff3fc176b7a8560",
+        "note": "ordinary"
+      },
+      {
+        "in": ["c0400000"],
+        "out": "bf9fe0bb",
+        "binary64": "bff3fc176b7a8560",
+        "note": "ordinary"
+      }
+    ],
+    "atan2": [
+      {
+        "in": ["00000000", "00000000"],
+        "out": "00000000",
+        "binary64": "0000000000000000",
+        "note": "y and x zero"
+      },
+      {
+        "in": ["00000000", "80000000"],
+        "out": "40490fdb",
+        "binary64": "400921fb54442d18",
+        "note": "y and x zero"
+      },
+      {
+        "in": ["80000000", "00000000"],
+        "out": "80000000",
+        "binary64": "8000000000000000",
+        "note": "y and x zero"
+      },
+      {
+        "in": ["80000000", "80000000"],
+        "out": "c0490fdb",
+        "binary64": "c00921fb54442d18",
+        "note": "y and x zero"
+      },
+      {
+        "in": ["00000000", "3f800000"],
+        "out": "00000000",
+        "binary64": "0000000000000000",
+        "note": "y zero, x positive"
+      },
+      {
+        "in": ["80000000", "3f800000"],
+        "out": "80000000",
+        "binary64": "8000000000000000",
+        "note": "y zero, x positive"
+      },
+      {
+        "in": ["00000000", "bf800000"],
+        "out": "40490fdb",
+        "binary64": "400921fb54442d18",
+        "note": "y zero, x negative"
+      },
+      {
+        "in": ["80000000", "bf800000"],
+        "out": "c0490fdb",
+        "binary64": "c00921fb54442d18",
+        "note": "y zero, x negative"
+      },
+      {
+        "in": ["3f800000", "00000000"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb54442d18",
+        "note": "x zero"
+      },
+      {
+        "in": ["3f800000", "80000000"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb54442d18",
+        "note": "x zero"
+      },
+      {
+        "in": ["bf800000", "00000000"],
+        "out": "bfc90fdb",
+        "binary64": "bff921fb54442d18",
+        "note": "x zero"
+      },
+      {
+        "in": ["bf800000", "80000000"],
+        "out": "bfc90fdb",
+        "binary64": "bff921fb54442d18",
+        "note": "x zero"
+      },
+      {
+        "in": ["7f800000", "7f800000"],
+        "out": "3f490fdb",
+        "binary64": "3fe921fb54442d18",
+        "note": "both infinite"
+      },
+      {
+        "in": ["7f800000", "ff800000"],
+        "out": "4016cbe4",
+        "binary64": "4002d97c7f3321d2",
+        "note": "both infinite"
+      },
+      {
+        "in": ["ff800000", "7f800000"],
+        "out": "bf490fdb",
+        "binary64": "bfe921fb54442d18",
+        "note": "both infinite"
+      },
+      {
+        "in": ["ff800000", "ff800000"],
+        "out": "c016cbe4",
+        "binary64": "c002d97c7f3321d2",
+        "note": "both infinite"
+      },
+      {
+        "in": ["3f800000", "7f800000"],
+        "out": "00000000",
+        "binary64": "0000000000000000",
+        "note": "x infinite"
+      },
+      {
+        "in": ["bf800000", "7f800000"],
+        "out": "80000000",
+        "binary64": "8000000000000000",
+        "note": "x infinite"
+      },
+      {
+        "in": ["3f800000", "ff800000"],
+        "out": "40490fdb",
+        "binary64": "400921fb54442d18",
+        "note": "x infinite"
+      },
+      {
+        "in": ["bf800000", "ff800000"],
+        "out": "c0490fdb",
+        "binary64": "c00921fb54442d18",
+        "note": "x infinite"
+      },
+      {
+        "in": ["7f800000", "3f800000"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb54442d18",
+        "note": "y infinite"
+      },
+      {
+        "in": ["ff800000", "3f800000"],
+        "out": "bfc90fdb",
+        "binary64": "bff921fb54442d18",
+        "note": "y infinite"
+      },
+      {
+        "in": ["7fc00000", "3f800000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "y NaN"
+      },
+      {
+        "in": ["3f800000", "7fc00000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "x NaN"
+      },
+      {
+        "in": ["7fc00000", "7fc00000"],
+        "out": "7fc00000",
+        "binary64": "7ff8000000000000",
+        "note": "both NaN"
+      },
+      {
+        "in": ["3f000000", "3f800000"],
+        "out": "3eed6338",
+        "binary64": "3fddac670561bb4f",
+        "note": "x is 1: atan"
+      },
+      {
+        "in": ["40000000", "40000000"],
+        "out": "3f490fdb",
+        "binary64": "3fe921fb54442d18",
+        "note": "quadrant 1"
+      },
+      {
+        "in": ["c0000000", "40000000"],
+        "out": "bf490fdb",
+        "binary64": "bfe921fb54442d18",
+        "note": "quadrant 4"
+      },
+      {
+        "in": ["40000000", "c0000000"],
+        "out": "4016cbe4",
+        "binary64": "4002d97c7f3321d2",
+        "note": "quadrant 2"
+      },
+      {
+        "in": ["c0000000", "c0000000"],
+        "out": "c016cbe4",
+        "binary64": "c002d97c7f3321d2",
+        "note": "quadrant 3"
+      },
+      {
+        "in": ["40400000", "40800000"],
+        "out": "3f24bc7d",
+        "binary64": "3fe4978fa3269ee1",
+        "note": "ordinary"
+      },
+      {
+        "in": ["c0400000", "40800000"],
+        "out": "bf24bc7d",
+        "binary64": "bfe4978fa3269ee1",
+        "note": "ordinary"
+      },
+      {
+        "in": ["40a00000", "c1400000"],
+        "out": "402fcb99",
+        "binary64": "4005f97315254857",
+        "note": "ordinary"
+      },
+      {
+        "in": ["c0a00000", "c1400000"],
+        "out": "c02fcb99",
+        "binary64": "c005f97315254857",
+        "note": "ordinary"
+      },
+      {
+        "in": ["7f7fffff", "00000001"],
+        "out": "3fc90fdb",
+        "binary64": "3ff921fb54442d18",
+        "note": "ratio over 2^60"
+      },
+      {
+        "in": ["00000001", "7f7fffff"],
+        "out": "00000000",
+        "binary64": "2ea0000010000010",
+        "note": "ratio under 2^-60, x positive"
+      },
+      {
+        "in": ["00000001", "ff7fffff"],
+        "out": "40490fdb",
+        "binary64": "400921fb54442d18",
+        "note": "ratio under 2^-60, x negative"
+      },
+      {
+        "in": ["80000001", "ff7fffff"],
+        "out": "c0490fdb",
+        "binary64": "c00921fb54442d18",
+        "note": "ratio under 2^-60, x negative"
+      }
+    ]
+  }
+}

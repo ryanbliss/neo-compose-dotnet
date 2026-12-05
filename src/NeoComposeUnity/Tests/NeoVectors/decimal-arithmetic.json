@@ -1,0 +1,1438 @@
+{
+  "format": "neo-vectors/decimal-arithmetic/1",
+  "cases": [
+    {
+      "name": "upstream 0: add(0.1, 0.2)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 0
+      },
+      "op": "add",
+      "args": ["0.1", "0.2"],
+      "result": "0.3"
+    },
+    {
+      "name": "upstream 1: add(1.10, 0.90)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 1
+      },
+      "op": "add",
+      "args": ["1.10", "0.90"],
+      "result": "2.00"
+    },
+    {
+      "name": "upstream 2: add(0.9999999999999999999999999999, 0.0000000000000000000000000001)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 2
+      },
+      "op": "add",
+      "args": [
+        "0.9999999999999999999999999999",
+        "0.0000000000000000000000000001"
+      ],
+      "error": "overflow"
+    },
+    {
+      "name": "upstream 3: add(-1.5, 1.5)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 3
+      },
+      "op": "add",
+      "args": ["-1.5", "1.5"],
+      "result": "0.0"
+    },
+    {
+      "name": "upstream 4: add(9999999999999999999999999999, 1)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 4
+      },
+      "op": "add",
+      "args": ["9999999999999999999999999999", "1"],
+      "error": "overflow"
+    },
+    {
+      "name": "upstream 5: add(0.05, 0.05)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 5
+      },
+      "op": "add",
+      "args": ["0.05", "0.05"],
+      "result": "0.10"
+    },
+    {
+      "name": "upstream 6: subtract(1, 1.000)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 6
+      },
+      "op": "subtract",
+      "args": ["1", "1.000"],
+      "result": "0.000"
+    },
+    {
+      "name": "upstream 7: subtract(0.3, 0.1)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 7
+      },
+      "op": "subtract",
+      "args": ["0.3", "0.1"],
+      "result": "0.2"
+    },
+    {
+      "name": "upstream 8: subtract(-0.1, 0.2)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 8
+      },
+      "op": "subtract",
+      "args": ["-0.1", "0.2"],
+      "result": "-0.3"
+    },
+    {
+      "name": "upstream 9: subtract(0, 9999999999999999999999999999)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 9
+      },
+      "op": "subtract",
+      "args": ["0", "9999999999999999999999999999"],
+      "result": "-9999999999999999999999999999"
+    },
+    {
+      "name": "upstream 10: multiply(1.5, 2.5)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 10
+      },
+      "op": "multiply",
+      "args": ["1.5", "2.5"],
+      "result": "3.75"
+    },
+    {
+      "name": "upstream 11: multiply(1.10, 2)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 11
+      },
+      "op": "multiply",
+      "args": ["1.10", "2"],
+      "result": "2.20"
+    },
+    {
+      "name": "upstream 12: multiply(-1.1, 2)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 12
+      },
+      "op": "multiply",
+      "args": ["-1.1", "2"],
+      "result": "-2.2"
+    },
+    {
+      "name": "upstream 13: multiply(0.5, 0.5)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 13
+      },
+      "op": "multiply",
+      "args": ["0.5", "0.5"],
+      "result": "0.25"
+    },
+    {
+      "name": "upstream 14: multiply(0, 123456.789)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 14
+      },
+      "op": "multiply",
+      "args": ["0", "123456.789"],
+      "result": "0.000"
+    },
+    {
+      "name": "upstream 15: multiply(10000000000000, 10000000000000000)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 15
+      },
+      "op": "multiply",
+      "args": ["10000000000000", "10000000000000000"],
+      "error": "overflow"
+    },
+    {
+      "name": "upstream 16: multiply(0.00000000000001, 0.000000000000001)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 16
+      },
+      "op": "multiply",
+      "args": ["0.00000000000001", "0.000000000000001"],
+      "error": "overflow"
+    },
+    {
+      "name": "upstream 17: multiply(1.000000000000001, 1.000000000000001)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 17
+      },
+      "op": "multiply",
+      "args": ["1.000000000000001", "1.000000000000001"],
+      "error": "overflow"
+    },
+    {
+      "name": "upstream 18: compare(1.10, 1.1)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 18
+      },
+      "op": "compare",
+      "args": ["1.10", "1.1"],
+      "result": 0
+    },
+    {
+      "name": "upstream 19: compare(-0, 0)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 19
+      },
+      "op": "compare",
+      "args": ["-0", "0"],
+      "result": 0
+    },
+    {
+      "name": "upstream 20: compare(-1, 1)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 20
+      },
+      "op": "compare",
+      "args": ["-1", "1"],
+      "result": -1
+    },
+    {
+      "name": "upstream 21: compare(0.3, 0.29999999999999998)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 21
+      },
+      "op": "compare",
+      "args": ["0.3", "0.29999999999999998"],
+      "result": 1
+    },
+    {
+      "name": "upstream 22: compare(100, 99.9999999999999999999999999)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 22
+      },
+      "op": "compare",
+      "args": ["100", "99.9999999999999999999999999"],
+      "result": 1
+    },
+    {
+      "name": "upstream 23: compare(-2.5, -2.50)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 23
+      },
+      "op": "compare",
+      "args": ["-2.5", "-2.50"],
+      "result": 0
+    },
+    {
+      "name": "upstream 24: round(2.5, 0)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 24
+      },
+      "op": "round",
+      "args": ["2.5", 0],
+      "result": "2"
+    },
+    {
+      "name": "upstream 25: round(3.5, 0)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 25
+      },
+      "op": "round",
+      "args": ["3.5", 0],
+      "result": "4"
+    },
+    {
+      "name": "upstream 26: round(2.25, 1)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 26
+      },
+      "op": "round",
+      "args": ["2.25", 1],
+      "result": "2.2"
+    },
+    {
+      "name": "upstream 27: round(2.35, 1)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 27
+      },
+      "op": "round",
+      "args": ["2.35", 1],
+      "result": "2.4"
+    },
+    {
+      "name": "upstream 28: round(-2.5, 0)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 28
+      },
+      "op": "round",
+      "args": ["-2.5", 0],
+      "result": "-2"
+    },
+    {
+      "name": "upstream 29: round(-2.35, 1)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 29
+      },
+      "op": "round",
+      "args": ["-2.35", 1],
+      "result": "-2.4"
+    },
+    {
+      "name": "upstream 30: round(1.005, 2)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 30
+      },
+      "op": "round",
+      "args": ["1.005", 2],
+      "result": "1.00"
+    },
+    {
+      "name": "upstream 31: round(1.5, 3)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 31
+      },
+      "op": "round",
+      "args": ["1.5", 3],
+      "result": "1.5"
+    },
+    {
+      "name": "upstream 32: round(0.9999999999999999999999999999, 2)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 32
+      },
+      "op": "round",
+      "args": ["0.9999999999999999999999999999", 2],
+      "result": "1.00"
+    },
+    {
+      "name": "upstream 33: round(123.456, 0)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 33
+      },
+      "op": "round",
+      "args": ["123.456", 0],
+      "result": "123"
+    },
+    {
+      "name": "upstream 34: divide(1, 3, 5)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 34
+      },
+      "op": "divide",
+      "args": ["1", "3", 5],
+      "result": "0.33333"
+    },
+    {
+      "name": "upstream 35: divide(2, 3, 5)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 35
+      },
+      "op": "divide",
+      "args": ["2", "3", 5],
+      "result": "0.66667"
+    },
+    {
+      "name": "upstream 36: divide(1, 8, 2)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 36
+      },
+      "op": "divide",
+      "args": ["1", "8", 2],
+      "result": "0.12"
+    },
+    {
+      "name": "upstream 37: divide(1.5, 0.5, 0)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 37
+      },
+      "op": "divide",
+      "args": ["1.5", "0.5", 0],
+      "result": "3"
+    },
+    {
+      "name": "upstream 38: divide(-1, 3, 4)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 38
+      },
+      "op": "divide",
+      "args": ["-1", "3", 4],
+      "result": "-0.3333"
+    },
+    {
+      "name": "upstream 39: divide(1, -3, 4)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 39
+      },
+      "op": "divide",
+      "args": ["1", "-3", 4],
+      "result": "-0.3333"
+    },
+    {
+      "name": "upstream 40: divide(10, 4, 1)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 40
+      },
+      "op": "divide",
+      "args": ["10", "4", 1],
+      "result": "2.5"
+    },
+    {
+      "name": "upstream 41: divide(0.1, 0.3, 28)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 41
+      },
+      "op": "divide",
+      "args": ["0.1", "0.3", 28],
+      "result": "0.3333333333333333333333333333"
+    },
+    {
+      "name": "upstream 42: divide(7, 7, 3)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 42
+      },
+      "op": "divide",
+      "args": ["7", "7", 3],
+      "result": "1.000"
+    },
+    {
+      "name": "upstream 43: divide(1, 0, 5)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 43
+      },
+      "op": "divide",
+      "args": ["1", "0", 5],
+      "error": "division-by-zero"
+    },
+    {
+      "name": "upstream 44: divide(1, 0.00, 5)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 44
+      },
+      "op": "divide",
+      "args": ["1", "0.00", 5],
+      "error": "division-by-zero"
+    },
+    {
+      "name": "upstream 57: round(1.5, 29)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 57
+      },
+      "op": "round",
+      "args": ["1.5", 29],
+      "error": "digits-range"
+    },
+    {
+      "name": "upstream 58: round(1.5, -1)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 58
+      },
+      "op": "round",
+      "args": ["1.5", -1],
+      "error": "digits-range"
+    },
+    {
+      "name": "upstream 59: divide(1, 3, 29)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 59
+      },
+      "op": "divide",
+      "args": ["1", "3", 29],
+      "error": "digits-range"
+    },
+    {
+      "name": "suite: add(-0.00, 0)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "addition and subtraction keep the larger scale (P)"
+      },
+      "op": "add",
+      "args": ["-0.00", "0"],
+      "result": "0.00"
+    },
+    {
+      "name": "suite: add(-0, -0)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "addition and subtraction keep the larger scale (P)"
+      },
+      "op": "add",
+      "args": ["-0", "-0"],
+      "result": "0"
+    },
+    {
+      "name": "suite: subtract(100, 0.01)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "addition and subtraction keep the larger scale (P)"
+      },
+      "op": "subtract",
+      "args": ["100", "0.01"],
+      "result": "99.99"
+    },
+    {
+      "name": "suite: add(9999999999999999999999999998, 1)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "addition and subtraction keep the larger scale (P)"
+      },
+      "op": "add",
+      "args": ["9999999999999999999999999998", "1"],
+      "result": "9999999999999999999999999999"
+    },
+    {
+      "name": "suite: subtract(-9999999999999999999999999998, 1)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "addition and subtraction keep the larger scale (P)"
+      },
+      "op": "subtract",
+      "args": ["-9999999999999999999999999998", "1"],
+      "result": "-9999999999999999999999999999"
+    },
+    {
+      "name": "suite: subtract(-9999999999999999999999999999, 1)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "subtraction overflow throws instead of rounding (P)"
+      },
+      "op": "subtract",
+      "args": ["-9999999999999999999999999999", "1"],
+      "error": "overflow"
+    },
+    {
+      "name": "suite: multiply(-0.5, 0)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "multiplication sums scales; digits are checked before scale (P)"
+      },
+      "op": "multiply",
+      "args": ["-0.5", "0"],
+      "result": "0.0"
+    },
+    {
+      "name": "suite: multiply(-1, 0.00)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "multiplication sums scales; digits are checked before scale (P)"
+      },
+      "op": "multiply",
+      "args": ["-1", "0.00"],
+      "result": "0.00"
+    },
+    {
+      "name": "suite: multiply(1.5, -1.5)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "multiplication sums scales; digits are checked before scale (P)"
+      },
+      "op": "multiply",
+      "args": ["1.5", "-1.5"],
+      "result": "-2.25"
+    },
+    {
+      "name": "suite: multiply(0.0000000000000000000000000001, 1)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "multiplication sums scales; digits are checked before scale (P)"
+      },
+      "op": "multiply",
+      "args": ["0.0000000000000000000000000001", "1"],
+      "result": "0.0000000000000000000000000001"
+    },
+    {
+      "name": "suite: multiply(0.10, 0.000000000000000000000000001)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "multiplication sums scales; digits are checked before scale (P)"
+      },
+      "op": "multiply",
+      "args": ["0.10", "0.000000000000000000000000001"],
+      "error": "overflow"
+    },
+    {
+      "name": "suite: multiply(99999999999999.99999999999999, 99999999999999.99999999999999)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "multiplication sums scales; digits are checked before scale (P)"
+      },
+      "op": "multiply",
+      "args": [
+        "99999999999999.99999999999999",
+        "99999999999999.99999999999999"
+      ],
+      "error": "overflow"
+    },
+    {
+      "name": "suite: divide(3, 8, 2)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Divide rounds half-even to exactly digits places (P)"
+      },
+      "op": "divide",
+      "args": ["3", "8", 2],
+      "result": "0.38"
+    },
+    {
+      "name": "suite: divide(7, 2, 0)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Divide rounds half-even to exactly digits places (P)"
+      },
+      "op": "divide",
+      "args": ["7", "2", 0],
+      "result": "4"
+    },
+    {
+      "name": "suite: divide(5, 2, 0)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Divide rounds half-even to exactly digits places (P)"
+      },
+      "op": "divide",
+      "args": ["5", "2", 0],
+      "result": "2"
+    },
+    {
+      "name": "suite: divide(-1, 3, 0)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Divide rounds half-even to exactly digits places (P)"
+      },
+      "op": "divide",
+      "args": ["-1", "3", 0],
+      "result": "0"
+    },
+    {
+      "name": "suite: divide(-5, 2, 0)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Divide rounds half-even to exactly digits places (P)"
+      },
+      "op": "divide",
+      "args": ["-5", "2", 0],
+      "result": "-2"
+    },
+    {
+      "name": "suite: divide(1, 3, 4)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Divide rounds half-even to exactly digits places (P)"
+      },
+      "op": "divide",
+      "args": ["1", "3", 4],
+      "result": "0.3333"
+    },
+    {
+      "name": "suite: divide(2, 3, 4)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Divide rounds half-even to exactly digits places (P)"
+      },
+      "op": "divide",
+      "args": ["2", "3", 4],
+      "result": "0.6667"
+    },
+    {
+      "name": "suite: divide(1, -8, 2)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Divide rounds half-even to exactly digits places (P)"
+      },
+      "op": "divide",
+      "args": ["1", "-8", 2],
+      "result": "-0.12"
+    },
+    {
+      "name": "suite: divide(10.50, 0.25, 1)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Divide rounds half-even to exactly digits places (P)"
+      },
+      "op": "divide",
+      "args": ["10.50", "0.25", 1],
+      "result": "42.0"
+    },
+    {
+      "name": "suite: divide(1, 7, 28)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Divide rounds half-even to exactly digits places (P)"
+      },
+      "op": "divide",
+      "args": ["1", "7", 28],
+      "result": "0.1428571428571428571428571429"
+    },
+    {
+      "name": "suite: divide(1, 0.00, 2)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Divide rounds half-even to exactly digits places (P)"
+      },
+      "op": "divide",
+      "args": ["1", "0.00", 2],
+      "error": "division-by-zero"
+    },
+    {
+      "name": "suite: divide(1, -0, 2)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Divide rounds half-even to exactly digits places (P)"
+      },
+      "op": "divide",
+      "args": ["1", "-0", 2],
+      "error": "division-by-zero"
+    },
+    {
+      "name": "suite: divide(9999999999999999999999999999, 0.1, 0)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Divide rounds half-even to exactly digits places (P)"
+      },
+      "op": "divide",
+      "args": ["9999999999999999999999999999", "0.1", 0],
+      "error": "overflow"
+    },
+    {
+      "name": "suite: round(1.015, 2)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Round(digits) rounds half-even only when the scale is larger (P)"
+      },
+      "op": "round",
+      "args": ["1.015", 2],
+      "result": "1.02"
+    },
+    {
+      "name": "suite: round(1.0151, 2)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Round(digits) rounds half-even only when the scale is larger (P)"
+      },
+      "op": "round",
+      "args": ["1.0151", 2],
+      "result": "1.02"
+    },
+    {
+      "name": "suite: round(-1.50, 5)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Round(digits) rounds half-even only when the scale is larger (P)"
+      },
+      "op": "round",
+      "args": ["-1.50", 5],
+      "result": "-1.50"
+    },
+    {
+      "name": "suite: round(-0, 2)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Round(digits) rounds half-even only when the scale is larger (P)"
+      },
+      "op": "round",
+      "args": ["-0", 2],
+      "result": "0"
+    },
+    {
+      "name": "suite: round(-0.000, 2)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Round(digits) rounds half-even only when the scale is larger (P)"
+      },
+      "op": "round",
+      "args": ["-0.000", 2],
+      "result": "0.00"
+    },
+    {
+      "name": "suite: round(-0.004, 2)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Round(digits) rounds half-even only when the scale is larger (P)"
+      },
+      "op": "round",
+      "args": ["-0.004", 2],
+      "result": "0.00"
+    },
+    {
+      "name": "suite: round(1, 29)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Round(digits) rounds half-even only when the scale is larger (P)"
+      },
+      "op": "round",
+      "args": ["1", 29],
+      "error": "digits-range"
+    },
+    {
+      "name": "suite: round(1, -1)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "Round(digits) rounds half-even only when the scale is larger (P)"
+      },
+      "op": "round",
+      "args": ["1", -1],
+      "error": "digits-range"
+    },
+    {
+      "name": "suite: floor(4.25)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "integral parts have scale 0 and a positive zero (O3, P)"
+      },
+      "op": "floor",
+      "args": ["4.25"],
+      "result": "4"
+    },
+    {
+      "name": "suite: ceiling(4.25)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "integral parts have scale 0 and a positive zero (O3, P)"
+      },
+      "op": "ceiling",
+      "args": ["4.25"],
+      "result": "5"
+    },
+    {
+      "name": "suite: truncate(4.25)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "integral parts have scale 0 and a positive zero (O3, P)"
+      },
+      "op": "truncate",
+      "args": ["4.25"],
+      "result": "4"
+    },
+    {
+      "name": "suite: floor(-4.25)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "integral parts have scale 0 and a positive zero (O3, P)"
+      },
+      "op": "floor",
+      "args": ["-4.25"],
+      "result": "-5"
+    },
+    {
+      "name": "suite: ceiling(-4.25)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "integral parts have scale 0 and a positive zero (O3, P)"
+      },
+      "op": "ceiling",
+      "args": ["-4.25"],
+      "result": "-4"
+    },
+    {
+      "name": "suite: truncate(-4.25)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "integral parts have scale 0 and a positive zero (O3, P)"
+      },
+      "op": "truncate",
+      "args": ["-4.25"],
+      "result": "-4"
+    },
+    {
+      "name": "suite: floor(2.5)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "integral parts have scale 0 and a positive zero (O3, P)"
+      },
+      "op": "floor",
+      "args": ["2.5"],
+      "result": "2"
+    },
+    {
+      "name": "suite: ceiling(2.5)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "integral parts have scale 0 and a positive zero (O3, P)"
+      },
+      "op": "ceiling",
+      "args": ["2.5"],
+      "result": "3"
+    },
+    {
+      "name": "suite: truncate(2.5)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "integral parts have scale 0 and a positive zero (O3, P)"
+      },
+      "op": "truncate",
+      "args": ["2.5"],
+      "result": "2"
+    },
+    {
+      "name": "suite: floor(-0.5)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "integral parts have scale 0 and a positive zero (O3, P)"
+      },
+      "op": "floor",
+      "args": ["-0.5"],
+      "result": "-1"
+    },
+    {
+      "name": "suite: ceiling(-0.5)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "integral parts have scale 0 and a positive zero (O3, P)"
+      },
+      "op": "ceiling",
+      "args": ["-0.5"],
+      "result": "0"
+    },
+    {
+      "name": "suite: truncate(-0.5)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "integral parts have scale 0 and a positive zero (O3, P)"
+      },
+      "op": "truncate",
+      "args": ["-0.5"],
+      "result": "0"
+    },
+    {
+      "name": "suite: floor(7)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "integral parts have scale 0 and a positive zero (O3, P)"
+      },
+      "op": "floor",
+      "args": ["7"],
+      "result": "7"
+    },
+    {
+      "name": "suite: ceiling(7)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "integral parts have scale 0 and a positive zero (O3, P)"
+      },
+      "op": "ceiling",
+      "args": ["7"],
+      "result": "7"
+    },
+    {
+      "name": "suite: truncate(7)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "integral parts have scale 0 and a positive zero (O3, P)"
+      },
+      "op": "truncate",
+      "args": ["7"],
+      "result": "7"
+    },
+    {
+      "name": "suite: floor(-0.00)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "integral parts have scale 0 and a positive zero (O3, P)"
+      },
+      "op": "floor",
+      "args": ["-0.00"],
+      "result": "0"
+    },
+    {
+      "name": "suite: ceiling(-0.00)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "integral parts have scale 0 and a positive zero (O3, P)"
+      },
+      "op": "ceiling",
+      "args": ["-0.00"],
+      "result": "0"
+    },
+    {
+      "name": "suite: truncate(-0.00)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "integral parts have scale 0 and a positive zero (O3, P)"
+      },
+      "op": "truncate",
+      "args": ["-0.00"],
+      "result": "0"
+    },
+    {
+      "name": "suite: abs(-4.250)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "negation and Abs keep the scale; computed zero is positive (P)"
+      },
+      "op": "abs",
+      "args": ["-4.250"],
+      "result": "4.250"
+    },
+    {
+      "name": "suite: abs(-0.00)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "negation and Abs keep the scale; computed zero is positive (P)"
+      },
+      "op": "abs",
+      "args": ["-0.00"],
+      "result": "0.00"
+    },
+    {
+      "name": "suite: abs(-0)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "negation and Abs keep the scale; computed zero is positive (P)"
+      },
+      "op": "abs",
+      "args": ["-0"],
+      "result": "0"
+    },
+    {
+      "name": "suite: compare(-0, 0.00)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "comparison is numeric across scales and signed zeros (P)"
+      },
+      "op": "compare",
+      "args": ["-0", "0.00"],
+      "result": 0
+    },
+    {
+      "name": "suite: compare(2.5, 10)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "comparison is numeric across scales and signed zeros (P)"
+      },
+      "op": "compare",
+      "args": ["2.5", "10"],
+      "result": -1
+    },
+    {
+      "name": "suite: compare(10, 2.5)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "comparison is numeric across scales and signed zeros (P)"
+      },
+      "op": "compare",
+      "args": ["10", "2.5"],
+      "result": 1
+    },
+    {
+      "name": "suite: compare(-0.001, 0)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "comparison is numeric across scales and signed zeros (P)"
+      },
+      "op": "compare",
+      "args": ["-0.001", "0"],
+      "result": -1
+    },
+    {
+      "name": "suite: compare(0.1, 0.10000000000000000001)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "comparison is numeric across scales and signed zeros (P)"
+      },
+      "op": "compare",
+      "args": ["0.1", "0.10000000000000000001"],
+      "result": -1
+    },
+    {
+      "name": "suite: add(1E3, 1)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "canonical text is accepted within 28 digits and scale 28 (P)"
+      },
+      "op": "add",
+      "args": ["1E3", "1"],
+      "error": "operand"
+    },
+    {
+      "name": "suite: compare(79228162514264337593543950335, 1)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "canonical text is accepted within 28 digits and scale 28 (P)"
+      },
+      "op": "compare",
+      "args": ["79228162514264337593543950335", "1"],
+      "error": "operand"
+    },
+    {
+      "name": "contract: round(0.5, 0)",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/skills/neocompose-cli/references/neoscript/math-and-random.md",
+        "section": "Math"
+      },
+      "op": "round",
+      "args": ["0.5", 0],
+      "result": "0"
+    },
+    {
+      "name": "contract: round(1.5, 0)",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/skills/neocompose-cli/references/neoscript/math-and-random.md",
+        "section": "Math"
+      },
+      "op": "round",
+      "args": ["1.5", 0],
+      "result": "2"
+    },
+    {
+      "name": "contract: round(-1.5, 0)",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/skills/neocompose-cli/references/neoscript/math-and-random.md",
+        "section": "Math"
+      },
+      "op": "round",
+      "args": ["-1.5", 0],
+      "result": "-2"
+    },
+    {
+      "name": "contract: round(0.125, 2)",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/skills/neocompose-cli/references/neoscript/math-and-random.md",
+        "section": "Math"
+      },
+      "op": "round",
+      "args": ["0.125", 2],
+      "result": "0.12"
+    },
+    {
+      "name": "contract: round(0.375, 2)",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/skills/neocompose-cli/references/neoscript/math-and-random.md",
+        "section": "Math"
+      },
+      "op": "round",
+      "args": ["0.375", 2],
+      "result": "0.38"
+    },
+    {
+      "name": "contract: add(0.7, 0.1)",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/skills/neocompose-cli/references/neoscript/math-and-random.md",
+        "section": "Numeric types"
+      },
+      "op": "add",
+      "args": ["0.7", "0.1"],
+      "result": "0.8"
+    },
+    {
+      "name": "contract: subtract(1.1, 0.2)",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/skills/neocompose-cli/references/neoscript/math-and-random.md",
+        "section": "Numeric types"
+      },
+      "op": "subtract",
+      "args": ["1.1", "0.2"],
+      "result": "0.9"
+    }
+  ]
+}

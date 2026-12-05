@@ -1,0 +1,104 @@
+{
+  "format": "unity-csharp/2",
+  "mode": "worktree",
+  "worktree": {
+    "path": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261204T173237Z-58847/task-754-a1-neo-compose-dotnet",
+    "head": "fbb2b58b20c9b59cd150736d417c9df32c3bd0f8",
+    "merging": false,
+    "files": 2933,
+    "absent": []
+  },
+  "project": "samples/HelloWorld",
+  "arguments": [],
+  "tests": {
+    "platform": "EditMode",
+    "filter": "NeoCompose.Tests.NeoVectorParityTests",
+    "results": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261204T173237Z-58847/task-754-a1/.artifacts/unity-csharp/worktree/run/test-results.xml",
+    "testLog": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261204T173237Z-58847/task-754-a1/.artifacts/unity-csharp/worktree/run/test-log.jsonl",
+    "result": "Failed(Child)",
+    "total": 6,
+    "passed": 5,
+    "failed": 1,
+    "inconclusive": 0,
+    "skipped": 0,
+    "failures": [
+      {
+        "name": "NeoCompose.Tests.NeoVectorParityTests.EachVendoredFileHasItsRecordedDigest",
+        "message": "decimal-text.json: SHA-256 4ad66986555aef882eb5e54ffb7dec3a5f69fd82b4664d7d620c5b7ca79c3fdc, SOURCE.json records 2cc32ef538ba8b0e306c4f2fa5e95b64b16c4f53564f631fff7b36a2fddfd6cb",
+        "kind": "unknown",
+        "at": {
+          "file": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261204T173237Z-58847/task-754-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.cs",
+          "line": 101
+        },
+        "errors": []
+      }
+    ],
+    "logged": {
+      "kept": 0,
+      "other": 9,
+      "outside": 0
+    }
+  },
+  "outcome": "tests-failed",
+  "reason": "1 of 6 tests failed",
+  "errors": [],
+  "errorCount": 0,
+  "editor": {
+    "path": "/Applications/Unity/Unity-6000.6.9f1/Unity.app/Contents/MacOS/Unity",
+    "version": "6000.6.9f1",
+    "revision": "8c45277fb9c5"
+  },
+  "runner": {
+    "commit": "3f6e630333fdc16f4cbe793801d9282befe7cb1e",
+    "changed": []
+  },
+  "copy": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261204T173237Z-58847/task-754-a1/.artifacts/unity-csharp/worktree/tree",
+  "copyChanges": [
+    "samples/HelloWorld/ProjectSettings/ProjectAuditorSettings.asset",
+    "samples/HelloWorld/ProjectSettings/ProjectVersion.txt"
+  ],
+  "worktreeChanges": [],
+  "exitCode": 2,
+  "signal": null,
+  "timedOut": false,
+  "wallSeconds": 31.3,
+  "graphics": true,
+  "userData": {
+    "company": "NeoLaneRun-91fdd21a457b1fb3",
+    "product": "HelloWorld",
+    "settings": "rewritten",
+    "persistentDataPath": "/Users/jameshunt/Library/Application Support/NeoLaneRun-91fdd21a457b1fb3/HelloWorld",
+    "preferences": "/Users/jameshunt/Library/Preferences/unity.NeoLaneRun-91fdd21a457b1fb3.HelloWorld.plist",
+    "removed": [
+      "/Users/jameshunt/Library/Application Support/NeoLaneRun-91fdd21a457b1fb3",
+      "/Users/jameshunt/Library/Preferences/unity.NeoLaneRun-91fdd21a457b1fb3.HelloWorld.plist"
+    ],
+    "left": [],
+    "restored": true,
+    "defaults": {
+      "status": 0,
+      "message": ""
+    }
+  },
+  "assemblies": [
+    {
+      "name": "HelloWorld",
+      "definition": "Assets/Scripts/HelloWorld.asmdef",
+      "built": true
+    },
+    {
+      "name": "HelloWorld.PlayMode.Tests",
+      "definition": "Assets/Tests/PlayMode/HelloWorld.PlayMode.Tests.asmdef",
+      "built": true
+    },
+    {
+      "name": "Tests",
+      "definition": "Assets/Tests/HelloWorld.Tests.asmdef",
+      "built": true
+    }
+  ],
+  "lockChanges": [],
+  "manifestChanged": false,
+  "log": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261204T173237Z-58847/task-754-a1/.artifacts/unity-csharp/worktree/run/unity.log",
+  "result": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261204T173237Z-58847/task-754-a1/.artifacts/unity-csharp/worktree/run/result.json"
+}

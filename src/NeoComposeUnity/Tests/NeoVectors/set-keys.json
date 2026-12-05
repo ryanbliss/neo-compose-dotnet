@@ -1,0 +1,482 @@
+{
+  "format": "neo-vectors/set-keys/1",
+  "cases": [
+    {
+      "name": "upstream: int / negative int",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+        "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+        "cases": ["int", "negative int"]
+      },
+      "kind": "Int",
+      "element": "stored",
+      "a": 7,
+      "b": -3,
+      "same": false
+    },
+    {
+      "name": "upstream: float zero / float negative zero matches zero",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+        "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+        "cases": ["float zero", "float negative zero matches zero"]
+      },
+      "kind": "Float",
+      "element": "stored",
+      "a": "00000000",
+      "b": "80000000",
+      "same": true
+    },
+    {
+      "name": "upstream: float zero / float32 stored value",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+        "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+        "cases": ["float zero", "float32 stored value"]
+      },
+      "kind": "Float",
+      "element": "stored",
+      "a": "00000000",
+      "b": "3dcccccd",
+      "same": false
+    },
+    {
+      "name": "upstream: float negative zero matches zero / float32 stored value",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+        "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+        "cases": ["float negative zero matches zero", "float32 stored value"]
+      },
+      "kind": "Float",
+      "element": "stored",
+      "a": "80000000",
+      "b": "3dcccccd",
+      "same": false
+    },
+    {
+      "name": "upstream: decimal integer / decimal trailing zero",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+        "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+        "cases": ["decimal integer", "decimal trailing zero"]
+      },
+      "kind": "Decimal",
+      "element": "decimal",
+      "a": "1",
+      "b": "1.0",
+      "same": true
+    },
+    {
+      "name": "upstream: decimal integer / decimal trailing zeros",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+        "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+        "cases": ["decimal integer", "decimal trailing zeros"]
+      },
+      "kind": "Decimal",
+      "element": "decimal",
+      "a": "1",
+      "b": "1.500",
+      "same": false
+    },
+    {
+      "name": "upstream: decimal integer / decimal negative zero",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+        "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+        "cases": ["decimal integer", "decimal negative zero"]
+      },
+      "kind": "Decimal",
+      "element": "decimal",
+      "a": "1",
+      "b": "-0.0",
+      "same": false
+    },
+    {
+      "name": "upstream: decimal integer / decimal keeps integer zeros",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+        "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+        "cases": ["decimal integer", "decimal keeps integer zeros"]
+      },
+      "kind": "Decimal",
+      "element": "decimal",
+      "a": "1",
+      "b": "100",
+      "same": false
+    },
+    {
+      "name": "upstream: decimal trailing zero / decimal trailing zeros",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+        "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+        "cases": ["decimal trailing zero", "decimal trailing zeros"]
+      },
+      "kind": "Decimal",
+      "element": "decimal",
+      "a": "1.0",
+      "b": "1.500",
+      "same": false
+    },
+    {
+      "name": "upstream: decimal trailing zero / decimal negative zero",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+        "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+        "cases": ["decimal trailing zero", "decimal negative zero"]
+      },
+      "kind": "Decimal",
+      "element": "decimal",
+      "a": "1.0",
+      "b": "-0.0",
+      "same": false
+    },
+    {
+      "name": "upstream: decimal trailing zero / decimal keeps integer zeros",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+        "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+        "cases": ["decimal trailing zero", "decimal keeps integer zeros"]
+      },
+      "kind": "Decimal",
+      "element": "decimal",
+      "a": "1.0",
+      "b": "100",
+      "same": false
+    },
+    {
+      "name": "upstream: decimal trailing zeros / decimal negative zero",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+        "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+        "cases": ["decimal trailing zeros", "decimal negative zero"]
+      },
+      "kind": "Decimal",
+      "element": "decimal",
+      "a": "1.500",
+      "b": "-0.0",
+      "same": false
+    },
+    {
+      "name": "upstream: decimal trailing zeros / decimal keeps integer zeros",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+        "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+        "cases": ["decimal trailing zeros", "decimal keeps integer zeros"]
+      },
+      "kind": "Decimal",
+      "element": "decimal",
+      "a": "1.500",
+      "b": "100",
+      "same": false
+    },
+    {
+      "name": "upstream: decimal negative zero / decimal keeps integer zeros",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+        "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+        "cases": ["decimal negative zero", "decimal keeps integer zeros"]
+      },
+      "kind": "Decimal",
+      "element": "decimal",
+      "a": "-0.0",
+      "b": "100",
+      "same": false
+    },
+    {
+      "name": "upstream: plain string / plain string is case-sensitive",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+        "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+        "cases": ["plain string", "plain string is case-sensitive"]
+      },
+      "kind": "String",
+      "element": "stored",
+      "a": "recipe.jam",
+      "b": "Recipe.Jam",
+      "same": false
+    },
+    {
+      "name": "upstream: sprite / empty sprite",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+        "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+        "cases": ["sprite", "empty sprite"]
+      },
+      "kind": "Sprite",
+      "element": "stored",
+      "a": {
+        "fileId": "file-1",
+        "sliceIndex": 2
+      },
+      "b": {
+        "fileId": "",
+        "sliceIndex": 0
+      },
+      "same": false
+    },
+    {
+      "name": "pin: Set<int> [3, 7, 3]",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-language/test/frontend/cases/sets/oracle.json",
+        "case": "refused",
+        "cli": "0.93.18"
+      },
+      "kind": "Int",
+      "element": "stored",
+      "a": 3,
+      "b": 3,
+      "same": true
+    },
+    {
+      "name": "pin: Set<string> [\"a\", \"b\", \"a\"]",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-language/test/frontend/cases/sets/oracle.json",
+        "case": "refused",
+        "cli": "0.93.18"
+      },
+      "kind": "String",
+      "element": "stored",
+      "a": "a",
+      "b": "a",
+      "same": true
+    },
+    {
+      "name": "pin: Set<decimal> [1.5, 1.50]",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-language/test/frontend/cases/sets/oracle.json",
+        "case": "refused",
+        "cli": "0.93.18"
+      },
+      "kind": "Decimal",
+      "element": "decimal",
+      "a": "1.5",
+      "b": "1.50",
+      "same": true
+    },
+    {
+      "name": "pin: Set<Vector2> [new(1, 2), new(1, 2)]",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-language/test/frontend/cases/sets/oracle.json",
+        "case": "refused",
+        "cli": "0.93.18"
+      },
+      "kind": "Vector2",
+      "element": "stored",
+      "a": {
+        "x": "3f800000",
+        "y": "40000000"
+      },
+      "b": {
+        "x": "3f800000",
+        "y": "40000000"
+      },
+      "same": true
+    },
+    {
+      "name": "pin: Set<int> [3, 7]",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-language/test/frontend/cases/sets/oracle.json",
+        "case": "stored",
+        "cli": "0.93.18"
+      },
+      "kind": "Int",
+      "element": "stored",
+      "a": 3,
+      "b": 7,
+      "same": false
+    },
+    {
+      "name": "pin: Set<decimal> [1.5, 2.50]",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-language/test/frontend/cases/sets/oracle.json",
+        "case": "stored",
+        "cli": "0.93.18"
+      },
+      "kind": "Decimal",
+      "element": "decimal",
+      "a": "1.5",
+      "b": "2.50",
+      "same": false
+    },
+    {
+      "name": "pin: Set<string> [\"a\", \"b\"]",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-language/test/frontend/cases/sets/oracle.json",
+        "case": "stored",
+        "cli": "0.93.18"
+      },
+      "kind": "String",
+      "element": "stored",
+      "a": "a",
+      "b": "b",
+      "same": false
+    },
+    {
+      "name": "pin: Set<Vector2> [new(1, 2), new(3, 4)]",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-language/test/frontend/cases/sets/oracle.json",
+        "case": "stored",
+        "cli": "0.93.18"
+      },
+      "kind": "Vector2",
+      "element": "stored",
+      "a": {
+        "x": "3f800000",
+        "y": "40000000"
+      },
+      "b": {
+        "x": "40400000",
+        "y": "40800000"
+      },
+      "same": false
+    },
+    {
+      "name": "suite: int 1 / 1",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/set-keys.test.ts",
+        "test": "a stored entry keys by its value, a decimal by its value at any scale"
+      },
+      "kind": "Int",
+      "element": "stored",
+      "a": 1,
+      "b": 1,
+      "same": true
+    },
+    {
+      "name": "suite: decimal 2.00 / 2.0",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/set-keys.test.ts",
+        "test": "a stored entry keys by its value, a decimal by its value at any scale"
+      },
+      "kind": "Decimal",
+      "element": "decimal",
+      "a": "2.00",
+      "b": "2.0",
+      "same": true
+    },
+    {
+      "name": "suite: decimal 2.5 / 2",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/set-keys.test.ts",
+        "test": "a stored entry keys by its value, a decimal by its value at any scale"
+      },
+      "kind": "Decimal",
+      "element": "decimal",
+      "a": "2.5",
+      "b": "2",
+      "same": false
+    },
+    {
+      "name": "suite: (1, 2.00, a) / (1, 2.0, a)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/set-keys.test.ts",
+        "test": "a tuple keys by its elements, in order"
+      },
+      "kind": ["Int", "Decimal", "String"],
+      "element": ["stored", "decimal", "stored"],
+      "a": [1, "2.00", "a"],
+      "b": [1, "2.0", "a"],
+      "same": true
+    },
+    {
+      "name": "suite: (1, 2.00, a) / (1, 2.0, b)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/set-keys.test.ts",
+        "test": "a tuple keys by its elements, in order"
+      },
+      "kind": ["Int", "Decimal", "String"],
+      "element": ["stored", "decimal", "stored"],
+      "a": [1, "2.00", "a"],
+      "b": [1, "2.0", "b"],
+      "same": false
+    },
+    {
+      "name": "suite: (a, b) / (b, a)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/set-keys.test.ts",
+        "test": "a tuple keys by its elements, in order"
+      },
+      "kind": ["String", "String"],
+      "element": ["stored", "stored"],
+      "a": ["a", "b"],
+      "b": ["b", "a"],
+      "same": false
+    },
+    {
+      "name": "suite: (a\",\"b, c) / (a, b\",\"c)",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/set-keys.test.ts",
+        "test": "a string cannot spell a tuple key"
+      },
+      "kind": ["String", "String"],
+      "element": ["stored", "stored"],
+      "a": ["a\",\"b", "c"],
+      "b": ["a", "b\",\"c"],
+      "same": false
+    }
+  ]
+}

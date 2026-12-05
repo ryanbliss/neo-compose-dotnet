@@ -1,0 +1,375 @@
+{
+  "format": "neo-vectors/decimal-text/1",
+  "cases": [
+    {
+      "name": "zero",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "0",
+      "answer": "ok"
+    },
+    {
+      "name": "negative zero",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "-0",
+      "answer": "ok"
+    },
+    {
+      "name": "negative zero with scale",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "-0.00",
+      "answer": "ok"
+    },
+    {
+      "name": "trailing fraction zero",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "1.50",
+      "answer": "ok"
+    },
+    {
+      "name": "negative",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "-12.5",
+      "answer": "ok"
+    },
+    {
+      "name": "leading zeros",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "007",
+      "answer": "syntax"
+    },
+    {
+      "name": "leading zero before a point",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "01.5",
+      "answer": "syntax"
+    },
+    {
+      "name": "negative double zero",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "-00",
+      "answer": "syntax"
+    },
+    {
+      "name": "trailing point",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "5.",
+      "answer": "syntax"
+    },
+    {
+      "name": "leading point",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": ".5",
+      "answer": "syntax"
+    },
+    {
+      "name": "plus sign",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "+1.5",
+      "answer": "syntax"
+    },
+    {
+      "name": "exponent",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "1E3",
+      "answer": "syntax"
+    },
+    {
+      "name": "trailing space",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "1.5 ",
+      "answer": "syntax"
+    },
+    {
+      "name": "empty",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "",
+      "answer": "syntax"
+    },
+    {
+      "name": "lone minus",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "-",
+      "answer": "syntax"
+    },
+    {
+      "name": "28 digits",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "9999999999999999999999999999",
+      "answer": "ok"
+    },
+    {
+      "name": "28 digits negative",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "-9999999999999999999999999999",
+      "answer": "ok"
+    },
+    {
+      "name": "29 digits",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "99999999999999999999999999999",
+      "answer": "digits"
+    },
+    {
+      "name": "29 digits as a power of ten",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "10000000000000000000000000000",
+      "answer": "digits"
+    },
+    {
+      "name": "28 digits across the point",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "99999999999999.99999999999999",
+      "answer": "ok"
+    },
+    {
+      "name": "29 digits across the point",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "999999999999999.99999999999999",
+      "answer": "digits"
+    },
+    {
+      "name": "scale 28",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "0.9999999999999999999999999999",
+      "answer": "ok"
+    },
+    {
+      "name": "scale 29",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "0.99999999999999999999999999999",
+      "answer": "scale"
+    },
+    {
+      "name": "scale 28 with leading fraction zeros",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "0.0000000000000000000000000001",
+      "answer": "ok"
+    },
+    {
+      "name": "scale 29 with leading fraction zeros",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "0.00000000000000000000000000001",
+      "answer": "scale"
+    },
+    {
+      "name": "over both bounds",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "9999999999999999999999999999.99999999999999999999999999999",
+      "answer": "scale"
+    },
+    {
+      "name": "29 digits at scale 28",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-contracts/test/decimal-text.test.ts",
+        "test": "reads each vector into its parts or its first refusal"
+      },
+      "text": "1.0000000000000000000000000000",
+      "answer": "digits"
+    },
+    {
+      "name": "scale 28 one unit",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "canonical text is accepted within 28 digits and scale 28 (P)"
+      },
+      "text": "0.0000000000000000000000000001",
+      "answer": "ok"
+    },
+    {
+      "name": "scale 28 all digits",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "canonical text is accepted within 28 digits and scale 28 (P)"
+      },
+      "text": "0.1234567890123456789012345678",
+      "answer": "ok"
+    },
+    {
+      "name": "the C# decimal maximum",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "canonical text is accepted within 28 digits and scale 28 (P)"
+      },
+      "text": "79228162514264337593543950335",
+      "answer": "digits"
+    },
+    {
+      "name": "29 digits at scale 28 ending in one",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "canonical text is accepted within 28 digits and scale 28 (P)"
+      },
+      "text": "1.0000000000000000000000000001",
+      "answer": "digits"
+    },
+    {
+      "name": "double zero",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "canonical text is accepted within 28 digits and scale 28 (P)"
+      },
+      "text": "00",
+      "answer": "syntax"
+    },
+    {
+      "name": "leading space",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "canonical text is accepted within 28 digits and scale 28 (P)"
+      },
+      "text": " 1",
+      "answer": "syntax"
+    },
+    {
+      "name": "lower-case exponent",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "canonical text is accepted within 28 digits and scale 28 (P)"
+      },
+      "text": "1e3",
+      "answer": "syntax"
+    },
+    {
+      "name": "not a number",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "canonical text is accepted within 28 digits and scale 28 (P)"
+      },
+      "text": "NaN",
+      "answer": "syntax"
+    },
+    {
+      "name": "infinity",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "canonical text is accepted within 28 digits and scale 28 (P)"
+      },
+      "text": "Infinity",
+      "answer": "syntax"
+    },
+    {
+      "name": "trailing line feed",
+      "source": {
+        "kind": "suite",
+        "path": "packages/neo-runtime/test/decimal.test.ts",
+        "test": "a text ending in a line feed is not canonical"
+      },
+      "text": "1\n",
+      "answer": "syntax"
+    }
+  ]
+}

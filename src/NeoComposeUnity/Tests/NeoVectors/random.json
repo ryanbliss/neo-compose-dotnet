@@ -1,0 +1,2137 @@
+{
+  "format": "neo-vectors/random/1",
+  "cases": [
+    {
+      "name": "pin: seed 17",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/SeedInts",
+        "cli": "0.93.18"
+      },
+      "seed": 17,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 39862
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 88194
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 326749
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 726703
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 405413
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 433923
+        }
+      ]
+    },
+    {
+      "name": "pin: seed 0",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/SeedZero",
+        "cli": "0.93.18"
+      },
+      "seed": 0,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 725608
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 725064
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 296695
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 79455
+        }
+      ]
+    },
+    {
+      "name": "pin: seed -17",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/SeedNegative",
+        "cli": "0.93.18"
+      },
+      "seed": -17,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 866726
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 86496
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 599620
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 241961
+        }
+      ]
+    },
+    {
+      "name": "pin: seed 4294967301",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/SeedLarge",
+        "cli": "0.93.18"
+      },
+      "seed": 4294967301,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 382449
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 122408
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 149583
+        }
+      ]
+    },
+    {
+      "name": "pin: seed 5",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/SeedLarge",
+        "cli": "0.93.18"
+      },
+      "seed": 5,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 382449
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 122408
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 149583
+        }
+      ]
+    },
+    {
+      "name": "pin: seed -4294967301",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/SeedNegativeLarge",
+        "cli": "0.93.18"
+      },
+      "seed": -4294967301,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 606697
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 593097
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 855356
+        }
+      ]
+    },
+    {
+      "name": "pin: seed 9007199254740991",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/SeedMaxSafe",
+        "cli": "0.93.18"
+      },
+      "seed": 9007199254740991,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 346346
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 718355
+        }
+      ]
+    },
+    {
+      "name": "pin: seed 3",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/SeedRestarts",
+        "cli": "0.93.18"
+      },
+      "seed": 3,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 916847
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 827600
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 324724
+        }
+      ]
+    },
+    {
+      "name": "pin: seed 2",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/BadIntMin",
+        "cli": "0.93.18"
+      },
+      "seed": 2,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 818393
+        }
+      ]
+    },
+    {
+      "name": "pin: values at seed 42",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/Values",
+        "cli": "0.93.18"
+      },
+      "seed": 42,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3f687b84"
+        },
+        {
+          "call": "value",
+          "result": "3f354ee5"
+        },
+        {
+          "call": "value",
+          "result": "3f4e152f"
+        },
+        {
+          "call": "value",
+          "result": "3f702b71"
+        }
+      ]
+    },
+    {
+      "name": "pin: float ranges at seed 42",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/FloatRange",
+        "cli": "0.93.18"
+      },
+      "seed": 42,
+      "calls": [
+        {
+          "call": "rangeFloat",
+          "args": ["bf800000", "3f800000"],
+          "result": "3f50f708"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["00000000", "42c80000"],
+          "result": "428da5a3"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["40200000", "40300000"],
+          "result": "402ce153"
+        }
+      ]
+    },
+    {
+      "name": "pin: int bounds as float at seed 42",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/FloatRangeMixed",
+        "cli": "0.93.18"
+      },
+      "seed": 42,
+      "calls": [
+        {
+          "call": "rangeFloat",
+          "args": ["00000000", "3f800000"],
+          "result": "3f687b84"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["3f800000", "40000000"],
+          "result": "3fdaa772"
+        }
+      ]
+    },
+    {
+      "name": "pin: equal int bounds at seed 8",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/EqualInt",
+        "cli": "0.93.18"
+      },
+      "seed": 8,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [5, 5],
+          "result": 5
+        },
+        {
+          "call": "rangeInt",
+          "args": [-3, -3],
+          "result": -3
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 11403
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 307351
+        }
+      ]
+    },
+    {
+      "name": "pin: equal float bounds at seed 8",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/EqualFloat",
+        "cli": "0.93.18"
+      },
+      "seed": 8,
+      "calls": [
+        {
+          "call": "rangeFloat",
+          "args": ["40200000", "40200000"],
+          "result": "40200000"
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 11403
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 307351
+        }
+      ]
+    },
+    {
+      "name": "pin: reversed int bounds at seed 9",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/ReversedInt",
+        "cli": "0.93.18"
+      },
+      "seed": 9,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [3, -2],
+          "result": 2
+        },
+        {
+          "call": "rangeInt",
+          "args": [3, -2],
+          "result": -1
+        },
+        {
+          "call": "rangeInt",
+          "args": [3, -2],
+          "result": 0
+        },
+        {
+          "call": "rangeInt",
+          "args": [3, -2],
+          "result": 1
+        },
+        {
+          "call": "rangeInt",
+          "args": [3, -2],
+          "result": 2
+        },
+        {
+          "call": "rangeInt",
+          "args": [3, -2],
+          "result": 3
+        },
+        {
+          "call": "rangeInt",
+          "args": [3, -2],
+          "result": 3
+        },
+        {
+          "call": "rangeInt",
+          "args": [3, -2],
+          "result": -1
+        },
+        {
+          "call": "rangeInt",
+          "args": [3, -2],
+          "result": -1
+        },
+        {
+          "call": "rangeInt",
+          "args": [3, -2],
+          "result": 3
+        },
+        {
+          "call": "rangeInt",
+          "args": [3, -2],
+          "result": 3
+        },
+        {
+          "call": "rangeInt",
+          "args": [3, -2],
+          "result": 0
+        }
+      ]
+    },
+    {
+      "name": "pin: reversed float bounds at seed 9",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/ReversedFloat",
+        "cli": "0.93.18"
+      },
+      "seed": 9,
+      "calls": [
+        {
+          "call": "rangeFloat",
+          "args": ["3f800000", "00000000"],
+          "result": "3f186d51"
+        }
+      ]
+    },
+    {
+      "name": "pin: float bounds at seed 9",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/ReversedFloat",
+        "cli": "0.93.18"
+      },
+      "seed": 9,
+      "calls": [
+        {
+          "call": "rangeFloat",
+          "args": ["00000000", "3f800000"],
+          "result": "3f186d51"
+        }
+      ]
+    },
+    {
+      "name": "pin: full int range at seed 11",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/FullIntRange",
+        "cli": "0.93.18"
+      },
+      "seed": 11,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [-2147483648, 2147483647],
+          "result": 1772672026
+        },
+        {
+          "call": "rangeInt",
+          "args": [2147483647, -2147483648],
+          "result": -1525909073
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 3],
+          "result": 2
+        },
+        {
+          "call": "rangeInt",
+          "args": [-5, 7],
+          "result": 2
+        }
+      ]
+    },
+    {
+      "name": "pin: width one at seed 11",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/OneWidth",
+        "cli": "0.93.18"
+      },
+      "seed": 11,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [4, 5],
+          "result": 4
+        },
+        {
+          "call": "rangeInt",
+          "args": [5, 4],
+          "result": 5
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 496858
+        }
+      ]
+    },
+    {
+      "name": "pin: instance seed 42",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/Instance",
+        "cli": "0.93.18"
+      },
+      "seed": 42,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 408612
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 846442
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 494728
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 378588
+        }
+      ]
+    },
+    {
+      "name": "pin: instance floats at seed 42",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/InstanceFloat",
+        "cli": "0.93.18"
+      },
+      "seed": 42,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3f687b84"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["bf800000", "3f800000"],
+          "result": "3ed53b94"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["00000000", "3f800000"],
+          "result": "3f4e152f"
+        }
+      ]
+    },
+    {
+      "name": "pin: thousands at seed 5",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/InstanceInterleave",
+        "cli": "0.93.18"
+      },
+      "seed": 5,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000],
+          "result": 449
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000],
+          "result": 408
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000],
+          "result": 583
+        }
+      ]
+    },
+    {
+      "name": "pin: thousands at seed 6",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/InstanceInterleave",
+        "cli": "0.93.18"
+      },
+      "seed": 6,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000],
+          "result": 617
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000],
+          "result": 657
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000],
+          "result": 565
+        }
+      ]
+    },
+    {
+      "name": "pin: instance seed 6",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/InstanceAlias",
+        "cli": "0.93.18"
+      },
+      "seed": 6,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 293617
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 556657
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 934565
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 982410
+        }
+      ]
+    },
+    {
+      "name": "pin: instance seed 7",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/InstanceField",
+        "cli": "0.93.18"
+      },
+      "seed": 7,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 379612
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 456635
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 592939
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 402123
+        }
+      ]
+    },
+    {
+      "name": "pin: instance seed 9",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/InstanceStatic",
+        "cli": "0.93.18"
+      },
+      "seed": 9,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 300766
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 281209
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 703193
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 235512
+        }
+      ]
+    },
+    {
+      "name": "pin: value at seed 1",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/InstanceOptional",
+        "cli": "0.93.18"
+      },
+      "seed": 1,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3f395225"
+        }
+      ]
+    },
+    {
+      "name": "pin: thousand at seed 1",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/InstanceList",
+        "cli": "0.93.18"
+      },
+      "seed": 1,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000],
+          "result": 290
+        }
+      ]
+    },
+    {
+      "name": "pin: thousand at seed 2",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/InstanceList",
+        "cli": "0.93.18"
+      },
+      "seed": 2,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000],
+          "result": 393
+        }
+      ]
+    },
+    {
+      "name": "pin: value at seed 3",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/LambdaDraw",
+        "cli": "0.93.18"
+      },
+      "seed": 3,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3f5e9e4f"
+        }
+      ]
+    },
+    {
+      "name": "pin: hundreds at seed 3",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "streams/DrawInGenerator",
+        "cli": "0.93.18"
+      },
+      "seed": 3,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 100],
+          "result": 47
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 100],
+          "result": 0
+        }
+      ]
+    },
+    {
+      "name": "pin: a test's seed 626683191",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "hooks/hooks/Second",
+        "cli": "0.93.18"
+      },
+      "seed": 626683191,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 502230
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 587281
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 167570
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 650554
+        }
+      ]
+    },
+    {
+      "name": "pin: content seed of SeedRead",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "stored/SeedRead",
+        "cli": "0.93.18"
+      },
+      "identity": "74420003-0000-4000-8000-000000000138",
+      "contentSeed": 3879628873,
+      "calls": []
+    },
+    {
+      "name": "pin: stored Plain",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "stored/PlainAB",
+        "cli": "0.93.18"
+      },
+      "identity": "74420003-0000-4000-8000-000000000102",
+      "contentSeed": 4081107396,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 606587
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 294565
+        }
+      ]
+    },
+    {
+      "name": "pin: stored Plain2",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "stored/PlainBA",
+        "cli": "0.93.18"
+      },
+      "identity": "74420003-0000-4000-8000-000000000105",
+      "contentSeed": 4064329777,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 137135
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 388493
+        }
+      ]
+    },
+    {
+      "name": "pin: stored Derived",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "stored/Derived",
+        "cli": "0.93.18"
+      },
+      "identity": "74420003-0000-4000-8000-000000000108",
+      "contentSeed": 3980441682,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 390825
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 167245
+        }
+      ]
+    },
+    {
+      "name": "pin: stored Outer",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "stored/Outer",
+        "cli": "0.93.18"
+      },
+      "identity": "74420003-0000-4000-8000-000000000111",
+      "contentSeed": 3661814016,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 894000
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 393594
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 46586
+        }
+      ]
+    },
+    {
+      "name": "pin: stored Listed",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "stored/Listed",
+        "cli": "0.93.18"
+      },
+      "identity": "74420003-0000-4000-8000-000000000120",
+      "contentSeed": 1765501784,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 215462
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 202398
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 790581
+        }
+      ]
+    },
+    {
+      "name": "pin: stored Body",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "stored/Body",
+        "cli": "0.93.18"
+      },
+      "identity": "74420003-0000-4000-8000-000000000123",
+      "contentSeed": 1815834641,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 889534
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 163157
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 691234
+        }
+      ]
+    },
+    {
+      "name": "pin: stored Arg",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "stored/Arg",
+        "cli": "0.93.18"
+      },
+      "identity": "74420003-0000-4000-8000-000000000126",
+      "contentSeed": 1866167498,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 284733
+        }
+      ]
+    },
+    {
+      "name": "pin: stored ArgDraw",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "stored/ArgDraw",
+        "cli": "0.93.18"
+      },
+      "identity": "74420003-0000-4000-8000-000000000129",
+      "contentSeed": 1648058451,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 273922
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 327152
+        }
+      ]
+    },
+    {
+      "name": "pin: stored Seeded",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "stored/Seeded",
+        "cli": "0.93.18"
+      },
+      "identity": "74420003-0000-4000-8000-000000000132",
+      "contentSeed": 3980294587,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 132701
+        }
+      ]
+    },
+    {
+      "name": "pin: stored Inst",
+      "source": {
+        "kind": "pin",
+        "record": "packages/neo-host/test/model/cases/random/oracle.json",
+        "case": "stored/Inst",
+        "cli": "0.93.18"
+      },
+      "identity": "74420003-0000-4000-8000-000000000135",
+      "contentSeed": 4064182682,
+      "calls": [
+        {
+          "call": "rangeInt",
+          "args": [0, 1000000],
+          "result": 829343
+        }
+      ]
+    },
+    {
+      "name": "upstream: values at seed 0",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptRandomFixture.cs",
+        "blob": "7f53c2ea678457913ab2a771cb0997fcc4228937",
+        "entry": 0,
+        "part": "values"
+      },
+      "seed": 0,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3ee2958b"
+        },
+        {
+          "call": "value",
+          "result": "3ee29587"
+        },
+        {
+          "call": "value",
+          "result": "3e0558c1"
+        },
+        {
+          "call": "value",
+          "result": "3ccc3ce1"
+        },
+        {
+          "call": "value",
+          "result": "3e049c0d"
+        },
+        {
+          "call": "value",
+          "result": "3cca1a81"
+        },
+        {
+          "call": "value",
+          "result": "3f161390"
+        },
+        {
+          "call": "value",
+          "result": "3f1f43dc"
+        },
+        {
+          "call": "value",
+          "result": "3f066406"
+        },
+        {
+          "call": "value",
+          "result": "3cc257e1"
+        },
+        {
+          "call": "value",
+          "result": "3d4727a1"
+        },
+        {
+          "call": "value",
+          "result": "3f0d6f0d"
+        }
+      ]
+    },
+    {
+      "name": "upstream: mixed calls at seed 0",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptRandomFixture.cs",
+        "blob": "7f53c2ea678457913ab2a771cb0997fcc4228937",
+        "entry": 0,
+        "part": "mixed"
+      },
+      "seed": 0,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3ee2958b"
+        },
+        {
+          "call": "rangeInt",
+          "args": [-2147483648, 2147483647],
+          "result": -246758584
+        },
+        {
+          "call": "rangeInt",
+          "args": [10, 0],
+          "result": 5
+        },
+        {
+          "call": "rangeInt",
+          "args": [7, 7],
+          "result": 7
+        },
+        {
+          "call": "rangeInt",
+          "args": [-1073741825, 1073741824],
+          "result": -966662370
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["bf800000", "3f800000"],
+          "result": "bf3db1fa"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["41200000", "c1a00000"],
+          "result": "c19a1439"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["80000000", "00000000"],
+          "result": "80000000"
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1],
+          "result": 0
+        },
+        {
+          "call": "value",
+          "result": "3f1f43dc"
+        }
+      ]
+    },
+    {
+      "name": "upstream: values at seed 1",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptRandomFixture.cs",
+        "blob": "7f53c2ea678457913ab2a771cb0997fcc4228937",
+        "entry": 1,
+        "part": "values"
+      },
+      "seed": 1,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3f395225"
+        },
+        {
+          "call": "value",
+          "result": "3f694ec7"
+        },
+        {
+          "call": "value",
+          "result": "3f26f651"
+        },
+        {
+          "call": "value",
+          "result": "3f0e50fa"
+        },
+        {
+          "call": "value",
+          "result": "3f260fac"
+        },
+        {
+          "call": "value",
+          "result": "3e67b2f5"
+        },
+        {
+          "call": "value",
+          "result": "3e362e85"
+        },
+        {
+          "call": "value",
+          "result": "3e10726d"
+        },
+        {
+          "call": "value",
+          "result": "3f7f94e0"
+        },
+        {
+          "call": "value",
+          "result": "3f23cf83"
+        },
+        {
+          "call": "value",
+          "result": "3f5338d9"
+        },
+        {
+          "call": "value",
+          "result": "3d99f179"
+        }
+      ]
+    },
+    {
+      "name": "upstream: mixed calls at seed 1",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptRandomFixture.cs",
+        "blob": "7f53c2ea678457913ab2a771cb0997fcc4228937",
+        "entry": 1,
+        "part": "mixed"
+      },
+      "seed": 1,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3f395225"
+        },
+        {
+          "call": "rangeInt",
+          "args": [-2147483648, 2147483647],
+          "result": 1766770263
+        },
+        {
+          "call": "rangeInt",
+          "args": [10, 0],
+          "result": 1
+        },
+        {
+          "call": "rangeInt",
+          "args": [7, 7],
+          "result": 7
+        },
+        {
+          "call": "rangeInt",
+          "args": [-1073741825, 1073741824],
+          "result": -101925506
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["bf800000", "3f800000"],
+          "result": "bf24e8be"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["41200000", "c1a00000"],
+          "result": "c17c4a5d"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["80000000", "00000000"],
+          "result": "80000000"
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1],
+          "result": 0
+        },
+        {
+          "call": "value",
+          "result": "3f23cf83"
+        }
+      ]
+    },
+    {
+      "name": "upstream: values at seed -1",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptRandomFixture.cs",
+        "blob": "7f53c2ea678457913ab2a771cb0997fcc4228937",
+        "entry": 2,
+        "part": "values"
+      },
+      "seed": -1,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3f413306"
+        },
+        {
+          "call": "value",
+          "result": "3f00409e"
+        },
+        {
+          "call": "value",
+          "result": "3f7d0bb4"
+        },
+        {
+          "call": "value",
+          "result": "3f24b6f3"
+        },
+        {
+          "call": "value",
+          "result": "3f7df5aa"
+        },
+        {
+          "call": "value",
+          "result": "3ef3be3b"
+        },
+        {
+          "call": "value",
+          "result": "3f59ee59"
+        },
+        {
+          "call": "value",
+          "result": "3f4ade83"
+        },
+        {
+          "call": "value",
+          "result": "3f1a31d6"
+        },
+        {
+          "call": "value",
+          "result": "3ddc37a9"
+        },
+        {
+          "call": "value",
+          "result": "3f3007f5"
+        },
+        {
+          "call": "value",
+          "result": "3f0ef032"
+        }
+      ]
+    },
+    {
+      "name": "upstream: mixed calls at seed -1",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptRandomFixture.cs",
+        "blob": "7f53c2ea678457913ab2a771cb0997fcc4228937",
+        "entry": 2,
+        "part": "mixed"
+      },
+      "seed": -1,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3f413306"
+        },
+        {
+          "call": "rangeInt",
+          "args": [-2147483648, 2147483647],
+          "result": 4234707
+        },
+        {
+          "call": "rangeInt",
+          "args": [10, 0],
+          "result": 5
+        },
+        {
+          "call": "rangeInt",
+          "args": [7, 7],
+          "result": 7
+        },
+        {
+          "call": "rangeInt",
+          "args": [-1073741825, 1073741824],
+          "result": 970923298
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["bf800000", "3f800000"],
+          "result": "3f33dcb2"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["41200000", "c1a00000"],
+          "result": "407184d6"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["80000000", "00000000"],
+          "result": "80000000"
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1],
+          "result": 0
+        },
+        {
+          "call": "value",
+          "result": "3ddc37a9"
+        }
+      ]
+    },
+    {
+      "name": "upstream: values at seed 17",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptRandomFixture.cs",
+        "blob": "7f53c2ea678457913ab2a771cb0997fcc4228937",
+        "entry": 3,
+        "part": "values"
+      },
+      "seed": 17,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3e5dbd21"
+        },
+        {
+          "call": "value",
+          "result": "3dd9f4e1"
+        },
+        {
+          "call": "value",
+          "result": "3e24d33d"
+        },
+        {
+          "call": "value",
+          "result": "3ec04083"
+        },
+        {
+          "call": "value",
+          "result": "3e350e6d"
+        },
+        {
+          "call": "value",
+          "result": "3f4274cb"
+        },
+        {
+          "call": "value",
+          "result": "3e9b6f73"
+        },
+        {
+          "call": "value",
+          "result": "3e3fe291"
+        },
+        {
+          "call": "value",
+          "result": "3df28c51"
+        },
+        {
+          "call": "value",
+          "result": "3ef42af7"
+        },
+        {
+          "call": "value",
+          "result": "3f0a9d0e"
+        },
+        {
+          "call": "value",
+          "result": "3ec153bd"
+        }
+      ]
+    },
+    {
+      "name": "upstream: mixed calls at seed 17",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptRandomFixture.cs",
+        "blob": "7f53c2ea678457913ab2a771cb0997fcc4228937",
+        "entry": 3,
+        "part": "mixed"
+      },
+      "seed": 17,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3e5dbd21"
+        },
+        {
+          "call": "rangeInt",
+          "args": [-2147483648, 2147483647],
+          "result": -1690395454
+        },
+        {
+          "call": "rangeInt",
+          "args": [10, 0],
+          "result": 1
+        },
+        {
+          "call": "rangeInt",
+          "args": [7, 7],
+          "result": 7
+        },
+        {
+          "call": "rangeInt",
+          "args": [-1073741825, 1073741824],
+          "result": 538984878
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["bf800000", "3f800000"],
+          "result": "bf2578ca"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["41200000", "c1a00000"],
+          "result": "40326bf2"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["80000000", "00000000"],
+          "result": "80000000"
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1],
+          "result": 0
+        },
+        {
+          "call": "value",
+          "result": "3e3fe291"
+        }
+      ]
+    },
+    {
+      "name": "upstream: values at seed 4294967313",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptRandomFixture.cs",
+        "blob": "7f53c2ea678457913ab2a771cb0997fcc4228937",
+        "entry": 4,
+        "part": "values"
+      },
+      "seed": 4294967313,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3e5dbd21"
+        },
+        {
+          "call": "value",
+          "result": "3dd9f4e1"
+        },
+        {
+          "call": "value",
+          "result": "3e24d33d"
+        },
+        {
+          "call": "value",
+          "result": "3ec04083"
+        },
+        {
+          "call": "value",
+          "result": "3e350e6d"
+        },
+        {
+          "call": "value",
+          "result": "3f4274cb"
+        },
+        {
+          "call": "value",
+          "result": "3e9b6f73"
+        },
+        {
+          "call": "value",
+          "result": "3e3fe291"
+        },
+        {
+          "call": "value",
+          "result": "3df28c51"
+        },
+        {
+          "call": "value",
+          "result": "3ef42af7"
+        },
+        {
+          "call": "value",
+          "result": "3f0a9d0e"
+        },
+        {
+          "call": "value",
+          "result": "3ec153bd"
+        }
+      ]
+    },
+    {
+      "name": "upstream: mixed calls at seed 4294967313",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptRandomFixture.cs",
+        "blob": "7f53c2ea678457913ab2a771cb0997fcc4228937",
+        "entry": 4,
+        "part": "mixed"
+      },
+      "seed": 4294967313,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3e5dbd21"
+        },
+        {
+          "call": "rangeInt",
+          "args": [-2147483648, 2147483647],
+          "result": -1690395454
+        },
+        {
+          "call": "rangeInt",
+          "args": [10, 0],
+          "result": 1
+        },
+        {
+          "call": "rangeInt",
+          "args": [7, 7],
+          "result": 7
+        },
+        {
+          "call": "rangeInt",
+          "args": [-1073741825, 1073741824],
+          "result": 538984878
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["bf800000", "3f800000"],
+          "result": "bf2578ca"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["41200000", "c1a00000"],
+          "result": "40326bf2"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["80000000", "00000000"],
+          "result": "80000000"
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1],
+          "result": 0
+        },
+        {
+          "call": "value",
+          "result": "3e3fe291"
+        }
+      ]
+    },
+    {
+      "name": "upstream: values at seed -4294967313",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptRandomFixture.cs",
+        "blob": "7f53c2ea678457913ab2a771cb0997fcc4228937",
+        "entry": 5,
+        "part": "values"
+      },
+      "seed": -4294967313,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3f7dbaa2"
+        },
+        {
+          "call": "value",
+          "result": "3e60d96d"
+        },
+        {
+          "call": "value",
+          "result": "3e92575f"
+        },
+        {
+          "call": "value",
+          "result": "3ecaec4d"
+        },
+        {
+          "call": "value",
+          "result": "3e9bd219"
+        },
+        {
+          "call": "value",
+          "result": "3f4788b6"
+        },
+        {
+          "call": "value",
+          "result": "3f53cf72"
+        },
+        {
+          "call": "value",
+          "result": "3ceb08c1"
+        },
+        {
+          "call": "value",
+          "result": "3c355081"
+        },
+        {
+          "call": "value",
+          "result": "3f007465"
+        },
+        {
+          "call": "value",
+          "result": "3e226c89"
+        },
+        {
+          "call": "value",
+          "result": "3f6d339d"
+        }
+      ]
+    },
+    {
+      "name": "upstream: mixed calls at seed -4294967313",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptRandomFixture.cs",
+        "blob": "7f53c2ea678457913ab2a771cb0997fcc4228937",
+        "entry": 5,
+        "part": "mixed"
+      },
+      "seed": -4294967313,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3f7dbaa2"
+        },
+        {
+          "call": "rangeInt",
+          "args": [-2147483648, 2147483647],
+          "result": -1204397152
+        },
+        {
+          "call": "rangeInt",
+          "args": [10, 0],
+          "result": 10
+        },
+        {
+          "call": "rangeInt",
+          "args": [7, 7],
+          "result": 7
+        },
+        {
+          "call": "rangeInt",
+          "args": [-1073741825, 1073741824],
+          "result": 628500136
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["bf800000", "3f800000"],
+          "result": "bec85bce"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["41200000", "c1a00000"],
+          "result": "40588155"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["80000000", "00000000"],
+          "result": "80000000"
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1],
+          "result": 0
+        },
+        {
+          "call": "value",
+          "result": "3ceb08c1"
+        }
+      ]
+    },
+    {
+      "name": "upstream: values at seed 9007199254740991",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptRandomFixture.cs",
+        "blob": "7f53c2ea678457913ab2a771cb0997fcc4228937",
+        "entry": 6,
+        "part": "values"
+      },
+      "seed": 9007199254740991,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3f413306"
+        },
+        {
+          "call": "value",
+          "result": "3f00409e"
+        },
+        {
+          "call": "value",
+          "result": "3f7d0bb4"
+        },
+        {
+          "call": "value",
+          "result": "3f24b6f3"
+        },
+        {
+          "call": "value",
+          "result": "3f7df5aa"
+        },
+        {
+          "call": "value",
+          "result": "3ef3be3b"
+        },
+        {
+          "call": "value",
+          "result": "3f59ee59"
+        },
+        {
+          "call": "value",
+          "result": "3f4ade83"
+        },
+        {
+          "call": "value",
+          "result": "3f1a31d6"
+        },
+        {
+          "call": "value",
+          "result": "3ddc37a9"
+        },
+        {
+          "call": "value",
+          "result": "3f3007f5"
+        },
+        {
+          "call": "value",
+          "result": "3f0ef032"
+        }
+      ]
+    },
+    {
+      "name": "upstream: mixed calls at seed 9007199254740991",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptRandomFixture.cs",
+        "blob": "7f53c2ea678457913ab2a771cb0997fcc4228937",
+        "entry": 6,
+        "part": "mixed"
+      },
+      "seed": 9007199254740991,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3f413306"
+        },
+        {
+          "call": "rangeInt",
+          "args": [-2147483648, 2147483647],
+          "result": 4234707
+        },
+        {
+          "call": "rangeInt",
+          "args": [10, 0],
+          "result": 5
+        },
+        {
+          "call": "rangeInt",
+          "args": [7, 7],
+          "result": 7
+        },
+        {
+          "call": "rangeInt",
+          "args": [-1073741825, 1073741824],
+          "result": 970923298
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["bf800000", "3f800000"],
+          "result": "3f33dcb2"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["41200000", "c1a00000"],
+          "result": "407184d6"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["80000000", "00000000"],
+          "result": "80000000"
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1],
+          "result": 0
+        },
+        {
+          "call": "value",
+          "result": "3ddc37a9"
+        }
+      ]
+    },
+    {
+      "name": "upstream: values at seed -9007199254740991",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptRandomFixture.cs",
+        "blob": "7f53c2ea678457913ab2a771cb0997fcc4228937",
+        "entry": 7,
+        "part": "values"
+      },
+      "seed": -9007199254740991,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3f395225"
+        },
+        {
+          "call": "value",
+          "result": "3f694ec7"
+        },
+        {
+          "call": "value",
+          "result": "3f26f651"
+        },
+        {
+          "call": "value",
+          "result": "3f0e50fa"
+        },
+        {
+          "call": "value",
+          "result": "3f260fac"
+        },
+        {
+          "call": "value",
+          "result": "3e67b2f5"
+        },
+        {
+          "call": "value",
+          "result": "3e362e85"
+        },
+        {
+          "call": "value",
+          "result": "3e10726d"
+        },
+        {
+          "call": "value",
+          "result": "3f7f94e0"
+        },
+        {
+          "call": "value",
+          "result": "3f23cf83"
+        },
+        {
+          "call": "value",
+          "result": "3f5338d9"
+        },
+        {
+          "call": "value",
+          "result": "3d99f179"
+        }
+      ]
+    },
+    {
+      "name": "upstream: mixed calls at seed -9007199254740991",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptRandomFixture.cs",
+        "blob": "7f53c2ea678457913ab2a771cb0997fcc4228937",
+        "entry": 7,
+        "part": "mixed"
+      },
+      "seed": -9007199254740991,
+      "calls": [
+        {
+          "call": "value",
+          "result": "3f395225"
+        },
+        {
+          "call": "rangeInt",
+          "args": [-2147483648, 2147483647],
+          "result": 1766770263
+        },
+        {
+          "call": "rangeInt",
+          "args": [10, 0],
+          "result": 1
+        },
+        {
+          "call": "rangeInt",
+          "args": [7, 7],
+          "result": 7
+        },
+        {
+          "call": "rangeInt",
+          "args": [-1073741825, 1073741824],
+          "result": -101925506
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["bf800000", "3f800000"],
+          "result": "bf24e8be"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["41200000", "c1a00000"],
+          "result": "c17c4a5d"
+        },
+        {
+          "call": "rangeFloat",
+          "args": ["80000000", "00000000"],
+          "result": "80000000"
+        },
+        {
+          "call": "rangeInt",
+          "args": [0, 1],
+          "result": 0
+        },
+        {
+          "call": "value",
+          "result": "3f23cf83"
+        }
+      ]
+    }
+  ]
+}
