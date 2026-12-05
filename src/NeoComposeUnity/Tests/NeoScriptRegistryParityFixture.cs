@@ -77,12 +77,12 @@ namespace NeoCompose.Tests
     {
       ""name"": ""a bare image reference is not a whole sprite value"",
       ""statement"": ""Sprite = Images.BodyNormalWalkSideLeg;"",
-      ""expectedError"": ""Cannot use ImageRef as assign of type SpriteInfo""
+      ""expectedError"": ""Type 'ImageRef' does not convert implicitly to 'SpriteInfo'.""
     },
     {
       ""name"": ""an arbitrary string is not a file reference"",
       ""statement"": ""Sprite.FileId = \""6d1f5f14-0b1a-4a2e-8f6d-2c7b1a4e9d01\"";"",
-      ""expectedError"": ""Cannot use string as assign of type ImageRef""
+      ""expectedError"": ""Type 'string' does not convert implicitly to 'ImageRef'.""
     }
   ],
   ""$evaluateComment"": ""Each case is an `imageSlice` function pointer as both runtimes receive it: the file half is already the project file record id the compiler resolved, so neither runtime looks a symbol up here. `expected` is the sprite value record that must come out byte-for-byte identical on both. .NET additionally resolves `fileId` through NeoAssetDatabase to obtain the UnityEngine.Sprite; that resolution must not change the record."",
