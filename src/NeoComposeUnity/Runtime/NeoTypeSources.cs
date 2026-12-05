@@ -939,25 +939,38 @@ namespace NeoCompose.Runtime
             return foreign;
         }
 
-        /// <summary>A binding's canonical JSON, its keys sorted: the server's <c>typeBindingKey</c>, for messages.</summary>
-        internal static string Key(TypeBinding binding)
+        /// <summary>A binding's canonical JSON, its keys sorted and its tuple labels kept: the server's <c>typeBindingSpellingKey</c>, for messages.</summary>
+        internal static string Key(TypeBinding binding) => Canonical(binding, labels: true);
+
+        /// <summary>
+        /// <see cref="Key"/> without a tuple head's labels: the type a binding
+        /// names, byte-identical to the web's <c>typeBindingKey</c>.
+        /// </summary>
+        internal static string TypeKey(TypeBinding binding) => Canonical(binding, labels: false);
+
+        private static string Canonical(TypeBinding binding, bool labels)
         {
             var writer = new JTokenWriter();
             TypeBindings.Write(writer, binding);
-            return Canonical(writer.Token!);
+            return Canonical(writer.Token!, labels);
         }
 
-        private static string Canonical(JToken token)
+        private static string Canonical(JToken token, bool labels)
         {
             switch (token)
             {
                 case JObject obj:
+                    bool unlabeled = !labels && obj["type"] is JValue { Type: JTokenType.Integer } type
+                        && type.Value<int>() == (int)MemberKind.Tuple;
                     return "{" + string.Join(",", obj.Properties()
                         .Where(property => property.Value.Type != JTokenType.Undefined)
+                        .Where(property => !unlabeled || property.Name != "names")
                         .OrderBy(property => property.Name, StringComparer.Ordinal)
-                        .Select(property => JsonConvert.SerializeObject(property.Name) + ":" + Canonical(property.Value))) + "}";
+                        .Select(property => NeoJsonString.Quote(property.Name) + ":" + Canonical(property.Value, labels))) + "}";
                 case JArray array:
-                    return "[" + string.Join(",", array.Select(Canonical)) + "]";
+                    return "[" + string.Join(",", array.Select(item => Canonical(item, labels))) + "]";
+                case JValue { Type: JTokenType.String } text:
+                    return NeoJsonString.Quote((string)text.Value!);
                 default:
                     return token.ToString(Formatting.None);
             }

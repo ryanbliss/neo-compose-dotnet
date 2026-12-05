@@ -76,6 +76,7 @@ namespace NeoCompose.Runtime
         private static readonly Dictionary<ViewKey, Interned> ByKey = new Dictionary<ViewKey, Interned>();
         private static readonly Dictionary<string, (Member Member, TypeBinding Binding, Family Family)> ById =
             new Dictionary<string, (Member Member, TypeBinding Binding, Family Family)>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, string> StableIds = new Dictionary<string, string>(StringComparer.Ordinal);
         private static int nextId;
 
         internal static bool IsViewId(string id) => id.StartsWith(Prefix, StringComparison.Ordinal);
@@ -98,6 +99,26 @@ namespace NeoCompose.Runtime
                 return null;
             lock (Gate)
                 return ById.TryGetValue(id, out (Member Member, TypeBinding Binding, Family Family) view) ? view.Binding : null;
+        }
+
+        /// <summary>
+        /// What a stored position names in place of the process-local view
+        /// <paramref name="id"/>: <see cref="NeoClient.StableViewPrefix"/> and
+        /// the type it stands for, as <see cref="NeoTypeSources.TypeKey"/>
+        /// spells it. Null for an id no view holds.
+        /// </summary>
+        internal static string? StableId(string id)
+        {
+            lock (Gate)
+            {
+                if (StableIds.TryGetValue(id, out string? known))
+                    return known;
+                if (!ById.TryGetValue(id, out (Member Member, TypeBinding Binding, Family Family) view))
+                    return null;
+                string stable = NeoClient.StableViewPrefix + NeoTypeSources.TypeKey(view.Binding);
+                StableIds[id] = stable;
+                return stable;
+            }
         }
 
         /// <summary>Whether <paramref name="id"/> names a payload view (<see cref="PayloadView"/>).</summary>

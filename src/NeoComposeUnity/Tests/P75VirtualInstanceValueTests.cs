@@ -1173,19 +1173,22 @@ namespace NeoCompose.Tests
                 Is.EqualTo("0e79ed19-10e0-540d-8219-7a0732d2128d"));
         }
 
-        [TestCase("Child")]
-        [TestCase("")]
-        [TestCase(" ~<>&'/")]
-        [TestCase("tab\tkey")]
-        [TestCase("delete\u007f")]
-        [TestCase("café")]
-        [TestCase("line\u2028separator")]
-        public void VirtualPathKeysEncodeAsJsonStrings(string key)
+        [TestCase("Child", "\"Child\"")]
+        [TestCase("", "\"\"")]
+        [TestCase(" ~<>&'/", "\" ~<>&'/\"")]
+        [TestCase("tab\tkey", "\"tab\\tkey\"")]
+        [TestCase("bell\u0007", "\"bell\\u0007\"")]
+        [TestCase("delete\u007f", "\"delete\u007f\"")]
+        [TestCase("café", "\"café\"")]
+        [TestCase("line\u2028separator", "\"line\u2028separator\"")]
+        [TestCase("paragraph\u2029separator", "\"paragraph\u2029separator\"")]
+        public void VirtualPathKeysEncodeAsJsonStrings(string key, string encoded)
         {
+            // JSON.stringify's spelling, which escapes no printable character.
             var flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
             string path = (string)typeof(NeoClient).GetMethod("AppendVirtualPath", flags)!.Invoke(null,
                 new object[] { "$", "dictionary", "key", key, false })!;
-            Assert.That(path, Is.EqualTo("$/{\"kind\":\"dictionary\",\"key\":" + Newtonsoft.Json.JsonConvert.ToString(key) + "}"));
+            Assert.That(path, Is.EqualTo("$/{\"kind\":\"dictionary\",\"key\":" + encoded + "}"));
         }
 
         [TestCase("unicode:🌱 café 中文", "7ddc982c-bb1a-5add-89f1-94598dbf520d")]
@@ -7394,17 +7397,100 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void PositionalSourceIdentitySpellsABindingViewAsInline()
+        public void PositionalSourceIdentitySpellsABindingViewAsItsType()
         {
-            // A view's id is process-local, so a stored id must not hash it.
+            // A view's id is process-local, so a stored id hashes the type it
+            // stands for. The literals are pinned in the web's
+            // p127-binding-view-ids.test.ts too (#2540); a tuple's labels
+            // don't name its type.
             var row = new NumberMemberValue { id = "unused" };
-            var view = NeoTypeBindingViews.View(TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
-            const string path = "$/{\"kind\":\"list\",\"index\":0}";
+            TypeBinding Int() => TypeBinding.Closed(new TypeHead(MemberKind.Int, true));
+            var list = NeoTypeBindingViews.View(TypeBinding.Closed(
+                new TypeHead(MemberKind.List, true),
+                new Dictionary<string, TypeBinding> { ["0"] = Int() }));
+            TypeBinding pairType = TypeBinding.Closed(
+                new TypeHead(MemberKind.Tuple, true, names: new[] { "count", "name" }),
+                new Dictionary<string, TypeBinding>
+                {
+                    ["0"] = Int(),
+                    ["1"] = TypeBinding.Closed(new TypeHead(MemberKind.String, true)),
+                });
+            var pair = NeoTypeBindingViews.View(pairType);
+            const string path = "$/{\"kind\":\"class\",\"schemaKey\":\"Value\"}";
 
-            StringAssert.StartsWith(NeoTypeBindingViews.Prefix, view.id);
+            StringAssert.StartsWith(NeoTypeBindingViews.Prefix, list.id);
+            string listIdentity = NeoClient.VirtualSourceIdentity(row, list, path);
             Assert.AreEqual(
-                "path:<inline>:" + path,
-                NeoClient.VirtualSourceIdentity(row, view, path));
+                "path:view:{\"bindings\":{\"0\":{\"kind\":0,\"type\":{\"required\":true,\"type\":2}}},\"kind\":0,\"type\":{\"required\":true,\"type\":6}}:" + path,
+                listIdentity);
+            Assert.AreEqual(
+                "53d7be86-aa7f-5f6f-8941-34c3cbefd035",
+                NeoClient.VirtualValueId("thing-instance", listIdentity));
+            Assert.AreEqual(
+                "a5cf7189-390f-5c48-8497-e358ec54cedb",
+                NeoClient.VirtualValueId("thing-instance", NeoClient.VirtualSourceIdentity(row, pair, path)));
+            var dictionary = NeoTypeBindingViews.View(TypeBinding.Closed(
+                new TypeHead(MemberKind.Dictionary, true),
+                new Dictionary<string, TypeBinding>
+                {
+                    ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.String, true)),
+                    ["1"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, false)),
+                }));
+            Assert.AreEqual(
+                "9e9d0e8d-f25b-5fb4-bc62-b47cf585ef3c",
+                NeoClient.VirtualValueId("thing-instance", NeoClient.VirtualSourceIdentity(row, dictionary, path)));
+            var box = NeoTypeBindingViews.View(TypeBinding.Closed(
+                new TypeHead(MemberKind.Class, false, classId: "box-class"),
+                new Dictionary<string, TypeBinding> { ["box-t"] = Int() }));
+            Assert.AreEqual(
+                "3169e373-dae2-55ab-a7ed-f363531fca75",
+                NeoClient.VirtualValueId("thing-instance", NeoClient.VirtualSourceIdentity(row, box, path)));
+            var seasons = NeoTypeBindingViews.View(TypeBinding.Closed(
+                new TypeHead(MemberKind.Dictionary, true),
+                new Dictionary<string, TypeBinding>
+                {
+                    ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Enum, true, enumId: "season-enum")),
+                    ["1"] = TypeBinding.Closed(
+                        new TypeHead(MemberKind.Class, true, classId: "box-class"),
+                        new Dictionary<string, TypeBinding> { ["box-t"] = pairType }),
+                }));
+            Assert.AreEqual(
+                "97953885-6ba8-56e3-a8cc-a72678f4c32e",
+                NeoClient.VirtualValueId("thing-instance", NeoClient.VirtualSourceIdentity(row, seasons, path)));
+        }
+
+        [Test]
+        public void PositionalSourceIdentityQuotesTextAsTheWebDoes()
+        {
+            // JSON.stringify's spelling, whatever the host's serializer
+            // settings. Pinned in the web's p127-binding-view-ids.test.ts too (#2540).
+            const string text = "boîte\u2028\u2029\ud800\u0001\u007f\"\\🌱";
+            var flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+            Func<Newtonsoft.Json.JsonSerializerSettings>? settings = Newtonsoft.Json.JsonConvert.DefaultSettings;
+            Newtonsoft.Json.JsonConvert.DefaultSettings = () => new Newtonsoft.Json.JsonSerializerSettings
+            {
+                StringEscapeHandling = Newtonsoft.Json.StringEscapeHandling.EscapeNonAscii,
+            };
+            try
+            {
+                string path = (string)typeof(NeoClient).GetMethod("AppendVirtualPath", flags)!.Invoke(null,
+                    new object[] { "$", "dictionary", "key", text, false })!;
+                Assert.AreEqual("$/{\"kind\":\"dictionary\",\"key\":\"boîte\u2028\u2029\\ud800\\u0001\u007f\\\"\\\\🌱\"}", path);
+                var view = NeoTypeBindingViews.View(TypeBinding.Closed(
+                    new TypeHead(MemberKind.Class, true, classId: text),
+                    new Dictionary<string, TypeBinding> { [text] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                Assert.AreEqual(
+                    new[] { "d4c3d652-4303-5712-a129-da8aba1013d4", "ed425355-d108-5254-8e88-ba34f238f0a3" },
+                    new[]
+                    {
+                        NeoClient.VirtualValueId("thing-instance", NeoClient.PositionalSourceIdentity("member", path)),
+                        NeoClient.VirtualValueId("thing-instance", NeoClient.PositionalSourceIdentity(view.id, path)),
+                    });
+            }
+            finally
+            {
+                Newtonsoft.Json.JsonConvert.DefaultSettings = settings;
+            }
         }
 
         [Test]

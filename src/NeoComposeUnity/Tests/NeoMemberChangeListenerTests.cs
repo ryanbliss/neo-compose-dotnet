@@ -263,11 +263,13 @@ namespace NeoCompose.Tests
         public void EndpointAtABindingViewPositionMatchesTheTypeItStandsFor()
         {
             // The view id is process-local; the stored descriptor names the type.
-            string view = NeoTypeBindingViews.Prefix + "7";
-            Assert.That(NeoClient.PersistsUnder(view, "view:{\"kind\":0}"), Is.True);
-            Assert.That(NeoClient.PersistsUnder(view, NeoTypeBindingViews.Prefix + "3"), Is.False);
+            string view = NeoTypeBindingViews.Id(TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
+            const string intView = "view:{\"kind\":0,\"type\":{\"required\":true,\"type\":2}}";
+            Assert.That(NeoClient.PersistsUnder(view, intView), Is.True);
+            Assert.That(NeoClient.PersistsUnder(view, "view:{\"kind\":0,\"type\":{\"required\":true,\"type\":3}}"), Is.False);
+            Assert.That(NeoClient.PersistsUnder(view, view), Is.False);
             Assert.That(NeoClient.PersistsUnder(view, "item-entry"), Is.False);
-            Assert.That(NeoClient.PersistsUnder("item-entry", "view:{\"kind\":0}"), Is.False);
+            Assert.That(NeoClient.PersistsUnder("item-entry", intView), Is.False);
             Assert.That(NeoClient.PersistsUnder("item-entry", "item-entry"), Is.True);
         }
 

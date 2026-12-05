@@ -288,11 +288,10 @@ namespace NeoCompose.Runtime
         /// <summary>
         /// Whether a node's member is the one a listener descriptor names. A
         /// binding view's id is process-local, so a descriptor names a view by
-        /// the type it stands for; the descriptor's path fixes which view.
+        /// the type it stands for.
         /// </summary>
         internal static bool PersistsUnder(string memberId, string stored) =>
-            memberId == stored
-            || (NeoTypeBindingViews.IsViewId(memberId) && stored.StartsWith(StableViewPrefix, StringComparison.Ordinal));
+            StablePositionMemberId(memberId) == stored;
 
         private Dictionary<string, NeoDelegateValue[]>? PendingConstructionListeners(string ownerId)
         {
