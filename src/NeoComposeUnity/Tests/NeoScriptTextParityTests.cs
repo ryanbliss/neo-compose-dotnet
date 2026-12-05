@@ -18,8 +18,8 @@ namespace NeoCompose.Tests
 {
     /// <summary>
     /// P115 §4.5. The .NET half of the string library and number text parity
-    /// gate. Mono and .NET disagree with the web by default on whitespace,
-    /// midpoint rounding, and number formatting, so <see cref="NeoText"/>
+    /// gate. Mono and .NET disagree with the web by default on whitespace
+    /// and number parsing, so <see cref="NeoText"/>
     /// implements every member by hand and this fixture, shared verbatim with
     /// <c>packages/models/src/neoscript/text-parity.test.ts</c>, keeps the two
     /// in step.
@@ -95,7 +95,7 @@ namespace NeoCompose.Tests
                     (testCase.ContainsKey("expectedError") ? 1 : 0);
                 Assert.AreEqual(1, expectations, $"Case '{name}' must carry exactly one expectation.");
             }
-            Assert.AreEqual(354, caseCount, "The vendored text fixture lost or gained cases.");
+            Assert.AreEqual(274, caseCount, "The vendored text fixture lost or gained cases.");
         }
 
         [Test]
@@ -126,7 +126,7 @@ namespace NeoCompose.Tests
                 StringOpKind.StartsWith + "/",
                 StringOpKind.EndsWith + "/",
             };
-            foreach (string op in new[] { TextOpKind.Parse, TextOpKind.TryParse, TextOpKind.Format })
+            foreach (string op in new[] { TextOpKind.Parse, TextOpKind.TryParse })
             {
                 foreach (string number in new[] { NeoText.Int, NeoText.Float, NeoText.Decimal })
                     required.Add(op + "/" + number);

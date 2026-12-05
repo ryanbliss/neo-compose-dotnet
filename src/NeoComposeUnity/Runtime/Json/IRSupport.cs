@@ -331,7 +331,6 @@ namespace NeoCompose.Runtime.Json
         public const string IsNullOrWhiteSpace = "isNullOrWhiteSpace";
         public const string Parse = "parse";
         public const string TryParse = "tryParse";
-        public const string Format = "format";
     }
 
     public static class WritabilityKind

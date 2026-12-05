@@ -227,19 +227,9 @@ namespace NeoCompose.Runtime.NeoScript
 
         private static object? LegacyNumberText(string number, string operation, object?[] args)
         {
+            if (operation != TextOpKind.Parse && operation != TextOpKind.TryParse)
+                throw new NeoScriptPreExecutionValidationError($"Unknown numeric text operation '{operation}'.");
             string member = $"{number}.{TextOpMemberName(operation)}";
-            if (operation == TextOpKind.Format)
-            {
-                object value = TextNumberArgument(args, 0, member, number);
-                string? format = TextNullableStringArgument(args, 1, member);
-                return number switch
-                {
-                    NeoText.Int => NeoNumberFormatting.FormatInt32(NeoInt32.Wrap(Number(value)), format, null),
-                    NeoText.Float => NeoNumberFormatting.FormatSingle((float)Number(value), format, null),
-                    NeoText.Decimal => NeoNumberFormatting.FormatDecimal(NeoDecimalValues.Parse((string)value), format, null),
-                    _ => throw new NeoScriptPreExecutionValidationError($"Unknown numeric text kind '{number}'."),
-                };
-            }
             string? text = TextNullableStringArgument(args, 0, member);
             if (operation == TextOpKind.Parse)
             {
@@ -251,8 +241,6 @@ namespace NeoCompose.Runtime.NeoScript
                     _ => throw new NeoScriptPreExecutionValidationError($"Unknown numeric text kind '{number}'."),
                 };
             }
-            if (operation != TextOpKind.TryParse)
-                throw new NeoScriptPreExecutionValidationError($"Unknown numeric text operation '{operation}'.");
             return number switch
             {
                 NeoText.Int => NeoNumberParsing.TryParseInt32(text, null, null, out int integer) ? Box((double)integer) : null,
