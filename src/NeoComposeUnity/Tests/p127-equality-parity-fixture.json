@@ -1543,8 +1543,8 @@
     "GsDelegates": 2
   },
   "refuses": {
-    "SwSE2": "already owned by parent value",
-    "SwSE3": "already owned by parent value"
+    "SwSE2": "is already owned by",
+    "SwSE3": "is already owned by"
   },
   "projectDiagnostics": [
     {
