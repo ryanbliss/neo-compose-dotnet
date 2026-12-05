@@ -21,17 +21,11 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         bool TryWritable(out NeoTileLayerLink writable);
 
-        int Count { get; }
+        void Clear();
 
         bool Contains(IReadOnlyNeoTile obj);
 
-        int IndexOf(IReadOnlyNeoTile obj);
-
-        bool Remove(IReadOnlyNeoTile obj);
-
-        void RemoveAt(int index);
-
-        void Clear();
+        int Count { get; }
 
         new global::System.Collections.Generic.IEnumerator<IReadOnlyNeoTile> GetEnumerator();
 
@@ -52,6 +46,12 @@ namespace HelloWorld.Assets.Scripts.Neo
 
 
         global::System.Collections.Generic.IEnumerable<IReadOnlyNeoTile> GetTiles(IReadOnlyNeoCellPattern pattern, Vector2Int cell);
+
+        int IndexOf(IReadOnlyNeoTile obj);
+
+        bool Remove(IReadOnlyNeoTile obj);
+
+        void RemoveAt(int index);
     }
 
     public abstract partial class NeoTileLayerLink : NeoLayerGroupBase, IReadOnlyNeoTileLayerLink, INeoTileLayerLinkValue
@@ -111,15 +111,6 @@ namespace HelloWorld.Assets.Scripts.Neo
             return TryWritable<NeoTileLayerLink>(out writable);
         }
 
-        protected virtual NeoList<NeoTile> Tiles
-        {
-            get
-            {
-                var memberNode = writableNode.Get<NeoMemberListWritable>("Tiles");
-                if (TryGetStoredView<NeoList<NeoTile>>("Tiles", memberNode, out var cached)) return cached;
-                return CacheStoredView("Tiles", memberNode, new NeoList<NeoTile>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Tiles"), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::HelloWorld.Assets.Scripts.Neo.NeoTile.CreateWritable(client, writableChild) : global::HelloWorld.Assets.Scripts.Neo.NeoTile.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("NeoTileLayerLink.Tiles"), () => IsReadOnly));
-            }
-        }
 
 
         public virtual int Count
@@ -139,37 +130,27 @@ namespace HelloWorld.Assets.Scripts.Neo
 
 
 
-
-
-
-        public virtual bool Contains(IReadOnlyNeoTile obj)
+        protected virtual NeoList<NeoTile> Tiles
         {
-            var result = InvokeFunction("Contains", (object?)(obj));
-            return (bool)result!;
+            get
+            {
+                var memberNode = writableNode.Get<NeoMemberListWritable>("Tiles");
+                if (TryGetStoredView<NeoList<NeoTile>>("Tiles", memberNode, out var cached)) return cached;
+                return CacheStoredView("Tiles", memberNode, new NeoList<NeoTile>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Tiles"), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::HelloWorld.Assets.Scripts.Neo.NeoTile.CreateWritable(client, writableChild) : global::HelloWorld.Assets.Scripts.Neo.NeoTile.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("NeoTileLayerLink.Tiles"), () => IsReadOnly));
+            }
         }
 
-        public virtual int IndexOf(IReadOnlyNeoTile obj)
-        {
-            var result = InvokeFunction("IndexOf", (object?)(obj));
-            return Convert.ToInt32(result);
-        }
-
-        public virtual bool Remove(IReadOnlyNeoTile obj)
-        {
-            var result = InvokeFunction("Remove", (object?)(obj));
-            return (bool)result!;
-        }
-
-        [NeoMemberMethod("system_0fee15ff-d775-5740-a1ea-feda8a4836db")]
-        public virtual void RemoveAt(int index)
-        {
-            InvokeFunction("RemoveAt", (object?)(index));
-        }
 
         [NeoMemberMethod("system_a71f3e71-0cab-587d-9c57-32e69cf8cd48")]
         public virtual void Clear()
         {
             InvokeFunction("Clear");
+        }
+
+        public virtual bool Contains(IReadOnlyNeoTile obj)
+        {
+            var result = InvokeFunction("Contains", (object?)(obj));
+            return (bool)result!;
         }
 
         public virtual global::System.Collections.Generic.IEnumerator<IReadOnlyNeoTile> GetEnumerator()
@@ -205,6 +186,25 @@ namespace HelloWorld.Assets.Scripts.Neo
         public global::System.Collections.Generic.IEnumerable<IReadOnlyNeoTile> GetTiles(IReadOnlyNeoCellPattern pattern, Vector2Int cell)
             => GetTiles<IReadOnlyNeoTile>(pattern, cell);
 
+        public virtual int IndexOf(IReadOnlyNeoTile obj)
+        {
+            var result = InvokeFunction("IndexOf", (object?)(obj));
+            return Convert.ToInt32(result);
+        }
+
+        public virtual bool Remove(IReadOnlyNeoTile obj)
+        {
+            var result = InvokeFunction("Remove", (object?)(obj));
+            return (bool)result!;
+        }
+
+        [NeoMemberMethod("system_0fee15ff-d775-5740-a1ea-feda8a4836db")]
+        public virtual void RemoveAt(int index)
+        {
+            InvokeFunction("RemoveAt", (object?)(index));
+        }
+
+
         global::System.Collections.IEnumerator global::System.Collections.IEnumerable.GetEnumerator() => ((global::System.Collections.Generic.IEnumerable<IReadOnlyNeoTile>)this).GetEnumerator();
 
 
@@ -212,32 +212,32 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             private Fields() {}
 
+            public static readonly NeoField<NeoCollider?> Collider = new("Collider");
+
+            public static readonly NeoField<bool> Enabled = new("Enabled");
+
             public static readonly NeoField<string> Name = new("Name");
 
             public static readonly NeoField<NeoVector3> Position = new("Position");
 
             public static readonly NeoField<NeoVector3> Size = new("Size");
 
-            public static readonly NeoField<bool> Enabled = new("Enabled");
-
-            public static readonly NeoField<NeoCollider?> Collider = new("Collider");
+            public static readonly NeoField<int> Count = new("Count");
 
             internal static readonly NeoField<NeoList<NeoTile>> Tiles = new("Tiles");
-
-            public static readonly NeoField<int> Count = new("Count");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
         {
             return new Dictionary<INeoField, Func<string?>>
             {
+                [Fields.Collider] = () => null,
+                [Fields.Enabled] = () => null,
                 [Fields.Name] = () => null,
                 [Fields.Position] = () => null,
                 [Fields.Size] = () => null,
-                [Fields.Enabled] = () => null,
-                [Fields.Collider] = () => null,
-                [Fields.Tiles] = () => null,
                 [Fields.Count] = () => null,
+                [Fields.Tiles] = () => null,
             };
         }
 
@@ -255,13 +255,13 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return new Dictionary<INeoField, Func<object?>>
             {
+                [Fields.Collider] = () => Collider,
+                [Fields.Enabled] = () => Enabled,
                 [Fields.Name] = () => Name,
                 [Fields.Position] = () => Position,
                 [Fields.Size] = () => Size,
-                [Fields.Enabled] = () => Enabled,
-                [Fields.Collider] = () => Collider,
-                [Fields.Tiles] = () => Tiles,
                 [Fields.Count] = () => Count,
+                [Fields.Tiles] = () => Tiles,
             };
         }
 
