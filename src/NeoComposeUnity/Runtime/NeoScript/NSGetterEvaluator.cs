@@ -1810,7 +1810,9 @@ namespace NeoCompose.Runtime.NeoScript
             /// <summary>
             /// Drops collected aliases. A row that is read again after each
             /// cache bound but never written would otherwise keep one dead
-            /// reference per bound.
+            /// reference per bound. The bound prunes right after it clears
+            /// the cache, while the unwraps it dropped are still alive, so
+            /// each prune reclaims the previous bound's aliases.
             /// </summary>
             internal void Prune()
             {
@@ -11007,8 +11009,9 @@ namespace NeoCompose.Runtime.NeoScript
 
         /// <summary>
         /// Evicts every canonical unwrap of <paramref name="ctx"/>'s row cache,
-        /// which every context sharing it sees, while aliases keep their rows
-        /// as they do after a single row's eviction.
+        /// which every context sharing it sees, with the memos mirroring them.
+        /// Aliases keep their rows, as they do when
+        /// <see cref="InvalidateCachedCollection"/> drops one row's unwraps.
         /// </summary>
         internal static void ClearRowUnwrapCache(Context ctx)
         {
