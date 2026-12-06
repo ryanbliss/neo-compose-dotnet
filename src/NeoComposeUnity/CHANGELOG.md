@@ -2,7 +2,9 @@
 
 ## [Unreleased]
 
-- Performance: a write no longer walks to the root to find stored equality indexes it might stale when no published index can be reached that way. A dictionary's index depends only on its own row, and a set of strings or plain values only on its row and its entries, so a write anywhere else skips the walk. In Neowyn, a night that grows the garden takes 22% less time and seed placement 17% less. No API or behavior changes.
+## [0.85.3] - 2026-12-06
+
+- Performance: while no stored equality index can be staled from below its entries, a committed write checks only its own row and its parent for indexes to drop instead of walking to the root. Without an authored comparer row, a dictionary's index depends only on its own row, and a set of strings, numbers, bools, enums, vectors or colors only on its row and its entries. In Neowyn, a night that grows the garden takes 24% less time and a `ToVariant` swap 20% less (#612). No API or behavior changes.
 
 ## [0.85.2] - 2026-12-06
 
