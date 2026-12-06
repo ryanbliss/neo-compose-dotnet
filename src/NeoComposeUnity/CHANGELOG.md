@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Performance: a write no longer walks to the root to find stored equality indexes it might stale when no published index can be reached that way. A dictionary's index depends only on its own row, and a set of strings or plain values only on its row and its entries, so a write anywhere else skips the walk. In Neowyn, a night that grows the garden takes 22% less time and seed placement 17% less. No API or behavior changes.
+
 ## [0.85.2] - 2026-12-06
 
 - Performance: spawning a NeoObject places its type sources with less work. A member's declared type is computed once per schema resolution instead of on every visit, a declared type that names no param no longer reads the slot's env, and a source path of plain keys is written and read without the JSON serializer. In Neowyn, an XP drop allocates 54% less and takes 22% less time, and a night that grows the garden allocates 32% less (#611). No API changes, and placement results are unchanged.

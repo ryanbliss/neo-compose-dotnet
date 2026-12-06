@@ -9,6 +9,17 @@ namespace NeoCompose.Runtime.NeoScript
 {
     public static partial class NSGetterEvaluator
     {
+        /// <summary>The writes that can stale a stored equality index's hashes.</summary>
+        internal enum StoredIndexReach
+        {
+            /// <summary>Its own row's: a dictionary hashes only its keys.</summary>
+            Row,
+            /// <summary>Its own row's and its entries': a set of values that own no rows.</summary>
+            Entries,
+            /// <summary>Any row it owns, which the owned-parent walk finds.</summary>
+            Descendants,
+        }
+
         // Stored collections retain duplicate rows. Buckets retain their source
         // order, unlike an in-memory HashSet, so lookup always returns the first.
         internal sealed class StoredEqualityIndex
@@ -19,6 +30,9 @@ namespace NeoCompose.Runtime.NeoScript
             private readonly NeoLocalization localization;
             private readonly long localizationRevision;
             private bool valid = true;
+            // The client's entry counts, while this index is published with Entries reach.
+            private Dictionary<string, int>? countedEntries;
+            internal readonly StoredIndexReach Reach;
             // Localized values can change equality and hashes without a row write.
             internal bool Valid
             {
@@ -29,11 +43,12 @@ namespace NeoCompose.Runtime.NeoScript
             internal object? ProbeValue;
             internal MemberValue? PendingRow;
             internal readonly HashSet<string> PendingEntries = new(StringComparer.Ordinal);
-            internal StoredEqualityIndex(BoundEquality equality, NeoLocalization localization)
+            internal StoredEqualityIndex(BoundEquality equality, NeoLocalization localization, StoredIndexReach reach)
             {
                 this.equality = equality;
                 this.localization = localization;
                 localizationRevision = localization.Revision;
+                Reach = reach;
             }
             internal string? Find(object? candidate)
             {
@@ -60,20 +75,49 @@ namespace NeoCompose.Runtime.NeoScript
                     buckets.Add(hash, entries = new());
                 entries.Add((id, value));
                 hashes.Add(id, hash);
+                if (countedEntries is not null)
+                    CountEntry(countedEntries, id, 1);
             }
             internal void Remove(string id)
             {
                 if (!hashes.Remove(id, out int hash))
                     return;
+                if (countedEntries is not null)
+                    CountEntry(countedEntries, id, -1);
                 var entries = buckets[hash];
                 entries.RemoveAll(entry => entry.Id == id);
                 if (entries.Count == 0)
                     buckets.Remove(hash);
             }
+            internal void CountEntries(Dictionary<string, int> counts)
+            {
+                countedEntries = counts;
+                foreach (string id in hashes.Keys)
+                    CountEntry(counts, id, 1);
+            }
             internal void Clear()
             {
+                if (countedEntries is not null)
+                    foreach (string id in hashes.Keys)
+                        CountEntry(countedEntries, id, -1);
                 buckets.Clear();
                 hashes.Clear();
+            }
+            internal void UncountEntries()
+            {
+                if (countedEntries is null)
+                    return;
+                foreach (string id in hashes.Keys)
+                    CountEntry(countedEntries, id, -1);
+                countedEntries = null;
+            }
+            private static void CountEntry(Dictionary<string, int> counts, string id, int delta)
+            {
+                int count = (counts.TryGetValue(id, out int current) ? current : 0) + delta;
+                if (count == 0)
+                    counts.Remove(id);
+                else
+                    counts[id] = count;
             }
         }
 
@@ -162,16 +206,46 @@ namespace NeoCompose.Runtime.NeoScript
         internal static StoredEqualityIndex GetStoredEqualityIndex(MemberValue row, TypeBinding type, NeoValueOwnership ownership,
             Context ctx, IEnumerable<string> ids, Func<string, object?> resolve)
         {
-            var indexes = ComparerCache(ctx).StoredIndexes;
+            var cache = ComparerCache(ctx);
             var key = (ownership, row.id);
-            if (indexes.TryGetValue(key, out var index) && index.Valid)
+            if (cache.StoredIndexes.TryGetValue(key, out var index) && index.Valid)
                 return index;
-            index = new StoredEqualityIndex(StoredEquality(row, type, ownership, ctx), ctx.client.Localization);
+            index = new StoredEqualityIndex(StoredEquality(row, type, ownership, ctx), ctx.client.Localization, StoredReach(row, type));
             // Publish only after every entry hashes successfully.
             foreach (string id in ids)
                 index.Add(id, resolve(id));
-            indexes[key] = index;
+            DropStoredIndex(cache, key);
+            cache.StoredIndexes.Add(key, index);
+            if (index.Reach == StoredIndexReach.Descendants)
+                cache.DescendantStoredIndexes++;
+            else if (index.Reach == StoredIndexReach.Entries)
+                index.CountEntries(cache.StoredIndexEntries);
             return index;
+        }
+
+        // A dictionary hashes its keys, which its own row holds. A comparer
+        // row, or entries that own rows, reach an index from any depth. A
+        // string or a value kind other than a tuple is one row.
+        private static StoredIndexReach StoredReach(MemberValue row, TypeBinding type)
+        {
+            if (row.comparer is { kind: NeoCollectionComparerKind.Value })
+                return StoredIndexReach.Descendants;
+            if (row is ObjectMemberValue)
+                return StoredIndexReach.Row;
+            return type is { Kind: TypeBindingKind.Closed, Head: { Type: var kind } }
+                && (kind == MemberKind.String || kind != MemberKind.Tuple && NeoTypeRules.IsValueKind(kind))
+                ? StoredIndexReach.Entries
+                : StoredIndexReach.Descendants;
+        }
+
+        private static void DropStoredIndex(ComparerSchemaCache cache, (NeoValueOwnership, string) key)
+        {
+            if (!cache.StoredIndexes.Remove(key, out var index))
+                return;
+            index.Valid = false;
+            if (index.Reach == StoredIndexReach.Descendants)
+                cache.DescendantStoredIndexes--;
+            index.UncountEntries();
         }
 
         internal static StoredEqualityIndex? CachedStoredEquality(NeoClient client, NeoValueOwnership ownership, string rowId) =>
@@ -191,8 +265,12 @@ namespace NeoCompose.Runtime.NeoScript
             if (!comparerCaches.TryGetValue(client, out var cache))
                 return;
             foreach (var index in cache.StoredIndexes.Values)
+            {
                 index.Valid = false;
+                index.UncountEntries();
+            }
             cache.StoredIndexes.Clear();
+            cache.DescendantStoredIndexes = 0;
         }
 
         internal static bool HasStoredEqualityIndexes(NeoClient client) =>
@@ -201,6 +279,12 @@ namespace NeoCompose.Runtime.NeoScript
         internal static void InvalidateStoredEquality(NeoClient client, NeoValueOwnership ownership, string rowId, MemberValue? stagedRow = null)
         {
             if (!comparerCaches.TryGetValue(client, out var cache) || cache.StoredIndexes.Count == 0)
+                return;
+            // With no index reaching past its entries, only a write to an
+            // indexed row or an entry can stale one: skip the walk to the root.
+            if (cache.DescendantStoredIndexes == 0
+                && !cache.StoredIndexes.ContainsKey((ownership, rowId))
+                && !cache.StoredIndexEntries.ContainsKey(rowId))
                 return;
             string current = rowId;
             string? child = null;
@@ -219,10 +303,7 @@ namespace NeoCompose.Runtime.NeoScript
                             : client.TryGetValue(ownership, current, out MemberValue? actual) && ReferenceEquals(expected, actual));
                     bool newEntry = stagedRow is null && child is not null && index.PendingEntries.Contains(child);
                     if (!ownMutation && !newEntry)
-                    {
-                        cache.StoredIndexes.Remove((ownership, current));
-                        index.Valid = false;
-                    }
+                        DropStoredIndex(cache, (ownership, current));
                 }
                 child = current;
             }

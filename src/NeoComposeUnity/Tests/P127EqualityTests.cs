@@ -473,6 +473,50 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void LeafSetIndexDropsOnWritesToItsRowOrEntries()
+        {
+            var row = new ArrayMemberValue { id = "b7-set", value = new[] { "b7-a", "b7-b" } };
+            var write = new NeoWritePlan(client);
+            write.Set(NeoValueOwnership.Session, new NumberMemberValue { id = "b7-a", containerId = row.id, value = 1 });
+            write.Set(NeoValueOwnership.Session, new NumberMemberValue { id = "b7-b", containerId = row.id, value = 2 });
+            write.Set(NeoValueOwnership.Session, new NumberMemberValue { id = "b7-other", value = 3 });
+            write.Set(NeoValueOwnership.Session, row);
+            write.Commit();
+            NSGetterEvaluator.StoredEqualityIndex Build() => NSGetterEvaluator.GetStoredEqualityIndex(row, Binding(MemberKind.Int),
+                NeoValueOwnership.Session, ctx, new[] { "b7-a" }, id => id == "b7-a" ? 1d : 2d);
+
+            var index = Build();
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, "b7-other");
+            Assert.That(index.Valid, Is.True);
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, "b7-a");
+            Assert.That(index.Valid, Is.False);
+
+            index = Build();
+            index.Add("b7-b", 2d);
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, "b7-b");
+            Assert.That(index.Valid, Is.False, "an entry added after the build");
+
+            index = Build();
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, row.id);
+            Assert.That(index.Valid, Is.False);
+        }
+
+        [Test]
+        public void SetIndexOverEntriesThatOwnRowsDropsOnANestedWrite()
+        {
+            var row = new ArrayMemberValue { id = "b7-objects", value = new[] { "b7-entry" } };
+            var write = new NeoWritePlan(client);
+            write.Set(NeoValueOwnership.Session, new ObjectMemberValue { id = "b7-entry", containerId = row.id, value = new() { ["X"] = "b7-entry-x" } });
+            write.Set(NeoValueOwnership.Session, new NumberMemberValue { id = "b7-entry-x", containerId = "b7-entry", value = 1 });
+            write.Set(NeoValueOwnership.Session, row);
+            write.Commit();
+            var type = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "b7-class"));
+            var index = NSGetterEvaluator.GetStoredEqualityIndex(row, type, NeoValueOwnership.Session, ctx, row.value, _ => null);
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, "b7-entry-x");
+            Assert.That(index.Valid, Is.False);
+        }
+
+        [Test]
         public void NativeMethodGroupRetainsItsClosedTypeArguments()
         {
             const string id = "b6-generic-native";
