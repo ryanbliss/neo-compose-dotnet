@@ -20,7 +20,7 @@ namespace NeoCompose.Tests
     /// stage variants that author Initialize, Apply, Overrides and
     /// ChildOverrides. The export is the CLI source fixture's, written by
     /// <c>writeSourceParityExport</c> from
-    /// <c>variant-spawn-performance-fixture.json</c>.
+    /// <c>variant-spawn-performance-source.json</c>.
     /// </summary>
     public class VariantSpawnPerformanceTests
     {
@@ -272,7 +272,7 @@ namespace NeoCompose.Tests
         }
 
         private static JObject Fixture() =>
-            JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "variant-spawn-performance-fixture.json")));
+            JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "variant-spawn-performance-source.json")));
 
         private static object? InvokeProbe(NeoClient client, string name, params object?[] args)
         {
