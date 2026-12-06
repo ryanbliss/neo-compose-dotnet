@@ -276,6 +276,10 @@ namespace NeoCompose.Runtime.NeoScript
         internal static bool HasStoredEqualityIndexes(NeoClient client) =>
             comparerCaches.TryGetValue(client, out var cache) && cache.StoredIndexes.Count != 0;
 
+        /// <summary>How many entry ids the published indexes with Entries reach count.</summary>
+        internal static int StoredIndexEntryCount(NeoClient client) =>
+            comparerCaches.TryGetValue(client, out var cache) ? cache.StoredIndexEntries.Count : 0;
+
         internal static void InvalidateStoredEquality(NeoClient client, NeoValueOwnership ownership, string rowId, MemberValue? stagedRow = null)
         {
             if (!comparerCaches.TryGetValue(client, out var cache) || cache.StoredIndexes.Count == 0)

@@ -459,7 +459,7 @@ namespace NeoCompose.Tests
                 member.Modifier = NeoMemberModifierKind.Sealed;
             }
             var write = new NeoWritePlan(client);
-            write.Set(NeoValueOwnership.Session, new ObjectMemberValue { id = "b6-comparer-value", classId = "b6-stored-comparer", value = new() });
+            write.Set(NeoValueOwnership.Session, new ObjectMemberValue { id = "b6-comparer-value", containerId = "b6-set", classId = "b6-stored-comparer", value = new() });
             write.Commit();
             var row = new ArrayMemberValue { id = "b6-set", value = new[] { "a", "b" }, comparer = new NeoCollectionComparer { kind = NeoCollectionComparerKind.Value, valueId = "b6-comparer-value" } };
             var index = NSGetterEvaluator.GetStoredEqualityIndex(row, Binding(MemberKind.Int), NeoValueOwnership.Session, ctx, row.value, id => id == "a" ? 1d : 11d);
@@ -468,6 +468,10 @@ namespace NeoCompose.Tests
             Assert.That(index.Find(21d), Is.EqualTo("a"));
             Assert.That(log, Is.EqualTo(new[] { "H", "E" }));
             Assert.That(NSGetterEvaluator.GetStoredEqualityIndex(row, Binding(MemberKind.Int), NeoValueOwnership.Session, ctx, row.value, _ => throw new Exception("must not rebuild")), Is.SameAs(index));
+            // The comparer's own row reaches the index, as its entries' rows would.
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, "b6-comparer-value");
+            Assert.That(index.Valid, Is.False);
+            index = NSGetterEvaluator.GetStoredEqualityIndex(row, Binding(MemberKind.Int), NeoValueOwnership.Session, ctx, row.value, id => id == "a" ? 1d : 11d);
             NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, row.id);
             Assert.That(index.Valid, Is.False);
         }
@@ -504,6 +508,7 @@ namespace NeoCompose.Tests
         [Test]
         public void SetIndexOverEntriesThatOwnRowsDropsOnANestedWrite()
         {
+            client.ProjectDataForRuntime.classes["b7-class"] = new NeoSchemaClass { id = "b7-class", name = "Entry", schema = new() };
             var row = new ArrayMemberValue { id = "b7-objects", value = new[] { "b7-entry" } };
             var write = new NeoWritePlan(client);
             write.Set(NeoValueOwnership.Session, new ObjectMemberValue { id = "b7-entry", containerId = row.id, value = new() { ["X"] = "b7-entry-x" } });
@@ -514,6 +519,54 @@ namespace NeoCompose.Tests
             var index = NSGetterEvaluator.GetStoredEqualityIndex(row, type, NeoValueOwnership.Session, ctx, row.value, _ => null);
             NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, "b7-entry-x");
             Assert.That(index.Valid, Is.False);
+        }
+
+        // A dictionary hashes its keys, which its own row holds.
+        [Test]
+        public void DictionaryIndexOutlivesWritesToItsValues()
+        {
+            var row = new ObjectMemberValue { id = "b7-dictionary", value = new() { ["k"] = "b7-dictionary-k" } };
+            var write = new NeoWritePlan(client);
+            write.Set(NeoValueOwnership.Session, new NumberMemberValue { id = "b7-dictionary-k", containerId = row.id, value = 1 });
+            write.Set(NeoValueOwnership.Session, row);
+            write.Commit();
+            var index = NSGetterEvaluator.GetStoredEqualityIndex(row, Binding(MemberKind.String), NeoValueOwnership.Session, ctx, row.value.Keys, key => key);
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, "b7-dictionary-k");
+            Assert.That(index.Valid, Is.True);
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, row.id);
+            Assert.That(index.Valid, Is.False);
+        }
+
+        // An index counts its entries only while it is published, so a
+        // dropped index leaves no ids behind.
+        [Test]
+        public void LeafSetIndexCountsItsEntriesWhilePublished()
+        {
+            var row = new ArrayMemberValue { id = "b7-counted", value = new[] { "b7-c", "b7-d" } };
+            NSGetterEvaluator.StoredEqualityIndex Build() => NSGetterEvaluator.GetStoredEqualityIndex(row, Binding(MemberKind.Int),
+                NeoValueOwnership.Session, ctx, row.value, id => id == "b7-c" ? 1d : 2d);
+
+            var index = Build();
+            Assert.That(NSGetterEvaluator.StoredIndexEntryCount(client), Is.EqualTo(2));
+            index.Remove("b7-d");
+            Assert.That(NSGetterEvaluator.StoredIndexEntryCount(client), Is.EqualTo(1));
+            index.Clear();
+            Assert.That(NSGetterEvaluator.StoredIndexEntryCount(client), Is.Zero);
+            index.Add("b7-c", 1d);
+            Assert.That(NSGetterEvaluator.StoredIndexEntryCount(client), Is.EqualTo(1));
+
+            // A stale index stays published until a rebuild replaces it.
+            index.Valid = false;
+            index = Build();
+            Assert.That(NSGetterEvaluator.StoredIndexEntryCount(client), Is.EqualTo(2));
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, row.id);
+            Assert.That(NSGetterEvaluator.StoredIndexEntryCount(client), Is.Zero);
+            index.Add("b7-e", 3d);
+            Assert.That(NSGetterEvaluator.StoredIndexEntryCount(client), Is.Zero, "a dropped index counts nothing");
+
+            Build();
+            NSGetterEvaluator.DiscardStoredEquality(client);
+            Assert.That(NSGetterEvaluator.StoredIndexEntryCount(client), Is.Zero);
         }
 
         [Test]
