@@ -6,7 +6,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using System.Threading;
 using NeoCompose.Runtime.Json;
 using Newtonsoft.Json;
@@ -928,48 +927,31 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// <paramref name="path"/> as <see cref="JsonConvert"/> writes it. A
-        /// key of printable ASCII other than a quote or a backslash needs no
-        /// escaping, so a path of such keys skips the serializer.
+        /// <paramref name="path"/> as <see cref="JsonConvert"/> writes it
+        /// under Newtonsoft's default settings. A key of printable ASCII other
+        /// than a quote or a backslash needs no escaping, so a path of such
+        /// keys skips the serializer.
         /// </summary>
         internal static string PathJson(IReadOnlyList<string> path)
         {
-            var json = new StringBuilder("[");
-            for (int index = 0; index < path.Count; index++)
-            {
-                if (!IsPlainKey(path[index]))
+            foreach (string key in path)
+                if (!IsPlainKey(key))
                     return JsonConvert.SerializeObject(path);
-                if (index > 0)
-                    json.Append(',');
-                json.Append('"').Append(path[index]).Append('"');
-            }
-            return json.Append(']').ToString();
+            return path.Count == 0 ? "[]" : "[\"" + string.Join("\",\"", path) + "\"]";
         }
 
         /// <summary>The keys of <paramref name="json"/> where <see cref="PathJson"/> writes it without the serializer, or null.</summary>
         internal static string[]? PlainPath(string json)
         {
-            int end = json.Length - 1;
-            if (end < 1 || json[0] != '[' || json[end] != ']')
+            if (json == "[]")
+                return Array.Empty<string>();
+            if (json.Length < 4 || !json.StartsWith("[\"", StringComparison.Ordinal) || !json.EndsWith("\"]", StringComparison.Ordinal))
                 return null;
-            var keys = new List<string>(1);
-            int index = 1;
-            while (index < end)
-            {
-                if (keys.Count > 0 && json[index++] != ',')
-                    return null;
-                if (index >= end || json[index] != '"')
-                    return null;
-                int close = json.IndexOf('"', index + 1);
-                if (close < 0 || close >= end)
-                    return null;
-                string key = json.Substring(index + 1, close - index - 1);
+            string[] keys = json.Substring(2, json.Length - 4).Split(new[] { "\",\"" }, StringSplitOptions.None);
+            foreach (string key in keys)
                 if (!IsPlainKey(key))
                     return null;
-                keys.Add(key);
-                index = close + 1;
-            }
-            return keys.ToArray();
+            return keys;
         }
 
         private static bool IsPlainKey(string? key)
@@ -1940,11 +1922,8 @@ namespace NeoCompose.Runtime
         private static TypeBinding SourcedMemberType(NeoClient client, Member member, IReadOnlyDictionary<string, TypeBinding> env)
         {
             // A declared type that names no param reads the same in every env.
-            if (Volatile.Read(ref member.declaredType) is { NamesParam: false } declared
-                && ReferenceEquals(declared.Resolution, client.SchemaResolution))
-            {
-                return declared.Type;
-            }
+            if (MemoizedDeclaredType(client, member) is { namesParam: false } declared)
+                return declared.type;
             return ArgumentOfMember(client, member, paramId =>
                 env.TryGetValue(paramId, out TypeBinding? bound)
                     ? bound
@@ -1960,9 +1939,9 @@ namespace NeoCompose.Runtime
         /// </summary>
         private static TypeBinding DeclaredMemberType(NeoClient client, Member member)
         {
+            if (MemoizedDeclaredType(client, member) is { } declared)
+                return declared.type;
             object resolution = client.SchemaResolution;
-            if (Volatile.Read(ref member.declaredType) is { } declared && ReferenceEquals(declared.Resolution, resolution))
-                return declared.Type;
             bool namesParam = false;
             TypeBinding type = ArgumentOfMember(client, member, paramId =>
             {
@@ -1973,30 +1952,25 @@ namespace NeoCompose.Runtime
             return type;
         }
 
+        /// <summary><paramref name="member"/>'s memoized declared type, if the client's current schema resolution computed it.</summary>
+        private static DeclaredType? MemoizedDeclaredType(NeoClient client, Member member) =>
+            Volatile.Read(ref member.declaredType) is { } declared && ReferenceEquals(declared.resolution, client.SchemaResolution)
+                ? declared
+                : null;
+
         /// <summary>A member's <see cref="DeclaredMemberType"/> under one schema resolution.</summary>
         internal sealed class DeclaredType
         {
+            internal readonly object resolution;
+            internal readonly TypeBinding type;
+            // Whether the type names a param, so reading it in an env can change it.
+            internal readonly bool namesParam;
+
             internal DeclaredType(object resolution, TypeBinding type, bool namesParam)
             {
-                Resolution = resolution;
-                Type = type;
-                NamesParam = namesParam;
-            }
-
-            internal object Resolution
-            {
-                get;
-            }
-
-            internal TypeBinding Type
-            {
-                get;
-            }
-
-            /// <summary>Whether the type names a param, so reading it in an env can change it.</summary>
-            internal bool NamesParam
-            {
-                get;
+                this.resolution = resolution;
+                this.type = type;
+                this.namesParam = namesParam;
             }
         }
 

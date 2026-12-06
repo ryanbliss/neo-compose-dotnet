@@ -380,11 +380,14 @@ namespace NeoCompose.Tests
             var graph = new Graph(HolderRows(Int, Number("h.payload", 4)));
             NeoTypeSources.Place(client, graph, Root(client, "h", "anything"));
             Assert.That(graph["h.p.as"].typeSource, Is.EqualTo(NeoTypeSource.OfType(ListOf(Int, required: false))));
+            Assert.That(Root(client, "r", "closed")!.Declared, Is.EqualTo(HolderOf(Int, required: false)));
 
             ((ClassMember)MemberOf(client, "p")).classArguments = TestTypeBindings.Arguments(("A", Open("holder", "T")), ("B", Int));
+            ((ClassMember)MemberOf(client, "closed")).classArguments = TestTypeBindings.Arguments(("T", ListOf(Int)));
             client.InvalidateSchemaResolutionCaches();
             NeoTypeSources.Place(client, graph, Root(client, "h", "anything"));
             Assert.That(graph["h.p.as"].typeSource, Is.EqualTo(NeoTypeSource.OfType(ListOf(Open("holder", "T"), required: false), "h")));
+            Assert.That(Root(client, "r", "closed")!.Declared, Is.EqualTo(HolderOf(ListOf(Int), required: false)));
         }
 
         // A substituted clone reads its own declared type, not the one its
@@ -403,7 +406,8 @@ namespace NeoCompose.Tests
             Assert.That(position.Declared, Is.EqualTo(HolderOf(ListOf(Int), required: false)));
         }
 
-        // A source path spells its keys as JsonConvert does, and reads its
+        // A source path spells its keys as JsonConvert does under its default
+        // settings, and reads its
         // own spelling of plain keys back without it.
         [Test]
         public void SpellsSourcePathsAsJsonConvertDoes()
