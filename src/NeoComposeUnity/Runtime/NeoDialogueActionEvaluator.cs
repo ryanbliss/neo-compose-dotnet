@@ -6232,6 +6232,8 @@ namespace NeoCompose.Runtime
                 object? value,
                 NSGetterEvaluator.Context ctx)
             {
+                if (TryWriteLeaf(client, value, ctx))
+                    return;
                 PrepareWrite(client, plan =>
                 {
                     string writableRowId = PrepareWritableRow(plan, client, rowId, ownership);
@@ -6243,6 +6245,27 @@ namespace NeoCompose.Runtime
                     row.updatedAt = NeoTimestamp.Now();
                     StoreWritableRow(plan, ownership, row, ctx);
                 });
+            }
+
+            // A field write replaces its one stored row at the same id, the
+            // way a scalar assignment's leaf write does. A first write over
+            // a virtual row, and a row a placement could read, prepare the
+            // plan below instead.
+            private bool TryWriteLeaf(NeoClient client, object? value, NSGetterEvaluator.Context ctx)
+            {
+                EnsureWritableRow(client, rowId, ownership);
+                NeoValueNode? node = null;
+                if (client.ReadValue(ownership, rowId, ref node) is not { } current
+                    || !IsStructuredLeafRow(current))
+                    return false;
+                MemberValue next = client.CloneRowForWrite(current);
+                if (!client.CanWriteStructuredLeaf(ownership, next, ref node))
+                    return false;
+                ApplyField(next, value);
+                next.updatedAt = NeoTimestamp.Now();
+                client.WriteStructuredLeaf(ownership, next, node!);
+                NSGetterEvaluator.RefreshCachedRowAfterWrite(next, ctx, ownership);
+                return true;
             }
 
             private object? ReadField(MemberValue row)

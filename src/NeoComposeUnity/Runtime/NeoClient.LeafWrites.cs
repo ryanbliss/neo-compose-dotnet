@@ -87,6 +87,122 @@ namespace NeoCompose.Runtime
                 ObserveScriptWrites(next.id);
             if (!CanWriteLeaf(ownership, next, member, ref node))
                 return false;
+            WriteLeafNow(ownership, next, changedField, node!);
+            return true;
+        }
+
+        /// <summary>
+        /// Whether a structured leaf's field write (<c>Progress.x = 1</c>)
+        /// can replace its committed row the way a scalar assignment's leaf
+        /// write does, through <see cref="WriteStructuredLeaf"/>. The caller
+        /// asks with the cloned row before applying the field, so a refused
+        /// write reports the errors the plan reports, in the plan's order.
+        /// False, having changed nothing, when the write needs that plan: see
+        /// <see cref="PlacementMayReadLeaf"/>.
+        /// </summary>
+        /// <param name="node">The caller's node for <paramref name="next"/>'s id, if it holds one; on success, its live node.</param>
+        internal bool CanWriteStructuredLeaf(NeoValueOwnership ownership, MemberValue next, ref NeoValueNode? node)
+        {
+            if (scriptWriteBatch?.Touches(next.id) == true)
+                ObserveScriptWrites(next.id);
+            return CanWriteLeaf(ownership, next, null, ref node) && !PlacementMayReadLeaf(next);
+        }
+
+        /// <summary>
+        /// Stores a field write <see cref="CanWriteStructuredLeaf"/> admitted.
+        /// It commits now even while a script batch is held, as the plan it
+        /// replaces did, and names no changed field, as that plan did not.
+        /// </summary>
+        internal void WriteStructuredLeaf(NeoValueOwnership ownership, MemberValue next, NeoValueNode node) =>
+            WriteLeafNow(ownership, next, null, node);
+
+        /// <summary>
+        /// Whether the plan's validation walk would validate a placement
+        /// above <paramref name="leaf"/>, or a built grid index read it. A
+        /// scalar assignment knows its member and asks
+        /// <see cref="IsPlacementMember"/>; a field write knows only the row,
+        /// so this climbs the edges <see cref="ValidateWritePlan"/> climbs.
+        /// Reaching an object, a tile or a grid keeps the plan: an object is
+        /// reached only through its Position, PlacementTiles or Children, and
+        /// a tile's rows other than Cell are rejected there. Rows are read
+        /// without noting the read, as the plan reads them inside its commit.
+        /// </summary>
+        private bool PlacementMayReadLeaf(MemberValue leaf)
+        {
+            if (GridDependsOn(leaf.id))
+                return true;
+            List<string> pending = RentIdList();
+            List<string> parents = RentIdList();
+            try
+            {
+                pending.Add(leaf.id);
+                for (int index = 0; index < pending.Count; index++)
+                {
+                    string id = pending[index];
+                    MemberValue? row = index == 0 ? leaf : PeekValueRow(id);
+                    // The plan infers a classless row's grid class.
+                    if (row is ObjectMemberValue && string.IsNullOrEmpty(row.classId))
+                        return true;
+                    string[] kinds = WorldKinds(row?.classId);
+                    if (HasWorldKind(kinds, "object") || HasWorldKind(kinds, "tile") || HasWorldKind(kinds, "tileGrid"))
+                        return true;
+                    if (!string.IsNullOrEmpty(row?.containerId) && !pending.Contains(row!.containerId!))
+                        pending.Add(row.containerId!);
+                    parents.Clear();
+                    CollectPlacementParents(id, parents);
+                    foreach (string parentId in parents)
+                    {
+                        if (!pending.Contains(parentId) && IsCommittedPlacementEdge(parentId, id))
+                            pending.Add(parentId);
+                    }
+                }
+            }
+            finally
+            {
+                ReturnIdList(parents);
+                ReturnIdList(pending);
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// <see cref="IsPlacementEdge"/> over committed rows, for a write
+        /// with no plan. An array the placement index names counts as
+        /// holding the child, whatever its member: a stale name only keeps
+        /// the plan, and trusting it skips both the scan and the member
+        /// inference, which would note a read.
+        /// </summary>
+        private bool IsCommittedPlacementEdge(string parentId, string childId)
+        {
+            MemberValue? parent = PeekValueRow(parentId);
+            if (HasWorldKind(parent?.classId, "object"))
+                return parent is ObjectMemberValue owner
+                    && (ClassChildValueId(owner, PositionKey) == childId
+                    || ClassChildValueId(owner, "PlacementTiles") == childId
+                    || ClassChildValueId(owner, "Children") == childId);
+            if (TryResolveVirtualPlacement(childId, out var placement)
+                && placement.parentValueId == parentId)
+                return true;
+            if (parent is ObjectMemberValue { value: { } fields })
+                return fields.ContainsValue(childId);
+            return parent is ArrayMemberValue;
+        }
+
+        /// <summary>
+        /// <see cref="ResolveValueRow(string)"/> outside a candidate overlay,
+        /// without noting the read.
+        /// </summary>
+        private MemberValue? PeekValueRow(string valueId)
+        {
+            if (TryGetReplayDefaultRow(valueId, out MemberValue? staged))
+                return staged;
+            NeoValueNode? node = ValueNode(valueId);
+            return node?.session ?? node?.save ?? node?.user ?? node?.Asset(data) ?? CommittedVirtualRow(valueId, node);
+        }
+
+        /// <summary>The store and notifications of a leaf write <see cref="CanWriteLeaf"/> admitted.</summary>
+        private void WriteLeafNow(NeoValueOwnership ownership, MemberValue next, string? changedField, NeoValueNode node)
+        {
 #if NEO_COMPOSE_PROFILING
             using var marker = LeafWriteMarker.Auto();
 #endif
@@ -102,7 +218,7 @@ namespace NeoCompose.Runtime
                 MemberValue? previous = null;
                 if (recordListeners)
                     TryGetValue(ownership, next.id, out previous);
-                StoreLeaf(ownership, next, node!);
+                StoreLeaf(ownership, next, node);
                 if (recordListeners)
                     RecordListenerRow(ownership, previous, next);
                 gridLeaf = InvalidateGridLeaf(next.id);
@@ -128,7 +244,6 @@ namespace NeoCompose.Runtime
                 else
                     ReleaseGetterChanges();
             }
-            return true;
         }
 
         /// <summary>
@@ -158,7 +273,7 @@ namespace NeoCompose.Runtime
         /// the same shape at the same id. Stamps the row's map key on the way.
         /// </summary>
         /// <param name="node">A node the caller holds, if any; on success, the live node of <paramref name="next"/>'s id.</param>
-        private bool CanWriteLeaf(NeoValueOwnership ownership, MemberValue next, Member member, ref NeoValueNode? node)
+        private bool CanWriteLeaf(NeoValueOwnership ownership, MemberValue next, Member? member, ref NeoValueNode? node)
         {
             if (ownership == NeoValueOwnership.Asset || !IsLeafRow(next, member))
                 return false;
@@ -231,7 +346,7 @@ namespace NeoCompose.Runtime
             // capture the leaf itself, so siblings keep their memoized results.
         }
 
-        private static bool IsLeafRow(MemberValue row, Member member) => row switch
+        private static bool IsLeafRow(MemberValue row, Member? member) => row switch
         {
             NumberMemberValue or StringMemberValue or BoolMemberValue
                 or Vector2MemberValue or Vector3MemberValue or ColorMemberValue

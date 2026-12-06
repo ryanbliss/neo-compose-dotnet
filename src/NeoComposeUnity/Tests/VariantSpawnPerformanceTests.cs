@@ -1,0 +1,285 @@
+// Copyright (c) Ryan Bliss and contributors. All rights reserved.
+// Licensed under the MIT License.
+
+#nullable enable
+
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NeoCompose.Runtime;
+using NeoCompose.Runtime.Json;
+using NeoCompose.Runtime.NeoScript;
+using Newtonsoft.Json.Linq;
+using NUnit.Framework;
+
+namespace NeoCompose.Tests
+{
+    /// <summary>
+    /// Variant swaps, variant construction and spawns on a populated world:
+    /// a saved field of crops, each a placed object with a sprite child and
+    /// stage variants that author Initialize, Apply, Overrides and
+    /// ChildOverrides. The export is the CLI source fixture's, written by
+    /// <c>writeSourceParityExport</c> from
+    /// <c>variant-spawn-performance-fixture.json</c>.
+    /// </summary>
+    public class VariantSpawnPerformanceTests
+    {
+        private const string PackageRoot = "Packages/com.ryanbliss.neocompose/Tests";
+        private const int Crops = 64;
+        private const int PerSample = 10;
+        private const int Samples = 9;
+
+        public static IEnumerable<string> Returns()
+        {
+            foreach (JProperty testCase in Fixture()["returns"]!.Children<JProperty>())
+                yield return testCase.Name;
+        }
+
+        [TestCaseSource(nameof(Returns))]
+        public void ProbeReturns(string probe)
+        {
+            using NeoClient client = Client();
+
+            Assert.AreEqual(Fixture()["returns"]![probe]!.ToObject<object>(), InvokeProbe(client, probe));
+        }
+
+        [Test]
+        public void SwappingAPlacedCropAppliesEveryLayerEachTime()
+        {
+            using NeoClient client = Client();
+            InvokeProbe(client, "Setup", 3);
+
+            for (int round = 0; round < 3; round++)
+            {
+                InvokeProbe(client, "Swap", 1, true);
+                Assert.That(InvokeProbe(client, "ReadFrame", 1), Is.EqualTo(3));
+                InvokeProbe(client, "Swap", 1, true);
+                Assert.That(InvokeProbe(client, "ReadFrame", 1), Is.EqualTo(3));
+                InvokeProbe(client, "Swap", 1, false);
+                Assert.That(InvokeProbe(client, "ReadFrame", 1), Is.EqualTo(1));
+            }
+            Assert.That(InvokeProbe(client, "ReadFrame", 0), Is.EqualTo(1));
+            Assert.That(InvokeProbe(client, "ReadFrame", 2), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FieldWritesReachTheGettersThatReadTheirLeaf()
+        {
+            using NeoClient client = Client();
+            InvokeProbe(client, "SetupTally");
+            Assert.That(InvokeProbe(client, "TallyTotal"), Is.EqualTo(0));
+
+            Assert.That(InvokeProbe(client, "Tick", 4), Is.EqualTo(2004));
+
+            Assert.That(InvokeProbe(client, "TallyTotal"), Is.EqualTo(6));
+        }
+
+        /// <summary>
+        /// A field write over a stored row commits no plan: a placed crop's
+        /// SortPoint, and a plain class's Progress. The crop's Position still
+        /// commits one, which validates and indexes the move.
+        /// </summary>
+        [Test]
+        public void FieldWritesOutsideAPlacementCommitNoPlan()
+        {
+            using NeoClient client = Client();
+            InvokeProbe(client, "Setup", 2);
+            InvokeProbe(client, "SetupTally");
+            int plans = 0;
+            client.OnWritableValuesPublished += (_, _) => plans++;
+
+            Assert.That(InvokeProbe(client, "Tick", 4), Is.EqualTo(2004));
+            InvokeProbe(client, "MoveCropSortX", 1, 4);
+            Assert.That(plans, Is.Zero);
+            Assert.That(InvokeProbe(client, "CropSortX", 1), Is.EqualTo(4));
+
+            InvokeProbe(client, "MoveCropX", 1, 6);
+            Assert.That(plans, Is.GreaterThan(0));
+            Assert.That(InvokeProbe(client, "CropX", 1), Is.EqualTo(6));
+        }
+
+        /// <summary>
+        /// The first field write over a class default materializes its row
+        /// through the plan. The next one replaces the stored row.
+        /// </summary>
+        [Test]
+        public void FirstFieldWriteOverAClassDefaultCommitsThePlan()
+        {
+            using NeoClient client = Client();
+            int plans = 0;
+            client.OnWritableValuesPublished += (_, _) => plans++;
+
+            InvokeProbe(client, "MoveHomeX", 2);
+            Assert.That(plans, Is.GreaterThan(0));
+            plans = 0;
+            InvokeProbe(client, "MoveHomeX", 3);
+            Assert.That(plans, Is.Zero);
+
+            Assert.That(InvokeProbe(client, "HomeX"), Is.EqualTo(3));
+        }
+
+        /// <summary>A field write on an entry of a list a script built commits no plan.</summary>
+        [Test]
+        public void ListEntryFieldWriteCommitsNoPlan()
+        {
+            using NeoClient client = Client();
+            InvokeProbe(client, "SetupPack");
+            InvokeProbe(client, "MovePackSpotX", 1);
+            int plans = 0;
+            client.OnWritableValuesPublished += (_, _) => plans++;
+
+            InvokeProbe(client, "MovePackSpotX", 2);
+
+            Assert.That(plans, Is.Zero);
+            Assert.That(InvokeProbe(client, "PackSpotX"), Is.EqualTo(2));
+        }
+
+        /// <summary>
+        /// A field write commits on its own while the script holds a pending
+        /// add to the list above it, as the plan it replaces does: the batch
+        /// commits after it, not before.
+        /// </summary>
+        [Test]
+        public void FieldWriteUnderAPendingAddCommitsBeforeTheBatch()
+        {
+            using NeoClient client = Client();
+            InvokeProbe(client, "SetupPack");
+            var changes = new List<string>();
+            client.OnSaveValueChanged += changes.Add;
+            InvokeProbe(client, "MovePackSpotX", 1);
+            Assert.That(changes, Has.Count.EqualTo(1));
+            string spot = changes[0];
+            changes.Clear();
+
+            InvokeProbe(client, "AddAndMove", 5);
+
+            Assert.That(changes[0], Is.EqualTo(spot));
+            Assert.That(changes, Has.Count.GreaterThan(1));
+            Assert.That(InvokeProbe(client, "PackSpotX"), Is.EqualTo(5));
+            Assert.That(InvokeProbe(client, "PackCount"), Is.EqualTo(2));
+        }
+
+        [Test]
+        [Explicit("Variant and spawn measurement; run serially by name.")]
+        public void Performance_VariantSwap()
+        {
+            using NeoClient client = Client();
+            InvokeProbe(client, "Setup", Crops);
+            int flip = 0;
+            void Swaps()
+            {
+                flip++;
+                for (int i = 0; i < PerSample; i++)
+                    InvokeProbe(client, "Swap", i * (Crops / PerSample), flip % 2 == 1);
+            }
+            Swaps();
+            Measure(client, "swap", Swaps);
+        }
+
+        [Test]
+        [Explicit("Variant and spawn measurement; run serially by name.")]
+        public void Performance_VariantReapply()
+        {
+            using NeoClient client = Client();
+            InvokeProbe(client, "Setup", Crops);
+            void Reapplies()
+            {
+                for (int i = 0; i < PerSample; i++)
+                    InvokeProbe(client, "Swap", i * (Crops / PerSample), false);
+            }
+            Reapplies();
+            Measure(client, "reapply", Reapplies);
+        }
+
+        [Test]
+        [Explicit("Variant and spawn measurement; run serially by name.")]
+        public void Performance_VariantInitialize()
+        {
+            using NeoClient client = Client();
+            InvokeProbe(client, "Setup", Crops);
+            void Initializes()
+            {
+                for (int i = 0; i < PerSample; i++)
+                    InvokeProbe(client, "Initialize");
+            }
+            Initializes();
+            Measure(client, "initialize", Initializes);
+        }
+
+        [Test]
+        [Explicit("Variant and spawn measurement; run serially by name.")]
+        public void Performance_Drop()
+        {
+            using NeoClient client = Client();
+            InvokeProbe(client, "Setup", Crops);
+            void Drops()
+            {
+                InvokeProbe(client, "ClearDrops");
+                for (int i = 0; i < PerSample; i++)
+                    InvokeProbe(client, "Drop", i, 3);
+            }
+            Drops();
+            Measure(client, "drop", Drops);
+        }
+
+        /// <summary>
+        /// A script that recounts a criterion's progress, one vector field
+        /// write per step: <c>Tick(64)</c> writes 98 fields.
+        /// </summary>
+        [Test]
+        [Explicit("Variant and spawn measurement; run serially by name.")]
+        public void Performance_FieldWrites()
+        {
+            using NeoClient client = Client();
+            InvokeProbe(client, "Setup", Crops);
+            InvokeProbe(client, "SetupTally");
+            void Ticks()
+            {
+                for (int i = 0; i < PerSample; i++)
+                    InvokeProbe(client, "Tick", 64);
+            }
+            Ticks();
+            Measure(client, "fieldWrites", Ticks);
+        }
+
+        private static void Measure(NeoClient client, string name, System.Action action)
+        {
+            int replays = client.VirtualReplayCount;
+            int constructions = client.VirtualConstructionCount;
+            var samples = PerformanceSampling.Repeat(Samples, action);
+            TestContext.WriteLine(
+                $"VariantSpawn {name} replaysPerOp={(client.VirtualReplayCount - replays) / (double)(Samples * PerSample):F2} " +
+                $"constructionsPerOp={(client.VirtualConstructionCount - constructions) / (double)(Samples * PerSample):F2}");
+            PerformanceSampling.Report("VariantSpawn", name, $"crops={Crops}", samples, PerSample);
+        }
+
+        private static NeoClient Client()
+        {
+            ProjectData data = NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "variant-spawn-performance-export.json")));
+            NeoClient client = NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
+            client.RegisterGeneratedClassFactories(
+                client.classes.Keys.ToDictionary(id => id,
+                    _ => (NeoGeneratedTypesSupport.ReadOnlyClassFactory)((owner, node) => new TestClassView(owner, node, true))),
+                client.classes.Keys.ToDictionary(id => id,
+                    _ => (NeoGeneratedTypesSupport.WritableClassFactory)((owner, node) => new TestClassView(owner, node, false))));
+            return client;
+        }
+
+        private sealed class TestClassView : NeoGeneratedClassValue
+        {
+            internal TestClassView(NeoClient client, NeoMemberClass node, bool readOnly)
+                : base(client, node, node.ClassId, readOnly) { }
+        }
+
+        private static JObject Fixture() =>
+            JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "variant-spawn-performance-fixture.json")));
+
+        private static object? InvokeProbe(NeoClient client, string name, params object?[] args)
+        {
+            Member function = client.members.Values.Single(member =>
+                member is NSFunctionMember && member.name == name);
+            var context = new NSGetterEvaluator.Context(client, null, null, valueOwnership: NeoValueOwnership.Session);
+            return NeoNSFunctionRuntime.InvokeImmediate(client, function.id, null, args, context);
+        }
+    }
+}

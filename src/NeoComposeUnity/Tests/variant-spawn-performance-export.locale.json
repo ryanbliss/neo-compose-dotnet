@@ -1,0 +1,11 @@
+{
+    "schemaVersion": 1,
+    "projectId": "project-id",
+    "versionId": "version-id",
+    "locale": "en-US",
+    "sourceLocale": null,
+    "formattingSyntax": "smart-format",
+    "values": {
+        "8bd9098f-a036-561a-9076-aef1ed8e3040": "seed"
+    }
+}
