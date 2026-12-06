@@ -118,6 +118,47 @@ namespace NeoCompose.Tests
             Assert.That(InvokeProbe(client, "HomeX"), Is.EqualTo(3));
         }
 
+        /// <summary>A field write on an entry of a list a script built commits no plan.</summary>
+        [Test]
+        public void ListEntryFieldWriteCommitsNoPlan()
+        {
+            using NeoClient client = Client();
+            InvokeProbe(client, "SetupPack");
+            InvokeProbe(client, "MovePackSpotX", 1);
+            int plans = 0;
+            client.OnWritableValuesPublished += (_, _) => plans++;
+
+            InvokeProbe(client, "MovePackSpotX", 2);
+
+            Assert.That(plans, Is.Zero);
+            Assert.That(InvokeProbe(client, "PackSpotX"), Is.EqualTo(2));
+        }
+
+        /// <summary>
+        /// A field write commits on its own while the script holds a pending
+        /// add to the list above it, as the plan it replaces does: the batch
+        /// commits after it, not before.
+        /// </summary>
+        [Test]
+        public void FieldWriteUnderAPendingAddCommitsBeforeTheBatch()
+        {
+            using NeoClient client = Client();
+            InvokeProbe(client, "SetupPack");
+            var changes = new List<string>();
+            client.OnSaveValueChanged += changes.Add;
+            InvokeProbe(client, "MovePackSpotX", 1);
+            Assert.That(changes, Has.Count.EqualTo(1));
+            string spot = changes[0];
+            changes.Clear();
+
+            InvokeProbe(client, "AddAndMove", 5);
+
+            Assert.That(changes[0], Is.EqualTo(spot));
+            Assert.That(changes, Has.Count.GreaterThan(1));
+            Assert.That(InvokeProbe(client, "PackSpotX"), Is.EqualTo(5));
+            Assert.That(InvokeProbe(client, "PackCount"), Is.EqualTo(2));
+        }
+
         [Test]
         [Explicit("Variant and spawn measurement; run serially by name.")]
         public void Performance_VariantSwap()

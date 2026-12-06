@@ -167,7 +167,10 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// <see cref="IsPlacementEdge"/> over committed rows, for a write
-        /// with no plan.
+        /// with no plan. An array the placement index names counts as
+        /// holding the child, whatever its member: a stale name only keeps
+        /// the plan, and trusting it skips both the scan and the member
+        /// inference, which would note a read.
         /// </summary>
         private bool IsCommittedPlacementEdge(string parentId, string childId)
         {
@@ -182,10 +185,7 @@ namespace NeoCompose.Runtime
                 return true;
             if (parent is ObjectMemberValue { value: { } fields })
                 return fields.ContainsValue(childId);
-            return parent is ArrayMemberValue { value: { } entries }
-                && Array.IndexOf(entries, childId) >= 0
-                && TryInferMemberForValueId(parentId, out Member? member)
-                && member is ListMember;
+            return parent is ArrayMemberValue;
         }
 
         /// <summary>
