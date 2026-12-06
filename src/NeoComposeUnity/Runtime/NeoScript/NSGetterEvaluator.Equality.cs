@@ -87,9 +87,7 @@ namespace NeoCompose.Runtime.NeoScript
             internal ComparerMetadata? Metadata;
             internal readonly DelegateCaches Delegates = new();
             internal readonly Dictionary<(NeoValueOwnership, string), StoredEqualityIndex> StoredIndexes = new();
-            // The published indexes' entries with Entries reach, counted, and
-            // how many indexes reach past their entries.
-            internal readonly Dictionary<string, int> StoredIndexEntries = new(StringComparer.Ordinal);
+            // Published indexes a write below their entries can stale.
             internal int DescendantStoredIndexes;
             internal readonly Dictionary<(TypeBinding, NeoComparerFamilyKind), NeoBuiltInComparer> BuiltIns = new();
             internal readonly Dictionary<TypeBinding, NeoBuiltInComparer> SetComparers = new();
