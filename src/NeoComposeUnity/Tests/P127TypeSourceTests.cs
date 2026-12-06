@@ -407,8 +407,7 @@ namespace NeoCompose.Tests
         }
 
         // A source path spells its keys as JsonConvert does under its default
-        // settings, and reads its
-        // own spelling of plain keys back without it.
+        // settings, and reads its own spelling of plain keys back without it.
         [Test]
         public void SpellsSourcePathsAsJsonConvertDoes()
         {
