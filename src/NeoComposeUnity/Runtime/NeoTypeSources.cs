@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using NeoCompose.Runtime.Json;
 using Newtonsoft.Json;
@@ -313,14 +314,17 @@ namespace NeoCompose.Runtime
         {
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var pending = new Stack<NeoTypeSourcePosition>(positions);
+            Action<NeoTypeSourcePosition> push = pending.Push;
+            Func<string, IEnumerable<string>> unorderedEntryIds = graph.UnorderedEntryIds;
+            Func<string, MemberValueBase?> rows = graph.Row;
             while (pending.Count > 0)
             {
                 NeoTypeSourcePosition next = pending.Pop();
                 if (!seen.Add(next.ValueId))
                     continue;
-                if (graph.Row(next.ValueId) is not MemberValueBase row)
+                if (rows(next.ValueId) is not MemberValueBase row)
                     continue;
-                Place(client, row, next, visit, pending.Push, graph.UnorderedEntryIds, graph.Row, true);
+                Place(client, row, next, visit, push, unorderedEntryIds, rows, true);
             }
         }
 
@@ -923,7 +927,60 @@ namespace NeoCompose.Runtime
             return null;
         }
 
-        private static string PathJson(IReadOnlyList<string> path) => JsonConvert.SerializeObject(path);
+        /// <summary>
+        /// <paramref name="path"/> as <see cref="JsonConvert"/> writes it. A
+        /// key of printable ASCII other than a quote or a backslash needs no
+        /// escaping, so a path of such keys skips the serializer.
+        /// </summary>
+        internal static string PathJson(IReadOnlyList<string> path)
+        {
+            var json = new StringBuilder("[");
+            for (int index = 0; index < path.Count; index++)
+            {
+                if (!IsPlainKey(path[index]))
+                    return JsonConvert.SerializeObject(path);
+                if (index > 0)
+                    json.Append(',');
+                json.Append('"').Append(path[index]).Append('"');
+            }
+            return json.Append(']').ToString();
+        }
+
+        /// <summary>The keys of <paramref name="json"/> where <see cref="PathJson"/> writes it without the serializer, or null.</summary>
+        internal static string[]? PlainPath(string json)
+        {
+            int end = json.Length - 1;
+            if (end < 1 || json[0] != '[' || json[end] != ']')
+                return null;
+            var keys = new List<string>(1);
+            int index = 1;
+            while (index < end)
+            {
+                if (keys.Count > 0 && json[index++] != ',')
+                    return null;
+                if (index >= end || json[index] != '"')
+                    return null;
+                int close = json.IndexOf('"', index + 1);
+                if (close < 0 || close >= end)
+                    return null;
+                string key = json.Substring(index + 1, close - index - 1);
+                if (!IsPlainKey(key))
+                    return null;
+                keys.Add(key);
+                index = close + 1;
+            }
+            return keys.ToArray();
+        }
+
+        private static bool IsPlainKey(string? key)
+        {
+            if (key is null)
+                return false;
+            foreach (char c in key)
+                if (c < ' ' || c > '~' || c == '"' || c == '\\')
+                    return false;
+            return true;
+        }
 
         /// <summary>The first param <paramref name="type"/> leaves open that isn't class <paramref name="classId"/>'s, or null.</summary>
         private static string? ForeignOpenParam(TypeBinding type, string classId)
@@ -1801,7 +1858,7 @@ namespace NeoCompose.Runtime
 
         /// <summary>The source's binding at <paramref name="path"/>, as a sourced type.</summary>
         private static TypeBinding SourcePathType(IReadOnlyList<string> path) =>
-            TypeBinding.Open(SourceOwner, JsonConvert.SerializeObject(path));
+            TypeBinding.Open(SourceOwner, PathJson(path));
 
         private static bool IsSourceOwned(TypeBinding type) =>
             type.Kind == TypeBindingKind.Open
@@ -1812,7 +1869,8 @@ namespace NeoCompose.Runtime
         {
             if (!IsSourceOwned(type) || type.Param == DependentParam)
                 return null;
-            return JsonConvert.DeserializeObject<string[]>(type.Param!)
+            return PlainPath(type.Param!)
+                ?? JsonConvert.DeserializeObject<string[]>(type.Param!)
                 ?? throw new InvalidOperationException($"Sourced path '{type.Param}' is not a key list.");
         }
 
@@ -1879,19 +1937,68 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>The type <paramref name="member"/> declares, read against the source.</summary>
-        private static TypeBinding SourcedMemberType(NeoClient client, Member member, IReadOnlyDictionary<string, TypeBinding> env) =>
-            ArgumentOfMember(client, member, paramId =>
+        private static TypeBinding SourcedMemberType(NeoClient client, Member member, IReadOnlyDictionary<string, TypeBinding> env)
+        {
+            // A declared type that names no param reads the same in every env.
+            if (Volatile.Read(ref member.declaredType) is { NamesParam: false } declared
+                && ReferenceEquals(declared.Resolution, client.SchemaResolution))
+            {
+                return declared.Type;
+            }
+            return ArgumentOfMember(client, member, paramId =>
                 env.TryGetValue(paramId, out TypeBinding? bound)
                     ? bound
                     : throw new InvalidOperationException($"Member '{member.id}' names param '{paramId}', which its placement leaves unbound."));
+        }
 
         /// <summary>
         /// The type <paramref name="member"/> declares, each param it names
         /// open under the <c>$declared</c> owner: whether a row needs
         /// typeSource, and what a container reader matches its type against.
+        /// Depends only on the schema, so it's memoized per member until the
+        /// client's schema resolutions reset.
         /// </summary>
-        private static TypeBinding DeclaredMemberType(NeoClient client, Member member) =>
-            ArgumentOfMember(client, member, paramId => TypeBinding.Open(DeclaredOwner, paramId));
+        private static TypeBinding DeclaredMemberType(NeoClient client, Member member)
+        {
+            object resolution = client.SchemaResolution;
+            if (Volatile.Read(ref member.declaredType) is { } declared && ReferenceEquals(declared.Resolution, resolution))
+                return declared.Type;
+            bool namesParam = false;
+            TypeBinding type = ArgumentOfMember(client, member, paramId =>
+            {
+                namesParam = true;
+                return TypeBinding.Open(DeclaredOwner, paramId);
+            });
+            Volatile.Write(ref member.declaredType, new DeclaredType(resolution, type, namesParam));
+            return type;
+        }
+
+        /// <summary>A member's <see cref="DeclaredMemberType"/> under one schema resolution.</summary>
+        internal sealed class DeclaredType
+        {
+            internal DeclaredType(object resolution, TypeBinding type, bool namesParam)
+            {
+                Resolution = resolution;
+                Type = type;
+                NamesParam = namesParam;
+            }
+
+            internal object Resolution
+            {
+                get;
+            }
+
+            internal TypeBinding Type
+            {
+                get;
+            }
+
+            /// <summary>Whether the type names a param, so reading it in an env can change it.</summary>
+            internal bool NamesParam
+            {
+                get;
+            }
+        }
 
         /// <summary>The type at <paramref name="key"/> of a container typed <paramref name="container"/>.</summary>
         private static TypeBinding SourcedEntryType(TypeBinding container, string key)

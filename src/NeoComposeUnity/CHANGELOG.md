@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Performance: spawning a NeoObject places its type sources with less work. A member's declared type is computed once per schema resolution instead of on every visit, a declared type that names no param no longer reads the slot's env, and a source path of plain keys is written and read without the JSON serializer. In Neowyn, an XP drop allocates 54% less and takes 22% less time, and a night that grows the garden allocates 32% less. No API or behavior changes.
+
 ## [0.85.1] - 2026-12-06
 
 - Fixed: a script that spawns a record and then reads one of its structured fields, as in `TrySpawn(cell, drop); drop.Position = new(drop.Position.x + 0.5, …)`, no longer fails now and then with "Cannot index into string with key 'x'". When the shared row cache passed its bound mid-script, the running script was left on a retired evaluation graph that later commits no longer refreshed. The cache is now bounded in place, so a running script stays on the live graph (#606). No API changes.

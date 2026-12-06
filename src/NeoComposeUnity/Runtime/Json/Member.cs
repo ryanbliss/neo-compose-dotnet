@@ -152,6 +152,11 @@ namespace NeoCompose.Runtime.Json
         [JsonIgnore]
         internal object? defaultRootTypeSourceResolution;
 
+        // NeoTypeSources.DeclaredMemberType, memoized under the schema
+        // resolution it was computed in.
+        [JsonIgnore]
+        internal NeoTypeSources.DeclaredType? declaredType;
+
         // Runtime projection used by class references and grid layer settings.
         // Explicit child bindings win; absent children read declaration defaults.
         [JsonIgnore]
@@ -585,6 +590,7 @@ namespace NeoCompose.Runtime.Json
             // A substituted clone's type can differ from its source's.
             clone.readsOwnerParamsResolution = null;
             clone.defaultRootTypeSourceResolution = null;
+            clone.declaredType = null;
             clone.resolvedShape = resolvedShape?.Clone();
             clone.declaredWireFields = declaredWireFields is null
                 ? null
