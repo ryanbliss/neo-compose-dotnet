@@ -150,9 +150,7 @@ namespace NeoCompose.Unity.Editor
             assets.Refresh();
 
             // 4. Project files, from the workspace.
-            string projectJsonPath = NeoComposePathUtility.CombineAssetPath(
-                config.projectJsonDirectory,
-                NeoComposeEditorDefaults.ProjectJsonFileName);
+            string projectJsonPath = NeoComposePostSynchronize.ProjectJsonPath(config);
             ProjectData projectData = NeoJsonProjectDataSource
                 .FromFile(Path.Combine(projectRoot, projectJsonPath))
                 .ReadProjectData();

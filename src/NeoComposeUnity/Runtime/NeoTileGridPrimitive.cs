@@ -1461,8 +1461,16 @@ namespace NeoCompose.Runtime
             return onlyMatch;
         }
 
-        internal NeoPlacementOutcome TryPlaceConstructedLayerEntry(string layerId, Vector2Int cell, NeoGeneratedClassValue entry, bool tile, NeoValueOwnership? overlayOwnership = null)
+        /// <param name="commit">
+        /// False answers as an object placement would, through the link's own
+        /// validation and the grid lifecycle's veto, staging it in a plan that
+        /// is never committed. A tile overlay commits outside that plan, so a
+        /// tile cannot be checked this way.
+        /// </param>
+        internal NeoPlacementOutcome TryPlaceConstructedLayerEntry(string layerId, Vector2Int cell, NeoGeneratedClassValue entry, bool tile, NeoValueOwnership? overlayOwnership = null, bool commit = true)
         {
+            if (tile && !commit)
+                throw new ArgumentException("Only an object placement can be checked without committing.", nameof(commit));
             var target = ResolveDirectWriteTargetLink(layerId, tile, null, out bool ambiguous);
             if (target is null)
                 return NeoPlacementOutcome.Error(ambiguous ? "tile-grid-layer-link-ambiguous" : "tile-grid-layer-link-missing",
@@ -1472,8 +1480,16 @@ namespace NeoCompose.Runtime
             var context = client.CreateGetterContext(ownership);
             var link = NeoLayerLinkRuntime.View(ResolveGeneratedClassValue(target.LinkValueId), context);
             var overlay = overlayOwnership ?? (this is NeoTileGridPrimitive writable ? writable.WriteOwnership : NeoValueOwnership.Save);
-            return client.TryPlaceLayerEntry(link, cell, entry, tile,
-                tile && ownership == NeoValueOwnership.Asset ? overlay : null);
+            NeoWritePlan? uncommitted = commit ? null : new NeoWritePlan(client);
+            try
+            {
+                return client.TryPlaceLayerEntry(link, cell, entry, tile,
+                    tile && ownership == NeoValueOwnership.Asset ? overlay : null, uncommitted);
+            }
+            finally
+            {
+                uncommitted?.ReleaseParentCandidates();
+            }
         }
 
         internal string ResolveGeneratedClassId(Type generatedType)
@@ -3081,25 +3097,64 @@ namespace NeoCompose.Runtime
         {
             try
             {
-                if (obj is null)
-                    throw new ArgumentNullException(nameof(obj));
-                if (!ReferenceEquals(obj.Client, client))
-                    throw new ArgumentException("Cannot spawn an object constructed by another client.", nameof(obj));
-                if (!TryValidateGeneratedValue(
-                        obj, string.Empty, "object",
-                        out string? valueId, out string? classId,
-                        out NeoGeneratedClassValue? generated,
-                        allowedClassIds, out NeoPlacementOutcome? error))
-                    return error!;
-                if (!client.HasWorldKind(classId, "object"))
-                    throw new ArgumentException($"Class '{classId}' is not a placeable object.", nameof(obj));
-                client.AssertConstructedValueAdoptable(writeOwnership, obj);
+                NeoPlacementOutcome? refused = ValidateSpawn(
+                    layerId, cell, obj, allowedClassIds,
+                    out string? valueId, out string? classId,
+                    out NeoGeneratedClassValue? generated);
+                if (refused is not null)
+                    return refused;
                 return TrySpawnObjectReference(layerId, cell, classId!, valueId, generated!);
             }
             catch (NeoPlacementValidationException error)
             {
                 return NeoPlacementOutcome.Error(error.ErrorCode, error.Message);
             }
+        }
+
+        /// <summary>
+        /// The outcome <see cref="TrySpawn"/> gives for its validation, which
+        /// ends with <see cref="ObjectPlacementConflict"/>, committing nothing.
+        /// </summary>
+        internal NeoPlacementOutcome CheckSpawn(
+            string layerId,
+            Vector2Int cell,
+            NeoGeneratedClassValue obj,
+            IReadOnlyCollection<string>? allowedClassIds = null)
+        {
+            try
+            {
+                return ValidateSpawn(layerId, cell, obj, allowedClassIds, out _, out _, out _)
+                    ?? NeoPlacementOutcome.Success();
+            }
+            catch (NeoPlacementValidationException error)
+            {
+                return NeoPlacementOutcome.Error(error.ErrorCode, error.Message);
+            }
+        }
+
+        private NeoPlacementOutcome? ValidateSpawn(
+            string layerId,
+            Vector2Int cell,
+            NeoGeneratedClassValue obj,
+            IReadOnlyCollection<string>? allowedClassIds,
+            out string? valueId,
+            out string? classId,
+            out NeoGeneratedClassValue? generated)
+        {
+            if (obj is null)
+                throw new ArgumentNullException(nameof(obj));
+            if (!ReferenceEquals(obj.Client, client))
+                throw new ArgumentException("Cannot spawn an object constructed by another client.", nameof(obj));
+            if (!TryValidateGeneratedValue(
+                    obj, string.Empty, "object",
+                    out valueId, out classId,
+                    out generated,
+                    allowedClassIds, out NeoPlacementOutcome? error))
+                return error!;
+            if (!client.HasWorldKind(classId, "object"))
+                throw new ArgumentException($"Class '{classId}' is not a placeable object.", nameof(obj));
+            client.AssertConstructedValueAdoptable(writeOwnership, obj);
+            return ObjectPlacementConflict(layerId, cell, classId!, valueId);
         }
 
         internal NeoPlacementOutcome? ObjectPlacementConflict(
@@ -3130,10 +3185,6 @@ namespace NeoCompose.Runtime
             string? objectValueId,
             NeoGeneratedClassValue generatedObject)
         {
-            NeoPlacementOutcome? conflict = ObjectPlacementConflict(layerId, cell, objectClassId, objectValueId);
-            if (conflict is not null)
-                return conflict;
-
             NeoGridLayerLinkModel? targetLink = ResolveDirectWriteTargetLink(
                 layerId,
                 isTileLayer: false,

@@ -327,12 +327,26 @@ namespace NeoCompose.Runtime
         public NeoGeneratedClassValue? ResolveObject(Vector2Int cell) => GetObject(cell);
         public IReadOnlyList<NeoGeneratedClassValue> ResolveObjects(Vector2Int cell) => GetObjects(cell);
 
+        /// <summary>
+        /// The outcome spawning <paramref name="obj"/> at <paramref name="cell"/>
+        /// would give, committing nothing: whether the object may be placed and
+        /// every cell of its footprint is free. A writable layer runs the
+        /// spawn's validation only, so a layer link the spawn cannot write and
+        /// a lifecycle veto still refuse the spawn itself; a read-only layer
+        /// answers through its link placement, lifecycle included.
+        /// </summary>
+        public NeoPlacementOutcome CheckSpawn(Vector2Int cell, INeoValueReference obj) =>
+            SpawnObject(cell, obj, commit: false);
+
         public IDisposable OnChanged(Action<NeoObjectLayerChangedArgs> handler) =>
             Binding.Primitive.OnObjectLayerChanged(LayerClassId, handler);
 
         protected NeoPlacementOutcome TrySpawnConstructedObject(
             Vector2Int cell,
-            INeoValueReference obj)
+            INeoValueReference obj) =>
+            SpawnObject(cell, obj, commit: true);
+
+        private NeoPlacementOutcome SpawnObject(Vector2Int cell, INeoValueReference obj, bool commit)
         {
             if (obj is not NeoGeneratedClassValue generated)
             {
@@ -340,8 +354,12 @@ namespace NeoCompose.Runtime
                     "Cannot spawn an object that is not a generated class value.", nameof(obj));
             }
             if (Binding.Primitive is NeoTileGridPrimitive writable && !IsReadOnly)
-                return writable.TrySpawn(LayerClassId, cell, generated, Binding.ImportedClassIds);
-            return Binding.Primitive.TryPlaceConstructedLayerEntry(LayerClassId, cell, generated, tile: false);
+            {
+                return commit
+                    ? writable.TrySpawn(LayerClassId, cell, generated, Binding.ImportedClassIds)
+                    : writable.CheckSpawn(LayerClassId, cell, generated, Binding.ImportedClassIds);
+            }
+            return Binding.Primitive.TryPlaceConstructedLayerEntry(LayerClassId, cell, generated, tile: false, commit: commit);
         }
 
         protected NeoPlacementOutcome TryDespawnBoundObject(NeoObjectInstanceId instanceId) =>

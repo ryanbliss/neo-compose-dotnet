@@ -74,6 +74,9 @@ namespace NeoCompose.Unity.Editor
             EditorApplication.delayCall += TryRunPending;
         }
 
+        /// <summary>The persisted generation, or null when none is pending.</summary>
+        internal static NeoPostSynchronizeGenerationState? PersistedGeneration => Persistence.Load();
+
         private static async void TryRunPending()
         {
             if (isRunning || EditorApplication.isPlayingOrWillChangePlaymode)

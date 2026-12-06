@@ -3,6 +3,7 @@
 
 #nullable enable
 
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -34,10 +35,11 @@ namespace NeoCompose.Runtime
         /// <summary>The directory containing this store's save files.</summary>
         public string DirectoryPath => directory;
 
-        // Content committed but not yet on disk, by file path. Reads see it
-        // immediately, and a background write lands only while its content is
-        // still the newest, so writes and deletes keep their call order.
-        private readonly Dictionary<string, string> pendingWrites = new();
+        // Content committed but not yet on disk, by file path, with when it was
+        // queued. Reads see it immediately, and a background write lands only
+        // while its content is still the newest, so writes and deletes keep
+        // their call order.
+        private readonly Dictionary<string, (string Content, DateTime QueuedUtc)> pendingWrites = new();
 
         /// <param name="directory">
         /// The folder saves are written to; defaults to
@@ -94,6 +96,22 @@ namespace NeoCompose.Runtime
         public Awaitable CommitSaveAsync(string customId, string content) =>
             Write(PathFor(customId), content);
 
+        /// <summary>
+        /// When save <paramref name="customId"/> was last written, in UTC, or
+        /// null when there is none. A commit still being written counts from
+        /// when it was queued, as reads already see its content.
+        /// </summary>
+        public DateTime? LastWriteTimeUtc(string customId)
+        {
+            string path = PathFor(customId);
+            lock (writeGate)
+            {
+                if (pendingWrites.TryGetValue(path, out var pending))
+                    return pending.QueuedUtc;
+                return File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
+            }
+        }
+
         public Awaitable DeleteSaveAsync(string customId)
         {
             string path = PathFor(customId);
@@ -115,8 +133,8 @@ namespace NeoCompose.Runtime
         {
             lock (writeGate)
             {
-                if (pendingWrites.TryGetValue(path, out string? pending))
-                    return NeoAwaitable.FromResult<string?>(pending);
+                if (pendingWrites.TryGetValue(path, out var pending))
+                    return NeoAwaitable.FromResult<string?>(pending.Content);
                 return NeoAwaitable.FromResult<string?>(File.Exists(path) ? File.ReadAllText(path) : null);
             }
         }
@@ -124,14 +142,14 @@ namespace NeoCompose.Runtime
         private async Awaitable Write(string path, string content)
         {
             lock (writeGate)
-                pendingWrites[path] = content;
+                pendingWrites[path] = (content, DateTime.UtcNow);
             await Awaitable.BackgroundThreadAsync();
             try
             {
                 lock (writeGate)
                 {
-                    if (pendingWrites.TryGetValue(path, out string? newest)
-                        && ReferenceEquals(newest, content))
+                    if (pendingWrites.TryGetValue(path, out var newest)
+                        && ReferenceEquals(newest.Content, content))
                     {
                         pendingWrites.Remove(path);
                         File.WriteAllText(path, content);
