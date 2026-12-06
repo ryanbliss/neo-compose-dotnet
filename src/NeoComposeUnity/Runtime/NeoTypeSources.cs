@@ -313,14 +313,17 @@ namespace NeoCompose.Runtime
         {
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var pending = new Stack<NeoTypeSourcePosition>(positions);
+            Action<NeoTypeSourcePosition> push = pending.Push;
+            Func<string, IEnumerable<string>> unorderedEntryIds = graph.UnorderedEntryIds;
+            Func<string, MemberValueBase?> rows = graph.Row;
             while (pending.Count > 0)
             {
                 NeoTypeSourcePosition next = pending.Pop();
                 if (!seen.Add(next.ValueId))
                     continue;
-                if (graph.Row(next.ValueId) is not MemberValueBase row)
+                if (rows(next.ValueId) is not MemberValueBase row)
                     continue;
-                Place(client, row, next, visit, pending.Push, graph.UnorderedEntryIds, graph.Row, true);
+                Place(client, row, next, visit, push, unorderedEntryIds, rows, true);
             }
         }
 
@@ -923,7 +926,43 @@ namespace NeoCompose.Runtime
             return null;
         }
 
-        private static string PathJson(IReadOnlyList<string> path) => JsonConvert.SerializeObject(path);
+        /// <summary>
+        /// <paramref name="path"/> as <see cref="JsonConvert"/> writes it
+        /// under Newtonsoft's default settings. A key of printable ASCII other
+        /// than a quote or a backslash needs no escaping, so a path of such
+        /// keys skips the serializer.
+        /// </summary>
+        internal static string PathJson(IReadOnlyList<string> path)
+        {
+            foreach (string key in path)
+                if (!IsPlainKey(key))
+                    return JsonConvert.SerializeObject(path);
+            return path.Count == 0 ? "[]" : "[\"" + string.Join("\",\"", path) + "\"]";
+        }
+
+        /// <summary>The keys of <paramref name="json"/> where <see cref="PathJson"/> writes it without the serializer, or null.</summary>
+        internal static string[]? PlainPath(string json)
+        {
+            if (json == "[]")
+                return Array.Empty<string>();
+            if (json.Length < 4 || !json.StartsWith("[\"", StringComparison.Ordinal) || !json.EndsWith("\"]", StringComparison.Ordinal))
+                return null;
+            string[] keys = json.Substring(2, json.Length - 4).Split(new[] { "\",\"" }, StringSplitOptions.None);
+            foreach (string key in keys)
+                if (!IsPlainKey(key))
+                    return null;
+            return keys;
+        }
+
+        private static bool IsPlainKey(string? key)
+        {
+            if (key is null)
+                return false;
+            foreach (char c in key)
+                if (c < ' ' || c > '~' || c == '"' || c == '\\')
+                    return false;
+            return true;
+        }
 
         /// <summary>The first param <paramref name="type"/> leaves open that isn't class <paramref name="classId"/>'s, or null.</summary>
         private static string? ForeignOpenParam(TypeBinding type, string classId)
@@ -1801,7 +1840,7 @@ namespace NeoCompose.Runtime
 
         /// <summary>The source's binding at <paramref name="path"/>, as a sourced type.</summary>
         private static TypeBinding SourcePathType(IReadOnlyList<string> path) =>
-            TypeBinding.Open(SourceOwner, JsonConvert.SerializeObject(path));
+            TypeBinding.Open(SourceOwner, PathJson(path));
 
         private static bool IsSourceOwned(TypeBinding type) =>
             type.Kind == TypeBindingKind.Open
@@ -1812,7 +1851,8 @@ namespace NeoCompose.Runtime
         {
             if (!IsSourceOwned(type) || type.Param == DependentParam)
                 return null;
-            return JsonConvert.DeserializeObject<string[]>(type.Param!)
+            return PlainPath(type.Param!)
+                ?? JsonConvert.DeserializeObject<string[]>(type.Param!)
                 ?? throw new InvalidOperationException($"Sourced path '{type.Param}' is not a key list.");
         }
 
@@ -1879,19 +1919,60 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>The type <paramref name="member"/> declares, read against the source.</summary>
-        private static TypeBinding SourcedMemberType(NeoClient client, Member member, IReadOnlyDictionary<string, TypeBinding> env) =>
-            ArgumentOfMember(client, member, paramId =>
+        private static TypeBinding SourcedMemberType(NeoClient client, Member member, IReadOnlyDictionary<string, TypeBinding> env)
+        {
+            // A declared type that names no param reads the same in every env.
+            if (MemoizedDeclaredType(client, member) is { namesParam: false } declared)
+                return declared.type;
+            return ArgumentOfMember(client, member, paramId =>
                 env.TryGetValue(paramId, out TypeBinding? bound)
                     ? bound
                     : throw new InvalidOperationException($"Member '{member.id}' names param '{paramId}', which its placement leaves unbound."));
+        }
 
         /// <summary>
         /// The type <paramref name="member"/> declares, each param it names
         /// open under the <c>$declared</c> owner: whether a row needs
         /// typeSource, and what a container reader matches its type against.
+        /// Depends only on the schema, so it's memoized per member until the
+        /// client's schema resolutions reset.
         /// </summary>
-        private static TypeBinding DeclaredMemberType(NeoClient client, Member member) =>
-            ArgumentOfMember(client, member, paramId => TypeBinding.Open(DeclaredOwner, paramId));
+        private static TypeBinding DeclaredMemberType(NeoClient client, Member member)
+        {
+            if (MemoizedDeclaredType(client, member) is { } declared)
+                return declared.type;
+            object resolution = client.SchemaResolution;
+            bool namesParam = false;
+            TypeBinding type = ArgumentOfMember(client, member, paramId =>
+            {
+                namesParam = true;
+                return TypeBinding.Open(DeclaredOwner, paramId);
+            });
+            Volatile.Write(ref member.declaredType, new DeclaredType(resolution, type, namesParam));
+            return type;
+        }
+
+        /// <summary><paramref name="member"/>'s memoized declared type, if the client's current schema resolution computed it.</summary>
+        private static DeclaredType? MemoizedDeclaredType(NeoClient client, Member member) =>
+            Volatile.Read(ref member.declaredType) is { } declared && ReferenceEquals(declared.resolution, client.SchemaResolution)
+                ? declared
+                : null;
+
+        /// <summary>A member's <see cref="DeclaredMemberType"/> under one schema resolution.</summary>
+        internal sealed class DeclaredType
+        {
+            internal readonly object resolution;
+            internal readonly TypeBinding type;
+            // Whether the type names a param, so reading it in an env can change it.
+            internal readonly bool namesParam;
+
+            internal DeclaredType(object resolution, TypeBinding type, bool namesParam)
+            {
+                this.resolution = resolution;
+                this.type = type;
+                this.namesParam = namesParam;
+            }
+        }
 
         /// <summary>The type at <paramref name="key"/> of a container typed <paramref name="container"/>.</summary>
         private static TypeBinding SourcedEntryType(TypeBinding container, string key)

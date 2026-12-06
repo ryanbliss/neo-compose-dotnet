@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using JsonMember = NeoCompose.Runtime.Json.Member;
@@ -367,6 +368,68 @@ namespace NeoCompose.Tests
             Assert.That(NeoTypeSources.Violations(edited, graph, position), Has.Count.EqualTo(2));
             NeoTypeSources.Place(edited, graph, position);
             Assert.That(graph["h.p.as"].typeSource, Is.EqualTo(NeoTypeSource.OfType(ListOf(Int, required: false))));
+        }
+
+        // A member's declared type is memoized under the client's schema
+        // resolution, so a declaration edited in place reads once it resets.
+        [Test]
+        public void PlacesThroughADeclarationEditedInPlace()
+        {
+            using NeoClient client = BuildClient(data =>
+                ((ClassMember)data.members["p"]).classArguments = TestTypeBindings.Arguments(("A", Int), ("B", Int)));
+            var graph = new Graph(HolderRows(Int, Number("h.payload", 4)));
+            NeoTypeSources.Place(client, graph, Root(client, "h", "anything"));
+            Assert.That(graph["h.p.as"].typeSource, Is.EqualTo(NeoTypeSource.OfType(ListOf(Int, required: false))));
+            Assert.That(Root(client, "r", "closed")!.Declared, Is.EqualTo(HolderOf(Int, required: false)));
+
+            ((ClassMember)MemberOf(client, "p")).classArguments = TestTypeBindings.Arguments(("A", Open("holder", "T")), ("B", Int));
+            ((ClassMember)MemberOf(client, "closed")).classArguments = TestTypeBindings.Arguments(("T", ListOf(Int)));
+            client.InvalidateSchemaResolutionCaches();
+            NeoTypeSources.Place(client, graph, Root(client, "h", "anything"));
+            Assert.That(graph["h.p.as"].typeSource, Is.EqualTo(NeoTypeSource.OfType(ListOf(Open("holder", "T"), required: false), "h")));
+            Assert.That(Root(client, "r", "closed")!.Declared, Is.EqualTo(HolderOf(ListOf(Int), required: false)));
+        }
+
+        // A substituted clone reads its own declared type, not the one its
+        // source memoized under the same schema resolution.
+        [Test]
+        public void PlacesThroughASubstitutedCloneOfAPlacedMember()
+        {
+            using NeoClient client = BuildClient();
+            JsonMember closed = MemberOf(client, "closed");
+            Assert.That(NeoTypeSources.RootPosition(client, "r", closed)!.Declared, Is.EqualTo(HolderOf(Int, required: false)));
+
+            var clone = (ClassMember)closed.ShallowClone();
+            clone.classArguments = TestTypeBindings.Arguments(("T", ListOf(Int)));
+            NeoTypeSourcePosition position = NeoTypeSources.RootPosition(client, "r", clone)!;
+            Assert.That(position.Sourced, Is.EqualTo(HolderOf(ListOf(Int), required: false)));
+            Assert.That(position.Declared, Is.EqualTo(HolderOf(ListOf(Int), required: false)));
+        }
+
+        // A source path spells its keys as JsonConvert does under its default
+        // settings, and reads its own spelling of plain keys back without it.
+        [Test]
+        public void SpellsSourcePathsAsJsonConvertDoes()
+        {
+            foreach ((string[] path, bool plain) in new[]
+            {
+                (Array.Empty<string>(), true),
+                (new[] { "T" }, true),
+                (new[] { "T", "0", "1" }, true),
+                (new[] { "a\"b" }, false),
+                (new[] { "T", "back\\slash" }, false),
+                (new[] { "tab\t" }, false),
+                (new[] { "boîte" }, false),
+                (new[] { "\u2028" }, false),
+            })
+            {
+                string json = NeoTypeSources.PathJson(path);
+                Assert.That(json, Is.EqualTo(JsonConvert.SerializeObject(path)));
+                Assert.That(NeoTypeSources.PlainPath(json), Is.EqualTo(plain ? path : null), json);
+            }
+            // Any other spelling reads through the serializer.
+            foreach (string json in new[] { "[\"T\", \"0\"]", "[\"T\",]", "[\"T\"\"0\"]", "[\"T\"", "[\"T]" })
+                Assert.That(NeoTypeSources.PlainPath(json), Is.Null, json);
         }
 
         // ------------------------------------------------------------------
