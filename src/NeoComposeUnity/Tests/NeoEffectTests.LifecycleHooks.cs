@@ -167,6 +167,67 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void OnUnloadAnswersFromTheMemoWhereItReadsNoDepartedRow()
+        {
+            // void OnUnload() { Record(root.Save.Watcher.Seen + 2000); }
+            using Fixture fixture = BuildHooked(plants: 1, onUnload: new Instruction[]
+            {
+                RecordCall(Add(KeyOf(RootSave("Watcher"), "Seen"), Literal(2000))),
+            });
+            fixture.client.StartScriptRuntime();
+            fixture.recorded.Clear();
+            var watcher = new NeoMemberClassWritable(fixture.client, "member-watcher", "value-watcher", NeoValueOwnership.Save);
+            Assert.AreEqual(0, Convert.ToInt32(watcher.Get<NeoMemberNSProperty>("Seen").Compute("value-watcher").value));
+            NeoClient.GetterMemoEntry? seen = fixture.client.FindMemoizedGetter(
+                new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "value-watcher", "member-seen", NeoValueOwnership.Save));
+            Assert.IsNotNull(seen);
+            // Only an answer the memo serves can carry this mark.
+            seen!.scalar = Convert.ChangeType(77, seen.scalar!.GetType());
+
+            RemovePlant(fixture, "plant-0", "plant-derived");
+
+            CollectionAssert.AreEqual(new[] { ("plant-0", 2077) }, fixture.recorded);
+        }
+
+        [Test]
+        public void AnAnswerFromDepartedRowsNeverReachesTheReplacement()
+        {
+            // class Plant { int Tally => this.Count + 100;
+            //   void OnUnload() { Record(this.Tally + 2000); } }
+            // class DerivedPlant : Plant { override void OnLoad() { Record(this.Tally + 3000); } }
+            using Fixture fixture = BuildHooked(
+                plants: 1,
+                onUnload: new Instruction[] { RecordCall(Add(KeyOf(This(), "Tally"), Literal(2000))) },
+                configure: data =>
+                {
+                    data.members["member-tally"] = Getter("member-tally", "Tally", Add(KeyOf(This(), "Count"), Literal(100)));
+                    data.classes["class-plant"].schema["Tally"] = "member-tally";
+                    data.members["member-on-load-derived"] = ScriptFunction(
+                        "member-on-load-derived", "OnLoad", null, "member-on-load",
+                        RecordCall(Add(KeyOf(This(), "Tally"), Literal(3000))));
+                    data.classes["class-derived-plant"].schema["OnLoad"] = "member-on-load-derived";
+                });
+            fixture.client.StartScriptRuntime();
+            fixture.recorded.Clear();
+            var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "plant-0", "member-tally", NeoValueOwnership.Save);
+
+            // The replacement holds a new Count row, so its Tally differs.
+            var swap = new NeoWritePlan(fixture.client);
+            swap.Set(NeoValueOwnership.Save, Number("plant-0-count-new", 5));
+            ObjectMemberValue replacement = ObjectValue("plant-0", "class-derived-plant",
+                ("Count", "plant-0-count-new"), ("Runs", "plant-0-runs"));
+            replacement.containerId = PlantsListId;
+            swap.Set(NeoValueOwnership.Save, replacement);
+            swap.Remove(NeoValueOwnership.Save, "plant-0-count");
+            swap.Commit();
+
+            CollectionAssert.AreEqual(new[] { ("plant-0", 2100), ("plant-0", 3105) }, fixture.recorded);
+            Assert.IsNull(fixture.client.FindMemoizedGetter(key), "The departed answers left with the departed rows.");
+            var plant = new NeoMemberClassWritable(fixture.client, "member-plant-entry", "plant-0", NeoValueOwnership.Save);
+            Assert.AreEqual(105, Convert.ToInt32(plant.Get<NeoMemberNSProperty>("Tally").Compute("plant-0").value));
+        }
+
+        [Test]
         public void APartitionUnloadRunsOnUnloadOverItsDepartedRows()
         {
             using Fixture fixture = BuildHooked(plants: 0, configure: data =>

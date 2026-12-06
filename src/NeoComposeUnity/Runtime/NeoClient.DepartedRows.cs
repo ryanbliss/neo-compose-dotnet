@@ -16,7 +16,7 @@ namespace NeoCompose.Runtime
         // keeps the id's rows as a departed node. Lifecycle hooks in the drain
         // at that boundary read through them, and the drain drops them.
 
-        private enum DepartedReads
+        internal enum DepartedReads
         {
             // Outside lifecycle hooks: departed rows are invisible.
             None,
@@ -216,6 +216,7 @@ namespace NeoCompose.Runtime
                 if (valueNodes.TryGetValue(node.id, out NeoValueNode? held) && ReferenceEquals(held, node))
                     node.live = true;
             heldReplacements.Clear();
+            ForgetDepartedViewGetters();
         }
     }
 }
