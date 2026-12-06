@@ -303,7 +303,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         {
             var result = client.ScriptGridQueries.Invoke("system_df1c2d06-eeec-5340-addc-740f3668c9e4", this, new object?[] { });
             var resolvedVector = NeoGeneratedTypesSupport.ReadVector2IntValue(result);
-            return resolvedVector ?? throw new InvalidOperationException("NSProperty returned null for a required Vector2Int value.");
+            return resolvedVector ?? throw new InvalidOperationException("NSFunction returned null for a required Vector2Int value.");
         }
 
         /// <summary>

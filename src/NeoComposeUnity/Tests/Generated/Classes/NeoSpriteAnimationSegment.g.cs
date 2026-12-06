@@ -11,7 +11,7 @@ using UnityEngine;
 
 namespace Assets.Scripts.Neo
 {
-    public interface IReadOnlyNeoSpriteAnimationSegment : IReadOnlyNeoAnimationSegment<Sprite>
+    public interface IReadOnlyNeoSpriteAnimationSegment : IReadOnlyNeoAnimationSegment<Sprite?>
     {
         new bool IsReadOnly { get; }
 
@@ -22,19 +22,19 @@ namespace Assets.Scripts.Neo
         bool TryWritable(out NeoSpriteAnimationSegment writable);
     }
 
-    public partial class NeoSpriteAnimationSegment : NeoAnimationSegment<Sprite>, IReadOnlyNeoSpriteAnimationSegment
+    public partial class NeoSpriteAnimationSegment : NeoAnimationSegment<Sprite?>, IReadOnlyNeoSpriteAnimationSegment
     {
         internal NeoSpriteAnimationSegment(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, isReadOnly, inheritedStorageOwnership)
         {
         }
 
-        public NeoSpriteAnimationSegment(int? Duration = null, IEnumerable<NeoAnimationSegmentFrame<Sprite>>? Frames = null)
+        public NeoSpriteAnimationSegment(int? Duration = null, IEnumerable<NeoAnimationSegmentFrame<Sprite?>>? Frames = null)
             : this(TestProjectNeo.RequireInstance().Client, CreateFactoryNode(Duration, Frames), false, NeoValueOwnership.Session)
         {
         }
 
-        private static NeoMemberClassWritable CreateFactoryNode(int? Duration = null, IEnumerable<NeoAnimationSegmentFrame<Sprite>>? Frames = null)
+        private static NeoMemberClassWritable CreateFactoryNode(int? Duration = null, IEnumerable<NeoAnimationSegmentFrame<Sprite?>>? Frames = null)
         {
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
@@ -89,13 +89,13 @@ namespace Assets.Scripts.Neo
             return TryWritable<NeoSpriteAnimationSegment>(out writable);
         }
 
-        NeoReadOnlyList<IReadOnlyNeoAnimationSegmentFrame<Sprite>> IReadOnlyNeoAnimationSegment<Sprite>.Frames
+        NeoReadOnlyList<IReadOnlyNeoAnimationSegmentFrame<Sprite?>> IReadOnlyNeoAnimationSegment<Sprite?>.Frames
         {
             get
             {
                 var memberNode = node.Get<NeoMemberList>("Frames");
-                if (TryGetStoredView<NeoReadOnlyList<IReadOnlyNeoAnimationSegmentFrame<Sprite>>>("Frames", memberNode, out var cached)) return cached;
-                return CacheStoredView("Frames", memberNode, new NeoReadOnlyList<IReadOnlyNeoAnimationSegmentFrame<Sprite>>(client, memberNode, (client, child) => global::Assets.Scripts.Neo.NeoAnimationSegmentFrame<Sprite>.Create(client, (NeoMemberClass)child)));
+                if (TryGetStoredView<NeoReadOnlyList<IReadOnlyNeoAnimationSegmentFrame<Sprite?>>>("Frames", memberNode, out var cached)) return cached;
+                return CacheStoredView("Frames", memberNode, new NeoReadOnlyList<IReadOnlyNeoAnimationSegmentFrame<Sprite?>>(client, memberNode, (client, child) => global::Assets.Scripts.Neo.NeoAnimationSegmentFrame<Sprite?>.Create(client, (NeoMemberClass)child)));
             }
         }
 
@@ -105,7 +105,7 @@ namespace Assets.Scripts.Neo
 
             public static readonly NeoField<int> Duration = new("Duration");
 
-            public static readonly NeoField<NeoList<NeoAnimationSegmentFrame<Sprite>>> Frames = new("Frames");
+            public static readonly NeoField<NeoList<NeoAnimationSegmentFrame<Sprite?>>> Frames = new("Frames");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()

@@ -105,7 +105,7 @@ namespace NeoCompose.Tests.InterfaceParity
         public T Pick(int index)
         {
             var result = InvokeFunction("Pick", (object?)(index));
-            return NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<T>(client, result, false, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "NSProperty result")!;
+            return NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<T>(client, result, false, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "NSFunction result")!;
         }
 
         IReadOnlyList<T> IContainer<T>.Contents => ((IReadOnlyCrate<T>)this).Contents;

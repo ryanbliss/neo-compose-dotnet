@@ -301,7 +301,7 @@ namespace NeoCompose.Tests.P127TypesParity
         public IReadOnlyList<Vector2Int> Cells(Vector2Int origin)
         {
             var result = client.ScriptGridQueries.Invoke("system_c72d9b09-fc4c-55db-b763-f1954a536069", this, new object?[] { origin });
-            return NeoGeneratedTypesSupport.ReadScriptList<Vector2Int>(result, resultEntry => { var resolvedVector = NeoGeneratedTypesSupport.ReadVector2IntValue(resultEntry); return resolvedVector ?? throw new InvalidOperationException("NSProperty returned null for a required Vector2Int value."); });
+            return NeoGeneratedTypesSupport.ReadScriptList<Vector2Int>(result, resultEntry => { var resolvedVector = NeoGeneratedTypesSupport.ReadVector2IntValue(resultEntry); return resolvedVector ?? throw new InvalidOperationException("NSFunction returned null for a required Vector2Int value."); });
         }
 
         /// <summary>

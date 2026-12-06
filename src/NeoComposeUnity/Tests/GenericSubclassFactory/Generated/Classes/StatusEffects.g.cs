@@ -152,7 +152,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
         public T Get(StatusEffectKind kind)
         {
             var result = InvokeFunction("Get", (object?)(kind.OptionId()));
-            return NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<T>(client, result, false, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "NSProperty result")!;
+            return NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<T>(client, result, false, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "NSFunction result")!;
         }
 
         public sealed class Fields
