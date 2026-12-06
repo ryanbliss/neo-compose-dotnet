@@ -105,6 +105,7 @@ namespace NeoCompose.Tests
             string id = ClonePlacementObject(client).valueId!;
             var script = client.CreateGetterContext(NeoValueOwnership.Session);
             var local = NSGetterEvaluator.EvaluatePointer(Reference(id), new NeoScriptScope(0), script)!;
+            // Builds the alias index the spawn's promotion walks.
             Assert.IsNotNull(script.rowAliases);
             BoundRowCache(client, script, fillers);
 

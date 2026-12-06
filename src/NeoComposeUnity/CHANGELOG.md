@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Fixed: a script that spawns a record and then reads one of its structured fields, as in `TrySpawn(cell, drop); drop.Position = new(drop.Position.x + 0.5, …)`, no longer fails now and then with "Cannot index into string with key 'x'". When the shared row cache passed its bound mid-script, the next evaluation context got a new reverse index, a nested context enrolled the script's record in it, and the script could no longer trace the record to its row. The cache is now bounded in place, so every context keeps one reverse index (#606). No API changes.
+- Fixed: a script that spawns a record and then reads one of its structured fields, as in `TrySpawn(cell, drop); drop.Position = new(drop.Position.x + 0.5, …)`, no longer fails now and then with "Cannot index into string with key 'x'". When the shared row cache passed its bound mid-script, the running script was left on a retired evaluation graph that later commits no longer refreshed. The cache is now bounded in place, so a running script stays on the live graph (#606). No API changes.
 
 ## [0.85.0] - 2026-12-05
 
