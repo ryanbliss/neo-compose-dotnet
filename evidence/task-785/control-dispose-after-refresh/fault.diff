@@ -1,0 +1,18 @@
+--- a/src/NeoComposeUnity/Editor/NeoPostSynchronizeTaskCoordinator.cs
++++ b/src/NeoComposeUnity/Editor/NeoPostSynchronizeTaskCoordinator.cs
+@@ -494,7 +494,6 @@
+             {
+                 // A generated project allows one live instance, and a binding's
+                 // preview refresh may build its own.
+-                project.Dispose();
+             }
+             cancellationToken.ThrowIfCancellationRequested();
+             RequireAuthoritative(generation.GenerationId, cancellationToken);
+@@ -504,6 +503,7 @@
+                 generation.ProjectId,
+                 generation.VersionId,
+                 cancellationToken);
++            project.Dispose(); // T785 FAULTY CONTROL: disposed after the preview refresh
+             cancellationToken.ThrowIfCancellationRequested();
+             RequireAuthoritative(generation.GenerationId, cancellationToken);
+         }

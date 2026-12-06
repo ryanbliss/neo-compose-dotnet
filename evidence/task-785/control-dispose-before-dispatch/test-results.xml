@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Failed(Child)" total="4" passed="1" failed="3" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-06 02:53:56Z" end-time="2026-12-06 02:53:57Z" duration="0.6709125">
+  <test-suite type="TestSuite" id="1000" name="HelloWorld" fullname="HelloWorld" runstate="Runnable" testcasecount="5666" result="Failed" site="Child" start-time="2026-12-06 02:53:56Z" end-time="2026-12-06 02:53:57Z" duration="0.670913" total="4" passed="1" failed="3" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="SetUpFixture" id="1002" name="NeoCompose.Unity.Tests.dll" fullname="MuteAudioDuringTests" classname="MuteAudioDuringTests" runstate="Runnable" testcasecount="5598" result="Failed" site="Child" start-time="2026-12-06 02:53:56Z" end-time="2026-12-06 02:53:57Z" duration="0.624239" total="4" passed="1" failed="3" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="45062" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="7235" name="NeoCompose" fullname="NeoCompose" runstate="Runnable" testcasecount="5598" result="Failed" site="Child" start-time="2026-12-06 02:53:56Z" end-time="2026-12-06 02:53:57Z" duration="0.575625" total="4" passed="1" failed="3" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="7236" name="Tests" fullname="NeoCompose.Tests" runstate="Runnable" testcasecount="5598" result="Failed" site="Child" start-time="2026-12-06 02:53:56Z" end-time="2026-12-06 02:53:57Z" duration="0.534560" total="4" passed="1" failed="3" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestFixture" id="4354" name="NeoPostSynchronizeRunProjectTests" fullname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" classname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" runstate="Runnable" testcasecount="4" result="Failed" site="Child" start-time="2026-12-06 02:53:56Z" end-time="2026-12-06 02:53:57Z" duration="0.475819" total="4" passed="1" failed="3" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-case id="4358" name="CanceledTask_StillDisposesTheRunsProject" fullname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.CanceledTask_StillDisposesTheRunsProject" methodname="CanceledTask_StillDisposesTheRunsProject" classname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" runstate="Runnable" seed="24720680" result="Failed" start-time="2026-12-06 02:53:56Z" end-time="2026-12-06 02:53:57Z" duration="0.300172" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <failure>
+                <message><![CDATA[  The task is still running.
+  Expected: False
+  But was:  True
+]]></message>
+                <stack-trace><![CDATA[at NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.CanceledTask_StillDisposesTheRunsProject () [0x00131] in /Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T024313Z-90518/task-785-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoPostSynchronizeRunProjectTests.cs:185
+at UnityEngine.TestTools.TestRunner.TestTaskWrapper+<Execute>d__2.MoveNext () [0x00063] in ./Library/PackageCache/com.unity.test-framework@01a8b42f9cf6/UnityEngine.TestRunner/TestRunner/TestTaskWrapper.cs:31
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__8.MoveNext () [0x0003a] in ./Library/PackageCache/com.unity.test-framework@01a8b42f9cf6/UnityEngine.TestRunner/NUnitExtensions/Attributes/TestEnumerator.cs:52
+]]></stack-trace>
+              </failure>
+            </test-case>
+            <test-case id="4355" name="DataOnlyExport_OneLoadServesBothTasksAndIsDisposedBeforePreviewRefresh" fullname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.DataOnlyExport_OneLoadServesBothTasksAndIsDisposedBeforePreviewRefresh" methodname="DataOnlyExport_OneLoadServesBothTasksAndIsDisposedBeforePreviewRefresh" classname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" runstate="Runnable" seed="873567064" result="Failed" start-time="2026-12-06 02:53:57Z" end-time="2026-12-06 02:53:57Z" duration="0.044417" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <failure>
+                <message><![CDATA[  v-dict got a disposed project.
+  Expected: False
+  But was:  True
+]]></message>
+                <stack-trace><![CDATA[at NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.AssertEachTaskReadTheRunsLiveProject (System.Collections.Generic.IReadOnlyList`1[T] handled, NeoCompose.Runtime.NeoProjectClient loaded) [0x00053] in /Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T024313Z-90518/task-785-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoPostSynchronizeRunProjectTests.cs:203
+at NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.DataOnlyExport_OneLoadServesBothTasksAndIsDisposedBeforePreviewRefresh () [0x00153] in /Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T024313Z-90518/task-785-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoPostSynchronizeRunProjectTests.cs:74
+at UnityEngine.TestTools.TestRunner.TestTaskWrapper+<Execute>d__2.MoveNext () [0x00063] in ./Library/PackageCache/com.unity.test-framework@01a8b42f9cf6/UnityEngine.TestRunner/TestRunner/TestTaskWrapper.cs:31
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__8.MoveNext () [0x0003a] in ./Library/PackageCache/com.unity.test-framework@01a8b42f9cf6/UnityEngine.TestRunner/NUnitExtensions/Attributes/TestEnumerator.cs:52
+]]></stack-trace>
+              </failure>
+            </test-case>
+            <test-case id="4357" name="FailedTask_StillDisposesTheRunsProject" fullname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.FailedTask_StillDisposesTheRunsProject" methodname="FailedTask_StillDisposesTheRunsProject" classname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" runstate="Runnable" seed="313544398" result="Passed" start-time="2026-12-06 02:53:57Z" end-time="2026-12-06 02:53:57Z" duration="0.055742" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4356" name="GeneratedCSharpExport_ResumedRunGivesTheRemainingTaskItsOneLoad" fullname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.GeneratedCSharpExport_ResumedRunGivesTheRemainingTaskItsOneLoad" methodname="GeneratedCSharpExport_ResumedRunGivesTheRemainingTaskItsOneLoad" classname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" runstate="Runnable" seed="1511180539" result="Failed" start-time="2026-12-06 02:53:57Z" end-time="2026-12-06 02:53:57Z" duration="0.069389" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <failure>
+                <message><![CDATA[  v-elem-champion-fire got a disposed project.
+  Expected: False
+  But was:  True
+]]></message>
+                <stack-trace><![CDATA[at NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.AssertEachTaskReadTheRunsLiveProject (System.Collections.Generic.IReadOnlyList`1[T] handled, NeoCompose.Runtime.NeoProjectClient loaded) [0x00053] in /Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T024313Z-90518/task-785-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoPostSynchronizeRunProjectTests.cs:203
+at NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.GeneratedCSharpExport_ResumedRunGivesTheRemainingTaskItsOneLoad () [0x0035a] in /Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T024313Z-90518/task-785-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoPostSynchronizeRunProjectTests.cs:138
+at UnityEngine.TestTools.TestRunner.TestTaskWrapper+<Execute>d__2.MoveNext () [0x00063] in ./Library/PackageCache/com.unity.test-framework@01a8b42f9cf6/UnityEngine.TestRunner/TestRunner/TestTaskWrapper.cs:31
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__8.MoveNext () [0x0003a] in ./Library/PackageCache/com.unity.test-framework@01a8b42f9cf6/UnityEngine.TestRunner/NUnitExtensions/Attributes/TestEnumerator.cs:52
+]]></stack-trace>
+              </failure>
+              <output><![CDATA[<b><color=#2EA3FF>MCP-FOR-UNITY</color></b>: [TestRunnerNoThrottle] Restored Interaction Mode after test run.
+Saving results to: /Users/jameshunt/Library/Application Support/NeoLaneRun-0cd5f17c57878314/HelloWorld/TestResults.xml
+]]></output>
+            </test-case>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

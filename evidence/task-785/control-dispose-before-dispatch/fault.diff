@@ -1,0 +1,10 @@
+--- a/src/NeoComposeUnity/Editor/NeoComposePostSynchronizeProcessor.cs
++++ b/src/NeoComposeUnity/Editor/NeoComposePostSynchronizeProcessor.cs
+@@ -266,6 +266,7 @@
+                 throw;
+             }
+ 
++            project.Dispose(); // T785 FAULTY CONTROL: disposed before dispatch
+             await completionPipeline.RunAsync(
+                 generation,
+                 project,

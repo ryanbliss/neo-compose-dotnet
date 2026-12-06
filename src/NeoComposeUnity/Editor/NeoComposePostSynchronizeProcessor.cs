@@ -122,18 +122,14 @@ namespace NeoCompose.Unity.Editor
                 activeCancellation = cancellation;
                 activeGenerationId = generation.GenerationId;
 
-                using (TaskCoordinator.BeginCollection(generation))
-                {
-                    await RunAsync(
-                        dataSource,
-                        projectData,
-                        generation.AssetDatabasePath,
-                        generatedProjectType,
-                        cancellation.Token);
-                }
-
-                await CompletionPipeline.RunAsync(
+                await RunAsync(
                     generation,
+                    dataSource,
+                    projectData,
+                    generatedProjectType,
+                    TaskCoordinator,
+                    CompletionPipeline,
+                    LoadGeneratedProjectAsync,
                     cancellation.Token,
                     descriptor => SetStatus(
                         $"Completing synchronized artifact '{descriptor.Name}' " +
@@ -220,12 +216,28 @@ namespace NeoCompose.Unity.Editor
             }
         }
 
-        private static async Awaitable RunAsync(
+        /// <summary>
+        /// One run's work, from its one whole-project load to the preview
+        /// refresh. The run loads the generated project once, synchronizes the
+        /// generated tile assets and calls each value's
+        /// <see cref="NeoGeneratedClassValue.OnDidSynchronize"/> with it, then
+        /// hands it to <paramref name="completionPipeline"/>, which gives it to
+        /// every task it dispatches and disposes it after the last one. A run
+        /// resumed after a domain reload is run again whole: it loads once, and
+        /// the tasks not yet succeeded get that load.
+        /// </summary>
+        internal static async Awaitable RunAsync(
+            NeoPostSynchronizeGenerationState generation,
             NeoJsonProjectDataSource dataSource,
             ProjectData projectData,
-            string assetDatabasePath,
             Type generatedProjectType,
-            CancellationToken cancellationToken)
+            NeoPostSynchronizeTaskCoordinator taskCoordinator,
+            NeoPostSynchronizeCompletionPipeline completionPipeline,
+            Func<Type, NeoProjectStore, string, CancellationToken, Awaitable<NeoProjectClient>>
+                loadProject,
+            CancellationToken cancellationToken,
+            Action<NeoPostSynchronizeTaskDescriptor>? onTaskStarted = null,
+            Action? onBeforePreviewRefresh = null)
         {
             // Immutable animation definitions may have changed. Stop live
             // players and discard compiled clip caches before callbacks see
@@ -235,11 +247,38 @@ namespace NeoCompose.Unity.Editor
                 dataSource: dataSource,
                 localStore: new NeoInMemoryLocalSaveStore(),
                 loadUserFile: false);
-            using var project = await LoadGeneratedProjectAsync(
-                generatedProjectType,
-                store,
-                assetDatabasePath,
-                cancellationToken);
+            NeoProjectClient? project = null;
+            try
+            {
+                using (taskCoordinator.BeginCollection(generation))
+                {
+                    project = await loadProject(
+                        generatedProjectType,
+                        store,
+                        generation.AssetDatabasePath,
+                        cancellationToken);
+                    Synchronize(project, projectData, generation.AssetDatabasePath);
+                }
+            }
+            catch
+            {
+                project?.Dispose();
+                throw;
+            }
+
+            await completionPipeline.RunAsync(
+                generation,
+                project,
+                cancellationToken,
+                onTaskStarted,
+                onBeforePreviewRefresh);
+        }
+
+        private static void Synchronize(
+            NeoProjectClient project,
+            ProjectData projectData,
+            string assetDatabasePath)
+        {
             var synchronized = new HashSet<string>();
             NeoClient client = project.Client;
             SynchronizeGeneratedTileAssets(

@@ -1,0 +1,134 @@
+{
+  "format": "unity-csharp/2",
+  "mode": "worktree",
+  "worktree": {
+    "path": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T024313Z-90518/task-785-a1-neo-compose-dotnet",
+    "head": "e56ef3d14656c31af41b24c16e8382fb94826695",
+    "merging": false,
+    "files": 2950,
+    "absent": []
+  },
+  "project": "samples/HelloWorld",
+  "arguments": [],
+  "tests": {
+    "platform": "EditMode",
+    "filter": "NeoCompose.Tests.NeoPostSynchronizeRunProjectTests",
+    "results": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T024313Z-90518/task-785-a1/.artifacts/unity-csharp/worktree/run/test-results.xml",
+    "testLog": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T024313Z-90518/task-785-a1/.artifacts/unity-csharp/worktree/run/test-log.jsonl",
+    "result": "Failed(Child)",
+    "total": 4,
+    "passed": 0,
+    "failed": 4,
+    "inconclusive": 0,
+    "skipped": 0,
+    "failures": [
+      {
+        "name": "NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.CanceledTask_StillDisposesTheRunsProject",
+        "message": "  Expected: True\n  But was:  False",
+        "kind": "assertion",
+        "at": {
+          "file": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T024313Z-90518/task-785-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoPostSynchronizeRunProjectTests.cs",
+          "line": 190
+        },
+        "errors": []
+      },
+      {
+        "name": "NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.DataOnlyExport_OneLoadServesBothTasksAndIsDisposedBeforePreviewRefresh",
+        "message": "  The run's project was still live at the preview refresh.\n  Expected: True\n  But was:  False",
+        "kind": "assertion",
+        "at": {
+          "file": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T024313Z-90518/task-785-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoPostSynchronizeRunProjectTests.cs",
+          "line": 376
+        },
+        "errors": []
+      },
+      {
+        "name": "NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.FailedTask_StillDisposesTheRunsProject",
+        "message": "  Expected: True\n  But was:  False",
+        "kind": "assertion",
+        "at": {
+          "file": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T024313Z-90518/task-785-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoPostSynchronizeRunProjectTests.cs",
+          "line": 162
+        },
+        "errors": []
+      },
+      {
+        "name": "NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.GeneratedCSharpExport_ResumedRunGivesTheRemainingTaskItsOneLoad",
+        "message": "  The run's project was still live at the preview refresh.\n  Expected: True\n  But was:  False",
+        "kind": "assertion",
+        "at": {
+          "file": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T024313Z-90518/task-785-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoPostSynchronizeRunProjectTests.cs",
+          "line": 376
+        },
+        "errors": []
+      }
+    ],
+    "logged": {
+      "kept": 0,
+      "other": 12,
+      "outside": 0
+    }
+  },
+  "outcome": "tests-failed",
+  "reason": "4 of 4 tests failed",
+  "errors": [],
+  "errorCount": 0,
+  "editor": {
+    "path": "/Applications/Unity/Unity-6000.6.9f1/Unity.app/Contents/MacOS/Unity",
+    "version": "6000.6.9f1",
+    "revision": "8c45277fb9c5"
+  },
+  "runner": {
+    "commit": "2a2a0153791755e8e113c2a71325f47a8b89a374",
+    "changed": []
+  },
+  "copy": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T024313Z-90518/task-785-a1/.artifacts/unity-csharp/worktree/tree",
+  "copyChanges": [
+    "samples/HelloWorld/ProjectSettings/ProjectAuditorSettings.asset",
+    "samples/HelloWorld/ProjectSettings/ProjectVersion.txt"
+  ],
+  "worktreeChanges": [],
+  "exitCode": 2,
+  "signal": null,
+  "timedOut": false,
+  "wallSeconds": 37,
+  "graphics": true,
+  "userData": {
+    "company": "NeoLaneRun-49f293dde31262d3",
+    "product": "HelloWorld",
+    "settings": "rewritten",
+    "persistentDataPath": "/Users/jameshunt/Library/Application Support/NeoLaneRun-49f293dde31262d3/HelloWorld",
+    "preferences": "/Users/jameshunt/Library/Preferences/unity.NeoLaneRun-49f293dde31262d3.HelloWorld.plist",
+    "removed": [
+      "/Users/jameshunt/Library/Application Support/NeoLaneRun-49f293dde31262d3",
+      "/Users/jameshunt/Library/Preferences/unity.NeoLaneRun-49f293dde31262d3.HelloWorld.plist"
+    ],
+    "left": [],
+    "restored": true,
+    "defaults": {
+      "status": 0,
+      "message": ""
+    }
+  },
+  "assemblies": [
+    {
+      "name": "HelloWorld",
+      "definition": "Assets/Scripts/HelloWorld.asmdef",
+      "built": true
+    },
+    {
+      "name": "HelloWorld.PlayMode.Tests",
+      "definition": "Assets/Tests/PlayMode/HelloWorld.PlayMode.Tests.asmdef",
+      "built": true
+    },
+    {
+      "name": "Tests",
+      "definition": "Assets/Tests/HelloWorld.Tests.asmdef",
+      "built": true
+    }
+  ],
+  "lockChanges": [],
+  "manifestChanged": false,
+  "log": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T024313Z-90518/task-785-a1/.artifacts/unity-csharp/worktree/run/unity.log",
+  "result": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T024313Z-90518/task-785-a1/.artifacts/unity-csharp/worktree/run/result.json"
+}

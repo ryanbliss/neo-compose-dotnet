@@ -17,8 +17,10 @@ namespace NeoCompose.Unity.Editor
     public sealed class NeoPostSynchronizeTaskContext
     {
         internal NeoPostSynchronizeTaskContext(
-            NeoPostSynchronizeTaskDescriptor descriptor)
+            NeoPostSynchronizeTaskDescriptor descriptor,
+            NeoProjectClient project)
         {
+            Project = project ?? throw new ArgumentNullException(nameof(project));
             GenerationId = descriptor.GenerationId;
             ProjectId = descriptor.ProjectId;
             VersionId = descriptor.VersionId;
@@ -58,6 +60,17 @@ namespace NeoCompose.Unity.Editor
             get;
         }
         public int Attempt
+        {
+            get;
+        }
+
+        /// <summary>
+        /// The generated project the run loaded from this export, the same
+        /// instance for every task of the run. It stays loaded until the
+        /// handler's <see cref="Awaitable"/> ends; the run disposes it after its
+        /// last task, so a handler never disposes it.
+        /// </summary>
+        public NeoProjectClient Project
         {
             get;
         }
@@ -300,11 +313,14 @@ namespace NeoCompose.Unity.Editor
 
         internal async Awaitable DispatchAsync(
             NeoPostSynchronizeGenerationState generation,
+            NeoProjectClient project,
             CancellationToken cancellationToken,
             Action<NeoPostSynchronizeTaskDescriptor>? onStarted = null)
         {
             if (generation == null)
                 throw new ArgumentNullException(nameof(generation));
+            if (project == null)
+                throw new ArgumentNullException(nameof(project));
             var ordered = generation.Tasks
                 .OrderBy(descriptor => descriptor.Order)
                 .ThenBy(descriptor => descriptor.Kind, StringComparer.Ordinal)
@@ -340,7 +356,7 @@ namespace NeoCompose.Unity.Editor
                 try
                 {
                     await handler(
-                        new NeoPostSynchronizeTaskContext(descriptor),
+                        new NeoPostSynchronizeTaskContext(descriptor, project),
                         cancellationToken);
                     cancellationToken.ThrowIfCancellationRequested();
                     RequireAuthoritative(generation.GenerationId, cancellationToken);
@@ -431,7 +447,9 @@ namespace NeoCompose.Unity.Editor
     /// Orders durable artifact tasks before TileGrid preview refresh. Keeping the
     /// refresh operation as a constructor dependency makes the ordering a normal
     /// production seam and lets integrations exercise the same pipeline without
-    /// replacing global editor behavior.
+    /// replacing global editor behavior. The pipeline owns the run's loaded
+    /// project: every task gets it, and it is disposed after the last task and
+    /// before the preview refresh, on success, failure and cancellation alike.
     /// </summary>
     internal sealed class NeoPostSynchronizeCompletionPipeline
     {
@@ -455,17 +473,29 @@ namespace NeoCompose.Unity.Editor
 
         internal async Awaitable RunAsync(
             NeoPostSynchronizeGenerationState generation,
+            NeoProjectClient project,
             CancellationToken cancellationToken,
             Action<NeoPostSynchronizeTaskDescriptor>? onTaskStarted = null,
             Action? onBeforePreviewRefresh = null)
         {
-            if (generation == null)
-                throw new ArgumentNullException(nameof(generation));
-
-            await taskCoordinator.DispatchAsync(
-                generation,
-                cancellationToken,
-                onTaskStarted);
+            if (project == null)
+                throw new ArgumentNullException(nameof(project));
+            try
+            {
+                if (generation == null)
+                    throw new ArgumentNullException(nameof(generation));
+                await taskCoordinator.DispatchAsync(
+                    generation,
+                    project,
+                    cancellationToken,
+                    onTaskStarted);
+            }
+            finally
+            {
+                // A generated project allows one live instance, and a binding's
+                // preview refresh may build its own.
+                project.Dispose();
+            }
             cancellationToken.ThrowIfCancellationRequested();
             RequireAuthoritative(generation.GenerationId, cancellationToken);
             onBeforePreviewRefresh?.Invoke();

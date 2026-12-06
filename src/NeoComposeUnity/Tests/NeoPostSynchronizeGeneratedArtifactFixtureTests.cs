@@ -11,6 +11,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using NeoCompose.Runtime;
 using NeoCompose.Unity.Editor;
 using Newtonsoft.Json;
@@ -269,9 +270,10 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void Handler_FirstRunCreatesArtifactKeyedByGridValueId()
+        public async Task Handler_FirstRunCreatesArtifactKeyedByGridValueId()
         {
-            RunHandler();
+            using var project = await NeoPostSynchronizeTestProject.LoadAsync();
+            RunHandler(project);
 
             var asset = LoadArtifact();
             Assert.AreEqual(OwnerValueId, asset.OwnerValueId);
@@ -284,9 +286,10 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void Handler_SemanticChangeUpdatesInPlaceAndPreservesGuid()
+        public async Task Handler_SemanticChangeUpdatesInPlaceAndPreservesGuid()
         {
-            RunHandler();
+            using var project = await NeoPostSynchronizeTestProject.LoadAsync();
+            RunHandler(project);
             string assetPath = FixtureNavigationArtifactHandler.AssetPathFor(OwnerValueId);
             string originalGuid = AssetDatabase.AssetPathToGUID(assetPath);
             var original = LoadArtifact();
@@ -295,7 +298,7 @@ namespace NeoCompose.Tests
             fixture.RequireGrid(OwnerValueId).FixtureStaticObstacleObjectLayer[0].X += 1f;
             WriteFixture(fixture);
 
-            RunHandler();
+            RunHandler(project);
 
             var updated = LoadArtifact();
             Assert.AreEqual(originalGuid, AssetDatabase.AssetPathToGUID(assetPath));
@@ -305,14 +308,15 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void Handler_UnchangedSemanticHashSkipsAssetWrite()
+        public async Task Handler_UnchangedSemanticHashSkipsAssetWrite()
         {
-            RunHandler();
+            using var project = await NeoPostSynchronizeTestProject.LoadAsync();
+            RunHandler(project);
             var original = LoadArtifact();
             string originalHash = original.ContentHash;
             int originalRevision = original.Revision;
 
-            RunHandler();
+            RunHandler(project);
 
             var unchanged = LoadArtifact();
             Assert.AreEqual(originalHash, unchanged.ContentHash);
@@ -342,9 +346,10 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void Handler_FailureBeforeCommitPreservesLastGoodArtifact()
+        public async Task Handler_FailureBeforeCommitPreservesLastGoodArtifact()
         {
-            RunHandler();
+            using var project = await NeoPostSynchronizeTestProject.LoadAsync();
+            RunHandler(project);
             string assetPath = FixtureNavigationArtifactHandler.AssetPathFor(OwnerValueId);
             string originalGuid = AssetDatabase.AssetPathToGUID(assetPath);
             var original = LoadArtifact();
@@ -360,7 +365,7 @@ namespace NeoCompose.Tests
             WriteFixture(fixture);
             FixtureNavigationArtifactHandler.FailBeforeCommit = true;
 
-            var error = Assert.Throws<InvalidOperationException>(() => RunHandler());
+            var error = Assert.Throws<InvalidOperationException>(() => RunHandler(project));
 
             StringAssert.Contains("before committing", error!.Message);
             var preserved = LoadArtifact();
@@ -371,9 +376,10 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void ReloadRecovery_RetriesCommittedArtifactInPlaceAfterHandlerRegistrationReturns()
+        public async Task ReloadRecovery_RetriesCommittedArtifactInPlaceAfterHandlerRegistrationReturns()
         {
-            var persistence = new FixtureTaskPersistence();
+            using var project = await NeoPostSynchronizeTestProject.LoadAsync();
+            var persistence = new NeoPostSynchronizeMemoryPersistence();
             var generation = CreateGeneration();
             persistence.Save(generation);
             var coordinator = new NeoPostSynchronizeTaskCoordinator(persistence);
@@ -387,7 +393,7 @@ namespace NeoCompose.Tests
             interrupted.State = NeoPostSynchronizeTaskState.Running;
             interrupted.Attempt = 1;
             persistence.Save(generation);
-            RunHandler(new NeoPostSynchronizeTaskContext(interrupted));
+            RunHandler(new NeoPostSynchronizeTaskContext(interrupted, project));
             string assetPath = FixtureNavigationArtifactHandler.AssetPathFor(OwnerValueId);
             string committedGuid = AssetDatabase.AssetPathToGUID(assetPath);
             int committedRevision = LoadArtifact().Revision;
@@ -402,7 +408,7 @@ namespace NeoCompose.Tests
                 FixtureNavigationArtifactHandler.HandleAsync);
 
             recoveredCoordinator
-                .DispatchAsync(recovered, CancellationToken.None)
+                .DispatchAsync(recovered, project, CancellationToken.None)
                 .GetAwaiter()
                 .GetResult();
 
@@ -438,9 +444,9 @@ namespace NeoCompose.Tests
                 FixtureNavigationArtifactHandler.ComputeContentHash(grid));
         }
 
-        private static void RunHandler()
+        private static void RunHandler(NeoProjectClient project)
         {
-            RunHandler(CreateContext());
+            RunHandler(CreateContext(project));
         }
 
         private static void RunHandler(NeoPostSynchronizeTaskContext context)
@@ -451,7 +457,7 @@ namespace NeoCompose.Tests
                 .GetResult();
         }
 
-        private static NeoPostSynchronizeTaskContext CreateContext() =>
+        private static NeoPostSynchronizeTaskContext CreateContext(NeoProjectClient project) =>
             new(new NeoPostSynchronizeTaskDescriptor
             {
                 GenerationId = "fixture-generation",
@@ -462,7 +468,7 @@ namespace NeoCompose.Tests
                 OwnerValueId = OwnerValueId,
                 Name = "Generate fixture navigation-like artifact",
                 Attempt = 1,
-            });
+            }, project);
 
         private static NeoPostSynchronizeGenerationState CreateGeneration() => new()
         {
@@ -553,27 +559,5 @@ namespace NeoCompose.Tests
                 },
             },
         };
-
-        private sealed class FixtureTaskPersistence
-            : INeoPostSynchronizeTaskPersistence
-        {
-            private string? serialized;
-
-            public NeoPostSynchronizeGenerationState? Load() =>
-                string.IsNullOrEmpty(serialized)
-                    ? null
-                    : JsonConvert.DeserializeObject<NeoPostSynchronizeGenerationState>(
-                        serialized!);
-
-            public void Save(NeoPostSynchronizeGenerationState state)
-            {
-                serialized = JsonConvert.SerializeObject(state);
-            }
-
-            public void Clear()
-            {
-                serialized = null;
-            }
-        }
     }
 }

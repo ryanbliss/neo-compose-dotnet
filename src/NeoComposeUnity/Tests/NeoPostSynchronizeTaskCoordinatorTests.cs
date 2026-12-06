@@ -10,7 +10,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using NeoCompose.Runtime;
 using NeoCompose.Unity.Editor;
-using Newtonsoft.Json;
 using NUnit.Framework;
 
 namespace NeoCompose.Tests
@@ -40,7 +39,7 @@ namespace NeoCompose.Tests
         [Test]
         public void Collection_PersistsBeforeReturnAndCoalescesInRequestOrder()
         {
-            var persistence = new MemoryPersistence();
+            var persistence = new NeoPostSynchronizeMemoryPersistence();
             var generation = CreateGeneration();
             persistence.Save(generation);
             var coordinator = new NeoPostSynchronizeTaskCoordinator(persistence);
@@ -75,9 +74,10 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void CompletionPipeline_PersistsSucceededBeforeAwaitingPreview()
+        public async Task CompletionPipeline_PersistsSucceededBeforeAwaitingPreview()
         {
-            var persistence = new MemoryPersistence();
+            var project = await NeoPostSynchronizeTestProject.LoadAsync();
+            var persistence = new NeoPostSynchronizeMemoryPersistence();
             var generation = CollectTwoTasks(persistence);
             var coordinator = new NeoPostSynchronizeTaskCoordinator(persistence);
             var handledOwners = new List<string>();
@@ -104,7 +104,7 @@ namespace NeoCompose.Tests
                     return NeoAwaitable.Completed();
                 });
 
-            pipeline.RunAsync(generation, CancellationToken.None)
+            pipeline.RunAsync(generation, project, CancellationToken.None)
                 .GetAwaiter()
                 .GetResult();
 
@@ -113,9 +113,10 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void CompletionPipeline_PreviewFailurePropagatesAndKeepsDurableState()
+        public async Task CompletionPipeline_PreviewFailurePropagatesAndKeepsDurableState()
         {
-            var persistence = new MemoryPersistence();
+            var project = await NeoPostSynchronizeTestProject.LoadAsync();
+            var persistence = new NeoPostSynchronizeMemoryPersistence();
             var generation = CreateGeneration();
             persistence.Save(generation);
             var coordinator = new NeoPostSynchronizeTaskCoordinator(persistence);
@@ -135,7 +136,7 @@ namespace NeoCompose.Tests
                 (_, _, _) => throw new InvalidOperationException("preview failed"));
 
             var error = Assert.Throws<InvalidOperationException>(() =>
-                pipeline.RunAsync(generation, CancellationToken.None)
+                pipeline.RunAsync(generation, project, CancellationToken.None)
                     .GetAwaiter()
                     .GetResult());
 
@@ -149,7 +150,8 @@ namespace NeoCompose.Tests
         [Test]
         public async Task CompletionPipeline_AwaitsPreviewBeforeCompleting()
         {
-            var persistence = new MemoryPersistence();
+            var project = await NeoPostSynchronizeTestProject.LoadAsync();
+            var persistence = new NeoPostSynchronizeMemoryPersistence();
             var generation = CreateGeneration();
             persistence.Save(generation);
             var coordinator = new NeoPostSynchronizeTaskCoordinator(persistence);
@@ -166,6 +168,7 @@ namespace NeoCompose.Tests
 
             Task observedPipeline = Observe(pipeline.RunAsync(
                 generation,
+                project,
                 CancellationToken.None));
 
             Assert.IsTrue(previewStarted);
@@ -175,9 +178,10 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void Dispatch_MissingHandlerPersistsPinpointedFailure()
+        public async Task Dispatch_MissingHandlerPersistsPinpointedFailure()
         {
-            var persistence = new MemoryPersistence();
+            using var project = await NeoPostSynchronizeTestProject.LoadAsync();
+            var persistence = new NeoPostSynchronizeMemoryPersistence();
             var generation = CreateGeneration();
             persistence.Save(generation);
             var coordinator = new NeoPostSynchronizeTaskCoordinator(persistence);
@@ -190,7 +194,7 @@ namespace NeoCompose.Tests
             }
 
             var error = Assert.Throws<InvalidOperationException>(() =>
-                coordinator.DispatchAsync(generation, CancellationToken.None)
+                coordinator.DispatchAsync(generation, project, CancellationToken.None)
                     .GetAwaiter()
                     .GetResult());
 
@@ -202,9 +206,10 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void Dispatch_HandlerFailurePersistsContextAndFailedState()
+        public async Task Dispatch_HandlerFailurePersistsContextAndFailedState()
         {
-            var persistence = new MemoryPersistence();
+            using var project = await NeoPostSynchronizeTestProject.LoadAsync();
+            var persistence = new NeoPostSynchronizeMemoryPersistence();
             var generation = CreateGeneration();
             persistence.Save(generation);
             var coordinator = new NeoPostSynchronizeTaskCoordinator(persistence);
@@ -220,7 +225,7 @@ namespace NeoCompose.Tests
                 (_, _) => throw new InvalidOperationException("fixture exploded"));
 
             var error = Assert.Throws<InvalidOperationException>(() =>
-                coordinator.DispatchAsync(generation, CancellationToken.None)
+                coordinator.DispatchAsync(generation, project, CancellationToken.None)
                     .GetAwaiter()
                     .GetResult());
 
@@ -234,7 +239,8 @@ namespace NeoCompose.Tests
         [Test]
         public async Task Dispatch_ObservesCancellationAtHandlerAwaitBoundary()
         {
-            var persistence = new MemoryPersistence();
+            using var project = await NeoPostSynchronizeTestProject.LoadAsync();
+            var persistence = new NeoPostSynchronizeMemoryPersistence();
             var generation = CreateGeneration();
             persistence.Save(generation);
             var coordinator = new NeoPostSynchronizeTaskCoordinator(persistence);
@@ -253,6 +259,7 @@ namespace NeoCompose.Tests
 
             UnityEngine.Awaitable dispatch = coordinator.DispatchAsync(
                 generation,
+                project,
                 cancellation.Token);
             cancellation.Cancel();
             handlerCompletion.SetResult();
@@ -264,9 +271,10 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void Dispatch_SupersededGenerationCannotPublishSuccess()
+        public async Task Dispatch_SupersededGenerationCannotPublishSuccess()
         {
-            var persistence = new MemoryPersistence();
+            using var project = await NeoPostSynchronizeTestProject.LoadAsync();
+            var persistence = new NeoPostSynchronizeMemoryPersistence();
             var generation = CreateGeneration();
             persistence.Save(generation);
             var coordinator = new NeoPostSynchronizeTaskCoordinator(persistence);
@@ -291,7 +299,7 @@ namespace NeoCompose.Tests
                 });
 
             Assert.Throws<OperationCanceledException>(() =>
-                coordinator.DispatchAsync(generation, CancellationToken.None)
+                coordinator.DispatchAsync(generation, project, CancellationToken.None)
                     .GetAwaiter()
                     .GetResult());
             Assert.AreEqual("new-generation", persistence.Load()!.GenerationId);
@@ -319,7 +327,7 @@ namespace NeoCompose.Tests
         }
 
         private static NeoPostSynchronizeGenerationState CollectTwoTasks(
-            MemoryPersistence persistence)
+            NeoPostSynchronizeMemoryPersistence persistence)
         {
             var generation = CreateGeneration();
             persistence.Save(generation);
@@ -362,33 +370,6 @@ namespace NeoCompose.Tests
             catch (OperationCanceledException)
             {
                 // Expected.
-            }
-        }
-
-        private sealed class MemoryPersistence : INeoPostSynchronizeTaskPersistence
-        {
-            private string? serialized;
-
-            internal bool WasCleared
-            {
-                get; private set;
-            }
-
-            public NeoPostSynchronizeGenerationState? Load() =>
-                string.IsNullOrEmpty(serialized)
-                    ? null
-                    : JsonConvert.DeserializeObject<NeoPostSynchronizeGenerationState>(
-                        serialized!);
-
-            public void Save(NeoPostSynchronizeGenerationState state)
-            {
-                serialized = JsonConvert.SerializeObject(state);
-            }
-
-            public void Clear()
-            {
-                WasCleared = true;
-                serialized = null;
             }
         }
     }
