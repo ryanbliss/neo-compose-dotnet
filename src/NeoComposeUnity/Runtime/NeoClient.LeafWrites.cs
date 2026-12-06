@@ -87,6 +87,82 @@ namespace NeoCompose.Runtime
                 ObserveScriptWrites(next.id);
             if (!CanWriteLeaf(ownership, next, member, ref node))
                 return false;
+            WriteLeafNow(ownership, next, changedField, node!);
+            return true;
+        }
+
+        /// <summary>
+        /// Stores a structured leaf's field write (<c>Progress.x = 1</c>) in
+        /// place of its committed row, as a scalar assignment's leaf write
+        /// does. It commits now even while a script batch is held, as the
+        /// plan it replaces did. Returns false, having changed nothing, when
+        /// the write needs that plan: see <see cref="PlacementMayReadLeaf"/>.
+        /// </summary>
+        /// <param name="node">The caller's node for <paramref name="next"/>'s id, if it holds one.</param>
+        internal bool TryWriteStructuredLeaf(NeoValueOwnership ownership, MemberValue next, NeoValueNode? node = null)
+        {
+            if (scriptWriteBatch?.Touches(next.id) == true)
+                ObserveScriptWrites(next.id);
+            if (!CanWriteLeaf(ownership, next, null, ref node) || PlacementMayReadLeaf(next.id))
+                return false;
+            // The plan this replaces names no changed field.
+            WriteLeafNow(ownership, next, null, node!);
+            return true;
+        }
+
+        /// <summary>
+        /// Whether a placement could read leaf <paramref name="valueId"/>,
+        /// which no member names here. A scalar assignment asks the same of
+        /// the member it writes (<see cref="IsPlacementMember"/>); this finds
+        /// that member through the plan's placement parent index instead.
+        /// A Position or Cell, a row under a tile or grid, a collection
+        /// entry, a row no class field names and one a built grid index read
+        /// all answer true, and keep the plan's placement validation.
+        /// </summary>
+        private bool PlacementMayReadLeaf(string valueId)
+        {
+            List<string> parents = RentIdList();
+            try
+            {
+                CollectPlacementParents(valueId, parents);
+                if (parents.Count == 0)
+                    return true;
+                foreach (string parentId in parents)
+                {
+                    if (ResolveValueRow(parentId) is not ObjectMemberValue { value: not null } owner
+                        || string.IsNullOrEmpty(owner.classId))
+                        return true;
+                    // An object's other members are plain leaves, as they
+                    // are to a scalar assignment. Every other world kind
+                    // validates the rows under it.
+                    foreach (string kind in WorldKinds(owner.classId))
+                    {
+                        if (kind != "object")
+                            return true;
+                    }
+                    string? key = null;
+                    foreach (var field in owner.value)
+                    {
+                        if (field.Value == valueId)
+                        {
+                            key = field.Key;
+                            break;
+                        }
+                    }
+                    if (key is null or PositionKey or CellKey)
+                        return true;
+                }
+            }
+            finally
+            {
+                ReturnIdList(parents);
+            }
+            return GridDependsOn(valueId);
+        }
+
+        /// <summary>The store and notifications of a leaf write <see cref="CanWriteLeaf"/> admitted.</summary>
+        private void WriteLeafNow(NeoValueOwnership ownership, MemberValue next, string? changedField, NeoValueNode node)
+        {
 #if NEO_COMPOSE_PROFILING
             using var marker = LeafWriteMarker.Auto();
 #endif
@@ -102,7 +178,7 @@ namespace NeoCompose.Runtime
                 MemberValue? previous = null;
                 if (recordListeners)
                     TryGetValue(ownership, next.id, out previous);
-                StoreLeaf(ownership, next, node!);
+                StoreLeaf(ownership, next, node);
                 if (recordListeners)
                     RecordListenerRow(ownership, previous, next);
                 gridLeaf = InvalidateGridLeaf(next.id);
@@ -128,7 +204,6 @@ namespace NeoCompose.Runtime
                 else
                     ReleaseGetterChanges();
             }
-            return true;
         }
 
         /// <summary>
@@ -158,7 +233,7 @@ namespace NeoCompose.Runtime
         /// the same shape at the same id. Stamps the row's map key on the way.
         /// </summary>
         /// <param name="node">A node the caller holds, if any; on success, the live node of <paramref name="next"/>'s id.</param>
-        private bool CanWriteLeaf(NeoValueOwnership ownership, MemberValue next, Member member, ref NeoValueNode? node)
+        private bool CanWriteLeaf(NeoValueOwnership ownership, MemberValue next, Member? member, ref NeoValueNode? node)
         {
             if (ownership == NeoValueOwnership.Asset || !IsLeafRow(next, member))
                 return false;
@@ -231,7 +306,7 @@ namespace NeoCompose.Runtime
             // capture the leaf itself, so siblings keep their memoized results.
         }
 
-        private static bool IsLeafRow(MemberValue row, Member member) => row switch
+        private static bool IsLeafRow(MemberValue row, Member? member) => row switch
         {
             NumberMemberValue or StringMemberValue or BoolMemberValue
                 or Vector2MemberValue or Vector3MemberValue or ColorMemberValue
