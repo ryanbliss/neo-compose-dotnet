@@ -89,6 +89,29 @@ namespace NeoCompose.Tests
             Assert.That(client.SerializeSaveData(), Does.Contain(id));
         }
 
+        // #606: a placement commit inside a script can open the context that
+        // crosses the shared row cache's bound, and that context enrolls the
+        // script's record. The script must still find the record's row.
+        [Test]
+        public void ScriptLocalKeepsItsRowWhenANestedContextBoundsTheRowCache()
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            client.RegisterGeneratedClassFactories(BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            string id = ClonePlacementObject(client).valueId!;
+            var script = client.CreateGetterContext(NeoValueOwnership.Session);
+            var local = NSGetterEvaluator.EvaluatePointer(Reference(id), new NeoScriptScope(0), script);
+            for (int i = 0; i < NeoClient.SharedRowCacheLimit; i++)
+                script.rowUnwrapCache[new NSGetterEvaluator.RowCacheKey(NeoValueOwnership.Session, $"filler-{i}", null)] = null;
+
+            var nested = client.CreateGetterContext(NeoValueOwnership.Session);
+            NSGetterEvaluator.TrackPlacementAlias(local, nested);
+
+            Assert.AreEqual(id, NSGetterEvaluator.FindRowReference(local, script)?.valueId);
+            Assert.AreSame(script.rowUnwrapCache, nested.rowUnwrapCache);
+            Assert.AreEqual(0, nested.rowUnwrapCache.Count);
+        }
+
         [Test]
         public void AuthoredOccurrenceUsesDeclaredSaveFieldStorage()
         {

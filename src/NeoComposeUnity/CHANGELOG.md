@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Fixed: a script that spawns a record and then reads one of its structured fields, as in `TrySpawn(cell, drop); drop.Position = new(drop.Position.x + 0.5, …)`, no longer fails now and then with "Cannot index into string with key 'x'". When the shared row cache passed its bound mid-script, the next evaluation context got a new reverse index, a nested context enrolled the script's record in it, and the script could no longer trace the record to its row. The cache is now bounded in place, so every context keeps one reverse index (#606). No API changes.
+
 ## [0.85.0] - 2026-12-05
 
 - Tests: the vendored registry and globalization parity fixtures carry Compose's new wording for a value that does not convert implicitly, such as "Type 'string' does not convert implicitly to 'ImageRef'.", under the `no-implicit-conversion` rule (ryanbliss/neo-compose#2385). No runtime or API changes.

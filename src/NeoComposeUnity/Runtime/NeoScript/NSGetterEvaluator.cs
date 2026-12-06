@@ -1803,6 +1803,24 @@ namespace NeoCompose.Runtime.NeoScript
             internal void Remove(NeoValueOwnership ownership, string id) => rows.Remove(RowCacheRowKey(ownership, id));
 
             internal bool Contains(RowKey key) => rows.ContainsKey(key);
+
+            private static readonly Predicate<WeakReference<object>> Collected = alias => !alias.TryGetTarget(out _);
+            private readonly List<RowKey> emptied = new();
+
+            /// <summary>
+            /// Drops collected aliases. A row that is read again after each
+            /// cache bound but never written would otherwise keep one dead
+            /// reference per bound.
+            /// </summary>
+            internal void Prune()
+            {
+                foreach (var entry in rows)
+                    if (entry.Value.RemoveAll(Collected) != 0 && entry.Value.Count == 0)
+                        emptied.Add(entry.Key);
+                foreach (RowKey key in emptied)
+                    rows.Remove(key);
+                emptied.Clear();
+            }
         }
 
         // Moves after any list or dictionary becomes or stops being a row
@@ -10985,6 +11003,20 @@ namespace NeoCompose.Runtime.NeoScript
                 if (ctx.client.ExistingValueNode(rowId) is { } node)
                     node.unwrapMemo = null;
             }
+        }
+
+        /// <summary>
+        /// Evicts every canonical unwrap of <paramref name="ctx"/>'s row cache,
+        /// which every context sharing it sees, while aliases keep their rows
+        /// as they do after a single row's eviction.
+        /// </summary>
+        internal static void ClearRowUnwrapCache(Context ctx)
+        {
+            foreach (RowKey row in ctx.rowCacheKeysByRow.Keys)
+                UnwrapMemo.Forget(ctx, row.rowId);
+            ctx.rowUnwrapCache.Clear();
+            ctx.rowCacheKeysByRow.Clear();
+            ctx.BuiltRowAliases?.Prune();
         }
 
         internal static void InvalidateCachedCollection(
