@@ -49,7 +49,7 @@ namespace NeoCompose.Tests
             Assert.IsTrue(NeoLayerLinkRuntime.TryInvoke(NeoLayerLinkRuntime.TrySpawnId, link,
                 new object?[] { new Vector2Int(80, 90), local }, ctx, out _));
             // The script reads the spawn's own write through the record it
-            // held. A record on a private or retired graph misses it (#ISSUE).
+            // held. A record on a private or retired graph misses it (#610).
             if (contextKind is "shared" or "cross" or "foreign")
                 Assert.AreEqual(80d, ReadField(local, originContext, "Position", "x"));
             Assert.IsTrue(client.TryGetValue(NeoValueOwnership.Save, id, out ObjectMemberValue? placed));
