@@ -387,6 +387,22 @@ namespace NeoCompose.Tests
             Assert.That(graph["h.p.as"].typeSource, Is.EqualTo(NeoTypeSource.OfType(ListOf(Open("holder", "T"), required: false), "h")));
         }
 
+        // A substituted clone reads its own declared type, not the one its
+        // source memoized under the same schema resolution.
+        [Test]
+        public void PlacesThroughASubstitutedCloneOfAPlacedMember()
+        {
+            using NeoClient client = BuildClient();
+            JsonMember closed = MemberOf(client, "closed");
+            Assert.That(NeoTypeSources.RootPosition(client, "r", closed)!.Declared, Is.EqualTo(HolderOf(Int, required: false)));
+
+            var clone = (ClassMember)closed.ShallowClone();
+            clone.classArguments = TestTypeBindings.Arguments(("T", ListOf(Int)));
+            NeoTypeSourcePosition position = NeoTypeSources.RootPosition(client, "r", clone)!;
+            Assert.That(position.Sourced, Is.EqualTo(HolderOf(ListOf(Int), required: false)));
+            Assert.That(position.Declared, Is.EqualTo(HolderOf(ListOf(Int), required: false)));
+        }
+
         // A source path spells its keys as JsonConvert does, and reads its
         // own spelling of plain keys back without it.
         [Test]
