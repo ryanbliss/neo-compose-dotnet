@@ -74,6 +74,50 @@ namespace NeoCompose.Tests
             Assert.That(InvokeProbe(client, "TallyTotal"), Is.EqualTo(6));
         }
 
+        /// <summary>
+        /// A field write over a stored row commits no plan: a placed crop's
+        /// SortPoint, and a plain class's Progress. The crop's Position still
+        /// commits one, which validates and indexes the move.
+        /// </summary>
+        [Test]
+        public void FieldWritesOutsideAPlacementCommitNoPlan()
+        {
+            using NeoClient client = Client();
+            InvokeProbe(client, "Setup", 2);
+            InvokeProbe(client, "SetupTally");
+            int plans = 0;
+            client.OnWritableValuesPublished += (_, _) => plans++;
+
+            Assert.That(InvokeProbe(client, "Tick", 4), Is.EqualTo(2004));
+            InvokeProbe(client, "MoveCropSortX", 1, 4);
+            Assert.That(plans, Is.Zero);
+            Assert.That(InvokeProbe(client, "CropSortX", 1), Is.EqualTo(4));
+
+            InvokeProbe(client, "MoveCropX", 1, 6);
+            Assert.That(plans, Is.GreaterThan(0));
+            Assert.That(InvokeProbe(client, "CropX", 1), Is.EqualTo(6));
+        }
+
+        /// <summary>
+        /// The first field write over a class default materializes its row
+        /// through the plan. The next one replaces the stored row.
+        /// </summary>
+        [Test]
+        public void FirstFieldWriteOverAClassDefaultCommitsThePlan()
+        {
+            using NeoClient client = Client();
+            int plans = 0;
+            client.OnWritableValuesPublished += (_, _) => plans++;
+
+            InvokeProbe(client, "MoveHomeX", 2);
+            Assert.That(plans, Is.GreaterThan(0));
+            plans = 0;
+            InvokeProbe(client, "MoveHomeX", 3);
+            Assert.That(plans, Is.Zero);
+
+            Assert.That(InvokeProbe(client, "HomeX"), Is.EqualTo(3));
+        }
+
         [Test]
         [Explicit("Variant and spawn measurement; run serially by name.")]
         public void Performance_VariantSwap()

@@ -6259,10 +6259,11 @@ namespace NeoCompose.Runtime
                     || !IsStructuredLeafRow(current))
                     return false;
                 MemberValue next = client.CloneRowForWrite(current);
+                if (!client.CanWriteStructuredLeaf(ownership, next, ref node))
+                    return false;
                 ApplyField(next, value);
                 next.updatedAt = NeoTimestamp.Now();
-                if (!client.TryWriteStructuredLeaf(ownership, next, node))
-                    return false;
+                client.WriteStructuredLeaf(ownership, next, node!);
                 NSGetterEvaluator.RefreshCachedRowAfterWrite(next, ctx, ownership);
                 return true;
             }

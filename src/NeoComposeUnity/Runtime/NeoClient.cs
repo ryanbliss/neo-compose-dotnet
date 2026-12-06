@@ -6008,6 +6008,19 @@ namespace NeoCompose.Runtime
             string schemaKey,
             NeoValueOwnership? ownership = null)
         {
+            string? childId = ClassChildValueId(row, schemaKey);
+            if (childId is null)
+                return null;
+            if (ownership == NeoValueOwnership.Session)
+                return TryGetWritableShadowSource(NeoValueOwnership.Session, childId, out MemberValue? shadowSource) ? shadowSource : null;
+            if (ownership is NeoValueOwnership scope)
+                return TryGetValue(scope, childId, out MemberValue? child) ? child : null;
+            return ResolveValueRow(childId);
+        }
+
+        /// <summary>The id of the row <paramref name="row"/> holds at <paramref name="schemaKey"/>, stored, settled or virtual.</summary>
+        private string? ClassChildValueId(ObjectMemberValue row, string schemaKey)
+        {
             string? childId = null;
             row.value?.TryGetValue(schemaKey, out childId);
             if (string.IsNullOrWhiteSpace(childId)
@@ -6018,13 +6031,7 @@ namespace NeoCompose.Runtime
             {
                 TryGetVirtualClassChildValueId(row.id, schemaKey, out childId);
             }
-            if (string.IsNullOrWhiteSpace(childId))
-                return null;
-            if (ownership == NeoValueOwnership.Session)
-                return TryGetWritableShadowSource(NeoValueOwnership.Session, childId!, out MemberValue? shadowSource) ? shadowSource : null;
-            if (ownership is NeoValueOwnership scope)
-                return TryGetValue(scope, childId!, out MemberValue? child) ? child : null;
-            return ResolveValueRow(childId!);
+            return string.IsNullOrWhiteSpace(childId) ? null : childId;
         }
 
         // Scratch id sets for the parent walks, reused between walks. A walk
