@@ -23,15 +23,7 @@ namespace NeoCompose.Tests
         {
             var data = BuildClassBackedTileGridProjectData();
             AddPlacementResultSchema(data);
-            data.members["spawn-counter"] = new IntMember
-            {
-                id = "spawn-counter",
-                kind = MemberKind.Int,
-                name = "Counter",
-                Storage = NeoMemberStorage.Inherit,
-                defaultValue = new NumberMemberValueBase { value = 0 },
-            };
-            data.classes[ObjectClassId].schema["Counter"] = "spawn-counter";
+            AddSpawnCounter(data);
             using var client = NeoTestSaveStack.ClientFromSchema(data);
             client.RegisterGeneratedClassFactories(BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
             var entry = ClonePlacementObject(client);
@@ -56,6 +48,10 @@ namespace NeoCompose.Tests
                 ctx = new NSGetterEvaluator.Context(client, null, null);
             Assert.IsTrue(NeoLayerLinkRuntime.TryInvoke(NeoLayerLinkRuntime.TrySpawnId, link,
                 new object?[] { new Vector2Int(80, 90), local }, ctx, out _));
+            // The script reads the spawn's own write through the record it
+            // held. A record on a private or retired graph misses it (#610).
+            if (contextKind is "shared" or "cross" or "foreign")
+                Assert.AreEqual(80d, ReadField(local, originContext, "Position", "x"));
             Assert.IsTrue(client.TryGetValue(NeoValueOwnership.Save, id, out ObjectMemberValue? placed));
             Assert.IsFalse(client.HasWritableValue(NeoValueOwnership.Session, id));
             Assert.That(grid.BuildObjectLayerRecords(ObjectsLayerClassId, null).Any(row => row.InstanceId == id), Is.True);
@@ -64,29 +60,157 @@ namespace NeoCompose.Tests
             Assert.AreEqual(NeoValueOwnership.Save, NSGetterEvaluator.FindRowOwnershipByReference(local, ctx));
             if (contextKind == "foreign")
                 ctx = originContext;
-            var scope = new NeoScriptScope(1);
-            scope.SetLocal("local", local);
-            Assert.AreEqual(0d, NSGetterEvaluator.EvaluatePointer(new KeyOfPointer
-            {
-                type = PointerKind.KeyOf,
-                keyOf = new KeyOf
-                {
-                    pointer = new VariablePointer { type = PointerKind.Variable, variableId = "local" },
-                    key = new ValuePointer
-                    {
-                        type = PointerKind.Value,
-                        value = new Value
-                        {
-                            typeInfo = new PrimitiveTypeInfo { type = MemberKind.String, required = true },
-                            value = "Counter",
-                        }
-                    },
-                },
-            }, scope, ctx));
+            Assert.AreEqual(0d, ReadField(local, ctx, "Counter"));
             WriteSpawnCounter(client, ctx, local!, WritabilityKind.Session);
             placed = (ObjectMemberValue)client.ResolveValueRow(id)!;
             Assert.AreEqual(17, ((NumberMemberValue)client.ResolveClassChildRow(placed, "Counter")!).value);
             Assert.That(client.SerializeSaveData(), Does.Contain(id));
+        }
+
+        // #606: a placement commit inside a script can open the context that
+        // crosses the shared row cache's bound, and that context enrolls the
+        // script's record. The script must still find the record's row.
+        [Test]
+        public void ScriptLocalKeepsItsRowWhenANestedContextBoundsTheRowCache()
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            string[] fillers = AddRowCacheFillers(data);
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            client.RegisterGeneratedClassFactories(BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            string id = ClonePlacementObject(client).valueId!;
+            var script = client.CreateGetterContext(NeoValueOwnership.Session);
+            var local = NSGetterEvaluator.EvaluatePointer(Reference(id), new NeoScriptScope(0), script);
+            ReadRowCacheFillers(script, fillers);
+
+            var nested = client.CreateGetterContext(NeoValueOwnership.Session);
+            NSGetterEvaluator.TrackPlacementAlias(local, nested);
+
+            Assert.AreEqual(id, NSGetterEvaluator.FindRowReference(local, script)?.valueId);
+            Assert.AreSame(script.rowUnwrapCache, nested.rowUnwrapCache);
+            Assert.AreEqual(0, nested.rowUnwrapCache.Count);
+        }
+
+        // The bound keeps a record's aliases, so a write after it still
+        // reaches a record the script read before it: the spawn's promotion
+        // retargets it to Save, and a later read finds the same row.
+        [Test]
+        public void ScriptLocalFollowsItsRowThroughASpawnAfterTheRowCacheIsBounded()
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            AddPlacementResultSchema(data);
+            AddSpawnCounter(data);
+            string[] fillers = AddRowCacheFillers(data);
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            client.RegisterGeneratedClassFactories(BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            string id = ClonePlacementObject(client).valueId!;
+            var script = client.CreateGetterContext(NeoValueOwnership.Session);
+            var local = NSGetterEvaluator.EvaluatePointer(Reference(id), new NeoScriptScope(0), script)!;
+            // Builds the alias index the spawn's promotion walks.
+            Assert.IsNotNull(script.rowAliases);
+            BoundRowCache(client, script, fillers);
+
+            var link = WritableObjectLink(client, "objects-link");
+            Assert.IsTrue(NeoLayerLinkRuntime.TryInvoke(NeoLayerLinkRuntime.TrySpawnId, link,
+                new object?[] { new Vector2Int(80, 90), local }, script, out _));
+            Assert.AreEqual(NeoValueOwnership.Save, NSGetterEvaluator.FindRowOwnershipByReference(local, script));
+            WriteSpawnCounter(client, script, local, WritabilityKind.Session);
+
+            var again = NSGetterEvaluator.EvaluatePointer(Reference(id), new NeoScriptScope(0), script);
+            Assert.AreEqual(17d, ReadField(local, script, "Counter"));
+            Assert.AreEqual(17d, ReadField(again, script, "Counter"));
+            Assert.AreSame(again, NSGetterEvaluator.EvaluatePointer(Reference(id), new NeoScriptScope(0), script));
+        }
+
+        // The bound forgets each row's unwrap memo with its cache entry. A
+        // memo that outlived it would hand a read after the row's eviction
+        // a record the eviction already dropped from the reverse index.
+        [Test]
+        public void RowReadAfterTheRowCacheIsBoundedStaysEvictable()
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            string[] fillers = AddRowCacheFillers(data);
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            client.RegisterGeneratedClassFactories(BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            string id = ClonePlacementObject(client).valueId!;
+            var script = client.CreateGetterContext(NeoValueOwnership.Session);
+            _ = NSGetterEvaluator.EvaluatePointer(Reference(id), new NeoScriptScope(0), script);
+            BoundRowCache(client, script, fillers);
+
+            _ = NSGetterEvaluator.EvaluatePointer(Reference(id), new NeoScriptScope(0), script);
+            NSGetterEvaluator.EvictCachedRow(script, NeoValueOwnership.Session, id);
+            var reread = NSGetterEvaluator.EvaluatePointer(Reference(id), new NeoScriptScope(0), script);
+
+            Assert.AreEqual(id, NSGetterEvaluator.FindRowReference(reread, script)?.valueId);
+        }
+
+        // One more row than the shared row cache holds, each a structured
+        // value an unwrap caches.
+        private static string[] AddRowCacheFillers(ProjectData data)
+        {
+            var ids = new string[NeoClient.SharedRowCacheLimit + 1];
+            for (int i = 0; i < ids.Length; i++)
+            {
+                string id = $"row-cache-filler-{i}";
+                data.values[id] = new Vector2MemberValue { id = id, value = new NeoVector2Value { x = i } };
+                ids[i] = id;
+            }
+            return ids;
+        }
+
+        private static void ReadRowCacheFillers(NSGetterEvaluator.Context ctx, string[] fillers)
+        {
+            foreach (string id in fillers)
+                NSGetterEvaluator.EvaluatePointer(Reference(id), new NeoScriptScope(0), ctx);
+        }
+
+        private static void BoundRowCache(NeoClient client, NSGetterEvaluator.Context script, string[] fillers)
+        {
+            ReadRowCacheFillers(script, fillers);
+            Assert.That(script.rowUnwrapCache.Count, Is.GreaterThan(NeoClient.SharedRowCacheLimit));
+            _ = client.CreateGetterContext(NeoValueOwnership.Session);
+            Assert.AreEqual(0, script.rowUnwrapCache.Count);
+        }
+
+        private static void AddSpawnCounter(ProjectData data)
+        {
+            data.members["spawn-counter"] = new IntMember
+            {
+                id = "spawn-counter",
+                kind = MemberKind.Int,
+                name = "Counter",
+                Storage = NeoMemberStorage.Inherit,
+                defaultValue = new NumberMemberValueBase { value = 0 },
+            };
+            data.classes[ObjectClassId].schema["Counter"] = "spawn-counter";
+        }
+
+        // Reads local.key1.key2… the way a script's member access does.
+        private static object? ReadField(object? local, NSGetterEvaluator.Context ctx, params string[] path)
+        {
+            Pointer pointer = new VariablePointer { type = PointerKind.Variable, variableId = "local" };
+            foreach (string key in path)
+            {
+                pointer = new KeyOfPointer
+                {
+                    type = PointerKind.KeyOf,
+                    keyOf = new KeyOf
+                    {
+                        pointer = pointer,
+                        key = new ValuePointer
+                        {
+                            type = PointerKind.Value,
+                            value = new Value
+                            {
+                                typeInfo = new PrimitiveTypeInfo { type = MemberKind.String, required = true },
+                                value = key,
+                            }
+                        },
+                    },
+                };
+            }
+            var scope = new NeoScriptScope(1);
+            scope.SetLocal("local", local);
+            return NSGetterEvaluator.EvaluatePointer(pointer, scope, ctx);
         }
 
         [Test]

@@ -1235,7 +1235,7 @@ namespace NeoCompose.Runtime
         // expansion, replay reclaim) drop the caches. A replay evaluates a
         // throwaway graph at deterministic ids, so it gets a private context.
         private NeoScript.NSGetterEvaluator.Context? sharedEvaluationContext;
-        private const int SharedRowCacheLimit = 8192;
+        internal const int SharedRowCacheLimit = 8192;
 #if NEO_COMPOSE_PROFILING
         private static readonly Unity.Profiling.ProfilerMarker EvaluationRowRefreshMarker = new("NeoCompose.Evaluation.RefreshRow");
 #endif
@@ -1244,6 +1244,15 @@ namespace NeoCompose.Runtime
         {
             sharedEvaluationContext = null;
             ClearDirectFunctionContexts();
+        }
+
+        // Bounds the row cache in place rather than replacing the shared
+        // graph: a running script's context and the contexts it nests keep
+        // one reverse index, so a record it holds still finds its row (#606).
+        private static void BoundSharedRowCache(NeoScript.NSGetterEvaluator.Context shared)
+        {
+            if (shared.rowUnwrapCache.Count > SharedRowCacheLimit)
+                NeoScript.NSGetterEvaluator.ClearRowUnwrapCache(shared);
         }
 
         // A stack in a plain array: List<T>.RemoveAt runs shared generic code
@@ -1285,9 +1294,9 @@ namespace NeoCompose.Runtime
                 // Replacing the shared graph empties the pool, and only
                 // contexts on the current graph return to it, so a pooled
                 // context always shares the current row cache.
-                if (!isReplayingVirtualInstance
-                    && context.rowUnwrapCache.Count <= SharedRowCacheLimit)
+                if (!isReplayingVirtualInstance)
                 {
+                    BoundSharedRowCache(context);
                     if (!function)
                         context.ClearFunctionBinding();
                     return context;
@@ -1339,11 +1348,10 @@ namespace NeoCompose.Runtime
             if (isReplayingVirtualInstance || (departedReads != DepartedReads.None && departedNodes.Count != 0))
                 return new NeoScript.NSGetterEvaluator.Context(this, null, null, valueOwnership: ownership);
             var shared = sharedEvaluationContext;
-            if (shared is null || shared.rowUnwrapCache.Count > SharedRowCacheLimit)
-            {
-                InvalidateSharedEvaluationContext();
+            if (shared is null)
                 shared = sharedEvaluationContext = new NeoScript.NSGetterEvaluator.Context(this, null, null);
-            }
+            else
+                BoundSharedRowCache(shared);
             var context = new NeoScript.NSGetterEvaluator.Context(this, null, null,
                 valueOwnership: ownership,
                 rowUnwrapCache: shared.rowUnwrapCache,
