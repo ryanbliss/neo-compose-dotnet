@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.85.5] - 2026-12-07
+
+- Performance: a getter that stores another getter's result in its own, as in `result.Needs = this.NeedsEvaluation;`, keeps both results in memory. Reading a shared result's fields used to turn it into rows so the reader could hear later writes, and storing it copied those rows. Every later write to the outer result then went through rows and a commit. A reader now notes the shared result itself, a write to it tells that reader, and the stored member is an in-memory copy. In Neowyn, scoring plant needs once and storing the result now costs about the same as scoring them twice, where it was 3–4× slower: a steady night's median falls in the same 180–260 ms band as scoring twice, down from 716 ms, and placing a seed takes 33 ms against 31 ms, down from 118 ms (#618). No API changes.
+- Performance: an object a generator yields stays in memory. Each `yield return` marked the generator's new values as escaped, and that check turned an in-memory object into rows. Adding the yielded value to a result's list then turned the result into rows too. A getter that builds its lines with a `yield` helper now runs about as fast as one that adds them to a `List`: 0.06 ms instead of 0.52 ms against 0.04 ms in a small benchmark (#618). No API changes.
+
 ## [0.85.4] - 2026-12-06
 
 - Fixed: a watched getter that builds temporary rows no longer re-evaluates forever while any class implements `OnUnload`, `OnDisable` or `OnDestroy`. In Neowyn, a getter that stored another getter's result in its own unstored result (`result.Needs = this.NeedsEvaluation;`) and then built a `NeoCellPattern` overflowed the native stack. The getter's evaluation reclaimed the temporary rows it built, and those counted as departed rows it had read. So when the drain ended it forgot its answer and told its watchers, and their reread built the temporaries again. An answer read outside lifecycle hooks never reads a kept departed row, so it now stays in the memo when the drain ends. An answer read inside a hook is still forgotten (#614). No API changes.

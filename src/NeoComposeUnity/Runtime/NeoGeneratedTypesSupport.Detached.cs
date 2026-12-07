@@ -681,19 +681,89 @@ namespace NeoCompose.Runtime
             {
                 case DetachedSlotKind.Class:
                     // A constructor still running keeps its own root.
-                    if (value is not NeoScriptObject { attachedId: null, owner: null, constructing: false } child
-                        || child.sharedGetterResult
+                    if (value is not NeoScriptObject { attachedId: null, constructing: false } child
                         || child == target
                         || !target.client.SlotNamesClass((ClassMember)member, child.plan.classId))
                     {
                         return false;
                     }
+                    // A getter's result stays the getter's: the slot takes a
+                    // copy, as a stored member takes a copy of its rows.
+                    if (child.sharedGetterResult)
+                        child = CopyDetached(child, target.tracker);
+                    else if (child.owner is not null)
+                        return false;
                     stored = child;
                     return true;
                 case DetachedSlotKind.Leaf:
                     return TryNormalizeDetachedLeaf(target, member, value, bareId, out stored, context);
                 default:
                     return false;
+            }
+        }
+
+        /// <summary>
+        /// A detached copy of <paramref name="source"/> and every object it
+        /// owns, holding the same values in the same slot states.
+        /// </summary>
+        private static NeoScriptObject CopyDetached(NeoScriptObject source, NeoScriptAllocationTracker tracker)
+        {
+            var copy = new NeoScriptObject(source.client, source.plan, tracker)
+            {
+                constructorArgs = source.constructorArgs,
+                constructor = source.constructor,
+            };
+            copy.CopySlotStates(source);
+            for (int index = 0; index < source.SlotCount; index++)
+            {
+                switch (source.Slot(index))
+                {
+                    case object?[] entries when source.plan.slots[index].kind == DetachedSlotKind.List:
+                        copy.Slot(index) = CopyDetachedEntries(entries, copy);
+                        break;
+                    case List<object?> buffer:
+                        copy.Slot(index) = CopyDetachedEntries(buffer.ToArray(), copy);
+                        break;
+                    case object value:
+                        copy.Slot(index) = CopyDetachedValue(value, copy);
+                        break;
+                }
+            }
+            return copy;
+        }
+
+        private static object?[] CopyDetachedEntries(object?[] entries, NeoScriptObject owner)
+        {
+            var copies = new object?[entries.Length];
+            for (int entry = 0; entry < entries.Length; entry++)
+                copies[entry] = CopyDetachedValue(entries[entry], owner);
+            return copies;
+        }
+
+        private static object? CopyDetachedValue(object? value, NeoScriptObject owner)
+        {
+            switch (value)
+            {
+                case NeoScriptObject child:
+                    NeoScriptObject childCopy = CopyDetached(child, owner.tracker);
+                    childCopy.owner = owner;
+                    return childCopy;
+                case NeoVector3Value vector3:
+                    NeoVector3Value vector3Copy = CloneVector3(vector3)!;
+                    vector3Copy.detachedOwner = owner;
+                    return vector3Copy;
+                case NeoVector2Value vector2:
+                    NeoVector2Value vector2Copy = CloneVector2(vector2)!;
+                    vector2Copy.detachedOwner = owner;
+                    return vector2Copy;
+                case NeoColorValue color:
+                    NeoColorValue colorCopy = CloneColor(color)!;
+                    colorCopy.detachedOwner = owner;
+                    return colorCopy;
+                case object?[] selection:
+                    return (object?[])selection.Clone();
+                default:
+                    return value;
             }
         }
 
@@ -896,8 +966,11 @@ namespace NeoCompose.Runtime
                 if (placedImports is not null)
                     client.SetWritableValues(NeoValueOwnership.Session, placedImports);
                 if (root.sharedGetterResult)
+                {
                     foreach (MemberValue row in staging.rows)
                         client.ValueNode(row.id)!.sharedGetterResult = true;
+                    root.NoteSharedMaterialized(staging.rows);
+                }
                 foreach ((NeoScriptObject value, ObjectMemberValue row) in staging.children)
                 {
                     value.attachedId = row.id;

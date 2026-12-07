@@ -8,6 +8,7 @@ using System.IO;
 using System.Linq;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
+using NeoCompose.Runtime.NeoScript;
 using NUnit.Framework;
 
 namespace NeoCompose.Tests
@@ -66,6 +67,49 @@ namespace NeoCompose.Tests
             Assert.AreEqual(10.0, Invoke(client, total));
         }
 
+        // Evaluation reads Needs' fields and stores Needs in its own result.
+        // Both stay in memory: the stored member is a copy, and Needs never
+        // becomes rows to be read or copied.
+        [Test]
+        public void HoldingAnotherGettersResultKeepsBothInMemory()
+        {
+            using NeoClient client = Client();
+            var node = NeoGeneratedTypesSupport.StaticBinding(client, Member(client, "P").id, NeoValueOwnership.Session)
+                .GetRequiredNode<NeoMemberClassWritable>();
+            using var view = new WatchView(client, node, client.classes.Values.Single(type => type.name == "Plant").id);
+
+            var evaluation = (NeoScriptObject)view.Compute("Evaluation")!;
+            var needs = (NeoScriptObject)view.Compute("Needs")!;
+
+            Assert.IsNull(needs.attachedId, "Reading Needs' fields leaves it in memory.");
+            Assert.IsNull(evaluation.attachedId);
+            var stored = (NeoScriptObject)evaluation.Slot(evaluation.plan.slotByKey["Needs"])!;
+            Assert.AreNotSame(needs, stored, "The stored member is a copy.");
+            Assert.AreSame(evaluation, stored.owner, "The copy belongs to Evaluation's result.");
+            Assert.AreEqual(5.0, Invoke(client, "EvaluationTotal"));
+        }
+
+        // A generator's yielded objects stay in memory, as a callee's do: a
+        // yield retains them without turning them into rows.
+        [Test]
+        public void YieldedObjectsStayInMemory()
+        {
+            using NeoClient client = Client();
+            var node = NeoGeneratedTypesSupport.StaticBinding(client, Member(client, "P").id, NeoValueOwnership.Session)
+                .GetRequiredNode<NeoMemberClassWritable>();
+            using var view = new WatchView(client, node, client.classes.Values.Single(type => type.name == "Plant").id);
+
+            var needs = (NeoScriptObject)view.Compute("YieldedNeeds")!;
+
+            Assert.IsNull(needs.attachedId);
+            object?[] lines = ((System.Collections.IEnumerable)needs.Slot(needs.plan.slotByKey["Scores"])!)
+                .Cast<object?>()
+                .ToArray();
+            Assert.AreEqual(2, lines.Length);
+            Assert.That(lines, Has.All.Matches<object?>(line => line is NeoScriptObject { attachedId: null }));
+            Assert.AreEqual(5.0, Invoke(client, "YieldedTotal"));
+        }
+
         private static NeoClient Client()
         {
             ProjectData data = NeoTestExport.Read(File.ReadAllText(PackageRoot + "/unstored-result-fields-export.json"));
@@ -84,6 +128,8 @@ namespace NeoCompose.Tests
                 : base(client, node, classId, false, node.ownership)
             {
             }
+
+            internal object? Compute(string key) => ComputeProperty(key).value;
 
             internal IDisposable Watch(string key, Action handler) =>
                 WatchField(new NeoField<object?>(key), (_, _) => handler(), () => ComputeProperty(key).value);

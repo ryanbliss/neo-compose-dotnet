@@ -69,9 +69,7 @@ namespace NeoCompose.Runtime.NeoScript
         internal bool sharedGetterResult;
         internal void ShareGetterResult()
         {
-            NeoScriptObject root = this;
-            while (root.owner is not null)
-                root = root.owner;
+            NeoScriptObject root = Root();
             if (root.sharedGetterResult)
                 return;
             // Mark each owned object once so every later field read and
@@ -105,6 +103,51 @@ namespace NeoCompose.Runtime.NeoScript
                     break;
                 current = pending.Pop();
             }
+        }
+
+        // The id a getter capture notes when it reads a field of this shared
+        // graph, so a later write to it reaches the getter as a row write
+        // would, while the graph stays in slots. Kept on the graph's root.
+        private string? sharedReadKey;
+        private static long sharedReadKeys;
+
+        private NeoScriptObject Root()
+        {
+            NeoScriptObject root = this;
+            while (root.owner is not null)
+                root = root.owner;
+            return root;
+        }
+
+        /// <summary>Notes a getter's read of this shared result's fields.</summary>
+        internal void NoteSharedRead()
+        {
+            NeoScriptObject root = Root();
+            root.sharedReadKey ??= "neo.shared:" + ++sharedReadKeys;
+            client.NoteRowRead(root.sharedReadKey);
+        }
+
+        /// <summary>Tells the getters that read this shared result that it changed.</summary>
+        internal void NoteSharedChange()
+        {
+            if (Root().sharedReadKey is { } key)
+                client.InvalidateGetterMemoForRow(key);
+        }
+
+        /// <summary>
+        /// Once this shared root is rows, a write lands there and never
+        /// reaches its read key. Its readers drop their answers, and a
+        /// capture still running reads the rows instead.
+        /// </summary>
+        internal void NoteSharedMaterialized(List<MemberValue> rows)
+        {
+            if (sharedReadKey is null)
+                return;
+            client.InvalidateGetterMemoForRow(sharedReadKey);
+            if (!client.IsCapturingGetterReads)
+                return;
+            foreach (MemberValue row in rows)
+                client.NoteRowRead(row.id);
         }
 
         private static void PushUnshared(IReadOnlyList<object?> entries, ref Stack<NeoScriptObject>? pending)
@@ -199,6 +242,17 @@ namespace NeoCompose.Runtime.NeoScript
                 wideStates[index] = WrittenSlot;
             else
                 writtenSlots |= 1UL << index;
+            if (sharedGetterResult)
+                NoteSharedChange();
+        }
+
+        /// <summary>Takes <paramref name="source"/>'s slot states, for a copy of its slots.</summary>
+        internal void CopySlotStates(NeoScriptObject source)
+        {
+            writtenSlots = source.writtenSlots;
+            defaultReadSlots = source.defaultReadSlots;
+            if (wideStates is not null)
+                Array.Copy(source.wideStates!, wideStates, wideStates.Length);
         }
 
         /// <summary>Marks the slot's current array handed out; false when it already was.</summary>
