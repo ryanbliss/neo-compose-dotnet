@@ -4,7 +4,7 @@
 
 ## [0.85.6] - 2026-12-07
 
-- Fixed: a generator keeps an in-memory argument or receiver that becomes rows before the host first steps it. A function that created a generator over a new object, wrote a field that turned the object into rows, and returned the generator failed on the host's first `MoveNext` with "Class value '…' is no longer stored". With no temporary rows in the execution yet, the generator's captured values were never marked as escaped. The rows they later became counted as the execution's temporaries and were reclaimed when it ended. Creating a generator now always marks its captured in-memory objects as escaped. That covers an argument, an entry of a list argument, the receiver, and a list or vector taken from an in-memory object's field. A captured vector field no longer turns its owner into rows when the generator is created (#620). No API changes.
+- Fixed: a generator keeps an in-memory argument or receiver that becomes rows before the host first steps it. A function that created a generator over a new object, wrote a field that turned the object into rows, and returned the generator failed on the host's first `MoveNext` with "Class value '…' is no longer stored". With no temporary rows in the execution yet, the generator's captured values were never marked as escaped. The rows they later became counted as the execution's temporaries and were reclaimed when it ended. Creating a generator now always marks its captured in-memory objects as escaped. That covers an argument, an entry of a list argument, and the receiver. A vector or color taken from an in-memory object's field, whether captured or yielded, no longer turns its owner into rows when it escapes (#620). No API changes.
 
 ## [0.85.5] - 2026-12-07
 

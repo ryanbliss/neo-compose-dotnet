@@ -305,7 +305,7 @@ namespace NeoCompose.Runtime.NeoScript
             // A detached graph holds no rows yet. Looking for its row would
             // make it rows, so it only remembers that it escaped, for the
             // rows it may become later in this execution.
-            if (PendingOwner(value, ctx) is { } pending)
+            if (PendingOwner(value) is { } pending)
             {
                 pending.Root().escaped = true;
                 return;
@@ -366,15 +366,15 @@ namespace NeoCompose.Runtime.NeoScript
 
         /// <summary>
         /// The detached object that <paramref name="value"/> is or belongs to:
-        /// the object itself, or the owner of a list or vector its slot handed
-        /// out. Null when the value is rows or belongs to no detached object.
+        /// the object itself, or the owner of a vector or color its slot handed
+        /// out. Looking for that leaf's row would make its owner rows. Null
+        /// when the value is rows or belongs to no detached object.
         /// </summary>
-        private static NeoScriptObject? PendingOwner(object value, NSGetterEvaluator.Context ctx)
+        private static NeoScriptObject? PendingOwner(object value)
         {
             object? owner = value switch
             {
                 NeoScriptObject detached => detached,
-                object?[] array => ctx.ArrayDetachedOrigin(array)?.owner,
                 NeoVector2Value vector => vector.detachedOwner,
                 NeoColorValue color => color.detachedOwner,
                 _ => null,
