@@ -1,0 +1,104 @@
+{
+  "format": "unity-csharp/2",
+  "mode": "worktree",
+  "worktree": {
+    "path": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-857-a1-neo-compose-dotnet",
+    "head": "99e3c9a2d44443722bdc98445b04b79af3cb3161",
+    "merging": false,
+    "files": 2982,
+    "absent": []
+  },
+  "project": "samples/HelloWorld",
+  "arguments": [],
+  "tests": {
+    "platform": "EditMode",
+    "filter": "NeoCompose.Tests.NeoVectorParityTests",
+    "results": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-857-a1/.artifacts/unity-csharp/worktree/run/test-results.xml",
+    "testLog": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-857-a1/.artifacts/unity-csharp/worktree/run/test-log.jsonl",
+    "result": "Failed(Child)",
+    "total": 8,
+    "passed": 7,
+    "failed": 1,
+    "inconclusive": 0,
+    "skipped": 0,
+    "failures": [
+      {
+        "name": "NeoCompose.Tests.NeoVectorParityTests.CollectionQueriesAgreeWithTheEvaluator",
+        "message": "collection-queries.json: 161 cases run, 161 in the file, 3 listed as differences\n1 failure(s):\n[upstream: Single empty] is listed as a difference but now agrees: 'error system_bdca6d33-5224-5412-8e50-bef6fe0720bf \"Single() found no matching entry.\"'",
+        "kind": "unknown",
+        "at": {
+          "file": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-857-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.cs",
+          "line": 385
+        },
+        "errors": []
+      }
+    ],
+    "logged": {
+      "kept": 0,
+      "other": 9,
+      "outside": 0
+    }
+  },
+  "outcome": "tests-failed",
+  "reason": "1 of 8 tests failed",
+  "errors": [],
+  "errorCount": 0,
+  "editor": {
+    "path": "/Applications/Unity/Unity-6000.6.9f1/Unity.app/Contents/MacOS/Unity",
+    "version": "6000.6.9f1",
+    "revision": "8c45277fb9c5"
+  },
+  "runner": {
+    "commit": "4115ee2d66e6b25b3e693f6987f3c7ed3feba4a8",
+    "changed": []
+  },
+  "copy": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-857-a1/.artifacts/unity-csharp/worktree/tree",
+  "copyChanges": [
+    "samples/HelloWorld/ProjectSettings/ProjectAuditorSettings.asset",
+    "samples/HelloWorld/ProjectSettings/ProjectVersion.txt"
+  ],
+  "worktreeChanges": [],
+  "exitCode": 2,
+  "signal": null,
+  "timedOut": false,
+  "wallSeconds": 35.6,
+  "graphics": true,
+  "userData": {
+    "company": "NeoLaneRun-af98d6ba9adb8f33",
+    "product": "HelloWorld",
+    "settings": "rewritten",
+    "persistentDataPath": "/Users/jameshunt/Library/Application Support/NeoLaneRun-af98d6ba9adb8f33/HelloWorld",
+    "preferences": "/Users/jameshunt/Library/Preferences/unity.NeoLaneRun-af98d6ba9adb8f33.HelloWorld.plist",
+    "removed": [
+      "/Users/jameshunt/Library/Application Support/NeoLaneRun-af98d6ba9adb8f33",
+      "/Users/jameshunt/Library/Preferences/unity.NeoLaneRun-af98d6ba9adb8f33.HelloWorld.plist"
+    ],
+    "left": [],
+    "restored": true,
+    "defaults": {
+      "status": 0,
+      "message": ""
+    }
+  },
+  "assemblies": [
+    {
+      "name": "HelloWorld",
+      "definition": "Assets/Scripts/HelloWorld.asmdef",
+      "built": true
+    },
+    {
+      "name": "HelloWorld.PlayMode.Tests",
+      "definition": "Assets/Tests/PlayMode/HelloWorld.PlayMode.Tests.asmdef",
+      "built": true
+    },
+    {
+      "name": "Tests",
+      "definition": "Assets/Tests/HelloWorld.Tests.asmdef",
+      "built": true
+    }
+  ],
+  "lockChanges": [],
+  "manifestChanged": false,
+  "log": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-857-a1/.artifacts/unity-csharp/worktree/run/unity.log",
+  "result": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-857-a1/.artifacts/unity-csharp/worktree/run/result.json"
+}

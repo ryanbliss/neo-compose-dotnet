@@ -19,17 +19,20 @@ using JsonMember = NeoCompose.Runtime.Json.Member;
 namespace NeoCompose.Tests
 {
     /// <summary>
-    /// T754. The five language-neutral vector files the TypeScript packages
-    /// publish (vendored byte for byte under <c>NeoVectors/</c>, their source
-    /// in <c>NeoVectors/SOURCE.json</c>) run against the SDK's own
+    /// T754, T857. The language-neutral vector files the TypeScript packages
+    /// publish (vendored byte for byte under <c>NeoVectors/</c>, each one's
+    /// source in <c>NeoVectors/SOURCE.json</c>) run against the SDK's own
     /// hand-written rules: <see cref="NeoDecimalValues.GetViolation"/>,
     /// <see cref="NeoDecimalMath"/>, <see cref="NeoMathKernel"/>,
-    /// <see cref="NeoRandom"/> and <see cref="NeoSetEntryKey"/>. Every case
-    /// agrees, or <c>NeoVectors/differences.json</c> names it with the SDK's
-    /// answer. An unlisted disagreement fails, a listed case that now agrees
-    /// fails, and a listed case whose SDK answer changed fails.
+    /// <see cref="NeoRandom"/> and <see cref="NeoSetEntryKey"/> here, and the
+    /// program cases through <see cref="NSGetterEvaluator.Evaluate(FunctionWithReturnType, NSGetterEvaluator.Context)"/>
+    /// in <c>NeoVectorParityTests.Programs.cs</c>. Every case agrees, or
+    /// <c>NeoVectors/differences.json</c> names it with the SDK's answer and
+    /// the kind of the difference. An unlisted disagreement fails, a listed
+    /// case that now agrees fails, and a listed case whose SDK answer changed
+    /// fails.
     /// </summary>
-    public class NeoVectorParityTests
+    public partial class NeoVectorParityTests
     {
         private const string VectorRoot = "Packages/com.ryanbliss.neocompose/Tests/NeoVectors";
 
@@ -39,14 +42,11 @@ namespace NeoCompose.Tests
         private const string RandomFile = "random.json";
         private const string SetKeysFile = "set-keys.json";
 
-        private static readonly string[] VectorFiles =
-        {
-            DecimalTextFile,
-            DecimalArithmeticFile,
-            MathFile,
-            RandomFile,
-            SetKeysFile,
-        };
+        private const string SourceFile = "SOURCE.json";
+        private const string DifferencesFile = "differences.json";
+
+        /// <summary>The two kinds of a recorded difference.</summary>
+        private static readonly string[] DifferenceKinds = { "game", "message" };
 
         private static readonly string[] MathFunctions =
         {
@@ -66,19 +66,49 @@ namespace NeoCompose.Tests
         /// <summary>A float32 NaN's bits as the vector files write any NaN.</summary>
         private const string NaNBits = "7fc00000";
 
+        /// <summary>
+        /// <c>SOURCE.json</c>'s entries are exactly the vector files in
+        /// <c>NeoVectors/</c>, each with its own commit, and each file's
+        /// SHA-256 is the one recorded; every entry of
+        /// <c>differences.json</c> names a vendored file and a kind.
+        /// </summary>
         [Test, Order(0)]
         public void EachVendoredFileHasItsRecordedDigest()
         {
-            JObject source = ReadJson("SOURCE.json");
-            var recorded = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (JObject file in (JArray)source["files"]!)
-            {
-                recorded.Add(file.Value<string>("file")!, file.Value<string>("sha256")!);
-            }
-            CollectionAssert.AreEquivalent(VectorFiles, recorded.Keys, "SOURCE.json records exactly the five vector files");
-
+            JObject source = ReadJson(SourceFile);
+            Assert.IsNull(source["commit"], "SOURCE.json records a commit per file, none for all of them");
             var failures = new List<string>();
-            foreach (string file in VectorFiles)
+            var recorded = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (JObject entry in (JArray)source["files"]!)
+            {
+                string file = entry.Value<string>("file")!;
+                if (!recorded.TryAdd(file, entry.Value<string>("sha256")!))
+                {
+                    failures.Add($"SOURCE.json records {file} twice");
+                }
+                string? commit = entry.Value<string>("commit");
+                if (commit is null || commit.Length != 40)
+                {
+                    failures.Add($"SOURCE.json records no full commit for {file}");
+                }
+                if (string.IsNullOrEmpty(entry.Value<string>("path")))
+                {
+                    failures.Add($"SOURCE.json records no path for {file}");
+                }
+            }
+
+            var onDisk = new List<string>();
+            foreach (string path in Directory.GetFiles(VectorRoot, "*.json"))
+            {
+                string file = Path.GetFileName(path);
+                if (file != SourceFile && file != DifferencesFile)
+                {
+                    onDisk.Add(file);
+                }
+            }
+            CollectionAssert.AreEquivalent(onDisk, recorded.Keys, "SOURCE.json records exactly the vector files in NeoVectors/");
+
+            foreach (string file in onDisk)
             {
                 string actual = Sha256(File.ReadAllBytes(Path.Combine(VectorRoot, file)));
                 if (actual != recorded[file])
@@ -87,12 +117,17 @@ namespace NeoCompose.Tests
                 }
             }
 
-            foreach (JObject entry in (JArray)ReadJson("differences.json")["differences"]!)
+            foreach (JObject entry in (JArray)ReadJson(DifferencesFile)["differences"]!)
             {
                 string file = entry.Value<string>("file")!;
-                if (Array.IndexOf(VectorFiles, file) < 0)
+                if (!recorded.ContainsKey(file))
                 {
                     failures.Add($"differences.json names '{file}', which is not a vendored vector file");
+                }
+                string? kind = entry.Value<string>("kind");
+                if (kind is null || Array.IndexOf(DifferenceKinds, kind) < 0)
+                {
+                    failures.Add($"differences.json gives [{entry.Value<string>("case")}] of {file} the kind '{kind}', not game or message");
                 }
             }
 
@@ -257,11 +292,27 @@ namespace NeoCompose.Tests
             public readonly string Expected;
             public readonly Func<string> Actual;
 
+            /// <summary>
+            /// Why the case cannot run as the file writes it (a program case
+            /// without IR, say): it fails by name whatever differences.json
+            /// lists, and is not counted as run.
+            /// </summary>
+            public readonly string? Refusal;
+
             public VectorCase(string name, string expected, Func<string> actual)
             {
                 Name = name;
                 Expected = expected;
                 Actual = actual;
+                Refusal = null;
+            }
+
+            public VectorCase(string name, string refusal)
+            {
+                Name = name;
+                Expected = "";
+                Actual = () => throw new InvalidOperationException(refusal);
+                Refusal = refusal;
             }
         }
 
@@ -277,6 +328,11 @@ namespace NeoCompose.Tests
                 if (!seen.Add(testCase.Name))
                 {
                     failures.Add($"[{testCase.Name}] appears twice in {file}");
+                    continue;
+                }
+                if (testCase.Refusal is not null)
+                {
+                    failures.Add($"[{testCase.Name}] cannot run: {testCase.Refusal}");
                     continue;
                 }
                 string actual;
@@ -320,7 +376,10 @@ namespace NeoCompose.Tests
             string summary = $"{file}: {run} cases run, {fileCount} in the file, {differences} listed as differences";
             TestContext.Progress.WriteLine(summary);
             TestContext.WriteLine(summary);
-            Assert.AreEqual(fileCount, run, $"{file}: every case runs");
+            if (run != fileCount)
+            {
+                failures.Add($"{file}: {run} of its {fileCount} cases ran");
+            }
             if (failures.Count > 0)
             {
                 Assert.Fail($"{summary}\n{failures.Count} failure(s):\n" + string.Join("\n", failures));
@@ -330,7 +389,7 @@ namespace NeoCompose.Tests
         private static Dictionary<string, string> ListedDifferences(string file)
         {
             var listed = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (JObject entry in (JArray)ReadJson("differences.json")["differences"]!)
+            foreach (JObject entry in (JArray)ReadJson(DifferencesFile)["differences"]!)
             {
                 if (entry.Value<string>("file") != file)
                 {
@@ -677,20 +736,24 @@ namespace NeoCompose.Tests
         // Reading the files.
         // ------------------------------------------------------------------
 
-        private static JObject ReadJson(string file)
+        /// <summary>
+        /// Reads a file with every number and text as the file writes it;
+        /// program files read floats as doubles instead, as the SDK reads IR
+        /// (a float literal there may be beyond a decimal's range).
+        /// </summary>
+        private static JObject ReadJson(string file, FloatParseHandling floats = FloatParseHandling.Decimal)
         {
             using var reader = new JsonTextReader(new StreamReader(Path.Combine(VectorRoot, file)))
             {
-                // Keep every number and text as the file writes it.
                 DateParseHandling = DateParseHandling.None,
-                FloatParseHandling = FloatParseHandling.Decimal,
+                FloatParseHandling = floats,
             };
             return JObject.Load(reader);
         }
 
-        private static JObject ReadVectors(string file, string format)
+        private static JObject ReadVectors(string file, string format, FloatParseHandling floats = FloatParseHandling.Decimal)
         {
-            JObject vectors = ReadJson(file);
+            JObject vectors = ReadJson(file, floats);
             Assert.AreEqual(format, vectors.Value<string>("format"), $"{file} format");
             return vectors;
         }

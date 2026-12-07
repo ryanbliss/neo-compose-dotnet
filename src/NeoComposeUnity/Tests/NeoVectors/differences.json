@@ -1,30 +1,119 @@
 {
-  "$comment": "T754. Each case of a vendored vector file that the SDK answers differently: the file, the case's name and the SDK's answer, written as NeoVectorParityTests writes answers (decimal text: ok, syntax, scale or digits; arithmetic: 'result <text>' or 'error <name>'; math: the float32 bits; random: the content seed then each call's result; Set keys: same or different). A case leaves this table only when an upstream tag the owner merges changes the SDK.",
+  "$comment": "T754, T857. Each case of a vendored vector file that the SDK answers differently: the file, the case's name, the SDK's answer and its kind. Answers are written as NeoVectorParityTests writes them (decimal text: ok, syntax, scale or digits; arithmetic: 'result <text>' or 'error <name>'; math: the float32 bits; random: the content seed then each call's result; Set keys: same or different; a program case: its value or 'error <class id> <message>', then its logs and debug events). kind is 'game' when a script or a game's stored data sees the difference (a value, its text, the class a catch matches, a stored value's key or storage) and 'message' when only an error text differs. A case leaves this table only when an upstream tag the owner merges changes the SDK.",
   "differences": [
     {
       "file": "math.json",
       "case": "pow 2: 1**NaN stays NaN in FDLIBM",
-      "sdk": "3f800000"
+      "sdk": "3f800000",
+      "kind": "game"
     },
     {
       "file": "math.json",
       "case": "pow 29: -1**inf",
-      "sdk": "3f800000"
+      "sdk": "3f800000",
+      "kind": "game"
     },
     {
       "file": "decimal-text.json",
       "case": "trailing line feed",
-      "sdk": "ok"
+      "sdk": "ok",
+      "kind": "game"
     },
     {
       "file": "decimal-text.json",
       "case": "scale 29",
-      "sdk": "digits"
+      "sdk": "digits",
+      "kind": "message"
     },
     {
       "file": "decimal-text.json",
       "case": "over both bounds",
-      "sdk": "digits"
+      "sdk": "digits",
+      "kind": "message"
+    },
+    {
+      "file": "number-text.json",
+      "case": "pin: IntE15Interpolation",
+      "sdk": "text \"1E+15\"",
+      "kind": "game"
+    },
+    {
+      "file": "number-text.json",
+      "case": "pin: IntE15Concatenation",
+      "sdk": "text \"v1E+15\"",
+      "kind": "game"
+    },
+    {
+      "file": "number-text.json",
+      "case": "pin: IntE15PlusOneInterpolation",
+      "sdk": "text \"1E+15\"",
+      "kind": "game"
+    },
+    {
+      "file": "number-text.json",
+      "case": "pin: IntNegativeE15Interpolation",
+      "sdk": "text \"-1E+15\"",
+      "kind": "game"
+    },
+    {
+      "file": "number-text.json",
+      "case": "pin: IntE21Interpolation",
+      "sdk": "text \"1E+21\"",
+      "kind": "game"
+    },
+    {
+      "file": "number-text.json",
+      "case": "pin: IntE21Concatenation",
+      "sdk": "text \"v1E+21\"",
+      "kind": "game"
+    },
+    {
+      "file": "number-text.json",
+      "case": "pin: FloatTenthInterpolation",
+      "sdk": "text \"0.100000001490116\"",
+      "kind": "game"
+    },
+    {
+      "file": "number-text.json",
+      "case": "pin: FloatTenthConcatenation",
+      "sdk": "text \"v0.100000001490116\"",
+      "kind": "game"
+    },
+    {
+      "file": "number-text.json",
+      "case": "pin: FloatThirdInterpolation",
+      "sdk": "text \"0.333333343267441\"",
+      "kind": "game"
+    },
+    {
+      "file": "number-text.json",
+      "case": "pin: FloatTenMillionthInterpolation",
+      "sdk": "text \"1.0000000116861E-07\"",
+      "kind": "game"
+    },
+    {
+      "file": "number-text.json",
+      "case": "pin: FloatMaxInterpolation",
+      "sdk": "text \"3.40282346638529E+38\"",
+      "kind": "game"
+    },
+    {
+      "file": "collection-queries.json",
+      "case": "pin: aggregation C026",
+      "sdk": "text \"2.33333325386047\"",
+      "kind": "game"
+    },
+    {
+      "file": "collection-queries.json",
+      "case": "pin: aggregation C027",
+      "sdk": "text \"2.33333325386047\"",
+      "kind": "game"
+    },
+    {
+      "file": "collection-queries.json",
+      "case": "pin: aggregation C028",
+      "sdk": "text \"2.33333325386047\"",
+      "kind": "game"
     }
   ]
 }

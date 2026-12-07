@@ -1,0 +1,4005 @@
+{
+  "format": "neo-vectors/number-text/1",
+  "cases": [
+    {
+      "name": "upstream: float debug 0",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptQueriesDebugParityFixture.cs",
+        "blob": "c4c3f78dc311156f40b9f091624073fd510624cc",
+        "case": "float debug 0"
+      },
+      "getter": {
+        "compilerRevision": 19,
+        "parameters": [],
+        "source": {
+          "name": "Cases.Run",
+          "uri": "Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "instructions": [
+          {
+            "type": "debug",
+            "severity": "warning",
+            "message": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 4,
+                  "required": true
+                },
+                "value": 0
+              }
+            },
+            "messageType": {
+              "type": 4,
+              "required": true
+            },
+            "source": {
+              "line": 2,
+              "column": 3
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 2,
+                  "required": true
+                },
+                "value": 1
+              }
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "result": {
+        "int": 1
+      },
+      "logs": ["0"],
+      "events": [
+        {
+          "severity": "warning",
+          "message": "0",
+          "frames": [
+            {
+              "name": "Cases.Run",
+              "uri": "Cases.neo",
+              "coordinateSpace": "file",
+              "line": 2,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "upstream: float debug 0.1",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptQueriesDebugParityFixture.cs",
+        "blob": "c4c3f78dc311156f40b9f091624073fd510624cc",
+        "case": "float debug 0.1"
+      },
+      "getter": {
+        "compilerRevision": 19,
+        "parameters": [],
+        "source": {
+          "name": "Cases.Run",
+          "uri": "Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "instructions": [
+          {
+            "type": "debug",
+            "severity": "warning",
+            "message": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 4,
+                  "required": true
+                },
+                "value": 0.1
+              }
+            },
+            "messageType": {
+              "type": 4,
+              "required": true
+            },
+            "source": {
+              "line": 2,
+              "column": 3
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 2,
+                  "required": true
+                },
+                "value": 1
+              }
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "result": {
+        "int": 1
+      },
+      "logs": ["0.1"],
+      "events": [
+        {
+          "severity": "warning",
+          "message": "0.1",
+          "frames": [
+            {
+              "name": "Cases.Run",
+              "uri": "Cases.neo",
+              "coordinateSpace": "file",
+              "line": 2,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "upstream: float debug 1e-05",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptQueriesDebugParityFixture.cs",
+        "blob": "c4c3f78dc311156f40b9f091624073fd510624cc",
+        "case": "float debug 1e-05"
+      },
+      "getter": {
+        "compilerRevision": 19,
+        "parameters": [],
+        "source": {
+          "name": "Cases.Run",
+          "uri": "Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "instructions": [
+          {
+            "type": "debug",
+            "severity": "warning",
+            "message": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 4,
+                  "required": true
+                },
+                "value": 0.00001
+              }
+            },
+            "messageType": {
+              "type": 4,
+              "required": true
+            },
+            "source": {
+              "line": 2,
+              "column": 3
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 2,
+                  "required": true
+                },
+                "value": 1
+              }
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "result": {
+        "int": 1
+      },
+      "logs": ["1e-5"],
+      "events": [
+        {
+          "severity": "warning",
+          "message": "1e-5",
+          "frames": [
+            {
+              "name": "Cases.Run",
+              "uri": "Cases.neo",
+              "coordinateSpace": "file",
+              "line": 2,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "upstream: float debug 1000000000.0",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptQueriesDebugParityFixture.cs",
+        "blob": "c4c3f78dc311156f40b9f091624073fd510624cc",
+        "case": "float debug 1000000000.0"
+      },
+      "getter": {
+        "compilerRevision": 19,
+        "parameters": [],
+        "source": {
+          "name": "Cases.Run",
+          "uri": "Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "instructions": [
+          {
+            "type": "debug",
+            "severity": "warning",
+            "message": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 4,
+                  "required": true
+                },
+                "value": 1000000000
+              }
+            },
+            "messageType": {
+              "type": 4,
+              "required": true
+            },
+            "source": {
+              "line": 2,
+              "column": 3
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 2,
+                  "required": true
+                },
+                "value": 1
+              }
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "result": {
+        "int": 1
+      },
+      "logs": ["1e+9"],
+      "events": [
+        {
+          "severity": "warning",
+          "message": "1e+9",
+          "frames": [
+            {
+              "name": "Cases.Run",
+              "uri": "Cases.neo",
+              "coordinateSpace": "file",
+              "line": 2,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "upstream: float debug 1.25",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptQueriesDebugParityFixture.cs",
+        "blob": "c4c3f78dc311156f40b9f091624073fd510624cc",
+        "case": "float debug 1.25"
+      },
+      "getter": {
+        "compilerRevision": 19,
+        "parameters": [],
+        "source": {
+          "name": "Cases.Run",
+          "uri": "Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "instructions": [
+          {
+            "type": "debug",
+            "severity": "warning",
+            "message": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 4,
+                  "required": true
+                },
+                "value": 1.25
+              }
+            },
+            "messageType": {
+              "type": 4,
+              "required": true
+            },
+            "source": {
+              "line": 2,
+              "column": 3
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 2,
+                  "required": true
+                },
+                "value": 1
+              }
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "result": {
+        "int": 1
+      },
+      "logs": ["1.25"],
+      "events": [
+        {
+          "severity": "warning",
+          "message": "1.25",
+          "frames": [
+            {
+              "name": "Cases.Run",
+              "uri": "Cases.neo",
+              "coordinateSpace": "file",
+              "line": 2,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "upstream: float debug 123456.789",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptQueriesDebugParityFixture.cs",
+        "blob": "c4c3f78dc311156f40b9f091624073fd510624cc",
+        "case": "float debug 123456.789"
+      },
+      "getter": {
+        "compilerRevision": 19,
+        "parameters": [],
+        "source": {
+          "name": "Cases.Run",
+          "uri": "Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "instructions": [
+          {
+            "type": "debug",
+            "severity": "warning",
+            "message": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 4,
+                  "required": true
+                },
+                "value": 123456.789
+              }
+            },
+            "messageType": {
+              "type": 4,
+              "required": true
+            },
+            "source": {
+              "line": 2,
+              "column": 3
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 2,
+                  "required": true
+                },
+                "value": 1
+              }
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "result": {
+        "int": 1
+      },
+      "logs": ["123456.789"],
+      "events": [
+        {
+          "severity": "warning",
+          "message": "123456.789",
+          "frames": [
+            {
+              "name": "Cases.Run",
+              "uri": "Cases.neo",
+              "coordinateSpace": "file",
+              "line": 2,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "upstream: interface debug summary retains declared identity",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptQueriesDebugParityFixture.cs",
+        "blob": "c4c3f78dc311156f40b9f091624073fd510624cc",
+        "case": "interface debug summary retains declared identity"
+      },
+      "getter": {
+        "compilerRevision": 19,
+        "parameters": [],
+        "source": {
+          "name": "Cases.Run",
+          "uri": "Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "instructions": [
+          {
+            "type": "debug",
+            "severity": "warning",
+            "message": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 22,
+                  "required": true,
+                  "interfaceId": "p102-interface"
+                },
+                "value": {}
+              }
+            },
+            "messageType": {
+              "type": 22,
+              "required": true,
+              "interfaceId": "p102-interface"
+            },
+            "source": {
+              "line": 2,
+              "column": 3
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 2,
+                  "required": true
+                },
+                "value": 1
+              }
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "result": {
+        "int": 1
+      },
+      "logs": ["(Interface<p102-interface>, Value<<unknown>>)"],
+      "events": [
+        {
+          "severity": "warning",
+          "message": "(Interface<p102-interface>, Value<<unknown>>)",
+          "frames": [
+            {
+              "name": "Cases.Run",
+              "uri": "Cases.neo",
+              "coordinateSpace": "file",
+              "line": 2,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "upstream: missing instruction location does not inherit preceding coordinates",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptQueriesDebugParityFixture.cs",
+        "blob": "c4c3f78dc311156f40b9f091624073fd510624cc",
+        "case": "missing instruction location does not inherit preceding coordinates"
+      },
+      "getter": {
+        "compilerRevision": 19,
+        "parameters": [],
+        "source": {
+          "name": "Cases.Run",
+          "uri": "Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "instructions": [
+          {
+            "type": "debug",
+            "severity": "warning",
+            "message": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 4,
+                  "required": true
+                },
+                "value": 0
+              }
+            },
+            "messageType": {
+              "type": 4,
+              "required": true
+            },
+            "source": {
+              "line": 2,
+              "column": 3
+            }
+          },
+          {
+            "type": "debug",
+            "severity": "warning",
+            "message": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 4,
+                  "required": true
+                },
+                "value": 0
+              }
+            },
+            "messageType": {
+              "type": 4,
+              "required": true
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 2,
+                  "required": true
+                },
+                "value": 1
+              }
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "result": {
+        "int": 1
+      },
+      "logs": ["0", "0"],
+      "events": [
+        {
+          "severity": "warning",
+          "message": "0",
+          "frames": [
+            {
+              "name": "Cases.Run",
+              "uri": "Cases.neo",
+              "coordinateSpace": "file",
+              "line": 2,
+              "column": 3
+            }
+          ]
+        },
+        {
+          "severity": "warning",
+          "message": "0",
+          "frames": [
+            {
+              "name": "Cases.Run",
+              "uri": "Cases.neo",
+              "coordinateSpace": "file"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "upstream: same-line non-ASCII uses UTF-16 columns",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptQueriesDebugParityFixture.cs",
+        "blob": "c4c3f78dc311156f40b9f091624073fd510624cc",
+        "case": "same-line non-ASCII uses UTF-16 columns"
+      },
+      "sourceText": "string note = \"🌿\"; Debug.Log(note); return 1;",
+      "getter": {
+        "compilerRevision": 19,
+        "parameters": [],
+        "source": {
+          "name": "Cases.Unicode",
+          "uri": "Unicode.neo",
+          "coordinateSpace": "file"
+        },
+        "instructions": [
+          {
+            "type": "debug",
+            "severity": "log",
+            "message": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 1,
+                  "required": true
+                },
+                "value": "🌿"
+              }
+            },
+            "messageType": {
+              "type": 1,
+              "required": true
+            },
+            "source": {
+              "line": 1,
+              "column": 21
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 2,
+                  "required": true
+                },
+                "value": 1
+              }
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "result": {
+        "int": 1
+      },
+      "logs": ["🌿"],
+      "events": [
+        {
+          "severity": "log",
+          "message": "🌿",
+          "frames": [
+            {
+              "name": "Cases.Unicode",
+              "uri": "Unicode.neo",
+              "coordinateSpace": "file",
+              "line": 1,
+              "column": 21
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pin: NegZeroWarning",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "NegZeroWarning",
+        "cli": "0.93.18"
+      },
+      "replaces": "float debug -0.0",
+      "sourceText": "Debug.LogWarning(-0.0); return 1;",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.NegZeroWarning",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "debug",
+            "severity": "warning",
+            "message": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "*",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 2,
+                          "required": true
+                        },
+                        "value": -1
+                      }
+                    },
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 4,
+                          "required": true
+                        },
+                        "value": 0
+                      }
+                    }
+                  ],
+                  "numeric": "float"
+                }
+              }
+            },
+            "messageType": {
+              "type": 4,
+              "required": true
+            },
+            "source": {
+              "line": 4,
+              "column": 42
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 2,
+                  "required": true
+                },
+                "value": 1
+              }
+            },
+            "source": {
+              "line": 4,
+              "column": 66
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "result": {
+        "int": 1
+      },
+      "logs": ["0"],
+      "events": [
+        {
+          "severity": "warning",
+          "message": "0",
+          "frames": [
+            {
+              "name": "T856Cases.NegZeroWarning",
+              "uri": "Classes/T856Cases.neo",
+              "coordinateSpace": "file",
+              "line": 4,
+              "column": 42
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pin: NegZeroInterpolation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "NegZeroInterpolation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "float n = -0.0; return $\"{n}\";",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.NegZeroInterpolation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "n",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "operation",
+                "operation": {
+                  "type": "arithmetic",
+                  "arithmetic": {
+                    "type": "*",
+                    "pointers": [
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 2,
+                            "required": true
+                          },
+                          "value": -1
+                        }
+                      },
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 4,
+                            "required": true
+                          },
+                          "value": 0
+                        }
+                      }
+                    ],
+                    "numeric": "float"
+                  }
+                }
+              }
+            },
+            "source": {
+              "line": 6,
+              "column": 51
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": ""
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "n"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 6,
+              "column": 67
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "0"
+      }
+    },
+    {
+      "name": "pin: NegZeroConcatenation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "NegZeroConcatenation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "float n = -0.0; return \"v\" + n;",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.NegZeroConcatenation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "n",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "operation",
+                "operation": {
+                  "type": "arithmetic",
+                  "arithmetic": {
+                    "type": "*",
+                    "pointers": [
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 2,
+                            "required": true
+                          },
+                          "value": -1
+                        }
+                      },
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 4,
+                            "required": true
+                          },
+                          "value": 0
+                        }
+                      }
+                    ],
+                    "numeric": "float"
+                  }
+                }
+              }
+            },
+            "source": {
+              "line": 8,
+              "column": 51
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": "v"
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "n"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 8,
+              "column": 67
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "v0"
+      }
+    },
+    {
+      "name": "pin: IntE15Interpolation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "IntE15Interpolation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "int v = 1000000; v = v * v * 1000; return $\"{v}\";",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.IntE15Interpolation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "v",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 2,
+                    "required": true
+                  },
+                  "value": 1000000
+                }
+              }
+            },
+            "source": {
+              "line": 10,
+              "column": 50
+            }
+          },
+          {
+            "type": "assign",
+            "target": {
+              "pointer": {
+                "type": "variable",
+                "variableId": "v"
+              },
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "writability": "local"
+            },
+            "operator": "=",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "*",
+                  "pointers": [
+                    {
+                      "type": "operation",
+                      "operation": {
+                        "type": "arithmetic",
+                        "arithmetic": {
+                          "type": "*",
+                          "pointers": [
+                            {
+                              "type": "variable",
+                              "variableId": "v"
+                            },
+                            {
+                              "type": "variable",
+                              "variableId": "v"
+                            }
+                          ],
+                          "numeric": "int"
+                        }
+                      }
+                    },
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 2,
+                          "required": true
+                        },
+                        "value": 1000
+                      }
+                    }
+                  ],
+                  "numeric": "int"
+                }
+              }
+            },
+            "source": {
+              "line": 10,
+              "column": 67
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": ""
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "v"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 10,
+              "column": 85
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "1000000000000000"
+      }
+    },
+    {
+      "name": "pin: IntE15Concatenation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "IntE15Concatenation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "int v = 1000000; v = v * v * 1000; return \"v\" + v;",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.IntE15Concatenation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "v",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 2,
+                    "required": true
+                  },
+                  "value": 1000000
+                }
+              }
+            },
+            "source": {
+              "line": 12,
+              "column": 50
+            }
+          },
+          {
+            "type": "assign",
+            "target": {
+              "pointer": {
+                "type": "variable",
+                "variableId": "v"
+              },
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "writability": "local"
+            },
+            "operator": "=",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "*",
+                  "pointers": [
+                    {
+                      "type": "operation",
+                      "operation": {
+                        "type": "arithmetic",
+                        "arithmetic": {
+                          "type": "*",
+                          "pointers": [
+                            {
+                              "type": "variable",
+                              "variableId": "v"
+                            },
+                            {
+                              "type": "variable",
+                              "variableId": "v"
+                            }
+                          ],
+                          "numeric": "int"
+                        }
+                      }
+                    },
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 2,
+                          "required": true
+                        },
+                        "value": 1000
+                      }
+                    }
+                  ],
+                  "numeric": "int"
+                }
+              }
+            },
+            "source": {
+              "line": 12,
+              "column": 67
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": "v"
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "v"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 12,
+              "column": 85
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "v1000000000000000"
+      }
+    },
+    {
+      "name": "pin: IntE15PlusOneInterpolation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "IntE15PlusOneInterpolation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "int v = 1000000; v = v * v * 1000; v = v + 1; return $\"{v}\";",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.IntE15PlusOneInterpolation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "v",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 2,
+                    "required": true
+                  },
+                  "value": 1000000
+                }
+              }
+            },
+            "source": {
+              "line": 14,
+              "column": 57
+            }
+          },
+          {
+            "type": "assign",
+            "target": {
+              "pointer": {
+                "type": "variable",
+                "variableId": "v"
+              },
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "writability": "local"
+            },
+            "operator": "=",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "*",
+                  "pointers": [
+                    {
+                      "type": "operation",
+                      "operation": {
+                        "type": "arithmetic",
+                        "arithmetic": {
+                          "type": "*",
+                          "pointers": [
+                            {
+                              "type": "variable",
+                              "variableId": "v"
+                            },
+                            {
+                              "type": "variable",
+                              "variableId": "v"
+                            }
+                          ],
+                          "numeric": "int"
+                        }
+                      }
+                    },
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 2,
+                          "required": true
+                        },
+                        "value": 1000
+                      }
+                    }
+                  ],
+                  "numeric": "int"
+                }
+              }
+            },
+            "source": {
+              "line": 14,
+              "column": 74
+            }
+          },
+          {
+            "type": "assign",
+            "target": {
+              "pointer": {
+                "type": "variable",
+                "variableId": "v"
+              },
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "writability": "local"
+            },
+            "operator": "=",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "variable",
+                      "variableId": "v"
+                    },
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 2,
+                          "required": true
+                        },
+                        "value": 1
+                      }
+                    }
+                  ],
+                  "numeric": "int"
+                }
+              }
+            },
+            "source": {
+              "line": 14,
+              "column": 92
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": ""
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "v"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 14,
+              "column": 103
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "1000000000000001"
+      }
+    },
+    {
+      "name": "pin: IntNegativeE15Interpolation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "IntNegativeE15Interpolation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "int v = 1000000; v = v * v * 1000; v = v * -1; return $\"{v}\";",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.IntNegativeE15Interpolation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "v",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 2,
+                    "required": true
+                  },
+                  "value": 1000000
+                }
+              }
+            },
+            "source": {
+              "line": 16,
+              "column": 58
+            }
+          },
+          {
+            "type": "assign",
+            "target": {
+              "pointer": {
+                "type": "variable",
+                "variableId": "v"
+              },
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "writability": "local"
+            },
+            "operator": "=",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "*",
+                  "pointers": [
+                    {
+                      "type": "operation",
+                      "operation": {
+                        "type": "arithmetic",
+                        "arithmetic": {
+                          "type": "*",
+                          "pointers": [
+                            {
+                              "type": "variable",
+                              "variableId": "v"
+                            },
+                            {
+                              "type": "variable",
+                              "variableId": "v"
+                            }
+                          ],
+                          "numeric": "int"
+                        }
+                      }
+                    },
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 2,
+                          "required": true
+                        },
+                        "value": 1000
+                      }
+                    }
+                  ],
+                  "numeric": "int"
+                }
+              }
+            },
+            "source": {
+              "line": 16,
+              "column": 75
+            }
+          },
+          {
+            "type": "assign",
+            "target": {
+              "pointer": {
+                "type": "variable",
+                "variableId": "v"
+              },
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "writability": "local"
+            },
+            "operator": "=",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "*",
+                  "pointers": [
+                    {
+                      "type": "variable",
+                      "variableId": "v"
+                    },
+                    {
+                      "type": "operation",
+                      "operation": {
+                        "type": "arithmetic",
+                        "arithmetic": {
+                          "type": "*",
+                          "pointers": [
+                            {
+                              "type": "value",
+                              "value": {
+                                "typeInfo": {
+                                  "type": 2,
+                                  "required": true
+                                },
+                                "value": -1
+                              }
+                            },
+                            {
+                              "type": "value",
+                              "value": {
+                                "typeInfo": {
+                                  "type": 2,
+                                  "required": true
+                                },
+                                "value": 1
+                              }
+                            }
+                          ],
+                          "numeric": "int"
+                        }
+                      }
+                    }
+                  ],
+                  "numeric": "int"
+                }
+              }
+            },
+            "source": {
+              "line": 16,
+              "column": 93
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": ""
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "v"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 16,
+              "column": 105
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "-1000000000000000"
+      }
+    },
+    {
+      "name": "pin: IntE21Interpolation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "IntE21Interpolation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "int v = 1000000000; v = v * v * 1000; return $\"{v}\";",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.IntE21Interpolation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "v",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 2,
+                    "required": true
+                  },
+                  "value": 1000000000
+                }
+              }
+            },
+            "source": {
+              "line": 18,
+              "column": 50
+            }
+          },
+          {
+            "type": "assign",
+            "target": {
+              "pointer": {
+                "type": "variable",
+                "variableId": "v"
+              },
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "writability": "local"
+            },
+            "operator": "=",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "*",
+                  "pointers": [
+                    {
+                      "type": "operation",
+                      "operation": {
+                        "type": "arithmetic",
+                        "arithmetic": {
+                          "type": "*",
+                          "pointers": [
+                            {
+                              "type": "variable",
+                              "variableId": "v"
+                            },
+                            {
+                              "type": "variable",
+                              "variableId": "v"
+                            }
+                          ],
+                          "numeric": "int"
+                        }
+                      }
+                    },
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 2,
+                          "required": true
+                        },
+                        "value": 1000
+                      }
+                    }
+                  ],
+                  "numeric": "int"
+                }
+              }
+            },
+            "source": {
+              "line": 18,
+              "column": 70
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": ""
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "v"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 18,
+              "column": 88
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "1e+21"
+      }
+    },
+    {
+      "name": "pin: IntE21Concatenation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "IntE21Concatenation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "int v = 1000000000; v = v * v * 1000; return \"v\" + v;",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.IntE21Concatenation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "v",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 2,
+                    "required": true
+                  },
+                  "value": 1000000000
+                }
+              }
+            },
+            "source": {
+              "line": 20,
+              "column": 50
+            }
+          },
+          {
+            "type": "assign",
+            "target": {
+              "pointer": {
+                "type": "variable",
+                "variableId": "v"
+              },
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "writability": "local"
+            },
+            "operator": "=",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "*",
+                  "pointers": [
+                    {
+                      "type": "operation",
+                      "operation": {
+                        "type": "arithmetic",
+                        "arithmetic": {
+                          "type": "*",
+                          "pointers": [
+                            {
+                              "type": "variable",
+                              "variableId": "v"
+                            },
+                            {
+                              "type": "variable",
+                              "variableId": "v"
+                            }
+                          ],
+                          "numeric": "int"
+                        }
+                      }
+                    },
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 2,
+                          "required": true
+                        },
+                        "value": 1000
+                      }
+                    }
+                  ],
+                  "numeric": "int"
+                }
+              }
+            },
+            "source": {
+              "line": 20,
+              "column": 70
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": "v"
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "v"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 20,
+              "column": 88
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "v1e+21"
+      }
+    },
+    {
+      "name": "pin: FloatTenthInterpolation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "FloatTenthInterpolation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "float f = 0.1; return $\"{f}\";",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.FloatTenthInterpolation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "f",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 4,
+                    "required": true
+                  },
+                  "value": 0.10000000149011612
+                }
+              }
+            },
+            "source": {
+              "line": 22,
+              "column": 54
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": ""
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "f"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 22,
+              "column": 69
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "0.10000000149011612"
+      }
+    },
+    {
+      "name": "pin: FloatTenthConcatenation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "FloatTenthConcatenation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "float f = 0.1; return \"v\" + f;",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.FloatTenthConcatenation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "f",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 4,
+                    "required": true
+                  },
+                  "value": 0.10000000149011612
+                }
+              }
+            },
+            "source": {
+              "line": 24,
+              "column": 54
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": "v"
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "f"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 24,
+              "column": 69
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "v0.10000000149011612"
+      }
+    },
+    {
+      "name": "pin: FloatThirdInterpolation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "FloatThirdInterpolation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "float f = 1.0 / 3.0; return $\"{f}\";",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.FloatThirdInterpolation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "f",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "operation",
+                "operation": {
+                  "type": "arithmetic",
+                  "arithmetic": {
+                    "type": "/",
+                    "pointers": [
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 4,
+                            "required": true
+                          },
+                          "value": 1
+                        }
+                      },
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 4,
+                            "required": true
+                          },
+                          "value": 3
+                        }
+                      }
+                    ],
+                    "numeric": "float"
+                  }
+                }
+              }
+            },
+            "source": {
+              "line": 26,
+              "column": 54
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": ""
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "f"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 26,
+              "column": 75
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "0.3333333432674408"
+      }
+    },
+    {
+      "name": "pin: FloatTenMillionthInterpolation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "FloatTenMillionthInterpolation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "float f = 0.0000001; return $\"{f}\";",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.FloatTenMillionthInterpolation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "f",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 4,
+                    "required": true
+                  },
+                  "value": 1.0000000116860974e-7
+                }
+              }
+            },
+            "source": {
+              "line": 28,
+              "column": 61
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": ""
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "f"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 28,
+              "column": 82
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "1.0000000116860974e-7"
+      }
+    },
+    {
+      "name": "pin: FloatE15Interpolation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "FloatE15Interpolation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "float f = 1000000000000000.0; return $\"{f}\";",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.FloatE15Interpolation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "f",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 4,
+                    "required": true
+                  },
+                  "value": 999999986991104
+                }
+              }
+            },
+            "source": {
+              "line": 30,
+              "column": 52
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": ""
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "f"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 30,
+              "column": 82
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "999999986991104"
+      }
+    },
+    {
+      "name": "pin: FloatMidpointConcatenation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "FloatMidpointConcatenation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "float f = 16777217.0; return \"v\" + f;",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.FloatMidpointConcatenation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "f",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 4,
+                    "required": true
+                  },
+                  "value": 16777216
+                }
+              }
+            },
+            "source": {
+              "line": 32,
+              "column": 57
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": "v"
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "f"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 32,
+              "column": 79
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "v16777216"
+      }
+    },
+    {
+      "name": "pin: FloatMaxInterpolation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "FloatMaxInterpolation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "float f = float.Parse(\"3.4028235e38\"); return $\"{f}\";",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.FloatMaxInterpolation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "f",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "function",
+                "function": {
+                  "type": "textOp",
+                  "info": {
+                    "op": "parse",
+                    "number": "float",
+                    "argPointers": [
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 3,
+                            "required": true
+                          },
+                          "value": "3.4028235e38"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "source": {
+                  "line": 34,
+                  "column": 73
+                }
+              }
+            },
+            "source": {
+              "line": 34,
+              "column": 52
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": ""
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "f"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 34,
+              "column": 91
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "3.4028234663852886e+38"
+      }
+    },
+    {
+      "name": "pin: FloatNaNInterpolation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "FloatNaNInterpolation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "float f = Math.Sqrt(-1.0); return $\"{f}\";",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.FloatNaNInterpolation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "f",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "function",
+                "function": {
+                  "type": "mathOp",
+                  "info": {
+                    "op": "sqrt",
+                    "argPointers": [
+                      {
+                        "type": "operation",
+                        "operation": {
+                          "type": "arithmetic",
+                          "arithmetic": {
+                            "type": "*",
+                            "pointers": [
+                              {
+                                "type": "value",
+                                "value": {
+                                  "typeInfo": {
+                                    "type": 2,
+                                    "required": true
+                                  },
+                                  "value": -1
+                                }
+                              },
+                              {
+                                "type": "value",
+                                "value": {
+                                  "typeInfo": {
+                                    "type": 4,
+                                    "required": true
+                                  },
+                                  "value": 1
+                                }
+                              }
+                            ],
+                            "numeric": "float"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "source": {
+                  "line": 36,
+                  "column": 71
+                }
+              }
+            },
+            "source": {
+              "line": 36,
+              "column": 52
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": ""
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "f"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 36,
+              "column": 79
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "NaN"
+      }
+    },
+    {
+      "name": "pin: FloatInfinityInterpolation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "FloatInfinityInterpolation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "float f = 300000000000000000000000000000000000000.0 * 300000000000000000000000000000000000000.0; return $\"{f}\";",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.FloatInfinityInterpolation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "f",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "operation",
+                "operation": {
+                  "type": "arithmetic",
+                  "arithmetic": {
+                    "type": "*",
+                    "pointers": [
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 4,
+                            "required": true
+                          },
+                          "value": 3.0000000054977558e38
+                        }
+                      },
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 4,
+                            "required": true
+                          },
+                          "value": 3.0000000054977558e38
+                        }
+                      }
+                    ],
+                    "numeric": "float"
+                  }
+                }
+              }
+            },
+            "source": {
+              "line": 38,
+              "column": 57
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": ""
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "f"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 38,
+              "column": 154
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "Infinity"
+      }
+    },
+    {
+      "name": "pin: FloatNegativeInfinityConcatenation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "FloatNegativeInfinityConcatenation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "float f = 300000000000000000000000000000000000000.0 * 300000000000000000000000000000000000000.0 * -1.0; return \"v\" + f;",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.FloatNegativeInfinityConcatenation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "f",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "operation",
+                "operation": {
+                  "type": "arithmetic",
+                  "arithmetic": {
+                    "type": "*",
+                    "pointers": [
+                      {
+                        "type": "operation",
+                        "operation": {
+                          "type": "arithmetic",
+                          "arithmetic": {
+                            "type": "*",
+                            "pointers": [
+                              {
+                                "type": "value",
+                                "value": {
+                                  "typeInfo": {
+                                    "type": 4,
+                                    "required": true
+                                  },
+                                  "value": 3.0000000054977558e38
+                                }
+                              },
+                              {
+                                "type": "value",
+                                "value": {
+                                  "typeInfo": {
+                                    "type": 4,
+                                    "required": true
+                                  },
+                                  "value": 3.0000000054977558e38
+                                }
+                              }
+                            ],
+                            "numeric": "float"
+                          }
+                        }
+                      },
+                      {
+                        "type": "operation",
+                        "operation": {
+                          "type": "arithmetic",
+                          "arithmetic": {
+                            "type": "*",
+                            "pointers": [
+                              {
+                                "type": "value",
+                                "value": {
+                                  "typeInfo": {
+                                    "type": 2,
+                                    "required": true
+                                  },
+                                  "value": -1
+                                }
+                              },
+                              {
+                                "type": "value",
+                                "value": {
+                                  "typeInfo": {
+                                    "type": 4,
+                                    "required": true
+                                  },
+                                  "value": 1
+                                }
+                              }
+                            ],
+                            "numeric": "float"
+                          }
+                        }
+                      }
+                    ],
+                    "numeric": "float"
+                  }
+                }
+              }
+            },
+            "source": {
+              "line": 40,
+              "column": 65
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": "v"
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "f"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 40,
+              "column": 169
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "v-Infinity"
+      }
+    },
+    {
+      "name": "pin: DecimalScaleInterpolation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "DecimalScaleInterpolation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "decimal d = 1.10; return $\"{d}\";",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.DecimalScaleInterpolation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "d",
+              "typeInfo": {
+                "type": 20,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 20,
+                    "required": true
+                  },
+                  "value": "1.10"
+                }
+              }
+            },
+            "source": {
+              "line": 42,
+              "column": 56
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": ""
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "d"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 42,
+              "column": 74
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "1.10"
+      }
+    },
+    {
+      "name": "pin: DecimalTinyConcatenation",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t856/pin.json",
+        "case": "DecimalTinyConcatenation",
+        "cli": "0.93.18"
+      },
+      "sourceText": "decimal d = 0.0000000000000000000000000001; return \"v\" + d;",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T856Cases.DecimalTinyConcatenation",
+          "uri": "Classes/T856Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "d",
+              "typeInfo": {
+                "type": 20,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 20,
+                    "required": true
+                  },
+                  "value": "0.0000000000000000000000000001"
+                }
+              }
+            },
+            "source": {
+              "line": 44,
+              "column": 55
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": "v"
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "d"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 44,
+              "column": 99
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "v0.0000000000000000000000000001"
+      }
+    }
+  ]
+}

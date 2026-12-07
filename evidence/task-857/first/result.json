@@ -1,0 +1,114 @@
+{
+  "format": "unity-csharp/2",
+  "mode": "worktree",
+  "worktree": {
+    "path": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-857-a1-neo-compose-dotnet",
+    "head": "99e3c9a2d44443722bdc98445b04b79af3cb3161",
+    "merging": false,
+    "files": 2982,
+    "absent": []
+  },
+  "project": "samples/HelloWorld",
+  "arguments": [],
+  "tests": {
+    "platform": "EditMode",
+    "filter": "NeoCompose.Tests.NeoVectorParityTests",
+    "results": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-857-a1/.artifacts/unity-csharp/worktree/run/test-results.xml",
+    "testLog": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-857-a1/.artifacts/unity-csharp/worktree/run/test-log.jsonl",
+    "result": "Failed(Child)",
+    "total": 8,
+    "passed": 6,
+    "failed": 2,
+    "inconclusive": 0,
+    "skipped": 0,
+    "failures": [
+      {
+        "name": "NeoCompose.Tests.NeoVectorParityTests.CollectionQueriesAgreeWithTheEvaluator",
+        "message": "collection-queries.json: 161 cases run, 161 in the file, 0 listed as differences\n3 failure(s):\n[pin: aggregation C026] expected 'text \"2.3333332538604736\"', the SDK answers 'text \"2.33333325386047\"'\n[pin: aggregation C027] expected 'text \"2.3333332538604736\"', the SDK answers 'text \"2.33333325386047\"'\n[pin: aggregation C028] expected 'text \"2.3333332538604736\"', the SDK answers 'text \"2.33333325386047\"'",
+        "kind": "unknown",
+        "at": {
+          "file": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-857-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.cs",
+          "line": 385
+        },
+        "errors": []
+      },
+      {
+        "name": "NeoCompose.Tests.NeoVectorParityTests.NumberTextAgreesWithTheEvaluator",
+        "message": "number-text.json: 30 cases run, 30 in the file, 0 listed as differences\n11 failure(s):\n[pin: IntE15Interpolation] expected 'text \"1000000000000000\"', the SDK answers 'text \"1E+15\"'\n[pin: IntE15Concatenation] expected 'text \"v1000000000000000\"', the SDK answers 'text \"v1E+15\"'\n[pin: IntE15PlusOneInterpolation] expected 'text \"1000000000000001\"', the SDK answers 'text \"1E+15\"'\n[pin: IntNegativeE15Interpolation] expected 'text \"-1000000000000000\"', the SDK answers 'text \"-1E+15\"'\n[pin: IntE21Interpolation] expected 'text \"1e+21\"', the SDK answers 'text \"1E+21\"'\n[pin: IntE21Concatenation] expected 'text \"v1e+21\"', the SDK answers 'text \"v1E+21\"'\n[pin: FloatTenthInterpolation] expected 'text \"0.10000000149011612\"', the SDK answers 'text \"0.100000001490116\"'\n[pin: FloatTenthConcatenation] expected 'text \"v0.10000000149011612\"', the SDK answers 'text \"v0.100000001490116\"'\n[pin: FloatThirdInterpolation] expected 'text \"0.3333333432674408\"', the SDK answers 'text \"0.333333343267441\"'\n[pin: FloatTenMillionthInterpolation] expected 'text \"1.0000000116860974e-7\"', the SDK answers 'text \"1.0000000116861E-07\"'\n[pin: FloatMaxInterpolation] expected 'text \"3.4028234663852886e+38\"', the SDK answers 'text \"3.40282346638529E+38\"'",
+        "kind": "unknown",
+        "at": {
+          "file": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-857-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.cs",
+          "line": 385
+        },
+        "errors": []
+      }
+    ],
+    "logged": {
+      "kept": 0,
+      "other": 9,
+      "outside": 0
+    }
+  },
+  "outcome": "tests-failed",
+  "reason": "2 of 8 tests failed",
+  "errors": [],
+  "errorCount": 0,
+  "editor": {
+    "path": "/Applications/Unity/Unity-6000.6.9f1/Unity.app/Contents/MacOS/Unity",
+    "version": "6000.6.9f1",
+    "revision": "8c45277fb9c5"
+  },
+  "runner": {
+    "commit": "4115ee2d66e6b25b3e693f6987f3c7ed3feba4a8",
+    "changed": []
+  },
+  "copy": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-857-a1/.artifacts/unity-csharp/worktree/tree",
+  "copyChanges": [
+    "samples/HelloWorld/ProjectSettings/ProjectAuditorSettings.asset",
+    "samples/HelloWorld/ProjectSettings/ProjectVersion.txt"
+  ],
+  "worktreeChanges": [],
+  "exitCode": 2,
+  "signal": null,
+  "timedOut": false,
+  "wallSeconds": 36.6,
+  "graphics": true,
+  "userData": {
+    "company": "NeoLaneRun-878fb5a3e10b1ce8",
+    "product": "HelloWorld",
+    "settings": "rewritten",
+    "persistentDataPath": "/Users/jameshunt/Library/Application Support/NeoLaneRun-878fb5a3e10b1ce8/HelloWorld",
+    "preferences": "/Users/jameshunt/Library/Preferences/unity.NeoLaneRun-878fb5a3e10b1ce8.HelloWorld.plist",
+    "removed": [
+      "/Users/jameshunt/Library/Application Support/NeoLaneRun-878fb5a3e10b1ce8",
+      "/Users/jameshunt/Library/Preferences/unity.NeoLaneRun-878fb5a3e10b1ce8.HelloWorld.plist"
+    ],
+    "left": [],
+    "restored": true,
+    "defaults": {
+      "status": 0,
+      "message": ""
+    }
+  },
+  "assemblies": [
+    {
+      "name": "HelloWorld",
+      "definition": "Assets/Scripts/HelloWorld.asmdef",
+      "built": true
+    },
+    {
+      "name": "HelloWorld.PlayMode.Tests",
+      "definition": "Assets/Tests/PlayMode/HelloWorld.PlayMode.Tests.asmdef",
+      "built": true
+    },
+    {
+      "name": "Tests",
+      "definition": "Assets/Tests/HelloWorld.Tests.asmdef",
+      "built": true
+    }
+  ],
+  "lockChanges": [],
+  "manifestChanged": false,
+  "log": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-857-a1/.artifacts/unity-csharp/worktree/run/unity.log",
+  "result": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-857-a1/.artifacts/unity-csharp/worktree/run/result.json"
+}
