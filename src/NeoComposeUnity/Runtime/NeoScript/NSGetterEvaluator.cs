@@ -280,8 +280,15 @@ namespace NeoCompose.Runtime.NeoScript
         /// generator first runs, so it escapes even when this execution holds
         /// no temporaries yet.
         /// </summary>
-        internal void MarkCaptured(Dictionary<string, object?> bindings, NSGetterEvaluator.Context ctx) =>
-            MarkEscaped(bindings, ctx, new HashSet<object>(NSGetterEvaluator.ReferenceEqualityComparer.Instance), new Dictionary<string, HashSet<string>?>(StringComparer.Ordinal));
+        internal void MarkCaptured(Dictionary<string, object?> bindings, NSGetterEvaluator.Context ctx)
+        {
+            var visited = new HashSet<object>(NSGetterEvaluator.ReferenceEqualityComparer.Instance);
+            var ownedChildren = new Dictionary<string, HashSet<string>?>(StringComparer.Ordinal);
+            foreach (object? value in bindings.Values)
+            {
+                MarkEscaped(value, ctx, visited, ownedChildren);
+            }
+        }
 
         internal void MarkEscaped(
             object? value,
@@ -298,7 +305,7 @@ namespace NeoCompose.Runtime.NeoScript
             // A detached graph holds no rows yet. Looking for its row would
             // make it rows, so it only remembers that it escaped, for the
             // rows it may become later in this execution.
-            if (value is NeoScriptObject { attachedId: null } pending)
+            if (PendingOwner(value, ctx) is { } pending)
             {
                 pending.Root().escaped = true;
                 return;
@@ -355,6 +362,24 @@ namespace NeoCompose.Runtime.NeoScript
                     MarkEscaped(entry, ctx, visited, ownedChildren, retention, retainedOwners);
                 }
             }
+        }
+
+        /// <summary>
+        /// The detached object that <paramref name="value"/> is or belongs to:
+        /// the object itself, or the owner of a list or vector its slot handed
+        /// out. Null when the value is rows or belongs to no detached object.
+        /// </summary>
+        private static NeoScriptObject? PendingOwner(object value, NSGetterEvaluator.Context ctx)
+        {
+            object? owner = value switch
+            {
+                NeoScriptObject detached => detached,
+                object?[] array => ctx.ArrayDetachedOrigin(array)?.owner,
+                NeoVector2Value vector => vector.detachedOwner,
+                NeoColorValue color => color.detachedOwner,
+                _ => null,
+            };
+            return owner is NeoScriptObject { attachedId: null } pending ? pending : null;
         }
 
         private void MarkAllocationGroupEscaped(

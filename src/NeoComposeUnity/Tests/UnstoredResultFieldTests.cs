@@ -152,13 +152,18 @@ namespace NeoCompose.Tests
             Assert.IsFalse(cursor.MoveNext(ctx));
         }
 
-        // The function makes the generator's argument rows after creating the
-        // generator. Those rows outlive the function's execution, so the
-        // host's first step still reads them.
+        // The function makes an object the generator captured rows after
+        // creating the generator: an argument, an entry of a list argument,
+        // the receiver, or an object's list or vector field. Those rows
+        // outlive the function's execution, so the host's first step still
+        // reads them. `neo test` reads 5 for the vector field too
+        // (LeafThenStoredValue).
         [TestCase("CapturedThenStored", 5)]
         [TestCase("CapturedListThenStored", 6)]
         [TestCase("ReceiverThenStored", 4)]
-        public void GeneratorKeepsAnArgumentThatBecomesRowsBeforeItsFirstStep(string probe, double expected)
+        [TestCase("SlotListThenStored", 3)]
+        [TestCase("LeafThenStored", 5)]
+        public void GeneratorKeepsACapturedObjectThatBecomesRowsBeforeItsFirstStep(string probe, double expected)
         {
             using NeoClient client = Client();
             var sequence = (NSGetterEvaluator.ScriptSequence)Invoke(client, probe)!;
