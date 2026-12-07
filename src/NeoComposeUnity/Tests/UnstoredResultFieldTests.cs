@@ -26,6 +26,11 @@ namespace NeoCompose.Tests
         [TestCase("SelfTypedGetterResultField")]
         [TestCase("GetterResultFieldAfterChange")]
         [TestCase("GetterResultInLocalField")]
+        [TestCase("AliasedListParameter")]
+        [TestCase("ForwardedListParameter")]
+        [TestCase("ReturnedList")]
+        [TestCase("CalleeRewritesList")]
+        [TestCase("AttachedOwnerListParameter")]
         public void MatchesCli(string probe)
         {
             using NeoClient client = Client();
@@ -34,13 +39,13 @@ namespace NeoCompose.Tests
 
         // NeighborEvaluation builds a cell pattern after it stores Needs in its
         // result, so the pattern becomes temporary rows that its own read reclaims.
-        [TestCase("Evaluation", "EvaluationTotal", 10)]
-        [TestCase("NeighborEvaluation", "NeighborTotal", 10)]
-        public void WatchedGetterHoldingAnotherGettersResultSettles(string getter, string total, int changedTotal)
+        [TestCase("Evaluation", "EvaluationTotal")]
+        [TestCase("NeighborEvaluation", "NeighborTotal")]
+        public void WatchedGetterHoldingAnotherGettersResultSettles(string getter, string total)
         {
             using NeoClient client = Client();
-            // Unloads has OnUnload, so the rows a commit removes stay departed
-            // until the drain ends.
+            // Unloads has OnUnload, so the temporary rows a read reclaims stay
+            // departed until the drain ends.
             client.StartScriptRuntime();
             Invoke(client, total);
             var node = NeoGeneratedTypesSupport.StaticBinding(client, Member(client, "P").id, NeoValueOwnership.Session)
@@ -58,7 +63,7 @@ namespace NeoCompose.Tests
             Assert.AreEqual(2.0, Invoke(client, "Bump"));
 
             Assert.AreEqual(1, heard);
-            Assert.AreEqual((double)changedTotal, Invoke(client, total));
+            Assert.AreEqual(10.0, Invoke(client, total));
         }
 
         private static NeoClient Client()

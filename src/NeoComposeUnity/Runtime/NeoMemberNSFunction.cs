@@ -2815,7 +2815,7 @@ namespace NeoCompose.Runtime
             // callee's Add lands in the slot.
             if (typeInfo.type == MemberKind.List
                 && value is object?[] slotEntries
-                && NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(slotEntries, out _))
+                && ctx.ArrayDetachedOrigin(slotEntries) is not null)
             {
                 if (entryType is not null)
                 {

@@ -110,8 +110,8 @@ namespace NeoCompose.Runtime
             // How the evaluation saw the departed rows it read, or null when
             // it read none (P98 §2.4). Such an answer serves only readers that
             // see departed rows the same way until the drain drops them. Then
-            // one read in a lifecycle hook leaves the memo, telling its
-            // watchers, and one read outside them serves every reader.
+            // an answer read in a lifecycle hook leaves the memo, telling its
+            // watchers, and one read outside hooks stays.
             internal DepartedReads? departedView;
             internal SequenceGeneration? sequenceGeneration;
             internal HashSet<string>? sequenceRows;
@@ -974,9 +974,9 @@ namespace NeoCompose.Runtime
         /// <summary>
         /// Forgets every getter that answered from departed rows, telling its
         /// watchers, once the drain drops those rows: its answer could only
-        /// hold while they were kept. An answer read outside lifecycle hooks
-        /// saw every departed id as readers see it once the drain ends, so it
-        /// stays and serves every reader.
+        /// hold while they were kept. An evaluation outside lifecycle hooks
+        /// never reads a kept departed row, so dropping them cannot change
+        /// its answer, which stays and serves every reader.
         /// </summary>
         private void ForgetDepartedViewGetters()
         {
@@ -989,8 +989,6 @@ namespace NeoCompose.Runtime
                     || !getterMemo.TryGetValue(entry.key, out GetterMemoEntry? held) || !ReferenceEquals(held, entry))
                     continue;
                 entry.departedView = null;
-                // Forgetting it would tell its watchers, whose reread departs
-                // the temporaries it builds again: a getter that never settles.
                 if (view == DepartedReads.None)
                     continue;
                 if (!entry.forgotten)
