@@ -459,7 +459,8 @@ namespace NeoCompose.Tests
                 member.Modifier = NeoMemberModifierKind.Sealed;
             }
             var write = new NeoWritePlan(client);
-            write.Set(NeoValueOwnership.Session, new ObjectMemberValue { id = "b6-comparer-value", classId = "b6-stored-comparer", value = new() });
+            write.Set(NeoValueOwnership.Session, new ObjectMemberValue { id = "b6-comparer-value", containerId = "b6-set", classId = "b6-stored-comparer", value = new() });
+            write.Set(NeoValueOwnership.Session, new NumberMemberValue { id = "b6-comparer-state", containerId = "b6-comparer-value", value = 1 });
             write.Commit();
             var row = new ArrayMemberValue { id = "b6-set", value = new[] { "a", "b" }, comparer = new NeoCollectionComparer { kind = NeoCollectionComparerKind.Value, valueId = "b6-comparer-value" } };
             var index = NSGetterEvaluator.GetStoredEqualityIndex(row, Binding(MemberKind.Int), NeoValueOwnership.Session, ctx, row.value, id => id == "a" ? 1d : 11d);
@@ -468,6 +469,97 @@ namespace NeoCompose.Tests
             Assert.That(index.Find(21d), Is.EqualTo("a"));
             Assert.That(log, Is.EqualTo(new[] { "H", "E" }));
             Assert.That(NSGetterEvaluator.GetStoredEqualityIndex(row, Binding(MemberKind.Int), NeoValueOwnership.Session, ctx, row.value, _ => throw new Exception("must not rebuild")), Is.SameAs(index));
+            // A row below the comparer reaches the index, as rows below its entries would.
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, "b6-comparer-state");
+            Assert.That(index.Valid, Is.False);
+            index = NSGetterEvaluator.GetStoredEqualityIndex(row, Binding(MemberKind.Int), NeoValueOwnership.Session, ctx, row.value, id => id == "a" ? 1d : 11d);
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, row.id);
+            Assert.That(index.Valid, Is.False);
+        }
+
+        [Test]
+        public void LeafSetIndexDropsOnWritesToItsRowOrEntries()
+        {
+            var row = new ArrayMemberValue { id = "b7-set", value = new[] { "b7-a", "b7-b" } };
+            var write = new NeoWritePlan(client);
+            write.Set(NeoValueOwnership.Session, new NumberMemberValue { id = "b7-a", containerId = row.id, value = 1 });
+            write.Set(NeoValueOwnership.Session, new NumberMemberValue { id = "b7-b", containerId = row.id, value = 2 });
+            write.Set(NeoValueOwnership.Session, new NumberMemberValue { id = "b7-other", value = 3 });
+            write.Set(NeoValueOwnership.Session, row);
+            write.Commit();
+            NSGetterEvaluator.StoredEqualityIndex Build() => NSGetterEvaluator.GetStoredEqualityIndex(row, Binding(MemberKind.Int),
+                NeoValueOwnership.Session, ctx, new[] { "b7-a" }, id => id == "b7-a" ? 1d : 2d);
+
+            var index = Build();
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, "b7-other");
+            Assert.That(index.Valid, Is.True);
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, "b7-a");
+            Assert.That(index.Valid, Is.False);
+
+            index = Build();
+            index.Add("b7-b", 2d);
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, "b7-b");
+            Assert.That(index.Valid, Is.False, "an entry added after the build");
+
+            index = Build();
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, row.id);
+            Assert.That(index.Valid, Is.False);
+        }
+
+        [Test]
+        public void SetIndexOverEntriesThatOwnRowsDropsOnANestedWrite()
+        {
+            client.ProjectDataForRuntime.classes["b7-class"] = new NeoSchemaClass { id = "b7-class", name = "Entry", schema = new() };
+            var row = new ArrayMemberValue { id = "b7-objects", value = new[] { "b7-entry" } };
+            var write = new NeoWritePlan(client);
+            write.Set(NeoValueOwnership.Session, new ObjectMemberValue { id = "b7-entry", containerId = row.id, value = new() { ["X"] = "b7-entry-x" } });
+            write.Set(NeoValueOwnership.Session, new NumberMemberValue { id = "b7-entry-x", containerId = "b7-entry", value = 1 });
+            write.Set(NeoValueOwnership.Session, row);
+            write.Commit();
+            var type = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "b7-class"));
+            NSGetterEvaluator.StoredEqualityIndex Build() => NSGetterEvaluator.GetStoredEqualityIndex(row, type,
+                NeoValueOwnership.Session, ctx, row.value, _ => null);
+
+            var index = Build();
+            // Neither dropping a leaf index nor rebuilding this one forgets it reaches below its entries.
+            var leaves = new ArrayMemberValue { id = "b7-leaves", value = Array.Empty<string>() };
+            var leaf = NSGetterEvaluator.GetStoredEqualityIndex(leaves, Binding(MemberKind.Int), NeoValueOwnership.Session, ctx, leaves.value, _ => null);
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, leaves.id);
+            Assert.That(leaf.Valid, Is.False);
+            index.Valid = false;
+            index = Build();
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, "b7-entry-x");
+            Assert.That(index.Valid, Is.False);
+        }
+
+        [Test]
+        public void SetIndexOverTuplesDropsOnAnElementWrite()
+        {
+            var row = new ArrayMemberValue { id = "b7-tuples", value = new[] { "b7-tuple" } };
+            var write = new NeoWritePlan(client);
+            write.Set(NeoValueOwnership.Session, new ArrayMemberValue { id = "b7-tuple", containerId = row.id, value = new[] { "b7-tuple-0" } });
+            write.Set(NeoValueOwnership.Session, new NumberMemberValue { id = "b7-tuple-0", containerId = "b7-tuple", value = 1 });
+            write.Set(NeoValueOwnership.Session, row);
+            write.Commit();
+            var type = TypeBinding.Closed(new TypeHead(MemberKind.Tuple, true),
+                new Dictionary<string, TypeBinding> { ["0"] = Binding(MemberKind.Int) });
+            var index = NSGetterEvaluator.GetStoredEqualityIndex(row, type, NeoValueOwnership.Session, ctx, row.value, _ => null);
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, "b7-tuple-0");
+            Assert.That(index.Valid, Is.False);
+        }
+
+        // A dictionary hashes its keys, which its own row holds.
+        [Test]
+        public void DictionaryIndexOutlivesWritesToItsValues()
+        {
+            var row = new ObjectMemberValue { id = "b7-dictionary", value = new() { ["k"] = "b7-dictionary-k" } };
+            var write = new NeoWritePlan(client);
+            write.Set(NeoValueOwnership.Session, new NumberMemberValue { id = "b7-dictionary-k", containerId = row.id, value = 1 });
+            write.Set(NeoValueOwnership.Session, row);
+            write.Commit();
+            var index = NSGetterEvaluator.GetStoredEqualityIndex(row, Binding(MemberKind.String), NeoValueOwnership.Session, ctx, row.value.Keys, key => key);
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, "b7-dictionary-k");
+            Assert.That(index.Valid, Is.True);
             NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, row.id);
             Assert.That(index.Valid, Is.False);
         }

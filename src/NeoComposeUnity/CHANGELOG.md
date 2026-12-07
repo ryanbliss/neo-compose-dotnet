@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.85.3] - 2026-12-06
+
+- Performance: while no stored equality index can be staled from below its entries, a committed write checks only its own row and its parent for indexes to drop instead of walking to the root. Without an authored comparer row, a dictionary's index depends only on its own row, and a set of strings, numbers, bools, enums, vectors or colors only on its row and its entries. In Neowyn, a night that grows the garden takes 24% less time and a `ToVariant` swap 20% less (#612). No API or behavior changes.
+
 ## [0.85.2] - 2026-12-06
 
 - Performance: spawning a NeoObject places its type sources with less work. A member's declared type is computed once per schema resolution instead of on every visit, a declared type that names no param no longer reads the slot's env, and a source path of plain keys is written and read without the JSON serializer. In Neowyn, an XP drop allocates 54% less and takes 22% less time, and a night that grows the garden allocates 32% less (#611). No API changes, and placement results are unchanged.

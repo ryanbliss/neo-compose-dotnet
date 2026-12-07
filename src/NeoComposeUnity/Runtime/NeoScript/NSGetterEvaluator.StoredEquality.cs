@@ -29,11 +29,14 @@ namespace NeoCompose.Runtime.NeoScript
             internal object? ProbeValue;
             internal MemberValue? PendingRow;
             internal readonly HashSet<string> PendingEntries = new(StringComparer.Ordinal);
-            internal StoredEqualityIndex(BoundEquality equality, NeoLocalization localization)
+            // Whether a write below the entries can stale this index.
+            internal readonly bool ReachesDescendants;
+            internal StoredEqualityIndex(BoundEquality equality, NeoLocalization localization, bool reachesDescendants)
             {
                 this.equality = equality;
                 this.localization = localization;
                 localizationRevision = localization.Revision;
+                ReachesDescendants = reachesDescendants;
             }
             internal string? Find(object? candidate)
             {
@@ -162,16 +165,43 @@ namespace NeoCompose.Runtime.NeoScript
         internal static StoredEqualityIndex GetStoredEqualityIndex(MemberValue row, TypeBinding type, NeoValueOwnership ownership,
             Context ctx, IEnumerable<string> ids, Func<string, object?> resolve)
         {
-            var indexes = ComparerCache(ctx).StoredIndexes;
+            var cache = ComparerCache(ctx);
             var key = (ownership, row.id);
-            if (indexes.TryGetValue(key, out var index) && index.Valid)
+            if (cache.StoredIndexes.TryGetValue(key, out var index) && index.Valid)
                 return index;
-            index = new StoredEqualityIndex(StoredEquality(row, type, ownership, ctx), ctx.client.Localization);
+            index = new StoredEqualityIndex(StoredEquality(row, type, ownership, ctx), ctx.client.Localization,
+                ReachesDescendants(row, type));
             // Publish only after every entry hashes successfully.
             foreach (string id in ids)
                 index.Add(id, resolve(id));
-            indexes[key] = index;
+            DropStoredIndex(cache, key);
+            cache.StoredIndexes.Add(key, index);
+            if (index.ReachesDescendants)
+                cache.DescendantStoredIndexes++;
             return index;
+        }
+
+        // Without an authored comparer row, a dictionary's keys live in its row,
+        // and a set of strings or plain values lives in its row and entries.
+        // Any other index can read rows further down.
+        private static bool ReachesDescendants(MemberValue row, TypeBinding type)
+        {
+            if (row.comparer is { kind: NeoCollectionComparerKind.Value })
+                return true;
+            if (row is ObjectMemberValue)
+                return false;
+            bool leafEntries = type is { Kind: TypeBindingKind.Closed, Head: { Type: var kind } }
+                && (kind == MemberKind.String || (kind != MemberKind.Tuple && NeoTypeRules.IsValueKind(kind)));
+            return !leafEntries;
+        }
+
+        private static void DropStoredIndex(ComparerSchemaCache cache, (NeoValueOwnership, string) key)
+        {
+            if (!cache.StoredIndexes.Remove(key, out var index))
+                return;
+            index.Valid = false;
+            if (index.ReachesDescendants)
+                cache.DescendantStoredIndexes--;
         }
 
         internal static StoredEqualityIndex? CachedStoredEquality(NeoClient client, NeoValueOwnership ownership, string rowId) =>
@@ -193,6 +223,7 @@ namespace NeoCompose.Runtime.NeoScript
             foreach (var index in cache.StoredIndexes.Values)
                 index.Valid = false;
             cache.StoredIndexes.Clear();
+            cache.DescendantStoredIndexes = 0;
         }
 
         internal static bool HasStoredEqualityIndexes(NeoClient client) =>
@@ -202,12 +233,16 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (!comparerCaches.TryGetValue(client, out var cache) || cache.StoredIndexes.Count == 0)
                 return;
+            // Unless an index reaches below its entries, only the written row
+            // and its parent can hold one this write stales. Two steps can't
+            // cycle, so only the full walk tracks the rows it visited.
+            int steps = cache.DescendantStoredIndexes == 0 ? 2 : int.MaxValue;
+            var visited = steps == 2 ? null : new HashSet<(NeoValueOwnership, string)>();
             string current = rowId;
             string? child = null;
-            var visited = new HashSet<(NeoValueOwnership, string)>();
             do
             {
-                if (!visited.Add((ownership, current)))
+                if (visited?.Add((ownership, current)) == false)
                     break;
                 bool valueOnly = child is not null && cache.StoredIndexes.ContainsKey((ownership, current))
                     && client.TryGetValue(ownership, current, out ObjectMemberValue? dictionary)
@@ -219,14 +254,12 @@ namespace NeoCompose.Runtime.NeoScript
                             : client.TryGetValue(ownership, current, out MemberValue? actual) && ReferenceEquals(expected, actual));
                     bool newEntry = stagedRow is null && child is not null && index.PendingEntries.Contains(child);
                     if (!ownMutation && !newEntry)
-                    {
-                        cache.StoredIndexes.Remove((ownership, current));
-                        index.Valid = false;
-                    }
+                        DropStoredIndex(cache, (ownership, current));
                 }
                 child = current;
             }
-            while (cache.StoredIndexes.Count != 0 && client.TryFindOwnedParent(ownership, current, out current, out ownership));
+            while (--steps > 0 && cache.StoredIndexes.Count != 0
+                && client.TryFindOwnedParent(ownership, current, out current, out ownership));
         }
 
         internal static string? StoredDictionaryKey(ObjectMemberValue row, NeoValueOwnership ownership, string key, Context ctx,
