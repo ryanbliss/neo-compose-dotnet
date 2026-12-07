@@ -119,6 +119,7 @@ namespace NeoCompose.Tests
         [TestCase("FirstPlus", "WriteNeedsEntry", "FirstPlusValue", 41)]
         [TestCase("Wrap", "WriteNeedsEntry", "WrapFirstScore", 40)]
         [TestCase("Evaluation", "StoreNeedsThenWrite", "EvaluationTotal", 123)]
+        [TestCase("Collected", "WriteNeedsTotal", "CollectedTotal", 123)]
         public void GetterHearsAWriteToTheResultItRead(string getter, string write, string read, double expected)
         {
             using NeoClient client = Client();
@@ -148,6 +149,24 @@ namespace NeoCompose.Tests
             Assert.AreEqual(2.0, Convert.ToDouble(cursor.Current(ctx)));
             Assert.IsTrue(cursor.MoveNext(ctx));
             Assert.AreEqual(16.0, Convert.ToDouble(cursor.Current(ctx)));
+            Assert.IsFalse(cursor.MoveNext(ctx));
+        }
+
+        // The function makes the generator's argument rows after creating the
+        // generator. Those rows outlive the function's execution, so the
+        // host's first step still reads them.
+        [TestCase("CapturedThenStored", 5)]
+        [TestCase("CapturedListThenStored", 6)]
+        [TestCase("ReceiverThenStored", 4)]
+        public void GeneratorKeepsAnArgumentThatBecomesRowsBeforeItsFirstStep(string probe, double expected)
+        {
+            using NeoClient client = Client();
+            var sequence = (NSGetterEvaluator.ScriptSequence)Invoke(client, probe)!;
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Session);
+            var cursor = sequence.GetEnumerator(ctx);
+
+            Assert.IsTrue(cursor.MoveNext(ctx));
+            Assert.AreEqual(expected, Convert.ToDouble(cursor.Current(ctx)));
             Assert.IsFalse(cursor.MoveNext(ctx));
         }
 

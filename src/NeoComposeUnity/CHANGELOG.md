@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.85.6] - 2026-12-07
+
+- Fixed: a generator keeps an in-memory argument or receiver that becomes rows before the host first steps it. A function that created a generator over a new object, wrote a field that turned the object into rows, and returned the generator failed on the host's first `MoveNext` with "Class value '…' is no longer stored". With no temporary rows in the execution yet, the generator's captured values were never marked as escaped. The rows they later became counted as the execution's temporaries and were reclaimed when it ended. Creating a generator now always marks its captured in-memory objects as escaped (#620). No API changes.
+
 ## [0.85.5] - 2026-12-07
 
 - Performance: a getter that stores another getter's result in its own, as in `result.Needs = this.NeedsEvaluation;`, keeps both results in memory. Reading a shared result's fields used to turn it into rows so the reader could hear later writes, and storing it copied those rows. Every later write to the outer result then went through rows and a commit. A reader now notes the shared result itself, a write to it tells that reader, and the stored member is an in-memory copy. In Neowyn, scoring plant needs once and storing the result was 3–4× slower than scoring them twice. Against scoring twice on this release, a steady night's median is 192 ms against 200 ms (716 ms before), placing a seed 29 ms against 32 ms (118 ms before), and placing an apiary 58 ms against 59 ms (277 ms before). Single nights in both range from about 115 to 290 ms (#618). No API changes.

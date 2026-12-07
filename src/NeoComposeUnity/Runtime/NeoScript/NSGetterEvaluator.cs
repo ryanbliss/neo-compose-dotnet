@@ -274,6 +274,15 @@ namespace NeoCompose.Runtime.NeoScript
                 retainedOwners: retainedOwners);
         }
 
+        /// <summary>
+        /// A generator's captured bindings outlive the execution that creates
+        /// it. An in-memory object among them may become rows before the
+        /// generator first runs, so it escapes even when this execution holds
+        /// no temporaries yet.
+        /// </summary>
+        internal void MarkCaptured(Dictionary<string, object?> bindings, NSGetterEvaluator.Context ctx) =>
+            MarkEscaped(bindings, ctx, new HashSet<object>(NSGetterEvaluator.ReferenceEqualityComparer.Instance), new Dictionary<string, HashSet<string>?>(StringComparer.Ordinal));
+
         internal void MarkEscaped(
             object? value,
             NSGetterEvaluator.Context ctx,
