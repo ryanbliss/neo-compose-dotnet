@@ -119,6 +119,7 @@ namespace NeoCompose.Tests
         [TestCase("FirstPlus", "WriteNeedsEntry", "FirstPlusValue", 41)]
         [TestCase("Wrap", "WriteNeedsEntry", "WrapFirstScore", 40)]
         [TestCase("Evaluation", "StoreNeedsThenWrite", "EvaluationTotal", 123)]
+        [TestCase("Collected", "WriteNeedsTotal", "CollectedTotal", 123)]
         public void GetterHearsAWriteToTheResultItRead(string getter, string write, string read, double expected)
         {
             using NeoClient client = Client();
@@ -148,6 +149,29 @@ namespace NeoCompose.Tests
             Assert.AreEqual(2.0, Convert.ToDouble(cursor.Current(ctx)));
             Assert.IsTrue(cursor.MoveNext(ctx));
             Assert.AreEqual(16.0, Convert.ToDouble(cursor.Current(ctx)));
+            Assert.IsFalse(cursor.MoveNext(ctx));
+        }
+
+        // The function makes an object the generator captured rows after
+        // creating the generator: an argument, an entry of a list argument,
+        // the receiver, or an object's list or vector field. Those rows
+        // outlive the function's execution, so the host's first step still
+        // reads them. `neo test` reads 5 for the vector field too
+        // (LeafThenStoredValue).
+        [TestCase("CapturedThenStored", 5)]
+        [TestCase("CapturedListThenStored", 6)]
+        [TestCase("ReceiverThenStored", 4)]
+        [TestCase("SlotListThenStored", 3)]
+        [TestCase("LeafThenStored", 5)]
+        public void GeneratorKeepsACapturedObjectThatBecomesRowsBeforeItsFirstStep(string probe, double expected)
+        {
+            using NeoClient client = Client();
+            var sequence = (NSGetterEvaluator.ScriptSequence)Invoke(client, probe)!;
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Session);
+            var cursor = sequence.GetEnumerator(ctx);
+
+            Assert.IsTrue(cursor.MoveNext(ctx));
+            Assert.AreEqual(expected, Convert.ToDouble(cursor.Current(ctx)));
             Assert.IsFalse(cursor.MoveNext(ctx));
         }
 

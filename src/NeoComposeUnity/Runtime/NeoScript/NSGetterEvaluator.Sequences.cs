@@ -267,7 +267,7 @@ namespace NeoCompose.Runtime.NeoScript
             var capture = new GeneratorCapture(body, scope.Materialize(), ctx.thisValue, ctx.rootValue,
                 ctx.functionTypeArguments is { } arguments ? (TypeInfo[])arguments.Clone() : null,
                 CloseContextType(body.generator!.elementType, ctx));
-            ctx.allocationTracker.MarkEscaped(capture.Bindings, ctx);
+            ctx.allocationTracker.MarkCaptured(capture.Bindings, ctx);
             return body.generator.kind == "enumerable"
                 ? new GeneratorSequence(ctx.client, capture)
                 : new GeneratorCursor(ctx.client, capture);
