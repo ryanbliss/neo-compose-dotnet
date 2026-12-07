@@ -2811,6 +2811,19 @@ namespace NeoCompose.Runtime
                 resolvedIdentity = false;
                 return rows;
             }
+            // A detached object's List slot is one list, as its row is: a
+            // callee's Add lands in the slot.
+            if (typeInfo.type == MemberKind.List
+                && value is object?[] slotEntries
+                && NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(slotEntries, out _))
+            {
+                if (entryType is not null)
+                {
+                    foreach (object? entry in slotEntries)
+                        Normalize(client, ownership, entry, entryType, ctx, subject.Entry());
+                }
+                return slotEntries;
+            }
             // Nested entries may still hold the array from before a mutation.
             // Normalize its current contents before advancing the shared identity.
             enumerable = (IEnumerable)NSGetterEvaluator.RuntimeCollection(value, ctx)!;

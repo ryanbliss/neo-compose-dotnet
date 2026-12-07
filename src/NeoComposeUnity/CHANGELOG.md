@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.85.4] - 2026-12-06
+
+- Fixed: a getter that stores another getter's result in a field of its own unstored result, as in `result.Needs = this.NeedsEvaluation;`, no longer overflows the native stack when departure hooks are on. When a commit removed rows while an `OnUnload`, `OnDisable` or `OnDestroy` receiver was loaded, the getter's own evaluation reclaimed the temporary rows it had built. It then read them as departed, and the drain forgot its answer and told its watchers. Their reread built the temporaries again, so the getter never settled. A getter whose answer read departed rows outside lifecycle hooks now keeps its answer when the drain ends, since it already saw those rows as every later reader does (#614). No API changes.
+- Fixed: passing an unstored result's `List` to a function that adds to it, as in `this.Score(r.Scores, 1)` where `Score` calls `lines.Add(...)`, keeps the writes. Unity copied the list into a new array at the call, so the function's `Add` went to the copy. It now passes the result's own list, as `neo test` does (#615). No API changes.
+
 ## [0.85.3] - 2026-12-06
 
 - Performance: while no stored equality index can be staled from below its entries, a committed write checks only its own row and its parent for indexes to drop instead of walking to the root. Without an authored comparer row, a dictionary's index depends only on its own row, and a set of strings, numbers, bools, enums, vectors or colors only on its row and its entries. In Neowyn, a night that grows the garden takes 24% less time and a `ToVariant` swap 20% less (#612). No API or behavior changes.
