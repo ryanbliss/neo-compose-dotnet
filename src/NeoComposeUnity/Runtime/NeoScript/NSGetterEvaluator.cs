@@ -286,6 +286,14 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 return;
             }
+            // A detached graph holds no rows yet. Looking for its row would
+            // make it rows, so it only remembers that it escaped, for the
+            // rows it may become later in this execution.
+            if (value is NeoScriptObject { attachedId: null } pending)
+            {
+                pending.Root().escaped = true;
+                return;
+            }
             var reference = NSGetterEvaluator.FindRowReference(value, ctx);
             string? valueId = reference?.valueId;
             var rowOwners = reference?.ownership == NeoValueOwnership.Session ? retainedOwners : null;
@@ -298,12 +306,11 @@ namespace NeoCompose.Runtime.NeoScript
                 list.MarkRetained(ctx, visited, ownedChildren, retention, retainedOwners);
                 return;
             }
-            if (value is NeoScriptObject detached)
+            if (value is NeoScriptObject { attachedId: { } attachedId })
             {
-                // A detached graph holds no rows yet; an attached one escapes
-                // through its root like any constructed row.
-                if (detached.attachedId is not null)
-                    MarkAllocationGroupEscaped(detached.attachedId, ctx, ownedChildren, rowOwners);
+                // An attached graph escapes through its root like any
+                // constructed row.
+                MarkAllocationGroupEscaped(attachedId, ctx, ownedChildren, rowOwners);
                 return;
             }
 

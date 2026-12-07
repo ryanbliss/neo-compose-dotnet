@@ -43,11 +43,11 @@ namespace NeoCompose.Runtime.NeoScript
                     RememberAttachedObject(value, attached, ctx);
                 return attached;
             }
-            NeoScriptObject root = value;
-            while (root.owner is not null)
-                root = root.owner;
+            NeoScriptObject root = value.Root();
             NeoScriptAllocationTracker tracker = root.tracker;
-            bool live = !root.sharedGetterResult && tracker.ActiveExecutionCount > 0
+            // A shared or escaped graph outlives the execution that makes it
+            // rows, so its rows are not that execution's temporaries.
+            bool live = !root.sharedGetterResult && !root.escaped && tracker.ActiveExecutionCount > 0
                 && tracker.Generation == root.trackerGeneration;
             Context? scopeCtx = live && ctx?.allocationTracker == tracker ? ctx : null;
             string rootId;
@@ -236,13 +236,10 @@ namespace NeoCompose.Runtime.NeoScript
             out object? result,
             KeyOf? site = null)
         {
-            // Another getter reading a shared result's fields must observe
-            // later writes to those fields. Its own construction stays in slots.
+            // Another getter reading a shared result's fields hears a later
+            // write to them.
             if (value.sharedGetterResult && ctx.client.IsCapturingGetterReads)
-            {
-                result = null;
-                return false;
-            }
+                value.NoteSharedRead();
             var surface = value.plan.ClassNode(ctx.client).SurfaceMember(key);
             if (surface?.member is { } stored && stored.id != surface.memberId
                 && NeoInterfaceDispatch.Of(ctx.client).ClassAccessor(value.plan.classId, surface.memberId, "get") is NSPropertyMember getterOverride)
@@ -287,15 +284,11 @@ namespace NeoCompose.Runtime.NeoScript
         /// </summary>
         internal static bool TryReadDetachedView(NeoScriptObject value, string key, out object? result)
         {
-            if (value.sharedGetterResult && value.client.IsCapturingGetterReads)
-            {
-                AttachDetached(value, null);
-                result = null;
-                return false;
-            }
             result = null;
             if (value.attachedId is not null || !value.plan.slotByKey.TryGetValue(key, out int index))
                 return false;
+            if (value.sharedGetterResult && value.client.IsCapturingGetterReads)
+                value.NoteSharedRead();
             DetachedSlot slot = value.plan.slots[index];
             if (slot.kind == DetachedSlotKind.Leaf && value.State(index) == NeoScriptObject.WrittenSlot)
             {
