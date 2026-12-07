@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.85.4] - 2026-12-06
+
+- Fixed: a watched getter that builds temporary rows no longer re-evaluates forever while any class implements `OnUnload`, `OnDisable` or `OnDestroy`. In Neowyn, a getter that stored another getter's result in its own unstored result (`result.Needs = this.NeedsEvaluation;`) and then built a `NeoCellPattern` overflowed the native stack. The getter's evaluation reclaimed the temporary rows it built, and those counted as departed rows it had read. So when the drain ended it forgot its answer and told its watchers, and their reread built the temporaries again. An answer read outside lifecycle hooks never reads a kept departed row, so it now stays in the memo when the drain ends. An answer read inside a hook is still forgotten (#614). No API changes.
+- Fixed: passing an unstored result's `List` to a function that adds to it, as in `this.Score(r.Scores, 1)` where `Score` calls `lines.Add(...)`, keeps the writes. Unity copied the list into a new array at the call, so the function's `Add` went to the copy. It now passes the result's own list, as `neo test` does (#615). No API changes.
+
 ## [0.85.3] - 2026-12-06
 
 - Performance: while no stored equality index can be staled from below its entries, a committed write checks only its own row and its parent for indexes to drop instead of walking to the root. Without an authored comparer row, a dictionary's index depends only on its own row, and a set of strings, numbers, bools, enums, vectors or colors only on its row and its entries. In Neowyn, a night that grows the garden takes 24% less time and a `ToVariant` swap 20% less (#612). No API or behavior changes.
