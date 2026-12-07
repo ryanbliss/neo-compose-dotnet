@@ -690,7 +690,13 @@ namespace NeoCompose.Runtime
                     // A getter's result stays the getter's: the slot takes a
                     // copy, as a stored member takes a copy of its rows.
                     if (child.sharedGetterResult)
+                    {
+                        // The copy reads every field, so a getter making it
+                        // hears a later write to the original.
+                        if (target.client.IsCapturingGetterReads)
+                            child.NoteSharedRead();
                         child = CopyDetached(child, target.tracker);
+                    }
                     else if (child.owner is not null)
                         return false;
                     stored = child;

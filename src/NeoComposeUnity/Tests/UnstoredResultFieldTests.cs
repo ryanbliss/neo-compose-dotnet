@@ -110,6 +110,46 @@ namespace NeoCompose.Tests
             Assert.AreEqual(5.0, Invoke(client, "YieldedTotal"));
         }
 
+        // Needs stays in memory, so a getter that read its fields, or only
+        // copied it into its own result, hears a write to it through the
+        // shared result's read key. Once a store makes Needs rows, the write
+        // is a row write.
+        [TestCase("Evaluation", "WriteNeedsTotal")]
+        [TestCase("Wrap", "WriteNeedsTotal")]
+        [TestCase("FirstPlus", "WriteNeedsEntry")]
+        [TestCase("Wrap", "WriteNeedsEntry")]
+        [TestCase("Evaluation", "StoreNeedsThenWrite")]
+        public void GetterHearsAWriteToTheResultItRead(string getter, string write)
+        {
+            using NeoClient client = Client();
+            var node = NeoGeneratedTypesSupport.StaticBinding(client, Member(client, "P").id, NeoValueOwnership.Session)
+                .GetRequiredNode<NeoMemberClassWritable>();
+            using var view = new WatchView(client, node, client.classes.Values.Single(type => type.name == "Plant").id);
+            int heard = 0;
+            using IDisposable watch = view.Watch(getter, () => heard++);
+
+            Invoke(client, write);
+
+            Assert.GreaterOrEqual(heard, 1);
+        }
+
+        // Each host step is its own execution. The generator holds an object
+        // across a step that makes it rows, and the next step still reads it.
+        [Test]
+        public void GeneratorKeepsAnObjectItHoldsAcrossHostSteps()
+        {
+            using NeoClient client = Client();
+            var sequence = (NSGetterEvaluator.ScriptSequence)Invoke(client, "HeldAcrossSteps")!;
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Session);
+            var cursor = sequence.GetEnumerator(ctx);
+
+            Assert.IsTrue(cursor.MoveNext(ctx));
+            Assert.AreEqual(2.0, Convert.ToDouble(cursor.Current(ctx)));
+            Assert.IsTrue(cursor.MoveNext(ctx));
+            Assert.AreEqual(16.0, Convert.ToDouble(cursor.Current(ctx)));
+            Assert.IsFalse(cursor.MoveNext(ctx));
+        }
+
         private static NeoClient Client()
         {
             ProjectData data = NeoTestExport.Read(File.ReadAllText(PackageRoot + "/unstored-result-fields-export.json"));

@@ -111,7 +111,7 @@ namespace NeoCompose.Runtime.NeoScript
         private string? sharedReadKey;
         private static long sharedReadKeys;
 
-        private NeoScriptObject Root()
+        internal NeoScriptObject Root()
         {
             NeoScriptObject root = this;
             while (root.owner is not null)
@@ -173,6 +173,8 @@ namespace NeoCompose.Runtime.NeoScript
         internal readonly int trackerGeneration;
         /// <summary>A host caller explicitly holds this object, rather than only its owning graph.</summary>
         internal bool hasHostReference;
+        /// <summary>A frame other than the one that built this graph holds it, such as a caller or a suspended generator.</summary>
+        internal bool escaped;
         /// <summary>The generated C# view handed out for this object, so C# sees one identity.</summary>
         internal NeoGeneratedClassValue? view;
         /// <summary>

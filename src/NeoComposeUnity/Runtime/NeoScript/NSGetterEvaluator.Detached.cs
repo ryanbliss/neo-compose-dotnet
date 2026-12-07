@@ -43,11 +43,11 @@ namespace NeoCompose.Runtime.NeoScript
                     RememberAttachedObject(value, attached, ctx);
                 return attached;
             }
-            NeoScriptObject root = value;
-            while (root.owner is not null)
-                root = root.owner;
+            NeoScriptObject root = value.Root();
             NeoScriptAllocationTracker tracker = root.tracker;
-            bool live = !root.sharedGetterResult && tracker.ActiveExecutionCount > 0
+            // A shared or escaped graph outlives the execution that makes it
+            // rows, so its rows are not that execution's temporaries.
+            bool live = !root.sharedGetterResult && !root.escaped && tracker.ActiveExecutionCount > 0
                 && tracker.Generation == root.trackerGeneration;
             Context? scopeCtx = live && ctx?.allocationTracker == tracker ? ctx : null;
             string rootId;
@@ -284,11 +284,11 @@ namespace NeoCompose.Runtime.NeoScript
         /// </summary>
         internal static bool TryReadDetachedView(NeoScriptObject value, string key, out object? result)
         {
-            if (value.sharedGetterResult && value.client.IsCapturingGetterReads)
-                value.NoteSharedRead();
             result = null;
             if (value.attachedId is not null || !value.plan.slotByKey.TryGetValue(key, out int index))
                 return false;
+            if (value.sharedGetterResult && value.client.IsCapturingGetterReads)
+                value.NoteSharedRead();
             DetachedSlot slot = value.plan.slots[index];
             if (slot.kind == DetachedSlotKind.Leaf && value.State(index) == NeoScriptObject.WrittenSlot)
             {

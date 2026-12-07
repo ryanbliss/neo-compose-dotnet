@@ -286,10 +286,12 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 return;
             }
-            // A detached graph holds no rows yet, so nothing of it escapes.
-            // Looking for its row would make it rows.
-            if (value is NeoScriptObject { attachedId: null })
+            // A detached graph holds no rows yet. Looking for its row would
+            // make it rows, so it only remembers that it escaped, for the
+            // rows it may become later in this execution.
+            if (value is NeoScriptObject { attachedId: null } pending)
             {
+                pending.Root().escaped = true;
                 return;
             }
             var reference = NSGetterEvaluator.FindRowReference(value, ctx);

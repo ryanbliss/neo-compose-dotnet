@@ -2467,6 +2467,8 @@ namespace NeoCompose.Runtime
                 if (writeTarget.typeInfo.type == MemberKind.List && assigned is object?[] list)
                     NSGetterEvaluator.CaptureRuntimeList(list);
                 local[index] = assigned;
+                // A getter that read the list hears the write, as it hears an Add.
+                origin?.owner.MarkWritten(origin.index);
                 return;
             }
             if (keyOfPointer.keyOf.pointer is VariablePointer receiverVariable
