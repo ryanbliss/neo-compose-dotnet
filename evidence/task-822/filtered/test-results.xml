@@ -1,0 +1,460 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="67" result="Passed" total="67" passed="67" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 00:28:05Z" end-time="2026-12-07 00:28:08Z" duration="2.4359208">
+  <test-suite type="TestSuite" id="1000" name="HelloWorld" fullname="HelloWorld" runstate="Runnable" testcasecount="5680" result="Passed" start-time="2026-12-07 00:28:05Z" end-time="2026-12-07 00:28:08Z" duration="2.435921" total="67" passed="67" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="SetUpFixture" id="1002" name="NeoCompose.Unity.Tests.dll" fullname="MuteAudioDuringTests" classname="MuteAudioDuringTests" runstate="Runnable" testcasecount="5612" result="Passed" start-time="2026-12-07 00:28:05Z" end-time="2026-12-07 00:28:08Z" duration="2.393408" total="67" passed="67" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="95476" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="7254" name="NeoCompose" fullname="NeoCompose" runstate="Runnable" testcasecount="5612" result="Passed" start-time="2026-12-07 00:28:05Z" end-time="2026-12-07 00:28:08Z" duration="2.356013" total="67" passed="67" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="7255" name="Tests" fullname="NeoCompose.Tests" runstate="Runnable" testcasecount="5612" result="Passed" start-time="2026-12-07 00:28:05Z" end-time="2026-12-07 00:28:08Z" duration="2.321085" total="67" passed="67" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestFixture" id="2544" name="NeoComposeEditorTests" fullname="NeoCompose.Tests.NeoComposeEditorTests" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" testcasecount="45" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:07Z" duration="1.022643" total="45" passed="45" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="2587" name="AssetDatabase_ResolvesDirectReferencesAndReverseLookup" fullname="NeoCompose.Tests.NeoComposeEditorTests.AssetDatabase_ResolvesDirectReferencesAndReverseLookup" methodname="AssetDatabase_ResolvesDirectReferencesAndReverseLookup" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="949222383" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.010037" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2578" name="Config_ClearProject_OnlyUnlinksProjectFields" fullname="NeoCompose.Tests.NeoComposeEditorTests.Config_ClearProject_OnlyUnlinksProjectFields" methodname="Config_ClearProject_OnlyUnlinksProjectFields" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="1458995745" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.000436" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2576" name="ConfigProvider_CreatesDefaultConfigInResourcesFolder" fullname="NeoCompose.Tests.NeoComposeEditorTests.ConfigProvider_CreatesDefaultConfigInResourcesFolder" methodname="ConfigProvider_CreatesDefaultConfigInResourcesFolder" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="197147239" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.047947" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2577" name="ConfigProvider_FindsMovedConfigByType" fullname="NeoCompose.Tests.NeoComposeEditorTests.ConfigProvider_FindsMovedConfigByType" methodname="ConfigProvider_FindsMovedConfigByType" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="2083481340" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.030699" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2584" name="GeneratedTypesSupport_LookupSelectionId_RejectsMissingValueId" fullname="NeoCompose.Tests.NeoComposeEditorTests.GeneratedTypesSupport_LookupSelectionId_RejectsMissingValueId" methodname="GeneratedTypesSupport_LookupSelectionId_RejectsMissingValueId" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="1708441275" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.000925" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2579" name="GeneratedTypesSupport_LookupSelectionId_ReturnsBoundValueId" fullname="NeoCompose.Tests.NeoComposeEditorTests.GeneratedTypesSupport_LookupSelectionId_ReturnsBoundValueId" methodname="GeneratedTypesSupport_LookupSelectionId_ReturnsBoundValueId" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="319577371" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.000070" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2585" name="GeneratedTypesSupport_ValuePayload_ReadsProvider" fullname="NeoCompose.Tests.NeoComposeEditorTests.GeneratedTypesSupport_ValuePayload_ReadsProvider" methodname="GeneratedTypesSupport_ValuePayload_ReadsProvider" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="143978083" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.000205" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2586" name="ImportSettingsApplier_AppliesGridSpriteSlices" fullname="NeoCompose.Tests.NeoComposeEditorTests.ImportSettingsApplier_AppliesGridSpriteSlices" methodname="ImportSettingsApplier_AppliesGridSpriteSlices" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="484163059" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.076201" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2545" name="Ingest_AppliesTheExportConfigAndSchedulesPostSynchronize" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_AppliesTheExportConfigAndSchedulesPostSynchronize" methodname="Ingest_AppliesTheExportConfigAndSchedulesPostSynchronize" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="1712930752" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.034086" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2557" name="Ingest_ASidecarConfigCarryingConvexUrlIngestsAsOneWithoutIt" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_ASidecarConfigCarryingConvexUrlIngestsAsOneWithoutIt" methodname="Ingest_ASidecarConfigCarryingConvexUrlIngestsAsOneWithoutIt" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="1521201640" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.018831" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2558" name="Ingest_CopiesChangedFilesFromTheWorkspaceAndStoresAssetDatabase" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_CopiesChangedFilesFromTheWorkspaceAndStoresAssetDatabase" methodname="Ingest_CopiesChangedFilesFromTheWorkspaceAndStoresAssetDatabase" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="741150605" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.014438" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-suite type="ParameterizedMethod" id="2565" name="Ingest_DeletesStaleDatabaseEntriesOnlyAfterConfirmation" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_DeletesStaleDatabaseEntriesOnlyAfterConfirmation" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.011955" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2563" name="Ingest_DeletesStaleDatabaseEntriesOnlyAfterConfirmation(True)" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_DeletesStaleDatabaseEntriesOnlyAfterConfirmation(True)" methodname="Ingest_DeletesStaleDatabaseEntriesOnlyAfterConfirmation" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="938097908" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.005577" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="2564" name="Ingest_DeletesStaleDatabaseEntriesOnlyAfterConfirmation(False)" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_DeletesStaleDatabaseEntriesOnlyAfterConfirmation(False)" methodname="Ingest_DeletesStaleDatabaseEntriesOnlyAfterConfirmation" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="299193073" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.004704" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-suite type="ParameterizedMethod" id="2554" name="Ingest_FileNotAsExportedFailsOnlyThatFile" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_FileNotAsExportedFailsOnlyThatFile" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.017619" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2551" name="Ingest_FileNotAsExportedFailsOnlyThatFile(&quot;changed&quot;,&quot;changed since export, run `neo export` again.&quot;)" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_FileNotAsExportedFailsOnlyThatFile(&quot;changed&quot;,&quot;changed since export, run `neo export` again.&quot;)" methodname="Ingest_FileNotAsExportedFailsOnlyThatFile" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="755707317" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.006600" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="2552" name="Ingest_FileNotAsExportedFailsOnlyThatFile(&quot;removed&quot;,&quot;was removed since export, run `neo export` again.&quot;)" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_FileNotAsExportedFailsOnlyThatFile(&quot;removed&quot;,&quot;was removed since export, run `neo export` again.&quot;)" methodname="Ingest_FileNotAsExportedFailsOnlyThatFile" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="1104610049" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.004956" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="2553" name="Ingest_FileNotAsExportedFailsOnlyThatFile(&quot;unlisted&quot;,&quot;the export lists no workspace bytes for file 'file-1', run `neo export` again.&quot;)" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_FileNotAsExportedFailsOnlyThatFile(&quot;unlisted&quot;,&quot;the export lists no workspace bytes for file 'file-1', run `neo export` again.&quot;)" methodname="Ingest_FileNotAsExportedFailsOnlyThatFile" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="648274482" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.005120" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-case id="2562" name="Ingest_RecopiesFileWhenDatabaseEntryExistsButAssetIsMissing" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_RecopiesFileWhenDatabaseEntryExistsButAssetIsMissing" methodname="Ingest_RecopiesFileWhenDatabaseEntryExistsButAssetIsMissing" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="1728355811" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.005385" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2560" name="Ingest_RecopiesFileWhenFileRecordChanges" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_RecopiesFileWhenFileRecordChanges" methodname="Ingest_RecopiesFileWhenFileRecordChanges" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="308577518" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.005671" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2561" name="Ingest_RecopiesFileWhenTemplateRecordChanges" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_RecopiesFileWhenTemplateRecordChanges" methodname="Ingest_RecopiesFileWhenTemplateRecordChanges" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="179120886" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.009048" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-suite type="ParameterizedMethod" id="2548" name="Ingest_RejectsAnExportOfAnotherProjectOrVersion" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_RejectsAnExportOfAnotherProjectOrVersion" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.005590" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2546" name="Ingest_RejectsAnExportOfAnotherProjectOrVersion(&quot;other-project&quot;,&quot;version-1&quot;,&quot;wrote project 'other-project', but this Unity project's Neo Compose config is on project 'project-1'&quot;)" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_RejectsAnExportOfAnotherProjectOrVersion(&quot;other-project&quot;,&quot;version-1&quot;,&quot;wrote project 'other-project', but this Unity project's Neo Compose config is on project 'project-1'&quot;)" methodname="Ingest_RejectsAnExportOfAnotherProjectOrVersion" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="2073709856" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.002300" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="2547" name="Ingest_RejectsAnExportOfAnotherProjectOrVersion(&quot;project-1&quot;,&quot;other-version&quot;,&quot;wrote version 'other-version', but this Unity project's Neo Compose config is on version 'version-1'. Run `neo branch switch version-1`&quot;)" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_RejectsAnExportOfAnotherProjectOrVersion(&quot;project-1&quot;,&quot;other-version&quot;,&quot;wrote version 'other-version', but this Unity project's Neo Compose config is on version 'version-1'. Run `neo branch switch version-1`&quot;)" methodname="Ingest_RejectsAnExportOfAnotherProjectOrVersion" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="1177200921" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.002441" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-case id="2550" name="Ingest_RerunningAnExportWritesNoFileAgain" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_RerunningAnExportWritesNoFileAgain" methodname="Ingest_RerunningAnExportWritesNoFileAgain" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="294155454" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.015877" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2559" name="Ingest_SkipsFilesWhenAssetDatabaseIsCurrent" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_SkipsFilesWhenAssetDatabaseIsCurrent" methodname="Ingest_SkipsFilesWhenAssetDatabaseIsCurrent" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="1463417818" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.005517" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2555" name="Ingest_UnderARigOverlayNeverSavesTheCommittedAsset" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_UnderARigOverlayNeverSavesTheCommittedAsset" methodname="Ingest_UnderARigOverlayNeverSavesTheCommittedAsset" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="502845487" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.048095" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[Neo Compose is running against an active rig, so configuration changes are applied to an ephemeral overlay and are not written to the committed NeoComposeConfig asset. Edit the committed asset outside rig mode if the change is meant to be permanent.
+]]></output>
+            </test-case>
+            <test-case id="2549" name="Ingest_WritesTheMarkerLast" fullname="NeoCompose.Tests.NeoComposeEditorTests.Ingest_WritesTheMarkerLast" methodname="Ingest_WritesTheMarkerLast" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="988994480" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.015517" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2569" name="LocalExport_FailsTheBuildAndNamesTheWorkspaceUntilACleanExport" fullname="NeoCompose.Tests.NeoComposeEditorTests.LocalExport_FailsTheBuildAndNamesTheWorkspaceUntilACleanExport" methodname="LocalExport_FailsTheBuildAndNamesTheWorkspaceUntilACleanExport" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="1888225826" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.006477" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2566" name="NormalizeOutputDirectories_NormalizesLocalizationDirectories" fullname="NeoCompose.Tests.NeoComposeEditorTests.NormalizeOutputDirectories_NormalizesLocalizationDirectories" methodname="NormalizeOutputDirectories_NormalizesLocalizationDirectories" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="1587315463" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.000138" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2567" name="NormalizeOutputDirectories_RejectsLocalizationResourcesOutsideResources" fullname="NeoCompose.Tests.NeoComposeEditorTests.NormalizeOutputDirectories_RejectsLocalizationResourcesOutsideResources" methodname="NormalizeOutputDirectories_RejectsLocalizationResourcesOutsideResources" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="2124782759" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.000130" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2568" name="NormalizeOutputDirectories_RejectsLocalizationStreamingOutsideStreamingAssets" fullname="NeoCompose.Tests.NeoComposeEditorTests.NormalizeOutputDirectories_RejectsLocalizationStreamingOutsideStreamingAssets" methodname="NormalizeOutputDirectories_RejectsLocalizationStreamingOutsideStreamingAssets" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="301757327" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.000098" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-suite type="ParameterizedMethod" id="2572" name="PackedExport_RejectsConflictingStoredChild" fullname="NeoCompose.Tests.NeoComposeEditorTests.PackedExport_RejectsConflictingStoredChild" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.004316" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2570" name="PackedExport_RejectsConflictingStoredChild(False)" fullname="NeoCompose.Tests.NeoComposeEditorTests.PackedExport_RejectsConflictingStoredChild(False)" methodname="PackedExport_RejectsConflictingStoredChild" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="531729787" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.002711" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="2571" name="PackedExport_RejectsConflictingStoredChild(True)" fullname="NeoCompose.Tests.NeoComposeEditorTests.PackedExport_RejectsConflictingStoredChild(True)" methodname="PackedExport_RejectsConflictingStoredChild" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="872016121" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.000684" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-case id="2573" name="PathUtility_AcceptsExpectedAssetDirectories" fullname="NeoCompose.Tests.NeoComposeEditorTests.PathUtility_AcceptsExpectedAssetDirectories" methodname="PathUtility_AcceptsExpectedAssetDirectories" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="1711381891" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.000094" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2574" name="PathUtility_RejectsPathsOutsideAssets" fullname="NeoCompose.Tests.NeoComposeEditorTests.PathUtility_RejectsPathsOutsideAssets" methodname="PathUtility_RejectsPathsOutsideAssets" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="21598761" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.000087" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2575" name="PathUtility_ValidatesLocalizationDirectories" fullname="NeoCompose.Tests.NeoComposeEditorTests.PathUtility_ValidatesLocalizationDirectories" methodname="PathUtility_ValidatesLocalizationDirectories" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="335022405" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.000089" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2589" name="PostSynchronizeProcessor_AwaitsGeneratedClientInitialization" fullname="NeoCompose.Tests.NeoComposeEditorTests.PostSynchronizeProcessor_AwaitsGeneratedClientInitialization" methodname="PostSynchronizeProcessor_AwaitsGeneratedClientInitialization" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="1069913030" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.267405" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2591" name="PostSynchronizeProcessor_GeneratesOneAssetPerRawTileClassAndPreservesItsUnityReference" fullname="NeoCompose.Tests.NeoComposeEditorTests.PostSynchronizeProcessor_GeneratesOneAssetPerRawTileClassAndPreservesItsUnityReference" methodname="PostSynchronizeProcessor_GeneratesOneAssetPerRawTileClassAndPreservesItsUnityReference" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="958542624" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.165514" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2590" name="PostSynchronizeProcessor_IndexesConcreteTileClassesIncludingUnplacedAndSparseDefinitions" fullname="NeoCompose.Tests.NeoComposeEditorTests.PostSynchronizeProcessor_IndexesConcreteTileClassesIncludingUnplacedAndSparseDefinitions" methodname="PostSynchronizeProcessor_IndexesConcreteTileClassesIncludingUnplacedAndSparseDefinitions" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="2142932495" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.000954" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2588" name="PostSynchronizeProcessor_OnlyResolvesImplementedCallbacks" fullname="NeoCompose.Tests.NeoComposeEditorTests.PostSynchronizeProcessor_OnlyResolvesImplementedCallbacks" methodname="PostSynchronizeProcessor_OnlyResolvesImplementedCallbacks" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="683277394" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:06Z" duration="0.000996" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2592" name="PostSynchronizeProcessor_PersistsRuleTilesWithTheirScriptAndReusesThem" fullname="NeoCompose.Tests.NeoComposeEditorTests.PostSynchronizeProcessor_PersistsRuleTilesWithTheirScriptAndReusesThem" methodname="PostSynchronizeProcessor_PersistsRuleTilesWithTheirScriptAndReusesThem" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="716564630" result="Passed" start-time="2026-12-07 00:28:06Z" end-time="2026-12-07 00:28:07Z" duration="0.175228" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[Main Object Name 'post-sync-rule-tile-test' does not match filename 'deleted-rule-tile-class'
+]]></output>
+            </test-case>
+            <test-case id="2593" name="ProjectSettingsUpdater_SavesUnityExportSettings" fullname="NeoCompose.Tests.NeoComposeEditorTests.ProjectSettingsUpdater_SavesUnityExportSettings" methodname="ProjectSettingsUpdater_SavesUnityExportSettings" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="1527021973" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:07Z" duration="0.002442" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2556" name="ReadSidecar_IsNullWithoutAnExportAndRejectsAnotherSchema" fullname="NeoCompose.Tests.NeoComposeEditorTests.ReadSidecar_IsNullWithoutAnExportAndRejectsAnotherSchema" methodname="ReadSidecar_IsNullWithoutAnExportAndRejectsAnotherSchema" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="367280860" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:07Z" duration="0.002696" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2582" name="ResolveAudioSettings_InlineCustomSettings_HonorsCustomFields" fullname="NeoCompose.Tests.NeoComposeEditorTests.ResolveAudioSettings_InlineCustomSettings_HonorsCustomFields" methodname="ResolveAudioSettings_InlineCustomSettings_HonorsCustomFields" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="856756227" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:07Z" duration="0.004053" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2581" name="ResolveTextureSettings_InlineCustomSettings_HonorsSingleSpriteMode" fullname="NeoCompose.Tests.NeoComposeEditorTests.ResolveTextureSettings_InlineCustomSettings_HonorsSingleSpriteMode" methodname="ResolveTextureSettings_InlineCustomSettings_HonorsSingleSpriteMode" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="331653549" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:07Z" duration="0.000244" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2580" name="VersionSelection_DefaultsToDevelopmentChannel" fullname="NeoCompose.Tests.NeoComposeEditorTests.VersionSelection_DefaultsToDevelopmentChannel" methodname="VersionSelection_DefaultsToDevelopmentChannel" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="798685325" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:07Z" duration="0.000802" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="2583" name="VersionSelection_DisplayLabel_BranchesShowNameNotPlaceholderSemver" fullname="NeoCompose.Tests.NeoComposeEditorTests.VersionSelection_DisplayLabel_BranchesShowNameNotPlaceholderSemver" methodname="VersionSelection_DisplayLabel_BranchesShowNameNotPlaceholderSemver" classname="NeoCompose.Tests.NeoComposeEditorTests" runstate="Runnable" seed="75297740" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:07Z" duration="0.000178" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="4734" name="NeoPostSynchronizeGeneratedArtifactFixtureTests" fullname="NeoCompose.Tests.NeoPostSynchronizeGeneratedArtifactFixtureTests" classname="NeoCompose.Tests.NeoPostSynchronizeGeneratedArtifactFixtureTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:07Z" duration="0.688567" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="4739" name="Handler_FailureBeforeCommitPreservesLastGoodArtifact" fullname="NeoCompose.Tests.NeoPostSynchronizeGeneratedArtifactFixtureTests.Handler_FailureBeforeCommitPreservesLastGoodArtifact" methodname="Handler_FailureBeforeCommitPreservesLastGoodArtifact" classname="NeoCompose.Tests.NeoPostSynchronizeGeneratedArtifactFixtureTests" runstate="Runnable" seed="1352789648" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:07Z" duration="0.130121" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4735" name="Handler_FirstRunCreatesArtifactKeyedByGridValueId" fullname="NeoCompose.Tests.NeoPostSynchronizeGeneratedArtifactFixtureTests.Handler_FirstRunCreatesArtifactKeyedByGridValueId" methodname="Handler_FirstRunCreatesArtifactKeyedByGridValueId" classname="NeoCompose.Tests.NeoPostSynchronizeGeneratedArtifactFixtureTests" runstate="Runnable" seed="1473715096" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:07Z" duration="0.129528" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4736" name="Handler_SemanticChangeUpdatesInPlaceAndPreservesGuid" fullname="NeoCompose.Tests.NeoPostSynchronizeGeneratedArtifactFixtureTests.Handler_SemanticChangeUpdatesInPlaceAndPreservesGuid" methodname="Handler_SemanticChangeUpdatesInPlaceAndPreservesGuid" classname="NeoCompose.Tests.NeoPostSynchronizeGeneratedArtifactFixtureTests" runstate="Runnable" seed="684534584" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:07Z" duration="0.127235" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4737" name="Handler_UnchangedSemanticHashSkipsAssetWrite" fullname="NeoCompose.Tests.NeoPostSynchronizeGeneratedArtifactFixtureTests.Handler_UnchangedSemanticHashSkipsAssetWrite" methodname="Handler_UnchangedSemanticHashSkipsAssetWrite" classname="NeoCompose.Tests.NeoPostSynchronizeGeneratedArtifactFixtureTests" runstate="Runnable" seed="589374963" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:07Z" duration="0.122139" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4740" name="ReloadRecovery_RetriesCommittedArtifactInPlaceAfterHandlerRegistrationReturns" fullname="NeoCompose.Tests.NeoPostSynchronizeGeneratedArtifactFixtureTests.ReloadRecovery_RetriesCommittedArtifactInPlaceAfterHandlerRegistrationReturns" methodname="ReloadRecovery_RetriesCommittedArtifactInPlaceAfterHandlerRegistrationReturns" classname="NeoCompose.Tests.NeoPostSynchronizeGeneratedArtifactFixtureTests" runstate="Runnable" seed="853803542" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:07Z" duration="0.116620" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4738" name="SemanticHashTracksNavigationLikeInputsOnly" fullname="NeoCompose.Tests.NeoPostSynchronizeGeneratedArtifactFixtureTests.SemanticHashTracksNavigationLikeInputsOnly" methodname="SemanticHashTracksNavigationLikeInputsOnly" classname="NeoCompose.Tests.NeoPostSynchronizeGeneratedArtifactFixtureTests" runstate="Runnable" seed="92948004" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:07Z" duration="0.061142" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="4741" name="NeoPostSynchronizeRunProjectTests" fullname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" classname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:08Z" duration="0.274135" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="4747" name="CanceledTask_StillDisposesTheRunsProject" fullname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.CanceledTask_StillDisposesTheRunsProject" methodname="CanceledTask_StillDisposesTheRunsProject" classname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" runstate="Runnable" seed="592559229" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:07Z" duration="0.054978" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4744" name="DataOnlyExport_OneLoadServesBothTasksAndIsDisposedBeforePreviewRefresh" fullname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.DataOnlyExport_OneLoadServesBothTasksAndIsDisposedBeforePreviewRefresh" methodname="DataOnlyExport_OneLoadServesBothTasksAndIsDisposedBeforePreviewRefresh" classname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" runstate="Runnable" seed="1833083848" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:07Z" duration="0.043912" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[Neo Compose localized text id 'Hero' was not found.
+Neo Compose localized text id 'Ignis' was not found.
+]]></output>
+            </test-case>
+            <test-case id="4746" name="FailedTask_StillDisposesTheRunsProject" fullname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.FailedTask_StillDisposesTheRunsProject" methodname="FailedTask_StillDisposesTheRunsProject" classname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" runstate="Runnable" seed="1430934780" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:07Z" duration="0.034587" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4745" name="GeneratedCSharpExport_ResumedRunGivesTheRemainingTaskItsOneLoad" fullname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.GeneratedCSharpExport_ResumedRunGivesTheRemainingTaskItsOneLoad" methodname="GeneratedCSharpExport_ResumedRunGivesTheRemainingTaskItsOneLoad" classname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" runstate="Runnable" seed="1787367276" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:07Z" duration="0.075369" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[Neo Compose localized text id 'Ignis' was not found.
+]]></output>
+            </test-case>
+            <test-case id="4742" name="Parse_RunsOnAPoolThreadAndResumesOnTheCallersThread" fullname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.Parse_RunsOnAPoolThreadAndResumesOnTheCallersThread" methodname="Parse_RunsOnAPoolThreadAndResumesOnTheCallersThread" classname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" runstate="Runnable" seed="244628352" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:07Z" duration="0.025554" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4743" name="TokenCancelledWhileParsing_EndsTheReadAndNoLoadFollows" fullname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.TokenCancelledWhileParsing_EndsTheReadAndNoLoadFollows" methodname="TokenCancelledWhileParsing_EndsTheReadAndNoLoadFollows" classname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" runstate="Runnable" seed="387003348" result="Passed" start-time="2026-12-07 00:28:07Z" end-time="2026-12-07 00:28:08Z" duration="0.037475" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="4748" name="NeoPostSynchronizeTaskCoordinatorTests" fullname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests" classname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-07 00:28:08Z" end-time="2026-12-07 00:28:08Z" duration="0.230830" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="4750" name="Collection_PersistsBeforeReturnAndCoalescesInRequestOrder" fullname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests.Collection_PersistsBeforeReturnAndCoalescesInRequestOrder" methodname="Collection_PersistsBeforeReturnAndCoalescesInRequestOrder" classname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests" runstate="Runnable" seed="956960171" result="Passed" start-time="2026-12-07 00:28:08Z" end-time="2026-12-07 00:28:08Z" duration="0.000805" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4753" name="CompletionPipeline_AwaitsPreviewBeforeCompleting" fullname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests.CompletionPipeline_AwaitsPreviewBeforeCompleting" methodname="CompletionPipeline_AwaitsPreviewBeforeCompleting" classname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests" runstate="Runnable" seed="215471857" result="Passed" start-time="2026-12-07 00:28:08Z" end-time="2026-12-07 00:28:08Z" duration="0.024203" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4751" name="CompletionPipeline_PersistsSucceededBeforeAwaitingPreview" fullname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests.CompletionPipeline_PersistsSucceededBeforeAwaitingPreview" methodname="CompletionPipeline_PersistsSucceededBeforeAwaitingPreview" classname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests" runstate="Runnable" seed="945271570" result="Passed" start-time="2026-12-07 00:28:08Z" end-time="2026-12-07 00:28:08Z" duration="0.037780" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4752" name="CompletionPipeline_PreviewFailurePropagatesAndKeepsDurableState" fullname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests.CompletionPipeline_PreviewFailurePropagatesAndKeepsDurableState" methodname="CompletionPipeline_PreviewFailurePropagatesAndKeepsDurableState" classname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests" runstate="Runnable" seed="358110325" result="Passed" start-time="2026-12-07 00:28:08Z" end-time="2026-12-07 00:28:08Z" duration="0.025652" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4755" name="Dispatch_HandlerFailurePersistsContextAndFailedState" fullname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests.Dispatch_HandlerFailurePersistsContextAndFailedState" methodname="Dispatch_HandlerFailurePersistsContextAndFailedState" classname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests" runstate="Runnable" seed="321229762" result="Passed" start-time="2026-12-07 00:28:08Z" end-time="2026-12-07 00:28:08Z" duration="0.024534" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4754" name="Dispatch_MissingHandlerPersistsPinpointedFailure" fullname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests.Dispatch_MissingHandlerPersistsPinpointedFailure" methodname="Dispatch_MissingHandlerPersistsPinpointedFailure" classname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests" runstate="Runnable" seed="232154136" result="Passed" start-time="2026-12-07 00:28:08Z" end-time="2026-12-07 00:28:08Z" duration="0.053355" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4756" name="Dispatch_ObservesCancellationAtHandlerAwaitBoundary" fullname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests.Dispatch_ObservesCancellationAtHandlerAwaitBoundary" methodname="Dispatch_ObservesCancellationAtHandlerAwaitBoundary" classname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests" runstate="Runnable" seed="2012182123" result="Passed" start-time="2026-12-07 00:28:08Z" end-time="2026-12-07 00:28:08Z" duration="0.026067" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4757" name="Dispatch_SupersededGenerationCannotPublishSuccess" fullname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests.Dispatch_SupersededGenerationCannotPublishSuccess" methodname="Dispatch_SupersededGenerationCannotPublishSuccess" classname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests" runstate="Runnable" seed="1983773901" result="Passed" start-time="2026-12-07 00:28:08Z" end-time="2026-12-07 00:28:08Z" duration="0.035982" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4758" name="HandlerRegistration_RejectsDuplicateAndLeaseIsIdempotent" fullname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests.HandlerRegistration_RejectsDuplicateAndLeaseIsIdempotent" methodname="HandlerRegistration_RejectsDuplicateAndLeaseIsIdempotent" classname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests" runstate="Runnable" seed="827181466" result="Passed" start-time="2026-12-07 00:28:08Z" end-time="2026-12-07 00:28:08Z" duration="0.000262" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4749" name="Request_ValidatesEachFieldAndRequiresCollectionPhase" fullname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests.Request_ValidatesEachFieldAndRequiresCollectionPhase" methodname="Request_ValidatesEachFieldAndRequiresCollectionPhase" classname="NeoCompose.Tests.NeoPostSynchronizeTaskCoordinatorTests" runstate="Runnable" seed="541322109" result="Passed" start-time="2026-12-07 00:28:08Z" end-time="2026-12-07 00:28:08Z" duration="0.000243" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[<b><color=#2EA3FF>MCP-FOR-UNITY</color></b>: [TestRunnerNoThrottle] Restored Interaction Mode after test run.
+Saving results to: /Users/jameshunt/Library/Application Support/NeoLaneRun-2e008208f6efef94/HelloWorld/TestResults.xml
+]]></output>
+            </test-case>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

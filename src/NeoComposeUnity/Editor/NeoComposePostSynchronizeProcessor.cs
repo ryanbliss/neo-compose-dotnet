@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using System.Threading.Tasks;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
 using UnityEditor;
@@ -107,8 +108,18 @@ namespace NeoCompose.Unity.Editor
                         generation.ProjectJsonPath);
                 }
 
+                // The read stays on the main thread: an ingest writes these
+                // files from it. Only the parse moves to the thread pool, and
+                // the run is cancellable while it parses.
                 NeoJsonProjectDataSource dataSource = NeoJsonProjectDataSource.FromFile(generation.ProjectJsonPath);
-                ProjectData projectData = dataSource.ReadProjectData();
+                cancellation = new CancellationTokenSource();
+                activeCancellation = cancellation;
+                activeGenerationId = generation.GenerationId;
+                ProjectData projectData = await ParseProjectDataAsync(
+                    dataSource.ReadProjectData,
+                    cancellation.Token);
+                if (!IsAuthoritative(generation.GenerationId))
+                    return;
                 Type? generatedProjectType = FindGeneratedProjectType(
                     generation.GeneratedNamespace);
                 if (generatedProjectType == null)
@@ -120,10 +131,6 @@ namespace NeoCompose.Unity.Editor
                 generation.Status = NeoPostSynchronizeGenerationStatus.Running;
                 generation.Error = null;
                 Persistence.Save(generation);
-
-                cancellation = new CancellationTokenSource();
-                activeCancellation = cancellation;
-                activeGenerationId = generation.GenerationId;
 
                 await RunAsync(
                     generation,
@@ -217,6 +224,24 @@ namespace NeoCompose.Unity.Editor
             {
                 window.Repaint();
             }
+        }
+
+        /// <summary>
+        /// Runs a run's <paramref name="parse"/> of the export on a thread-pool
+        /// thread, so the editor keeps updating while it parses, and resumes on
+        /// the caller's thread. <c>TryRunPending</c> passes the data source's
+        /// <see cref="NeoJsonProjectDataSource.ReadProjectData"/>, which keeps
+        /// its parse, so the store's load takes it and nothing parses twice.
+        /// A token cancelled while the parse runs ends the read with
+        /// <see cref="OperationCanceledException"/>.
+        /// </summary>
+        internal static async Awaitable<ProjectData> ParseProjectDataAsync(
+            Func<ProjectData> parse,
+            CancellationToken cancellationToken)
+        {
+            ProjectData projectData = await Task.Run(parse);
+            cancellationToken.ThrowIfCancellationRequested();
+            return projectData;
         }
 
         /// <summary>

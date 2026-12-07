@@ -1,0 +1,11 @@
+--- a/src/NeoComposeUnity/Editor/NeoComposePostSynchronizeProcessor.cs
++++ b/src/NeoComposeUnity/Editor/NeoComposePostSynchronizeProcessor.cs
+@@ -239,7 +239,7 @@
+             Func<ProjectData> parse,
+             CancellationToken cancellationToken)
+         {
+-            ProjectData projectData = await Task.Run(parse);
++            ProjectData projectData = await Task.FromResult(parse());
+             cancellationToken.ThrowIfCancellationRequested();
+             return projectData;
+         }

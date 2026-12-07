@@ -1,0 +1,10 @@
+--- a/src/NeoComposeUnity/Editor/NeoComposePostSynchronizeProcessor.cs
++++ b/src/NeoComposeUnity/Editor/NeoComposePostSynchronizeProcessor.cs
+@@ -240,7 +240,6 @@
+             CancellationToken cancellationToken)
+         {
+             ProjectData projectData = await Task.Run(parse);
+-            cancellationToken.ThrowIfCancellationRequested();
+             return projectData;
+         }
+ 

@@ -10,6 +10,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NeoCompose.Runtime;
+using NeoCompose.Runtime.Json;
 using NeoCompose.Unity.Editor;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
@@ -49,6 +50,59 @@ namespace NeoCompose.Tests
         internal const string Kind = "tests.run-project";
         private const string FirstHero = "v-dict";
         private const string SecondHero = "v-elem-champion-fire";
+
+        [Test]
+        public async Task Parse_RunsOnAPoolThreadAndResumesOnTheCallersThread()
+        {
+            var source = NeoPostSynchronizeTestProject.Source();
+            Thread testThread = Thread.CurrentThread;
+            Thread? parseThread = null;
+            bool parsedOnPoolThread = false;
+
+            ProjectData parsed = await NeoComposePostSynchronizeProcessor.ParseProjectDataAsync(
+                () =>
+                {
+                    parseThread = Thread.CurrentThread;
+                    parsedOnPoolThread = Thread.CurrentThread.IsThreadPoolThread;
+                    return source.ReadProjectData();
+                },
+                CancellationToken.None);
+
+            Assert.IsTrue(parsedOnPoolThread, "The parse did not run on a thread-pool thread.");
+            Assert.AreNotSame(testThread, parseThread, "The parse ran on the test's thread.");
+            Assert.AreSame(
+                testThread,
+                Thread.CurrentThread,
+                "The read did not resume on the test's thread.");
+            Assert.AreSame(
+                source.ReadProjectData(),
+                parsed,
+                "The read did not return the parse the source keeps.");
+        }
+
+        [Test]
+        public async Task TokenCancelledWhileParsing_EndsTheReadAndNoLoadFollows()
+        {
+            var run = new RunHarness();
+            var generation = run.Schedule();
+            using var cancellation = new CancellationTokenSource();
+            bool parsed = false;
+
+            await AssertThrows<OperationCanceledException>(run.RunAsync(
+                generation,
+                cancellation.Token,
+                source =>
+                {
+                    cancellation.Cancel();
+                    ProjectData projectData = source.ReadProjectData();
+                    parsed = true;
+                    return projectData;
+                }));
+
+            Assert.IsTrue(parsed, "The parse did not run.");
+            Assert.AreEqual(0, run.LoadsStarted, "A load followed a cancelled parse.");
+            Assert.AreEqual(0, run.Loads.Count);
+        }
 
         [Test]
         public async Task DataOnlyExport_OneLoadServesBothTasksAndIsDisposedBeforePreviewRefresh()
@@ -298,8 +352,9 @@ namespace NeoCompose.Tests
 
         /// <summary>
         /// The processor's run over the test export, as <c>TryRunPending</c>
-        /// starts it, with its persistence in memory, each whole-project load
-        /// counted and a preview refresh that records what it saw.
+        /// starts it: the source's parse through the processor's awaited read,
+        /// then the run, with its persistence in memory, each whole-project
+        /// load counted and a preview refresh that records what it saw.
         /// </summary>
         private sealed class RunHarness
         {
@@ -331,6 +386,10 @@ namespace NeoCompose.Tests
                 get;
             }
             internal List<NeoProjectClient> Loads { get; } = new();
+            internal int LoadsStarted
+            {
+                get; private set;
+            }
             internal bool PreviewRan
             {
                 get; private set;
@@ -352,17 +411,21 @@ namespace NeoCompose.Tests
                 return generation;
             }
 
-            internal Awaitable RunAsync(
+            internal async Awaitable RunAsync(
                 NeoPostSynchronizeGenerationState generation,
-                CancellationToken cancellationToken = default)
+                CancellationToken cancellationToken = default,
+                Func<NeoJsonProjectDataSource, ProjectData>? parse = null)
             {
+                var source = NeoPostSynchronizeTestProject.Source();
+                ProjectData projectData = await NeoComposePostSynchronizeProcessor.ParseProjectDataAsync(
+                    parse == null ? source.ReadProjectData : () => parse(source),
+                    cancellationToken);
                 generation.Status = NeoPostSynchronizeGenerationStatus.Running;
                 Persistence.Save(generation);
-                var source = NeoPostSynchronizeTestProject.Source();
-                return NeoComposePostSynchronizeProcessor.RunAsync(
+                await NeoComposePostSynchronizeProcessor.RunAsync(
                     generation,
                     source,
-                    source.ReadProjectData(),
+                    projectData,
                     typeof(Assets.Scripts.Neo.TestProjectNeo),
                     Coordinator,
                     pipeline,
@@ -385,6 +448,7 @@ namespace NeoCompose.Tests
                 string assetDatabasePath,
                 CancellationToken cancellationToken)
             {
+                LoadsStarted++;
                 NeoProjectClient project =
                     await NeoComposePostSynchronizeProcessor.LoadGeneratedProjectAsync(
                         generatedProjectType,

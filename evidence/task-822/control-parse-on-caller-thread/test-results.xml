@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="6" result="Failed(Child)" total="6" passed="5" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-07 00:29:36Z" end-time="2026-12-07 00:29:37Z" duration="0.9934863">
+  <test-suite type="TestSuite" id="1000" name="HelloWorld" fullname="HelloWorld" runstate="Runnable" testcasecount="5680" result="Failed" site="Child" start-time="2026-12-07 00:29:36Z" end-time="2026-12-07 00:29:37Z" duration="0.993486" total="6" passed="5" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="SetUpFixture" id="1002" name="NeoCompose.Unity.Tests.dll" fullname="MuteAudioDuringTests" classname="MuteAudioDuringTests" runstate="Runnable" testcasecount="5612" result="Failed" site="Child" start-time="2026-12-07 00:29:36Z" end-time="2026-12-07 00:29:37Z" duration="0.928532" total="6" passed="5" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="15175" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="7254" name="NeoCompose" fullname="NeoCompose" runstate="Runnable" testcasecount="5612" result="Failed" site="Child" start-time="2026-12-07 00:29:36Z" end-time="2026-12-07 00:29:37Z" duration="0.860935" total="6" passed="5" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="7255" name="Tests" fullname="NeoCompose.Tests" runstate="Runnable" testcasecount="5612" result="Failed" site="Child" start-time="2026-12-07 00:29:36Z" end-time="2026-12-07 00:29:37Z" duration="0.802367" total="6" passed="5" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestFixture" id="4741" name="NeoPostSynchronizeRunProjectTests" fullname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" classname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" runstate="Runnable" testcasecount="6" result="Failed" site="Child" start-time="2026-12-07 00:29:36Z" end-time="2026-12-07 00:29:37Z" duration="0.723635" total="6" passed="5" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-case id="4747" name="CanceledTask_StillDisposesTheRunsProject" fullname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.CanceledTask_StillDisposesTheRunsProject" methodname="CanceledTask_StillDisposesTheRunsProject" classname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" runstate="Runnable" seed="1555796937" result="Passed" start-time="2026-12-07 00:29:36Z" end-time="2026-12-07 00:29:36Z" duration="0.402532" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4744" name="DataOnlyExport_OneLoadServesBothTasksAndIsDisposedBeforePreviewRefresh" fullname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.DataOnlyExport_OneLoadServesBothTasksAndIsDisposedBeforePreviewRefresh" methodname="DataOnlyExport_OneLoadServesBothTasksAndIsDisposedBeforePreviewRefresh" classname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" runstate="Runnable" seed="1037381206" result="Passed" start-time="2026-12-07 00:29:36Z" end-time="2026-12-07 00:29:36Z" duration="0.061814" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[Neo Compose localized text id 'Hero' was not found.
+Neo Compose localized text id 'Ignis' was not found.
+]]></output>
+            </test-case>
+            <test-case id="4746" name="FailedTask_StillDisposesTheRunsProject" fullname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.FailedTask_StillDisposesTheRunsProject" methodname="FailedTask_StillDisposesTheRunsProject" classname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" runstate="Runnable" seed="1379802653" result="Passed" start-time="2026-12-07 00:29:36Z" end-time="2026-12-07 00:29:36Z" duration="0.055157" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="4745" name="GeneratedCSharpExport_ResumedRunGivesTheRemainingTaskItsOneLoad" fullname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.GeneratedCSharpExport_ResumedRunGivesTheRemainingTaskItsOneLoad" methodname="GeneratedCSharpExport_ResumedRunGivesTheRemainingTaskItsOneLoad" classname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" runstate="Runnable" seed="1405134245" result="Passed" start-time="2026-12-07 00:29:36Z" end-time="2026-12-07 00:29:36Z" duration="0.087129" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[Neo Compose localized text id 'Ignis' was not found.
+]]></output>
+            </test-case>
+            <test-case id="4742" name="Parse_RunsOnAPoolThreadAndResumesOnTheCallersThread" fullname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.Parse_RunsOnAPoolThreadAndResumesOnTheCallersThread" methodname="Parse_RunsOnAPoolThreadAndResumesOnTheCallersThread" classname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" runstate="Runnable" seed="1071598658" result="Failed" start-time="2026-12-07 00:29:36Z" end-time="2026-12-07 00:29:36Z" duration="0.060483" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <failure>
+                <message><![CDATA[  The parse did not run on a thread-pool thread.
+  Expected: True
+  But was:  False
+]]></message>
+                <stack-trace><![CDATA[at NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.Parse_RunsOnAPoolThreadAndResumesOnTheCallersThread () [0x000bc] in /Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-822-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoPostSynchronizeRunProjectTests.cs:71
+at UnityEngine.TestTools.TestRunner.TestTaskWrapper+<Execute>d__2.MoveNext () [0x00063] in ./Library/PackageCache/com.unity.test-framework@01a8b42f9cf6/UnityEngine.TestRunner/TestRunner/TestTaskWrapper.cs:31
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__8.MoveNext () [0x0003a] in ./Library/PackageCache/com.unity.test-framework@01a8b42f9cf6/UnityEngine.TestRunner/NUnitExtensions/Attributes/TestEnumerator.cs:52
+]]></stack-trace>
+              </failure>
+            </test-case>
+            <test-case id="4743" name="TokenCancelledWhileParsing_EndsTheReadAndNoLoadFollows" fullname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests.TokenCancelledWhileParsing_EndsTheReadAndNoLoadFollows" methodname="TokenCancelledWhileParsing_EndsTheReadAndNoLoadFollows" classname="NeoCompose.Tests.NeoPostSynchronizeRunProjectTests" runstate="Runnable" seed="18681743" result="Passed" start-time="2026-12-07 00:29:36Z" end-time="2026-12-07 00:29:37Z" duration="0.040602" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[<b><color=#2EA3FF>MCP-FOR-UNITY</color></b>: [TestRunnerNoThrottle] Restored Interaction Mode after test run.
+Saving results to: /Users/jameshunt/Library/Application Support/NeoLaneRun-4efb6bb36ef1fc0a/HelloWorld/TestResults.xml
+]]></output>
+            </test-case>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
