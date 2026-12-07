@@ -112,14 +112,14 @@ namespace NeoCompose.Tests
 
         // Needs stays in memory, so a getter that read its fields, or only
         // copied it into its own result, hears a write to it through the
-        // shared result's read key. Once a store makes Needs rows, the write
-        // is a row write.
-        [TestCase("Evaluation", "WriteNeedsTotal")]
-        [TestCase("Wrap", "WriteNeedsTotal")]
-        [TestCase("FirstPlus", "WriteNeedsEntry")]
-        [TestCase("Wrap", "WriteNeedsEntry")]
-        [TestCase("Evaluation", "StoreNeedsThenWrite")]
-        public void GetterHearsAWriteToTheResultItRead(string getter, string write)
+        // shared result's read key. Once a store makes Needs rows, a getter
+        // that read it afterwards hears the row write.
+        [TestCase("Evaluation", "WriteNeedsTotal", "EvaluationTotal", 123)]
+        [TestCase("Wrap", "WriteNeedsTotal", "WrapTotal", 123)]
+        [TestCase("FirstPlus", "WriteNeedsEntry", "FirstPlusValue", 41)]
+        [TestCase("Wrap", "WriteNeedsEntry", "WrapFirstScore", 40)]
+        [TestCase("Evaluation", "StoreNeedsThenWrite", "EvaluationTotal", 123)]
+        public void GetterHearsAWriteToTheResultItRead(string getter, string write, string read, double expected)
         {
             using NeoClient client = Client();
             var node = NeoGeneratedTypesSupport.StaticBinding(client, Member(client, "P").id, NeoValueOwnership.Session)
@@ -131,6 +131,7 @@ namespace NeoCompose.Tests
             Invoke(client, write);
 
             Assert.GreaterOrEqual(heard, 1);
+            Assert.AreEqual(expected, Invoke(client, read));
         }
 
         // Each host step is its own execution. The generator holds an object
