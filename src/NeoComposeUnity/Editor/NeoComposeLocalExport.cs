@@ -6,6 +6,7 @@
 using System;
 using System.IO;
 using NeoCompose.Runtime;
+using NeoCompose.Runtime.Json;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -65,7 +66,8 @@ namespace NeoCompose.Unity.Editor
         /// <summary>Reads only <c>metadata</c>, which the CLI writes first.</summary>
         private static bool ReadLocalExport(string path)
         {
-            using var reader = new JsonTextReader(File.OpenText(path));
+            using var stream = File.OpenText(path);
+            using var reader = new JsonTextReader(stream) { MaxDepth = NeoInterningJsonReader.MaxReadDepth };
             if (!reader.Read() || reader.TokenType != JsonToken.StartObject)
                 return false;
             while (reader.Read() && reader.TokenType == JsonToken.PropertyName)

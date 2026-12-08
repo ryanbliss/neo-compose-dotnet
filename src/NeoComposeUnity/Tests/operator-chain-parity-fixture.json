@@ -7,6 +7,9 @@
     "public static string Concat(){string s=\"ab\";return s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s+s;}",
     "public static string ConcatFormatsEachOperand(){int n=1;return \"n\"+n+2+n;}",
     "public static string SumThenConcat(){int n=1;return n+2+\"x\";}",
+    "public static string EmptyPair(){string s=null;return s+s;}",
+    "public static string EmptyChain(){string s=null;return s+s+s;}",
+    "public static string NullPart(){string s=null;return s+\"x\"+s;}",
     "}"
   ],
   "returns": {
@@ -15,6 +18,9 @@
     "FloatRoundsEachStep": 16777216,
     "Concat": "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab",
     "ConcatFormatsEachOperand": "n121",
-    "SumThenConcat": "3x"
+    "SumThenConcat": "3x",
+    "EmptyPair": "",
+    "EmptyChain": "",
+    "NullPart": "x"
   }
 }

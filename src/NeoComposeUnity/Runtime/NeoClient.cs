@@ -4667,30 +4667,11 @@ namespace NeoCompose.Runtime
             string childValueId,
             [NotNullWhen(true)] out string? parentValueId)
         {
-            // Member valueIds are also owning roots, including schema
-            // placements whose wrappers have never been instantiated.
-            if (ValueInferenceIndex.MembersByValueId.TryGetValue(childValueId, out var memberCandidates))
-                foreach (Member candidate in memberCandidates)
-                {
-                    NeoValueOwnership effective;
-                    if (ConcreteDeclaredOwnership(candidate) is NeoValueOwnership declared)
-                    {
-                        effective = declared;
-                    }
-                    else if (data.values.TryGetValue(childValueId, out MemberValue authoredRoot))
-                    {
-                        effective = ResolveAuthoredOwnership(childValueId, authoredRoot);
-                    }
-                    else
-                    {
-                        effective = NeoValueOwnership.Asset;
-                    }
-                    if (effective == childOwnership)
-                    {
-                        parentValueId = $"member:{candidate.id}";
-                        return true;
-                    }
-                }
+            if (DeclaredRootOwner(childOwnership, childValueId) is { } declaration)
+            {
+                parentValueId = $"member:{declaration.id}";
+                return true;
+            }
 
             // Class-owned members are independent owning roots. Their active
             // Save/Session overlay binding may differ from member.valueId,
@@ -4705,6 +4686,38 @@ namespace NeoCompose.Runtime
 
             parentValueId = null;
             return false;
+        }
+
+        internal bool HasMemberRoot(NeoValueOwnership ownership, string valueId) =>
+            DeclaredRootOwner(ownership, valueId, instanceOnly: true) is not null
+            || TryFindStaticOwner(ownership, valueId, out _);
+
+        private Member? DeclaredRootOwner(NeoValueOwnership childOwnership, string childValueId, bool instanceOnly = false)
+        {
+            // Member valueIds are also owning roots, including schema
+            // placements whose wrappers have never been instantiated.
+            if (ValueInferenceIndex.MembersByValueId.TryGetValue(childValueId, out var memberCandidates))
+                foreach (Member candidate in memberCandidates)
+                {
+                    if (instanceOnly && candidate.Modifier == NeoMemberModifierKind.Static)
+                        continue;
+                    NeoValueOwnership effective;
+                    if (ConcreteDeclaredOwnership(candidate) is NeoValueOwnership declared)
+                    {
+                        effective = declared;
+                    }
+                    else if (data.values.TryGetValue(childValueId, out MemberValue authoredRoot))
+                    {
+                        effective = ResolveAuthoredOwnership(childValueId, authoredRoot);
+                    }
+                    else
+                    {
+                        effective = NeoValueOwnership.Asset;
+                    }
+                    if (effective == childOwnership)
+                        return candidate;
+                }
+            return null;
         }
 
         // A write that put another value in the field moved this one out:

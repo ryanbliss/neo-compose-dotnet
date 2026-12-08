@@ -46,6 +46,16 @@ namespace NeoCompose.Tests
                 NeoComposeLocalExportBuildProcessor.RefuseLocalExport(fixture.projectRoot, fixture.config));
         }
 
+        [Test]
+        public void LocalExport_RecognizesMetadataAfterADeepBody()
+        {
+            using var fixture = new IngestFixture("");
+            string path = Path.Combine(fixture.projectRoot, fixture.config.projectJsonDirectory, "project.json");
+            string body = new string('[', 192) + "0" + new string(']', 192);
+            WriteProjectJson(path, "{\"body\":" + body + ",\"metadata\":{\"localExport\":true}}", 1);
+            Assert.IsTrue(NeoComposeLocalExport.IsLocal(fixture.projectRoot, fixture.config));
+        }
+
         /// <summary>A distinct write time per export, as two real exports have.</summary>
         private static void WriteProjectJson(string path, string json, int export)
         {

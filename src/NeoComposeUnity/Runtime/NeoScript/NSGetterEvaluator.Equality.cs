@@ -501,6 +501,9 @@ namespace NeoCompose.Runtime.NeoScript
                 case MemberKind.String:
                 case MemberKind.Enum:
                     return JsEqual(left, right, ctx);
+                case MemberKind.Sprite:
+                case MemberKind.Audio:
+                    return ValueOperatorEqual(left, right, ctx);
                 case MemberKind.NSDelegate:
                     return DelegateEquals((NeoDelegateValue)left, (NeoDelegateValue)right, ctx);
                 case MemberKind.Tuple:

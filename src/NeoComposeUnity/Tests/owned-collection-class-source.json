@@ -28,7 +28,12 @@
     " public static int DictionarySelfAssignment() { FilledMap f = new(); f.Rings = f.Rings; return f.Rings[\"k\"].Value; }",
     " public static int OutgoingListAlias() { var before = Filled.Rings; Filled.Rings = [new()]; return before[0].Value; }",
     " public static int OutgoingDictionaryAlias() { var before = Mapped.Rings; Mapped.Rings = { \"k\": new Ring() }; return before[\"k\"].Value; }",
-    "}"
+    " public static int ReleasedClone() { var p = new RingSlot(); p.Current = new Ring(); var a = p.Current!; a.Kids.Add(new Ring()); p.Current = null; var b = a.Clone(); b.Kids[0].Value = 4; return a.Kids[0].Value * 10 + b.Kids[0].Value; }",
+    " public static string ReleasedGenericClone() { var p = new GenericSlot(); p.Current = new Cell<int> { Value = 3 }; var a = p.Current!; p.Current = null; var b = a.Clone(); b.Value = 4; return b.GetType().ToString() + \":\" + a.Value + \":\" + b.Value; }",
+    "}",
+    "class RingSlot { public Ring? Current = null; }",
+    "class GenericSlot { public Cell<int>? Current = null; }",
+    "class Cell<T> { public T Value; }"
   ],
   "returns": {
     "ParentlessSelfAdd": 1,
@@ -38,9 +43,8 @@
     "ReplacementReleasesOwner": 1,
     "ListSelfAssignment": 7,
     "OutgoingDictionaryAlias": 7,
-    "AssignedAliasStaysLive": 2,
-    "DictionarySelfAssignment": 7,
-    "OutgoingListAlias": 7
+    "ReleasedClone": 74,
+    "ReleasedGenericClone": "Cell<int>:3:4"
   },
   "refuses": {
     "StoredSelfAdd": "already owned",

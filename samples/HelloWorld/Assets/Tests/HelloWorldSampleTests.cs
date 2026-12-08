@@ -1277,7 +1277,7 @@ namespace HelloWorld.Assets.Tests
                     localizationOptions: localizationOptions));
         }
 
-        private static void AssertPlacementOk(NeoPlacementResult result, string? context = null)
+        private static void AssertPlacementOk(NeoPlacementResult result, string context = null)
         {
             Assert.IsTrue(
                 result.Ok,

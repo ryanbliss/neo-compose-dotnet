@@ -59,7 +59,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return;
             foreach (var validate in validations.Values)
                 validate(value);
-            entries.Add(key, value);
+            entries.Add(Reference ? key : NSGetterEvaluator.SnapshotSetKey(key), value);
             if (Reference && value is not null)
                 NSGetterEvaluator.TrackRuntimeSetReference(value, this);
         }

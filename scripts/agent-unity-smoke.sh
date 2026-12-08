@@ -24,6 +24,8 @@ set -euo pipefail
 
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 project_path="$repository_root/samples/HelloWorld"
+project_json=samples/HelloWorld/Assets/Resources/Neo/project.json
+initial_project_status="$(git -C "$repository_root" status --porcelain -- "$project_json")"
 
 if [[ $# -gt 0 ]]; then
   echo "Unknown argument: $1 (this script takes none)" >&2
@@ -107,7 +109,11 @@ if [[ -f "$version_file" ]]; then
 fi
 
 unity_hub_editor_path() {
-  echo "/Applications/Unity/Hub/Editor/$1/Unity.app/Contents/MacOS/Unity"
+  if [[ "$(uname -s)" == Linux ]]; then
+    echo "$HOME/Unity/Hub/Editor/$1/Editor/Unity"
+  else
+    echo "/Applications/Unity/Hub/Editor/$1/Unity.app/Contents/MacOS/Unity"
+  fi
 }
 
 remediation="Set UNITY_EDITOR to the Unity ${project_version:-editor} executable"
@@ -258,10 +264,10 @@ run_batch_method \
   "$log_dir/neo-compose-rig-sync.$rig_id.log"
 
 # --- 4. binding changes no tracked output ----------------------------------
-# The claim under test is that nothing COMMITTED moved: not the config asset,
-# not generated C#, not project.json, not the imported file assets, not the
-# project settings. Untracked files are excluded on purpose — Unity's own
-# Library/Temp output and the gitignored runtime secret are not part of it.
+# Compare tracked config, generated C#, project data, imported assets and
+# settings. A seed refresh can change an export record's timestamps alone.
+# Unity's untracked Library/Temp output and the gitignored runtime secret
+# are outside the comparison.
 #
 # The IDE solution/project files that live beside them are NOT part of it
 # either: Unity rewrites them whenever it opens the project (`*.csproj` is
@@ -274,6 +280,16 @@ config_paths=(
   samples/HelloWorld/ProjectSettings
   samples/HelloWorld/Packages
 )
+if [[ "$(git -C "$repository_root" status --porcelain -- "$project_json")" == " M $project_json" ]] &&
+   git -C "$repository_root" show "HEAD:$project_json" |
+     node "$repository_root/scripts/compare-export-stamps.mjs" "$repository_root/$project_json"; then
+  echo "The exported project matches after ignoring record timestamps."
+  if [[ -z "$initial_project_status" ]]; then
+    git -C "$repository_root" restore --worktree -- "$project_json"
+  else
+    config_paths+=(":(exclude)$project_json")
+  fi
+fi
 dirty="$(git -C "$repository_root" status --porcelain --untracked-files=no -- "${config_paths[@]}")"
 if [[ -n "$dirty" ]]; then
   echo "Syncing the rig changed tracked sample output, which binding a rig must not do:" >&2
@@ -288,7 +304,7 @@ if [[ -n "$dirty" ]]; then
   echo "reconciled. Diff before deciding which." >&2
   exit 1
 fi
-echo "Clean: syncing rig $rig_id changed no tracked config or generated output."
+echo "Syncing rig $rig_id preserved the tracked Unity configuration and generated content."
 
 other="$(git -C "$repository_root" status --porcelain --untracked-files=no -- samples/HelloWorld ':(exclude)samples/HelloWorld/Assets' ':(exclude)samples/HelloWorld/ProjectSettings' ':(exclude)samples/HelloWorld/Packages')"
 if [[ -n "$other" ]]; then

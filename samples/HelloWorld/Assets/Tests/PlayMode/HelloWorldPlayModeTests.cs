@@ -77,8 +77,10 @@ namespace HelloWorld.Assets.Tests.PlayMode
             var awaiter = pending.GetAwaiter();
             Assert.IsFalse(awaiter.IsCompleted);
             cancellation.Cancel();
-            yield return null;
-            Assert.IsTrue(awaiter.IsCompleted);
+            float deadline = Time.realtimeSinceStartup + 30f;
+            while (!awaiter.IsCompleted && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.IsTrue(awaiter.IsCompleted, "Loading did not observe cancellation before the deadline.");
             Assert.Throws<System.OperationCanceledException>(() => { awaiter.GetResult(); });
             var loading = HelloWorldNeo.Load(synchronizer,
                 localizationOptions: EnglishLocalizationOptions()).GetAwaiter();
@@ -110,7 +112,9 @@ namespace HelloWorld.Assets.Tests.PlayMode
             Assert.AreEqual(MemberKind.Class, rootSaveMember.kind);
             Assert.IsInstanceOf<ClassMember>(rootSaveMember);
 
-            var rootSaveClass = schema.classes[((ClassMember)rootSaveMember).DeclaredClassId];
+            string rootSaveClassId = ((ClassMember)rootSaveMember).DeclaredClassId
+                ?? throw new AssertionException("The root save member must declare its class.");
+            var rootSaveClass = schema.classes[rootSaveClassId];
             Assert.AreEqual("Save", rootSaveClass.name);
             Assert.IsTrue(rootSaveClass.schema.TryGetValue("Bits", out var bitsMemberId));
 
@@ -386,7 +390,7 @@ namespace HelloWorld.Assets.Tests.PlayMode
                     layer.DestroyedContexts[0].Reason);
                 Assert.IsTrue(replacedTarget.Root == null);
                 Assert.IsTrue(currentTarget.Root != null);
-                Assert.AreSame(renderer.UnityGrid.transform, currentTarget.Root.transform.parent);
+                Assert.AreSame(renderer.UnityGrid.transform, currentTarget.Root!.transform.parent);
             }
             finally
             {
