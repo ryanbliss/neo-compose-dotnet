@@ -932,6 +932,86 @@ namespace NeoCompose.Tests
         }
 
         /// <summary>
+        /// Neowyn: a split stack names its source's <c>Data</c>, and a dropped
+        /// reward holding a clone of it leaves its layer but stays stored. That
+        /// placed recipe is unreachable, so the save keeps it and replays it on
+        /// load. Removing the source must keep its <c>Data</c> whichever path
+        /// stages the removal.
+        /// </summary>
+        [TestCase(RemovalPath.Owned)]
+        [TestCase(RemovalPath.Unlinked)]
+        [TestCase(RemovalPath.InPlaceReplacement)]
+        public void RemovingAnOwnerKeepsTheInputOfAnUnreachableStoredRecipe(RemovalPath path)
+        {
+            ProjectData data = ClonedBoxProjectData();
+            AddHeldWidget(data);
+            ((ClassMember)data.members["widget-data"]).Storage = NeoMemberStorage.Inherit;
+            ((IntMember)data.members["box-count"]).Storage = NeoMemberStorage.Inherit;
+            AddBoxRecipe(data);
+            ObjectMemberValue held = ObjectValue("saved-held", WidgetClassId, ("Data", "saved-held-data"));
+            ObjectMemberValue heldData = ObjectValue("saved-held-data", BoxClassId, ("Count", "saved-held-count"));
+            heldData.sourceValueId = "value-assets-box";
+            ObjectMemberValue recipe = ObjectValue("dropped-recipe", BoxRecipeClassId);
+            recipe.instanceConstructorId = "box-recipe-ctor";
+            recipe.constructorArgs = new Dictionary<string, JToken?> { ["__arg_0__"] = heldData.id };
+            ObjectMemberValue dropped = ObjectValue("dropped", "root-class", ("Recipe", recipe.id));
+            JObject content = JObject.Parse(SaveContentHolding(data, held));
+            content["values"]![heldData.id] = JObject.FromObject(heldData);
+            content["values"]!["saved-held-count"] = JObject.FromObject(new NumberMemberValue
+            {
+                id = "saved-held-count",
+                value = 42,
+                createdAt = "x",
+                updatedAt = "x",
+            });
+            content["values"]![recipe.id] = JObject.FromObject(recipe);
+            content["values"]![dropped.id] = JObject.FromObject(dropped);
+
+            string saved;
+            using (NeoClient client = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: content.ToString()))
+            {
+                var root = (ObjectMemberValue)client.CloneRowForWrite(client.save.value!);
+                root.value!.Remove("Held");
+                JsonMember? rootMember = client.TryInferMemberForValueId(root.id, out JsonMember? inferred) ? inferred : null;
+                JsonMember? heldMember = client.TryInferMemberForValueId(held.id, out inferred) ? inferred : null;
+                var plan = new NeoWritePlan(client);
+                switch (path)
+                {
+                    case RemovalPath.Owned:
+                        plan.Set(NeoValueOwnership.Save, root);
+                        client.StageOwnedRemoval(plan, NeoValueOwnership.Save, held.id, heldMember);
+                        break;
+                    case RemovalPath.Unlinked:
+                        plan.Set(NeoValueOwnership.Save, root);
+                        client.StageUnlinkedRemovals(plan, NeoValueOwnership.Save, held.id, heldMember);
+                        break;
+                    case RemovalPath.InPlaceReplacement:
+                        client.StageInPlaceReplacement(plan, NeoValueOwnership.Save, root, rootMember);
+                        break;
+                }
+                plan.Commit();
+                Assert.IsFalse(client.saveValues.ContainsKey(held.id), "The owner itself still goes.");
+                saved = client.SerializeSaveData();
+            }
+
+            JObject values = (JObject)JObject.Parse(saved)["values"]!;
+            Assert.IsNotNull(values[recipe.id], "The save keeps the placed, unreachable recipe.");
+            Assert.IsNotNull(values[heldData.id], "So its input outlives the owner.");
+            Assert.IsNotNull(values["saved-held-count"], "So does what the input owns.");
+            using NeoClient reopened = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: saved);
+            Assert.IsTrue(reopened.TryGetValue(heldData.id, out ObjectMemberValue? storedInput));
+            Assert.IsTrue(reopened.TryGetValue(storedInput!.value!["Count"], out NumberMemberValue? count));
+            Assert.AreEqual(42, count!.value);
+        }
+
+        public enum RemovalPath
+        {
+            Owned,
+            Unlinked,
+            InPlaceReplacement,
+        }
+
+        /// <summary>
         /// An optional Class field nobody assigned has no row and reads null.
         /// A null object has no children, so its class's computed fields are
         /// never materialized.

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.85.13] - 2026-12-08
+
+- Removing an object keeps a value that a stored constructor call still names, even when nothing in the save reaches that call. Such a save loads again instead of failing on a missing constructor argument.
+
 ## [0.85.12] - 2026-12-08
 
 - Creating a reward that references an already placed skill stops searching after the first field or entry holding that skill.

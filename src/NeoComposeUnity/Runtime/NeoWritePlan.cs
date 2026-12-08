@@ -1443,9 +1443,10 @@ namespace NeoCompose.Runtime
             // A recipe replays from the rows its constructor arguments name, so
             // such a row outlives its owner. It leaves its container and keeps
             // what it owns; reachability reclaims it once no recipe names it.
-            // Staged removals already pass through that reachability walk.
+            // Staged removals check too: their reachability walk cannot keep an
+            // input whose stored recipe is itself unreachable, and that recipe
+            // still replays on load.
             if (!tombstone
-                && removals is null
                 && plan.TryGetWritable(ownership, valueId, out MemberValue? stored)
                 && IsLiveConstructorInput(plan, ownership, valueId, visited))
             {
