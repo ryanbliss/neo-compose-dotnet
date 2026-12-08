@@ -3481,8 +3481,6 @@ namespace NeoCompose.Runtime.NeoScript
                     }
                 }
                 unresolved.Add(current);
-                if (DeclaredArguments(current) is not null)
-                    break;
                 cursor = current.extendsMemberId;
             }
             NeoChainSignature? signature = inherited;
@@ -3506,6 +3504,7 @@ namespace NeoCompose.Runtime.NeoScript
                     script.argumentTypes,
                     script.argumentDefaults,
                     script.argumentNames,
+                    script.genericParams,
                     inherited),
                 FunctionMember native => RefineCallableSignature(
                     native.id,
@@ -3513,6 +3512,7 @@ namespace NeoCompose.Runtime.NeoScript
                     native.argumentTypes,
                     native.argumentDefaults,
                     native.argumentNames,
+                    native.genericParams,
                     inherited),
                 _ => null,
             };
@@ -3524,6 +3524,7 @@ namespace NeoCompose.Runtime.NeoScript
             FunctionArgumentTypeInfo[]? declared,
             ParameterDefaultValue?[]? defaults,
             string[]? names,
+            FunctionGenericParam[]? genericParams,
             NeoChainSignature? inherited)
         {
             FunctionArgumentTypeInfo[]? arguments = declared ?? inherited?.ArgumentTypes;
@@ -3532,17 +3533,8 @@ namespace NeoCompose.Runtime.NeoScript
             return new NeoChainSignature(
                 returnTypeInfo ?? inherited?.ReturnTypeInfo,
                 NeoParameterDefaults.WithOverrides(
-                    arguments, defaults, names, $"Override '{rowId}'"));
-        }
-
-        private static FunctionArgumentTypeInfo[]? DeclaredArguments(JsonMember row)
-        {
-            return row switch
-            {
-                NSFunctionMember script => script.argumentTypes,
-                FunctionMember native => native.argumentTypes,
-                _ => null,
-            };
+                    arguments, defaults, names, $"Override '{rowId}'"),
+                genericParams ?? inherited?.GenericParams);
         }
 
         /// <summary>
@@ -10777,6 +10769,18 @@ namespace NeoCompose.Runtime.NeoScript
                 : ctx.valueOwnership;
         }
 
+        // Retention moves a class out of its removed tuple when the batch commits.
+        // Resolve its new id before staging a write to the next owner.
+        internal static void ObserveReleasedClass(object? value, Context ctx)
+        {
+            if (value is not NeoObjectRecord { valueId: { } id } record
+                || ctx.client.PendingScriptWrites is not { HasReleases: true } batch)
+                return;
+            // A directly removed class can move with its original id; references to it stay valid.
+            if (!batch.TryGetEntryParent(record.valueOwnership, id, out string? parent) || parent is not null)
+                ctx.client.CommitRemovedScriptReference(record.valueOwnership, id);
+        }
+
         internal static string? ValueIdOf(object? value, Context ctx)
         {
             if (value is NeoScriptObject detached)
@@ -11491,8 +11495,8 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 foreach (var inserted in insertedAliases)
                     if (ctx.client.HasWritableValue(NeoValueOwnership.Session, inserted.target))
-                        BindInsertedCollection(inserted.attachment.Value, inserted.attachment.Member!, inserted.target,
-                            NeoValueOwnership.Session, ctx);
+                        NeoGeneratedTypesSupport.CollectionInsertion.BindAliases(inserted.attachment.Value, inserted.attachment.Member!,
+                            inserted.target, NeoValueOwnership.Session, ctx);
                 foreach (var captured in aliases)
                 {
                     if (!ctx.client.HasWritableValue(NeoValueOwnership.Session, captured.target))

@@ -3,7 +3,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
@@ -21,8 +20,14 @@ namespace NeoCompose.Tests
         private static TypeBinding DispatchInterface(string id, Dictionary<string, TypeBinding>? arguments = null) =>
             TypeBinding.Closed(new TypeHead(MemberKind.Interface, true, interfaceId: id), arguments);
 
-        private static NeoInterfaceDispatch ColdDispatch(ProjectData data)
+        private static NeoInterfaceDispatch ColdDispatch(ProjectData data, DispatchLookups? lookups = null)
         {
+            if (lookups is not null)
+            {
+                data.classes = new(data.classes, lookups);
+                data.members = new(data.members, lookups);
+                data.interfaces = new(data.interfaces, lookups);
+            }
             // Dispatch consumes only schema here. Avoid load-time validation
             // warming the very caches a cold pass exercises.
             var client = (NeoClient)FormatterServices.GetUninitializedObject(typeof(NeoClient));
@@ -42,31 +47,36 @@ namespace NeoCompose.Tests
                 face.extendsInterfaces?.Clear();
         }
 
-        /// <summary>
-        /// Cold work for n queries over a schema of size n must grow
-        /// linearly: eight times the schema costs about eight times as much,
-        /// far below the 64 times a per-query scan would.
-        /// </summary>
-        private static void AssertLinearColdWork(Func<int, Action> coldPass)
+        // Count schema table probes on the test data. Dispatch uses its ordinary caches.
+        private sealed class DispatchLookups : IEqualityComparer<string>
         {
-            static double Fastest(Func<int, Action> coldPass, int n)
+            internal long Probes;
+
+            public bool Equals(string? left, string? right) => string.Equals(left, right, StringComparison.Ordinal);
+
+            public int GetHashCode(string key)
             {
-                double fastest = double.MaxValue;
-                for (int run = 0; run < 5; run++)
-                {
-                    Action pass = coldPass(n);
-                    var watch = Stopwatch.StartNew();
-                    pass();
-                    fastest = Math.Min(fastest, watch.Elapsed.TotalMilliseconds);
-                }
-                return fastest;
+                Probes++;
+                return StringComparer.Ordinal.GetHashCode(key);
+            }
+        }
+
+        private static void AssertLinearColdSchemaLookups(Func<int, DispatchLookups, Action> coldPass)
+        {
+            long Measure(int n)
+            {
+                var lookups = new DispatchLookups();
+                Action dispatch = coldPass(n, lookups);
+                long startProbes = lookups.Probes;
+                dispatch();
+                return lookups.Probes - startProbes;
             }
 
-            Fastest(coldPass, 16);
-            double small = Fastest(coldPass, 64);
-            double large = Fastest(coldPass, 512);
-            TestContext.WriteLine($"cold work: n=64 {small:F3} ms, n=512 {large:F3} ms, ratio {large / small:F1}");
-            Assert.That(large / small, Is.LessThan(24), "Cold work grows faster than the schema");
+            long small = Measure(64);
+            long large = Measure(512);
+            TestContext.WriteLine($"cold dispatch n=64: {small} schema probes; n=512: {large} schema probes");
+            Assert.That(small, Is.Positive);
+            Assert.That(large, Is.LessThan(small * 24), "Cold dispatch rescans the schema");
         }
 
         private static ProjectData MixedPostingSchema(int n, bool contravariant, bool noise)
@@ -166,7 +176,7 @@ namespace NeoCompose.Tests
         [TestCase(false, true)]
         [TestCase(true, false)]
         [TestCase(true, true)]
-        public void P127Interface_MixedPostingNoiseHasLinearColdWork(bool contravariant, bool noise)
+        public void P127Interface_MixedPostingNoiseHasLinearColdSchemaLookups(bool contravariant, bool noise)
         {
             const int n = 16;
             var data = MixedPostingSchema(n, contravariant, noise);
@@ -182,9 +192,9 @@ namespace NeoCompose.Tests
             for (int repeat = 0; repeat < 100; repeat++)
                 foreach (var pair in answers)
                     Assert.That(dispatch.Resolve(DispatchClass("Receiver"), pair.Requested, "slot", "get"), Is.SameAs(pair.Answer));
-            AssertLinearColdWork(size =>
+            AssertLinearColdSchemaLookups((size, lookups) =>
             {
-                var cold = ColdDispatch(MixedPostingSchema(size, contravariant, noise));
+                var cold = ColdDispatch(MixedPostingSchema(size, contravariant, noise), lookups);
                 return () =>
                 {
                     for (int i = 0; i < size; i++)
@@ -225,16 +235,16 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void P127Interface_DistinctDefaultSlotsHaveLinearColdWork()
+        public void P127Interface_DistinctDefaultSlotsHaveLinearColdSchemaLookups()
         {
             const int n = 16;
             var dispatch = ColdDispatch(DistinctDefaultSlotsSchema(n));
             for (int index = 0; index < n; index++)
                 Assert.That(dispatch.Resolve(DispatchClass("Receiver"), DispatchInterface("I" + index), "slot" + index, "get").MemberId,
                     Is.EqualTo("body" + index));
-            AssertLinearColdWork(size =>
+            AssertLinearColdSchemaLookups((size, lookups) =>
             {
-                var cold = ColdDispatch(DistinctDefaultSlotsSchema(size));
+                var cold = ColdDispatch(DistinctDefaultSlotsSchema(size), lookups);
                 return () =>
                 {
                     for (int index = 0; index < size; index++)
@@ -299,7 +309,7 @@ namespace NeoCompose.Tests
         [TestCase(0)]
         [TestCase(1)]
         [TestCase(2)]
-        public void P127Interface_DistinctDefaultConstructionsHaveLinearColdWork(int mode)
+        public void P127Interface_DistinctDefaultConstructionsHaveLinearColdSchemaLookups(int mode)
         {
             // 0: invariant exact; 1: covariant exact; 2: mixed class/interface variance.
             const int n = 16;
@@ -317,9 +327,9 @@ namespace NeoCompose.Tests
             for (int repeat = 0; repeat < 100; repeat++)
                 foreach (var pair in answers)
                     Assert.That(dispatch.Resolve(DispatchClass("Receiver"), pair.Requested, "slot", "get"), Is.SameAs(pair.Answer));
-            AssertLinearColdWork(size =>
+            AssertLinearColdSchemaLookups((size, lookups) =>
             {
-                var cold = ColdDispatch(DistinctDefaultConstructionsSchema(size, mode));
+                var cold = ColdDispatch(DistinctDefaultConstructionsSchema(size, mode), lookups);
                 return () =>
                 {
                     for (int i = 0; i < size; i++)
@@ -390,16 +400,16 @@ namespace NeoCompose.Tests
 
         [TestCase(false)]
         [TestCase(true)]
-        public void P127Interface_ClassConstructionLookupsHaveLinearColdWork(bool explicitSites)
+        public void P127Interface_ClassConstructionLookupsHaveLinearColdSchemaLookups(bool explicitSites)
         {
             const int n = 16;
             var dispatch = ColdDispatch(ClassConstructionSchema(n, explicitSites));
             for (int i = 0; i < n; i++)
                 Assert.That(dispatch.Resolve(DispatchClass("Child"), DefaultConstructionSlot(DispatchClass("Tag" + i)), "slot", "get").MemberId,
                     Is.EqualTo(explicitSites ? "site" + i : "public"));
-            AssertLinearColdWork(size =>
+            AssertLinearColdSchemaLookups((size, lookups) =>
             {
-                var cold = ColdDispatch(ClassConstructionSchema(size, explicitSites));
+                var cold = ColdDispatch(ClassConstructionSchema(size, explicitSites), lookups);
                 return () =>
                 {
                     for (int i = 0; i < size; i++)
@@ -454,9 +464,9 @@ namespace NeoCompose.Tests
             for (int i = 0; i < n; i++)
                 Assert.That(dispatch.Resolve(DispatchClass("C" + (n - 1)), DispatchInterface("I" + i), "slot" + i, "get").MemberId,
                     Is.EqualTo("body" + i));
-            AssertLinearColdWork(size =>
+            AssertLinearColdSchemaLookups((size, lookups) =>
             {
-                var cold = ColdDispatch(EmptyClassOwnerSchema(size));
+                var cold = ColdDispatch(EmptyClassOwnerSchema(size), lookups);
                 return () =>
                 {
                     for (int i = 0; i < size; i++)

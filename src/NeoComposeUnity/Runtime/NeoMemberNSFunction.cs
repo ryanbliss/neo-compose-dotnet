@@ -437,10 +437,17 @@ namespace NeoCompose.Runtime
     {
         internal NeoChainSignature(
             TypeInfo? returnTypeInfo,
-            FunctionArgumentTypeInfo[] argumentTypes)
+            FunctionArgumentTypeInfo[] argumentTypes,
+            FunctionGenericParam[]? genericParams)
         {
+            GenericParams = genericParams;
             ReturnTypeInfo = returnTypeInfo;
             ArgumentTypes = argumentTypes;
+        }
+
+        internal FunctionGenericParam[]? GenericParams
+        {
+            get;
         }
 
         internal TypeInfo? ReturnTypeInfo
@@ -462,7 +469,7 @@ namespace NeoCompose.Runtime
             NSFunctionMember member,
             FunctionWithReturnType action,
             TypeInfo returnTypeInfo,
-            FunctionArgumentTypeInfo[] argumentTypes,
+            NeoChainSignature signature,
             bool deferred)
         {
             SchemaResolution = schemaResolution;
@@ -472,15 +479,15 @@ namespace NeoCompose.Runtime
             Member = member;
             Action = action;
             ReturnTypeInfo = returnTypeInfo;
-            ArgumentTypes = argumentTypes;
+            ArgumentTypes = signature.ArgumentTypes;
             Deferred = deferred;
             IsStatic = member.Modifier == NeoMemberModifierKind.Static;
 #if NEO_COMPOSE_PROFILING
             Profile = new Unity.Profiling.ProfilerMarker("NeoScript." + member.name);
 #endif
             HasGenericSignature = NeoNSFunctionRuntime.ContainsGeneric(returnTypeInfo)
-                || Array.Exists(argumentTypes, NeoNSFunctionRuntime.ContainsGeneric);
-            GenericParams = member.genericParams;
+                || Array.Exists(ArgumentTypes, NeoNSFunctionRuntime.ContainsGeneric);
+            GenericParams = signature.GenericParams;
             DefaultTypeArguments = NeoFunctionTypeArguments.Defaults(GenericParams);
         }
 
@@ -2045,7 +2052,7 @@ namespace NeoCompose.Runtime
                     function,
                     function.action,
                     returnTypeInfo,
-                    signature.ArgumentTypes,
+                    signature,
                     function.Dispatch == NeoFunctionDispatchKind.Asynchronous));
         }
     }

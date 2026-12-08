@@ -154,9 +154,11 @@ namespace NeoCompose.Runtime
             NeoWritePlan? plan = null,
             CollectionInsertion? insertion = null)
         {
+            // When the caller owns an insertion it publishes the finalized row.
+            bool publishBox = insertion is null;
             if (IsBoxedCollection(client, value))
                 return EvaluatorCollectionBox(client, slot, ownership, (NeoBox)value, context,
-                    destinationId ?? Guid.NewGuid().ToString(), plan, insertion);
+                    destinationId ?? Guid.NewGuid().ToString(), plan, insertion, publishBox);
             if (value is NeoBox box)
                 insertion = insertion?.ForBox(BoxedCollectionRefusal(client, box, slot.name))
                     ?? new CollectionInsertion(plan, context, ownership, BoxedCollectionRefusal(client, box, slot.name));
@@ -175,7 +177,7 @@ namespace NeoCompose.Runtime
                 value is NeoBox heldBox && insertion?.Destination(destinationId)?.valueType?.Equals(heldBox.ValueType) == true ? destinationId : null);
             // Constructor provenance must reuse the box the body stored,
             // rather than trying to attach its adopted tuple children again.
-            if (value is NeoBox { ValueType: { Head: { Type: MemberKind.Tuple } } } tupleBox && destinationId is not null)
+            if (publishBox && value is NeoBox { ValueType: { Head: { Type: MemberKind.Tuple } } } tupleBox && destinationId is not null)
                 insertion!.Publish(slot, tupleBox,
                     MemberValueFactory.Create(slot, payload, destinationId, NeoTimestamp.Now(), NeoTimestamp.Now()));
             return payload;
@@ -209,7 +211,7 @@ namespace NeoCompose.Runtime
 
         private static NeoValuePayload EvaluatorCollectionBox(
             NeoClient client, ObjectMember slot, NeoValueOwnership ownership, NeoBox box,
-            NSGetterEvaluator.Context context, string id, NeoWritePlan? plan, CollectionInsertion? insertion)
+            NSGetterEvaluator.Context context, string id, NeoWritePlan? plan, CollectionInsertion? insertion, bool publishBox)
         {
             Member held = client.TypeRules.Box(box.ValueType).Member!;
             string refusal = insertion?.boxedRefusal ?? BoxedCollectionRefusal(client, box, slot.name);
@@ -238,9 +240,8 @@ namespace NeoCompose.Runtime
                 slot.name, scope: null, insertion: insertion,
                 selections: plan is null ? null : new LocalCollectionSelections.Materialization(plan, context, ownership));
             var payload = NeoValuePayload.Boxed(rawPayload, box.ValueType, held, rows, box);
-            MemberValue root = MemberValueFactory.Create(slot, payload, id, now, now);
-            insertion.Publish(held, box.Payload, root);
-            insertion.Publish(held, box, root);
+            if (publishBox)
+                insertion.Publish(held, box, MemberValueFactory.Create(slot, payload, id, now, now));
             return payload;
         }
 
@@ -345,7 +346,10 @@ namespace NeoCompose.Runtime
                 NeoValuePayload collection = EvaluatorObjectPayload(client, slot, insertion.ownership, value,
                     insertion.context, valueId, insertion: insertion);
                 rows.AddRange(collection.valueRows);
-                rows.Add(MemberValueFactory.Create(slot, collection, valueId, now, now));
+                MemberValue row = MemberValueFactory.Create(slot, collection, valueId, now, now);
+                rows.Add(row);
+                if (((NeoBox)value).ValueType.Head?.Type == MemberKind.Tuple || IsBoxedCollection(client, value))
+                    insertion.Publish(slot, value, row);
                 return valueId;
             }
             var boxRows = new List<MemberValue>();

@@ -11,6 +11,7 @@ using Assets.Scripts.Neo;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 
 namespace NeoCompose.Tests
@@ -75,6 +76,20 @@ namespace NeoCompose.Tests
             Assert.IsTrue(checker.Check<IReadOnlyGenericDog>(probe.MakeDog()));
             Assert.IsFalse(checker.Check<IReadOnlyGenericCat>(probe.MakeDog()));
             Assert.IsTrue(contract.Check<IReadOnlyGenericDog>(probe.MakeDog()));
+        }
+
+        [Test]
+        public void SparseOverrideBindsInheritedGenericParameters()
+        {
+            var project = JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "synth-example.json")));
+            var method = (JObject)project["members"]!["member-generic-dog-checker-check"]!;
+            method.Remove("genericParams");
+            var stack = NeoTestSaveStack.Create(project.ToString());
+            _ = new TestProjectNeo(NeoTestSaveStack.LoadSynchronously(stack.Synchronizer));
+            var probe = new GenericProbe();
+            var checker = probe.MakeDogChecker();
+            Assert.IsTrue(checker.Check<IReadOnlyGenericDog>(probe.MakeDog()));
+            Assert.IsFalse(checker.Check<IReadOnlyGenericCat>(probe.MakeDog()));
         }
 
         [Test]

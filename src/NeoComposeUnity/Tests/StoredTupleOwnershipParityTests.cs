@@ -9,6 +9,8 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using NeoCompose.Runtime;
+using NeoCompose.Runtime.Json;
+using NeoCompose.Runtime.NeoScript;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using UnityEngine;
@@ -69,16 +71,8 @@ namespace NeoCompose.Tests
         /// Unity also logs that error as an exception.
         /// ryanbliss/neo-compose-dotnet#543. A class value can't be stored in an
         /// object field.
-        /// ryanbliss/neo-compose-dotnet#531. A tuple read through First() or
-        /// passed to Remove keeps its class value owned after it is removed.
-        /// ryanbliss/neo-compose-dotnet#544. A tuple added to an unstored
-        /// value's List&lt;object&gt; is published twice.
-        /// ryanbliss/neo-compose-dotnet#546. So is a collection added to an
-        /// unstored value's List&lt;object&gt; or Dictionary&lt;string, object&gt;.
         /// ryanbliss/neo-compose-dotnet#547. A class value in a boxed
         /// dictionary or boxed (List&lt;T&gt;, int) can be placed in a second owner.
-        /// ryanbliss/neo-compose-dotnet#549. Releasing a boxed list of class
-        /// tuples throws "typeSource names missing row".
         /// ryanbliss/neo-compose-dotnet#553. Storing a boxed list again after
         /// it leaves its List&lt;object&gt; entry throws "is not backed by a Neo value",
         /// in any object slot, and so does moving a List&lt;Item&gt; to another
@@ -97,15 +91,10 @@ namespace NeoCompose.Tests
         /// </summary>
         private static readonly Dictionary<string, (string? error, bool logged)> KnownDivergences = WithReleaseDivergences(new()
         {
-            ["SetRemovedEntryReleases"] = ("already owned", false),
-            ["SetReadThenClearedReleases"] = ("already owned", false),
-            ["BoxedEntryRemovedReleases"] = ("already owned", false),
-            ["BoxedEntryAliasesLocalList"] = (DuplicateRow, true),
             ["RefuseMxObjDictThenList"] = (null, false),
             ["RefuseMxObjListInTupleThenList"] = (null, false),
             ["RefuseMxStoredObjDictThenList"] = (null, false),
             ["RefuseMxStoredObjListInTupleThenList"] = (null, false),
-            ["BoxReaddToFieldLocal"] = (DuplicateRow, true),
             ["BoxReaddIntsToField"] = ("Cannot set IntMember", true),
             ["BoxReaddTuplesToField"] = ("requires a tuple value", true),
             ["BoxReaddTupleEntryInts"] = ("Cannot set IntMember", true),
@@ -115,28 +104,13 @@ namespace NeoCompose.Tests
             ["ReplacedFieldBoxedItem"] = ("takes a payload from", true),
             ["NulledFieldSiblingBoxedItem"] = ("takes a payload from", true),
             ["ReplacedFieldFreeBox"] = ("would share", false),
-            ["RemovedEntryTupleEntryShares"] = ("Cannot index into string with key 'V'", false),
         });
 
-        private const string DuplicateRow = "An item with the same key has already been added";
-        private const string MissingTypeSource = "typeSource names missing row";
         private const string Unbacked = "is not backed by a Neo value";
 
-        /// <summary>
-        /// The <c>Rel*</c> cases release a box's class values through the
-        /// slot that holds it. Their local forms hit #546; #549 names
-        /// the stored tuple-list ones.
-        /// </summary>
         private static Dictionary<string, (string? error, bool logged)> WithReleaseDivergences(
             Dictionary<string, (string? error, bool logged)> divergences)
         {
-            string[] payloads = { "List", "TupleList", "Dict" };
-            foreach (string shape in new[] { "OLRemoveAt", "OLClear", "OLAssign", "ORRewrite", "ORRemoveAt", "ORClear", "ODRemove", "ODClear", "ODAssign" })
-                foreach (string payload in payloads)
-                    divergences[$"Rel{shape}{payload}Local"] = (DuplicateRow, true);
-            foreach (string shape in new[] { "OLAssign", "ORRemoveAt", "ORClear", "ODAssign" })
-                foreach (string suffix in new[] { "Stored", "" })
-                    divergences[$"Rel{shape}TupleList{suffix}"] = (MissingTypeSource, false);
             foreach (var (name, logged) in UnbackedReadds)
                 divergences[name] = (Unbacked, logged);
             // #553. Storing a removed box again throws before the owner check
@@ -149,12 +123,46 @@ namespace NeoCompose.Tests
                 divergences[$"RefuseFreeBox{destination}Dict"] = (Unbacked, logged);
                 divergences[$"RefuseFreeBox{destination}Tuples"] = ("requires a tuple value", logged);
             }
-            // #546. Adding a boxed collection to a local List<(object, int)> or
-            // Dictionary<string, (object, int)> throws its error.
-            foreach (string shape in new[] { "EntrySelf", "EntryItem", "Dict" })
-                foreach (string payload in new[] { "List", "Dict", "Items", "Tuples" })
-                    divergences[$"BoxKeep{shape}{payload}Local"] = (DuplicateRow, true);
             return divergences;
+        }
+
+        [TestCase("Generic")]
+        [TestCase("Field")]
+        [TestCase("Dict")]
+        public void RemovedTupleElementCanMoveToAnotherOwner(string destination)
+        {
+            var data = NeoTestExport.Read(File.ReadAllText(Root + "released-tuple-destinations-export.json"));
+            using var client = NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
+            var probe = data.classes.Values.Single(type => type.name == "Probe");
+            Assert.That(NeoMemberNSFunction.GetOrCreateStatic(client, probe.schema[destination]).InvokeStatic(), Is.True);
+        }
+
+        [Test]
+        public void RetainedTupleReadsItsElementTypesFromTheCopiedBox()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            // Run up to St.B.OL.Add([(x, 1)]), before the original probe removes the box.
+            var write = client.members.Values.OfType<NSFunctionMember>().Single(member => member.name == "RelOLAssignTupleListStored");
+            var body = write.action!;
+            body.instructions = body.instructions.TakeWhile(instruction => instruction is not AssignInstruction).ToArray();
+            body.typeInfo = new PrimitiveTypeInfo { type = MemberKind.Null, required = true };
+            NeoScriptExecutor.Execute(client, body, new Dictionary<string, object?>(), new NSGetterEvaluator.Context(client, null, null));
+            var box = client.sessionValues.Values.OfType<ArrayMemberValue>().Single(row => row.valueType is not null);
+            var member = client.members[client.classes.Values.Single(type => type.name == "Bag").schema["O"]];
+            var plan = new NeoWritePlan(client);
+            var retainedRows = new Dictionary<(NeoValueOwnership scope, string id), string>();
+            string copy = client.StageClassRetention(plan, NeoValueOwnership.Session, box.id, member, retainedRows);
+            Assert.That(copy, Is.Not.EqualTo(box.id));
+            var sourced = retainedRows.Where(pair => client.sessionValues[pair.Key.id].typeSource?.ValueId == box.id).ToArray();
+            Assert.That(sourced, Is.Not.Empty);
+            foreach (var pair in sourced)
+            {
+                var original = client.sessionValues[pair.Key.id];
+                var retained = plan.Resolve(NeoValueOwnership.Session, pair.Value)!;
+                Assert.That(retained.id, Is.Not.EqualTo(original.id));
+                Assert.That(retained.typeSource?.ValueId, Is.EqualTo(copy));
+                Assert.That(retained.typeSource!.Path, Is.EqualTo(original.typeSource!.Path));
+            }
         }
 
         public static IEnumerable<TestCaseData> Cases()
