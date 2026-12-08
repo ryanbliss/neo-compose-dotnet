@@ -23,7 +23,7 @@ namespace NeoCompose.Tests.InterfaceParity
 
         new NeoReadOnlyList<IReadOnlyNeoSmartTileNeighbor> Neighbors { get; }
 
-        new NeoReadOnlyList<Sprite> Sprites { get; }
+        new NeoReadOnlyList<Sprite?> Sprites { get; }
 
         new NeoSmartTileOutput Output { get; }
 
@@ -119,7 +119,7 @@ namespace NeoCompose.Tests.InterfaceParity
         }
 
         IReadOnlyList<INeoSmartTileNeighbor> INeoSmartTileRule.Neighbors => Neighbors;
-        IReadOnlyList<Sprite> INeoSmartTileRule.Sprites => Sprites;
+        IReadOnlyList<Sprite?> INeoSmartTileRule.Sprites => Sprites;
         string INeoSmartTileRule.Output => Output.OptionId();
         string INeoSmartTileRule.Collider => Collider.OptionId();
         string INeoSmartTileRule.RuleTransform => RuleTransform.OptionId();
@@ -141,13 +141,13 @@ namespace NeoCompose.Tests.InterfaceParity
             }
         }
 
-        public virtual NeoReadOnlyList<Sprite> Sprites
+        public virtual NeoReadOnlyList<Sprite?> Sprites
         {
             get
             {
                 var memberNode = node.Get<NeoMemberList>("Sprites");
-                if (TryGetStoredView<NeoReadOnlyList<Sprite>>("Sprites", memberNode, out var cached)) return cached;
-                return CacheStoredView("Sprites", memberNode, new NeoReadOnlyList<Sprite>(client, memberNode, (client, child) => ((NeoMemberSprite)child).Resolve() ?? throw new InvalidOperationException("Required Sprite '__SpriteEntry' has no synchronized asset.")));
+                if (TryGetStoredView<NeoReadOnlyList<Sprite?>>("Sprites", memberNode, out var cached)) return cached;
+                return CacheStoredView("Sprites", memberNode, new NeoReadOnlyList<Sprite?>(client, memberNode, (client, child) => ((NeoMemberSprite)child).Resolve()));
             }
         }
 
@@ -220,7 +220,7 @@ namespace NeoCompose.Tests.InterfaceParity
 
             public static readonly NeoField<NeoList<NeoSmartTileNeighbor>> Neighbors = new("Neighbors");
 
-            public static readonly NeoField<NeoList<Sprite>> Sprites = new("Sprites");
+            public static readonly NeoField<NeoList<Sprite?>> Sprites = new("Sprites");
 
             public static readonly NeoField<NeoSmartTileOutput> Output = new("Output");
 

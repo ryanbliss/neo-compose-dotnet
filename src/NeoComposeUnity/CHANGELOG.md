@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.85.7] - 2026-12-07
+
+- Unity preserves closed generic types for indexed lists, static calls on classes constructed over a Set, and reflected references. Nullable stored collections and enum Sets now load and evaluate correctly.
+- Float arithmetic rounds operands consistently with NeoScript. Empty sprite frames stay empty, and required class-result errors identify whether a function or a property produced the value.
+- Generated C# can pass an optional source label to the class reader. Existing generated callers keep the property getter default.
+
 ## [0.85.6] - 2026-12-07
 
 - Fixed: a generator keeps an in-memory argument or receiver that becomes rows before the host first steps it. A function that created a generator over a new object, wrote a field that turned the object into rows, and returned the generator failed on the host's first `MoveNext` with "Class value '…' is no longer stored". With no temporary rows in the execution yet, the generator's captured values were never marked as escaped. The rows they later became counted as the execution's temporaries and were reclaimed when it ended. Creating a generator now always marks its captured in-memory objects as escaped. That covers an argument, an entry of a list argument, and the receiver. A vector or color taken from an in-memory object's field, whether captured or yielded, no longer turns its owner into rows when it escapes (#620). No API changes.

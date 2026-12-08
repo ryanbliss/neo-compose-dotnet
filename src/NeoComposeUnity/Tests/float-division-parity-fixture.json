@@ -14,6 +14,9 @@
     "public static bool ConstantNegativeZero(){return 1f/-0f==float.NegativeInfinity;}",
     "public static bool NegativeZeroSum(){float z=-0f;return 1f/(z+z)==float.NegativeInfinity;}",
     "public static bool NegativeZeroChain(){float z=-0f;return 1f/(z+z+z)==float.NegativeInfinity;}",
+    "public static bool IntFirstSum(){int i=16777217;return i + -16777216f == 0f;}",
+    "public static bool IntFirstProduct(){int i=16777217;return i * 1.5f == 25165824f;}",
+    "public static bool IntLastDifference(){int i=16777217;return 16777216f - i == 0f;}",
     "}"
   ],
   "returns": {
@@ -29,6 +32,9 @@
     "LiteralNegativeZero": true,
     "ConstantNegativeZero": true,
     "NegativeZeroSum": true,
-    "NegativeZeroChain": true
+    "NegativeZeroChain": true,
+    "IntFirstSum": true,
+    "IntFirstProduct": true,
+    "IntLastDifference": true
   }
 }

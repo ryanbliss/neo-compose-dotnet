@@ -307,13 +307,14 @@ namespace NeoCompose.Tests
             var randomSprite = CreateSprite("random");
             var rule = new FakeSmartTileRule();
             rule.Sprites.Add(ruleSprite);
+            rule.Sprites.Add(null);
             rule.Sprites.Add(randomSprite);
             var smartTile = SmartTileWithRules(rule);
 
             var tile = Convert(smartTile);
 
             CollectionAssert.AreEqual(
-                new[] { ruleSprite, randomSprite },
+                new[] { ruleSprite, null, randomSprite },
                 tile.m_TilingRules[0].m_Sprites);
         }
 
@@ -459,7 +460,7 @@ namespace NeoCompose.Tests
         {
             public List<INeoSmartTileNeighbor> Neighbors { get; } = new();
 
-            public List<Sprite> Sprites { get; } = new();
+            public List<Sprite?> Sprites { get; } = new();
 
             public string Output { get; set; } = NeoSmartTileOptionIds.OutputSingle;
 
@@ -477,7 +478,7 @@ namespace NeoCompose.Tests
 
             IReadOnlyList<INeoSmartTileNeighbor> INeoSmartTileRule.Neighbors => Neighbors;
 
-            IReadOnlyList<Sprite> INeoSmartTileRule.Sprites => Sprites;
+            IReadOnlyList<Sprite?> INeoSmartTileRule.Sprites => Sprites;
         }
 
         internal sealed class FakeSmartTileNeighbor : INeoSmartTileNeighbor

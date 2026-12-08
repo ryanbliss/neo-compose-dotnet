@@ -23,7 +23,7 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         int FPS { get; }
 
-        NeoReadOnlyList<Sprite> Frames { get; }
+        NeoReadOnlyList<Sprite?> Frames { get; }
 
         string Name { get; }
     }
@@ -118,13 +118,13 @@ namespace HelloWorld.Assets.Scripts.Neo
             }
         }
 
-        public virtual NeoReadOnlyList<Sprite> Frames
+        public virtual NeoReadOnlyList<Sprite?> Frames
         {
             get
             {
                 var memberNode = node.Get<NeoMemberList>("Frames");
-                if (TryGetStoredView<NeoReadOnlyList<Sprite>>("Frames", memberNode, out var cached)) return cached;
-                return CacheStoredView("Frames", memberNode, new NeoReadOnlyList<Sprite>(client, memberNode, (client, child) => ((NeoMemberSprite)child).Resolve() ?? throw new InvalidOperationException("Required Sprite 'List' has no synchronized asset.")));
+                if (TryGetStoredView<NeoReadOnlyList<Sprite?>>("Frames", memberNode, out var cached)) return cached;
+                return CacheStoredView("Frames", memberNode, new NeoReadOnlyList<Sprite?>(client, memberNode, (client, child) => ((NeoMemberSprite)child).Resolve()));
             }
         }
 
@@ -146,7 +146,7 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<int> FPS = new("FPS");
 
-            public static readonly NeoField<NeoList<Sprite>> Frames = new("Frames");
+            public static readonly NeoField<NeoList<Sprite?>> Frames = new("Frames");
 
             public static readonly NeoField<string> Name = new("Name");
         }

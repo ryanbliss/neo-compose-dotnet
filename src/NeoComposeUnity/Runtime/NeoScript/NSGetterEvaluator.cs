@@ -3794,12 +3794,19 @@ namespace NeoCompose.Runtime.NeoScript
                 scope.SetParameter(1, lexicalRoot);
                 for (int i = 0; i < args.Length; i++)
                 {
+                    TypeInfo type = action.parameters[i + 2].typeInfo;
+                    if (args[i] is null)
+                    {
+                        TypeInfo closed = CloseContextType(type, nestedCtx);
+                        if (closed.required && closed.type != MemberKind.Null && !NeoTypeRules.IsValueKind(closed.type))
+                            throw new NSGetterRuntimeError($"Delegate argument {i + 1} cannot be null.", NeoErrorContract.NeoNullReferenceError);
+                    }
                     scope.SetParameter(i + 2,
                         NeoScriptValueMarshaller.Normalize(
                             ctx.client,
                             ctx.valueOwnership,
                             args[i],
-                            action.parameters[i + 2].typeInfo,
+                            type,
                             nestedCtx,
                             NeoScriptValueMarshaller.ValueSubject.Closure("argument", i)));
                 }
@@ -5476,9 +5483,10 @@ namespace NeoCompose.Runtime.NeoScript
         /// <summary>.NET's missing-key failure, which names an enum key by its option.</summary>
         /// <remarks>An enum key is its option id; its value is the one-option selection holding it.</remarks>
         private static NSGetterRuntimeError KeyNotFound(string? keyEnumId, string key, Context ctx) =>
-            NeoCollectionErrors.KeyNotFound(keyEnumId is null
-                ? key
-                : PayloadText(new object?[] { key }, TypeBinding.Closed(new TypeHead(MemberKind.Enum, true, enumId: keyEnumId)), ctx));
+            NeoCollectionErrors.KeyNotFound(DictionaryKeyText(keyEnumId, key, ctx));
+
+        internal static string DictionaryKeyText(string? keyEnumId, string key, Context ctx) =>
+            keyEnumId is null ? key : PayloadText(new object?[] { key }, TypeBinding.Closed(new TypeHead(MemberKind.Enum, true, enumId: keyEnumId)), ctx);
 
         private static object? ResolvePendingEntry(NeoWriteBatch.PendingCollection pending, string entryId, Context ctx)
         {
@@ -6261,7 +6269,7 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 if (numeric)
                 {
-                    double result = operands[0].Number;
+                    double result = RoundArithmetic(operands[0].Number, info.numeric);
                     if (info.pointers.Length == 1 && !IsArithmeticOp(info.type))
                         throw new NSGetterRuntimeError($"Unknown arithmetic op '{info.type}'");
                     for (int i = 1; i < info.pointers.Length; i++)
@@ -6310,7 +6318,7 @@ namespace NeoCompose.Runtime.NeoScript
                 }
             }
             // Numeric path. Coerce every operand to double; ints round-trip.
-            double folded = ToArithmeticOperand(operands[0]);
+            double folded = RoundArithmetic(ToArithmeticOperand(operands[0]), numeric);
             if (operands.Length == 1 && !IsArithmeticOp(op))
                 throw new NSGetterRuntimeError($"Unknown arithmetic op '{op}'");
             for (int i = 1; i < operands.Length; i++)
@@ -6341,6 +6349,8 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (numeric == ArithmeticNumeric.Int)
                 return ApplyInt32Arithmetic(op, left, right, isChecked);
+            left = RoundArithmetic(left, numeric);
+            right = RoundArithmetic(right, numeric);
             // Every ArithmeticOpKind is one character. Switching on it is a
             // jump table; a string switch compares the op to each case in turn.
             switch (op.Length == 1 ? op[0] : '\0')
@@ -8397,10 +8407,9 @@ namespace NeoCompose.Runtime.NeoScript
             }
             if (isFirst)
             {
-                throw new NSGetterRuntimeError(
-                    inner is null
-                        ? "First() called on an empty collection"
-                        : "First() found no matching entry");
+                if (inner is null)
+                    throw Ordering.NeoOrderingErrors.NoElements();
+                throw new NSGetterRuntimeError("Sequence contains no matching element", NeoErrorContract.NeoInvalidOperationError);
             }
             return null;
         }
@@ -9883,6 +9892,7 @@ namespace NeoCompose.Runtime.NeoScript
             private NeoValueOwnership[]? ownerships;
             private JsonMember? entryMember;
             private bool values;
+            private bool enumEntries;
             private LookupMember? slotLookup;
             private TypeInfo? slotTarget;
 
@@ -9895,6 +9905,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 // A Set keeps its entries' values.
                 values = collection is RuntimeSet;
+                enumEntries = collection is RuntimeSet { EnumEntries: true };
                 if (collection is RuntimeSet set)
                     collection = set.Snapshot();
                 if (collection is not object?[]
@@ -9907,6 +9918,8 @@ namespace NeoCompose.Runtime.NeoScript
                 RowReference? collectionRef = FindRowReference(collection, ctx);
                 values |= collectionRef is null && HoldsValues(collection);
                 JsonMember? collectionMember = collectionRef?.CollectionMember(ctx.client);
+                enumEntries |= collectionMember is EnumMember;
+                values |= enumEntries;
                 entryMember = CollectionEntryMember(collectionRef, collection, ctx);
                 slotLookup = collectionMember as LookupMember;
                 slotTarget = slotLookup is { Selection: NeoMemberSelectionKind.Multi }
@@ -9966,10 +9979,10 @@ namespace NeoCompose.Runtime.NeoScript
 
             internal object? Resolve(int index, Context ctx)
             {
-                if (raws[index] is not string id || values)
-                {
+                if (raws[index] is not string id)
                     return raws[index];
-                }
+                if (values)
+                    return QueryEntry(id, enumEntries);
                 // A lookup of scalar slots snapshots references, never their
                 // values. Dereferencing still validates the live target's owner.
                 if (slotTarget is not null)

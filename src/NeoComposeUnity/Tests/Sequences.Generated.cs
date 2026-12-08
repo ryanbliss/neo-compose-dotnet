@@ -650,7 +650,7 @@ namespace NeoCompose.Tests.SequenceGenerated
         public global::System.Collections.Generic.IEnumerator<IReadOnlySequenceItem> GetEnumerator()
         {
             var result = InvokeFunction("GetEnumerator");
-            return NeoSequences.ReadEnumerator<IReadOnlySequenceItem>(client, result, NeoSequences.ElementType<IReadOnlySequenceItem>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => SequenceItem.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => SequenceItem.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => SequenceItem.CreateDetached(factoryClient, factoryValue, factorySaved)); }) ?? throw new InvalidOperationException("Required sequence returned null.");
+            return NeoSequences.ReadEnumerator<IReadOnlySequenceItem>(client, result, NeoSequences.ElementType<IReadOnlySequenceItem>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => SequenceItem.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => SequenceItem.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => SequenceItem.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction"); }) ?? throw new InvalidOperationException("Required sequence returned null.");
         }
 
         IReadOnlyGenericSequenceValue<IReadOnlySequenceItem> IReadOnlyGenericSequenceValue<IReadOnlySequenceItem>.Clone()
@@ -1029,7 +1029,7 @@ namespace NeoCompose.Tests.SequenceGenerated
         public global::System.Collections.Generic.IEnumerator<IReadOnlySequenceItem> GetEnumerator()
         {
             var result = InvokeFunction("GetEnumerator");
-            return NeoSequences.ReadEnumerator<IReadOnlySequenceItem>(client, result, NeoSequences.ElementType<IReadOnlySequenceItem>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => SequenceItem.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => SequenceItem.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => SequenceItem.CreateDetached(factoryClient, factoryValue, factorySaved)); }) ?? throw new InvalidOperationException("Required sequence returned null.");
+            return NeoSequences.ReadEnumerator<IReadOnlySequenceItem>(client, result, NeoSequences.ElementType<IReadOnlySequenceItem>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => SequenceItem.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => SequenceItem.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => SequenceItem.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction"); }) ?? throw new InvalidOperationException("Required sequence returned null.");
         }
 
         global::System.Collections.IEnumerator global::System.Collections.IEnumerable.GetEnumerator() => ((global::System.Collections.Generic.IEnumerable<IReadOnlySequenceItem>)this).GetEnumerator();
@@ -1770,7 +1770,7 @@ namespace NeoCompose.Tests.SequenceGenerated
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "12500000-0000-4000-8000-000000000023");
             var result = node.InvokeStatic();
-            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => Box<int>.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => Box<int>.CreateWritable(factoryClient, factoryNode));
+            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => Box<int>.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => Box<int>.CreateWritable(factoryClient, factoryNode), source: "NSFunction");
         }
 
         public static global::System.Collections.Generic.IEnumerable<T> Maybe<T>(T value)

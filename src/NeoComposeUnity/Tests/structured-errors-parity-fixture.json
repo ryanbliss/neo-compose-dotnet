@@ -11174,6 +11174,1034 @@
       }
     },
     {
+      "name": "duplicate dictionary key preserves the first entry",
+      "source": "Dictionary<string, int> values = { \"held\": 1 }; try { values.Add(\"held\", 2); } catch (NeoArgumentError error) { return $\"{values[\"held\"]}: {error.Message}\"; } return \"wrong\";",
+      "expected": "1: An item with the same key has already been added. Key: held",
+      "getter": {
+        "compilerRevision": 20,
+        "source": {
+          "name": "getter",
+          "coordinateSpace": "body"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "values",
+              "typeInfo": {
+                "type": 5,
+                "required": true,
+                "entryTypeInfo": {
+                  "type": 2,
+                  "required": true
+                }
+              },
+              "pointer": {
+                "type": "dictLiteral",
+                "typeInfo": {
+                  "type": 5,
+                  "required": true,
+                  "entryTypeInfo": {
+                    "type": 2,
+                    "required": true
+                  }
+                },
+                "entries": [
+                  {
+                    "key": {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": "held"
+                      }
+                    },
+                    "value": {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 2,
+                          "required": true
+                        },
+                        "value": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "source": {
+              "line": 1,
+              "column": 1
+            }
+          },
+          {
+            "type": "try",
+            "instructions": [
+              {
+                "type": "collectionCall",
+                "target": {
+                  "pointer": {
+                    "type": "variable",
+                    "variableId": "values"
+                  },
+                  "typeInfo": {
+                    "type": 5,
+                    "required": true,
+                    "entryTypeInfo": {
+                      "type": 2,
+                      "required": true
+                    }
+                  },
+                  "writability": "local"
+                },
+                "mutation": "Add",
+                "args": [
+                  {
+                    "type": "value",
+                    "value": {
+                      "typeInfo": {
+                        "type": 3,
+                        "required": true
+                      },
+                      "value": "held"
+                    }
+                  },
+                  {
+                    "type": "value",
+                    "value": {
+                      "typeInfo": {
+                        "type": 2,
+                        "required": true
+                      },
+                      "value": 2
+                    }
+                  }
+                ],
+                "source": {
+                  "line": 1,
+                  "column": 55
+                }
+              }
+            ],
+            "catches": [
+              {
+                "binding": {
+                  "id": "__catch:0:error",
+                  "typeInfo": {
+                    "type": 7,
+                    "required": true,
+                    "classId": "system_8c9fb766-c6aa-597a-a027-38a2dbc01687"
+                  },
+                  "readonly": true
+                },
+                "instructions": [
+                  {
+                    "type": "return",
+                    "pointer": {
+                      "type": "operation",
+                      "operation": {
+                        "type": "arithmetic",
+                        "arithmetic": {
+                          "type": "+",
+                          "pointers": [
+                            {
+                              "type": "value",
+                              "value": {
+                                "typeInfo": {
+                                  "type": 3,
+                                  "required": true
+                                },
+                                "value": ""
+                              }
+                            },
+                            {
+                              "type": "format",
+                              "pointer": {
+                                "type": "keyOf",
+                                "keyOf": {
+                                  "pointer": {
+                                    "type": "variable",
+                                    "variableId": "values"
+                                  },
+                                  "key": {
+                                    "type": "value",
+                                    "value": {
+                                      "typeInfo": {
+                                        "type": 3,
+                                        "required": true
+                                      },
+                                      "value": "held"
+                                    }
+                                  }
+                                }
+                              },
+                              "sourceType": {
+                                "type": 2,
+                                "required": true
+                              },
+                              "mode": "interpolation"
+                            },
+                            {
+                              "type": "value",
+                              "value": {
+                                "typeInfo": {
+                                  "type": 3,
+                                  "required": true
+                                },
+                                "value": ": "
+                              }
+                            },
+                            {
+                              "type": "keyOf",
+                              "memberId": "system_691a0a22-9c6b-5046-a617-a0176c2f6f5d",
+                              "keyOf": {
+                                "pointer": {
+                                  "type": "variable",
+                                  "variableId": "__catch:0:error"
+                                },
+                                "key": {
+                                  "type": "value",
+                                  "value": {
+                                    "typeInfo": {
+                                      "type": 3,
+                                      "required": true
+                                    },
+                                    "value": "Message"
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "source": {
+                      "line": 1,
+                      "column": 113
+                    }
+                  }
+                ]
+              }
+            ],
+            "source": {
+              "line": 1,
+              "column": 49
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 3,
+                  "required": true
+                },
+                "value": "wrong"
+              }
+            },
+            "source": {
+              "line": 1,
+              "column": 160
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        },
+        "dependencies": {
+          "recordIds": [
+            "__root__",
+            "system_691a0a22-9c6b-5046-a617-a0176c2f6f5d",
+            "system_8c9fb766-c6aa-597a-a027-38a2dbc01687"
+          ],
+          "typeNames": ["NeoArgumentError"]
+        }
+      }
+    },
+    {
+      "name": "first on an empty sequence",
+      "source": "List<int> values = []; try { return values.First().ToString(); } catch (NeoInvalidOperationError error) { return error.Message; }",
+      "expected": "Sequence contains no elements",
+      "getter": {
+        "compilerRevision": 20,
+        "source": {
+          "name": "getter",
+          "coordinateSpace": "body"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "values",
+              "typeInfo": {
+                "type": 6,
+                "required": true,
+                "entryTypeInfo": {
+                  "type": 2,
+                  "required": true
+                }
+              },
+              "pointer": {
+                "type": "listLiteral",
+                "typeInfo": {
+                  "type": 6,
+                  "required": true,
+                  "entryTypeInfo": {
+                    "type": 2,
+                    "required": true
+                  }
+                },
+                "entries": []
+              }
+            },
+            "source": {
+              "line": 1,
+              "column": 1
+            }
+          },
+          {
+            "type": "try",
+            "instructions": [
+              {
+                "type": "return",
+                "pointer": {
+                  "type": "objectMember",
+                  "member": "ToString",
+                  "receiver": {
+                    "type": "function",
+                    "function": {
+                      "type": "first",
+                      "info": {
+                        "collectionPointer": {
+                          "type": "sequenceConversion",
+                          "operation": "queryEnumerable",
+                          "pointer": {
+                            "type": "variable",
+                            "variableId": "values"
+                          },
+                          "elementType": {
+                            "type": 2,
+                            "required": true
+                          }
+                        }
+                      }
+                    },
+                    "source": {
+                      "line": 1,
+                      "column": 49
+                    }
+                  },
+                  "receiverType": {
+                    "type": 2,
+                    "required": true
+                  },
+                  "args": []
+                },
+                "source": {
+                  "line": 1,
+                  "column": 30
+                }
+              }
+            ],
+            "catches": [
+              {
+                "binding": {
+                  "id": "__catch:0:error",
+                  "typeInfo": {
+                    "type": 7,
+                    "required": true,
+                    "classId": "system_bdca6d33-5224-5412-8e50-bef6fe0720bf"
+                  },
+                  "readonly": true
+                },
+                "instructions": [
+                  {
+                    "type": "return",
+                    "pointer": {
+                      "type": "keyOf",
+                      "memberId": "system_691a0a22-9c6b-5046-a617-a0176c2f6f5d",
+                      "keyOf": {
+                        "pointer": {
+                          "type": "variable",
+                          "variableId": "__catch:0:error"
+                        },
+                        "key": {
+                          "type": "value",
+                          "value": {
+                            "typeInfo": {
+                              "type": 3,
+                              "required": true
+                            },
+                            "value": "Message"
+                          }
+                        }
+                      }
+                    },
+                    "source": {
+                      "line": 1,
+                      "column": 107
+                    }
+                  }
+                ]
+              }
+            ],
+            "source": {
+              "line": 1,
+              "column": 24
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        },
+        "dependencies": {
+          "recordIds": [
+            "__root__",
+            "system_691a0a22-9c6b-5046-a617-a0176c2f6f5d",
+            "system_bdca6d33-5224-5412-8e50-bef6fe0720bf"
+          ],
+          "typeNames": ["NeoInvalidOperationError"]
+        }
+      }
+    },
+    {
+      "name": "first without a matching element",
+      "source": "List<int> values = [1]; try { return values.First(x => x == 2).ToString(); } catch (NeoInvalidOperationError error) { return error.Message; }",
+      "expected": "Sequence contains no matching element",
+      "getter": {
+        "compilerRevision": 20,
+        "source": {
+          "name": "getter",
+          "coordinateSpace": "body"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "values",
+              "typeInfo": {
+                "type": 6,
+                "required": true,
+                "entryTypeInfo": {
+                  "type": 2,
+                  "required": true
+                }
+              },
+              "pointer": {
+                "type": "listLiteral",
+                "typeInfo": {
+                  "type": 6,
+                  "required": true,
+                  "entryTypeInfo": {
+                    "type": 2,
+                    "required": true
+                  }
+                },
+                "entries": [
+                  {
+                    "type": "value",
+                    "value": {
+                      "typeInfo": {
+                        "type": 2,
+                        "required": true
+                      },
+                      "value": 1
+                    }
+                  }
+                ]
+              }
+            },
+            "source": {
+              "line": 1,
+              "column": 1
+            }
+          },
+          {
+            "type": "try",
+            "instructions": [
+              {
+                "type": "return",
+                "pointer": {
+                  "type": "objectMember",
+                  "member": "ToString",
+                  "receiver": {
+                    "type": "function",
+                    "function": {
+                      "type": "first",
+                      "info": {
+                        "collectionPointer": {
+                          "type": "sequenceConversion",
+                          "operation": "queryEnumerable",
+                          "pointer": {
+                            "type": "variable",
+                            "variableId": "values"
+                          },
+                          "elementType": {
+                            "type": 2,
+                            "required": true
+                          }
+                        },
+                        "function": {
+                          "compilerRevision": 20,
+                          "source": {
+                            "coordinateSpace": "body",
+                            "name": "getter <callback>"
+                          },
+                          "parameters": [
+                            {
+                              "id": "x",
+                              "typeInfo": {
+                                "type": 2,
+                                "required": true
+                              },
+                              "pointer": {
+                                "type": "value",
+                                "value": {
+                                  "typeInfo": {
+                                    "type": 2,
+                                    "required": true
+                                  },
+                                  "value": null
+                                }
+                              }
+                            }
+                          ],
+                          "instructions": [
+                            {
+                              "type": "return",
+                              "pointer": {
+                                "type": "operation",
+                                "operation": {
+                                  "type": "boolean",
+                                  "expression": {
+                                    "condition": {
+                                      "type": "equalTo",
+                                      "operand1": {
+                                        "type": "variable",
+                                        "variableId": "x"
+                                      },
+                                      "operand2": {
+                                        "type": "value",
+                                        "value": {
+                                          "typeInfo": {
+                                            "type": 2,
+                                            "required": true
+                                          },
+                                          "value": 2
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "source": {
+                                "line": 1,
+                                "column": 56
+                              }
+                            }
+                          ],
+                          "typeInfo": {
+                            "type": 1,
+                            "required": true
+                          }
+                        }
+                      }
+                    },
+                    "source": {
+                      "line": 1,
+                      "column": 50
+                    }
+                  },
+                  "receiverType": {
+                    "type": 2,
+                    "required": true
+                  },
+                  "args": []
+                },
+                "source": {
+                  "line": 1,
+                  "column": 31
+                }
+              }
+            ],
+            "catches": [
+              {
+                "binding": {
+                  "id": "__catch:0:error",
+                  "typeInfo": {
+                    "type": 7,
+                    "required": true,
+                    "classId": "system_bdca6d33-5224-5412-8e50-bef6fe0720bf"
+                  },
+                  "readonly": true
+                },
+                "instructions": [
+                  {
+                    "type": "return",
+                    "pointer": {
+                      "type": "keyOf",
+                      "memberId": "system_691a0a22-9c6b-5046-a617-a0176c2f6f5d",
+                      "keyOf": {
+                        "pointer": {
+                          "type": "variable",
+                          "variableId": "__catch:0:error"
+                        },
+                        "key": {
+                          "type": "value",
+                          "value": {
+                            "typeInfo": {
+                              "type": 3,
+                              "required": true
+                            },
+                            "value": "Message"
+                          }
+                        }
+                      }
+                    },
+                    "source": {
+                      "line": 1,
+                      "column": 119
+                    }
+                  }
+                ]
+              }
+            ],
+            "source": {
+              "line": 1,
+              "column": 25
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        },
+        "dependencies": {
+          "recordIds": [
+            "__root__",
+            "system_691a0a22-9c6b-5046-a617-a0176c2f6f5d",
+            "system_bdca6d33-5224-5412-8e50-bef6fe0720bf"
+          ],
+          "typeNames": ["NeoInvalidOperationError"]
+        }
+      }
+    },
+    {
+      "name": "null passed to a lambda",
+      "source": "NeoDelegate<int, string> d = (s) => s.Length; try { return d(null).ToString(); } catch (NeoNullReferenceError error) { return error.Message; }",
+      "expected": "Delegate argument 1 cannot be null.",
+      "getter": {
+        "compilerRevision": 20,
+        "source": {
+          "name": "getter",
+          "coordinateSpace": "body"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "d",
+              "typeInfo": {
+                "type": 25,
+                "required": true,
+                "returnTypeInfo": {
+                  "type": 2,
+                  "required": true
+                },
+                "argumentTypes": [
+                  {
+                    "type": 3,
+                    "required": true
+                  }
+                ]
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 25,
+                    "required": true,
+                    "returnTypeInfo": {
+                      "type": 2,
+                      "required": true
+                    },
+                    "argumentTypes": [
+                      {
+                        "type": 3,
+                        "required": true
+                      }
+                    ]
+                  },
+                  "value": {
+                    "code": "(s) => s.Length",
+                    "action": {
+                      "compilerRevision": 20,
+                      "source": {
+                        "coordinateSpace": "body",
+                        "name": "getter <delegate>"
+                      },
+                      "parameters": [
+                        {
+                          "id": "__this__",
+                          "typeInfo": {
+                            "type": "Unknown",
+                            "required": true
+                          },
+                          "pointer": {
+                            "type": "value",
+                            "value": {
+                              "typeInfo": {
+                                "type": "Unknown",
+                                "required": true
+                              },
+                              "value": null
+                            }
+                          }
+                        },
+                        {
+                          "id": "__root__",
+                          "typeInfo": {
+                            "type": 7,
+                            "required": true,
+                            "classId": "__root__"
+                          },
+                          "pointer": {
+                            "type": "value",
+                            "value": {
+                              "typeInfo": {
+                                "type": 7,
+                                "required": true,
+                                "classId": "__root__"
+                              },
+                              "value": null
+                            }
+                          }
+                        },
+                        {
+                          "id": "__lambda_0_arg_0__",
+                          "typeInfo": {
+                            "type": 3,
+                            "required": true
+                          },
+                          "pointer": {
+                            "type": "value",
+                            "value": {
+                              "typeInfo": {
+                                "type": 3,
+                                "required": true
+                              },
+                              "value": null
+                            }
+                          }
+                        }
+                      ],
+                      "instructions": [
+                        {
+                          "type": "return",
+                          "pointer": {
+                            "type": "function",
+                            "function": {
+                              "type": "textOp",
+                              "info": {
+                                "op": "length",
+                                "argPointers": [
+                                  {
+                                    "type": "variable",
+                                    "variableId": "__lambda_0_arg_0__"
+                                  }
+                                ]
+                              }
+                            },
+                            "source": {
+                              "line": 1,
+                              "column": 38
+                            }
+                          },
+                          "source": {
+                            "line": 1,
+                            "column": 37
+                          }
+                        }
+                      ],
+                      "typeInfo": {
+                        "type": 2,
+                        "required": true
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "source": {
+              "line": 1,
+              "column": 1
+            }
+          },
+          {
+            "type": "try",
+            "instructions": [
+              {
+                "type": "return",
+                "pointer": {
+                  "type": "objectMember",
+                  "member": "ToString",
+                  "receiver": {
+                    "type": "callDelegate",
+                    "delegate": {
+                      "type": "variable",
+                      "variableId": "d"
+                    },
+                    "args": [
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 3,
+                            "required": false
+                          },
+                          "value": null
+                        }
+                      }
+                    ],
+                    "callSiteId": "1:61:0",
+                    "source": {
+                      "line": 1,
+                      "column": 61
+                    }
+                  },
+                  "receiverType": {
+                    "type": 2,
+                    "required": true
+                  },
+                  "args": []
+                },
+                "source": {
+                  "line": 1,
+                  "column": 53
+                }
+              }
+            ],
+            "catches": [
+              {
+                "binding": {
+                  "id": "__catch:0:error",
+                  "typeInfo": {
+                    "type": 7,
+                    "required": true,
+                    "classId": "system_15d87ce2-551e-5c05-adde-f9d84ad376fb"
+                  },
+                  "readonly": true
+                },
+                "instructions": [
+                  {
+                    "type": "return",
+                    "pointer": {
+                      "type": "keyOf",
+                      "memberId": "system_691a0a22-9c6b-5046-a617-a0176c2f6f5d",
+                      "keyOf": {
+                        "pointer": {
+                          "type": "variable",
+                          "variableId": "__catch:0:error"
+                        },
+                        "key": {
+                          "type": "value",
+                          "value": {
+                            "typeInfo": {
+                              "type": 3,
+                              "required": true
+                            },
+                            "value": "Message"
+                          }
+                        }
+                      }
+                    },
+                    "source": {
+                      "line": 1,
+                      "column": 120
+                    }
+                  }
+                ]
+              }
+            ],
+            "source": {
+              "line": 1,
+              "column": 47
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        },
+        "dependencies": {
+          "recordIds": [
+            "__root__",
+            "system_15d87ce2-551e-5c05-adde-f9d84ad376fb",
+            "system_691a0a22-9c6b-5046-a617-a0176c2f6f5d"
+          ],
+          "typeNames": ["NeoNullReferenceError"]
+        }
+      }
+    },
+    {
       "name": "argument taxonomy",
       "source": "string text = \"abc\"; int index = -1; try { string value = text.Substring(index); } catch (NeoArgumentError error) { return error is NeoArgumentOutOfRangeError ? error.Message : \"wrong\"; } return \"wrong\";",
       "expected": "startIndex ('-1') must be a non-negative value. (Parameter 'startIndex')\nActual value was -1.",

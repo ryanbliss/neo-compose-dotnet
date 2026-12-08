@@ -7,6 +7,8 @@
     "class StatusEffects<T extends StatusEffectBase> {",
     " @index(member: Kind, kind: .Unique)",
     " public List<T> Effects = [];",
+    " @settings(kind: .Unordered) @index(member: Kind, kind: .Unique) public List<T> Loose = [];",
+    " public void SetLoose(T effect) { if (Loose.Index.Kind[effect.Kind] is T existing) { Loose.Remove(existing); } Loose.Add(effect); }",
     " public T? Get(StatusEffectKind kind) => Effects.Index.Kind[kind];",
     " public void Add(T effect) { Effects.Add(effect); }",
     " public void Set(T effect) { if (Effects.Index.Kind[effect.Kind] is T existing) { Effects.Remove(existing); } Effects.Add(effect); }",
@@ -31,7 +33,17 @@
     " public static bool StoredUnorderedIndexedEntryContained() { Bag.Set(new Burn() { Kind = .Burn, Heat = 5 }); return Bag.Loose.Contains(Bag.Loose.Index.Kind[.Burn]!); }",
     " public static int StoredRemoveAbsent() { Live.Add(new Burn() { Kind = .Burn, Heat = 5 }); Live.Effects.Remove(new Burn() { Kind = .Burn, Heat = 9 }); return Live.Effects.Count; }",
     " public static int TemporaryIsT() { StatusEffects<Burn> effects = new(); return effects.Accepts(new Burn() { Kind = .Burn }); }",
-    "}"
+    " public static int StoredIsNotT() => Live.Accepts(new Poison());",
+    " public static bool IsClosedSet(bool matches) { var probe = new TypeProbe<Set<string>>(); Set<int> other = []; Set<string> same = []; return matches ? probe.IsT(same) : probe.IsT(other); }",
+    " public static bool SameSet() => IsClosedSet(true);",
+    " public static bool WrongSet() => IsClosedSet(false);",
+    " public static int StoredUnorderedGeneric() { Live.SetLoose(new Burn() { Kind = .Burn, Heat = 1 }); Live.SetLoose(new Burn() { Kind = .Burn, Heat = 7 }); return Live.Loose.Count * 10 + Live.Loose.Index.Kind[.Burn]!.Heat; }",
+    " public static string EnumKeys() { Dictionary<StatusEffectKind, int> d = { .Burn: 1 }; string text = \"\"; foreach (var k in d.Keys) { text += k; } return text + d.Keys.Select(k => $\"/{k}\").First(); }",
+    " public static int MutateEnumKey() { Dictionary<StatusEffectKind, int> d = {}; d.Add(StatusEffectKind.Burn, 3); int result = d[.Burn]; d.Remove(StatusEffectKind.Burn); return result + d.Count; }",
+    " @storage(allowed: .Session) public static Dictionary<StatusEffectKind, int> ByKind = { .Burn: 1 };",
+    " public static void AddHeldEnumKey() { ByKind.Add(StatusEffectKind.Burn, 5); }",
+    "}",
+    "class TypeProbe<T> { public bool IsT(object value) => value is T; }"
   ],
   "returns": {
     "ClosedLookup": 5,
@@ -44,6 +56,15 @@
     "StoredIndexedEntryPosition": 1,
     "StoredUnorderedIndexedEntryContained": true,
     "StoredRemoveAbsent": 1,
-    "TemporaryIsT": 11
+    "TemporaryIsT": 11,
+    "StoredIsNotT": 0,
+    "SameSet": true,
+    "WrongSet": false,
+    "StoredUnorderedGeneric": 17,
+    "EnumKeys": "Burn/Burn",
+    "MutateEnumKey": 3
+  },
+  "refuses": {
+    "AddHeldEnumKey": "An item with the same key has already been added. Key: Burn"
   }
 }

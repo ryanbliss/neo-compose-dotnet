@@ -93,9 +93,9 @@ namespace NeoCompose.Tests.InterfaceParity
             return (IReadOnlyCrate<IReadOnlyTool>)(object)Clone();
         }
 
-        IReadOnlyTool IReadOnlyCrate<IReadOnlyTool>.Pick(int index)
+        IReadOnlyTool? IReadOnlyCrate<IReadOnlyTool>.Pick(int index)
         {
-            return (IReadOnlyTool)(object)((Crate<Tool>)this).Pick(index)!;
+            return (IReadOnlyTool?)(object)((Crate<Tool>)this).Pick(index)!;
         }
 
         NeoList<IReadOnlyTool> IReadOnlyCrate<IReadOnlyTool>.Contents
@@ -108,19 +108,19 @@ namespace NeoCompose.Tests.InterfaceParity
             }
         }
 
-        IReadOnlyTool IReadOnlyCrate<IReadOnlyTool>.First
+        IReadOnlyTool? IReadOnlyCrate<IReadOnlyTool>.First
         {
             get
             {
-                return (IReadOnlyTool)(object)((Crate<Tool>)this).First!;
+                return (IReadOnlyTool?)(object)((Crate<Tool>)this).First!;
             }
         }
 
-        IReadOnlyTool ISortedContainer<IReadOnlyTool>.First => ((IReadOnlyCrate<IReadOnlyTool>)this).First;
+        IReadOnlyTool? ISortedContainer<IReadOnlyTool>.First => ((IReadOnlyCrate<IReadOnlyTool>)this).First;
 
-        IReadOnlyTool ISortedContainer<IReadOnlyTool>.Pick(int index)
+        IReadOnlyTool? ISortedContainer<IReadOnlyTool>.Pick(int index)
         {
-            return (IReadOnlyTool)(object)((ToolCrate)this).Pick(index)!;
+            return (IReadOnlyTool?)(object)((ToolCrate)this).Pick(index)!;
         }
 
         IReadOnlyList<IReadOnlyTool> IContainer<IReadOnlyTool>.Contents => ((IReadOnlyCrate<IReadOnlyTool>)this).Contents;
@@ -131,7 +131,7 @@ namespace NeoCompose.Tests.InterfaceParity
 
             public static readonly NeoField<NeoList<Tool>> Contents = new("Contents");
 
-            public static readonly NeoField<Tool> First = new("First");
+            public static readonly NeoField<Tool?> First = new("First");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()

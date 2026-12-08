@@ -218,7 +218,7 @@ namespace NeoCompose.Runtime.NeoScript
                     return at;
                 return ResolveValueIfId(at, ctx, RowOwnership(recordRef, owner), CollectionEntryMember(recordRef, owner, ctx));
             }
-            throw new NSGetterRuntimeError($"Missing key '{key}' on object");
+            throw new NSGetterRuntimeError($"Missing key '{key}' on object. Check that the key exists before reading it.", NeoErrorContract.NeoKeyNotFoundError);
         }
 
         /// <summary>A stored reference's target row, which must exist and fit (§4.3, §4.4).</summary>

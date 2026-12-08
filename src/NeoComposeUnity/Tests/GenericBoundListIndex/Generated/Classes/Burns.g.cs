@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
     public partial class Burns : NeoGeneratedClassValue, IReadOnlyBurns
     {
         internal Burns(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "2ef9f4a1-34c9-495a-b0b8-022e05e6aaff", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "3a0f459a-05cb-4c47-b9bf-5d87ac7116c2", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -90,8 +90,8 @@ namespace NeoCompose.Tests.GenericBoundListIndex
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "2ef9f4a1-34c9-495a-b0b8-022e05e6aaff",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Loose", "fad74484-247b-4199-b48a-0ed23b3dffd6", Loose)
+                "3a0f459a-05cb-4c47-b9bf-5d87ac7116c2",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Loose", "b28ad09c-9291-4eab-b3da-c76719b61a46", Loose)
             );
         }
 
@@ -155,7 +155,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         }
 
 
-        [NeoMemberMethod("1efdf697-08ae-4c06-baf0-111a821d4eaa")]
+        [NeoMemberMethod("c13cdd3a-e46b-4bc3-ae21-7c697bd03757")]
         public void Set(IReadOnlyBurn effect)
         {
             InvokeFunction("Set", (object?)(effect));

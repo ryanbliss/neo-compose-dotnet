@@ -33,7 +33,7 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         new NeoSmartTileTransform RuleTransform { get; }
 
-        new NeoReadOnlyList<Sprite> Sprites { get; }
+        new NeoReadOnlyList<Sprite?> Sprites { get; }
     }
 
     public partial class NeoSmartTileRule : NeoGeneratedClassValue, IReadOnlyNeoSmartTileRule, INeoSmartTileRule
@@ -119,7 +119,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         }
 
         IReadOnlyList<INeoSmartTileNeighbor> INeoSmartTileRule.Neighbors => Neighbors;
-        IReadOnlyList<Sprite> INeoSmartTileRule.Sprites => Sprites;
+        IReadOnlyList<Sprite?> INeoSmartTileRule.Sprites => Sprites;
         string INeoSmartTileRule.Output => Output.OptionId();
         string INeoSmartTileRule.Collider => Collider.OptionId();
         string INeoSmartTileRule.RuleTransform => RuleTransform.OptionId();
@@ -204,13 +204,13 @@ namespace HelloWorld.Assets.Scripts.Neo
             }
         }
 
-        public virtual NeoReadOnlyList<Sprite> Sprites
+        public virtual NeoReadOnlyList<Sprite?> Sprites
         {
             get
             {
                 var memberNode = node.Get<NeoMemberList>("Sprites");
-                if (TryGetStoredView<NeoReadOnlyList<Sprite>>("Sprites", memberNode, out var cached)) return cached;
-                return CacheStoredView("Sprites", memberNode, new NeoReadOnlyList<Sprite>(client, memberNode, (client, child) => ((NeoMemberSprite)child).Resolve() ?? throw new InvalidOperationException("Required Sprite '__SpriteEntry' has no synchronized asset.")));
+                if (TryGetStoredView<NeoReadOnlyList<Sprite?>>("Sprites", memberNode, out var cached)) return cached;
+                return CacheStoredView("Sprites", memberNode, new NeoReadOnlyList<Sprite?>(client, memberNode, (client, child) => ((NeoMemberSprite)child).Resolve()));
             }
         }
 
@@ -230,7 +230,7 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<NeoSmartTileTransform> RuleTransform = new("RuleTransform");
 
-            public static readonly NeoField<NeoList<Sprite>> Sprites = new("Sprites");
+            public static readonly NeoField<NeoList<Sprite?>> Sprites = new("Sprites");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()

@@ -21,7 +21,7 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         bool TryWritable(out ConsoleTileLayer writable);
 
-        string DisplayName { get; }
+        new string DisplayName { get; }
     }
 
     public abstract partial class ConsoleTileLayer : NeoTileLayer, IReadOnlyConsoleTileLayer
@@ -79,7 +79,7 @@ namespace HelloWorld.Assets.Scripts.Neo
             return TryWritable<ConsoleTileLayer>(out writable);
         }
 
-        public virtual string DisplayName
+        public new virtual string DisplayName
         {
             get
             {

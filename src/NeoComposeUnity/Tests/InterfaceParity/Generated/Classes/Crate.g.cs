@@ -21,9 +21,9 @@ namespace NeoCompose.Tests.InterfaceParity
 
         new NeoList<T> Contents { get; }
 
-        new T First { get; }
+        new T? First { get; }
 
-        new T Pick(int index);
+        new T? Pick(int index);
     }
 
     public partial class Crate<T> : NeoGeneratedClassValue, IReadOnlyCrate<T> where T : Item
@@ -91,21 +91,21 @@ namespace NeoCompose.Tests.InterfaceParity
             }
         }
 
-        public T First
+        public T? First
         {
             get
             {
                 var result = ComputeProperty("First");
                 result.ThrowIfFailed();
-                return NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<T>(client, result.value, false, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "NSProperty result")!;
+                return NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<T>(client, result.value, false, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "NSProperty result");
             }
         }
 
 
-        public T Pick(int index)
+        public T? Pick(int index)
         {
             var result = InvokeFunction("Pick", (object?)(index));
-            return NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<T>(client, result, false, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "NSFunction result")!;
+            return NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<T>(client, result, false, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "NSFunction result");
         }
 
         IReadOnlyList<T> IContainer<T>.Contents => ((IReadOnlyCrate<T>)this).Contents;
@@ -116,7 +116,7 @@ namespace NeoCompose.Tests.InterfaceParity
 
             public static readonly NeoField<NeoList<T>> Contents = new("Contents");
 
-            public static readonly NeoField<T> First = new("First");
+            public static readonly NeoField<T?> First = new("First");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()

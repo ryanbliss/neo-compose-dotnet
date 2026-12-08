@@ -767,7 +767,7 @@ namespace NeoCompose.Runtime
                     NSGetterEvaluator.EvalPointer(argument, siteScope!, ctx);
             }
             TypeBinding? staticConstruction = boundStaticConstruction ?? ((site?.receiver?.staticConstruction ?? site?.staticConstruction) is { } writtenConstruction
-                ? NeoInterfaceDispatch.Identity(NeoTypeBindings.FromTypeInfo(NSGetterEvaluator.CloseContextType(writtenConstruction, ctx))) : null);
+                ? NSGetterEvaluator.RuntimeTypeOf(NSGetterEvaluator.CloseContextType(writtenConstruction, ctx)) : null);
             TypeBinding? interfaceConstruction = boundInterfaceConstruction ?? site?.interfaceConstruction;
             if (site?.interfaceMember is not null)
             {

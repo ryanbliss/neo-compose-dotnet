@@ -5540,6 +5540,8 @@ namespace NeoCompose.Runtime
                                 while (fields.MoveNext())
                                 {
                                     KeyValuePair<string, string> pair = fields.Current;
+                                    if (pair.Value is null)
+                                        continue;
                                     Member? childMember = client.TryResolveOwnedChildMember(row, sourceMember, pair.Key);
                                     if (childMember is not null)
                                     {
