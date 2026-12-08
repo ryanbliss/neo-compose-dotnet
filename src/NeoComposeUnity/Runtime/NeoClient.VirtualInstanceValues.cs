@@ -1401,15 +1401,34 @@ namespace NeoCompose.Runtime
                 scope.Ids.Add(id);
         }
 
+        internal void RememberReplayEntryOrder(List<string> ids)
+        {
+            if (replayAllocationScope is not { } scope || ids.Count < 2)
+                return;
+            var order = scope.UnorderedEntryOrder ??= new(StringComparer.Ordinal);
+            for (int i = 0; i < ids.Count; i++)
+                order.TryAdd(ids[i], order.Count);
+        }
+
         // Temporary rows belong to a replay, not to the whole Session store.
         // Nested scopes include their allocations in the enclosing scope so an
         // initializer failure also reclaims rows created before the failure.
-        private sealed class ReplayAllocationScope : IDisposable
+        private sealed class ReplayAllocationScope : IDisposable, IComparer<string>
         {
             private readonly NeoClient client;
             internal readonly ReplayAllocationScope? Parent;
             internal readonly HashSet<string> Ids = new(StringComparer.Ordinal);
             internal readonly List<NeoMember> Nodes = new();
+            internal Dictionary<string, int>? UnorderedEntryOrder;
+            // Constructor position determines an entry's replay path when it has no
+            // authored source id. Its freshly allocated UUID cannot order that path.
+            int IComparer<string>.Compare(string a, string b)
+            {
+                int byPosition = UnorderedEntryOrder!.GetValueOrDefault(a, int.MaxValue)
+                    .CompareTo(UnorderedEntryOrder.GetValueOrDefault(b, int.MaxValue));
+                return byPosition != 0 ? byPosition : StringComparer.Ordinal.Compare(a, b);
+            }
+
             internal NeoChangeListenerMap? ExistingListenerDefaults;
             internal List<DefaultListenerProjection>? ExistingListenerProjections;
             internal NeoChangeListenerMap ListenerDefaults => ExistingListenerDefaults ??= new();
@@ -2086,7 +2105,8 @@ namespace NeoCompose.Runtime
             {
                 if (TryResolveCollectionEntryMember(list, row) is not Member entry)
                     throw new InvalidOperationException($"Missing list entry declaration '{list.entryMemberId}'.");
-                IEnumerable<string> ids = IsUnorderedList(list) ? GetUnorderedListEntryIds(row.id) : array.value ?? Array.Empty<string>();
+                IEnumerable<string> ids = IsUnorderedList(list) ? GetUnorderedListEntryIds(row.id,
+                    replayAllocationScope?.UnorderedEntryOrder is null ? null : replayAllocationScope) : array.value ?? Array.Empty<string>();
                 int index = 0;
                 foreach (string id in ids)
                     node.listChildren.Add(Child(id, entry, AppendVirtualPath(path, "list", "index",
@@ -2614,6 +2634,9 @@ namespace NeoCompose.Runtime
                     }
                     matches.Enqueue(entry.id);
                 }
+                // An authored replacement has its own container id and complete membership.
+                // A saved overlay at the replayed id can still inherit virtual default entries.
+                bool replacesDefault = effectiveId != node.virtualId && data.values.ContainsKey(effectiveId);
                 foreach (VirtualExpansionNode child in node.listChildren)
                 {
                     string? childMaterializedId = null;
@@ -2637,6 +2660,8 @@ namespace NeoCompose.Runtime
                     }
                     if (childMaterializedId is null)
                     {
+                        if (replacesDefault)
+                            continue;
                         IndexVirtualSubtree(
                             expansion,
                             child,

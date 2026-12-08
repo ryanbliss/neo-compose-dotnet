@@ -552,7 +552,7 @@ namespace NeoCompose.Tests
         {
             using var client = NeoTestSaveStack.ClientFromSchema(BuildProjectData());
             var ctx = new NSGetterEvaluator.Context(client, null, null);
-            var oldView = ReadAndInvalidateListView(ctx);
+            var oldView = WeakLifetime.OnTemporaryStack(() => ReadAndInvalidateListView(ctx));
             System.GC.Collect();
             System.GC.WaitForPendingFinalizers();
             System.GC.Collect();

@@ -4539,6 +4539,7 @@ namespace NeoCompose.Runtime
                         {
                             // Unordered List payload is only the present/null
                             // discriminator; membership lives on entry rows.
+                            client.RememberReplayEntryOrder(memberIds);
                             listRow.value = Array.Empty<string>();
                         }
                         break;

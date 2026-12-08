@@ -38,7 +38,17 @@
     " public static H K = new H();",
     " public static void FieldAssignWrite() { K.Items = [new Item(4), new Item(5)]; }",
     " public static string FieldAssign() { return Shape(K.Items); }",
-    "}"
+    " public static void FieldAddWrite() { I.Items.Add(new Item(3)); }",
+    " public static string FieldAdd() { return Shape(I.Items); }",
+    " public static void FieldRemoveWrite() { foreach (Item item in I.Items) { if (item.N == 1) { I.Items.Remove(item); return; } } }",
+    " public static string FieldRemove() { return Shape(I.Items); }",
+    " public static NestedHolder Nested = new NestedHolder();",
+    " public static void EditThenAddWrite() { foreach (NestedItem item in Nested.Items) { if (item.N == 1) { item.N = 10; } } Nested.Items.Add(new NestedItem(3)); }",
+    " public static int EditThenAdd() { int sum = 0; foreach (NestedItem item in Nested.Items) { sum += item.S.K; } return sum; }",
+    "}",
+    "class NestedSub(int k) { public int K = k; }",
+    "class NestedItem(int n) { public int N = n; public NestedSub S = new NestedSub(n * 100); }",
+    "class NestedHolder { @settings(kind: .Unordered) public List<NestedItem> Items = [new NestedItem(1), new NestedItem(2)]; }"
   ],
   "returns": {
     "Declared": "2:3",
@@ -56,6 +66,9 @@
     "Remove": "1:2",
     "ScalarAdd": 312,
     "InitAdd": "2:7",
-    "FieldAssign": "2:9"
+    "FieldAssign": "2:9",
+    "FieldAdd": "3:6",
+    "FieldRemove": "1:2",
+    "EditThenAdd": 600
   }
 }

@@ -124,9 +124,7 @@ namespace NeoCompose.Tests
                 BuildOperator(source, CallbackKind.Select));
 
             CollectionAssert.AreEqual(
-                dictionary
-                    ? new object?[] { "two", "ten", "alpha" }
-                    : new object?[] { "ten", "two", "alpha" },
+                new object?[] { "ten", "two", "alpha" },
                 (object?[])result!);
         }
 

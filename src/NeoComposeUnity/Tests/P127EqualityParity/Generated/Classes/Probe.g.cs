@@ -1183,6 +1183,14 @@ namespace NeoCompose.Tests.P127EqualityParity
             return (string)result!;
         }
 
+        public static string DctZ()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "d3d32d3a-f93f-4747-a59c-13fe5bc0f723");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
         public static bool DdA()
         {
             var client = TestProjectNeo.RequireInstance().Client;

@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 #nullable enable
 using System;
+using System.Collections.Generic;
 using NeoCompose.Runtime.Json;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -11,6 +12,38 @@ namespace NeoCompose.Tests
 {
     public sealed class P127DelegateShapeTests
     {
+        [TestCase(MemberKind.NSDelegate)]
+        [TestCase(MemberKind.NSAction)]
+        public void SparseOverrideInheritsTheCurrentSignatureWithoutSerializingIt(MemberKind kind)
+        {
+            var arg = new FunctionArgumentTypeInfo { type = MemberKind.Float, name = "value" };
+            var signature = new[] { arg };
+            Member parent = kind == MemberKind.NSDelegate
+                ? new DelegateMember { argumentTypes = signature, returnTypeInfo = new PrimitiveTypeInfo { type = MemberKind.Int } }
+                : new ActionMember { argumentTypes = signature };
+            Member child = kind == MemberKind.NSDelegate ? new DelegateMember() : new ActionMember();
+            parent.id = "base";
+            child.id = "child";
+            parent.kind = child.kind = kind;
+            child.extendsMemberId = parent.id;
+            var members = new Dictionary<string, Member> { [child.id] = child, [parent.id] = parent };
+
+            NeoMemberShapeResolution.ResolveAll(members);
+
+            Assert.That(child is DelegateMember d ? d.argumentTypes : ((ActionMember)child).argumentTypes, Is.SameAs(signature));
+            if (child is DelegateMember inherited)
+                Assert.That(inherited.returnTypeInfo, Is.SameAs(((DelegateMember)parent).returnTypeInfo));
+            Assert.That(JObject.FromObject(child).Property("argumentTypes"), Is.Null);
+            Assert.That(JObject.FromObject(child).Property("returnTypeInfo"), Is.Null);
+
+            if (parent is DelegateMember changed)
+                changed.argumentTypes = Array.Empty<FunctionArgumentTypeInfo>();
+            else
+                ((ActionMember)parent).argumentTypes = Array.Empty<FunctionArgumentTypeInfo>();
+            NeoMemberShapeResolution.ResolveAll(members);
+            Assert.That(child is DelegateMember next ? next.argumentTypes : ((ActionMember)child).argumentTypes, Is.Empty);
+        }
+
         private static JObject Closure() => new()
         {
             ["type"] = PointerKind.DelegateClosure,

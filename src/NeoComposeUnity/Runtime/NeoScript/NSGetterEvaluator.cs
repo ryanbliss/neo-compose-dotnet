@@ -86,6 +86,7 @@ namespace NeoCompose.Runtime.NeoScript
         private Dictionary<string, JsonMember>? retainedRootMembers;
         private HashSet<string> allocatedRootIds => _allocatedRootIds ??= new();
         private HashSet<string>? _escapedRootIds;
+        private HashSet<string>? adoptedEscapedRoots;
         private HashSet<string> escapedRootIds => _escapedRootIds ??= new();
         private HashSet<string>? _completedAllocationRootIds;
         private HashSet<string> completedAllocationRootIds => _completedAllocationRootIds ??= new();
@@ -234,6 +235,8 @@ namespace NeoCompose.Runtime.NeoScript
             string childValueId,
             string parentValueId)
         {
+            if (_escapedRootIds?.Contains(childValueId) == true)
+                (adoptedEscapedRoots ??= new()).Add(childValueId);
             constructedParentByChildId[childValueId] = parentValueId;
             parentlessAllocatedRootIds.Remove(childValueId);
         }
@@ -455,6 +458,11 @@ namespace NeoCompose.Runtime.NeoScript
             completedAllocationRootIds.UnionWith(allocatedRootIds);
 
             var ownedChildren = new Dictionary<string, HashSet<string>?>(StringComparer.Ordinal);
+            // A captured value can acquire a temporary parent after capture. Only its
+            // final owner must survive, so follow the committed edge during cleanup.
+            if (adoptedEscapedRoots is not null)
+                foreach (string adopted in adoptedEscapedRoots)
+                    MarkAllocationGroupEscaped(adopted, ctx, ownedChildren, retainedOwners: null);
             foreach (string valueId in allocatedRootIds.ToArray())
             {
                 // A root a write moved out of Session left nothing to reclaim,
@@ -500,6 +508,7 @@ namespace NeoCompose.Runtime.NeoScript
             _allocatedRootIds?.Clear();
             retainedRootMembers?.Clear();
             _escapedRootIds?.Clear();
+            adoptedEscapedRoots?.Clear();
             _constructedParentByChildId?.Clear();
             _parentlessAllocatedRootIds?.Clear();
         }
@@ -5075,7 +5084,7 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 if (missingAsNull)
                     return null;
-                if (!declaredMember)
+                if (!declaredMember && FindRowClassIdByReference(receiver, ctx, receiverRow) is null)
                     throw KeyNotFound((HeldCollectionType(record, ctx) as CollectionTypeInfo)?.keyEnumId, k, ctx);
                 throw new NSGetterRuntimeError($"Missing key '{k}' on object", NeoErrorContract.NeoKeyNotFoundError);
             }

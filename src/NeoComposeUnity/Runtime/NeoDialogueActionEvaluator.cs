@@ -5388,7 +5388,7 @@ namespace NeoCompose.Runtime
                 if (batch is not null && pending is not null)
                     PlaceEntry(batch, pending, next.id);
                 else
-                    NeoTypeSources.PlaceCreated(client, plan, ownership, next.id);
+                    NeoTypeSources.PlaceReplaced(client, plan, ownership, next, member);
             }
             plan.AfterCommit(() => NSGetterEvaluator.RefreshCachedRowAfterWrite(next, ctx, ownership));
         }

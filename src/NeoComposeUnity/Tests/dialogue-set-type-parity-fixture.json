@@ -2,6 +2,7 @@
   "$comment": "Cross-runtime parity for a dialogue set's type (neo-compose#2527). A Set<NeoDialogueReference> member, top level, nested in a List or Dictionary, or a generic class argument, reads as the Set<string> of dialogue ids the compiler types it as (P105), so is, as, casts and GetType() answer the same in both runtimes, it passes to an IEnumerable<string>, Add, Remove and Clear take a dialogue id, and OnChanged takes a Set<string> handler. A class type parameter closed to a dialogue set (`o is T`, `typeof(T)`) and a row constructed in script and not yet stored read the same Set type. The Box<Reference<Tally>> cases pin that a class argument that is a handle reference keeps Reference<T> for `is`, `as`, casts and interface calls, through a class or an interface, and in GetType() at any depth. The DlgBox, ListDlgBox, DlgHolder and ViaIDlg cases pin a dialogue set a declaration spells, as a base class's argument or a listed or extended interface's, which is, as, casts and interface calls read as the same Set<string>, so a subclass row answers its base class and its interface alike. The Set<Mood> cases pin the same rule for a multi-select Enum nested in a List or a generic class argument. The Put cases pin a set passed as a class's T, closed to a dialogue set or a multi-select Enum through a base class or directly, and stored in a T field, local or literal, through the class or its interface; the Assign and AddSet cases pin a whole set stored in a multi-select member or added to a List of them. MidPutIsBaseAndPut and the MidPut and Gen cases pin that a `Set<U>` whose U binds one NeoDialogueReference is not a dialogue set, for the base class and its interface alike, and for `typeof(Set<U>)`, `is` and GetType() inside the class or a generic function, whether U is inferred or explicit; a function's T closed to a dialogue set still reads Set<string>. A dialogue set is not such a Set<U> (LinesIsSetU, GridEntryIsSetU). Each case calls a static Probe function of `source` on a fresh session; `returns` pins its result. The web half runs through `neo test` (cli/src/commands/dialogue-set-type-parity.test.ts); the Unity half runs the same cases over a `neo export`. Vendor this file verbatim.",
   "source": [
     "enum Mood { Happy, Sad }",
+    "class Factory { public static Box<Set<U>> MakeSet<U>() { return new Box<Set<U>>() { Value = [] }; } }",
     "interface IHolder<T> { T Get(); }",
     "class Box<T> : IHolder<T> { public T Value; public int Take(T x) { return 1; } public T Get() { return Value; } }",
     "class Outer<T> { public Box<T> Inner; public bool IsT(object o) { return o is T; } public string TName() { return typeof(T).ToString(); } public bool TIsSetString() { return typeof(T) == typeof(Set<string>); } public bool TIsSetMood() { return typeof(T) == typeof(Set<Mood>); } }",
@@ -57,6 +58,9 @@
     "class Probe {",
     "public static OptionalList MissingList = new OptionalList(null);",
     "public static bool ReadIsSet() { return DialogueSets.Value.Lines is Set<string>; }",
+    "public static string FactoryDialogueSet() => Factory.MakeSet<NeoDialogueReference>().GetType().ToString();",
+    "public static string FactoryMoodSet() => Factory.MakeSet<Mood>().GetType().ToString();",
+    "public static string FactoryIntSet() => Factory.MakeSet<int>().GetType().ToString();",
     "public static bool BoxIsSet() { object o = DialogueSets.Value.Lines; return o is Set<string>; }",
     "public static bool BoxIsList() { object o = DialogueSets.Value.Lines; return o is List<string>; }",
     "public static bool BoxIsSequence() { object o = DialogueSets.Value.Lines; return o is IEnumerable<string>; }",
@@ -368,6 +372,9 @@
     "StoredMoodNames": "Sad",
     "RefTallyName": "Box<Reference<Tally>>",
     "StoredRefTallyName": "Box<Reference<Tally>>",
-    "RefTallyType": true
+    "RefTallyType": true,
+    "FactoryDialogueSet": "Box<Set<string>>",
+    "FactoryMoodSet": "Box<Set<Mood>>",
+    "FactoryIntSet": "Box<Set<int>>"
   }
 }

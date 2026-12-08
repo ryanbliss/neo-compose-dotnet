@@ -7575,7 +7575,7 @@ namespace NeoCompose.Runtime
         /// through the overlay (session → save → authored); a missing,
         /// tombstoned, or <c>null</c>-valued container yields no members.
         /// </summary>
-        internal IReadOnlyList<string> GetUnorderedListEntryIds(string containerValueId)
+        internal IReadOnlyList<string> GetUnorderedListEntryIds(string containerValueId, IComparer<string>? order = null)
         {
             var containerRow = ResolveValueRow(containerValueId);
             if (containerRow is null)
@@ -7613,7 +7613,7 @@ namespace NeoCompose.Runtime
                     members.Add(memberId);
                 }
             }
-            members.Sort(System.StringComparer.Ordinal);
+            members.Sort(order ?? System.StringComparer.Ordinal);
             return members;
         }
 

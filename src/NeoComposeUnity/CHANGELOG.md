@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.85.10] - 2026-12-08
+
+- Unordered list initializers replace their declared defaults. A removed constructor entry retains its identity when a save reloads.
+- A dictionary assigned inside a generic tuple keeps the element types needed for reads and reloads.
+- A generator can read a captured object after a temporary object adopts it.
+- Sparse delegate and action overrides inherit their positional signatures. Missing class fields report an object access error.
+
 ## [0.85.9] - 2026-12-07
 
 - Constructing an object that borrows an authored immutable class instance skips placement of that instance, so other objects holding it add no work to argument placement.

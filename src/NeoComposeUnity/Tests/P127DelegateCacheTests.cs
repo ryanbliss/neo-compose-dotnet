@@ -103,7 +103,7 @@ namespace NeoCompose.Tests
         public void DelegateCachesReleaseAnExpiredRoot(string kind)
         {
             var pointer = Pointer(kind);
-            var root = PopulateTemporaryRoot(pointer);
+            var root = WeakLifetime.OnTemporaryStack(() => PopulateTemporaryRoot(pointer));
             Collect();
             Assert.That(root.IsAlive, Is.False);
             GC.KeepAlive(pointer);
@@ -115,7 +115,7 @@ namespace NeoCompose.Tests
         {
             var pointer = Pointer("literal");
             object root = new object();
-            var receiver = PopulateTemporaryReceiver(pointer, root);
+            var receiver = WeakLifetime.OnTemporaryStack(() => PopulateTemporaryReceiver(pointer, root));
             Collect();
             Assert.That(receiver.IsAlive, Is.False);
             GC.KeepAlive(root);

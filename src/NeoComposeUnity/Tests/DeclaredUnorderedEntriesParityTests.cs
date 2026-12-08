@@ -27,15 +27,11 @@ namespace NeoCompose.Tests
     {
         private const string PackageRoot = "Packages/com.ryanbliss.neocompose/Tests";
 
-        // ryanbliss/neo-compose-dotnet#533: the SDK keeps a declared default's
-        // entries beside an object initializer's.
-        private static readonly HashSet<string> KnownGaps = new() { "Initializer", "InitAdd" };
-
         public static IEnumerable<string> Returns() =>
-            Fixture()["returns"]!.Children<JProperty>().Select(property => property.Name).Where(name => !KnownGaps.Contains(name));
+            Fixture()["returns"]!.Children<JProperty>().Select(property => property.Name);
 
         public static IEnumerable<string> Persists() =>
-            Fixture()["persists"]!.Children<JProperty>().Select(property => property.Name).Where(name => !KnownGaps.Contains(name));
+            Fixture()["persists"]!.Children<JProperty>().Select(property => property.Name);
 
         [TestCaseSource(nameof(Returns))]
         public void ProbeReturns(string probe)
@@ -51,6 +47,17 @@ namespace NeoCompose.Tests
             using NeoClient initial = Client();
             using NeoClient reloaded = NeoTestSaveStack.WriteAndReload(initial, probe);
             AssertProbe(Fixture()["persists"]![probe]!, InvokeProbe(reloaded, probe), probe);
+        }
+
+        [Test]
+        public void RemovedDefaultKeepsItsIdentityAcrossReloads()
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                using NeoClient first = Client();
+                using NeoClient reloaded = NeoTestSaveStack.WriteAndReload(first, "FieldRemove");
+                Assert.AreEqual("1:2", InvokeProbe(reloaded, "FieldRemove"));
+            }
         }
 
         private static void AssertProbe(JToken expected, object? value, string probe)
