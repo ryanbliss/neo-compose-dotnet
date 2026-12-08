@@ -1,0 +1,104 @@
+{
+  "format": "unity-csharp/2",
+  "mode": "worktree",
+  "worktree": {
+    "path": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-884-a1-neo-compose-dotnet",
+    "head": "f53c26668a545819c371d0caa43c4e68be81c80d",
+    "merging": false,
+    "files": 3013,
+    "absent": []
+  },
+  "project": "samples/HelloWorld",
+  "arguments": [],
+  "tests": {
+    "platform": "EditMode",
+    "filter": "NeoCompose.Tests.NeoVectorParityTests",
+    "results": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-884-a1/.artifacts/unity-csharp/worktree/run/test-results.xml",
+    "testLog": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-884-a1/.artifacts/unity-csharp/worktree/run/test-log.jsonl",
+    "result": "Failed(Child)",
+    "total": 12,
+    "passed": 11,
+    "failed": 1,
+    "inconclusive": 0,
+    "skipped": 0,
+    "failures": [
+      {
+        "name": "NeoCompose.Tests.NeoVectorParityTests.StoragePlacementAgreesWithTheOwnershipRules",
+        "message": "storage-placement.json: 31 cases run, 31 in the file, 0 listed as differences\n1 failure(s):\n[contract: Writable under User] expected 'Session', the SDK answers 'User'",
+        "kind": "unknown",
+        "at": {
+          "file": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-884-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.cs",
+          "line": 428
+        },
+        "errors": []
+      }
+    ],
+    "logged": {
+      "kept": 0,
+      "other": 9,
+      "outside": 0
+    }
+  },
+  "outcome": "tests-failed",
+  "reason": "1 of 12 tests failed",
+  "errors": [],
+  "errorCount": 0,
+  "editor": {
+    "path": "/Applications/Unity/Unity-6000.6.9f1/Unity.app/Contents/MacOS/Unity",
+    "version": "6000.6.9f1",
+    "revision": "8c45277fb9c5"
+  },
+  "runner": {
+    "commit": "fb73c11f080fe0cf1c2e1282d34bf0bd6dea0fa3",
+    "changed": []
+  },
+  "copy": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-884-a1/.artifacts/unity-csharp/worktree/tree",
+  "copyChanges": [
+    "samples/HelloWorld/ProjectSettings/ProjectAuditorSettings.asset",
+    "samples/HelloWorld/ProjectSettings/ProjectVersion.txt"
+  ],
+  "worktreeChanges": [],
+  "exitCode": 2,
+  "signal": null,
+  "timedOut": false,
+  "wallSeconds": 36.4,
+  "graphics": true,
+  "userData": {
+    "company": "NeoLaneRun-5fdd6e1bea8bd4ca",
+    "product": "HelloWorld",
+    "settings": "rewritten",
+    "persistentDataPath": "/Users/jameshunt/Library/Application Support/NeoLaneRun-5fdd6e1bea8bd4ca/HelloWorld",
+    "preferences": "/Users/jameshunt/Library/Preferences/unity.NeoLaneRun-5fdd6e1bea8bd4ca.HelloWorld.plist",
+    "removed": [
+      "/Users/jameshunt/Library/Application Support/NeoLaneRun-5fdd6e1bea8bd4ca",
+      "/Users/jameshunt/Library/Preferences/unity.NeoLaneRun-5fdd6e1bea8bd4ca.HelloWorld.plist"
+    ],
+    "left": [],
+    "restored": true,
+    "defaults": {
+      "status": 0,
+      "message": ""
+    }
+  },
+  "assemblies": [
+    {
+      "name": "HelloWorld",
+      "definition": "Assets/Scripts/HelloWorld.asmdef",
+      "built": true
+    },
+    {
+      "name": "HelloWorld.PlayMode.Tests",
+      "definition": "Assets/Tests/PlayMode/HelloWorld.PlayMode.Tests.asmdef",
+      "built": true
+    },
+    {
+      "name": "Tests",
+      "definition": "Assets/Tests/HelloWorld.Tests.asmdef",
+      "built": true
+    }
+  ],
+  "lockChanges": [],
+  "manifestChanged": false,
+  "log": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-884-a1/.artifacts/unity-csharp/worktree/run/unity.log",
+  "result": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-884-a1/.artifacts/unity-csharp/worktree/run/result.json"
+}

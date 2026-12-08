@@ -19,14 +19,17 @@ using JsonMember = NeoCompose.Runtime.Json.Member;
 namespace NeoCompose.Tests
 {
     /// <summary>
-    /// T754, T857. The language-neutral vector files the TypeScript packages
-    /// publish (vendored byte for byte under <c>NeoVectors/</c>, each one's
-    /// source in <c>NeoVectors/SOURCE.json</c>) run against the SDK's own
-    /// hand-written rules: <see cref="NeoDecimalValues.GetViolation"/>,
+    /// T754, T857, T884. The language-neutral vector files the TypeScript
+    /// packages publish (vendored byte for byte under <c>NeoVectors/</c>,
+    /// each one's source in <c>NeoVectors/SOURCE.json</c>) run against the
+    /// SDK's own hand-written rules: <see cref="NeoDecimalValues.GetViolation"/>,
     /// <see cref="NeoDecimalMath"/>, <see cref="NeoMathKernel"/>,
-    /// <see cref="NeoRandom"/> and <see cref="NeoSetEntryKey"/> here, and the
+    /// <see cref="NeoRandom"/> and <see cref="NeoSetEntryKey"/> here; the
     /// program cases through <see cref="NSGetterEvaluator.Evaluate(FunctionWithReturnType, NSGetterEvaluator.Context)"/>
-    /// in <c>NeoVectorParityTests.Programs.cs</c>. Every case agrees, or
+    /// in <c>NeoVectorParityTests.Programs.cs</c>; member chains, storage
+    /// placement and the export tables in
+    /// <c>NeoVectorParityTests.Declarations.cs</c>; and the dialogue variable
+    /// token in <c>NeoVectorParityTests.Dialogue.cs</c>. Every case agrees, or
     /// <c>NeoVectors/differences.json</c> names it with the SDK's answer and
     /// the kind of the difference. An unlisted disagreement fails, a listed
     /// case that now agrees fails, and a listed case whose SDK answer changed
@@ -160,12 +163,16 @@ namespace NeoCompose.Tests
 
         /// <summary>
         /// Decimal arithmetic through <see cref="NeoDecimalMath"/>'s public
-        /// operations; an error name is the exception the SDK throws.
+        /// operations; an error name is the exception the SDK throws. Version
+        /// 2 adds Min and Max, ToDecimal (<see cref="NeoDecimalMath.FromFloat"/>
+        /// of a double written as its sixteen hex digits) and ToFloat
+        /// (<see cref="NeoDecimalMath.ToFloat"/>'s double made a float32, as
+        /// NeoScript's float holds it, compared by its bits).
         /// </summary>
         [Test]
         public void DecimalArithmeticAgreesWithNeoDecimalMath()
         {
-            JObject vectors = ReadVectors(DecimalArithmeticFile, "neo-vectors/decimal-arithmetic/1");
+            JObject vectors = ReadVectors(DecimalArithmeticFile, "neo-vectors/decimal-arithmetic/2");
             var cases = new List<VectorCase>();
             foreach (JObject testCase in (JArray)vectors["cases"]!)
             {
@@ -262,7 +269,9 @@ namespace NeoCompose.Tests
         /// <summary>
         /// When Set entries are equal: <see cref="NeoSetEntryKey.Of"/> on both
         /// values, <c>same</c> meaning equal keys. A tuple's kind is a list;
-        /// its key needs a client graph holding both tuples.
+        /// its key needs a client graph holding both tuples. The file holds no
+        /// Class entry (a class entry's key is its value id, which the
+        /// contract's rule does not take).
         /// </summary>
         [Test]
         public void SetKeysAgreeWithNeoSetEntryKey()
@@ -299,12 +308,20 @@ namespace NeoCompose.Tests
             /// </summary>
             public readonly string? Refusal;
 
-            public VectorCase(string name, string expected, Func<string> actual)
+            /// <summary>
+            /// False for a case the test adds beside the file's own, such as a
+            /// name only the SDK's table holds: it runs and may be a listed
+            /// difference, but is not one of the file's cases.
+            /// </summary>
+            public readonly bool InFile;
+
+            public VectorCase(string name, string expected, Func<string> actual, bool inFile = true)
             {
                 Name = name;
                 Expected = expected;
                 Actual = actual;
                 Refusal = null;
+                InFile = inFile;
             }
 
             public VectorCase(string name, string refusal)
@@ -313,15 +330,23 @@ namespace NeoCompose.Tests
                 Expected = "";
                 Actual = () => throw new InvalidOperationException(refusal);
                 Refusal = refusal;
+                InFile = true;
             }
         }
 
-        private static void RunCases(string file, List<VectorCase> cases, int fileCount)
+        /// <summary>
+        /// Runs a file's cases. <paramref name="counted"/> of the file's
+        /// cases have no SDK entry to run against (<paramref name="countedAs"/>
+        /// says which); they are counted, not run, so the cases run and those
+        /// counted make up the file.
+        /// </summary>
+        private static void RunCases(string file, List<VectorCase> cases, int fileCount, int counted = 0, string? countedAs = null)
         {
             Dictionary<string, string> listed = ListedDifferences(file);
             var failures = new List<string>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
             int run = 0;
+            int added = 0;
             int differences = 0;
             foreach (VectorCase testCase in cases)
             {
@@ -344,7 +369,14 @@ namespace NeoCompose.Tests
                 {
                     actual = $"throws {exception.GetType().Name}: {exception.Message}";
                 }
-                run++;
+                if (testCase.InFile)
+                {
+                    run++;
+                }
+                else
+                {
+                    added++;
+                }
                 if (listed.TryGetValue(testCase.Name, out string? recorded))
                 {
                     if (actual == testCase.Expected)
@@ -373,12 +405,23 @@ namespace NeoCompose.Tests
                 }
             }
 
-            string summary = $"{file}: {run} cases run, {fileCount} in the file, {differences} listed as differences";
+            string summary = $"{file}: {run} cases run, {fileCount} in the file";
+            if (counted > 0)
+            {
+                summary += $", {counted} {countedAs} counted, not run";
+            }
+            if (added > 0)
+            {
+                summary += $", {added} names only the SDK holds checked";
+            }
+            summary += $", {differences} listed as differences";
             TestContext.Progress.WriteLine(summary);
             TestContext.WriteLine(summary);
-            if (run != fileCount)
+            if (run + counted != fileCount)
             {
-                failures.Add($"{file}: {run} of its {fileCount} cases ran");
+                failures.Add(counted > 0
+                    ? $"{file}: {run} of its {fileCount} cases ran and {counted} were counted"
+                    : $"{file}: {run} of its {fileCount} cases ran");
             }
             if (failures.Count > 0)
             {
@@ -471,6 +514,14 @@ namespace NeoCompose.Tests
                     return NeoDecimalMath.Truncate(First());
                 case "abs":
                     return NeoDecimalMath.Abs(First());
+                case "min":
+                    return NeoDecimalMath.Min(First(), Second());
+                case "max":
+                    return NeoDecimalMath.Max(First(), Second());
+                case "toDecimal":
+                    return NeoDecimalMath.FromFloat(Float64(First()), args[1].Value<int>());
+                case "toFloat":
+                    return Float32Bits((float)NeoDecimalMath.ToFloat(First()));
                 default:
                     throw new InvalidOperationException($"No NeoDecimalMath operation for '{op}'");
             }
@@ -589,6 +640,10 @@ namespace NeoCompose.Tests
             {
                 member["format"] = (int)NeoStringFormatKind.Plain;
             }
+            if (kind == nameof(MemberKind.Enum))
+            {
+                member["enumId"] = "enum-entry";
+            }
             return JsonConvert.DeserializeObject<JsonMember>(member.ToString())!;
         }
 
@@ -596,6 +651,8 @@ namespace NeoCompose.Tests
         {
             switch (kind)
             {
+                case nameof(MemberKind.Bool):
+                    return new BoolMemberValue { id = id, value = value.Value<bool>() };
                 case nameof(MemberKind.Int):
                     return new NumberMemberValue { id = id, value = value.Value<long>() };
                 case nameof(MemberKind.Float):
@@ -613,6 +670,58 @@ namespace NeoCompose.Tests
                             y = Float32(value.Value<string>("y")!),
                         },
                     };
+                case nameof(MemberKind.Vector2Int):
+                    return new Vector2MemberValue
+                    {
+                        id = id,
+                        value = new NeoVector2Value
+                        {
+                            x = value.Value<long>("x"),
+                            y = value.Value<long>("y"),
+                        },
+                    };
+                case nameof(MemberKind.Vector3):
+                    return new Vector3MemberValue
+                    {
+                        id = id,
+                        value = new NeoVector3Value
+                        {
+                            x = Float32(value.Value<string>("x")!),
+                            y = Float32(value.Value<string>("y")!),
+                            z = Float32(value.Value<string>("z")!),
+                        },
+                    };
+                case nameof(MemberKind.Vector3Int):
+                    return new Vector3MemberValue
+                    {
+                        id = id,
+                        value = new NeoVector3Value
+                        {
+                            x = value.Value<long>("x"),
+                            y = value.Value<long>("y"),
+                            z = value.Value<long>("z"),
+                        },
+                    };
+                case nameof(MemberKind.Color):
+                    return new ColorMemberValue
+                    {
+                        id = id,
+                        value = new NeoColorValue
+                        {
+                            r = Float32(value.Value<string>("r")!),
+                            g = Float32(value.Value<string>("g")!),
+                            b = Float32(value.Value<string>("b")!),
+                            a = Float32(value.Value<string>("a")!),
+                        },
+                    };
+                case nameof(MemberKind.Audio):
+                    return new FileMemberValue
+                    {
+                        id = id,
+                        value = new FileValue { fileId = value.Value<string>("fileId")! },
+                    };
+                case nameof(MemberKind.Enum):
+                    return new ArrayMemberValue { id = id, value = value.ToObject<string[]>() };
                 case nameof(MemberKind.Sprite):
                     return new SpriteMemberValue
                     {
@@ -635,14 +744,26 @@ namespace NeoCompose.Tests
         /// </summary>
         private static NeoClient TupleClient(JArray kinds, JArray a, JArray b)
         {
-            var rootClass = new NeoSchemaClass
+            ProjectData data = RootData(out NeoSchemaClass rootClass);
+            AddTuple(data, rootClass, "A", "tuple-a", kinds, a);
+            AddTuple(data, rootClass, "B", "tuple-b", kinds, b);
+            return NeoTestSaveStack.ClientFromSchema(data.WithUserRoot());
+        }
+
+        /// <summary>
+        /// A project of only its asset, save and session roots, each an
+        /// empty object of <paramref name="rootClass"/>.
+        /// </summary>
+        private static ProjectData RootData(out NeoSchemaClass rootClass)
+        {
+            rootClass = new NeoSchemaClass
             {
                 id = "class-root",
                 projectId = ProjectId,
                 name = "Root",
                 schema = new Dictionary<string, string>(),
             };
-            var data = new ProjectData
+            return new ProjectData
             {
                 project = new Project
                 {
@@ -671,9 +792,6 @@ namespace NeoCompose.Tests
                 },
                 enums = new Dictionary<string, NeoCompose.Runtime.Json.Enum>(),
             };
-            AddTuple(data, rootClass, "A", "tuple-a", kinds, a);
-            AddTuple(data, rootClass, "B", "tuple-b", kinds, b);
-            return NeoTestSaveStack.ClientFromSchema(data.WithUserRoot());
         }
 
         private static void AddTuple(ProjectData data, NeoSchemaClass rootClass, string field, string memberId, JArray kinds, JArray values)
@@ -763,6 +881,11 @@ namespace NeoCompose.Tests
             return token.Type == JTokenType.String
                 ? token.Value<string>()!
                 : token.ToString(Formatting.None);
+        }
+
+        private static double Float64(string bits)
+        {
+            return BitConverter.Int64BitsToDouble(unchecked((long)ulong.Parse(bits, NumberStyles.HexNumber, CultureInfo.InvariantCulture)));
         }
 
         private static float Float32(string bits)

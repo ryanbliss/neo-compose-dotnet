@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="12" result="Failed(Child)" total="12" passed="8" failed="4" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 01:58:23Z" end-time="2026-12-08 01:58:28Z" duration="5.2551545">
+  <test-suite type="TestSuite" id="1000" name="HelloWorld" fullname="HelloWorld" runstate="Runnable" testcasecount="5686" result="Failed" site="Child" start-time="2026-12-08 01:58:23Z" end-time="2026-12-08 01:58:28Z" duration="5.255155" total="12" passed="8" failed="4" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="SetUpFixture" id="1002" name="NeoCompose.Unity.Tests.dll" fullname="MuteAudioDuringTests" classname="MuteAudioDuringTests" runstate="Runnable" testcasecount="5618" result="Failed" site="Child" start-time="2026-12-08 01:58:23Z" end-time="2026-12-08 01:58:28Z" duration="5.198339" total="12" passed="8" failed="4" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="90581" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="7260" name="NeoCompose" fullname="NeoCompose" runstate="Runnable" testcasecount="5618" result="Failed" site="Child" start-time="2026-12-08 01:58:23Z" end-time="2026-12-08 01:58:28Z" duration="5.151331" total="12" passed="8" failed="4" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="7261" name="Tests" fullname="NeoCompose.Tests" runstate="Runnable" testcasecount="5618" result="Failed" site="Child" start-time="2026-12-08 01:58:23Z" end-time="2026-12-08 01:58:28Z" duration="5.098752" total="12" passed="8" failed="4" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestFixture" id="5759" name="NeoVectorParityTests" fullname="NeoCompose.Tests.NeoVectorParityTests" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" testcasecount="12" result="Failed" site="Child" start-time="2026-12-08 01:58:23Z" end-time="2026-12-08 01:58:28Z" duration="5.043282" total="12" passed="8" failed="4" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-case id="5766" name="EachVendoredFileHasItsRecordedDigest" fullname="NeoCompose.Tests.NeoVectorParityTests.EachVendoredFileHasItsRecordedDigest" methodname="EachVendoredFileHasItsRecordedDigest" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="1010102069" result="Passed" start-time="2026-12-08 01:58:23Z" end-time="2026-12-08 01:58:23Z" duration="0.014252" asserts="0">
+              <properties>
+                <property name="Order" value="0" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="5765" name="CollectionQueriesAgreeWithTheEvaluator" fullname="NeoCompose.Tests.NeoVectorParityTests.CollectionQueriesAgreeWithTheEvaluator" methodname="CollectionQueriesAgreeWithTheEvaluator" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="906532201" result="Passed" start-time="2026-12-08 01:58:23Z" end-time="2026-12-08 01:58:28Z" duration="4.243784" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[collection-queries.json: 161 cases run, 161 in the file, 3 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5768" name="DecimalArithmeticAgreesWithNeoDecimalMath" fullname="NeoCompose.Tests.NeoVectorParityTests.DecimalArithmeticAgreesWithNeoDecimalMath" methodname="DecimalArithmeticAgreesWithNeoDecimalMath" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="721824249" result="Failed" start-time="2026-12-08 01:58:28Z" end-time="2026-12-08 01:58:28Z" duration="0.008403" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <failure>
+                <message><![CDATA[decimal-arithmetic.json: 181 cases run, 181 in the file, 0 listed as differences
+1 failure(s):
+[pin: toFloat(-0.00) of a stored default] expected 'result 80000000', the SDK answers 'result 00000000']]></message>
+                <stack-trace><![CDATA[at NeoCompose.Tests.NeoVectorParityTests.RunCases (System.String file, System.Collections.Generic.List`1[T] cases, System.Int32 fileCount, System.Int32 counted, System.String countedAs) [0x0037c] in /Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-884-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.cs:428
+at NeoCompose.Tests.NeoVectorParityTests.DecimalArithmeticAgreesWithNeoDecimalMath () [0x000eb] in /Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-884-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.cs:189
+]]></stack-trace>
+              </failure>
+              <output><![CDATA[decimal-arithmetic.json: 181 cases run, 181 in the file, 0 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5767" name="DecimalTextAgreesWithGetViolation" fullname="NeoCompose.Tests.NeoVectorParityTests.DecimalTextAgreesWithGetViolation" methodname="DecimalTextAgreesWithGetViolation" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="1319838407" result="Passed" start-time="2026-12-08 01:58:28Z" end-time="2026-12-08 01:58:28Z" duration="0.000638" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[decimal-text.json: 37 cases run, 37 in the file, 3 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5762" name="ExportTablesAgreeWithTheSdkEnums" fullname="NeoCompose.Tests.NeoVectorParityTests.ExportTablesAgreeWithTheSdkEnums" methodname="ExportTablesAgreeWithTheSdkEnums" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="367199847" result="Failed" start-time="2026-12-08 01:58:28Z" end-time="2026-12-08 01:58:28Z" duration="0.001563" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <failure>
+                <message><![CDATA[export-tables.json: 38 cases run, 38 in the file, 2 names only the SDK holds checked, 0 listed as differences
+2 failure(s):
+[sdk: member kind Void] expected 'member-kind has no Void', the SDK answers 'member-kind has Void as -2'
+[sdk: member kind Unknown] expected 'member-kind has no Unknown', the SDK answers 'member-kind has Unknown as -1']]></message>
+                <stack-trace><![CDATA[at NeoCompose.Tests.NeoVectorParityTests.RunCases (System.String file, System.Collections.Generic.List`1[T] cases, System.Int32 fileCount, System.Int32 counted, System.String countedAs) [0x0037c] in /Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-884-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.cs:428
+at NeoCompose.Tests.NeoVectorParityTests.ExportTablesAgreeWithTheSdkEnums () [0x00253] in /Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-884-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.Declarations.cs:197
+]]></stack-trace>
+              </failure>
+              <output><![CDATA[export-tables.json: 38 cases run, 38 in the file, 2 names only the SDK holds checked, 0 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5769" name="MathAgreesWithNeoMathKernel" fullname="NeoCompose.Tests.NeoVectorParityTests.MathAgreesWithNeoMathKernel" methodname="MathAgreesWithNeoMathKernel" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="1011072837" result="Passed" start-time="2026-12-08 01:58:28Z" end-time="2026-12-08 01:58:28Z" duration="0.009092" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[math.json: 350 cases run, 350 in the file, 2 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5760" name="MemberChainsAgreeWithNeoMemberShapeResolution" fullname="NeoCompose.Tests.NeoVectorParityTests.MemberChainsAgreeWithNeoMemberShapeResolution" methodname="MemberChainsAgreeWithNeoMemberShapeResolution" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="1914642439" result="Failed" start-time="2026-12-08 01:58:28Z" end-time="2026-12-08 01:58:28Z" duration="0.012346" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <failure>
+                <message><![CDATA[member-chain.json: 45 cases run, 45 in the file, 0 listed as differences
+38 failure(s):
+[pin: QuietAlmanac.Watch] expected 'access 0; argumentTypes []; classId none; code "sha256:6d16a4138163d44477feefd92fc7ca5302edf3beb33aa06efac358702126370b"; defaultValue none; effect 0; interfaceId none; mutability 0; returnTypeInfo {"type":"Void","required":true}; setterCode none; uiAction none', the SDK answers 'access 0; argumentTypes none; classId none; code "sha256:6d16a4138163d44477feefd92fc7ca5302edf3beb33aa06efac358702126370b"; defaultValue none; effect 0; interfaceId none; mutability 0; returnTypeInfo none; setterCode none; uiAction none'
+[pin: Forge.Label] expected 'access 0; classId none; code "sha256:398b865f2f361eff5a48e4d6c27f1fe6af6ebd89c2babc3b43a3169adfe12aca"; defaultValue none; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo {"type":3,"required":true}; setterCode none; uiAction none', the SDK answers 'access 0; classId none; code "sha256:398b865f2f361eff5a48e4d6c27f1fe6af6ebd89c2babc3b43a3169adfe12aca"; defaultValue none; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo none; setterCode none; uiAction none'
+[pin: Forge.Capacity] expected 'access 0; argumentTypes []; classId none; code "sha256:98a16856d12a93ea9b2b8996b399b4369b22ef4c31b1def246e95eba7d04597c"; defaultValue none; interfaceId none; modifier 0; mutability 0; returnTypeInfo {"type":2,"required":true}; setterCode none; uiAction none', the SDK answers 'access 0; argumentTypes none; classId none; code "sha256:98a16856d12a93ea9b2b8996b399b4369b22ef4c31b1def246e95eba7d04597c"; defaultValue none; interfaceId none; modifier 0; mutability 0; returnTypeInfo none; setterCode none; uiAction none'
+[pin: Forge.Speed] expected 'access 0; argumentTypes []; classId none; code "sha256:66decc8a4f5abc4ace7a961383bec7f061c1364293b3bd2dae6282ef57048061"; defaultValue none; interfaceId none; mutability 0; returnTypeInfo {"type":2,"required":true}; setterCode none; uiAction none', the SDK answers 'access 0; argumentTypes none; classId none; code "sha256:66decc8a4f5abc4ace7a961383bec7f061c1364293b3bd2dae6282ef57048061"; defaultValue none; interfaceId none; mutability 0; returnTypeInfo none; setterCode none; uiAction none'
+[pin: Hearth.Collider] expected 'access 0; classId "system_2cc9e5a8-cfde-4090-a97e-e3dc287e348d"; code none; defaultValue {"value":{"Size":"97faa85e-4ea1-586c-bd49-05bb52a54a4f","Offset":"cedfbd6b-160e-5bb9-9a31-96919d6f7d40","IsTrigger":"79e8d853-5842-5801-9a95-78225935b6e6"},"classId":"system_2cc9e5a8-cfde-4090-a97e-e3dc287e348d"}; interfaceId none; mutability 0; setterCode none; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId "system_2cc9e5a8-cfde-4090-a97e-e3dc287e348d"; code none; defaultValue {"value":{"Size":"97faa85e-4ea1-586c-bd49-05bb52a54a4f","Offset":"cedfbd6b-160e-5bb9-9a31-96919d6f7d40","IsTrigger":"79e8d853-5842-5801-9a95-78225935b6e6"},"classId":"system_2cc9e5a8-cfde-4090-a97e-e3dc287e348d"}; interfaceId none; mutability 0; setterCode none; system not read: ClassMember has no field 'system'; uiAction none'
+[pin: Hearth.PlacementTiles] expected 'access 0; classId none; code none; defaultValue {"value":["71710000-0000-4000-8000-000000000215","71710000-0000-4000-8000-000000000216"]}; entryMemberId "system_96c7650a-1805-5b27-ae99-d1e49d3cb207"; interfaceId none; mutability 0; requirement 1; setterCode none; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId none; code none; defaultValue {"value":["71710000-0000-4000-8000-000000000215","71710000-0000-4000-8000-000000000216"]}; entryMemberId "system_96c7650a-1805-5b27-ae99-d1e49d3cb207"; interfaceId none; mutability 0; requirement 1; setterCode none; system not read: ListMember has no field 'system'; uiAction none'
+[pin: Hearth.Children] expected 'access 1; classId none; code none; defaultValue {"value":["71710000-0000-4000-8000-000000000218"]}; entryMemberId "system_0c4eba66-f5b6-5bfc-aa57-27c565beac53"; interfaceId none; mutability 0; requirement 1; setterCode none; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 1; classId none; code none; defaultValue {"value":["71710000-0000-4000-8000-000000000218"]}; entryMemberId "system_0c4eba66-f5b6-5bfc-aa57-27c565beac53"; interfaceId none; mutability 0; requirement 1; setterCode none; system not read: ListMember has no field 'system'; uiAction none'
+[pin: Flame.Sprite] expected 'access 0; classId none; code none; defaultValue {"value":{"fileId":"71710000-0000-4000-8000-000000000338","sliceIndex":0}}; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo {"type":11,"required":true}; setterCode none; storage 4; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId none; code none; defaultValue {"value":{"fileId":"71710000-0000-4000-8000-000000000338","sliceIndex":0}}; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo not read: SpriteMember has no field 'returnTypeInfo'; setterCode none; storage 4; system not read: SpriteMember has no field 'system'; uiAction none'
+[pin: Flame.FlipX] expected 'access 0; classId none; code none; defaultValue {"value":false}; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo {"type":1,"required":true}; setterCode none; storage 4; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId none; code none; defaultValue {"value":false}; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo not read: BoolMember has no field 'returnTypeInfo'; setterCode none; storage 4; system not read: BoolMember has no field 'system'; uiAction none'
+[pin: EmberTrack.Segment] expected 'access 0; classId none; code "sha256:39bf2356ae96a0f9b3f27a2c482fa267b75f3ccf14e1ef48283703db89ff2487"; defaultValue none; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo {"type":7,"required":true,"classId":"system_ffc766b3-f3ac-4c20-91cf-38ff7e8e88f3"}; setterCode none; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId none; code "sha256:39bf2356ae96a0f9b3f27a2c482fa267b75f3ccf14e1ef48283703db89ff2487"; defaultValue none; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo {"type":7,"required":true,"classId":"system_ffc766b3-f3ac-4c20-91cf-38ff7e8e88f3"}; setterCode none; system not read: NSPropertyMember has no field 'system'; uiAction none'
+[pin: FlipTrack.Segment] expected 'access 0; classId none; code "sha256:1e271ebb5563c9f647157368b6f0cca6ecba5e2ebcb887e96f9e4a28da1b3c7d"; defaultValue none; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo {"type":7,"required":true,"classId":"system_2866011d-30fe-410a-8a04-d2ff291b77cd","typeArguments":{"system_a35d028e-bd71-49aa-9f9d-944b6e813b80":{"type":1,"required":true}}}; setterCode none; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId none; code "sha256:1e271ebb5563c9f647157368b6f0cca6ecba5e2ebcb887e96f9e4a28da1b3c7d"; defaultValue none; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo {"type":7,"required":true,"classId":"system_2866011d-30fe-410a-8a04-d2ff291b77cd","typeArguments":{"system_a35d028e-bd71-49aa-9f9d-944b6e813b80":{"type":1,"required":true}}}; setterCode none; system not read: NSPropertyMember has no field 'system'; uiAction none'
+[pin: MeadowTileLayer.Name] expected 'access 0; classId none; code none; defaultValue {"value":"Meadow"}; distribution 1; format 1; interfaceId none; mutability 0; requirement 1; setterCode none; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId none; code none; defaultValue {"value":"Meadow"}; distribution 1; format 1; interfaceId none; mutability 0; requirement 1; setterCode none; system not read: StringMember has no field 'system'; uiAction none'
+[pin: MeadowTileLayer.SortingLayer] expected 'access 0; classId none; code none; collectionMemberId "system_7ec79ef8-a216-407f-8886-9f770bc9895b"; collectionValueId "8c8f8dd7-1f63-5f2a-9b30-f0aa86933ee1"; defaultValue {"value":["71710000-0000-4000-8000-000000000254"]}; interfaceId none; mutability 0; requirement 1; setterCode none; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId none; code none; collectionMemberId "system_7ec79ef8-a216-407f-8886-9f770bc9895b"; collectionValueId "8c8f8dd7-1f63-5f2a-9b30-f0aa86933ee1"; defaultValue {"value":["71710000-0000-4000-8000-000000000254"]}; interfaceId none; mutability 0; requirement 1; setterCode none; system not read: LookupMember has no field 'system'; uiAction none'
+[pin: MeadowTileLayer.SortingOrder] expected 'access 0; classId none; code none; defaultValue {"value":1}; interfaceId none; maxValue 32767; minValue -32768; mutability 0; requirement 1; setterCode none; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId none; code none; defaultValue {"value":1}; interfaceId none; maxValue 32767; minValue -32768; mutability 0; requirement 1; setterCode none; system not read: IntMember has no field 'system'; uiAction none'
+[pin: CritterObjectLayer.Name] expected 'access 0; classId none; code none; defaultValue {"value":"Critters"}; distribution 1; format 1; interfaceId none; mutability 0; requirement 1; setterCode none; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId none; code none; defaultValue {"value":"Critters"}; distribution 1; format 1; interfaceId none; mutability 0; requirement 1; setterCode none; system not read: StringMember has no field 'system'; uiAction none'
+[pin: CritterObjectLayer.SortingLayer] expected 'access 0; classId none; code none; collectionMemberId "system_7ec79ef8-a216-407f-8886-9f770bc9895b"; collectionValueId "8c8f8dd7-1f63-5f2a-9b30-f0aa86933ee1"; defaultValue {"value":["71710000-0000-4000-8000-000000000259"]}; interfaceId none; mutability 0; requirement 1; setterCode none; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId none; code none; collectionMemberId "system_7ec79ef8-a216-407f-8886-9f770bc9895b"; collectionValueId "8c8f8dd7-1f63-5f2a-9b30-f0aa86933ee1"; defaultValue {"value":["71710000-0000-4000-8000-000000000259"]}; interfaceId none; mutability 0; requirement 1; setterCode none; system not read: LookupMember has no field 'system'; uiAction none'
+[pin: CritterObjectLayer.SortingOrder] expected 'access 0; classId none; code none; defaultValue {"value":0}; interfaceId none; maxValue 32767; minValue -32768; mutability 0; requirement 1; setterCode none; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId none; code none; defaultValue {"value":0}; interfaceId none; maxValue 32767; minValue -32768; mutability 0; requirement 1; setterCode none; system not read: IntMember has no field 'system'; uiAction none'
+[pin: MeadowTileLayerLink.Tiles] expected 'access 1; classId none; code none; defaultValue {"value":[]}; entryMemberId "system_843c77b2-9db6-5fe7-94e0-c3edf436b7b1"; interfaceId none; listKind 1; mutability 0; requirement 1; setterCode none; storage 2; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 1; classId none; code none; defaultValue {"value":[]}; entryMemberId "system_843c77b2-9db6-5fe7-94e0-c3edf436b7b1"; interfaceId none; listKind 1; mutability 0; requirement 1; setterCode none; storage 2; system not read: ListMember has no field 'system'; uiAction none'
+[pin: CritterObjectLayerLink.Objects] expected 'access 1; classId none; code none; defaultValue {"value":[]}; entryMemberId "system_c3acfb82-b797-525f-b416-818eaadeb5f4"; interfaceId none; listKind 1; mutability 0; requirement 1; setterCode none; storage 2; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 1; classId none; code none; defaultValue {"value":[]}; entryMemberId "system_c3acfb82-b797-525f-b416-818eaadeb5f4"; interfaceId none; listKind 1; mutability 0; requirement 1; setterCode none; storage 2; system not read: ListMember has no field 'system'; uiAction none'
+[pin: Hollow.PixelsPerUnit] expected 'access 0; classId none; code none; defaultValue {"value":16}; interfaceId none; maxValue 16; minValue 16; mutability 0; requirement 1; setterCode none; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId none; code none; defaultValue {"value":16}; interfaceId none; maxValue 16; minValue 16; mutability 0; requirement 1; setterCode none; system not read: IntMember has no field 'system'; uiAction none'
+[pin: MossTile.Name] expected 'access 0; classId none; code none; defaultValue {"value":"Moss"}; distribution 1; format 1; interfaceId none; mutability 1; requirement 1; setterCode none; storage 1; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId none; code none; defaultValue {"value":"Moss"}; distribution 1; format 1; interfaceId none; mutability 1; requirement 1; setterCode none; storage 1; system not read: StringMember has no field 'system'; uiAction none'
+[pin: MossTile.Sprite] expected 'access 0; classId none; code none; defaultValue {"value":{"fileId":"71710000-0000-4000-8000-000000000337","sliceIndex":3}}; interfaceId none; mutability 1; requirement 1; setterCode none; storage 1; system {"kind":"worldAuthoring"}; templateId "71710000-0000-4000-8000-000000000357"; uiAction none', the SDK answers 'access 0; classId none; code none; defaultValue {"value":{"fileId":"71710000-0000-4000-8000-000000000337","sliceIndex":3}}; interfaceId none; mutability 1; requirement 1; setterCode none; storage 1; system not read: SpriteMember has no field 'system'; templateId "71710000-0000-4000-8000-000000000357"; uiAction none'
+[pin: MossTile.SmartTile] expected 'access 0; classId "system_9f34deed-2616-43c9-b614-d812da89ee51"; code none; defaultValue {"value":{"DefaultCollider":"8dd5b37e-f8ed-5ec5-bbd7-a98909d3ca79","Rules":"d391e4a1-3497-5538-bf31-23b87c0e21c0"},"classId":"system_9f34deed-2616-43c9-b614-d812da89ee51"}; interfaceId none; mutability 1; setterCode none; storage 1; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId "system_9f34deed-2616-43c9-b614-d812da89ee51"; code none; defaultValue {"value":{"DefaultCollider":"8dd5b37e-f8ed-5ec5-bbd7-a98909d3ca79","Rules":"d391e4a1-3497-5538-bf31-23b87c0e21c0"},"classId":"system_9f34deed-2616-43c9-b614-d812da89ee51"}; interfaceId none; mutability 1; setterCode none; storage 1; system not read: ClassMember has no field 'system'; uiAction none'
+[pin: PathTile.Sprite] expected 'access 0; classId none; code none; defaultValue {"value":{"fileId":"71710000-0000-4000-8000-000000000337","sliceIndex":7}}; interfaceId none; mutability 1; requirement 1; setterCode none; storage 1; system {"kind":"worldAuthoring"}; templateId "71710000-0000-4000-8000-000000000357"; uiAction none', the SDK answers 'access 0; classId none; code none; defaultValue {"value":{"fileId":"71710000-0000-4000-8000-000000000337","sliceIndex":7}}; interfaceId none; mutability 1; requirement 1; setterCode none; storage 1; system not read: SpriteMember has no field 'system'; templateId "71710000-0000-4000-8000-000000000357"; uiAction none'
+[pin: NeoSpriteObject.SortingOrder] expected 'access 0; classId none; code none; defaultValue {"value":null}; interfaceId none; maxValue 32767; minValue -32768; modifier 0; mutability 0; returnTypeInfo {"type":2,"required":false}; setterCode none; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId none; code none; defaultValue {"value":null}; interfaceId none; maxValue 32767; minValue -32768; modifier 0; mutability 0; returnTypeInfo not read: IntMember has no field 'returnTypeInfo'; setterCode none; system not read: IntMember has no field 'system'; uiAction none'
+[pin: NeoSpriteObject.FlipX] expected 'access 0; classId none; code none; defaultValue {"value":false}; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo {"type":1,"required":true}; setterCode none; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId none; code none; defaultValue {"value":false}; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo not read: BoolMember has no field 'returnTypeInfo'; setterCode none; system not read: BoolMember has no field 'system'; uiAction none'
+[pin: NeoAnimationSegmentTrack.Selector] expected 'access 0; argumentTypes []; classId none; code none; defaultValue {"init":{"code":"sha256:c7567ce69f1b1b776aee60bdf06af3daebbec1142da282672f3be93515a993f8","compiled":{"compilerRevision":19,"source":{"name":"Selector","coordinateSpace":"body"},"parameters":[{"id":"__this__","typeInfo":{"type":"Unknown","required":true},"pointer":{"type":"value","value":{"typeInfo":{"type":"Unknown","required":true},"value":null}}},{"id":"__root__","typeInfo":{"type":7,"required":true,"classId":"__root__"},"pointer":{"type":"value","value":{"typeInfo":{"type":7,"required":true,"classId":"__root__"},"value":null}}},{"id":"__arg_0__","typeInfo":{"type":25,"required":true,"returnTypeInfo":{"type":21,"required":true,"ownerClassId":"system_fd551dd8-6e6b-4044-9f32-7445ab344200","genericParamId":"system_d4fe9f71-d9d9-4baf-bc52-8de16933b655"},"argumentTypes":[]},"pointer":{"type":"value","value":{"typeInfo":{"type":25,"required":true,"returnTypeInfo":{"type":21,"required":true,"ownerClassId":"system_fd551dd8-6e6b-4044-9f32-7445ab344200","genericParamId":"system_d4fe9f71-d9d9-4baf-bc52-8de16933b655"},"argumentTypes":[]},"value":null}}}],"instructions":[{"type":"return","pointer":{"type":"variable","variableId":"__arg_0__"},"source":{"line":1,"column":1}}],"typeInfo":{"type":25,"required":true,"returnTypeInfo":{"type":21,"required":true,"ownerClassId":"system_fd551dd8-6e6b-4044-9f32-7445ab344200","genericParamId":"system_d4fe9f71-d9d9-4baf-bc52-8de16933b655"},"argumentTypes":[]}}}}; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo {"type":21,"required":true,"ownerClassId":"system_fd551dd8-6e6b-4044-9f32-7445ab344200","genericParamId":"system_d4fe9f71-d9d9-4baf-bc52-8de16933b655"}; setterCode none; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; argumentTypes []; classId none; code none; defaultValue {"init":{"code":"sha256:c7567ce69f1b1b776aee60bdf06af3daebbec1142da282672f3be93515a993f8","compiled":{"compilerRevision":19,"source":{"name":"Selector","coordinateSpace":"body"},"parameters":[{"id":"__this__","typeInfo":{"type":"Unknown","required":true},"pointer":{"type":"value","value":{"typeInfo":{"type":"Unknown","required":true},"value":null}}},{"id":"__root__","typeInfo":{"type":7,"required":true,"classId":"__root__"},"pointer":{"type":"value","value":{"typeInfo":{"type":7,"required":true,"classId":"__root__"},"value":null}}},{"id":"__arg_0__","typeInfo":{"type":25,"required":true,"returnTypeInfo":{"type":21,"required":true,"ownerClassId":"system_fd551dd8-6e6b-4044-9f32-7445ab344200","genericParamId":"system_d4fe9f71-d9d9-4baf-bc52-8de16933b655"},"argumentTypes":[]},"pointer":{"type":"value","value":{"typeInfo":{"type":25,"required":true,"returnTypeInfo":{"type":21,"required":true,"ownerClassId":"system_fd551dd8-6e6b-4044-9f32-7445ab344200","genericParamId":"system_d4fe9f71-d9d9-4baf-bc52-8de16933b655"},"argumentTypes":[]},"value":null}}}],"instructions":[{"type":"return","pointer":{"type":"variable","variableId":"__arg_0__"},"source":{"line":1,"column":1}}],"typeInfo":{"type":25,"required":true,"returnTypeInfo":{"type":21,"required":true,"ownerClassId":"system_fd551dd8-6e6b-4044-9f32-7445ab344200","genericParamId":"system_d4fe9f71-d9d9-4baf-bc52-8de16933b655"},"argumentTypes":[]}}}}; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo {"type":21,"required":true,"ownerClassId":"system_fd551dd8-6e6b-4044-9f32-7445ab344200","genericParamId":"system_d4fe9f71-d9d9-4baf-bc52-8de16933b655"}; setterCode none; system not read: DelegateMember has no field 'system'; uiAction none'
+[pin: NeoSpriteObject.FlipY] expected 'access 0; classId none; code none; defaultValue {"value":false}; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo {"type":1,"required":true}; setterCode none; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId none; code none; defaultValue {"value":false}; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo not read: BoolMember has no field 'returnTypeInfo'; setterCode none; system not read: BoolMember has no field 'system'; uiAction none'
+[pin: NeoSpriteObject.Sprite] expected 'access 0; classId none; code none; defaultValue {"value":{"fileId":"","sliceIndex":0}}; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo {"type":11,"required":true}; setterCode none; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId none; code none; defaultValue {"value":{"fileId":"","sliceIndex":0}}; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo not read: SpriteMember has no field 'returnTypeInfo'; setterCode none; system not read: SpriteMember has no field 'system'; uiAction none'
+[pin: NeoSpriteObject.MaskInteraction] expected 'access 0; classId none; code none; defaultValue {"value":["system_9d607a4f-60c3-4347-94fc-f24b538bf468"]}; enumId "system_4e6c4d6f-1d0b-402a-ad3a-be92242dceec"; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo {"type":8,"required":true,"enumId":"system_4e6c4d6f-1d0b-402a-ad3a-be92242dceec"}; setterCode none; system {"kind":"worldAuthoring"}; uiAction none', the SDK answers 'access 0; classId none; code none; defaultValue {"value":["system_9d607a4f-60c3-4347-94fc-f24b538bf468"]}; enumId "system_4e6c4d6f-1d0b-402a-ad3a-be92242dceec"; interfaceId none; modifier 0; mutability 0; requirement 1; returnTypeInfo not read: EnumMember has no field 'returnTypeInfo'; setterCode none; system not read: EnumMember has no field 'system'; uiAction none'
+[contract: an omitted access and mutability are the base’s] expected 'access 1; mutability 1', the SDK answers 'access 0; mutability 0'
+[contract: a stated access beside an omitted mutability] expected 'access 0; mutability 1', the SDK answers 'access 0; mutability 0'
+[contract: a stated defaultValue null is the override’s] expected 'defaultValue none', the SDK answers 'defaultValue {"value":3}'
+[contract: an omitted code, setterCode and uiAction are the base’s] expected 'code "sha256:1111111111111111111111111111111111111111111111111111111111111111"; setterCode "sha256:2222222222222222222222222222222222222222222222222222222222222222"; uiAction "members/base/uiAction"', the SDK answers 'code none; setterCode none; uiAction none'
+[contract: a stated classId beside an inherited interfaceId] expected 'classId "class-own"; interfaceId "interface-base"', the SDK answers 'classId "class-own"; interfaceId none'
+[contract: a stated interfaceId beside an inherited classId] expected 'classId "class-base"; interfaceId "interface-own"', the SDK answers 'classId none; interfaceId "interface-own"'
+[contract: a null stated midway ends the walk] expected 'access 1; code none; defaultValue none; mutability 0', the SDK answers 'access 0; code none; defaultValue {"value":3}; mutability 0'
+[contract: a chain that returns to a member it passed ends there] expected 'access 2; mutability 0', the SDK answers 'access 0; mutability 0']]></message>
+                <stack-trace><![CDATA[at NeoCompose.Tests.NeoVectorParityTests.RunCases (System.String file, System.Collections.Generic.List`1[T] cases, System.Int32 fileCount, System.Int32 counted, System.String countedAs) [0x0037c] in /Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-884-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.cs:428
+at NeoCompose.Tests.NeoVectorParityTests.MemberChainsAgreeWithNeoMemberShapeResolution () [0x00175] in /Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-884-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.Declarations.cs:104
+]]></stack-trace>
+              </failure>
+              <output><![CDATA[member-chain.json: 45 cases run, 45 in the file, 0 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5764" name="NumberTextAgreesWithTheEvaluator" fullname="NeoCompose.Tests.NeoVectorParityTests.NumberTextAgreesWithTheEvaluator" methodname="NumberTextAgreesWithTheEvaluator" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="1894339049" result="Passed" start-time="2026-12-08 01:58:28Z" end-time="2026-12-08 01:58:28Z" duration="0.726445" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[number-text.json: 30 cases run, 30 in the file, 11 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5770" name="RandomAgreesWithNeoRandom" fullname="NeoCompose.Tests.NeoVectorParityTests.RandomAgreesWithNeoRandom" methodname="RandomAgreesWithNeoRandom" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="996403111" result="Passed" start-time="2026-12-08 01:58:28Z" end-time="2026-12-08 01:58:28Z" duration="0.002638" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[random.json: 59 cases run, 59 in the file, 0 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5771" name="SetKeysAgreeWithNeoSetEntryKey" fullname="NeoCompose.Tests.NeoVectorParityTests.SetKeysAgreeWithNeoSetEntryKey" methodname="SetKeysAgreeWithNeoSetEntryKey" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="1765784818" result="Passed" start-time="2026-12-08 01:58:28Z" end-time="2026-12-08 01:58:28Z" duration="0.008696" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[set-keys.json: 43 cases run, 43 in the file, 0 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5761" name="StoragePlacementAgreesWithTheOwnershipRules" fullname="NeoCompose.Tests.NeoVectorParityTests.StoragePlacementAgreesWithTheOwnershipRules" methodname="StoragePlacementAgreesWithTheOwnershipRules" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="1703339249" result="Passed" start-time="2026-12-08 01:58:28Z" end-time="2026-12-08 01:58:28Z" duration="0.002323" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[storage-placement.json: 31 cases run, 31 in the file, 0 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5763" name="VariableTokensReadAsNeoDialogueTextInterpolatorShowsThem" fullname="NeoCompose.Tests.NeoVectorParityTests.VariableTokensReadAsNeoDialogueTextInterpolatorShowsThem" methodname="VariableTokensReadAsNeoDialogueTextInterpolatorShowsThem" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="1041425116" result="Failed" start-time="2026-12-08 01:58:28Z" end-time="2026-12-08 01:58:28Z" duration="0.006172" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <failure>
+                <message><![CDATA[variable-token.json: 20 cases run, 42 in the file, 22 write cases with no SDK twin counted, not run, 0 listed as differences
+5 failure(s):
+[pin: literal-quoted-empty line] expected 'Day ⟦453c5fae-9afc-40f4-9169-70c22e76daab⟧: {{{{neo-var:}}}}.', the SDK answers 'throws KeyNotFoundException: Dialogue text node 'node-vectors' references missing text variable ''.'
+[empty id] expected 'Day ⟦h⟧: {{neo-var:}}.', the SDK answers 'throws KeyNotFoundException: Dialogue text node 'node-vectors' references missing text variable ''.'
+[empty id alone] expected '{{neo-var:}}', the SDK answers 'throws KeyNotFoundException: Dialogue text node 'node-vectors' references missing text variable ''.'
+[id holding a brace] expected '{{neo-var:a}b}}', the SDK answers 'throws KeyNotFoundException: Dialogue text node 'node-vectors' references missing text variable 'a}b'.'
+[a broken token before a token] expected '{{neo-var:a}b}}⟦c⟧', the SDK answers 'throws KeyNotFoundException: Dialogue text node 'node-vectors' references missing text variable 'a}b'.']]></message>
+                <stack-trace><![CDATA[at NeoCompose.Tests.NeoVectorParityTests.RunCases (System.String file, System.Collections.Generic.List`1[T] cases, System.Int32 fileCount, System.Int32 counted, System.String countedAs) [0x0037c] in /Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-884-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.cs:428
+at NeoCompose.Tests.NeoVectorParityTests.VariableTokensReadAsNeoDialogueTextInterpolatorShowsThem () [0x001ad] in /Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-884-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.Dialogue.cs:72
+]]></stack-trace>
+              </failure>
+              <output><![CDATA[variable-token.json: 20 cases run, 42 in the file, 22 write cases with no SDK twin counted, not run, 0 listed as differences
+<b><color=#2EA3FF>MCP-FOR-UNITY</color></b>: [TestRunnerNoThrottle] Restored Interaction Mode after test run.
+Saving results to: /Users/jameshunt/Library/Application Support/NeoLaneRun-31c77e04b3283a47/HelloWorld/TestResults.xml
+]]></output>
+            </test-case>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,5 +1,5 @@
 {
-  "$comment": "T754, T857. Each case of a vendored vector file that the SDK answers differently: the file, the case's name, the SDK's answer and its kind. Answers are written as NeoVectorParityTests writes them (decimal text: ok, syntax, scale or digits; arithmetic: 'result <text>' or 'error <name>'; math: the float32 bits; random: the content seed then each call's result; Set keys: same or different; a program case: its value or 'error <class id> <message>', then its logs and debug events). kind is 'game' when a script or a game's stored data sees the difference (a value, its text, the class a catch matches, a stored value's key or storage) and 'message' when only an error text differs. A case leaves this table only when an upstream tag the owner merges changes the SDK.",
+  "$comment": "T754, T857, T884. Each case of a vendored vector file that the SDK answers differently: the file, the case's name, the SDK's answer and its kind. Answers are written as NeoVectorParityTests writes them (decimal text: ok, syntax, scale or digits; arithmetic: 'result <text>' or 'error <name>', a ToFloat result as its float32 bits; math: the float32 bits; random: the content seed then each call's result; Set keys: same or different; a program case: its value or 'error <class id> <message>', then its logs and debug events; a member chain: each field the SDK's chain entries resolve, '<field> <value>'; storage placement: the placed storage; an export table: '<kind> is <ordinal>; <ordinal> is <kind>', and for a name only the SDK's enum holds, an added case 'sdk: <table> <kind>'; a variable token: the text the interpolator shows, or 'throws <exception>: <message>'). kind is 'game' when a script or a game's stored data sees the difference (a value, its text, the class a catch matches, a stored value's key or storage) and 'message' when only an error text differs. A case leaves this table only when an upstream tag the owner merges changes the SDK.",
   "differences": [
     {
       "file": "math.json",
@@ -113,6 +113,102 @@
       "file": "collection-queries.json",
       "case": "pin: aggregation C028",
       "sdk": "text \"2.33333325386047\"",
+      "kind": "game"
+    },
+    {
+      "file": "decimal-arithmetic.json",
+      "case": "pin: toFloat(-0.00) of a stored default",
+      "sdk": "result 00000000",
+      "kind": "game"
+    },
+    {
+      "file": "member-chain.json",
+      "case": "contract: an omitted access and mutability are the base’s",
+      "sdk": "access 0; mutability 0",
+      "kind": "game"
+    },
+    {
+      "file": "member-chain.json",
+      "case": "contract: a stated access beside an omitted mutability",
+      "sdk": "access 0; mutability 0",
+      "kind": "game"
+    },
+    {
+      "file": "member-chain.json",
+      "case": "contract: a stated defaultValue null is the override’s",
+      "sdk": "defaultValue {\"value\":3}",
+      "kind": "game"
+    },
+    {
+      "file": "member-chain.json",
+      "case": "contract: an omitted code, setterCode and uiAction are the base’s",
+      "sdk": "code none; setterCode none; uiAction none",
+      "kind": "game"
+    },
+    {
+      "file": "member-chain.json",
+      "case": "contract: a stated classId beside an inherited interfaceId",
+      "sdk": "classId \"class-own\"; interfaceId none",
+      "kind": "game"
+    },
+    {
+      "file": "member-chain.json",
+      "case": "contract: a stated interfaceId beside an inherited classId",
+      "sdk": "classId none; interfaceId \"interface-own\"",
+      "kind": "game"
+    },
+    {
+      "file": "member-chain.json",
+      "case": "contract: a null stated midway ends the walk",
+      "sdk": "access 0; code none; defaultValue {\"value\":3}; mutability 0",
+      "kind": "game"
+    },
+    {
+      "file": "member-chain.json",
+      "case": "contract: a chain that returns to a member it passed ends there",
+      "sdk": "access 0; mutability 0",
+      "kind": "game"
+    },
+    {
+      "file": "export-tables.json",
+      "case": "sdk: member kind Unknown",
+      "sdk": "member-kind has Unknown as -1",
+      "kind": "message"
+    },
+    {
+      "file": "export-tables.json",
+      "case": "sdk: member kind Void",
+      "sdk": "member-kind has Void as -2",
+      "kind": "message"
+    },
+    {
+      "file": "variable-token.json",
+      "case": "pin: literal-quoted-empty line",
+      "sdk": "throws KeyNotFoundException: Dialogue text node 'node-vectors' references missing text variable ''.",
+      "kind": "game"
+    },
+    {
+      "file": "variable-token.json",
+      "case": "empty id",
+      "sdk": "throws KeyNotFoundException: Dialogue text node 'node-vectors' references missing text variable ''.",
+      "kind": "game"
+    },
+    {
+      "file": "variable-token.json",
+      "case": "empty id alone",
+      "sdk": "throws KeyNotFoundException: Dialogue text node 'node-vectors' references missing text variable ''.",
+      "kind": "game"
+    },
+    {
+      "file": "variable-token.json",
+      "case": "id holding a brace",
+      "sdk": "throws KeyNotFoundException: Dialogue text node 'node-vectors' references missing text variable 'a}b'.",
+      "kind": "game"
+    },
+    {
+      "file": "variable-token.json",
+      "case": "a broken token before a token",
+      "sdk": "throws KeyNotFoundException: Dialogue text node 'node-vectors' references missing text variable 'a}b'.",
       "kind": "game"
     }
   ]

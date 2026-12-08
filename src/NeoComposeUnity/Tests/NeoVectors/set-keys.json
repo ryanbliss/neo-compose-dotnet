@@ -477,6 +477,350 @@
       "a": ["a\",\"b", "c"],
       "b": ["a", "b\",\"c"],
       "same": false
+    },
+    {
+      "name": "bool true / pin: Set<bool> [true, true]",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "sets-refused",
+        "cli": "0.93.18",
+        "member": "Flags",
+        "upstream": {
+          "kind": "upstream",
+          "tag": "v0.81.13",
+          "commit": "66ee9dac",
+          "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+          "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+          "case": "bool true"
+        }
+      },
+      "kind": "Bool",
+      "element": "stored",
+      "a": true,
+      "b": true,
+      "same": true
+    },
+    {
+      "name": "bool true / pin: Set<bool> [true, false]",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "sets-stored",
+        "cli": "0.93.18",
+        "member": "Flags",
+        "upstream": {
+          "kind": "upstream",
+          "tag": "v0.81.13",
+          "commit": "66ee9dac",
+          "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+          "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+          "case": "bool true"
+        }
+      },
+      "kind": "Bool",
+      "element": "stored",
+      "a": true,
+      "b": false,
+      "same": false
+    },
+    {
+      "name": "vector2int / pin: Set<Vector2Int> [new(3, 4), new(3, 4)]",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "sets-refused",
+        "cli": "0.93.18",
+        "member": "Cells",
+        "upstream": {
+          "kind": "upstream",
+          "tag": "v0.81.13",
+          "commit": "66ee9dac",
+          "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+          "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+          "case": "vector2int"
+        }
+      },
+      "kind": "Vector2Int",
+      "element": "stored",
+      "a": {
+        "x": 3,
+        "y": 4
+      },
+      "b": {
+        "x": 3,
+        "y": 4
+      },
+      "same": true
+    },
+    {
+      "name": "vector2int / pin: Set<Vector2Int> [new(3, 4), new(4, 3)]",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "sets-stored",
+        "cli": "0.93.18",
+        "member": "Cells",
+        "upstream": {
+          "kind": "upstream",
+          "tag": "v0.81.13",
+          "commit": "66ee9dac",
+          "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+          "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+          "case": "vector2int"
+        }
+      },
+      "kind": "Vector2Int",
+      "element": "stored",
+      "a": {
+        "x": 3,
+        "y": 4
+      },
+      "b": {
+        "x": 4,
+        "y": 3
+      },
+      "same": false
+    },
+    {
+      "name": "vector3 / pin: Set<Vector3> [new(1, 2, 3), new(1, 2, 3)]",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "sets-refused",
+        "cli": "0.93.18",
+        "member": "Points",
+        "upstream": {
+          "kind": "upstream",
+          "tag": "v0.81.13",
+          "commit": "66ee9dac",
+          "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+          "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+          "case": "vector3"
+        }
+      },
+      "kind": "Vector3",
+      "element": "stored",
+      "a": {
+        "x": "3f800000",
+        "y": "40000000",
+        "z": "40400000"
+      },
+      "b": {
+        "x": "3f800000",
+        "y": "40000000",
+        "z": "40400000"
+      },
+      "same": true
+    },
+    {
+      "name": "vector3 / pin: Set<Vector3> [new(1, 2, 3), new(1, 2, 4)]",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "sets-stored",
+        "cli": "0.93.18",
+        "member": "Points",
+        "upstream": {
+          "kind": "upstream",
+          "tag": "v0.81.13",
+          "commit": "66ee9dac",
+          "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+          "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+          "case": "vector3"
+        }
+      },
+      "kind": "Vector3",
+      "element": "stored",
+      "a": {
+        "x": "3f800000",
+        "y": "40000000",
+        "z": "40400000"
+      },
+      "b": {
+        "x": "3f800000",
+        "y": "40000000",
+        "z": "40800000"
+      },
+      "same": false
+    },
+    {
+      "name": "vector3int / pin: Set<Vector3Int> [new(-1, 0, 1), new(-1, 0, 1)]",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "sets-refused",
+        "cli": "0.93.18",
+        "member": "Steps",
+        "upstream": {
+          "kind": "upstream",
+          "tag": "v0.81.13",
+          "commit": "66ee9dac",
+          "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+          "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+          "case": "vector3int"
+        }
+      },
+      "kind": "Vector3Int",
+      "element": "stored",
+      "a": {
+        "x": -1,
+        "y": 0,
+        "z": 1
+      },
+      "b": {
+        "x": -1,
+        "y": 0,
+        "z": 1
+      },
+      "same": true
+    },
+    {
+      "name": "vector3int / pin: Set<Vector3Int> [new(-1, 0, 1), new(-1, 0, 2)]",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "sets-stored",
+        "cli": "0.93.18",
+        "member": "Steps",
+        "upstream": {
+          "kind": "upstream",
+          "tag": "v0.81.13",
+          "commit": "66ee9dac",
+          "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+          "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+          "case": "vector3int"
+        }
+      },
+      "kind": "Vector3Int",
+      "element": "stored",
+      "a": {
+        "x": -1,
+        "y": 0,
+        "z": 1
+      },
+      "b": {
+        "x": -1,
+        "y": 0,
+        "z": 2
+      },
+      "same": false
+    },
+    {
+      "name": "color / pin: Set<Color> [new(1, 0.5, 0, 1), new(1, 0.5, 0, 1)]",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "sets-refused",
+        "cli": "0.93.18",
+        "member": "Tints",
+        "upstream": {
+          "kind": "upstream",
+          "tag": "v0.81.13",
+          "commit": "66ee9dac",
+          "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+          "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+          "case": "color"
+        }
+      },
+      "kind": "Color",
+      "element": "stored",
+      "a": {
+        "r": "3f800000",
+        "g": "3f000000",
+        "b": "00000000",
+        "a": "3f800000"
+      },
+      "b": {
+        "r": "3f800000",
+        "g": "3f000000",
+        "b": "00000000",
+        "a": "3f800000"
+      },
+      "same": true
+    },
+    {
+      "name": "color / pin: Set<Color> [new(1, 0.5, 0, 1), new(1, 0.5, 0, 0.5)]",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "sets-stored",
+        "cli": "0.93.18",
+        "member": "Tints",
+        "upstream": {
+          "kind": "upstream",
+          "tag": "v0.81.13",
+          "commit": "66ee9dac",
+          "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+          "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+          "case": "color"
+        }
+      },
+      "kind": "Color",
+      "element": "stored",
+      "a": {
+        "r": "3f800000",
+        "g": "3f000000",
+        "b": "00000000",
+        "a": "3f800000"
+      },
+      "b": {
+        "r": "3f800000",
+        "g": "3f000000",
+        "b": "00000000",
+        "a": "3f000000"
+      },
+      "same": false
+    },
+    {
+      "name": "audio / pin: Set<AudioClipInfo> [AudioClips.Chime]",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "sets-stored",
+        "cli": "0.93.18",
+        "member": "Clips",
+        "upstream": {
+          "kind": "upstream",
+          "tag": "v0.81.13",
+          "commit": "66ee9dac",
+          "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+          "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+          "case": "audio"
+        }
+      },
+      "kind": "Audio",
+      "element": "stored",
+      "a": {
+        "fileId": "clip-1"
+      },
+      "b": {
+        "fileId": "71710000-0000-4000-8000-000000000336"
+      },
+      "same": false
+    },
+    {
+      "name": "enum entry / pin: Set<ToolKind> [.Pickaxe, .Shovel]",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "sets-stored",
+        "cli": "0.93.18",
+        "member": "Tools",
+        "upstream": {
+          "kind": "upstream",
+          "tag": "v0.81.13",
+          "commit": "66ee9dac",
+          "path": "src/NeoComposeUnity/Tests/NeoSetEntryKeyParityFixture.cs",
+          "blob": "163ceb45ad80bc913b6d133855a98cd7629ac25a",
+          "case": "enum entry"
+        }
+      },
+      "kind": "Enum",
+      "element": "stored",
+      "a": ["option-a"],
+      "b": ["71710000-0000-4000-8000-000000000324"],
+      "same": false
     }
   ]
 }

@@ -1,0 +1,460 @@
+{
+  "format": "neo-vectors/export-tables/1",
+  "cases": [
+    {
+      "name": "contract: export schema",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "experiment/neo-authoring/pin-0.93.18/pins.json",
+        "section": "target.schemaVersion"
+      },
+      "table": "export-schema",
+      "version": 46
+    },
+    {
+      "name": "contract: member kind Null",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Null",
+      "ordinal": 0
+    },
+    {
+      "name": "contract: member kind Bool",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Bool",
+      "ordinal": 1
+    },
+    {
+      "name": "contract: member kind Int",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Int",
+      "ordinal": 2
+    },
+    {
+      "name": "contract: member kind String",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "String",
+      "ordinal": 3
+    },
+    {
+      "name": "contract: member kind Float",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Float",
+      "ordinal": 4
+    },
+    {
+      "name": "contract: member kind Dictionary",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Dictionary",
+      "ordinal": 5
+    },
+    {
+      "name": "contract: member kind List",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "List",
+      "ordinal": 6
+    },
+    {
+      "name": "contract: member kind Class",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Class",
+      "ordinal": 7
+    },
+    {
+      "name": "contract: member kind Enum",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Enum",
+      "ordinal": 8
+    },
+    {
+      "name": "contract: member kind Lookup",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Lookup",
+      "ordinal": 9
+    },
+    {
+      "name": "contract: member kind NSProperty",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "NSProperty",
+      "ordinal": 10
+    },
+    {
+      "name": "contract: member kind Sprite",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Sprite",
+      "ordinal": 11
+    },
+    {
+      "name": "contract: member kind Audio",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Audio",
+      "ordinal": 12
+    },
+    {
+      "name": "contract: member kind Function",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Function",
+      "ordinal": 13
+    },
+    {
+      "name": "contract: member kind Vector2",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Vector2",
+      "ordinal": 14
+    },
+    {
+      "name": "contract: member kind Vector2Int",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Vector2Int",
+      "ordinal": 15
+    },
+    {
+      "name": "contract: member kind Vector3",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Vector3",
+      "ordinal": 16
+    },
+    {
+      "name": "contract: member kind Vector3Int",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Vector3Int",
+      "ordinal": 17
+    },
+    {
+      "name": "contract: member kind DialogueLookup",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "DialogueLookup",
+      "ordinal": 18
+    },
+    {
+      "name": "contract: member kind Color",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Color",
+      "ordinal": 19
+    },
+    {
+      "name": "contract: member kind Decimal",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Decimal",
+      "ordinal": 20
+    },
+    {
+      "name": "contract: member kind Generic",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Generic",
+      "ordinal": 21
+    },
+    {
+      "name": "contract: member kind Interface",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Interface",
+      "ordinal": 22
+    },
+    {
+      "name": "contract: member kind NSFunction",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "NSFunction",
+      "ordinal": 23
+    },
+    {
+      "name": "contract: member kind FunctionRef",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "FunctionRef",
+      "ordinal": 24
+    },
+    {
+      "name": "contract: member kind NSDelegate",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "NSDelegate",
+      "ordinal": 25
+    },
+    {
+      "name": "contract: member kind NSAction",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "NSAction",
+      "ordinal": 26
+    },
+    {
+      "name": "contract: member kind Variant",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Variant",
+      "ordinal": 27
+    },
+    {
+      "name": "contract: member kind Set",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Set",
+      "ordinal": 28
+    },
+    {
+      "name": "contract: member kind Reference",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Reference",
+      "ordinal": 29
+    },
+    {
+      "name": "contract: member kind Tuple",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-kind-enum.ts",
+        "section": "MemberKind"
+      },
+      "table": "member-kind",
+      "kind": "Tuple",
+      "ordinal": 30
+    },
+    {
+      "name": "contract: storage kind Inherit",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-storage.ts",
+        "section": "MemberStorageKind"
+      },
+      "table": "storage-kind",
+      "kind": "Inherit",
+      "ordinal": 0
+    },
+    {
+      "name": "contract: storage kind Immutable",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-storage.ts",
+        "section": "MemberStorageKind"
+      },
+      "table": "storage-kind",
+      "kind": "Immutable",
+      "ordinal": 1
+    },
+    {
+      "name": "contract: storage kind Save",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-storage.ts",
+        "section": "MemberStorageKind"
+      },
+      "table": "storage-kind",
+      "kind": "Save",
+      "ordinal": 2
+    },
+    {
+      "name": "contract: storage kind Session",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-storage.ts",
+        "section": "MemberStorageKind"
+      },
+      "table": "storage-kind",
+      "kind": "Session",
+      "ordinal": 3
+    },
+    {
+      "name": "contract: storage kind Writable",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-storage.ts",
+        "section": "MemberStorageKind"
+      },
+      "table": "storage-kind",
+      "kind": "Writable",
+      "ordinal": 4
+    },
+    {
+      "name": "contract: storage kind User",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "packages/models/src/members/member-storage.ts",
+        "section": "MemberStorageKind"
+      },
+      "table": "storage-kind",
+      "kind": "User",
+      "ordinal": 5
+    }
+  ]
+}

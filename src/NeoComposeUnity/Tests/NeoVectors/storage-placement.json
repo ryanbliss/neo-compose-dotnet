@@ -1,0 +1,370 @@
+{
+  "format": "neo-vectors/storage-placement/1",
+  "cases": [
+    {
+      "name": "contract: Inherit under Immutable",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Inherit",
+      "holder": "Immutable",
+      "placed": "Immutable"
+    },
+    {
+      "name": "contract: Inherit under Save",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Inherit",
+      "holder": "Save",
+      "placed": "Save"
+    },
+    {
+      "name": "contract: Inherit under Session",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Inherit",
+      "holder": "Session",
+      "placed": "Session"
+    },
+    {
+      "name": "contract: Inherit under User",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Inherit",
+      "holder": "User",
+      "placed": "User"
+    },
+    {
+      "name": "contract: Immutable under Immutable",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Immutable",
+      "holder": "Immutable",
+      "placed": "Immutable"
+    },
+    {
+      "name": "contract: Immutable under Save",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Immutable",
+      "holder": "Save",
+      "placed": "Immutable"
+    },
+    {
+      "name": "contract: Immutable under Session",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Immutable",
+      "holder": "Session",
+      "placed": "Immutable"
+    },
+    {
+      "name": "contract: Immutable under User",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Immutable",
+      "holder": "User",
+      "placed": "Immutable"
+    },
+    {
+      "name": "contract: Save under Immutable",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Save",
+      "holder": "Immutable",
+      "placed": "Save"
+    },
+    {
+      "name": "contract: Save under Save",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Save",
+      "holder": "Save",
+      "placed": "Save"
+    },
+    {
+      "name": "contract: Save under Session",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Save",
+      "holder": "Session",
+      "placed": "Save"
+    },
+    {
+      "name": "contract: Save under User",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Save",
+      "holder": "User",
+      "placed": "Save"
+    },
+    {
+      "name": "contract: Session under Immutable",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Session",
+      "holder": "Immutable",
+      "placed": "Session"
+    },
+    {
+      "name": "contract: Session under Save",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Session",
+      "holder": "Save",
+      "placed": "Session"
+    },
+    {
+      "name": "contract: Session under Session",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Session",
+      "holder": "Session",
+      "placed": "Session"
+    },
+    {
+      "name": "contract: Session under User",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Session",
+      "holder": "User",
+      "placed": "Session"
+    },
+    {
+      "name": "contract: Writable under Immutable",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Writable",
+      "holder": "Immutable",
+      "placed": "Session"
+    },
+    {
+      "name": "contract: Writable under Save",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Writable",
+      "holder": "Save",
+      "placed": "Save"
+    },
+    {
+      "name": "contract: Writable under Session",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Writable",
+      "holder": "Session",
+      "placed": "Session"
+    },
+    {
+      "name": "contract: Writable under User",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "Writable",
+      "holder": "User",
+      "placed": "User"
+    },
+    {
+      "name": "contract: User under Immutable",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "User",
+      "holder": "Immutable",
+      "placed": "User"
+    },
+    {
+      "name": "contract: User under Save",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "User",
+      "holder": "Save",
+      "placed": "User"
+    },
+    {
+      "name": "contract: User under Session",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "User",
+      "holder": "Session",
+      "placed": "User"
+    },
+    {
+      "name": "contract: User under User",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "declared": "User",
+      "holder": "User",
+      "placed": "User"
+    },
+    {
+      "name": "contract: a static under no constraint",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "constraint": null,
+      "placed": "Session"
+    },
+    {
+      "name": "contract: a static under Inherit",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "constraint": "Inherit",
+      "placed": "Session"
+    },
+    {
+      "name": "contract: a static under Immutable",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "constraint": "Immutable",
+      "placed": "Immutable"
+    },
+    {
+      "name": "contract: a static under Save",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "constraint": "Save",
+      "placed": "Save"
+    },
+    {
+      "name": "contract: a static under Session",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "constraint": "Session",
+      "placed": "Session"
+    },
+    {
+      "name": "contract: a static under Writable",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "constraint": "Writable",
+      "placed": "Session"
+    },
+    {
+      "name": "contract: a static under User",
+      "source": {
+        "kind": "contract",
+        "commit": "c9c4ed47a",
+        "path": "docs/neo-authoring/language.html",
+        "section": "contracts"
+      },
+      "constraint": "User",
+      "placed": "User"
+    }
+  ]
+}

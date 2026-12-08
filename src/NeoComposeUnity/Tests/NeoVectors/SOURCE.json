@@ -1,5 +1,5 @@
 {
-  "$comment": "T754, T857. Each file here is a byte-for-byte copy of a vector file of the neo-graph-object-db repository at its entry's commit, read from path there; lastChanged is the commit that last changed it. NeoVectorParityTests checks that these entries are exactly the vector files in this folder and checks each digest before running the file. Re-vendor by copying the file again and updating its commit and digest; never edit a vendored file.",
+  "$comment": "T754, T857, T884. Each file here is a byte-for-byte copy of a vector file of the neo-graph-object-db repository at its entry's commit, read from path there; lastChanged is the commit that last changed it. NeoVectorParityTests checks that these entries are exactly the vector files in this folder and checks each digest before running the file. Re-vendor by copying the file again and updating its commit and digest; never edit a vendored file.",
   "repository": "neo-graph-object-db",
   "files": [
     {
@@ -12,16 +12,16 @@
     {
       "file": "set-keys.json",
       "path": "packages/neo-contracts/test/cross-language/set-keys.json",
-      "commit": "3f6e630333fdc16f4cbe793801d9282befe7cb1e",
-      "lastChanged": "ec2341d95e90c254bac0b901967b80d4b94e1ef1",
-      "sha256": "87fd6933638aad970902480f049724e26f33d088712684b33d0d5dd83ed94fec"
+      "commit": "fb73c11f080fe0cf1c2e1282d34bf0bd6dea0fa3",
+      "lastChanged": "9330e10eebc43bfaf019ee4b71987556146a9eb5",
+      "sha256": "73303f8b4db7f341d4ec1a216fa6222bf2e260146b2e79caba088c43319796d3"
     },
     {
       "file": "decimal-arithmetic.json",
       "path": "packages/neo-runtime/test/cross-language/decimal-arithmetic.json",
-      "commit": "3f6e630333fdc16f4cbe793801d9282befe7cb1e",
-      "lastChanged": "ec2341d95e90c254bac0b901967b80d4b94e1ef1",
-      "sha256": "ea029801c56274209fb098930a15bbeaeb2583733c767d00853121c171c719af"
+      "commit": "fb73c11f080fe0cf1c2e1282d34bf0bd6dea0fa3",
+      "lastChanged": "9330e10eebc43bfaf019ee4b71987556146a9eb5",
+      "sha256": "b41b682e24a11059a4ac80ae34cd74fdf9102877582f6a25c952acf8ebd86b0a"
     },
     {
       "file": "random.json",
@@ -50,6 +50,34 @@
       "commit": "4115ee2d66e6b25b3e693f6987f3c7ed3feba4a8",
       "lastChanged": "9dc5f0e8d2332a779c77a4cd5e26f344bcc13618",
       "sha256": "9ad152b4cd6c1a37063bc45dab80152a3b7ca752a9213e33a4300e674953a793"
+    },
+    {
+      "file": "member-chain.json",
+      "path": "packages/neo-contracts/test/cross-language/member-chain.json",
+      "commit": "fb73c11f080fe0cf1c2e1282d34bf0bd6dea0fa3",
+      "lastChanged": "9330e10eebc43bfaf019ee4b71987556146a9eb5",
+      "sha256": "6992b3c049a457ce2f943fc1d33d1db68f0565f9b9000e46dbbf6e4e393fc918"
+    },
+    {
+      "file": "storage-placement.json",
+      "path": "packages/neo-contracts/test/cross-language/storage-placement.json",
+      "commit": "fb73c11f080fe0cf1c2e1282d34bf0bd6dea0fa3",
+      "lastChanged": "9330e10eebc43bfaf019ee4b71987556146a9eb5",
+      "sha256": "ed4f13f15ec617673f8d0541694d7e2d0ce36dfcb96caa3df20a960c2543edb8"
+    },
+    {
+      "file": "export-tables.json",
+      "path": "packages/neo-contracts/test/cross-language/export-tables.json",
+      "commit": "fb73c11f080fe0cf1c2e1282d34bf0bd6dea0fa3",
+      "lastChanged": "9330e10eebc43bfaf019ee4b71987556146a9eb5",
+      "sha256": "669d4bb11937005d905e33a778810ab1454c21d1be1bb1de8c324167d6585753"
+    },
+    {
+      "file": "variable-token.json",
+      "path": "packages/neo-contracts/test/cross-language/variable-token.json",
+      "commit": "fb73c11f080fe0cf1c2e1282d34bf0bd6dea0fa3",
+      "lastChanged": "5c8a25cc640737a7a5e9c0bbe6bfc61f9be92484",
+      "sha256": "c1bdf359f8e2b8989f61b6360b29f7da3bbba2e787f7c9a76c342fa81954b0c0"
     }
   ]
 }

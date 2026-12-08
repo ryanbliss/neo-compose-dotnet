@@ -1,5 +1,5 @@
 {
-  "format": "neo-vectors/decimal-arithmetic/1",
+  "format": "neo-vectors/decimal-arithmetic/2",
   "cases": [
     {
       "name": "upstream 0: add(0.1, 0.2)",
@@ -1433,6 +1433,812 @@
       "op": "subtract",
       "args": ["1.1", "0.2"],
       "result": "0.9"
+    },
+    {
+      "name": "upstream 45: toDecimal(0.1, 20)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 45
+      },
+      "op": "toDecimal",
+      "args": ["3fb999999999999a", 20],
+      "result": "0.10000000000000000555"
+    },
+    {
+      "name": "upstream 46: toDecimal(0.1, 28)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 46
+      },
+      "op": "toDecimal",
+      "args": ["3fb999999999999a", 28],
+      "result": "0.1000000000000000055511151231"
+    },
+    {
+      "name": "upstream 47: toDecimal(0.1, 17)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 47
+      },
+      "op": "toDecimal",
+      "args": ["3fb999999999999a", 17],
+      "result": "0.10000000000000001"
+    },
+    {
+      "name": "upstream 48: toDecimal(0.3, 20)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 48
+      },
+      "op": "toDecimal",
+      "args": ["3fd3333333333333", 20],
+      "result": "0.29999999999999998890"
+    },
+    {
+      "name": "upstream 49: toDecimal(0.5, 3)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 49
+      },
+      "op": "toDecimal",
+      "args": ["3fe0000000000000", 3],
+      "result": "0.5"
+    },
+    {
+      "name": "upstream 50: toDecimal(-0.5, 1)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 50
+      },
+      "op": "toDecimal",
+      "args": ["bfe0000000000000", 1],
+      "result": "-0.5"
+    },
+    {
+      "name": "upstream 51: toDecimal(1e+21, 0)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 51
+      },
+      "op": "toDecimal",
+      "args": ["444b1ae4d6e2ef50", 0],
+      "result": "1000000000000000000000"
+    },
+    {
+      "name": "upstream 52: toDecimal(123.456, 10)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 52
+      },
+      "op": "toDecimal",
+      "args": ["405edd2f1a9fbe77", 10],
+      "result": "123.4560000000"
+    },
+    {
+      "name": "upstream 53: toDecimal(0, 5)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 53
+      },
+      "op": "toDecimal",
+      "args": ["0000000000000000", 5],
+      "result": "0"
+    },
+    {
+      "name": "upstream 54: toDecimal(-0, 2)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 54
+      },
+      "op": "toDecimal",
+      "args": ["8000000000000000", 2],
+      "result": "0"
+    },
+    {
+      "name": "upstream 55: toDecimal(1e+30, 0)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 55
+      },
+      "op": "toDecimal",
+      "args": ["46293e5939a08cea", 0],
+      "error": "overflow"
+    },
+    {
+      "name": "upstream 56: toDecimal(9.313225746154785e-10, 28)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 56
+      },
+      "op": "toDecimal",
+      "args": ["3e10000000000000", 28],
+      "result": "0.0000000009313225746154785156"
+    },
+    {
+      "name": "upstream 60: toDecimal(0.5, 29)",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoDecimalParityFixture.cs",
+        "blob": "d96bb047a293a41bff7cd7b46a4188d0f23fdf4d",
+        "vector": 60
+      },
+      "op": "toDecimal",
+      "args": ["3fe0000000000000", 29],
+      "error": "digits-range"
+    },
+    {
+      "name": "pin: max(1.0, 1.00)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "max-tie",
+        "cli": "0.93.18"
+      },
+      "op": "max",
+      "args": ["1.0", "1.00"],
+      "result": "1.0"
+    },
+    {
+      "name": "pin: max(1.00, 1.0)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "max-tie-reversed",
+        "cli": "0.93.18"
+      },
+      "op": "max",
+      "args": ["1.00", "1.0"],
+      "result": "1.00"
+    },
+    {
+      "name": "pin: min(1.0, 1.00)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "min-tie",
+        "cli": "0.93.18"
+      },
+      "op": "min",
+      "args": ["1.0", "1.00"],
+      "result": "1.0"
+    },
+    {
+      "name": "pin: min(1.00, 1.0)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "min-tie-reversed",
+        "cli": "0.93.18"
+      },
+      "op": "min",
+      "args": ["1.00", "1.0"],
+      "result": "1.00"
+    },
+    {
+      "name": "pin: max(0.0, 0)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "max-zero-tie",
+        "cli": "0.93.18"
+      },
+      "op": "max",
+      "args": ["0.0", "0"],
+      "result": "0.0"
+    },
+    {
+      "name": "pin: min(0, 0.00)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "min-zero-tie",
+        "cli": "0.93.18"
+      },
+      "op": "min",
+      "args": ["0", "0.00"],
+      "result": "0"
+    },
+    {
+      "name": "pin: max(-2.50, -2.5)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "max-negative-tie",
+        "cli": "0.93.18"
+      },
+      "op": "max",
+      "args": ["-2.50", "-2.5"],
+      "result": "-2.50"
+    },
+    {
+      "name": "pin: min(-2.5, -2.50)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "min-negative-tie",
+        "cli": "0.93.18"
+      },
+      "op": "min",
+      "args": ["-2.5", "-2.50"],
+      "result": "-2.5"
+    },
+    {
+      "name": "pin: max(2.5, 10)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "max",
+        "cli": "0.93.18"
+      },
+      "op": "max",
+      "args": ["2.5", "10"],
+      "result": "10"
+    },
+    {
+      "name": "pin: min(2.5, 10)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "min",
+        "cli": "0.93.18"
+      },
+      "op": "min",
+      "args": ["2.5", "10"],
+      "result": "2.5"
+    },
+    {
+      "name": "pin: max(-0.001, 0)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "max-across-zero",
+        "cli": "0.93.18"
+      },
+      "op": "max",
+      "args": ["-0.001", "0"],
+      "result": "0"
+    },
+    {
+      "name": "pin: min(-0.001, 0)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "min-across-zero",
+        "cli": "0.93.18"
+      },
+      "op": "min",
+      "args": ["-0.001", "0"],
+      "result": "-0.001"
+    },
+    {
+      "name": "pin: max(-9999999999999999999999999999, 9999999999999999999999999999)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "max-bounds",
+        "cli": "0.93.18"
+      },
+      "op": "max",
+      "args": ["-9999999999999999999999999999", "9999999999999999999999999999"],
+      "result": "9999999999999999999999999999"
+    },
+    {
+      "name": "pin: min(0.0000000000000000000000000001, 0.00)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "min-scale",
+        "cli": "0.93.18"
+      },
+      "op": "min",
+      "args": ["0.0000000000000000000000000001", "0.00"],
+      "result": "0.00"
+    },
+    {
+      "name": "pin: toDecimal(0.1, 28)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-tenth-28",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["3fb99999a0000000", 28],
+      "result": "0.100000001490116119384765625"
+    },
+    {
+      "name": "pin: toDecimal(0.1, 20)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-tenth-20",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["3fb99999a0000000", 20],
+      "result": "0.10000000149011611938"
+    },
+    {
+      "name": "pin: toDecimal(0.1, 9)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-tenth-9",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["3fb99999a0000000", 9],
+      "result": "0.100000001"
+    },
+    {
+      "name": "pin: toDecimal(0.1, 1)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-tenth-1",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["3fb99999a0000000", 1],
+      "result": "0.1"
+    },
+    {
+      "name": "pin: toDecimal(0.5, 3)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-half-3",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["3fe0000000000000", 3],
+      "result": "0.5"
+    },
+    {
+      "name": "pin: toDecimal(-0.5, 1)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-negative-half-1",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["bfe0000000000000", 1],
+      "result": "-0.5"
+    },
+    {
+      "name": "pin: toDecimal(0.5, 0)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-half-0",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["3fe0000000000000", 0],
+      "result": "0"
+    },
+    {
+      "name": "pin: toDecimal(1.5, 0)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-one-and-half-0",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["3ff8000000000000", 0],
+      "result": "2"
+    },
+    {
+      "name": "pin: toDecimal(2.5, 0)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-two-and-half-0",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["4004000000000000", 0],
+      "result": "2"
+    },
+    {
+      "name": "pin: toDecimal(3.5, 0)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-three-and-half-0",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["400c000000000000", 0],
+      "result": "4"
+    },
+    {
+      "name": "pin: toDecimal(-2.5, 0)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-negative-two-and-half-0",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["c004000000000000", 0],
+      "result": "-2"
+    },
+    {
+      "name": "pin: toDecimal(-0.5, 0)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-negative-half-0",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["bfe0000000000000", 0],
+      "result": "0"
+    },
+    {
+      "name": "pin: toDecimal(0.125, 2)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-eighth-2",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["3fc0000000000000", 2],
+      "result": "0.12"
+    },
+    {
+      "name": "pin: toDecimal(0.375, 2)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-three-eighths-2",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["3fd8000000000000", 2],
+      "result": "0.38"
+    },
+    {
+      "name": "pin: toDecimal(0.0, 5)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-zero-5",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["0000000000000000", 5],
+      "result": "0"
+    },
+    {
+      "name": "pin: toDecimal(7.0, 0)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-seven-0",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["401c000000000000", 0],
+      "result": "7"
+    },
+    {
+      "name": "pin: toDecimal(-7.25, 1)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-negative-7-25-1",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["c01d000000000000", 1],
+      "result": "-7.2"
+    },
+    {
+      "name": "pin: toDecimal(123.456, 10)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-123-456-10",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["405edd2f20000000", 10],
+      "result": "123.4560012817"
+    },
+    {
+      "name": "pin: toDecimal(16777216.0, 0)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-2-pow-24-0",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["4170000000000000", 0],
+      "result": "16777216"
+    },
+    {
+      "name": "pin: toDecimal(1e21, 0)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-1e21-0",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["444b1ae4e0000000", 0],
+      "result": "1000000020040877342720"
+    },
+    {
+      "name": "pin: toDecimal(9.313225746154785e-10, 28)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-2-pow-minus-30-28",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["3e10000000000000", 28],
+      "result": "0.0000000009313225746154785156"
+    },
+    {
+      "name": "pin: toDecimal(1e30, 0)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-1e30-0",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["46293e5940000000", 0],
+      "error": "overflow"
+    },
+    {
+      "name": "pin: toDecimal(0.5, 29)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-half-29",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["3fe0000000000000", 29],
+      "error": "digits-range"
+    },
+    {
+      "name": "pin: toDecimal(0.5, -1)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-half-minus-1",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["3fe0000000000000", -1],
+      "error": "digits-range"
+    },
+    {
+      "name": "pin: toDecimal(-0, 2)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-negative-zero-2",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["8000000000000000", 2],
+      "result": "0"
+    },
+    {
+      "name": "pin: toDecimal(-0, 0)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-decimal-negative-zero-0",
+        "cli": "0.93.18"
+      },
+      "op": "toDecimal",
+      "args": ["8000000000000000", 0],
+      "result": "0"
+    },
+    {
+      "name": "pin: toFloat(0.1)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-float-tenth",
+        "cli": "0.93.18"
+      },
+      "op": "toFloat",
+      "args": ["0.1"],
+      "result": "3dcccccd"
+    },
+    {
+      "name": "pin: toFloat(-0.1)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-float-negative-tenth",
+        "cli": "0.93.18"
+      },
+      "op": "toFloat",
+      "args": ["-0.1"],
+      "result": "bdcccccd"
+    },
+    {
+      "name": "pin: toFloat(2.5)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-float-two-and-half",
+        "cli": "0.93.18"
+      },
+      "op": "toFloat",
+      "args": ["2.5"],
+      "result": "40200000"
+    },
+    {
+      "name": "pin: toFloat(9999999999999999999999999999)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-float-28-nines",
+        "cli": "0.93.18"
+      },
+      "op": "toFloat",
+      "args": ["9999999999999999999999999999"],
+      "result": "6e013f39"
+    },
+    {
+      "name": "pin: toFloat(16777217)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-float-2-pow-24-plus-1",
+        "cli": "0.93.18"
+      },
+      "op": "toFloat",
+      "args": ["16777217"],
+      "result": "4b800000"
+    },
+    {
+      "name": "pin: toFloat(0.0000000000000000000000000001)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-float-scale-28",
+        "cli": "0.93.18"
+      },
+      "op": "toFloat",
+      "args": ["0.0000000000000000000000000001"],
+      "result": "10fd87b6"
+    },
+    {
+      "name": "pin: toFloat(0.3333333333333333333333333333)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "to-float-third",
+        "cli": "0.93.18"
+      },
+      "op": "toFloat",
+      "args": ["0.3333333333333333333333333333"],
+      "result": "3eaaaaab"
+    },
+    {
+      "name": "pin: toFloat(-0.00) of a stored default",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "stored-negative-zero-to-float-sign",
+        "cli": "0.93.18"
+      },
+      "op": "toFloat",
+      "args": ["-0.00"],
+      "result": "80000000"
+    },
+    {
+      "name": "pin: toFloat(0.00) of a stored default",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t860/pin.json",
+        "case": "stored-zero-to-float-sign",
+        "cli": "0.93.18"
+      },
+      "op": "toFloat",
+      "args": ["0.00"],
+      "result": "00000000"
+    },
+    {
+      "name": "pin: toFloat(16777217.000000001) (T845)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t845/oracle.json",
+        "case": "to-float-wide",
+        "cli": "0.93.18"
+      },
+      "op": "toFloat",
+      "args": ["16777217.000000001"],
+      "result": "4b800000"
+    },
+    {
+      "name": "pin: toFloat(1.000000059604644775390626) (T845)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t845/oracle.json",
+        "case": "to-float-near",
+        "cli": "0.93.18"
+      },
+      "op": "toFloat",
+      "args": ["1.000000059604644775390626"],
+      "result": "3f800000"
+    },
+    {
+      "name": "pin: toFloat(1.00000005960464477539062500000001) (T845)",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t845/oracle.json",
+        "case": "to-float-long",
+        "cli": "0.93.18"
+      },
+      "op": "toFloat",
+      "args": ["1.00000005960464477539062500000001"],
+      "error": "operand"
     }
   ]
 }

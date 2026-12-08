@@ -1,0 +1,895 @@
+{
+  "format": "neo-vectors/variable-token/1",
+  "cases": [
+    {
+      "name": "pin: plain-hole line",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t868/pin.json",
+        "case": "plain-hole",
+        "cli": "0.93.18"
+      },
+      "read": "Day {{neo-var:f26e9103-098a-4dae-a97f-59b8ba919c49}}.",
+      "parts": [
+        {
+          "kind": "literal",
+          "text": "Day "
+        },
+        {
+          "kind": "variable",
+          "id": "f26e9103-098a-4dae-a97f-59b8ba919c49"
+        },
+        {
+          "kind": "literal",
+          "text": "."
+        }
+      ]
+    },
+    {
+      "name": "pin: Welcome's Hello line",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t868/pin.json",
+        "case": "plain-hole",
+        "cli": "0.93.18"
+      },
+      "read": "Welcome, friend. I am {{neo-var:382f5c75-2dc3-40b5-b3d2-c8684429d570}} and this is {{neo-var:9b24bcb5-c1cf-4b52-92c5-89335f26803f}}.\nMind the {{neo-var:0e6a48da-02fc-4b3e-845d-55258ba8ad55}} by the well, {{neo-var:27886928-9d21-4cf8-9dc8-526f8671aaf3}}.",
+      "parts": [
+        {
+          "kind": "literal",
+          "text": "Welcome, friend. I am "
+        },
+        {
+          "kind": "variable",
+          "id": "382f5c75-2dc3-40b5-b3d2-c8684429d570"
+        },
+        {
+          "kind": "literal",
+          "text": " and this is "
+        },
+        {
+          "kind": "variable",
+          "id": "9b24bcb5-c1cf-4b52-92c5-89335f26803f"
+        },
+        {
+          "kind": "literal",
+          "text": ".\nMind the "
+        },
+        {
+          "kind": "variable",
+          "id": "0e6a48da-02fc-4b3e-845d-55258ba8ad55"
+        },
+        {
+          "kind": "literal",
+          "text": " by the well, "
+        },
+        {
+          "kind": "variable",
+          "id": "27886928-9d21-4cf8-9dc8-526f8671aaf3"
+        },
+        {
+          "kind": "literal",
+          "text": "."
+        }
+      ]
+    },
+    {
+      "name": "pin: literal-quoted-empty line",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t868/pin.json",
+        "case": "literal-quoted-empty",
+        "cli": "0.93.18"
+      },
+      "read": "Day {{neo-var:453c5fae-9afc-40f4-9169-70c22e76daab}}: {{{{neo-var:}}}}.",
+      "parts": [
+        {
+          "kind": "literal",
+          "text": "Day "
+        },
+        {
+          "kind": "variable",
+          "id": "453c5fae-9afc-40f4-9169-70c22e76daab"
+        },
+        {
+          "kind": "literal",
+          "text": ": {{{{neo-var:}}}}."
+        }
+      ]
+    },
+    {
+      "name": "empty text",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/src/project-source/dialogue-sources.ts",
+        "section": "emitProse: /\\{\\{neo-var:([^}]+)\\}\\}/g"
+      },
+      "read": "",
+      "parts": []
+    },
+    {
+      "name": "no token",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/src/project-source/dialogue-sources.ts",
+        "section": "emitProse: /\\{\\{neo-var:([^}]+)\\}\\}/g"
+      },
+      "read": "Day 3.",
+      "parts": [
+        {
+          "kind": "literal",
+          "text": "Day 3."
+        }
+      ]
+    },
+    {
+      "name": "one token",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/src/project-source/dialogue-sources.ts",
+        "section": "emitProse: /\\{\\{neo-var:([^}]+)\\}\\}/g"
+      },
+      "read": "{{neo-var:a}}",
+      "parts": [
+        {
+          "kind": "variable",
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "literal token beside a hole",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/src/project-source/dialogue-sources.ts",
+        "section": "emitProse: /\\{\\{neo-var:([^}]+)\\}\\}/g"
+      },
+      "read": "Day {{neo-var:h}}: {{neo-var:x}}.",
+      "parts": [
+        {
+          "kind": "literal",
+          "text": "Day "
+        },
+        {
+          "kind": "variable",
+          "id": "h"
+        },
+        {
+          "kind": "literal",
+          "text": ": "
+        },
+        {
+          "kind": "variable",
+          "id": "x"
+        },
+        {
+          "kind": "literal",
+          "text": "."
+        }
+      ]
+    },
+    {
+      "name": "empty id",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/src/project-source/dialogue-sources.ts",
+        "section": "emitProse: /\\{\\{neo-var:([^}]+)\\}\\}/g"
+      },
+      "read": "Day {{neo-var:h}}: {{neo-var:}}.",
+      "parts": [
+        {
+          "kind": "literal",
+          "text": "Day "
+        },
+        {
+          "kind": "variable",
+          "id": "h"
+        },
+        {
+          "kind": "literal",
+          "text": ": {{neo-var:}}."
+        }
+      ]
+    },
+    {
+      "name": "empty id alone",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/src/project-source/dialogue-sources.ts",
+        "section": "emitProse: /\\{\\{neo-var:([^}]+)\\}\\}/g"
+      },
+      "read": "{{neo-var:}}",
+      "parts": [
+        {
+          "kind": "literal",
+          "text": "{{neo-var:}}"
+        }
+      ]
+    },
+    {
+      "name": "opening before a token",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/src/project-source/dialogue-sources.ts",
+        "section": "emitProse: /\\{\\{neo-var:([^}]+)\\}\\}/g"
+      },
+      "read": "Day {{neo-var:{{neo-var:h}}.",
+      "parts": [
+        {
+          "kind": "literal",
+          "text": "Day "
+        },
+        {
+          "kind": "variable",
+          "id": "{{neo-var:h"
+        },
+        {
+          "kind": "literal",
+          "text": "."
+        }
+      ]
+    },
+    {
+      "name": "id holding a brace",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/src/project-source/dialogue-sources.ts",
+        "section": "emitProse: /\\{\\{neo-var:([^}]+)\\}\\}/g"
+      },
+      "read": "{{neo-var:a}b}}",
+      "parts": [
+        {
+          "kind": "literal",
+          "text": "{{neo-var:a}b}}"
+        }
+      ]
+    },
+    {
+      "name": "newline in an id",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/src/project-source/dialogue-sources.ts",
+        "section": "emitProse: /\\{\\{neo-var:([^}]+)\\}\\}/g"
+      },
+      "read": "{{neo-var:a\nb}}",
+      "parts": [
+        {
+          "kind": "variable",
+          "id": "a\nb"
+        }
+      ]
+    },
+    {
+      "name": "nested tokens",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/src/project-source/dialogue-sources.ts",
+        "section": "emitProse: /\\{\\{neo-var:([^}]+)\\}\\}/g"
+      },
+      "read": "{{neo-var:{{neo-var:a}}}}",
+      "parts": [
+        {
+          "kind": "variable",
+          "id": "{{neo-var:a"
+        },
+        {
+          "kind": "literal",
+          "text": "}}"
+        }
+      ]
+    },
+    {
+      "name": "adjacent tokens",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/src/project-source/dialogue-sources.ts",
+        "section": "emitProse: /\\{\\{neo-var:([^}]+)\\}\\}/g"
+      },
+      "read": "{{neo-var:a}}{{neo-var:b}}",
+      "parts": [
+        {
+          "kind": "variable",
+          "id": "a"
+        },
+        {
+          "kind": "variable",
+          "id": "b"
+        }
+      ]
+    },
+    {
+      "name": "trailing brace",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/src/project-source/dialogue-sources.ts",
+        "section": "emitProse: /\\{\\{neo-var:([^}]+)\\}\\}/g"
+      },
+      "read": "{{neo-var:a}}}",
+      "parts": [
+        {
+          "kind": "variable",
+          "id": "a"
+        },
+        {
+          "kind": "literal",
+          "text": "}"
+        }
+      ]
+    },
+    {
+      "name": "leading brace",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/src/project-source/dialogue-sources.ts",
+        "section": "emitProse: /\\{\\{neo-var:([^}]+)\\}\\}/g"
+      },
+      "read": "{{{neo-var:a}}",
+      "parts": [
+        {
+          "kind": "literal",
+          "text": "{"
+        },
+        {
+          "kind": "variable",
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "unterminated token",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/src/project-source/dialogue-sources.ts",
+        "section": "emitProse: /\\{\\{neo-var:([^}]+)\\}\\}/g"
+      },
+      "read": "Day {{neo-var:a",
+      "parts": [
+        {
+          "kind": "literal",
+          "text": "Day {{neo-var:a"
+        }
+      ]
+    },
+    {
+      "name": "one closing brace",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/src/project-source/dialogue-sources.ts",
+        "section": "emitProse: /\\{\\{neo-var:([^}]+)\\}\\}/g"
+      },
+      "read": "{{neo-var:a} b",
+      "parts": [
+        {
+          "kind": "literal",
+          "text": "{{neo-var:a} b"
+        }
+      ]
+    },
+    {
+      "name": "no colon",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/src/project-source/dialogue-sources.ts",
+        "section": "emitProse: /\\{\\{neo-var:([^}]+)\\}\\}/g"
+      },
+      "read": "{{neo-var a}}",
+      "parts": [
+        {
+          "kind": "literal",
+          "text": "{{neo-var a}}"
+        }
+      ]
+    },
+    {
+      "name": "a broken token before a token",
+      "source": {
+        "kind": "contract",
+        "commit": "2dcad52c",
+        "path": "cli/src/project-source/dialogue-sources.ts",
+        "section": "emitProse: /\\{\\{neo-var:([^}]+)\\}\\}/g"
+      },
+      "read": "{{neo-var:a}b}}{{neo-var:c}}",
+      "parts": [
+        {
+          "kind": "literal",
+          "text": "{{neo-var:a}b}}"
+        },
+        {
+          "kind": "variable",
+          "id": "c"
+        }
+      ]
+    },
+    {
+      "name": "pin: plain-hole parts",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t868/pin.json",
+        "case": "plain-hole",
+        "cli": "0.93.18"
+      },
+      "write": [
+        {
+          "kind": "literal",
+          "text": "Day "
+        },
+        {
+          "kind": "variable",
+          "id": "f26e9103-098a-4dae-a97f-59b8ba919c49"
+        },
+        {
+          "kind": "literal",
+          "text": "."
+        }
+      ],
+      "text": "Day {{neo-var:f26e9103-098a-4dae-a97f-59b8ba919c49}}."
+    },
+    {
+      "name": "pin: Welcome's Hello parts",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t868/pin.json",
+        "case": "plain-hole",
+        "cli": "0.93.18"
+      },
+      "write": [
+        {
+          "kind": "literal",
+          "text": "Welcome, friend. I am "
+        },
+        {
+          "kind": "variable",
+          "id": "382f5c75-2dc3-40b5-b3d2-c8684429d570"
+        },
+        {
+          "kind": "literal",
+          "text": " and this is "
+        },
+        {
+          "kind": "variable",
+          "id": "9b24bcb5-c1cf-4b52-92c5-89335f26803f"
+        },
+        {
+          "kind": "literal",
+          "text": ".\nMind the "
+        },
+        {
+          "kind": "variable",
+          "id": "0e6a48da-02fc-4b3e-845d-55258ba8ad55"
+        },
+        {
+          "kind": "literal",
+          "text": " by the well, "
+        },
+        {
+          "kind": "variable",
+          "id": "27886928-9d21-4cf8-9dc8-526f8671aaf3"
+        },
+        {
+          "kind": "literal",
+          "text": "."
+        }
+      ],
+      "text": "Welcome, friend. I am {{neo-var:382f5c75-2dc3-40b5-b3d2-c8684429d570}} and this is {{neo-var:9b24bcb5-c1cf-4b52-92c5-89335f26803f}}.\nMind the {{neo-var:0e6a48da-02fc-4b3e-845d-55258ba8ad55}} by the well, {{neo-var:27886928-9d21-4cf8-9dc8-526f8671aaf3}}."
+    },
+    {
+      "name": "no parts",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [],
+      "text": ""
+    },
+    {
+      "name": "literal only",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [
+        {
+          "kind": "literal",
+          "text": "Day 3."
+        }
+      ],
+      "text": "Day 3."
+    },
+    {
+      "name": "adjacent literals",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [
+        {
+          "kind": "literal",
+          "text": "Day "
+        },
+        {
+          "kind": "literal",
+          "text": "3."
+        }
+      ],
+      "text": "Day 3."
+    },
+    {
+      "name": "empty literal",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [
+        {
+          "kind": "literal",
+          "text": ""
+        },
+        {
+          "kind": "variable",
+          "id": "a"
+        },
+        {
+          "kind": "literal",
+          "text": ""
+        }
+      ],
+      "text": "{{neo-var:a}}"
+    },
+    {
+      "name": "adjacent variables",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [
+        {
+          "kind": "variable",
+          "id": "a"
+        },
+        {
+          "kind": "variable",
+          "id": "b"
+        }
+      ],
+      "text": "{{neo-var:a}}{{neo-var:b}}"
+    },
+    {
+      "name": "newline in a written id",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [
+        {
+          "kind": "variable",
+          "id": "a\nb"
+        }
+      ],
+      "text": "{{neo-var:a\nb}}"
+    },
+    {
+      "name": "id holding the opening",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [
+        {
+          "kind": "literal",
+          "text": "Day "
+        },
+        {
+          "kind": "variable",
+          "id": "{{neo-var:h"
+        },
+        {
+          "kind": "literal",
+          "text": "."
+        }
+      ],
+      "text": "Day {{neo-var:{{neo-var:h}}."
+    },
+    {
+      "name": "brace after a variable",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [
+        {
+          "kind": "variable",
+          "id": "a"
+        },
+        {
+          "kind": "literal",
+          "text": "}"
+        }
+      ],
+      "text": "{{neo-var:a}}}"
+    },
+    {
+      "name": "brace before a variable",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [
+        {
+          "kind": "literal",
+          "text": "{"
+        },
+        {
+          "kind": "variable",
+          "id": "a"
+        }
+      ],
+      "text": "{{{neo-var:a}}"
+    },
+    {
+      "name": "opening without its colon",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [
+        {
+          "kind": "literal",
+          "text": "{{neo-var"
+        },
+        {
+          "kind": "variable",
+          "id": "a"
+        }
+      ],
+      "text": "{{neo-var{{neo-var:a}}"
+    },
+    {
+      "name": "refused: empty id",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [
+        {
+          "kind": "literal",
+          "text": "Day "
+        },
+        {
+          "kind": "variable",
+          "id": ""
+        },
+        {
+          "kind": "literal",
+          "text": "."
+        }
+      ],
+      "refusal": "empty-id"
+    },
+    {
+      "name": "refused: id holding a brace",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [
+        {
+          "kind": "variable",
+          "id": "a}b"
+        }
+      ],
+      "refusal": "id-brace"
+    },
+    {
+      "name": "refused: literal token",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [
+        {
+          "kind": "literal",
+          "text": "Day "
+        },
+        {
+          "kind": "variable",
+          "id": "h"
+        },
+        {
+          "kind": "literal",
+          "text": ": {{neo-var:x}}."
+        }
+      ],
+      "refusal": "literal-token"
+    },
+    {
+      "name": "refused: literal empty token",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [
+        {
+          "kind": "literal",
+          "text": "Day "
+        },
+        {
+          "kind": "variable",
+          "id": "h"
+        },
+        {
+          "kind": "literal",
+          "text": ": {{neo-var:}}."
+        }
+      ],
+      "refusal": "literal-token"
+    },
+    {
+      "name": "refused: literal quoted empty token",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [
+        {
+          "kind": "literal",
+          "text": "Day "
+        },
+        {
+          "kind": "variable",
+          "id": "h"
+        },
+        {
+          "kind": "literal",
+          "text": ": '{{neo-var:}}'."
+        }
+      ],
+      "refusal": "literal-token"
+    },
+    {
+      "name": "refused: opening before a variable",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [
+        {
+          "kind": "literal",
+          "text": "Day {{neo-var:"
+        },
+        {
+          "kind": "variable",
+          "id": "h"
+        },
+        {
+          "kind": "literal",
+          "text": "."
+        }
+      ],
+      "refusal": "literal-token"
+    },
+    {
+      "name": "refused: literal token naming a stored variable",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [
+        {
+          "kind": "literal",
+          "text": "Day "
+        },
+        {
+          "kind": "variable",
+          "id": "h"
+        },
+        {
+          "kind": "literal",
+          "text": " {{neo-var:h}}"
+        }
+      ],
+      "refusal": "literal-token"
+    },
+    {
+      "name": "refused: opening across two literals",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [
+        {
+          "kind": "literal",
+          "text": "Day {{neo-"
+        },
+        {
+          "kind": "literal",
+          "text": "var:x}}"
+        }
+      ],
+      "refusal": "literal-token"
+    },
+    {
+      "name": "refused: literal id holding a brace",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [
+        {
+          "kind": "literal",
+          "text": "{{neo-var:a}b}}"
+        }
+      ],
+      "refusal": "literal-token"
+    },
+    {
+      "name": "refused: literal opening alone",
+      "source": {
+        "kind": "contract",
+        "commit": "1607da01",
+        "path": "docs/tasks.html",
+        "section": "task-868 implementation detail (2), Amendment 01"
+      },
+      "write": [
+        {
+          "kind": "literal",
+          "text": "{{neo-var:"
+        }
+      ],
+      "refusal": "literal-token"
+    }
+  ]
+}
