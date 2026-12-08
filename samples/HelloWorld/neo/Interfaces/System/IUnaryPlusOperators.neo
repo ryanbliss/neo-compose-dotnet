@@ -1,0 +1,12 @@
+/// Defines unary +.
+@id("system_26330e0f-435e-42d7-8ee4-ec6a0b8fd6b9")
+@system(kind: .ScriptRuntime)
+interface IUnaryPlusOperators<
+  @id("system_af0643b9-4758-4105-9085-cf86a48b2a5d")
+  TSelf extends IUnaryPlusOperators<TSelf, TResult>?,
+  @id("system_2b52ac53-cd2b-438f-a026-7723c11c78af")
+  TResult
+> {
+  @id("system_f7ad4584-20c7-47c8-873d-79f46f53ecc2")
+  static abstract TResult operator +(TSelf value);
+}

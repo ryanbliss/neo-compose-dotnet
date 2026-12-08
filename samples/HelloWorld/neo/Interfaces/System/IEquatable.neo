@@ -1,0 +1,10 @@
+/// Defines a type-specific equality method.
+@id("system_48afe7ca-fe39-41b3-8fa3-cdcb780434ac")
+@system(kind: .ScriptRuntime)
+interface IEquatable<
+  @id("system_2e1afe0d-7be4-4aa0-9f4e-0e5f5106304b")
+  T
+> {
+  @id("system_170e360f-473b-4307-b6ea-9f895289b480")
+  bool Equals(T? other);
+}

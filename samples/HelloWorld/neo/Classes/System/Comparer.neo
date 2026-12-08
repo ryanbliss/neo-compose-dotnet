@@ -1,0 +1,29 @@
+/// The base class for comparers. `Default` compares with a type's own ordering.
+@id("system_2848aabe-772e-43a0-b230-c63a36d19a1b")
+@system(kind: .ScriptRuntime)
+abstract class Comparer<
+  @id("system_702840f5-f508-454d-b4a1-80efea8d7fc6")
+  T
+> : IComparer<T>, IComparer {
+  @id("system_b45b77cd-ba29-45c8-85bb-e0c293f0edc2")
+  @system(kind: .ScriptRuntime)
+  public abstract int Compare(T? x, T? y);
+
+  @id("system_37a5ce29-bc05-4fbf-b752-82caebe71e89")
+  @system(kind: .ScriptRuntime)
+  native int IComparer.Compare(object? x, object? y);
+
+  /// A comparer that runs `comparison`.
+  @id("system_66941395-a39c-420b-b3bc-13d01141f4d1")
+  @system(kind: .ScriptRuntime)
+  native public static Comparer<T> Create(NeoDelegate<int, T, T> comparison);
+
+  /// The default comparer for `T`.
+  @id("system_45a2d667-e279-4f86-a264-df95f99dc510")
+  @system(kind: .ScriptRuntime)
+  public static Comparer<T> Default => GetDefault();
+
+  @id("system_53041aa0-ad45-4bf7-a995-367394b660cb")
+  @system(kind: .ScriptRuntime)
+  native private static Comparer<T> GetDefault();
+}

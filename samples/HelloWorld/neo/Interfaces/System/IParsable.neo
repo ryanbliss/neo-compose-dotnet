@@ -1,0 +1,13 @@
+/// Parses a string into a value.
+@id("system_049568c0-7f1d-48b2-afbf-5c266d111693")
+@system(kind: .ScriptRuntime)
+interface IParsable<
+  @id("system_413f198d-ffaa-4210-9505-001f393ab71c")
+  TSelf extends IParsable<TSelf>?
+> {
+  @id("system_f51271d7-27b9-4548-be90-83cb84326478")
+  static abstract TSelf Parse(string s, IFormatProvider? provider);
+
+  @id("system_41bc82ba-473a-4432-bd76-853555484f13")
+  static abstract bool TryParse(@notNullWhen(true) string? s, IFormatProvider? provider, @maybeNullWhen(false) out TSelf result);
+}

@@ -1,0 +1,17 @@
+/// Defines -.
+@id("system_862e5098-092f-4173-bf5d-cbc2e771c610")
+@system(kind: .ScriptRuntime)
+interface ISubtractionOperators<
+  @id("system_a96ee1c0-4d4c-4b5e-b6ac-533b3dcf52e1")
+  TSelf extends ISubtractionOperators<TSelf, TOther, TResult>?,
+  @id("system_187d80cf-5901-452c-b7b0-81db7d87b888")
+  TOther,
+  @id("system_c8d22e18-b794-4650-81de-ccd7ebe43f51")
+  TResult
+> {
+  @id("system_fba13bdf-0a2a-45ed-81e7-5a171cb21b9a")
+  static abstract TResult operator -(TSelf left, TOther right);
+
+  @id("system_15d55b98-0e67-462e-b979-2c23da20a577")
+  static virtual TResult operator checked -(TSelf left, TOther right) => left - right;
+}

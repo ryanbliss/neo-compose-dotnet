@@ -1,0 +1,10 @@
+/// Compares an object's structure for equality with a comparer.
+@id("system_2c8cda3a-6633-4957-8fa4-0304b72a8269")
+@system(kind: .ScriptRuntime)
+interface IStructuralEquatable {
+  @id("system_9b15ce6b-1e49-45d3-9fac-9114e5f0d4c9")
+  bool Equals(object? other, IEqualityComparer comparer);
+
+  @id("system_e848f941-0287-43bd-888b-2fb9f2d9f09b")
+  int GetHashCode(IEqualityComparer comparer);
+}

@@ -2,7 +2,7 @@
 @system(kind: .ScriptRuntime)
 class NeoIndexOutOfRangeError : NeoError {
   @id("system_7e66b321-59ef-5d57-a126-15aee7505321")
-  public NeoIndexOutOfRangeError(string message)
-  : base(message: message) {
+  public NeoIndexOutOfRangeError(string message, NeoError? innerError = null)
+  : base(message: message, innerError: innerError) {
   }
 }

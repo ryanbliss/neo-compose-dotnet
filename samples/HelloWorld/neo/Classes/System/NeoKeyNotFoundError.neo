@@ -2,7 +2,7 @@
 @system(kind: .ScriptRuntime)
 class NeoKeyNotFoundError : NeoError {
   @id("system_0adaa530-dae1-5bc9-a498-de27d719b0c2")
-  public NeoKeyNotFoundError(string message)
-  : base(message: message) {
+  public NeoKeyNotFoundError(string message, NeoError? innerError = null)
+  : base(message: message, innerError: innerError) {
   }
 }

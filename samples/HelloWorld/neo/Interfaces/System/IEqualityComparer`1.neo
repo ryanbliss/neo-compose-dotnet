@@ -1,0 +1,13 @@
+/// Compares two values of a type for equality.
+@id("system_7b45289d-274c-47a7-a924-37560a6b41ef")
+@system(kind: .ScriptRuntime)
+interface IEqualityComparer<
+  @id("system_4b15e41a-8417-4280-897d-ca41f2a44db4")
+  in T
+> {
+  @id("system_e577adfd-264b-49c4-a08a-7aaaf74e553d")
+  bool Equals(T? x, T? y);
+
+  @id("system_19a0cc6b-828a-492a-92f1-cb384d43417f")
+  int GetHashCode(@disallowNull T obj);
+}

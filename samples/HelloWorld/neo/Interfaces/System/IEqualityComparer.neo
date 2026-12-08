@@ -1,0 +1,10 @@
+/// Compares two objects for equality.
+@id("system_ea60b68e-c1f3-4d05-b801-aa93b949a6ae")
+@system(kind: .ScriptRuntime)
+interface IEqualityComparer {
+  @id("system_859d3aa2-947f-4dd1-bd4e-d7b58a0f132e")
+  bool Equals(object? x, object? y);
+
+  @id("system_73306dd0-40e5-4263-b7a5-9c7534ee2766")
+  int GetHashCode(object obj);
+}

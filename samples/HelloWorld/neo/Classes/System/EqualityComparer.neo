@@ -1,0 +1,37 @@
+/// The base class for equality comparers. `Default` compares with a type's own equality.
+@id("system_624b009f-dadc-469f-83be-db6ba3294971")
+@system(kind: .ScriptRuntime)
+abstract class EqualityComparer<
+  @id("system_3f63cff9-bab0-4e6b-aa8e-8081a23931cf")
+  T
+> : IEqualityComparer<T>, IEqualityComparer {
+  /// A comparer that runs `equals` and, when given, `getHashCode`.
+  @id("system_fedbd8cd-50e9-44a4-8a79-6ac3da8f8fc5")
+  @system(kind: .ScriptRuntime)
+  native public static EqualityComparer<T> Create(NeoDelegate<bool, T?, T?> equals, NeoDelegate<int, T>? getHashCode = null);
+
+  /// The default equality comparer for `T`.
+  @id("system_7fbd6464-7ce7-4f14-9df7-5aa1ee4a0a84")
+  @system(kind: .ScriptRuntime)
+  public static EqualityComparer<T> Default => GetDefault();
+
+  @id("system_1199e1ec-4232-42ae-a67f-bb0b889c32c3")
+  @system(kind: .ScriptRuntime)
+  public abstract bool Equals(T? x, T? y);
+
+  @id("system_5df2ea47-f04b-4e44-b6ba-30d40e938483")
+  @system(kind: .ScriptRuntime)
+  native bool IEqualityComparer.Equals(object? x, object? y);
+
+  @id("system_b5d0bc7f-8f01-48c2-a683-98c3f75dac87")
+  @system(kind: .ScriptRuntime)
+  native private static EqualityComparer<T> GetDefault();
+
+  @id("system_8b820172-3b60-40af-aa63-4163cb3e57f3")
+  @system(kind: .ScriptRuntime)
+  public abstract int GetHashCode(@disallowNull T obj);
+
+  @id("system_954562aa-03c7-46bf-be0e-bd0a58e88337")
+  @system(kind: .ScriptRuntime)
+  native int IEqualityComparer.GetHashCode(object obj);
+}

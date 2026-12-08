@@ -513,6 +513,9 @@ namespace NeoCompose.Runtime.NeoScript
                 throw new NSGetterRuntimeError("An IEnumerator is not an IEnumerable. Advance it directly or collect it into a List.");
             if (FindRowClassIdByReference(value, ctx) is not null)
                 return InvokeSequenceMember(value, AcquireCall, ctx);
+            if (elementType is not PrimitiveTypeInfo
+                && (ctx.functionTypeArguments is { Length: > 0 } || NeoNSFunctionRuntime.ContainsGeneric(elementType)))
+                elementType = CloseContextType(elementType, ctx);
             return new ScriptCollectionCursor(value, elementType, ctx);
         }
 

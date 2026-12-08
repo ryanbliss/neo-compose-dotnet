@@ -2,7 +2,7 @@
 @system(kind: .ScriptRuntime)
 class NeoArithmeticError : NeoError {
   @id("system_2f292163-652d-51be-a4d3-e0f908703890")
-  public NeoArithmeticError(string message)
-  : base(message: message) {
+  public NeoArithmeticError(string message, NeoError? innerError = null)
+  : base(message: message, innerError: innerError) {
   }
 }

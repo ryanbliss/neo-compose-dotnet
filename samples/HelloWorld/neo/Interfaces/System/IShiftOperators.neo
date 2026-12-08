@@ -1,0 +1,20 @@
+/// Defines <<, >> and >>>.
+@id("system_9a6fe10c-83b3-4f9d-bc96-2acefc3b7261")
+@system(kind: .ScriptRuntime)
+interface IShiftOperators<
+  @id("system_fb43dada-b09a-4d69-b94b-f32fada82c35")
+  TSelf extends IShiftOperators<TSelf, TOther, TResult>?,
+  @id("system_4737c387-70b7-4d82-aebd-ce835ee32263")
+  TOther,
+  @id("system_04d45ac6-abba-424b-be2b-864f0e49e099")
+  TResult
+> {
+  @id("system_3e8714df-961a-40a5-a6bd-258f4f54e6a3")
+  static abstract TResult operator <<(TSelf value, TOther shiftAmount);
+
+  @id("system_91fbaeec-8087-49bd-82a6-3632d36b0911")
+  static abstract TResult operator >>(TSelf value, TOther shiftAmount);
+
+  @id("system_2536dcbb-4c8e-49d3-9bec-9bd5474c77ae")
+  static abstract TResult operator >>>(TSelf value, TOther shiftAmount);
+}

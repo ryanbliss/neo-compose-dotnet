@@ -16,6 +16,10 @@ namespace NeoCompose.Runtime.NeoScript
         // The table owns equality. This identity map preserves insertion order
         // without additional calls to the scripted comparer.
         private readonly OrderedMap<object, KeyValuePair<object, object?>> entries = new(NeoReferenceEqualityComparer.Instance);
+        // Built only if enumeration encounters a removed identity. The TS
+        // dictionary projects overwrites and removals onto exact key texts.
+        private Dictionary<string, object?>? cursorValuesByText;
+
         internal RuntimeDictionary(NSGetterEvaluator.BoundEquality equality, int capacity = 0)
         {
             Equality = equality;
@@ -72,6 +76,8 @@ namespace NeoCompose.Runtime.NeoScript
         {
             Table.Add(Equality.DictionaryKey(key), value, behavior, out object? storedKey);
             entries.Set(storedKey!, new KeyValuePair<object, object?>(storedKey!, value));
+            if (cursorValuesByText is not null)
+                cursorValuesByText[StoredKeyText(storedKey)] = value;
         }
         public void Add(string key, object? value) => Insert(key, value, NeoInsertBehavior.Throw);
         public bool ContainsKey(string key) => Table.Contains(Equality.DictionaryKey(key));
@@ -80,12 +86,12 @@ namespace NeoCompose.Runtime.NeoScript
             if (!Table.Remove(Equality.DictionaryKey(key), out object? removed))
                 return false;
             entries.Remove(removed!);
+            cursorValuesByText?.Remove(StoredKeyText(removed));
             return true;
         }
         /// <summary>
         /// The stored keys in insertion order. <see cref="TryGetStoredValue"/>
-        /// reads each back by identity, so enumerating calls no scripted
-        /// comparer unless a key is removed along the way.
+        /// reads each back without calling the scripted comparer.
         /// </summary>
         internal object[] StoredKeys()
         {
@@ -98,9 +104,8 @@ namespace NeoCompose.Runtime.NeoScript
 
         /// <summary>
         /// A stored key's current value, found by identity. A key removed since
-        /// is looked up once, as a callback may have added it back under another
-        /// key object, and counts only when the found key has the same key text;
-        /// false if it is gone.
+        /// may have been re-added by a callback as another key object with
+        /// the same text.
         /// </summary>
         internal bool TryGetStoredValue(object storedKey, out object? value)
         {
@@ -109,10 +114,15 @@ namespace NeoCompose.Runtime.NeoScript
                 value = entry.Value;
                 return true;
             }
-            string text = StoredKeyText(storedKey);
-            int slot = Table.IndexOf(Equality.DictionaryKey(text));
-            value = slot < 0 ? null : Table.ValueAt(slot);
-            return slot >= 0 && StoredKeyText(Table.KeyAt(slot)) == text;
+            // Cursors can overlap. Once a snapshot needs text lookup, keep the
+            // index until Clear so subsequent snapshots can reuse it.
+            if (cursorValuesByText is null)
+            {
+                cursorValuesByText = new Dictionary<string, object?>(entries.Count, StringComparer.Ordinal);
+                foreach (var pair in entries.Values)
+                    cursorValuesByText[StoredKeyText(pair.Key)] = pair.Value;
+            }
+            return cursorValuesByText.TryGetValue(StoredKeyText(storedKey), out value);
         }
 
         public bool TryGetValue(string key, out object? value)
@@ -125,6 +135,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             Table.Clear();
             entries.Clear();
+            cursorValuesByText = null;
         }
         public void Add(KeyValuePair<string, object?> item) => Add(item.Key, item.Value);
         public bool Contains(KeyValuePair<string, object?> item) => TryGetValue(item.Key, out object? value) && ReferenceEquals(value, item.Value);

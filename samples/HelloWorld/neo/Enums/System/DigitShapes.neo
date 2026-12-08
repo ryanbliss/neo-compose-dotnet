@@ -1,0 +1,9 @@
+@id("system_94a8cb10-30fb-482c-8898-f3f4a67b8520")
+enum DigitShapes {
+  @id("system_36613ff4-3187-4fd7-9776-d8139d33eac1")
+  Context,
+  @id("system_cc801d45-ee9f-4833-b453-f98546d4408d")
+  None,
+  @id("system_7d84702e-5457-41c7-87ba-b4492b044f18")
+  NativeNational,
+}

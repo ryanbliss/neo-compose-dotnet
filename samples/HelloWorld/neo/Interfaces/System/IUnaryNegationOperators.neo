@@ -1,0 +1,15 @@
+/// Defines unary -.
+@id("system_e35deff5-6bfc-4af9-a865-d738cbf9a883")
+@system(kind: .ScriptRuntime)
+interface IUnaryNegationOperators<
+  @id("system_bd97af01-ec18-42d4-8f82-ef61378112df")
+  TSelf extends IUnaryNegationOperators<TSelf, TResult>?,
+  @id("system_c311c6bb-d67c-4587-9790-9aac7272f7e4")
+  TResult
+> {
+  @id("system_c10537b6-545f-45fb-ab6f-39f8bf8394f8")
+  static abstract TResult operator -(TSelf value);
+
+  @id("system_c5a594fd-774b-4e68-aafe-b0203aebca13")
+  static virtual TResult operator checked -(TSelf value) => -value;
+}

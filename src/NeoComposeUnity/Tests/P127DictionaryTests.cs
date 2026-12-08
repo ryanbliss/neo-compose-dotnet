@@ -604,9 +604,10 @@ namespace NeoCompose.Tests
         // "a", overwrites "c", removes "b" and adds a key back: "b" as the same
         // string object or a fresh equal one, or "B" under a case-insensitive
         // comparer. As in TS, only the same key text reads on: the same object
-        // is found by identity, the others by one lookup.
+        // is found by identity, the others by exact text.
         [TestCase("counting")]
         [TestCase("nonReflexive")]
+        [TestCase("clearNonReflexive")]
         [TestCase("sameKey")]
         [TestCase("freshKey")]
         [TestCase("caseInsensitive")]
@@ -615,7 +616,7 @@ namespace NeoCompose.Tests
             bool mutate = shape is "sameKey" or "freshKey" or "caseInsensitive";
             var comparer = new CountingComparer(shape switch
             {
-                "nonReflexive" => (_, _) => false,
+                "nonReflexive" or "clearNonReflexive" => (_, _) => false,
                 "caseInsensitive" => (entry, candidate) => string.Equals((string?)entry, (string?)candidate, StringComparison.OrdinalIgnoreCase),
                 _ => (entry, candidate) => object.Equals(entry, candidate),
             });
@@ -644,6 +645,13 @@ namespace NeoCompose.Tests
             {
                 [hostId] = (_, _, args, _) =>
                 {
+                    if (shape == "clearNonReflexive" && (string)args[0]! == "a")
+                    {
+                        comparer.Paused = true;
+                        dictionary.Clear();
+                        dictionary.Add(new string('b', 1), 7d);
+                        comparer.Paused = false;
+                    }
                     if (mutate && (string)args[0]! == "a")
                     {
                         // The callback's own lookups may use the comparer.
@@ -704,13 +712,10 @@ namespace NeoCompose.Tests
             {
                 "sameKey" or "freshKey" => new object[] { 1d, 99d, 30d },
                 "caseInsensitive" => new object[] { 1d, 30d },
+                "clearNonReflexive" => new object[] { 1d, 7d },
                 _ => new object[] { 1d, 2d, 3d },
             }));
-            int calls = comparer.Calls;
-            comparer.Calls = 0;
-            if (shape is "freshKey" or "caseInsensitive")
-                dictionary.ContainsKey(removed);
-            Assert.That(calls, Is.EqualTo(comparer.Calls), "only a key re-added under another object costs one lookup");
+            Assert.That(comparer.Calls, Is.Zero, "the cursor never calls the authored comparer");
             if (mutate)
                 Assert.That(dictionary.Keys, Is.EqualTo(new[] { "a", "c", shape == "caseInsensitive" ? "B" : "b" }));
         }

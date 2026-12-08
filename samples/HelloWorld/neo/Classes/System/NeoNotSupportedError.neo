@@ -1,0 +1,8 @@
+@id("system_fc6e9ad1-b51d-4e76-8e67-1d2158e17e05")
+@system(kind: .ScriptRuntime)
+class NeoNotSupportedError : NeoError {
+  @id("system_7c69e3f8-2271-4485-9ffe-4b41b1fb64e7")
+  public NeoNotSupportedError(string message, NeoError? innerError = null)
+  : base(message: message, innerError: innerError) {
+  }
+}

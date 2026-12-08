@@ -1,0 +1,23 @@
+/// Defines <, <=, > and >=.
+@id("system_abcf5861-be29-4daa-941d-50fbd9216d63")
+@system(kind: .ScriptRuntime)
+interface IComparisonOperators<
+  @id("system_bc89c6e7-4016-4f36-9c32-35dc079180c2")
+  TSelf extends IComparisonOperators<TSelf, TOther, TResult>?,
+  @id("system_e00e1faf-fcda-4801-9aec-4dbed4376d53")
+  TOther,
+  @id("system_89fb828a-4f1f-4302-b34c-d63dc35aeaca")
+  TResult
+> : IEqualityOperators<TSelf, TOther, TResult> {
+  @id("system_cfe6eb4a-3920-4f3c-a786-9aa9691ac135")
+  static abstract TResult operator <(TSelf left, TOther right);
+
+  @id("system_dcf0d83c-fd9e-4482-966c-51e3b86d3d4c")
+  static abstract TResult operator <=(TSelf left, TOther right);
+
+  @id("system_998c0afe-bd30-4c9f-a016-d41591711ab7")
+  static abstract TResult operator >(TSelf left, TOther right);
+
+  @id("system_d4d1b770-2fa2-48ea-8b0c-795c0bb712b1")
+  static abstract TResult operator >=(TSelf left, TOther right);
+}

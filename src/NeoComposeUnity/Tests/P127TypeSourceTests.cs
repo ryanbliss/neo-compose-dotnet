@@ -1351,6 +1351,48 @@ namespace NeoCompose.Tests
             Assert.That(child.genericBindings, Is.Null);
         }
 
+        [TestCase(1)]
+        [TestCase(128)]
+        public void BorrowingAnImmutableConstructorArgumentDoesNotReadItsOtherHolders(int holders)
+        {
+            using NeoClient client = BuildClient(data =>
+            {
+                data.classes["carrier"] = Class("carrier", "Reward", new());
+                data.classes["skill"] = Class("skill", "Skill", new());
+                data.classes["skill"].allowedStorage = NeoMemberStorage.Immutable;
+                data.members["skill"] = ClassSlot("skill", "Skill", "skill", null);
+                data.classes["root-class"].schema["Skill"] = "skill";
+                ((ObjectMemberValue)data.values["root-assets-value"]).value!["Skill"] = "gardening";
+                data.values["gardening"] = Obj("gardening", new(), "skill");
+                AddConstructor(data, "reward-ctor", "carrier", new FunctionArgumentTypeInfo
+                {
+                    name = "skill",
+                    type = MemberKind.Class,
+                    classId = "skill",
+                    required = true
+                });
+                data.members["reward-skill"] = ClassSlot("reward-skill", "Skill", "skill", null);
+                data.classes["carrier"].schema["Skill"] = "reward-skill";
+            });
+            for (int index = 0; index < holders; index++)
+                client.SetWritableValue(NeoValueOwnership.Session,
+                    Obj("reward-" + index, new()
+                    {
+                        ["Skill"] = "gardening"
+                    }, "carrier"));
+            var next = Constructed("next", "carrier", "reward-ctor", new()
+            {
+                ["__arg_0__"] = "gardening"
+            });
+            var enclosing = client.BeginGetterReadCapture();
+            var placed = NeoTypeSources.PlaceConstructorArguments(client, next);
+            var capture = client.EndGetterReadCapture(enclosing);
+            int reads = capture.reads?.Count ?? 0;
+            client.RecycleGetterCapture(capture);
+            Assert.That(placed, Is.Null);
+            Assert.That(reads, Is.Zero);
+        }
+
         [Test]
         public void CandidateInterfaceConstructorArgumentKeepsConcreteFieldPlacement()
         {

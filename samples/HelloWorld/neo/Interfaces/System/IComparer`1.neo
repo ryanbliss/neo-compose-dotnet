@@ -1,0 +1,10 @@
+/// Orders two values of a type.
+@id("system_1f354afd-4ed0-419c-8391-d64b935bdd2f")
+@system(kind: .ScriptRuntime)
+interface IComparer<
+  @id("system_bad9d3d1-5548-46a2-bbbd-81ed9163ee6b")
+  in T
+> {
+  @id("system_3fe4c519-4570-49c4-b153-76edf68c5684")
+  int Compare(T? x, T? y);
+}

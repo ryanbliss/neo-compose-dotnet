@@ -1,0 +1,7 @@
+/// Orders two objects.
+@id("system_fd3b283d-2783-483a-b8ab-5d26b5235fe1")
+@system(kind: .ScriptRuntime)
+interface IComparer {
+  @id("system_76c79da7-3789-4595-aee8-96a0d69de3be")
+  int Compare(object? x, object? y);
+}

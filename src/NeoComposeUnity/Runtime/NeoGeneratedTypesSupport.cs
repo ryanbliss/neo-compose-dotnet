@@ -1592,7 +1592,7 @@ namespace NeoCompose.Runtime
                 bindings[parameter.id] = Erased(NeoTypeBindings.OfEntry(client, entry, env));
             }
             TypeBinding construction = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: classId), bindings);
-            if (ClrTypeOf(client, construction) is not Type closed || !requested.IsAssignableFrom(closed) || !SpelledOneWay(closed))
+            if (GeneratedClassType(client, construction) is not Type closed || !requested.IsAssignableFrom(closed))
                 return null;
             var (create, createWritable) = genericClassFactories.GetOrAdd(closed, GenericClassFactories);
             if (node is NeoMemberClassWritable writable && createWritable is not null)
@@ -1600,24 +1600,88 @@ namespace NeoCompose.Runtime
             return create?.Invoke(client, node) as NeoGeneratedClassValue;
         }
 
-        /// <summary>
-        /// Whether generated code names <paramref name="closed"/>'s type
-        /// arguments the same way in every context, as <see cref="ClrTypeOf"/>
-        /// does: scalars, enums and generated classes. A collection
-        /// or vector argument is spelled per context (<c>NeoList&lt;int&gt;</c>,
-        /// <c>NeoReadOnlyVector3</c>), so its construction can't be named here.
-        /// </summary>
-        private static bool SpelledOneWay(Type closed)
+        // A closed generated class uses the writable family for its type
+        // arguments, even when it is read through its read-only interface.
+        private static Type? GeneratedClassType(NeoClient client, TypeBinding binding)
         {
-            foreach (Type argument in closed.GetGenericArguments())
+            var cache = ClrTypeCache(client).GeneratedClasses;
+            if (!cache.TryGetValue(binding, out var result))
             {
-                Type type = Nullable.GetUnderlyingType(argument) ?? argument;
-                if (type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal))
-                    continue;
-                if (!typeof(NeoGeneratedClassValue).IsAssignableFrom(type) || !SpelledOneWay(type))
-                    return false;
+                string id = binding.Head!.ClassId!;
+                result = client.TypeArguments.TryGetClassType(id, out Type definition)
+                    ? Construct(client, definition, binding, ClassParameters(client, id), static (c, b) => GeneratedClassArgument(c, b, writable: true))
+                    : null;
+                cache[binding] = result;
             }
-            return true;
+            return result;
+        }
+
+        private static Type? GeneratedClassArgument(NeoClient client, TypeBinding binding, bool writable)
+        {
+            if (binding.Head is not { } head)
+                return null;
+            switch (head.Type)
+            {
+                case MemberKind.Class:
+                    string id = head.ClassId!;
+                    foreach (var declaration in client.ResolveClassInheritanceChain(id))
+                    {
+                        if (declaration.allowedStorage == NeoMemberStorage.Inherit)
+                            continue;
+                        writable = declaration.allowedStorage switch
+                        {
+                            NeoMemberStorage.Immutable => false,
+                            NeoMemberStorage.Save or NeoMemberStorage.Session or NeoMemberStorage.Writable => true,
+                            _ => writable,
+                        };
+                        break;
+                    }
+                    if (!writable && client.TypeArguments.TryGetReadOnlyClassType(id, out Type contract))
+                        return Construct(client, contract, binding, ClassParameters(client, id), static (c, b) => GeneratedClassArgument(c, b, writable: true));
+                    return GeneratedClassType(client, binding);
+                case MemberKind.Reference when binding.At(0).Head is { Type: MemberKind.Class, ClassId: string targetId }
+                    && !NeoReferenceTypes.IsVariantClass(client, targetId):
+                    return GeneratedClassArgument(client, binding.At(0), writable: false);
+                case MemberKind.Vector2:
+                    return writable ? typeof(NeoVector2) : typeof(NeoReadOnlyVector2);
+                case MemberKind.Vector2Int:
+                    return writable ? typeof(NeoVector2Int) : typeof(NeoReadOnlyVector2Int);
+                case MemberKind.Vector3:
+                    return writable ? typeof(NeoVector3) : typeof(NeoReadOnlyVector3);
+                case MemberKind.Vector3Int:
+                    return writable ? typeof(NeoVector3Int) : typeof(NeoReadOnlyVector3Int);
+                case MemberKind.Color:
+                    return writable ? typeof(NeoColor) : typeof(NeoReadOnlyColor);
+                case MemberKind.List:
+                case MemberKind.Set:
+                case MemberKind.Dictionary:
+                    var entry = binding.At(head.Type == MemberKind.Dictionary ? 1 : 0);
+                    if (head.Type == MemberKind.Set && entry.Head?.Type == MemberKind.DialogueLookup)
+                        return writable ? typeof(NeoDialogueReferenceSet) : typeof(NeoReadOnlyDialogueReferenceSet);
+                    bool writableEntry = writable && (head.Type != MemberKind.Set || entry.Head?.Type == MemberKind.Class);
+                    if (GeneratedClassArgument(client, entry, writableEntry) is not Type element)
+                        return null;
+                    if (head.Type == MemberKind.List)
+                        return (writable ? typeof(NeoList<>) : typeof(NeoReadOnlyList<>)).MakeGenericType(element);
+                    if (head.Type == MemberKind.Set)
+                    {
+                        if (entry.Head?.Type == MemberKind.Reference)
+                            return (writable ? typeof(NeoLookupSet<>) : typeof(NeoReadOnlyLookupSet<>)).MakeGenericType(element);
+                        if (entry.Head?.Type == MemberKind.Enum)
+                            return (writable ? typeof(NeoEnumSet<>) : typeof(NeoReadOnlyEnumSet<>)).MakeGenericType(element);
+                        return (writable ? typeof(NeoSet<>) : typeof(NeoReadOnlySet<>)).MakeGenericType(element);
+                    }
+                    if (binding.At(0).Head?.Type == MemberKind.String)
+                        return (writable ? typeof(NeoDictionary<>) : typeof(NeoReadOnlyDictionary<>)).MakeGenericType(element);
+                    if (ClrTypeOf(client, binding.At(0)) is not Type key || !key.IsEnum)
+                        return null;
+                    return (writable ? typeof(NeoDictionary<,>) : typeof(NeoReadOnlyDictionary<,>)).MakeGenericType(key, element);
+                default:
+                    if (ClrTypeOf(client, binding) is not Type clr)
+                        return null;
+                    var type = Nullable.GetUnderlyingType(clr) ?? clr;
+                    return type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal) ? clr : null;
+            }
         }
 
         /// <summary>

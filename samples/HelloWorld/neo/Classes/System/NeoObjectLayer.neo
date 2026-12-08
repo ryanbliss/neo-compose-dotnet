@@ -1,11 +1,59 @@
 @id("system_5c912ecc-a323-41c1-a3ee-1a143b72b3d3")
 @system(kind: .WorldAuthoring, worldKind: .ObjectLayer)
-abstract class NeoObjectLayer {
+abstract class NeoObjectLayer : IEnumerable<NeoObjectBase> {
+  @id("system_0a1422c9-62b4-59d9-aafc-dadabfc710d3")
+  @system(kind: .WorldAuthoring)
+  native public void Clear();
+
+  @id("system_cd0cbb0e-8baf-5c93-884f-6921b1e5be23")
+  @system(kind: .WorldAuthoring)
+  native public bool Contains(NeoObjectBase obj);
+
+  @id("system_7302eb40-d124-5b2c-adf8-ec337251a8c1")
+  @system(kind: .WorldAuthoring)
+  public virtual int Count => GetCount();
+
+  @id("system_e2575ec5-04b2-5f6b-8c8e-0ce04387308c")
+  @system(kind: .WorldAuthoring)
+  native private int GetCount();
+
+  @id("system_3c9d3213-1ded-5ade-9e86-a8a698fadbaa")
+  @system(kind: .WorldAuthoring)
+  native public IEnumerator<NeoObjectBase> GetEnumerator();
+
+  @id("system_1362a56e-3d3d-56e6-b115-24a78f216b1b")
+  @system(kind: .WorldAuthoring)
+  native public T? GetObject<T extends NeoObjectBase = NeoObjectBase>(Vector2Int cell);
+
+  @id("system_d0cba2de-82ee-56b9-8b47-61ebc1e6153e")
+  @system(kind: .WorldAuthoring)
+  native public T? GetObject<T extends NeoObjectBase = NeoObjectBase>(string instanceId);
+
+  @id("system_0b9f7ba6-987a-597d-8fd3-f7604b91ff36")
+  @system(kind: .WorldAuthoring)
+  native public IEnumerable<T> GetObjects<T extends NeoObject = NeoObject>(NeoCellPattern pattern, Vector2Int cell);
+
+  @id("system_2efd48d3-ab2e-52e6-a6ed-8a67513ea63d")
+  @system(kind: .WorldAuthoring)
+  native public IEnumerable<T> GetObjects<T extends NeoObjectBase = NeoObjectBase>(Vector2Int cell);
+
+  @id("system_1be7077b-1cb3-51c3-8a76-b77fd3c5cc7c")
+  @system(kind: .WorldAuthoring)
+  native public int IndexOf(NeoObjectBase obj);
+
   @id("system_788a3dbc-6167-4320-83aa-1e884924f776")
   @distribution(kind: .Packed)
   @settings(format: .Plain)
   @system(kind: .WorldAuthoring)
   public virtual string Name = "";
+
+  @id("system_6d61ff59-58dc-5c14-9a0d-e36aa8d1885a")
+  @system(kind: .WorldAuthoring)
+  native public bool Remove(NeoObjectBase obj);
+
+  @id("system_529499bf-265c-5e98-b474-bee69567a1f3")
+  @system(kind: .WorldAuthoring)
+  native public void RemoveAt(int index);
 
   @id("system_89dbb12e-1d7c-42ad-b872-63fc7fe8bd5b")
   @settings(collection: Assets.SortingLayers, collectionValue: root.Assets.SortingLayers)
@@ -16,4 +64,8 @@ abstract class NeoObjectLayer {
   @settings(min: -32768, max: 32767)
   @system(kind: .WorldAuthoring)
   public virtual int SortingOrder = 0;
+
+  @id("system_a147a969-b23e-58a8-b351-bdbde968ac00")
+  @system(kind: .WorldAuthoring)
+  native public NeoPlacementResult TrySpawn(Vector2Int cell, NeoObjectBase obj);
 }

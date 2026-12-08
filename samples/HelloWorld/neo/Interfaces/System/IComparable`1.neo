@@ -1,0 +1,10 @@
+/// Defines a type-specific ordering comparison.
+@id("system_27194c76-8e29-41c7-b75f-fbe298a69173")
+@system(kind: .ScriptRuntime)
+interface IComparable<
+  @id("system_af67a737-f9b9-4157-9810-06d38e617ca6")
+  in T
+> {
+  @id("system_cf5ea234-2788-4854-bd70-6a5c5c70298d")
+  int CompareTo(T? other);
+}

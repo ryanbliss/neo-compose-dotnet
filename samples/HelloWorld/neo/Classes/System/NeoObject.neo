@@ -1,36 +1,84 @@
 @id("system_f671535d-0eb6-4139-9caf-5c5276febd31")
 @system(kind: .WorldAuthoring, worldKind: .Object)
-abstract class NeoObject : NeoObjectBase {
-  /// The origin cell of this object's current placement. Detached objects have no cell.
+abstract class NeoObject : NeoObjectBase, IEnumerable<NeoObjectBase> {
+  /// The object's local Position rounded to a cell, including when detached.
   @id("system_c609fed3-53e4-5147-b493-e4aa23031d79")
   @system(kind: .WorldAuthoring)
   public virtual Vector2Int Cell => this.GetCell();
 
   @id("system_bb5d2cf1-a0dd-4eba-a62e-0e1bf0177071")
   @system(kind: .WorldAuthoring)
-  public virtual List<NeoObjectBase> Children = [];
+  protected virtual List<NeoObjectBase> Children = [];
+
+  @id("system_1a3fe1f5-4ee8-5934-9fc6-0a40a8aa106e")
+  @system(kind: .WorldAuthoring)
+  public void Clear() {
+    Children.Clear();
+  }
+
+  @id("system_105830f4-9df1-598e-a69e-4698f48c618e")
+  @system(kind: .WorldAuthoring)
+  public bool Contains(NeoObjectBase obj) => Children.Contains(obj);
+
+  @id("system_f103b734-cfd7-5a9d-98fa-16399d1a2cfb")
+  @system(kind: .WorldAuthoring)
+  public virtual int Count => Children.Count;
 
   @id("system_df1c2d06-eeec-5340-addc-740f3668c9e4")
   @system(kind: .WorldAuthoring)
   native private Vector2Int GetCell();
 
+  @id("system_9fabbe50-6721-5531-a839-c44b2b0c4535")
+  @system(kind: .WorldAuthoring)
+  public IEnumerator<NeoObjectBase> GetEnumerator() => Children.GetEnumerator();
+
+  @id("system_a7c3197e-e672-5f58-a82e-39db2d864a78")
+  @system(kind: .WorldAuthoring)
+  native private Vector2Int? GetGridCell();
+
   /// Objects of type T at the cells around this placement, shifted by offset, in pattern order. A repeated footprint can appear more than once.
   @id("system_f5ca386c-990c-54a1-8473-2d49d2cd887d")
   @system(kind: .WorldAuthoring)
-  native public virtual List<T> GetObjects<T extends NeoObject = NeoObject>(NeoCellPattern pattern, Vector2Int? offset = null);
+  native public IEnumerable<T> GetObjects<T extends NeoObject = NeoObject>(NeoCellPattern pattern, Vector2Int? offset = null);
 
   /// The first tile of type T found in pattern order around this placement, shifted by offset, or null. Each cell uses the grid layer precedence.
   @id("system_593e6208-e2ca-505e-9933-04b17102b6d2")
   @system(kind: .WorldAuthoring)
-  native public virtual T? GetTile<T extends NeoTile = NeoTile>(NeoCellPattern pattern, Vector2Int? offset = null);
+  native public T? GetTile<T extends NeoTile = NeoTile>(NeoCellPattern pattern, Vector2Int? offset = null);
 
   /// The tiles of type T at the cells around this placement, shifted by offset, in pattern order. Each cell uses the grid layer precedence and empty cells are skipped.
   @id("system_5a41d36a-bcd9-4867-9e46-d743f6e09582")
   @system(kind: .WorldAuthoring)
-  native public virtual List<T> GetTiles<T extends NeoTile = NeoTile>(NeoCellPattern pattern, Vector2Int? offset = null);
+  native public IEnumerable<T> GetTiles<T extends NeoTile = NeoTile>(NeoCellPattern pattern, Vector2Int? offset = null);
+
+  /// The origin cell in the owning grid, or null when this object is not in a grid.
+  @id("system_412025cf-8d80-5ccc-b4d6-14474f8fbce4")
+  @system(kind: .WorldAuthoring)
+  public virtual Vector2Int? GridCell => GetGridCell();
+
+  @id("system_3710ec0e-2227-53a0-8546-01bf605dc3a4")
+  @system(kind: .WorldAuthoring)
+  public int IndexOf(NeoObjectBase obj) => Children.IndexOf(obj);
 
   /// The cells this object occupies, as offsets from its placement cell. An empty list occupies nothing: the object blocks no placement and answers no cell query, but a placed object still has a Cell.
   @id("system_5a9ca1f5-a21b-4d4e-8c55-00341af594b4")
   @system(kind: .WorldAuthoring)
   public virtual List<NeoPlacementTile> PlacementTiles = [];
+
+  @id("system_8e6d1a00-e515-550e-b9b6-161e0972ed6e")
+  @system(kind: .WorldAuthoring)
+  public bool Remove(NeoObjectBase obj) {
+    int index = Children.IndexOf(obj); if (index < 0) return false; Children.RemoveAt(index); return true;
+  }
+
+  @id("system_544d7482-d735-5752-ae2c-b6ce9ee4348c")
+  @system(kind: .WorldAuthoring)
+  public void RemoveAt(int index) {
+    Children.RemoveAt(index);
+  }
+
+  /// Adds a composition child with no placement tiles. Cells are grid-relative when attached and local when detached; failure leaves both objects unchanged.
+  @id("system_767acaf4-4f8c-5fdf-b562-a2e910ad489e")
+  @system(kind: .WorldAuthoring)
+  native public NeoPlacementResult TrySpawn(Vector2Int cell, NeoObjectBase obj);
 }

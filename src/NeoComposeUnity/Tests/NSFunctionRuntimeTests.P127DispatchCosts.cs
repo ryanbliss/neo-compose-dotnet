@@ -182,10 +182,6 @@ namespace NeoCompose.Tests
             for (int repeat = 0; repeat < 100; repeat++)
                 foreach (var pair in answers)
                     Assert.That(dispatch.Resolve(DispatchClass("Receiver"), pair.Requested, "slot", "get"), Is.SameAs(pair.Answer));
-            // Known gap: the final conversion check closes each requested
-            // class's whole ancestry, so a shared ancestor chain costs n per query.
-            if (contravariant && noise)
-                return;
             AssertLinearColdWork(size =>
             {
                 var cold = ColdDispatch(MixedPostingSchema(size, contravariant, noise));

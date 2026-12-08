@@ -1,0 +1,7 @@
+/// Formats a value with a format string and provider.
+@id("system_1c1e3b22-76cb-4a5b-9c14-70b4504927fc")
+@system(kind: .ScriptRuntime)
+interface IFormattable {
+  @id("system_4dbaf80c-669b-4bd9-aef5-3a1ce197f27a")
+  string ToString(string? format, IFormatProvider? formatProvider);
+}

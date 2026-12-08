@@ -2,7 +2,7 @@
 @system(kind: .ScriptRuntime)
 class NeoHostError : NeoError {
   @id("system_0fc09d80-5049-5e79-a41d-e09757f6f89a")
-  public NeoHostError(string message)
-  : base(message: message) {
+  public NeoHostError(string message, NeoError? innerError = null)
+  : base(message: message, innerError: innerError) {
   }
 }

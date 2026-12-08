@@ -1679,6 +1679,14 @@ namespace NeoCompose.Runtime
                 return null;
 
             MemberValueBase? Lookup(string id) => client.TryGetValue(NeoValueOwnership.Session, id, out MemberValue? row) ? row : null;
+            MemberValueBase? ArgumentRow(string id)
+            {
+                // A constructor borrows an authored immutable class instance. Its
+                // existing placement and stamp cannot belong to this new owner.
+                if (client.IsAuthoredClassOwnedBy(id, NeoValueOwnership.Asset))
+                    return null;
+                return Lookup(id);
+            }
             var positions = new List<NeoTypeSourcePosition>();
             NeoTypeSourcePosition position = root.typeSource is null
                 ? OwnerlessPosition(root.id)
@@ -1686,7 +1694,7 @@ namespace NeoCompose.Runtime
                     NeoTypeBindingViews.View(TypeSourceType(root.id, root.typeSource,
                         root.typeSource.ValueId is string originId ? Lookup(originId) : null)), Lookup)!;
             PlaceClassRow(client, root, constructor.classId, position, root.typeSource is null,
-                null, positions.Add, Lookup, constructorArguments: true, fields: false);
+                null, positions.Add, ArgumentRow, constructorArguments: true, fields: false);
             // A field or collection entry already gives this row its placement.
             // Consult parent edges, without walking the constructed root's fields.
             positions.RemoveAll(argumentPosition => Lookup(argumentPosition.ValueId) is MemberValue { containerId: not null }

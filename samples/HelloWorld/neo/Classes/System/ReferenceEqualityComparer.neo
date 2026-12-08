@@ -1,0 +1,29 @@
+/// Compares objects by identity. Boxes compare by box identity.
+@id("system_07f7d2cd-daab-411d-9637-cbf7594893f1")
+@system(kind: .ScriptRuntime)
+sealed class ReferenceEqualityComparer : IEqualityComparer<object?>, IEqualityComparer {
+  @id("system_875b9ee4-ee02-400f-addf-95f1a0af4b7e")
+  @system(kind: .ScriptRuntime)
+  native public bool Equals(object? x, object? y);
+
+  @id("system_e44698d7-5fd4-4a70-b0d1-90ea065024e2")
+  @system(kind: .ScriptRuntime)
+  native public int GetHashCode(object? obj);
+
+  @id("system_4abc87b5-da88-4feb-aa49-2f2bcc40ef5f")
+  @system(kind: .ScriptRuntime)
+  native int IEqualityComparer.GetHashCode(object obj);
+
+  @id("system_aa5cb4c4-1492-48f4-a58b-3bd2e2539ca8")
+  @system(kind: .ScriptRuntime)
+  native int IEqualityComparer<object?>.GetHashCode(object? obj);
+
+  @id("system_2b1546e0-95ee-4529-bc4f-09507d4cda27")
+  @system(kind: .ScriptRuntime)
+  native private static ReferenceEqualityComparer GetInstance();
+
+  /// The one instance.
+  @id("system_94835663-906e-491e-8736-c9c0c5396983")
+  @system(kind: .ScriptRuntime)
+  public static ReferenceEqualityComparer Instance => GetInstance();
+}

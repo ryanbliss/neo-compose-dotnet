@@ -2,7 +2,7 @@
 @system(kind: .ScriptRuntime)
 class NeoInvalidOperationError : NeoError {
   @id("system_96788ed2-20ae-54fa-b6cb-2e7d558513a8")
-  public NeoInvalidOperationError(string message)
-  : base(message: message) {
+  public NeoInvalidOperationError(string message, NeoError? innerError = null)
+  : base(message: message, innerError: innerError) {
   }
 }

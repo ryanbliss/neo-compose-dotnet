@@ -1,0 +1,13 @@
+/// Defines --.
+@id("system_57a399dd-b5e5-4aad-abcd-dfab42262139")
+@system(kind: .ScriptRuntime)
+interface IDecrementOperators<
+  @id("system_4c52025c-af37-4c2f-8dff-0e6b55249421")
+  TSelf extends IDecrementOperators<TSelf>?
+> {
+  @id("system_2b45e7ab-2850-4e6b-af3c-4e0d8ef3c308")
+  static abstract TSelf operator --(TSelf value);
+
+  @id("system_b3c14df4-82c6-4690-b7d9-1aa7d05c8120")
+  static virtual TSelf operator checked --(TSelf value) => --value;
+}

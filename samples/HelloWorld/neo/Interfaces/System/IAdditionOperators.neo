@@ -1,0 +1,17 @@
+/// Defines +.
+@id("system_ae8b9e70-3066-4b6a-ad3a-4cd220a6dd0b")
+@system(kind: .ScriptRuntime)
+interface IAdditionOperators<
+  @id("system_b79c26f8-35b0-4448-a219-5db603c91e22")
+  TSelf extends IAdditionOperators<TSelf, TOther, TResult>?,
+  @id("system_a92261f1-da01-43fd-abd3-64551efc94f7")
+  TOther,
+  @id("system_74400234-8260-4081-8925-331fd269ace3")
+  TResult
+> {
+  @id("system_1b64a299-e29f-4ee6-9458-974412e8364e")
+  static abstract TResult operator +(TSelf left, TOther right);
+
+  @id("system_b5f327e5-bff0-4db3-97e4-688bb844222a")
+  static virtual TResult operator checked +(TSelf left, TOther right) => left + right;
+}

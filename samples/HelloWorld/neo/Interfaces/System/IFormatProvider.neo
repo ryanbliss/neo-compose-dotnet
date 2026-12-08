@@ -1,0 +1,7 @@
+/// Supplies formatting objects.
+@id("system_41a2600d-6f0c-49c4-aa0e-c3cddb91543d")
+@system(kind: .ScriptRuntime)
+interface IFormatProvider {
+  @id("system_9ff843b7-e4a2-4169-b7f1-ca96e24b6b77")
+  object? GetFormat(Type? formatType);
+}

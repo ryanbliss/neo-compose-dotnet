@@ -1579,11 +1579,9 @@ namespace NeoCompose.Runtime
         // overlays them.
         private MemberValue? CommittedVirtualRow(string id, NeoValueNode? node)
         {
-            if (TryGetReplayDefaultVirtualRow(id, out MemberValue projected))
-                return projected;
-            if (candidateReplay is null)
-                return node?.virtualRow;
-            return TryResolveVirtualValue(id, out MemberValue row) ? row : null;
+            if (candidateReplay is not null)
+                return TryResolveVirtualValue(id, out MemberValue row) ? row : null;
+            return TryGetReplayDefaultVirtualRow(id, out MemberValue projected) ? projected : node?.virtualRow;
         }
 
         internal bool TryGetValue<TValue>(
@@ -1871,6 +1869,10 @@ namespace NeoCompose.Runtime
                     WalkAuthoredOwnership(entryId, entryMember, effective, visited, row, member);
             }
         }
+
+        internal bool IsAuthoredClassOwnedBy(string id, NeoValueOwnership ownership) =>
+            data.values.TryGetValue(id, out var row) && row is ObjectMemberValue { classId: string classId }
+            && TryResolveSchemaClassAllowedOwnership(classId, out var allowed) && allowed == ownership;
 
         internal bool TryResolveSchemaClassAllowedOwnership(
             string classId,
@@ -11037,9 +11039,7 @@ namespace NeoCompose.Runtime
                     || staticRoots.Contains(id)
                     || candidateReadPlan is not null && BindsValue(candidateReadPlan, ownership, id))
                     return false;
-                if (data.values.TryGetValue(id, out var authored) && authored is ObjectMemberValue { classId: not null } authoredObject
-                    && TryResolveSchemaClassAllowedOwnership(authoredObject.classId, out var allowed)
-                    && allowed == ownership)
+                if (IsAuthoredClassOwnedBy(id, ownership))
                     return false;
                 if (store.values.TryGetValue(id, out var stored)
                     && !string.IsNullOrEmpty(stored.mapKey) && !loadedPartitionRowIds.ContainsKey(stored.mapKey!))

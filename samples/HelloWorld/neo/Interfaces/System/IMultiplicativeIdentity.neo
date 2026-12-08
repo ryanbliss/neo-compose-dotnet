@@ -1,0 +1,12 @@
+/// Defines the multiplicative identity.
+@id("system_2d3ceba7-2afb-4bf4-8081-255ce98de082")
+@system(kind: .ScriptRuntime)
+interface IMultiplicativeIdentity<
+  @id("system_cd7ed4f2-5905-41aa-ac57-30eaf975a927")
+  TSelf extends IMultiplicativeIdentity<TSelf, TResult>?,
+  @id("system_ccab5b6a-a6fc-4767-9bb2-3f65129d600c")
+  TResult
+> {
+  @id("system_cdeadac1-d6a5-4077-8f69-4def3492dcd7")
+  static abstract TResult MultiplicativeIdentity { get; }
+}

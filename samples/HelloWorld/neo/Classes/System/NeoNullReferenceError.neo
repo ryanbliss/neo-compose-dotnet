@@ -2,7 +2,7 @@
 @system(kind: .ScriptRuntime)
 class NeoNullReferenceError : NeoError {
   @id("system_22c5afbb-36d1-59c9-9302-d65c437e25d9")
-  public NeoNullReferenceError(string message)
-  : base(message: message) {
+  public NeoNullReferenceError(string message, NeoError? innerError = null)
+  : base(message: message, innerError: innerError) {
   }
 }

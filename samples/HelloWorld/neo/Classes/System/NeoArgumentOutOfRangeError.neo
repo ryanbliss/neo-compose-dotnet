@@ -1,0 +1,8 @@
+@id("system_c7bd056b-9f80-4905-85e4-f33e1ac5093b")
+@system(kind: .ScriptRuntime)
+class NeoArgumentOutOfRangeError : NeoArgumentError {
+  @id("system_4a5584f2-c91c-4d97-965b-2ca431923d28")
+  public NeoArgumentOutOfRangeError(string message, NeoError? innerError = null)
+  : base(message: message, innerError: innerError) {
+  }
+}
