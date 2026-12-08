@@ -962,7 +962,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// A closed type's runtime type (§2): nullable references and tuple
         /// labels erased, a nullable value type's <c>?</c> kept.
         /// </summary>
-        private static TypeBinding RuntimeTypeOf(TypeInfo closed)
+        internal static TypeBinding RuntimeTypeOf(TypeInfo closed)
         {
             if (NeoNSFunctionRuntime.ContainsGeneric(closed))
                 throw new NSGetterRuntimeError("A runtime type over a class's type parameter outside its instance isn't supported yet (P127 B3).");

@@ -47,7 +47,7 @@ namespace NeoCompose.Runtime
             get;
         }
 
-        IReadOnlyList<Sprite> Sprites
+        IReadOnlyList<Sprite?> Sprites
         {
             get;
         }
@@ -432,7 +432,7 @@ namespace NeoCompose.Runtime
         }
 
         private static Sprite[] SpritesForRule(
-            IReadOnlyList<Sprite> sprites,
+            IReadOnlyList<Sprite?> sprites,
             Sprite? fallbackDefaultSprite)
         {
             if (sprites.Count > 0)
@@ -440,7 +440,7 @@ namespace NeoCompose.Runtime
                 var copied = new Sprite[sprites.Count];
                 for (int index = 0; index < sprites.Count; index += 1)
                 {
-                    copied[index] = sprites[index];
+                    copied[index] = sprites[index]!; // Unity represents an empty tile frame with null.
                 }
                 return copied;
             }

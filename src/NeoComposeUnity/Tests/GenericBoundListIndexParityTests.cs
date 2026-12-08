@@ -6,6 +6,7 @@
 using System.Collections.Generic;
 using System.IO;
 using NeoCompose.Runtime;
+using NeoCompose.Runtime.NeoScript;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using G = NeoCompose.Tests.GenericBoundListIndex;
@@ -47,6 +48,12 @@ namespace NeoCompose.Tests
                 "StoredUnorderedIndexedEntryContained" => G.Probe.StoredUnorderedIndexedEntryContained(),
                 "StoredRemoveAbsent" => G.Probe.StoredRemoveAbsent(),
                 "TemporaryIsT" => G.Probe.TemporaryIsT(),
+                "StoredIsNotT" => G.Probe.StoredIsNotT(),
+                "SameSet" => G.Probe.SameSet(),
+                "WrongSet" => G.Probe.WrongSet(),
+                "StoredUnorderedGeneric" => G.Probe.StoredUnorderedGeneric(),
+                "EnumKeys" => G.Probe.EnumKeys(),
+                "MutateEnumKey" => G.Probe.MutateEnumKey(),
                 _ => throw new AssertionException("Unmapped case " + name),
             };
             Assert.That(JToken.DeepEquals(JToken.FromObject(actual), expected), Is.True, $"{name}: expected {expected}, got {actual}");
@@ -73,12 +80,14 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void TemporaryOfAnotherClassIsNotT()
+        public void AddingAnExistingEnumKeyPreservesTheStoredValue()
         {
             using NeoClient client = Client();
             using var project = new G.TestProjectNeo(client);
-            // Not in the shared fixture: `neo test` answers `is T` true here (neo-compose#2699).
-            Assert.AreEqual(0, G.Probe.Live.Accepts(new G.Poison(Kind: G.StatusEffectKind.Poison)));
+            var error = Assert.Catch<NSGetterRuntimeError>(G.Probe.AddHeldEnumKey)!;
+            string expected = (string)JObject.Parse(File.ReadAllText(Fixture))["refuses"]!["AddHeldEnumKey"]!;
+            StringAssert.Contains(expected, error.Message);
+            Assert.AreEqual(1, G.Probe.ByKind[G.StatusEffectKind.Burn]);
         }
 
         private static NeoClient Client() =>

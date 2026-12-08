@@ -27,13 +27,17 @@ namespace NeoCompose.Tests.GenericBoundListIndex
 
         T Get(StatusEffectKind kind);
 
+        NeoList<T> Loose { get; }
+
         void Set(T effect);
+
+        void SetLoose(T effect);
     }
 
     public partial class StatusEffects<T> : NeoGeneratedClassValue, IReadOnlyStatusEffects<T> where T : StatusEffectBase
     {
         internal StatusEffects(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "3594e0fe-17a6-4fd2-b80e-00ed7ffc18b7", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "c7ca8c6b-c907-45e7-a675-0801dc157d5c", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -79,6 +83,48 @@ namespace NeoCompose.Tests.GenericBoundListIndex
             }
         }
 
+        public sealed class ReadOnlyLooseList : NeoReadOnlyList<T>
+        {
+            internal ReadOnlyLooseList(NeoClient client, NeoMemberList node, Func<NeoClient, NeoMember, T> createItem)
+                : base(client, node, createItem)
+            {
+                Index = new IndexAccessor(client, node, createItem);
+            }
+
+            public IndexAccessor Index { get; }
+
+            public sealed class IndexAccessor
+            {
+                internal IndexAccessor(NeoClient client, NeoMemberList node, Func<NeoClient, NeoMember, T> createItem)
+                {
+                    Kind = new NeoUniqueListIndex<StatusEffectKind, T>(client, node, "Kind", createItem, static (factoryOptionId) => StatusEffectKindOptions.FromOptionId(factoryOptionId), key => key.OptionId());
+                }
+
+                public NeoUniqueListIndex<StatusEffectKind, T> Kind { get; }
+            }
+        }
+
+        public sealed class LooseList : NeoList<T>
+        {
+            internal LooseList(NeoClient client, NeoMemberList node, Func<NeoMemberListWritable> getWritableNode, Func<NeoClient, NeoMember, T> createItem, Func<T, NeoValueWritePayload?> serializeItem, Action? beforeWrite = null, Func<bool>? isReadOnly = null)
+                : base(client, node, getWritableNode, createItem, serializeItem, beforeWrite, isReadOnly)
+            {
+                Index = new IndexAccessor(client, node, createItem);
+            }
+
+            public IndexAccessor Index { get; }
+
+            public sealed class IndexAccessor
+            {
+                internal IndexAccessor(NeoClient client, NeoMemberList node, Func<NeoClient, NeoMember, T> createItem)
+                {
+                    Kind = new NeoUniqueListIndex<StatusEffectKind, T>(client, node, "Kind", createItem, static (factoryOptionId) => StatusEffectKindOptions.FromOptionId(factoryOptionId), key => key.OptionId());
+                }
+
+                public NeoUniqueListIndex<StatusEffectKind, T> Kind { get; }
+            }
+        }
+
         internal static StatusEffects<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<StatusEffects<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -86,7 +132,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "3594e0fe-17a6-4fd2-b80e-00ed7ffc18b7" => new StatusEffects<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "c7ca8c6b-c907-45e7-a675-0801dc157d5c" => new StatusEffects<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'StatusEffects' without a concrete client type id."),
                 };
             });
@@ -99,7 +145,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "3594e0fe-17a6-4fd2-b80e-00ed7ffc18b7" => new StatusEffects<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "c7ca8c6b-c907-45e7-a675-0801dc157d5c" => new StatusEffects<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'StatusEffects' without a concrete client type id."),
                 };
             });
@@ -148,6 +194,27 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         }
 
 
+        public StatusEffects<T>.LooseList Loose
+        {
+            get
+            {
+                var memberNode = writableNode.Get<NeoMemberListWritable>("Loose");
+                if (TryGetStoredView<StatusEffects<T>.LooseList>("Loose", memberNode, out var cached)) return cached;
+                return CacheStoredView("Loose", memberNode, new StatusEffects<T>.LooseList(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Loose"), (client, child) => NeoGenericBindings.Resolve<T>(client, (NeoMember)child).Read((NeoMember)child), item => NeoGenericBindings.Resolve<T>(client, writableNode.Get<NeoMemberListWritable>("Loose")).Serialize(item)));
+            }
+        }
+
+        NeoList<T> IReadOnlyStatusEffects<T>.Loose
+        {
+            get
+            {
+                var memberNode = writableNode.Get<NeoMemberListWritable>("Loose");
+                if (TryGetStoredView<StatusEffects<T>.LooseList>("Loose", memberNode, out var cached)) return cached;
+                return CacheStoredView("Loose", memberNode, new StatusEffects<T>.LooseList(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Loose"), (client, child) => NeoGenericBindings.Resolve<T>(client, (NeoMember)child).Read((NeoMember)child), item => NeoGenericBindings.Resolve<T>(client, writableNode.Get<NeoMemberListWritable>("Loose")).Serialize(item)));
+            }
+        }
+
+
 
         public int Accepts(IReadOnlyStatusEffectBase effect)
         {
@@ -155,7 +222,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
             return Convert.ToInt32(result);
         }
 
-        [NeoMemberMethod("fe5bd3ee-b7f8-4688-b0d7-966efd619566")]
+        [NeoMemberMethod("62173992-af8b-4587-a8e1-9f1500d66449")]
         public void Add(T effect)
         {
             InvokeFunction("Add", (object?)(effect));
@@ -167,10 +234,16 @@ namespace NeoCompose.Tests.GenericBoundListIndex
             return NeoGeneratedTypesSupport.ResolveNativeFunctionClassArgument<T>(client, result, false, TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories, "NSFunction result")!;
         }
 
-        [NeoMemberMethod("fc6094ec-1a67-4957-aecf-a21951a4a1bc")]
+        [NeoMemberMethod("1e777c88-6e77-4d07-a024-e950d7d0567e")]
         public void Set(T effect)
         {
             InvokeFunction("Set", (object?)(effect));
+        }
+
+        [NeoMemberMethod("734e3715-40bb-4390-b8e0-ea842792b462")]
+        public void SetLoose(T effect)
+        {
+            InvokeFunction("SetLoose", (object?)(effect));
         }
 
         public sealed class Fields
@@ -178,6 +251,8 @@ namespace NeoCompose.Tests.GenericBoundListIndex
             private Fields() {}
 
             public static readonly NeoField<NeoList<T>> Effects = new("Effects");
+
+            public static readonly NeoField<NeoList<T>> Loose = new("Loose");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
@@ -185,6 +260,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
             return new Dictionary<INeoField, Func<string?>>
             {
                 [Fields.Effects] = () => null,
+                [Fields.Loose] = () => null,
             };
         }
 
@@ -203,6 +279,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
             return new Dictionary<INeoField, Func<object?>>
             {
                 [Fields.Effects] = () => Effects,
+                [Fields.Loose] = () => Loose,
             };
         }
 

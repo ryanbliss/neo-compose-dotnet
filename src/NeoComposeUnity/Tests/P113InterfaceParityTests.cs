@@ -141,7 +141,7 @@ namespace NeoCompose.Tests
 
             Parity.ISortedContainer<Parity.Tool> sorted = Parity.Probe.P.Tools;
 
-            Assert.AreEqual("hoe", sorted.First.Name);
+            Assert.AreEqual("hoe", sorted.First?.Name);
         }
 
         [Test]
@@ -267,7 +267,8 @@ namespace NeoCompose.Tests
 
             Parity.ISortedContainer<Parity.Tool> sorted = Parity.Probe.P.Tools;
 
-            Assert.AreEqual("rake", sorted.Pick(0).Name);
+            Assert.AreEqual("rake", sorted.Pick(0)?.Name);
+            Assert.IsNull(sorted.Pick(int.MaxValue));
         }
 
         /// <summary>A FirstAccepted result C# never held, read as <typeparamref name="T"/>.</summary>

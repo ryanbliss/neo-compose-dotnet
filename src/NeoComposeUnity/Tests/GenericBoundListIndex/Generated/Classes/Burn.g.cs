@@ -46,10 +46,10 @@ namespace NeoCompose.Tests.GenericBoundListIndex
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "be8c2815-45bf-4eaf-a6e3-1226bd01c3a7",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Kind", "b8f02d07-9be9-42f7-8921-d8edaebc8aa4", Kind),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Turns", "8efa7fe2-b80a-4d84-afc2-53aebf80c534", Turns),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Heat", "68d17dc0-2b07-4f4c-88fc-c19ccdc9ed3c", Heat)
+                "5acc9018-4fc6-487b-b877-84e6ecad6764",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Kind", "43b8cf8c-dd6b-477f-87e1-b1d1fee3159d", Kind),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Turns", "6ba3df4e-5357-4ada-bec8-5fd28da79157", Turns),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Heat", "857627be-2c42-4cbd-ab04-f57f22c021f8", Heat)
             );
         }
 

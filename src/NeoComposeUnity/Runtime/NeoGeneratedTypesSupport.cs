@@ -11039,14 +11039,15 @@ namespace NeoCompose.Runtime
             // The class's view over a NeoScript temporary that has not become
             // rows, given `saved` so it picks read-only; null keeps every value
             // on the row path. A row's ownership alone picks its view.
-            Func<NeoClient, NeoDetachedValue, bool, T?>? detachedFactory = null)
+            Func<NeoClient, NeoDetachedValue, bool, T?>? detachedFactory = null,
+            string source = "NSProperty getter")
         {
             if (value is null)
             {
                 if (required)
                 {
                     throw new InvalidOperationException(
-                        "NSProperty getter returned null for a required class value.");
+                        $"{source} returned null for a required class value.");
                 }
                 return default;
             }
@@ -11072,25 +11073,25 @@ namespace NeoCompose.Runtime
             if (string.IsNullOrEmpty(valueId))
             {
                 throw new InvalidOperationException(
-                    $"NSProperty getter returned a class value without a backing value id. Runtime value type: {value.GetType().FullName}.");
+                    $"{source} returned a class value without a backing value id. Runtime value type: {value.GetType().FullName}.");
             }
 
             if (!client.TryGetValue(valueId, out MemberValue? untypedRow))
             {
                 throw new InvalidOperationException(
-                    $"NSProperty getter returned class value id '{valueId}', but no backing value row exists. Runtime value type: {value.GetType().FullName}.");
+                    $"{source} returned class value id '{valueId}', but no backing value row exists. Runtime value type: {value.GetType().FullName}.");
             }
 
             if (untypedRow is not ObjectMemberValue row)
             {
                 throw new InvalidOperationException(
-                    $"NSProperty getter returned class value id '{valueId}', but the backing row is not an object value. Row type: {untypedRow.GetType().FullName}.");
+                    $"{source} returned class value id '{valueId}', but the backing row is not an object value. Row type: {untypedRow.GetType().FullName}.");
             }
             string? classId = ResolveClassValueClassId(client, valueId!, row);
             if (string.IsNullOrEmpty(classId))
             {
                 throw new InvalidOperationException(
-                    $"NSProperty getter returned class value id '{valueId}', but the backing row does not declare a classId and its owning member could not be inferred.");
+                    $"{source} returned class value id '{valueId}', but the backing row does not declare a classId and its owning member could not be inferred.");
             }
 
             // Generated factories memoize by declaration, placement and storage.
@@ -11130,7 +11131,7 @@ namespace NeoCompose.Runtime
             if (readOnlyFactory is null)
             {
                 throw new InvalidOperationException(
-                    $"NSProperty getter returned {nodeOwnership}-owned class value '{valueId}', which needs a read-only factory. Regenerate the project's C# types with `neo export`.");
+                    $"{source} returned {nodeOwnership}-owned class value '{valueId}', which needs a read-only factory. Regenerate the project's C# types with `neo export`.");
             }
 
             return readOnlyFactory(
@@ -11146,7 +11147,8 @@ namespace NeoCompose.Runtime
             bool saved,
             Func<NeoClient, NeoMemberClass, T>? readOnlyFactory,
             Func<NeoClient, NeoMemberClassWritable, T>? savedFactory,
-            Func<NeoClient, NeoDetachedValue, bool, T?>? detachedFactory = null)
+            Func<NeoClient, NeoDetachedValue, bool, T?>? detachedFactory = null,
+            string source = "NSProperty getter")
         {
             T? resolved = ReadNSPropertyClass(
                 client,
@@ -11155,11 +11157,12 @@ namespace NeoCompose.Runtime
                 saved,
                 readOnlyFactory,
                 savedFactory,
-                detachedFactory);
+                detachedFactory,
+                source);
             if (resolved is null)
             {
                 throw new InvalidOperationException(
-                    "NSProperty getter returned null for a required class value.");
+                    $"{source} returned null for a required class value.");
             }
             return resolved;
         }

@@ -12,6 +12,7 @@ using System.Runtime.CompilerServices;
 using NeoCompose.Runtime.Json;
 using Unity.Collections.LowLevel.Unsafe;
 using NeoCompose.Runtime.NeoScript;
+using NeoCompose.Runtime.NeoScript.Hashing;
 using Newtonsoft.Json.Linq;
 using JsonMember = NeoCompose.Runtime.Json.Member;
 
@@ -2843,6 +2844,10 @@ namespace NeoCompose.Runtime
                         : Eval(instruction.args[i], scope, ctx);
                 if (entryArgument >= 0)
                     args[entryArgument] = NSGetterEvaluator.CoerceNumericBinding(args[entryArgument], entryType, "collection mutation entry", ctx);
+                if (instruction.target.typeInfo is CollectionTypeInfo { type: MemberKind.Dictionary, keyEnumId: not null }
+                    && instruction.mutation is CollectionMutationKind.Add or CollectionMutationKind.Remove
+                    && args[0] is object?[] { Length: 1 } option)
+                    args[0] = option[0];
                 mutate.Apply(client, instruction, scope, ctx, args);
             }
             finally
@@ -3704,7 +3709,7 @@ namespace NeoCompose.Runtime
             var nestedCtx = ctx
                 .WithSetterPushed(effectiveMemberId, isStatic ? null : receiver);
             nestedCtx.staticConstruction = (callGetter.receiver.staticConstruction ?? callGetter.staticConstruction) is not { } construction ? null
-                : NeoTypeBindings.FromTypeInfo(NSGetterEvaluator.CloseContextType(construction, ctx));
+                : NSGetterEvaluator.RuntimeTypeOf(NSGetterEvaluator.CloseContextType(construction, ctx));
             nestedCtx.interfaceConstruction = null;
             if (nestedCtx.staticConstruction is not null)
                 client.EnsureStaticConstruction(nestedCtx.staticConstruction);
@@ -5123,7 +5128,7 @@ namespace NeoCompose.Runtime
             }
             if (local is IDictionary<string, object?> dict)
             {
-                MutateLocalDictionary(dict, mutation, args, ctx);
+                MutateLocalDictionary(dict, mutation, args, (collectionType as CollectionTypeInfo)?.keyEnumId, ctx);
                 return dict;
             }
             throw new NSGetterRuntimeError("Collection mutation target must be a list or dictionary.");
@@ -5198,12 +5203,16 @@ namespace NeoCompose.Runtime
             IDictionary<string, object?> dict,
             string mutation,
             object?[] args,
+            string? keyEnumId,
             NSGetterEvaluator.Context ctx)
         {
             switch (mutation)
             {
                 case CollectionMutationKind.Add:
-                    dict[ToStringKey(args[0], "Dictionary Add key")] = args[1];
+                    string key = ToStringKey(args[0], "Dictionary Add key");
+                    if (dict is not RuntimeDictionary && dict.ContainsKey(key))
+                        throw NeoHashingErrors.DuplicateKey(NSGetterEvaluator.DictionaryKeyText(keyEnumId, key, ctx));
+                    dict.Add(key, args[1]);
                     return;
                 case CollectionMutationKind.Remove:
                     dict.Remove(ToStringKey(args[0], "Dictionary Remove key"));
@@ -7193,6 +7202,11 @@ namespace NeoCompose.Runtime
                     JsonMember entryMember = this.entryMember
                         ?? (pending is not null ? EntryMember(batch, pending, entryTypeInfo) : EntryMember(client, current!, entryTypeInfo));
                     string? existingKey = NSGetterEvaluator.StoredDictionaryKey((ObjectMemberValue)current!, ownership, key, ctx, out var equalityIndex);
+                    if (add && existingKey is not null)
+                    {
+                        client.TryInferMemberForValueId(rowId, out JsonMember? placedMember);
+                        throw NeoHashingErrors.DuplicateKey(NSGetterEvaluator.DictionaryKeyText((placedMember as DictionaryMember)?.keyEnumId, key, ctx));
+                    }
                     int? candidateHash = equalityIndex?.ProbeHash;
                     key = existingKey ?? key;
                     // A reference entry selects its target; only an owned one adopts it.

@@ -145,6 +145,16 @@ namespace NeoCompose.Tests
             StringAssert.Contains("neo export", error.Message);
         }
 
+        [TestCase("NSFunction")]
+        [TestCase("NSProperty getter")]
+        public void RequiredNullResultNamesTheMemberKind(string source)
+        {
+            using NeoClient client = BuildClient();
+            var error = Assert.Throws<InvalidOperationException>(() =>
+                NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, null, false, TestArt.Create, TestArt.CreateWritable, source: source));
+            Assert.AreEqual($"{source} returned null for a required class value.", error!.Message);
+        }
+
         private static TestArt Project(NeoClient client, object? result, bool saved, bool required)
         {
             if (required)

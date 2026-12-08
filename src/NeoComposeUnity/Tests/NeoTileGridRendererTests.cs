@@ -9037,7 +9037,7 @@ namespace NeoCompose.Tests
 
             IReadOnlyList<INeoSmartTileNeighbor> INeoSmartTileRule.Neighbors => Neighbors;
 
-            IReadOnlyList<Sprite> INeoSmartTileRule.Sprites => Sprites;
+            IReadOnlyList<Sprite?> INeoSmartTileRule.Sprites => Sprites;
         }
 
         private sealed class TestSmartTileNeighbor : INeoSmartTileNeighbor
