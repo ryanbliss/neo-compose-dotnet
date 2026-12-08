@@ -1058,6 +1058,37 @@ namespace NeoCompose.Tests
             }
         }
 
+        [TestCase(NeoMemberStorage.Save, false, false, true)]
+        [TestCase(NeoMemberStorage.Immutable, false, false, false)]
+        [TestCase(NeoMemberStorage.Save, true, false, true)]
+        [TestCase(NeoMemberStorage.Save, true, true, false)]
+        public void UpdatingAFieldLeavesAnActiveMemberRootIntact(NeoMemberStorage declared, bool isStatic, bool rebound, bool detaches)
+        {
+            var schema = Schema(false);
+            schema.members["other-name"] = new StringMember
+            {
+                id = "other-name",
+                name = "OtherName",
+                kind = MemberKind.String,
+                valueId = "part-name",
+                Storage = declared,
+            };
+            if (isStatic)
+                schema.members["other-name"].Modifier = NeoMemberModifierKind.Static;
+            schema.classes["item"].schema!["OtherName"] = "other-name";
+            using var client = NeoTestSaveStack.ClientFromSchema(schema);
+            if (rebound)
+                client.SetStaticBinding("other-name", NeoValueOwnership.Save, "name-0");
+            string name = Index(Field("save", "Part"), Text("Name"));
+            Run(client, NullTypeJson, Assign(name, StringTypeJson, "save", Text("updated")));
+            var changed = (ObjectMemberValue)client.ResolveValueRow("part")!;
+            Assert.AreEqual(detaches, changed.value!["Name"] != "part-name");
+            Assert.AreEqual("updated", ((StringMemberValue)client.ResolveValueRow(changed.value["Name"])!).value);
+            var rootStore = declared == NeoMemberStorage.Save ? NeoValueOwnership.Save : NeoValueOwnership.Asset;
+            Assert.IsTrue(client.TryGetValue(rootStore, rebound ? "name-0" : "part-name", out StringMemberValue? declaration));
+            Assert.AreEqual(rebound ? "zero" : "part", declaration!.value);
+        }
+
         [Test]
         public void NestedEntryReadsAndWritesStayPending()
         {

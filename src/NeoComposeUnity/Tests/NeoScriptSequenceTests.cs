@@ -35,6 +35,85 @@ namespace NeoCompose.Tests
         private object? Run(string name, params object?[] arguments) =>
             NSGetterEvaluator.Evaluate(bodies[name]!.ToObject<FunctionWithReturnType>()!, context, arguments);
 
+        [TestCase(MemberKind.Vector2, "Vector2")]
+        [TestCase(MemberKind.Color, "Color")]
+        [TestCase(MemberKind.Enum, "Element")]
+        public void InterpolationAndDebugUseTheClosedSequenceLabel(MemberKind kind, string label)
+        {
+            client.ProjectDataForRuntime.interfaces[NeoSequenceContract.Enumerable] = new Interface
+            {
+                id = NeoSequenceContract.Enumerable,
+                name = "IEnumerable",
+                genericParams = new() { new() { id = NeoSequenceContract.EnumerableElement, name = "T" } },
+            };
+            TypeInfo element = kind == MemberKind.Enum
+                ? new EnumTypeInfo { type = kind, required = false, enumId = "enum-element" }
+                : new PrimitiveTypeInfo { type = kind, required = false };
+            var sequence = new InterfaceTypeInfo
+            {
+                type = MemberKind.Interface,
+                required = true,
+                interfaceId = NeoSequenceContract.Enumerable,
+                typeArguments = new()
+                {
+                    [NeoSequenceContract.EnumerableElement] = new CollectionTypeInfo
+                    {
+                        type = MemberKind.List,
+                        required = true,
+                        entryTypeInfo = element
+                    }
+                },
+            };
+            var generic = new FunctionGenericTypeInfo { type = MemberKind.Generic, required = true, index = 0, ownerMemberId = "Format" };
+            object? value = Run("QueryCleanup");
+            var scope = new NeoScriptScope(new Dictionary<string, object?> { ["value"] = value });
+            context.BindFunctionTypeArguments(new TypeInfo[] { sequence });
+            string expected = $"<IEnumerable<List<{label}?>> unenumerated>";
+            foreach (TypeInfo type in new TypeInfo[] { sequence, generic })
+            {
+                var pointer = new StringifyPointer
+                {
+                    type = PointerKind.Stringify,
+                    sourceType = type,
+                    pointer = new VariablePointer { type = PointerKind.Variable, variableId = "value" }
+                };
+                Assert.That(NSGetterEvaluator.EvaluatePointer(pointer, scope, context), Is.EqualTo(expected));
+                Assert.That(NSGetterEvaluator.FormatDebugValue(value, type, context), Is.EqualTo(expected));
+            }
+        }
+
+        [Test]
+        public void DebugTruncatesLongSequenceNames()
+        {
+            client.ProjectDataForRuntime.interfaces[NeoSequenceContract.Enumerable] = new Interface
+            {
+                id = NeoSequenceContract.Enumerable,
+                name = new string('s', 5000)
+            };
+            var type = new InterfaceTypeInfo { type = MemberKind.Interface, required = true, interfaceId = NeoSequenceContract.Enumerable };
+            string formatted = NSGetterEvaluator.FormatDebugValue(Run("QueryCleanup"), type, context);
+            Assert.That(formatted.Length, Is.EqualTo(4096));
+            Assert.That(formatted, Does.EndWith("… [truncated]"));
+        }
+
+        [Test]
+        public void InterpolationResolvesAMethodParameterForwardingAClassParameter()
+        {
+            var classParameter = new GenericTypeInfo { type = MemberKind.Generic, required = true, ownerClassId = "class-holder", genericParamId = "T" };
+            var methodParameter = new FunctionGenericTypeInfo { type = MemberKind.Generic, required = true, ownerMemberId = "format", index = 0 };
+            context.BindFunctionTypeArguments(new TypeInfo[] { classParameter });
+            context.initializerGenericEnv = new Dictionary<string, NeoGenericEnvEntry> { ["T"] = NeoGenericEnvEntry.Bound("member-element") };
+            var options = client.ProjectDataForRuntime.enums["enum-element"].options;
+            var option = options.First();
+            var scope = new NeoScriptScope(new Dictionary<string, object?> { ["value"] = new object?[] { option.Key } });
+            var value = new VariablePointer { type = PointerKind.Variable, variableId = "value" };
+            string Interpolate(TypeInfo type) => (string)NSGetterEvaluator.EvaluatePointer(
+                new StringifyPointer { type = PointerKind.Stringify, sourceType = type, pointer = value }, scope, context)!;
+            string expected = Interpolate(new EnumTypeInfo { type = MemberKind.Enum, required = true, enumId = "enum-element" });
+            Assert.That(Interpolate(classParameter), Is.EqualTo(expected));
+            Assert.That(Interpolate(methodParameter), Is.EqualTo(expected));
+        }
+
         [Test]
         public void EnumerableQueriesPreserveListAndDictionaryCalls()
         {

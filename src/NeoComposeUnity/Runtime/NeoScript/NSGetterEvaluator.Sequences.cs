@@ -879,30 +879,6 @@ namespace NeoCompose.Runtime.NeoScript
             return KeepDerived(values.Count == 0 ? new object?[0] : values.ToArray(), null, true);
         }
 
-        private static string SequenceTypeLabel(TypeInfo type, Context ctx)
-        {
-            string name = type.type.ToString();
-            if (type is InterfaceTypeInfo protocol)
-            {
-                if (ctx.client.TryGetInterface(protocol.interfaceId, out Interface? declaration))
-                    name = declaration.name;
-                if (protocol.typeArguments is { Count: > 0 } arguments)
-                {
-                    var labels = new List<string>(arguments.Count);
-                    foreach (TypeInfo argument in arguments.Values)
-                        labels.Add(SequenceTypeLabel(argument, ctx));
-                    name += "<" + string.Join(", ", labels) + ">";
-                }
-            }
-            else if (type is ClassTypeInfo schema && ctx.client.TryGetClass(schema.classId, out NeoSchemaClass? declaration))
-                name = declaration.name;
-            else if (type is CollectionTypeInfo collection)
-                name += "<" + SequenceTypeLabel(collection.entryTypeInfo, ctx) + ">";
-            else
-                name = name.ToLowerInvariant();
-            return type.required ? name : name + "?";
-        }
-
         private static object EvalRange(RangePointer range, NeoScriptScope scope, Context ctx)
         {
             object? start = EvalPointer(range.start, scope, ctx);

@@ -5879,7 +5879,8 @@ namespace NeoCompose.Runtime
                     || value is NeoValuePayload or INeoValuePayloadProvider
                     || !TryGetParent(client, out ObjectMemberValue? parent)
                     || !TryResolveBoundChild(client, parentRowId, parent, out string existingId, out MemberValue? existing, out MemberValue? stored)
-                    || existing is null)
+                    || existing is null
+                    || SharesStringRoot(client, existingId))
                     return false;
                 client.RequireStoredValue(member, value, script: true);
                 MemberValue replaced = MemberValueFactory.Create(
@@ -5903,6 +5904,10 @@ namespace NeoCompose.Runtime
                     NSGetterEvaluator.RefreshCachedRowAfterWrite(replaced, ctx, ownership);
                 return true;
             }
+
+            private bool SharesStringRoot(NeoClient client, string valueId) =>
+                member.kind == MemberKind.String
+                && client.HasMemberRoot(ownership, valueId);
 
             private static bool IsScalarRow(MemberValue row) =>
                 row is NumberMemberValue or BoolMemberValue or NullMemberValue;
@@ -6065,7 +6070,8 @@ namespace NeoCompose.Runtime
                     }
                     // The slot lets go of a row another slot holds, which keeps its
                     // contents, and writes a fresh row as an unbound slot does.
-                    bool released = slotWrite == SlotWrite.Release;
+                    bool released = slotWrite == SlotWrite.Release
+                        || (bound && SharesStringRoot(client, existingId));
                     if (bound && !released)
                         NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, existingId, member, assignedCollection, targetEnv);
                     // P112 §4.1. A collection slot that holds a row keeps it,

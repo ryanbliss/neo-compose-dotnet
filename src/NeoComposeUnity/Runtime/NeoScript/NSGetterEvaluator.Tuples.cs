@@ -104,6 +104,7 @@ namespace NeoCompose.Runtime.NeoScript
                     ReferenceTypeInfo reference when NeoReferenceTypes.Category(reference.targetTypeInfo, ctx.client) == NeoReferenceCategory.Handle => TupleHandleEqual(x, y, ctx),
                     { type: MemberKind.Reference } => x is NSSlotReference rx && y is NSSlotReference ry && rx.TargetId == ry.TargetId,
                     _ when TupleHandle(element.type) => TupleHandleEqual(x, y, ctx),
+                    { type: MemberKind.Sprite or MemberKind.Audio } => ValueOperatorEqual(x, y, ctx),
                     _ => JsEqual(x, y, ctx),
                 };
                 if (!equal)

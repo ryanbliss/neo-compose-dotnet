@@ -6311,11 +6311,15 @@ namespace NeoCompose.Runtime.NeoScript
             // `+` with any string operand concatenates every operand.
             if (op == ArithmeticOpKind.Addition)
             {
+                bool allNull = numeric == null;
                 foreach (var o in operands)
                 {
                     if (o is string)
                         return Concatenate(operands);
+                    allNull &= o == null;
                 }
+                if (allNull)
+                    return string.Empty;
             }
             // Numeric path. Coerce every operand to double; ints round-trip.
             double folded = RoundArithmetic(ToArithmeticOperand(operands[0]), numeric);
@@ -6661,9 +6665,9 @@ namespace NeoCompose.Runtime.NeoScript
             switch (op)
             {
                 case ComparisonOp.EqualTo:
-                    return condition.reference ? ReferenceEqual(a, b, ctx) : JsEqual(a, b, ctx);
+                    return condition.reference ? ReferenceEqual(a, b, ctx) : ValueOperatorEqual(a, b, ctx);
                 case ComparisonOp.DoesNotEqual:
-                    return condition.reference ? !ReferenceEqual(a, b, ctx) : !JsEqual(a, b, ctx);
+                    return condition.reference ? !ReferenceEqual(a, b, ctx) : !ValueOperatorEqual(a, b, ctx);
                 case ComparisonOp.GreaterThan:
                     return NumericCompare(a, b) > 0;
                 case ComparisonOp.GreaterThanOrEqualTo:
@@ -7834,7 +7838,7 @@ namespace NeoCompose.Runtime.NeoScript
         internal static bool CollectionValueEqual(object? left, object? right, bool decimalEntries, Context ctx) =>
             decimalEntries && left is string a && right is string b
                 ? NeoSetEntryKey.DecimalKey(a) == NeoSetEntryKey.DecimalKey(b)
-                : JsEqual(left, right, ctx);
+                : ValueOperatorEqual(left, right, ctx);
 
         private static object? CollectionSearchTarget(object? target, FunctionCollectionContainsInfo info)
         {
@@ -10222,6 +10226,43 @@ namespace NeoCompose.Runtime.NeoScript
             return true;
         }
 
+        // Class and collection operators take the reference path. File and sprite
+        // values use their exported address, including an absent slice on older files.
+        private static bool ValueOperatorEqual(object? a, object? b, Context ctx)
+        {
+            if (TryGetAssetAddress(a, out var left) && TryGetAssetAddress(b, out var right))
+                return left == right;
+            return JsEqual(a, b, ctx);
+        }
+
+        private static bool TryGetAssetAddress(object? value, out (string file, double? slice) address)
+        {
+            if (value is ValueTuple<string, double?> stored)
+            {
+                address = stored;
+                return true;
+            }
+            address = default;
+            // Never inspect a class row or invoke a dictionary's authored comparer.
+            if (value is not IDictionary<string, object?> record || record is RuntimeDictionary or INeoValueReference
+                || record.Count is not (1 or 2) || !record.TryGetValue("fileId", out var id) || id is not string file)
+                return false;
+            if (record.Count == 1)
+            {
+                address = (file, null);
+                return true;
+            }
+            if (!record.TryGetValue("sliceIndex", out var index) || !TryAsDouble(index, out double slice))
+                return false;
+            address = (file, slice);
+            return true;
+        }
+
+        // A later field write can change the raw sprite retained for enumeration.
+        // Capture only its inserted key; Contains/Remove probe the address in place.
+        internal static object SnapshotSetKey(object key) =>
+            TryGetAssetAddress(key, out var address) ? (object)address : key;
+
         private static bool JsEqual(object? a, object? b, Context ctx)
         {
             if (a is null || b is null)
@@ -12539,8 +12580,12 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal static string FormatDebugValue(object? value, TypeInfo type, Context ctx)
         {
-            if (value is not null && ctx.client.IsSequenceType(type))
-                return FormatForInterp(value, type, ctx);
+            if (value is not null && type.type is MemberKind.Generic or MemberKind.Interface)
+            {
+                type = CloseContextType(type, ctx);
+                if (ctx.client.IsSequenceType(type))
+                    return NeoScriptDebug.FormatValue($"<{NeoReferenceTypes.Format(ctx.client, type)} unenumerated>", MemberKind.String);
+            }
             if (value is not null && type is InterfaceTypeInfo interfaceType)
                 return NeoScriptDebug.FormatValue($"(Interface<{interfaceType.interfaceId}>, Value<{FindRowIdByReference(value, ctx) ?? "<unknown>"}>)", MemberKind.String);
             if (type is LookupTypeInfo { entryTypeInfo: EnumTypeInfo enumType })
@@ -12578,8 +12623,10 @@ namespace NeoCompose.Runtime.NeoScript
                 return "";
             if (value is NeoBox or NeoTypeValue)
                 return ObjectText(value, null, ctx) ?? "";
-            if (ctx.client.IsSequenceType(sourceType))
-                return $"<{SequenceTypeLabel(sourceType, ctx)} unenumerated>";
+            if (sourceType is not PrimitiveTypeInfo && sourceType is not EnumTypeInfo)
+                sourceType = CloseContextType(sourceType, ctx);
+            if (sourceType is InterfaceTypeInfo && ctx.client.IsSequenceType(sourceType))
+                return $"<{NeoReferenceTypes.Format(ctx.client, sourceType)} unenumerated>";
             if (sourceType is LookupTypeInfo { entryTypeInfo: EnumTypeInfo enumType })
             {
                 sourceType = enumType;

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.85.8] - 2026-12-07
+
+- Concatenating null string operands yields an empty string. Updating an instance field that shares a default row preserves the original default.
+- SpriteInfo `==`, `!=`, and collection membership compare file and slice values across literals, fields and image slices (#559).
+- Generic interpolation and debug logging retain declared sequence element types without advancing the sequence (#408).
+- The editor recognizes a local export when deeply nested content precedes its metadata (#575).
+
 ## [0.85.7] - 2026-12-07
 
 - Unity preserves closed generic types for indexed lists, static calls on classes constructed over a Set, and reflected references. Nullable stored collections and enum Sets now load and evaluate correctly.

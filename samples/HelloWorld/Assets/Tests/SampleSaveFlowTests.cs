@@ -268,7 +268,7 @@ namespace HelloWorld.Assets.Tests
                 var values = current.values.Raw is JObject currentValues
                     ? (JObject)currentValues.DeepClone()
                     : new JObject();
-                var bindings = new Dictionary<string, string?>(current.staticBindings);
+                var bindings = new Dictionary<string, string>(current.staticBindings);
                 foreach (var change in request.changes)
                 {
                     switch (change)

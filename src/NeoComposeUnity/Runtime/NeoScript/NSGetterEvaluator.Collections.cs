@@ -761,7 +761,7 @@ namespace NeoCompose.Runtime.NeoScript
             bool IEqualityComparer<object?>.Equals(object? x, object? y) =>
                 TryAsDouble(x, out double left) && TryAsDouble(y, out double right)
                     ? left.Equals(right)
-                    : JsEqual(x, y, context);
+                    : ValueOperatorEqual(x, y, context);
 
             int IEqualityComparer<object?>.GetHashCode(object? value) => Hash(value);
 
@@ -783,6 +783,10 @@ namespace NeoCompose.Runtime.NeoScript
                         return StringComparer.Ordinal.GetHashCode(text);
                     case bool flag:
                         return flag ? 1 : 2;
+                    case ValueTuple<string, double?> stored:
+                        return stored.GetHashCode();
+                    case IDictionary<string, object?> record when TryGetAssetAddress(record, out var address):
+                        return address.GetHashCode();
                     case object?[]:
                     case IDictionary<string, object?>:
                         return IdentityHash(value, context);

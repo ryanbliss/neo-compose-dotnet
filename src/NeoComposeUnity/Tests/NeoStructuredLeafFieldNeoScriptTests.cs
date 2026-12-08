@@ -130,6 +130,145 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void SpriteEquality_ComparesEmptyStoredAndComputedValues()
+        {
+            var ctx = ContextWithRoot(BuildClient(), out var variables);
+            var scope = new NeoScriptScope(variables);
+            ValuePointer Empty() => new()
+            {
+                type = PointerKind.Value,
+                value = new Value
+                {
+                    typeInfo = new PrimitiveTypeInfo { type = MemberKind.Sprite, required = true },
+                    value = new JObject { ["fileId"] = "", ["sliceIndex"] = 0 },
+                },
+            };
+            bool Compare(string op, Pointer left, Pointer right) => NSGetterEvaluator.EvalBooleanExpression(
+                new BooleanExpression { condition = new Condition { type = op, operand1 = left, operand2 = right } }, scope, ctx);
+
+            Assert.IsTrue(Compare(OperatorKind.EqualTo, Empty(), Empty()));
+            Assert.IsTrue(Compare(OperatorKind.EqualTo, LeafPointer("Sprite"), ImageSlicePointer(LegFileId, 0)));
+            Assert.IsTrue(Compare(OperatorKind.DoesNotEqual, LeafPointer("Sprite"), ImageSlicePointer(PantsFileId, 0)));
+            Assert.IsTrue(Compare(OperatorKind.DoesNotEqual, LeafPointer("Sprite"), ImageSlicePointer(LegFileId, 1)));
+        }
+
+        [Test]
+        public void SpriteEquality_ReusesNativeArgumentsWithoutAllocating()
+        {
+            var ctx = new NSGetterEvaluator.Context(BuildClient(), null, null);
+            var scope = new NeoScriptScope(new Dictionary<string, object?>
+            {
+                ["a"] = new Dictionary<string, object?> { ["fileId"] = LegFileId, ["sliceIndex"] = 2 },
+                ["b"] = new Dictionary<string, object?> { ["fileId"] = LegFileId, ["sliceIndex"] = 2d },
+            });
+            var condition = new Condition
+            {
+                type = OperatorKind.EqualTo,
+                operand1 = new VariablePointer { type = PointerKind.Variable, variableId = "a" },
+                operand2 = new VariablePointer { type = PointerKind.Variable, variableId = "b" },
+            };
+            var expression = new BooleanExpression { condition = condition };
+            Assert.IsTrue(NSGetterEvaluator.EvalBooleanExpression(expression, scope, ctx));
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            bool equal = true;
+            for (int i = 0; i < 1000; i++)
+                equal &= NSGetterEvaluator.EvalBooleanExpression(expression, scope, ctx);
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.IsTrue(equal);
+            Assert.That(allocated, Is.Zero);
+            condition.reference = true;
+            Assert.IsFalse(NSGetterEvaluator.EvalBooleanExpression(expression, scope, ctx), "Dictionary == keeps identity.");
+        }
+
+        [TestCase(MemberKind.Sprite)]
+        [TestCase(MemberKind.Audio)]
+        public void AssetOperatorsAndCollectionsUseTheSameFileAddress(MemberKind kind)
+        {
+            var ctx = new NSGetterEvaluator.Context(BuildClient(), null, null);
+            var type = new PrimitiveTypeInfo { type = kind, required = true };
+            var first = new Dictionary<string, object?> { ["fileId"] = LegFileId };
+            var copy = new Dictionary<string, object?>(first);
+            if (kind == MemberKind.Sprite)
+            {
+                first["sliceIndex"] = 2;
+                copy["sliceIndex"] = 2d;
+            }
+            var tupleType = new TupleTypeInfo
+            {
+                type = MemberKind.Tuple,
+                required = true,
+                elements = new[] { new TupleElementTypeInfo { typeInfo = type }, new TupleElementTypeInfo { typeInfo = IntType() } }
+            };
+            var entries = new object?[] { first };
+            var set = NSGetterEvaluator.MakeRuntimeSet(entries, false, false, ctx);
+            var referenceSet = NSGetterEvaluator.MakeRuntimeSet(entries, true, false, ctx, cache: false);
+            Assert.That(referenceSet.Contains(copy), Is.False, "Dictionary set membership uses identity.");
+            var scope = new NeoScriptScope(new Dictionary<string, object?>
+            {
+                ["first"] = first,
+                ["copy"] = copy,
+                ["list"] = entries,
+                ["set"] = set,
+                ["tuple"] = new RuntimeTuple(new object?[] { first, 0 }, tupleType),
+                ["tupleCopy"] = new RuntimeTuple(new object?[] { copy, 0 }, tupleType),
+            });
+            VariablePointer Var(string id) => new()
+            {
+                type = PointerKind.Variable,
+                variableId = id
+            };
+            ctx.BindFunctionTypeArguments(new TypeInfo[] { type });
+            var generic = new FunctionGenericTypeInfo { type = MemberKind.Generic, ownerMemberId = "Compare", index = 0, required = true };
+            Assert.IsTrue(NSGetterEvaluator.EvalBooleanExpression(new BooleanExpression
+            {
+                condition = new Condition
+                {
+                    type = OperatorKind.EqualTo,
+                    operandType = generic,
+                    operand1 = Var("first"),
+                    operand2 = Var("copy")
+                }
+            }, scope, ctx));
+            var tuple = new TupleEqualFunction
+            {
+                type = FunctionKind.TupleEqual,
+                info = new FunctionTupleEqualInfo
+                {
+                    typeInfo = tupleType,
+                    left = Var("tuple"),
+                    right = Var("tupleCopy")
+                }
+            };
+            Assert.That(NSGetterEvaluator.EvaluatePointer(new FunctionPointer { type = PointerKind.Function, function = tuple }, scope, ctx), Is.True);
+            foreach (string name in new[] { "list", "set" })
+            {
+                var contains = new ContainsFunction
+                {
+                    type = FunctionKind.Contains,
+                    info = new FunctionCollectionContainsInfo
+                    {
+                        collectionPointer = Var(name),
+                        valuePointer = Var("copy")
+                    }
+                };
+                Assert.That(NSGetterEvaluator.EvaluatePointer(new FunctionPointer { type = PointerKind.Function, function = contains }, scope, ctx), Is.True);
+            }
+            Assert.IsTrue(set.Contains(copy));
+            bool found = true;
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 1000; i++)
+                found &= set.Contains(copy);
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.That(allocated, Is.Zero);
+            Assert.IsTrue(found);
+            first["fileId"] = PantsFileId;
+            Assert.That(set.Contains(copy), Is.True, "A captured set key keeps its inserted file.");
+            Assert.That(set.Contains(first), Is.False);
+            set.Remove(copy);
+            Assert.That(set.Count, Is.Zero);
+        }
+
+        [Test]
         public void ImageSlice_ProducesTheStoredSpriteRecordShape()
         {
             NeoClient client = BuildClient();
