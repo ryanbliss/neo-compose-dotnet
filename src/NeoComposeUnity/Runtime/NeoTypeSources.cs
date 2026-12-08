@@ -1539,6 +1539,19 @@ namespace NeoCompose.Runtime
             }
         }
 
+        // An in-place replacement retains its slot's typeSource even when a sparse
+        // parent omits that field. Place its new descendants from the retained type.
+        internal static void PlaceReplaced(NeoClient client, NeoWritePlan plan, NeoValueOwnership ownership, MemberValue row, Member? member)
+        {
+            if (row.typeSource is null || member is null)
+            {
+                PlaceCreated(client, plan, ownership, row.id);
+                return;
+            }
+            var graph = new PlanGraph(client, plan);
+            Walk(client, graph, PlacedRowPosition(client, row.id, row, member, graph.Row), graph.Apply);
+        }
+
         /// <summary>Places a created row no member holds, such as a NeoScript local's entry: a binding node.</summary>
         internal static void PlaceOwnerless(NeoClient client, NeoWritePlan plan, string rowId)
         {

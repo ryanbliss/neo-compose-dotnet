@@ -297,6 +297,18 @@ namespace NeoCompose.Runtime.Json
             materializedChainResolvedFields[field] = value;
         }
 
+        // Only a sparse callable override needs these fields projected. Keep its
+        // original wire shape so resolving again can pick up a changed base.
+        internal T InheritSignatureField<T>(string field, T inherited)
+        {
+            originalChainResolvedFields!.TryAdd(field, null);
+            RecordMaterializedChainResolvedField(field, inherited);
+            return inherited;
+        }
+
+        protected bool ShouldSerializeSignatureField(string field) =>
+            materializedChainResolvedFields?.ContainsKey(field) != true || DeclaresWireField(field);
+
         private bool ShouldSerializeChainResolvedField(string field)
         {
             if (!DeclaresWireField(field))
@@ -1929,7 +1941,9 @@ namespace NeoCompose.Runtime.Json
     {
         [JsonConverter(typeof(FunctionReturnTypeInfoConverter))]
         public TypeInfo returnTypeInfo = null!;
+        public bool ShouldSerializereturnTypeInfo() => ShouldSerializeSignatureField(nameof(returnTypeInfo));
         public FunctionArgumentTypeInfo[] argumentTypes = null!;
+        public bool ShouldSerializeargumentTypes() => ShouldSerializeSignatureField(nameof(argumentTypes));
     }
 
     /// <summary>
@@ -1942,6 +1956,7 @@ namespace NeoCompose.Runtime.Json
     public sealed class ActionMember : Member<NeoActionValue?>
     {
         public FunctionArgumentTypeInfo[] argumentTypes = null!;
+        public bool ShouldSerializeargumentTypes() => ShouldSerializeSignatureField(nameof(argumentTypes));
     }
 
     /// <summary>

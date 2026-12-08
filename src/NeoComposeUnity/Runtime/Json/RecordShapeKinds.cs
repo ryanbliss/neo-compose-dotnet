@@ -630,6 +630,14 @@ namespace NeoCompose.Runtime.Json
                 Member resolved = chain[index];
                 resolved.resolvedShape = Apply(resolved, inherited);
                 MemberChainResolvedFields.Materialize(resolved, resolved.resolvedShape);
+                if (resolved is DelegateMember callable && current is DelegateMember parentDelegate)
+                {
+                    callable.argumentTypes ??= callable.InheritSignatureField(nameof(callable.argumentTypes), parentDelegate.argumentTypes);
+                    callable.returnTypeInfo ??= callable.InheritSignatureField(nameof(callable.returnTypeInfo), parentDelegate.returnTypeInfo);
+                }
+                else if (resolved is ActionMember action && current is ActionMember parentAction)
+                    action.argumentTypes ??= action.InheritSignatureField(nameof(action.argumentTypes), parentAction.argumentTypes);
+                current = resolved;
                 inherited = resolved.resolvedShape;
             }
             return member.resolvedShape ?? Defaults();

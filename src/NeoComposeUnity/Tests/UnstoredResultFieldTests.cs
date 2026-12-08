@@ -158,6 +158,7 @@ namespace NeoCompose.Tests
         // outlive the function's execution, so the host's first step still
         // reads them. `neo test` reads 5 for the vector field too
         // (LeafThenStoredValue).
+        [TestCase("AdoptedThenStored", 1)]
         [TestCase("CapturedThenStored", 5)]
         [TestCase("CapturedListThenStored", 6)]
         [TestCase("ReceiverThenStored", 4)]

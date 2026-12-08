@@ -1090,7 +1090,8 @@
     "RemovedEntryTupleEntryShares": true,
     "ReplacedOuterFieldTupleEntryShares": true,
     "ReplacedOuterFieldListShares": true,
-    "ReplacedOuterFieldHeldBagShares": true
+    "ReplacedOuterFieldHeldBagShares": true,
+    "GwDictStatic": true
   },
   "refuses": {
     "RefuseListThenTuple": "already owned",
@@ -1346,6 +1347,7 @@
     "ReloadWrittenFieldKeepsOwned": true,
     "ReloadStoredEntryKeepsOwned": true,
     "ReloadWrittenDictEntryKeepsOwned": true,
-    "ReloadReplacedThenOwned": true
+    "ReloadReplacedThenOwned": true,
+    "GwDict": true
   }
 }
