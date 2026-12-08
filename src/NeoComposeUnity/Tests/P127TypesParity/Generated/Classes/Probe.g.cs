@@ -666,6 +666,14 @@ namespace NeoCompose.Tests.P127TypesParity
             return (string)result!;
         }
 
+        public static bool ConstructedDictionaryIsNull()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "52c2c06d-5d76-4225-8388-9f2cbcaee82a");
+            var result = node.InvokeStatic();
+            return (bool)result!;
+        }
+
         public static bool ConstructorAggregateBoxIdentity()
         {
             var client = TestProjectNeo.RequireInstance().Client;

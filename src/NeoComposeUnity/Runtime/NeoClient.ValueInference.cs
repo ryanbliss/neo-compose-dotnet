@@ -47,6 +47,11 @@ namespace NeoCompose.Runtime
         private void CollectInferredParentCandidates(string childId, HashSet<string> candidates)
         {
             CollectPlacementParents(childId, candidates);
+            CollectStagedParentCandidates(childId, candidates);
+        }
+
+        private void CollectStagedParentCandidates(string childId, HashSet<string> candidates)
+        {
             if (candidateReadPlan is null)
                 return;
             candidateReadPlan.CollectParentCandidates(childId, candidates);
@@ -57,23 +62,49 @@ namespace NeoCompose.Runtime
         /// <summary>Whether an indexed parent places the row through a field or collection entry.</summary>
         internal bool HasFieldOrEntryPlacementParent(string childId)
         {
-            HashSet<string> candidates = RentIdSet();
+            // Shared reference targets can have thousands of indexed parents. A
+            // single live field or entry settles the question, even during replay.
+            if (HasIndexedParent(NeoValueOwnership.Save) || HasIndexedParent(NeoValueOwnership.Session)
+                || HasIndexedParent(NeoValueOwnership.User))
+                return true;
+            if (ValueInferenceIndex.Parents.TryGetValue(childId, out var authored))
+                foreach (var parent in authored)
+                    if (PlacesChild(parent.Key))
+                        return true;
+            if (TryResolveVirtualPlacement(childId, out var placement) && PlacesChild(placement.parentValueId))
+                return true;
+            if (candidateReadPlan is null)
+                return false;
+            HashSet<string> staged = RentIdSet();
             try
             {
-                CollectInferredParentCandidates(childId, candidates);
-                foreach (string parentId in candidates)
-                {
-                    if (TryGetValue(parentId, out MemberValue? parent)
-                        && (parent is ObjectMemberValue { value: { } values } && values.ContainsValue(childId)
-                            || parent is ArrayMemberValue { value: { } entries } && Array.IndexOf(entries, childId) >= 0))
+                CollectStagedParentCandidates(childId, staged);
+                foreach (string parentId in staged)
+                    if (PlacesChild(parentId))
                         return true;
-                }
                 return false;
             }
             finally
             {
-                ReturnIdSet(candidates);
+                ReturnIdSet(staged);
             }
+
+            bool HasIndexedParent(NeoValueOwnership ownership)
+            {
+                object? indexed = IndexedPlacementParents(ownership, childId);
+                if (indexed is string parent)
+                    return PlacesChild(parent);
+                if (indexed is HashSet<string> parents)
+                    foreach (string id in parents)
+                        if (PlacesChild(id))
+                            return true;
+                return false;
+            }
+
+            bool PlacesChild(string parentId) =>
+                TryGetValue(parentId, out MemberValue? parent)
+                && (parent is ObjectMemberValue { value: { } fields } && fields.ContainsValue(childId)
+                    || parent is ArrayMemberValue { value: { } entries } && Array.IndexOf(entries, childId) >= 0);
         }
 
         internal IEnumerable<KeyValuePair<string, MemberValue>> InferMemberParents(string childId)

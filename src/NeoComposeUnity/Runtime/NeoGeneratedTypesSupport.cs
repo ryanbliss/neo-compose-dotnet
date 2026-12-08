@@ -6912,12 +6912,29 @@ namespace NeoCompose.Runtime
             internal readonly string? boxedRefusal;
             private readonly List<Action> pending = new();
             internal readonly NeoValueOwnership ownership;
-            private readonly Dictionary<object, string> fresh = new(NeoScript.NSGetterEvaluator.ReferenceEqualityComparer.Instance);
+            private readonly HashSet<object> fresh = new(NeoScript.NSGetterEvaluator.ReferenceEqualityComparer.Instance);
             private readonly Dictionary<object, string> boxes = new(NeoScript.NSGetterEvaluator.ReferenceEqualityComparer.Instance);
             private readonly bool trackCollections;
+            private readonly CollectionInsertion root;
+            private HashSet<object>? copiedToMultipleRows;
+            private string? firstClass;
+            private HashSet<string>? classes;
+
+            internal void ClaimClass(string id)
+            {
+                // Constructed graphs validate the full ownership tree before publication.
+                if (plan is null)
+                    return;
+                // The common single-class write needs no set or buckets.
+                if (root.firstClass is null)
+                    root.firstClass = id;
+                else if (id == root.firstClass || !(root.classes ??= new(StringComparer.Ordinal)).Add(id))
+                    throw new NeoScript.NSGetterRuntimeError("Class value is already owned by another entry. Use .Clone() to attach a separate value.");
+            }
 
             internal CollectionInsertion(NeoWritePlan? plan, NeoScript.NSGetterEvaluator.Context context, NeoValueOwnership ownership, string? boxedRefusal = null, bool trackCollections = true)
             {
+                root = this;
                 this.trackCollections = trackCollections;
                 this.plan = plan;
                 this.context = context;
@@ -6927,6 +6944,7 @@ namespace NeoCompose.Runtime
 
             private CollectionInsertion(CollectionInsertion source, string refusal)
             {
+                root = source.root;
                 plan = source.plan;
                 context = source.context;
                 ownership = source.ownership;
@@ -6968,14 +6986,26 @@ namespace NeoCompose.Runtime
                 return NeoScriptExecutor.ImportClassValueReference(plan!, context.client, ownership, reference.valueId, context);
             }
 
-            internal void Reserve(Member member, object? value, string id)
+            // A boxed whole assignment copies a repeated local collection into
+            // each position. No single row can back that local after the copy.
+            internal bool Reserve(Member member, object? value)
             {
                 if (!Tracks(member) || value is null)
-                    return;
+                    return true;
                 object identity = NeoScript.NSGetterEvaluator.SequenceCollectionIdentity(value);
-                if (plan?.HeldBy?.HasPendingAttachment(identity) == true || fresh.ContainsKey(identity))
+                if (!fresh.Add(identity))
+                {
+                    if (boxedRefusal is not null)
+                    {
+                        if ((root.copiedToMultipleRows ??= new(NeoScript.NSGetterEvaluator.ReferenceEqualityComparer.Instance)).Add(identity))
+                            plan?.HeldBy?.DiscardCopiedCollectionAlias(identity);
+                        return false;
+                    }
+                    throw new NeoScript.NSGetterRuntimeError("Collection value is already owned by another entry. Use .Clone() to attach a separate value.");
+                }
+                if (plan?.HeldBy?.HasPendingAttachment(identity) == true)
                     throw new NeoScript.NSGetterRuntimeError(boxedRefusal ?? "Collection value is already owned by another entry. Use .Clone() to attach a separate value.");
-                fresh.Add(identity, id);
+                return true;
             }
 
             internal void Imported(object value)
@@ -7003,7 +7033,11 @@ namespace NeoCompose.Runtime
                     member = held;
                     identity = contents;
                 }
-                void Bind() => BindAliases(value, member, row.id, ownership, context);
+                void Bind()
+                {
+                    if (root.copiedToMultipleRows is null || !root.copiedToMultipleRows.Contains(NeoScript.NSGetterEvaluator.SequenceCollectionIdentity(identity)))
+                        BindAliases(value, member, row.id, ownership, context);
+                }
                 if (plan?.HeldBy is { } batch)
                     batch.TrackCollectionAttachment(value, row, member, ownership, context, Bind, identity);
                 else if (plan is not null)
@@ -8645,12 +8679,13 @@ namespace NeoCompose.Runtime
                 {
                     scope?.RecordReferenceOwnership(path, ownership);
                 }
+                insertion?.ClaimClass(source.Value.valueId);
                 return source.Value.valueId;
             }
 
             string? retainedTupleId = member is TupleMember ? tupleAssignment?.ExistingTupleId : null;
             string valueId = retainedTupleId ?? (member is TupleMember ? destinationId : null) ?? Guid.NewGuid().ToString();
-            insertion?.Reserve(member, runtimeValue, valueId);
+            bool bindAlias = insertion?.Reserve(member, runtimeValue) == true;
             NeoScript.LocalCollectionSelections.Occurrence? occurrence = member is LookupMember lookup && runtimeValue is not null && selections is not null
                 ? NeoScript.LocalCollectionSelections.Capture(selections.Plan, selections.Ownership, valueId,
                     lookup, runtimeValue, selections.Context, genericEnv) : null;
@@ -8678,7 +8713,8 @@ namespace NeoCompose.Runtime
             rows.Add(row);
             if (occurrence is not null)
                 occurrence.Row = (ArrayMemberValue)row;
-            insertion?.Publish(member, runtimeValue, row);
+            if (bindAlias)
+                insertion!.Publish(member, runtimeValue, row);
             return valueId;
         }
 
@@ -10546,9 +10582,10 @@ namespace NeoCompose.Runtime
             // placed type, or the creation env for a template default. The
             // clone's own typeSource is placed when the construction publishes.
             var entryEnv = NeoGenericResolution.RowEnvOr(client, source, member, env);
-            var value = new Dictionary<string, string>();
+            Dictionary<string, string>? value = null;
             if (source.value is not null)
             {
+                value = new Dictionary<string, string>(source.value.Count, StringComparer.Ordinal);
                 if (!client.TryGetMember(
                         member.entryMemberId,
                         out Member? entryMember))

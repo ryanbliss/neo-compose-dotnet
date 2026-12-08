@@ -1,0 +1,25 @@
+{
+  "source": [
+    "interface IHolder<T> { T Get(); }",
+    "class Pen<T>(T value) { public T Value = value; }",
+    "class DeclaredDialogueSet : IHolder<Set<NeoDialogueReference>> { public Set<NeoDialogueReference> Lines = []; public Set<NeoDialogueReference> Get() => Lines; public int Count(Set<NeoDialogueReference> lines) => lines.Count; }",
+    "class Probe {",
+    "public static int ReturnedDialogueSet() { var b = new DeclaredDialogueSet(); b.Lines.Add(\"line\"); return b.Count(b.Get()); }",
+    "public static int InterfaceDialogueSet() { var b = new DeclaredDialogueSet(); b.Lines.Add(\"line\"); IHolder<Set<string>> h = b; return h.Get().Count; }",
+    "public static List<Set<NeoDialogueReference>> NestedList(List<Set<NeoDialogueReference>> items) => items;",
+    "public static (int Count, Set<NeoDialogueReference> Value) NestedTuple((int Count, Set<NeoDialogueReference> Value) pair) => pair;",
+    "public static Dictionary<string,Set<NeoDialogueReference>> NestedDictionary(Dictionary<string,Set<NeoDialogueReference>> values) => values;",
+    "public static Pen<Set<NeoDialogueReference>> NestedClass(Pen<Set<NeoDialogueReference>> item) => item;",
+    "public static int ClosedInterface(IHolder<Set<NeoDialogueReference>> item) => item.Get().Count;",
+    "public static bool BareDialogue(NeoDialogueReference? single) => single == null;",
+    "public static int NestedSignatures() { var b = new DeclaredDialogueSet(); b.Lines.Add(\"line\"); List<Set<NeoDialogueReference>> items = [b.Get()]; Dictionary<string,Set<NeoDialogueReference>> values = { \"k\": b.Get() }; return NestedList(items)[0].Count + NestedTuple((1,b.Get())).Value.Count + NestedDictionary(values)[\"k\"]!.Count + NestedClass(new Pen<Set<NeoDialogueReference>>(b.Get())).Value.Count + ClosedInterface(b); }",
+    "public static bool BareDialogueHandle() => BareDialogue(null);",
+    "}"
+  ],
+  "returns": {
+    "ReturnedDialogueSet": 1,
+    "InterfaceDialogueSet": 1,
+    "NestedSignatures": 5,
+    "BareDialogueHandle": true
+  }
+}

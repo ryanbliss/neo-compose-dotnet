@@ -2122,9 +2122,12 @@
     "  public static int RoNested() { var a = new RoP(); var b = new RoP(); a.Inner.Xs.Add(1); return b.Inner.Xs.Count * 10 + a.Inner.Xs.Count; }",
     "  public static void RoKeptWrite() { RoStore.Bag.Fill(); RoStore.Shared.Add(8); RoStore.Nest.Inner.Xs.Add(1); }",
     "  public static int RoKept() { return RoStore.Nest2.Inner.Xs.Count * 10000 + RoStore.Nest.Inner.Xs.Count * 1000 + RoStore.Bag.Items.Count * 100 + RoStore.Bag.Others[0] * 10 + RoStore.Shared[0]; }",
-    "}"
+    "  @id(\"52c2c06d-5d76-4225-8388-9f2cbcaee82a\") public static bool ConstructedDictionaryIsNull() => new NullableDictionaryDefault().Items == null;",
+    "}",
+    "@id(\"ecb72022-2602-4534-831f-7768e72d0684\") class NullableDictionaryDefault { @id(\"9351bceb-fb50-4241-97f0-93ae92343890\") public Dictionary<string,int>? Items = null; }"
   ],
   "returns": {
+    "ConstructedDictionaryIsNull": true,
     "TypeHash": true,
     "IntMax": 2147483647,
     "IntMin": -2147483648,

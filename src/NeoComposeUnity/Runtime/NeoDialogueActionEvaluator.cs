@@ -4096,7 +4096,11 @@ namespace NeoCompose.Runtime
                     string? childValueId = objectRow.value is not null && objectRow.value.TryGetValue(keyString, out string? childId)
                         ? childId : null;
                     NeoValueOwnership fieldOwnership = client.ChildValueOwnership(memberMember, receiverOwnership, childValueId);
-                    if (ownership == client.ChildOwnership(memberMember, receiverOwnership))
+                    // Compiled casts from object carry Save even when the held
+                    // class lives in Session. The resolved member owns the write.
+                    if (ownership == client.ChildOwnership(memberMember, receiverOwnership)
+                        || ownership == NeoValueOwnership.Save && keyOf.pointer is CastPointer cast
+                            && cast.sourceType.type == MemberKind.Object && cast.targetType.type == MemberKind.Class)
                         ownership = fieldOwnership;
                     if (fieldOwnership != ownership || fieldOwnership == NeoValueOwnership.Asset)
                         throw new NSGetterRuntimeError($"Member '{memberMember!.name}' is not {ownership}-owned.");
@@ -4347,11 +4351,11 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// Whether an object slot takes <paramref name="value"/> by reference:
-        /// a stored class value, held as a class slot holds it (P127 §1.2).
+        /// a class value, stored or local, held as a class slot holds it (P127 §1.2).
         /// </summary>
         internal static bool HoldsStoredClassValue(object? value, NSGetterEvaluator.Context ctx) =>
-            value is not (null or NeoBox or NeoScriptObject)
-            && NSGetterEvaluator.FindRowClassIdByReference(value, ctx) is not null;
+            value is NeoScriptObject || (value is not (null or NeoBox)
+                && NSGetterEvaluator.FindRowClassIdByReference(value, ctx) is not null);
 
         private static bool TryGetClassValueReferenceId(
             object? value,
@@ -4443,7 +4447,7 @@ namespace NeoCompose.Runtime
                 id = row.id;
                 return true;
             }
-            if (member is ClassMember)
+            if (member is ClassMember or ObjectMember)
                 NSGetterEvaluator.ObserveReleasedClass(value, ctx);
             return TryGetValueReferenceId(value, ctx, out id);
         }
@@ -4754,7 +4758,7 @@ namespace NeoCompose.Runtime
             string? pathContainerId = null)
         {
             client.RequireStoredValue(member, value, path, script: true, pathContainerId: pathContainerId, environment: targetEnv);
-            insertion?.Reserve(member, value, id);
+            bool bindAlias = insertion?.Reserve(member, value) == true;
             if (member is ClassMember comparerSlot && NSGetterEvaluator.UnwrapComparer(value) is { } builtInComparer)
             {
                 var held = NSGetterEvaluator.ComparerType(builtInComparer, ctx);
@@ -4812,7 +4816,8 @@ namespace NeoCompose.Runtime
                 updatedAt);
             if (localSelection is not null)
                 localSelection.Row = (ArrayMemberValue)row;
-            insertion?.Publish(member, originalValue, row);
+            if (bindAlias)
+                insertion!.Publish(member, originalValue, row);
             return row;
         }
 
@@ -6923,9 +6928,10 @@ namespace NeoCompose.Runtime
                 NSGetterEvaluator.Context ctx)
             {
                 bool inserts = mutation is CollectionMutationKind.Add or CollectionMutationKind.Insert;
+                int valueIndex = mutation == CollectionMutationKind.Insert ? 1 : 0;
                 if (inserts)
                     RequireStoredInterfaceValue(entryTypeInfo,
-                        args[mutation == CollectionMutationKind.Insert ? 1 : 0], ctx, entryMember?.name ?? rowId);
+                        args[valueIndex], ctx, entryMember?.name ?? rowId);
                 string? referenceId = null;
                 if (reference && mutation == CollectionMutationKind.Remove)
                 {
@@ -6933,9 +6939,10 @@ namespace NeoCompose.Runtime
                 }
                 else if ((inserts || mutation == CollectionMutationKind.Remove)
                     && entryMember is not LookupMember
-                    && (entryTypeInfo.type == MemberKind.Class || entryMember is ClassMember or ListMember or DictionaryMember)
+                    && (entryTypeInfo.type == MemberKind.Class || entryMember is ClassMember or ListMember or DictionaryMember
+                        || entryMember is ObjectMember && HoldsStoredClassValue(args[valueIndex], ctx))
                     && TryGetInsertionReferenceId(entryMember,
-                        args[mutation == CollectionMutationKind.Insert ? 1 : 0],
+                        args[valueIndex],
                         ctx,
                         out string? id))
                 {
@@ -6947,7 +6954,7 @@ namespace NeoCompose.Runtime
                 }
                 // Resolve the copied payload before staging, while source writes can commit.
                 // Set membership still probes the original tuple's handle identities.
-                object? insertedValue = inserts ? args[mutation == CollectionMutationKind.Insert ? 1 : 0] : null;
+                object? insertedValue = inserts ? args[valueIndex] : null;
                 if (insertedValue is RuntimeTuple)
                     insertedValue = NSGetterEvaluator.ResolveStoredCollection(insertedValue, ctx);
                 NeoGeneratedTypesSupport.CollectionInsertion? insertion = null;

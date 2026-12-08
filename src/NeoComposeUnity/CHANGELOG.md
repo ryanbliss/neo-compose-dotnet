@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.85.12] - 2026-12-08
+
+- Creating a reward that references an already placed skill stops searching after the first field or entry holding that skill.
+- Object fields and list entries can hold a class instance by reference. A member write through an object-to-class cast uses the held instance's storage.
+- Boxed dictionaries and tuples keep ownership of their nested class values. Assigning the same class twice through a nested list is refused.
+- A boxed collection can store repeated local lists of scalar values.
+- A nullable dictionary initialized to null stays null on new instances.
+- NeoScript functions can take and return sets of dialogue IDs through concrete and interface calls.
+
 ## [0.85.11] - 2026-12-08
 
 - A list selected by a constructor-assigned reference can be updated without storing the object that holds the reference.

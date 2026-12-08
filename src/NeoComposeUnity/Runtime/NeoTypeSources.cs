@@ -486,7 +486,8 @@ namespace NeoCompose.Runtime
             Action<NeoTypeSourcePosition> push,
             Func<string, MemberValueBase?> wants,
             bool constructorArguments,
-            bool fields = true)
+            bool fields = true,
+            Func<string, MemberValueBase?>? argumentRows = null)
         {
             IList<NeoSchemaClass> chain = client.ResolveClassInheritanceChain(classId);
             string[] ownParams = chain.Count == 0 || chain[0].genericParams is null
@@ -546,7 +547,7 @@ namespace NeoCompose.Runtime
                 return;
             // Pushed first, so a field holding the same row places it.
             if (constructorArguments)
-                PushConstructorArguments(client, row, classId, sourcedEnv, concreteEnv, origin, position.TemplateClassId, push, wants);
+                PushConstructorArguments(client, row, classId, sourcedEnv, concreteEnv, origin, position.TemplateClassId, push, argumentRows ?? wants);
             if (!fields || ContainerValue(row) is not Dictionary<string, string> fieldValues)
                 return;
             foreach (MergedSchemaEntry entry in client.ResolveInstanceSurfaceSchema(classId))
@@ -1694,11 +1695,12 @@ namespace NeoCompose.Runtime
             MemberValueBase? Lookup(string id) => client.TryGetValue(NeoValueOwnership.Session, id, out MemberValue? row) ? row : null;
             MemberValueBase? ArgumentRow(string id)
             {
-                // A constructor borrows an authored immutable class instance. Its
-                // existing placement and stamp cannot belong to this new owner.
-                if (client.IsAuthoredClassOwnedBy(id, NeoValueOwnership.Asset))
+                // A borrowed row keeps its existing placement. Check for a
+                // field or entry first: reading the target can replay its parents.
+                if (client.IsAuthoredClassOwnedBy(id, NeoValueOwnership.Asset) || client.HasFieldOrEntryPlacementParent(id))
                     return null;
-                return Lookup(id);
+                var row = Lookup(id);
+                return row is MemberValue { containerId: not null } ? null : row;
             }
             var positions = new List<NeoTypeSourcePosition>();
             NeoTypeSourcePosition position = root.typeSource is null
@@ -1707,11 +1709,7 @@ namespace NeoCompose.Runtime
                     NeoTypeBindingViews.View(TypeSourceType(root.id, root.typeSource,
                         root.typeSource.ValueId is string originId ? Lookup(originId) : null)), Lookup)!;
             PlaceClassRow(client, root, constructor.classId, position, root.typeSource is null,
-                null, positions.Add, ArgumentRow, constructorArguments: true, fields: false);
-            // A field or collection entry already gives this row its placement.
-            // Consult parent edges, without walking the constructed root's fields.
-            positions.RemoveAll(argumentPosition => Lookup(argumentPosition.ValueId) is MemberValue { containerId: not null }
-                || client.HasFieldOrEntryPlacementParent(argumentPosition.ValueId));
+                null, positions.Add, Lookup, constructorArguments: true, fields: false, argumentRows: ArgumentRow);
             return positions.Count == 0 ? null : PlaceConstructedRows(client, Array.Empty<MemberValue>(), positions);
         }
 

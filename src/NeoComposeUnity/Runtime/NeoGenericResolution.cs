@@ -1956,10 +1956,10 @@ namespace NeoCompose.Runtime
         {
             switch (type)
             {
-                case LookupTypeInfo { collectionMemberId: null, entryTypeInfo: PrimitiveTypeInfo { type: MemberKind.DialogueLookup } } lookup:
+                case LookupTypeInfo { collectionMemberId: null, collectionValueId: null, entryTypeInfo: PrimitiveTypeInfo { type: MemberKind.DialogueLookup } } lookup:
                     {
                         var read = (LookupTypeInfo)lookup.ShallowClone();
-                        read.entryTypeInfo = new PrimitiveTypeInfo { type = MemberKind.String, required = true };
+                        read.entryTypeInfo = new PrimitiveTypeInfo { type = MemberKind.String, required = lookup.entryTypeInfo.required };
                         return read;
                     }
                 case LookupTypeInfo lookup:
@@ -1995,22 +1995,50 @@ namespace NeoCompose.Runtime
                         copy.typeArguments = read;
                         return copy;
                     }
+                case DelegateTypeInfo callable:
+                    {
+                        TypeInfo result = ReadDialogueSets(callable.returnTypeInfo);
+                        TypeInfo[] arguments = ReadDialogueSets(callable.argumentTypes);
+                        if (ReferenceEquals(result, callable.returnTypeInfo) && ReferenceEquals(arguments, callable.argumentTypes))
+                            return type;
+                        var read = (DelegateTypeInfo)callable.ShallowClone();
+                        read.returnTypeInfo = result;
+                        read.argumentTypes = arguments;
+                        return read;
+                    }
+                case ActionTypeInfo action:
+                    {
+                        TypeInfo[] arguments = ReadDialogueSets(action.argumentTypes);
+                        if (ReferenceEquals(arguments, action.argumentTypes))
+                            return type;
+                        var read = (ActionTypeInfo)action.ShallowClone();
+                        read.argumentTypes = arguments;
+                        return read;
+                    }
                 case FunctionArgumentTypeInfo argument:
                     {
                         // A substituted argument carries every arm's fields on one shape.
                         TypeInfo? entry = argument.entryTypeInfo;
                         TypeInfo? readEntry = entry is null ? null
-                            : argument.type == MemberKind.Lookup && entry is PrimitiveTypeInfo { type: MemberKind.DialogueLookup } && argument.collectionMemberId is null
-                                ? new PrimitiveTypeInfo { type = MemberKind.String, required = true }
+                            : argument.type == MemberKind.Lookup && entry is PrimitiveTypeInfo { type: MemberKind.DialogueLookup } && argument.collectionMemberId is null && argument.collectionValueId is null
+                                ? new PrimitiveTypeInfo { type = MemberKind.String, required = entry.required }
                                 : ReadDialogueSets(entry);
                         Dictionary<string, TypeInfo>? readArguments = argument.typeArguments is { } arguments ? ReadDialogueSets(arguments) : null;
                         TupleElementTypeInfo[]? readElements = argument.elements is { } elements ? TupleTypeInfo.MapElements(elements, ReadDialogueSets) : null;
-                        if (ReferenceEquals(readEntry, entry) && readArguments is null && ReferenceEquals(readElements, argument.elements))
+                        TypeInfo? target = argument.targetTypeInfo is { } refTarget ? ReadDialogueSets(refTarget) : null;
+                        TypeInfo? result = argument.returnTypeInfo is { } callableResult ? ReadDialogueSets(callableResult) : null;
+                        TypeInfo[]? parameters = argument.argumentTypes is { } args ? ReadDialogueSets(args) : null;
+                        if (ReferenceEquals(readEntry, entry) && readArguments is null && ReferenceEquals(readElements, argument.elements)
+                            && ReferenceEquals(target, argument.targetTypeInfo) && ReferenceEquals(result, argument.returnTypeInfo)
+                            && ReferenceEquals(parameters, argument.argumentTypes))
                             return type;
                         var copy = (FunctionArgumentTypeInfo)argument.ShallowClone();
                         copy.entryTypeInfo = readEntry;
                         copy.typeArguments = readArguments ?? argument.typeArguments;
                         copy.elements = readElements;
+                        copy.targetTypeInfo = target;
+                        copy.returnTypeInfo = result;
+                        copy.argumentTypes = parameters;
                         return copy;
                     }
                 default:
@@ -2050,6 +2078,18 @@ namespace NeoCompose.Runtime
                 read[pair.Key] = next;
             }
             return read is null ? binding : TypeBinding.Closed(binding.Head, read);
+        }
+
+        private static TypeInfo[] ReadDialogueSets(TypeInfo[] types)
+        {
+            TypeInfo[]? changed = null;
+            for (int i = 0; i < types.Length; i++)
+            {
+                TypeInfo read = ReadDialogueSets(types[i]);
+                if (!ReferenceEquals(read, types[i]))
+                    (changed ??= (TypeInfo[])types.Clone())[i] = read;
+            }
+            return changed ?? types;
         }
 
         private static TypeInfo WithEntry(TypeInfo type, TypeInfo entry, Action<TypeInfo, TypeInfo> set)

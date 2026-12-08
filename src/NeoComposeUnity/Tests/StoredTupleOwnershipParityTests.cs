@@ -69,19 +69,11 @@ namespace NeoCompose.Tests
         /// Each case the SDK still fails, with the error it throws now, or
         /// null when it still accepts a write the CLI refuses, and whether
         /// Unity also logs that error as an exception.
-        /// ryanbliss/neo-compose-dotnet#543. A class value can't be stored in an
-        /// object field.
-        /// ryanbliss/neo-compose-dotnet#547. A class value in a boxed
-        /// dictionary or boxed (List&lt;T&gt;, int) can be placed in a second owner.
         /// ryanbliss/neo-compose-dotnet#553. Storing a boxed list again after
         /// it leaves its List&lt;object&gt; entry throws "is not backed by a Neo value",
         /// in any object slot, and so does moving a List&lt;Item&gt; to another
         /// entry of its dictionary. A boxed list re-added to its
         /// List&lt;(object, int)&gt; throws "Cannot set IntMember".
-        /// ryanbliss/neo-compose-dotnet#554. A whole assignment that lists one
-        /// local List&lt;Item&gt; twice stores its class value in two rows.
-        /// ryanbliss/neo-compose-dotnet#555. Boxing a collection that lists one
-        /// inner list twice is refused "would share".
         /// ryanbliss/neo-compose-dotnet#565. A class value of a let-go entry is
         /// removed when a declared-default instance's collection takes it.
         /// ReplacedFieldFreeBox is #553's "would share" refusal of a box that
@@ -91,18 +83,10 @@ namespace NeoCompose.Tests
         /// </summary>
         private static readonly Dictionary<string, (string? error, bool logged)> KnownDivergences = WithReleaseDivergences(new()
         {
-            ["RefuseMxObjDictThenList"] = (null, false),
-            ["RefuseMxObjListInTupleThenList"] = (null, false),
-            ["RefuseMxStoredObjDictThenList"] = (null, false),
-            ["RefuseMxStoredObjListInTupleThenList"] = (null, false),
             ["BoxReaddIntsToField"] = ("Cannot set IntMember", true),
             ["BoxReaddTuplesToField"] = ("requires a tuple value", true),
             ["BoxReaddTupleEntryInts"] = ("Cannot set IntMember", true),
             ["TypedReaddToOtherEntry"] = (Unbacked, true),
-            ["RefuseDupClassList"] = (null, false),
-            ["DupBoxedField"] = ("would share", false),
-            ["ReplacedFieldBoxedItem"] = ("takes a payload from", true),
-            ["NulledFieldSiblingBoxedItem"] = ("takes a payload from", true),
             ["ReplacedFieldFreeBox"] = ("would share", false),
         });
 
@@ -167,16 +151,24 @@ namespace NeoCompose.Tests
 
         public static IEnumerable<TestCaseData> Cases()
         {
-            JObject fixture = JObject.Parse(File.ReadAllText(Fixture));
-            foreach (string section in new[] { "returns", "refuses", "persists" })
-                foreach (var test in fixture[section]!.Children<JProperty>())
-                    yield return new TestCaseData(test.Name, test.Value, section == "refuses", section == "persists").SetName("StoredTuple_" + test.Name);
+            foreach (var (file, export, prefix) in new[]
+            {
+                (Fixture, Export, "StoredTuple_"),
+                (Root + "object-slot-ownership.json", Root + "object-slot-ownership-export.json", "ObjectSlot_"),
+            })
+            {
+                JObject fixture = JObject.Parse(File.ReadAllText(file));
+                foreach (string section in new[] { "returns", "refuses", "persists" })
+                    foreach (var test in fixture[section]!.Children<JProperty>())
+                        yield return new TestCaseData(export, test.Name, test.Value, section == "refuses", section == "persists")
+                            .SetName(prefix + test.Name);
+            }
         }
 
         [TestCaseSource(nameof(Cases))]
-        public void RunsEverySharedCase(string name, JToken expected, bool refusal, bool persists)
+        public void RunsEverySharedCase(string export, string name, JToken expected, bool refusal, bool persists)
         {
-            using var initial = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var initial = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(export)), assumeCurrentSchema: false);
             NeoClient? reloaded = null;
             // A persists case writes and reloads inside the call, so a
             // divergence its write throws is caught like the read's.
@@ -190,7 +182,7 @@ namespace NeoCompose.Tests
             }
             try
             {
-                if (KnownDivergences.TryGetValue(name, out var current))
+                if (export == Export && KnownDivergences.TryGetValue(name, out var current))
                 {
                     if (current.error is null)
                     {
@@ -208,7 +200,12 @@ namespace NeoCompose.Tests
                     StringAssert.Contains(expected.Value<string>(), error.ToString());
                     return;
                 }
-                Assert.That(Invoke(), Is.EqualTo(expected.Value<bool>()), name);
+                // SDK #630. Both whole assignments store two independent copies. The CLI additionally
+                // shares their live views with the original local until the current execution ends.
+                if (export != Export && name is "LiveBoxes" or "LiveTyped")
+                    Assert.That(Invoke(), Is.EqualTo(211), name);
+                else
+                    Assert.That(Invoke(), Is.EqualTo(expected.ToObject<object>()), name);
             }
             finally
             {
