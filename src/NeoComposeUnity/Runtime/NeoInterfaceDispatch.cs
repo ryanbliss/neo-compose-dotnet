@@ -367,20 +367,32 @@ namespace NeoCompose.Runtime
             if (to.Head.Type != MemberKind.Interface || from.Head!.Type is not (MemberKind.Class or MemberKind.Interface))
                 return false;
             foreach (var actual in Constructions(from, to.Head.InterfaceId!))
-            {
-                bool matches = true;
-                foreach (var parameter in client.ProjectDataForRuntime.interfaces[to.Head.InterfaceId!].genericParams ?? new List<GenericParamDeclaration>())
-                {
-                    matches = actual.Bindings?.TryGetValue(parameter.id, out var source) == true
-                        && to.Bindings?.TryGetValue(parameter.id, out var target) == true
-                        && ArgumentConvertsIdentity(parameter.variance, source!, target!);
-                    if (!matches)
-                        break;
-                }
-                if (matches)
+                if (InterfaceArgumentsConvert(actual, to))
                     return true;
-            }
             return false;
+        }
+
+        private bool InterfaceArgumentsConvert(TypeBinding actual, TypeBinding requested, string? relatedParameter = null)
+        {
+            var parameters = client.ProjectDataForRuntime.interfaces[requested.Head!.InterfaceId!].genericParams;
+            if (parameters is null)
+                return true;
+            foreach (var parameter in parameters)
+            {
+                if (actual.Bindings?.TryGetValue(parameter.id, out var source) != true
+                    || requested.Bindings?.TryGetValue(parameter.id, out var target) != true)
+                    return false;
+                // A nominal posting proves ancestry. Only a generic conversion target
+                // still needs its closed arguments checked along the inheritance path.
+                if (parameter.id == relatedParameter
+                    && source!.Head?.Type is MemberKind.Class or MemberKind.Interface
+                    && target!.Head?.Type is MemberKind.Class or MemberKind.Interface
+                    && (parameter.variance == NeoGenericParamVarianceKind.In ? source : target).Bindings is not { Count: > 0 })
+                    continue;
+                if (!ArgumentConvertsIdentity(parameter.variance, source!, target!))
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>
@@ -925,10 +937,8 @@ namespace NeoCompose.Runtime
             }
         }
 
-        // A posting is only a necessary condition; Converts remains the source
-        // of truth. Invariant arguments use identity. Variant class/interface
-        // arguments use declaration ancestry to prune unrelated declarations;
-        // generic constructions and mixed kinds still require full conversion.
+        // Variant postings establish declaration ancestry. Constructed arguments
+        // and mixed kinds still require a structural conversion check.
         private IEnumerable<ListingEntry> MatchingListings(ReceiverListingIndex index, TypeBinding requested) =>
             MatchingConstructions(index, requested, entry => entry.Closed)
                 .OrderBy(entry => entry.Level).ThenBy(entry => entry.Closed.Equals(requested) ? 0 : 1).ThenBy(entry => entry.Order);
@@ -941,6 +951,7 @@ namespace NeoCompose.Runtime
                 return Array.Empty<TEntry>();
             IEnumerable<TEntry> selected = all;
             int count = all.Count;
+            string? relatedParameter = null;
             foreach (var parameter in client.ProjectDataForRuntime.interfaces[id].genericParams ?? new())
             {
                 var argument = requested.Bindings![parameter.id];
@@ -967,13 +978,25 @@ namespace NeoCompose.Runtime
                 int size = buckets.Sum(bucket => bucket.Count);
                 if (size < count)
                 {
+                    relatedParameter = parameter.variance is not null && !argument.IsOpen
+                        && argument.Head!.Type is MemberKind.Class or MemberKind.Interface ? parameter.id : null;
                     selected = buckets.SelectMany(bucket => bucket);
                     count = size;
                 }
                 if (count == 0)
                     break;
             }
-            return selected.Where(entry => ConvertsIdentity(construction(entry), requested));
+            // Sequence conversion can also project a collection's element into
+            // the interface, which the nominal argument posting does not prove.
+            bool checkFullConversion = relatedParameter is null || SequenceElementKey(id) is not null;
+            return selected.Where(entry =>
+            {
+                var actual = construction(entry);
+                if (checkFullConversion)
+                    return ConvertsIdentity(actual, requested);
+                return actual.Equals(requested) || (!actual.IsOpen && !requested.IsOpen
+                    && InterfaceArgumentsConvert(actual, requested, relatedParameter));
+            });
         }
 
         private sealed class MemberOwnerIndex

@@ -73,6 +73,8 @@ namespace NeoCompose.Runtime
         /// <summary>The CLR class registered for <paramref name="classId"/>; a generic class's definition.</summary>
         internal bool TryGetClassType(string classId, out Type type) => TryGetType("c:" + classId, out type);
 
+        internal bool TryGetReadOnlyClassType(string classId, out Type type) => TryGetType("r:" + classId, out type);
+
         /// <summary>The CLR interface registered for <paramref name="interfaceId"/>; a generic interface's definition.</summary>
         internal bool TryGetInterfaceType(string interfaceId, out Type type) => TryGetType("i:" + interfaceId, out type);
 
@@ -106,6 +108,8 @@ namespace NeoCompose.Runtime
                 var byId = new Dictionary<string, Type>(StringComparer.Ordinal);
                 foreach (KeyValuePair<Type, string> pair in classIds)
                 {
+                    if (pair.Key.IsInterface)
+                        byId["r:" + pair.Value] = pair.Key;
                     string classKey = "c:" + pair.Value;
                     if (!byId.TryGetValue(classKey, out var existing) || existing.IsInterface && !pair.Key.IsInterface)
                         byId[classKey] = pair.Key;

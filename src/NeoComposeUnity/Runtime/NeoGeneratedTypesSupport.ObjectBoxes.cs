@@ -1508,6 +1508,7 @@ namespace NeoCompose.Runtime
             internal int Registration = -1;
             internal readonly Dictionary<TypeBinding, Type?> Values = new();
             internal readonly Dictionary<TypeBinding, Type?> Boxes = new();
+            internal readonly Dictionary<TypeBinding, Type?> GeneratedClasses = new();
             internal readonly Dictionary<Type, TypeBinding?> Bindings = new();
         }
         private static readonly ConditionalWeakTable<NeoClient, ClrTypes> clrTypes = new();
@@ -1521,6 +1522,7 @@ namespace NeoCompose.Runtime
                 cache.Registration = client.TypeArguments.RegistrationRevision;
                 cache.Values.Clear();
                 cache.Boxes.Clear();
+                cache.GeneratedClasses.Clear();
                 cache.Bindings.Clear();
             }
             return cache;
@@ -1618,7 +1620,8 @@ namespace NeoCompose.Runtime
             client.TryGetClass(classId, out NeoSchemaClass? schemaClass) ? schemaClass.genericParams : null;
 
         /// <summary><paramref name="definition"/> closed over <paramref name="binding"/>'s arguments, in declared or positional order.</summary>
-        private static Type? Construct(NeoClient client, Type definition, TypeBinding binding, List<GenericParamDeclaration>? parameters)
+        private static Type? Construct(NeoClient client, Type definition, TypeBinding binding, List<GenericParamDeclaration>? parameters,
+            Func<NeoClient, TypeBinding, Type?>? argumentType = null)
         {
             if (!definition.IsGenericTypeDefinition)
                 return binding.Bindings is null ? definition : null;
@@ -1628,7 +1631,7 @@ namespace NeoCompose.Runtime
             for (int index = 0; index < arguments.Length; index++)
             {
                 string key = parameters is { } declared ? declared[index].id : index.ToString(CultureInfo.InvariantCulture);
-                if (!bindings.TryGetValue(key, out TypeBinding? argument) || ClrTypeOf(client, argument) is not Type clr)
+                if (!bindings.TryGetValue(key, out TypeBinding? argument) || (argumentType is null ? ClrTypeOf(client, argument) : argumentType(client, argument)) is not Type clr)
                     return null;
                 arguments[index] = clr;
             }

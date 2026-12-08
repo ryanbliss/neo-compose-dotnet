@@ -5,7 +5,9 @@
 
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using NeoCompose.Runtime;
+using NeoCompose.Runtime.Json;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using G = NeoCompose.Tests.GenericSubclassFactory;
@@ -147,15 +149,45 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void CollectionArgumentIsNotGuessed()
+        public void BaseReadUsesTheGeneratedCollectionArgument()
         {
             using NeoClient client = Client();
             using var project = new G.TestProjectNeo(client);
 
-            // Generated code spells a List argument per context (NeoList or
-            // NeoReadOnlyList), so the base declines rather than build a
-            // construction no generated slot names.
-            Assert.Throws<System.InvalidOperationException>(() => _ = G.Probe.Listed);
+            var effect = (G.StatusEffect<NeoList<int>>)G.Probe.Listed;
+            Assert.That(effect.Turns, Is.EqualTo(2));
+            Assert.That(G.Probe.Listed, Is.SameAs(effect));
+        }
+
+        public static IEnumerable<TestCaseData> GeneratedArguments()
+        {
+            var vector = TestTypeBindings.Of(MemberKind.Vector3);
+            var poison = TestTypeBindings.Class(G.TestProjectNeo.NeoTypeArgumentClassIds[typeof(G.Poison)]);
+            yield return new TestCaseData(poison, typeof(G.StatusEffect<G.IReadOnlyPoison>)).SetName("BaseRead_ImmutableClassArgument");
+            var user = TestTypeBindings.Class(G.TestProjectNeo.NeoTypeArgumentClassIds[typeof(G.User)]);
+            yield return new TestCaseData(TestTypeBindings.List(TestTypeBindings.Reference(user)),
+                typeof(G.StatusEffect<NeoList<G.IReadOnlyUser>>)).SetName("BaseRead_UserReferenceListArgument");
+            yield return new TestCaseData(TestTypeBindings.List(user), typeof(G.StatusEffect<NeoList<G.User>>)).SetName("BaseRead_UserListArgument");
+            yield return new TestCaseData(TestTypeBindings.List(poison),
+                typeof(G.StatusEffect<NeoList<G.IReadOnlyPoison>>)).SetName("BaseRead_ImmutableListClassArgument");
+            yield return new TestCaseData(vector, typeof(G.StatusEffect<NeoVector3>)).SetName("BaseRead_VectorArgument");
+            yield return new TestCaseData(TestTypeBindings.List(vector), typeof(G.StatusEffect<NeoList<NeoVector3>>)).SetName("BaseRead_ListArgument");
+            yield return new TestCaseData(TestTypeBindings.Set(vector), typeof(G.StatusEffect<NeoSet<NeoReadOnlyVector3>>)).SetName("BaseRead_SetArgument");
+            yield return new TestCaseData(TestTypeBindings.Dictionary(TestTypeBindings.Of(MemberKind.String), vector),
+                typeof(G.StatusEffect<NeoDictionary<NeoVector3>>)).SetName("BaseRead_DictionaryArgument");
+        }
+
+        [TestCaseSource(nameof(GeneratedArguments))]
+        public void GeneratedBaseReadsUseTheDeclaredArgumentFamily(TypeBinding argument, System.Type expected)
+        {
+            var data = NeoTestExport.Read(File.ReadAllText(Export));
+            data.classes[G.TestProjectNeo.NeoTypeArgumentClassIds[typeof(G.Poison)]].allowedStorage = NeoMemberStorage.Immutable;
+            var member = data.members.Values.Single(item => item.name == "Listed");
+            var bindings = data.values[member.valueId!].genericBindings!;
+            bindings[bindings.Keys.Single()] = argument;
+            using var client = NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
+            using var project = new G.TestProjectNeo(client);
+            Assert.That(G.Probe.Listed, Is.TypeOf(expected));
         }
 
         private static NeoClient Client() =>

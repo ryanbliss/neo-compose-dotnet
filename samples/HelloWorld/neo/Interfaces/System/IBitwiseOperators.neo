@@ -1,0 +1,23 @@
+/// Defines &, |, ^ and ~.
+@id("system_74f7e627-8ff3-43b1-ad63-df08d7253fc0")
+@system(kind: .ScriptRuntime)
+interface IBitwiseOperators<
+  @id("system_af6f8cf8-d7dc-41eb-8beb-37c59cd8e1f2")
+  TSelf extends IBitwiseOperators<TSelf, TOther, TResult>?,
+  @id("system_5364caf2-933f-441b-8d48-48fb531f8627")
+  TOther,
+  @id("system_22e5d78a-40fb-4557-afe2-94aa7526104b")
+  TResult
+> {
+  @id("system_ad5c02ee-d7d7-4d0b-9fb9-80922be40058")
+  static abstract TResult operator &(TSelf left, TOther right);
+
+  @id("system_4a3da59f-ed1d-4802-baba-10b8be844450")
+  static abstract TResult operator |(TSelf left, TOther right);
+
+  @id("system_86869a8e-1b2f-4158-bbb5-8636ef8d3f83")
+  static abstract TResult operator ^(TSelf left, TOther right);
+
+  @id("system_24d196a4-aff5-4e33-8084-e9ce180f140d")
+  static abstract TResult operator ~(TSelf value);
+}

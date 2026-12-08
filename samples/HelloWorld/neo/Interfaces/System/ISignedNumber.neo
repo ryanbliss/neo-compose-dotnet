@@ -1,0 +1,10 @@
+/// Defines a signed number type.
+@id("system_48851042-2703-4c9c-8f95-362c80f29660")
+@system(kind: .ScriptRuntime)
+interface ISignedNumber<
+  @id("system_b8ebbde0-4a26-4723-93b9-572883021302")
+  TSelf extends ISignedNumber<TSelf>?
+> : INumberBase<TSelf> {
+  @id("system_35e238c5-76b1-4699-97a1-2069cdb20c89")
+  static abstract TSelf NegativeOne { get; }
+}

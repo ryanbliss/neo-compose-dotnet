@@ -1,0 +1,8 @@
+@id("system_0b1427ff-db1a-4eed-8ef5-bea49da97282")
+@system(kind: .ScriptRuntime)
+class NeoTypeInitializationError : NeoError {
+  @id("system_33a20325-0cbd-461d-bac7-fabd6ef29e32")
+  public NeoTypeInitializationError(string message, NeoError? innerError = null)
+  : base(message: message, innerError: innerError) {
+  }
+}

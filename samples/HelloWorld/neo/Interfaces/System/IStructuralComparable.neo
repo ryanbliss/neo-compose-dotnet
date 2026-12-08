@@ -1,0 +1,7 @@
+/// Orders an object's structure with a comparer.
+@id("system_bd5e50c5-6ffc-44fe-b972-d4f942635c73")
+@system(kind: .ScriptRuntime)
+interface IStructuralComparable {
+  @id("system_846a3f3b-9c63-4d43-8fd2-f85311b8373a")
+  int CompareTo(object? other, IComparer comparer);
+}

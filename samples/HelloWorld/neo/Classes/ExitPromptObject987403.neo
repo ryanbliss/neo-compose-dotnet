@@ -10,16 +10,16 @@
 )
 class ExitPromptObject987403 : ExitPromptObject {
   @id("neo-tile-grid-record-relations-v1-member-f5cbad50312ebc69397239b2f2035a87")
-  public override List<NeoObjectBase> Children = [
+  protected override List<NeoObjectBase> Children = [
     @id("b9de5fe2-8ddc-4b79-bfb2-bd802d8a4fa4")
     new NeoSpriteObject {
       FlipX = false,
       FlipY = false,
       MaskInteraction = .None,
-      Name = "",
       Sprite = Images.ExitPromptObject.Slice(0),
       Children = [],
       Enabled = true,
+      Name = "",
       PlacementTiles = [],
       Position = new(0, 0, 0),
       Size = new(1, 1, 0)

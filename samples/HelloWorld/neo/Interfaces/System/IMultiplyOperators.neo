@@ -1,0 +1,17 @@
+/// Defines *.
+@id("system_bbde7744-acac-42dd-9769-7024d773621f")
+@system(kind: .ScriptRuntime)
+interface IMultiplyOperators<
+  @id("system_b3a0fab7-430b-4850-a7b5-4e34a69957f3")
+  TSelf extends IMultiplyOperators<TSelf, TOther, TResult>?,
+  @id("system_9cada06e-43eb-4c1e-9997-ff5485f7dfb9")
+  TOther,
+  @id("system_5959bc70-ddd2-4302-9fc0-f92177d4da2a")
+  TResult
+> {
+  @id("system_c30d188b-a9ca-4ed2-81db-16244968ebaa")
+  static abstract TResult operator *(TSelf left, TOther right);
+
+  @id("system_996a43f9-4914-4cb7-8aac-19787471560e")
+  static virtual TResult operator checked *(TSelf left, TOther right) => left * right;
+}

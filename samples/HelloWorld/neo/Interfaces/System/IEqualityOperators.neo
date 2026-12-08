@@ -1,0 +1,17 @@
+/// Defines == and !=.
+@id("system_bb858d3c-2ae7-4eee-8979-2fa2b1ed113b")
+@system(kind: .ScriptRuntime)
+interface IEqualityOperators<
+  @id("system_37f2caf9-ea31-48ad-8b6e-3d69729d8393")
+  TSelf extends IEqualityOperators<TSelf, TOther, TResult>?,
+  @id("system_1bd285bf-75fd-4a7c-9dc7-8845c9c78afb")
+  TOther,
+  @id("system_bd403e0f-4f86-4833-a8c1-25613791b981")
+  TResult
+> {
+  @id("system_5fa2e5db-556c-4c3b-a247-020dff3176d0")
+  static abstract TResult operator ==(TSelf? left, TOther? right);
+
+  @id("system_7bf51f7c-d2b2-4293-a1c4-9a854e634502")
+  static abstract TResult operator !=(TSelf? left, TOther? right);
+}

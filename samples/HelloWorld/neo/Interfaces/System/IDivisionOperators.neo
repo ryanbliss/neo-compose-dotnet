@@ -1,0 +1,17 @@
+/// Defines /.
+@id("system_83401caa-b9ab-40b5-9712-ec85ea7f509a")
+@system(kind: .ScriptRuntime)
+interface IDivisionOperators<
+  @id("system_272ee77f-d372-4cd9-90df-e341095beacd")
+  TSelf extends IDivisionOperators<TSelf, TOther, TResult>?,
+  @id("system_f3147bbc-c19d-4d64-b8bf-c4dd3ff6c455")
+  TOther,
+  @id("system_1245e557-b843-4ed5-b83c-c2e0b7d16311")
+  TResult
+> {
+  @id("system_d658e067-368b-4e98-9aed-7d80f70822a7")
+  static abstract TResult operator /(TSelf left, TOther right);
+
+  @id("system_91564bd5-93e8-4853-81b6-7f67cfe5ce0c")
+  static virtual TResult operator checked /(TSelf left, TOther right) => left / right;
+}

@@ -97,6 +97,50 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void ReturnedCollectionCursorKeepsItsClosedElementOutsideTheGenericCall()
+        {
+            var parameter = new FunctionGenericTypeInfo { type = MemberKind.Generic, required = true, ownerMemberId = "get", index = 0 };
+            context.BindFunctionTypeArguments(new TypeInfo[] { NeoSequenceContract.Int });
+            var scope = new NeoScriptScope(new Dictionary<string, object?> { ["items"] = new object?[] { 2d } });
+            var cursor = NSGetterEvaluator.EvaluatePointer(new SequenceConversionPointer
+            {
+                type = PointerKind.SequenceConversion,
+                operation = "getEnumerator",
+                pointer = new VariablePointer { type = PointerKind.Variable, variableId = "items" },
+                elementType = parameter,
+            }, scope, context);
+            context.BindFunctionTypeArguments(null);
+            var protocol = new InterfaceTypeInfo
+            {
+                type = MemberKind.Interface,
+                required = true,
+                interfaceId = NeoSequenceContract.Enumerator,
+                typeArguments = new() { [NeoSequenceContract.EnumeratorElement] = NeoSequenceContract.Int },
+            };
+            Assert.That(NSGetterEvaluator.IsIntrinsicSequence(cursor, protocol, context), Is.True);
+            using var view = NeoSequences.ReadEnumerator<int>(client, cursor, NeoSequenceContract.Int, value => Convert.ToInt32(value))!;
+            Assert.That(view.MoveNext(), Is.True);
+            Assert.That(view.Current, Is.EqualTo(2));
+            Assert.That(view.MoveNext(), Is.False);
+        }
+
+        [Test]
+        public void ClassGenericGetEnumeratorReturnsAClosedCursorToItsHost()
+        {
+            // The exported StatusEffects<T> implements IEnumerable<T> with Effects.GetEnumerator().
+            var data = NeoTestExport.Read(File.ReadAllText("Packages/com.ryanbliss.neocompose/Tests/generic-sequence-return-export.json"));
+            using var fixture = NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
+            var probe = data.classes.Values.Single(type => type.name == "Probe");
+            var result = NeoMemberNSFunction.GetOrCreateStatic(fixture, probe.schema["ClassCursor"]).InvokeStatic(Array.Empty<object?>());
+            using var cursor = NeoSequences.ReadEnumerator<int>(fixture, result, NeoSequenceContract.Int, Convert.ToInt32)!;
+            Assert.That(cursor.MoveNext(), Is.True);
+            Assert.That(cursor.Current, Is.EqualTo(7));
+            Assert.That(cursor.MoveNext(), Is.False);
+            Assert.That(NeoMemberNSFunction.GetOrCreateStatic(fixture, probe.schema["ConcreteLoop"]).InvokeStatic(Array.Empty<object?>()),
+                Is.EqualTo(3));
+        }
+
+        [Test]
         public void InterpolationResolvesAMethodParameterForwardingAClassParameter()
         {
             var classParameter = new GenericTypeInfo { type = MemberKind.Generic, required = true, ownerClassId = "class-holder", genericParamId = "T" };

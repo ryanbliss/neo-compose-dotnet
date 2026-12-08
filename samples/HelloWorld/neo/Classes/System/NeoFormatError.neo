@@ -1,0 +1,8 @@
+@id("system_87021243-5739-4af3-86ac-34fe2b5e4559")
+@system(kind: .ScriptRuntime)
+class NeoFormatError : NeoError {
+  @id("system_57f835c0-2afe-4f76-8d80-1b795868e90d")
+  public NeoFormatError(string message, NeoError? innerError = null)
+  : base(message: message, innerError: innerError) {
+  }
+}

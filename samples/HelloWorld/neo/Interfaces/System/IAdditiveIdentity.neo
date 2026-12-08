@@ -1,0 +1,12 @@
+/// Defines the additive identity.
+@id("system_a8af5f41-af52-44ac-8dda-1f2a3dccadf0")
+@system(kind: .ScriptRuntime)
+interface IAdditiveIdentity<
+  @id("system_188574bc-20b8-43b8-a028-cddc1a3c7946")
+  TSelf extends IAdditiveIdentity<TSelf, TResult>?,
+  @id("system_df9fd9e7-dad8-4a2d-bf69-6850fe1405ed")
+  TResult
+> {
+  @id("system_b5d9998c-9724-419e-8f35-aaa7282065f1")
+  static abstract TResult AdditiveIdentity { get; }
+}

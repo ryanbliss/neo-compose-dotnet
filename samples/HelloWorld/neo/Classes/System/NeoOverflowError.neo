@@ -1,0 +1,8 @@
+@id("system_136088d0-03bc-46c6-b168-f2fe8fd7b9e0")
+@system(kind: .ScriptRuntime)
+class NeoOverflowError : NeoArithmeticError {
+  @id("system_84cb5d4e-29a7-4982-b4e2-1ea565670bdc")
+  public NeoOverflowError(string message, NeoError? innerError = null)
+  : base(message: message, innerError: innerError) {
+  }
+}

@@ -1,0 +1,8 @@
+@id("system_3ca9b9c6-a628-459d-a931-85d690ab3639")
+@system(kind: .ScriptRuntime)
+class NeoCultureNotFoundError : NeoArgumentError {
+  @id("system_884ba41d-ab88-4f25-a4da-511ddadcab2e")
+  public NeoCultureNotFoundError(string message, NeoError? innerError = null)
+  : base(message: message, innerError: innerError) {
+  }
+}

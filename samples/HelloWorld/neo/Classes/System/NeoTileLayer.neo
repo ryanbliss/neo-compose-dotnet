@@ -1,11 +1,55 @@
 @id("system_dae826cf-1e37-44d1-a734-207f59421b5c")
 @system(kind: .WorldAuthoring, worldKind: .TileLayer)
-abstract class NeoTileLayer {
+abstract class NeoTileLayer : IEnumerable<NeoTile> {
+  @id("system_f77c4cbb-2df3-5350-b0bc-9bf99ade5082")
+  @system(kind: .WorldAuthoring)
+  native public void Clear();
+
+  @id("system_7afcfb2d-dccb-5398-b431-865c1457eaba")
+  @system(kind: .WorldAuthoring)
+  native public bool Contains(NeoTile obj);
+
+  @id("system_34da496d-b6ff-5921-a71b-d51b244e3fa9")
+  @system(kind: .WorldAuthoring)
+  public virtual int Count => GetCount();
+
+  @id("system_4087fd9c-ceb1-5616-8779-6c4d7f379bfc")
+  @system(kind: .WorldAuthoring)
+  native private int GetCount();
+
+  @id("system_47765255-929f-5bc3-bb80-c02d4d7470bd")
+  @system(kind: .WorldAuthoring)
+  native public IEnumerator<NeoTile> GetEnumerator();
+
+  @id("system_92bac216-5060-5043-90fa-6666cc37f868")
+  @system(kind: .WorldAuthoring)
+  native public T? GetTile<T extends NeoTile = NeoTile>(string instanceId);
+
+  @id("system_d9d97231-c764-5824-b9b0-3c449743180e")
+  @system(kind: .WorldAuthoring)
+  native public T? GetTile<T extends NeoTile = NeoTile>(Vector2Int cell);
+
+  @id("system_0e919dfb-35f1-5620-a170-c8a341c7c4ff")
+  @system(kind: .WorldAuthoring)
+  native public IEnumerable<T> GetTiles<T extends NeoTile = NeoTile>(NeoCellPattern pattern, Vector2Int cell);
+
+  @id("system_e30a8a13-9a4a-5d1a-bbd8-988cf42eb3ae")
+  @system(kind: .WorldAuthoring)
+  native public int IndexOf(NeoTile obj);
+
   @id("system_788a3dbc-6167-4320-83aa-1e884924f776")
   @distribution(kind: .Packed)
   @settings(format: .Plain)
   @system(kind: .WorldAuthoring)
   public virtual string Name = "";
+
+  @id("system_c9a358ad-96ee-5c93-8321-73d5a546e0fe")
+  @system(kind: .WorldAuthoring)
+  native public bool Remove(NeoTile obj);
+
+  @id("system_3ecba6cc-9e6c-5b5d-aa5a-1de26eedaa6e")
+  @system(kind: .WorldAuthoring)
+  native public void RemoveAt(int index);
 
   @id("system_89dbb12e-1d7c-42ad-b872-63fc7fe8bd5b")
   @settings(collection: Assets.SortingLayers, collectionValue: root.Assets.SortingLayers)
@@ -16,4 +60,8 @@ abstract class NeoTileLayer {
   @settings(min: -32768, max: 32767)
   @system(kind: .WorldAuthoring)
   public virtual int SortingOrder = 0;
+
+  @id("system_e1453818-2e4d-5ec3-b7ee-a2994507e539")
+  @system(kind: .WorldAuthoring)
+  native public NeoPlacementResult TrySet(Vector2Int cell, NeoTile obj);
 }

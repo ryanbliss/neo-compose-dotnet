@@ -1,0 +1,142 @@
+/// Defines the base of every number type.
+@id("system_4a1c0fa1-dbfe-4de9-8304-bc54cc55b8de")
+@system(kind: .ScriptRuntime)
+interface INumberBase<
+  @id("system_72eadbc7-c424-4810-90eb-8f6cc645efe3")
+  TSelf extends INumberBase<TSelf>?
+> : IAdditionOperators<TSelf, TSelf, TSelf>, IAdditiveIdentity<TSelf, TSelf>, IDecrementOperators<TSelf>, IDivisionOperators<TSelf, TSelf, TSelf>, IEquatable<TSelf>, IEqualityOperators<TSelf, TSelf, bool>, IIncrementOperators<TSelf>, IMultiplicativeIdentity<TSelf, TSelf>, IMultiplyOperators<TSelf, TSelf, TSelf>, ISubtractionOperators<TSelf, TSelf, TSelf>, IUnaryPlusOperators<TSelf, TSelf>, IUnaryNegationOperators<TSelf, TSelf>, IFormattable, IParsable<TSelf> {
+  @id("system_f705ebd8-3e8f-40f1-9f96-e49d1d3b4a25")
+  static abstract TSelf One { get; }
+
+  @id("system_66179a1b-9b8b-4268-9075-b16826891c78")
+  static abstract int Radix { get; }
+
+  @id("system_6c357518-4ba0-4dcc-bb82-b6bb95595f5c")
+  static abstract TSelf Zero { get; }
+
+  @id("system_9cd6a5fe-1968-4d50-96a0-dd2aee0faa64")
+  static abstract TSelf Abs(TSelf value);
+
+  @id("system_a4bdcb21-87d2-40df-acd7-508641b69411")
+  static virtual TSelf CreateChecked<TOther extends INumberBase<TOther>>(TOther value) {
+    TSelf? result;
+    if (typeof(TOther) == typeof(TSelf)) {
+      result = (TSelf)(object)value;
+    } else if (!TSelf.TryConvertFromChecked(value, out result) && !TOther.TryConvertToChecked<TSelf>(value, out result)) {
+      throw new NeoNotSupportedError("Specified method is not supported.");
+    }
+    return result;
+  }
+
+  @id("system_ebeea408-6036-4bc0-8b15-b6de5deded11")
+  static virtual TSelf CreateSaturating<TOther extends INumberBase<TOther>>(TOther value) {
+    TSelf? result;
+    if (typeof(TOther) == typeof(TSelf)) {
+      result = (TSelf)(object)value;
+    } else if (!TSelf.TryConvertFromSaturating(value, out result) && !TOther.TryConvertToSaturating<TSelf>(value, out result)) {
+      throw new NeoNotSupportedError("Specified method is not supported.");
+    }
+    return result;
+  }
+
+  @id("system_beca8eee-bdda-4e32-a5c5-a851b569ad64")
+  static virtual TSelf CreateTruncating<TOther extends INumberBase<TOther>>(TOther value) {
+    TSelf? result;
+    if (typeof(TOther) == typeof(TSelf)) {
+      result = (TSelf)(object)value;
+    } else if (!TSelf.TryConvertFromTruncating(value, out result) && !TOther.TryConvertToTruncating<TSelf>(value, out result)) {
+      throw new NeoNotSupportedError("Specified method is not supported.");
+    }
+    return result;
+  }
+
+  @id("system_86e32b4e-2343-4f4d-853c-74ee510d0032")
+  static abstract bool IsCanonical(TSelf value);
+
+  @id("system_2c8466ac-236c-4ad4-8a46-c29da1fa2847")
+  static abstract bool IsComplexNumber(TSelf value);
+
+  @id("system_36e2acf2-2e36-4d5a-bb4c-472e9eba15f5")
+  static abstract bool IsEvenInteger(TSelf value);
+
+  @id("system_22154dca-f524-48af-9b0c-9dab2cc57d76")
+  static abstract bool IsFinite(TSelf value);
+
+  @id("system_9db5bbc2-3b99-44f8-ac97-434b84f1a695")
+  static abstract bool IsImaginaryNumber(TSelf value);
+
+  @id("system_edbec9e9-031c-4056-be36-31ef693ea84a")
+  static abstract bool IsInfinity(TSelf value);
+
+  @id("system_7eacb0d6-8ce8-4777-8981-8bd6d3732f3f")
+  static abstract bool IsInteger(TSelf value);
+
+  @id("system_c9b51af7-f904-4be8-a73e-c0ad7698f043")
+  static abstract bool IsNaN(TSelf value);
+
+  @id("system_9eaf6f1d-efb7-47f1-9330-67484725bb56")
+  static abstract bool IsNegative(TSelf value);
+
+  @id("system_2cfcea17-8a3c-4611-9a8b-49efff028519")
+  static abstract bool IsNegativeInfinity(TSelf value);
+
+  @id("system_8d9684f9-d5c6-4fea-8ef3-c2c05131b90b")
+  static abstract bool IsNormal(TSelf value);
+
+  @id("system_bf5f57eb-f0f2-4374-b9ae-113380abb2f7")
+  static abstract bool IsOddInteger(TSelf value);
+
+  @id("system_4fc015bc-b469-45ef-9129-af7d06996f8d")
+  static abstract bool IsPositive(TSelf value);
+
+  @id("system_30ea16b9-8f83-463f-8a0e-d428c0c9dd47")
+  static abstract bool IsPositiveInfinity(TSelf value);
+
+  @id("system_aa618595-4d0f-4015-9cb0-601afecf37ab")
+  static abstract bool IsRealNumber(TSelf value);
+
+  @id("system_c5ac6226-b3cf-472d-b122-1f01ed4bb4bb")
+  static abstract bool IsSubnormal(TSelf value);
+
+  @id("system_f7b83edd-a1f9-4f30-a86d-1115ac2abdf4")
+  static abstract bool IsZero(TSelf value);
+
+  @id("system_fce18e66-1066-4b34-9d24-9644e9fe0b5b")
+  static abstract TSelf MaxMagnitude(TSelf x, TSelf y);
+
+  @id("system_7f8bd94e-bedc-44a9-b3bd-3dd84368a7d7")
+  static abstract TSelf MaxMagnitudeNumber(TSelf x, TSelf y);
+
+  @id("system_bcf5ac40-c6eb-4fdd-ae9d-464f750edc56")
+  static abstract TSelf MinMagnitude(TSelf x, TSelf y);
+
+  @id("system_52bb7494-a903-45cc-82bd-2a474f00b2ab")
+  static abstract TSelf MinMagnitudeNumber(TSelf x, TSelf y);
+
+  @id("system_e7caf120-e4fd-4da1-92f7-1288572d707c")
+  static virtual TSelf MultiplyAddEstimate(TSelf left, TSelf right, TSelf addend) => (left * right) + addend;
+
+  @id("system_d697277a-e90f-411c-81ff-a4328a3455f5")
+  static abstract TSelf Parse(string s, NumberStyles style, IFormatProvider? provider);
+
+  @id("system_7d9c7e00-2f14-4e93-95d2-bda05cbed0f7")
+  static abstract bool TryParse(@notNullWhen(true) string? s, NumberStyles style, IFormatProvider? provider, @maybeNullWhen(false) out TSelf result);
+
+  @id("system_88edd8e8-f1c5-4139-bea9-1b711f26fc4a")
+  protected static abstract bool TryConvertFromChecked<TOther extends INumberBase<TOther>>(TOther value, @maybeNullWhen(false) out TSelf result);
+
+  @id("system_9057d02e-514a-4f11-9e14-b4f9161c2c4c")
+  protected static abstract bool TryConvertFromSaturating<TOther extends INumberBase<TOther>>(TOther value, @maybeNullWhen(false) out TSelf result);
+
+  @id("system_50084154-a9c7-49a6-9f9b-b24dcdd19528")
+  protected static abstract bool TryConvertFromTruncating<TOther extends INumberBase<TOther>>(TOther value, @maybeNullWhen(false) out TSelf result);
+
+  @id("system_91825cd5-9770-4aad-b3be-0752a9b5f960")
+  protected static abstract bool TryConvertToChecked<TOther extends INumberBase<TOther>>(TSelf value, @maybeNullWhen(false) out TOther result);
+
+  @id("system_3d615d50-7720-477d-a7ef-5fb2487024c7")
+  protected static abstract bool TryConvertToSaturating<TOther extends INumberBase<TOther>>(TSelf value, @maybeNullWhen(false) out TOther result);
+
+  @id("system_0443c570-8b46-4889-87eb-80f461322c34")
+  protected static abstract bool TryConvertToTruncating<TOther extends INumberBase<TOther>>(TSelf value, @maybeNullWhen(false) out TOther result);
+}

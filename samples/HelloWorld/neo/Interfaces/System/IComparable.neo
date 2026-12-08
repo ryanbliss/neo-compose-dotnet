@@ -1,0 +1,7 @@
+/// Defines a type-specific comparison against any object.
+@id("system_cf3f1f8f-5348-4c26-ac16-6bddcab114d0")
+@system(kind: .ScriptRuntime)
+interface IComparable {
+  @id("system_60ab7bf7-7904-476d-90fa-e5c3160eb010")
+  int CompareTo(object? obj);
+}

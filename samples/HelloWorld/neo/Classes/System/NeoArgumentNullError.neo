@@ -1,0 +1,8 @@
+@id("system_78da8250-826b-4835-813e-fe2ae0d03653")
+@system(kind: .ScriptRuntime)
+class NeoArgumentNullError : NeoArgumentError {
+  @id("system_07b2e628-5817-4469-8867-4a75fbcc3d6d")
+  public NeoArgumentNullError(string message, NeoError? innerError = null)
+  : base(message: message, innerError: innerError) {
+  }
+}

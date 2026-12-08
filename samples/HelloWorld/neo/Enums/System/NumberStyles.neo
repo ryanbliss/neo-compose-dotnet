@@ -1,0 +1,41 @@
+@id("system_727c12c2-6d52-4b54-866e-f16b1fef95f1")
+enum NumberStyles {
+  @id("system_353e00f4-9487-48d9-9d58-5a4e29af144c")
+  None,
+  @id("system_0fb63b11-39f0-4d1b-90a3-3f7c4766f23e")
+  AllowLeadingWhite,
+  @id("system_8aaebbc1-62ff-4687-a8ac-ecdacca93270")
+  AllowTrailingWhite,
+  @id("system_d504bcba-4d78-49a6-9c6a-33fc886905e6")
+  AllowLeadingSign,
+  @id("system_8e987bb5-1f0d-428e-a96c-7bceac1b8185")
+  AllowTrailingSign,
+  @id("system_c1358680-dd6a-4248-b6bf-9cf08c427689")
+  AllowParentheses,
+  @id("system_8169ea11-38f7-49ae-ac38-1d9dedd5977c")
+  AllowDecimalPoint,
+  @id("system_f34e8a81-9140-4164-9204-0659ef9a1952")
+  AllowThousands,
+  @id("system_62f5ecd2-ba94-44b0-9cc0-4387c974d328")
+  AllowExponent,
+  @id("system_890178e8-f9af-44be-bb12-215e947a5101")
+  AllowCurrencySymbol,
+  @id("system_6988ebd0-5cad-4a78-8a22-b295c4e6d02f")
+  AllowHexSpecifier,
+  @id("system_14596028-8fde-4b57-a75d-452f15e4dfb6")
+  AllowBinarySpecifier,
+  @id("system_a82aef72-4cef-4058-8f4d-d3e9c2757ff9")
+  Integer,
+  @id("system_cbd2f147-00e1-4d27-9057-eeb7db3e2b7f")
+  HexNumber,
+  @id("system_a4d592fb-dc19-454a-b5aa-9a63ac7f390e")
+  BinaryNumber,
+  @id("system_e26f1735-2b1b-4eca-9c65-fff6c0ccb8b2")
+  Number,
+  @id("system_4b1dbcc8-014f-4877-9d6c-850d11adc9be")
+  Float,
+  @id("system_6ae18f0a-9cd9-490d-be80-03ed6b8926b8")
+  Currency,
+  @id("system_d6b40f4a-31da-4863-bb6a-9082f587b527")
+  Any,
+}

@@ -1,0 +1,13 @@
+/// Defines the minimum and maximum values.
+@id("system_c4a32e7a-41a2-4d14-a6a0-b881b97b262e")
+@system(kind: .ScriptRuntime)
+interface IMinMaxValue<
+  @id("system_ca52e09b-5f95-49ba-9ed6-567d4fccce1f")
+  TSelf extends IMinMaxValue<TSelf>?
+> {
+  @id("system_1bbd00ec-5dc0-4827-b957-a3f4aecc50eb")
+  static abstract TSelf MaxValue { get; }
+
+  @id("system_a9f7760d-c683-45e0-97d3-04bc43c22ad6")
+  static abstract TSelf MinValue { get; }
+}

@@ -10,16 +10,16 @@
 )
 class RecoveryCacheObject : ConsoleObject {
   @id("32be897f-be96-4ab7-a586-a9a6fdfff8b7")
-  public override List<NeoObjectBase> Children = [
+  protected override List<NeoObjectBase> Children = [
     @id("4d4d8a22-92e0-457d-8e86-0a41c6193259")
     new NeoSpriteObject {
       FlipX = false,
       FlipY = false,
       MaskInteraction = .None,
-      Name = "",
       Sprite = Images.RecoveryCacheObject.Slice(0),
       Children = [],
       Enabled = true,
+      Name = "",
       PlacementTiles = [],
       Position = new(0, 0, 0),
       Size = new(1, 1, 0)

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.85.9] - 2026-12-07
+
+- Constructing an object that borrows an authored immutable class instance skips placement of that instance, so other objects holding it add no work to argument placement.
+- Variant interface dispatch reuses the inheritance relationship found during candidate lookup for non-generic class and interface arguments.
+- A dictionary query still reads a key removed and re-added with the same text, even with a non-reflexive comparer. Reading the entry makes no calls to the authored comparer.
+- An enumerator returned from a generic NeoScript class or method keeps its element type when consumed from C#. Base-typed reads of generic subclasses support generated collection and vector arguments.
+- HelloWorld includes the Neo sources for the classes, interfaces, and enums in its stored project.
+
 ## [0.85.8] - 2026-12-07
 
 - Concatenating null string operands yields an empty string. Updating an instance field that shares a default row preserves the original default.

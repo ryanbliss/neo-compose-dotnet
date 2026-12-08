@@ -1,0 +1,8 @@
+@id("system_fec6c25d-834f-42b1-b40c-ac02fd9dd916")
+@system(kind: .ScriptRuntime)
+class NeoInvalidCastError : NeoError {
+  @id("system_0fbd840f-90fb-4c93-bc57-f0173a8fc1a7")
+  public NeoInvalidCastError(string message, NeoError? innerError = null)
+  : base(message: message, innerError: innerError) {
+  }
+}

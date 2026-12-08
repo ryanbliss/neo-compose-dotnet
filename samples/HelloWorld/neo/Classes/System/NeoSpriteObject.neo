@@ -1,20 +1,53 @@
+/// Stores each sprite member as a plain value.
 @id("system_d48b66ab-4d59-47e7-a25a-591fe97062de")
 @system(kind: .WorldAuthoring, worldKind: .SpriteObject)
-class NeoSpriteObject : NeoObject {
+class NeoSpriteObject : NeoSpriteObjectBase {
   /// Mirrors the sprite horizontally about its own centre. Maps to SpriteRenderer.flipX.
   @id("system_9fcab37a-9743-4e35-8eee-80cb560f1433")
   @system(kind: .WorldAuthoring)
-  public virtual bool FlipX = false;
+  public override bool FlipX = false;
 
   /// Mirrors the sprite vertically about its own centre. Maps to SpriteRenderer.flipY.
   @id("system_ddd09f08-1656-4404-b36b-5570a4c01fcf")
   @system(kind: .WorldAuthoring)
-  public virtual bool FlipY = false;
+  public override bool FlipY = false;
 
   /// How this sprite reacts to sprite masks. Maps to SpriteRenderer.maskInteraction. The web canvas has no real sprite mask, so anything other than None previews as a distinguishable treatment rather than as the mask itself — only Unity renders the real thing.
   @id("system_f2a8c86d-ace5-421b-9475-0f3f6f97b2a6")
   @system(kind: .WorldAuthoring)
-  public virtual NeoSpriteMaskInteraction MaskInteraction = .None;
+  public override NeoSpriteMaskInteraction MaskInteraction = .None;
+
+  /// Added to the object layer's sorting order; it does not replace it. The result competes with every renderer in the sorting layer, or in the enclosing sorting group, and among equal orders the renderer lower on screen draws in front. Leave unset to use the layer's order.
+  @id("system_6f32f1f2-83ea-42fc-8647-34ed0946b7f1")
+  @settings(min: -32768, max: 32767)
+  @system(kind: .WorldAuthoring)
+  public override int? SortingOrder = null;
+
+  @id("system_e9288ba9-f5a2-4485-8443-6afb155b31e0")
+  @system(kind: .WorldAuthoring)
+  public override SpriteInfo Sprite = SpriteInfo.Empty;
+}
+
+/// The renderer's view of a sprite: what it reads, not how a sprite stores it.
+/// `NeoSpriteObject` stores each member; a game class can implement them with
+/// references or getters instead.
+@id("system_e90cbf12-e8a8-4415-bbbd-dc45a8ab469f")
+@system(kind: .WorldAuthoring, worldKind: .SpriteObjectBase)
+abstract class NeoSpriteObjectBase : NeoObject {
+  /// Mirrors the sprite horizontally about its own centre. Maps to SpriteRenderer.flipX.
+  @id("system_a34fefc7-5743-4d46-b6f1-1404478a4798")
+  @system(kind: .WorldAuthoring)
+  public abstract bool FlipX { get; }
+
+  /// Mirrors the sprite vertically about its own centre. Maps to SpriteRenderer.flipY.
+  @id("system_411ea588-e240-48bc-91fb-2dc40ef174f5")
+  @system(kind: .WorldAuthoring)
+  public abstract bool FlipY { get; }
+
+  /// How this sprite reacts to sprite masks. Maps to SpriteRenderer.maskInteraction. The web canvas has no real sprite mask, so anything other than None previews as a distinguishable treatment rather than as the mask itself — only Unity renders the real thing.
+  @id("system_3d4499ed-ed99-4737-b05e-d913dcdbbadd")
+  @system(kind: .WorldAuthoring)
+  public abstract NeoSpriteMaskInteraction MaskInteraction { get; }
 
   @id("system_441cb790-a45f-4488-a5a9-6f375af6c369")
   @distribution(kind: .Packed)
@@ -23,12 +56,11 @@ class NeoSpriteObject : NeoObject {
   public virtual string Name = "";
 
   /// Added to the object layer's sorting order; it does not replace it. The result competes with every renderer in the sorting layer, or in the enclosing sorting group, and among equal orders the renderer lower on screen draws in front. Leave unset to use the layer's order.
-  @id("system_6f32f1f2-83ea-42fc-8647-34ed0946b7f1")
-  @settings(min: -32768, max: 32767)
+  @id("system_19763964-a500-478b-8e17-86bcd4f0620b")
   @system(kind: .WorldAuthoring)
-  public virtual int? SortingOrder = null;
+  public abstract int? SortingOrder { get; }
 
-  @id("system_e9288ba9-f5a2-4485-8443-6afb155b31e0")
+  @id("system_68a87358-e013-45d9-b1d5-23797d40396e")
   @system(kind: .WorldAuthoring)
-  public virtual SpriteInfo Sprite = SpriteInfo.Empty;
+  public abstract SpriteInfo Sprite { get; }
 }

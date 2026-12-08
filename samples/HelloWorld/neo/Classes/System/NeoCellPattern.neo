@@ -17,7 +17,7 @@ sealed class NeoCellPattern {
   /// The ordered offsets translated to absolute cells around origin.
   @id("system_c72d9b09-fc4c-55db-b763-f1954a536069")
   @system(kind: .WorldAuthoring)
-  native public virtual List<Vector2Int> Cells(Vector2Int origin);
+  native public List<Vector2Int> Cells(Vector2Int origin);
 
   /// Only the origin cell.
   @id("system_d90a6e51-0b1e-5354-b4e2-ad4155a833f1")
@@ -33,7 +33,7 @@ sealed class NeoCellPattern {
   /// Whether the pattern includes the offset.
   @id("system_65a16908-05a6-52f9-a467-4e37e95ba0be")
   @system(kind: .WorldAuthoring)
-  native public virtual bool Contains(Vector2Int offset);
+  native public bool Contains(Vector2Int offset);
 
   /// Number of offsets, including any duplicates.
   @id("system_51d883c9-d451-5747-bcf0-e314e44bffa8")
@@ -208,22 +208,22 @@ sealed class NeoCellPattern {
   /// Shift every offset, preserving order and duplicates.
   @id("system_efc67858-0c95-573f-a8a9-d7e07d0a1d55")
   @system(kind: .WorldAuthoring)
-  native public virtual NeoCellPattern Translate(Vector2Int offset);
+  native public NeoCellPattern Translate(Vector2Int offset);
 
   /// Combine patterns, retaining each offset once in first-occurrence order.
   @id("system_77b14581-e34c-5eb1-a820-788618276e46")
   @system(kind: .WorldAuthoring)
-  native public virtual NeoCellPattern Union(NeoCellPattern other);
+  native public NeoCellPattern Union(NeoCellPattern other);
 
   /// Prepend the origin when it is absent.
   @id("system_1da9303d-c362-541a-a77b-244fb0ffcbb6")
   @system(kind: .WorldAuthoring)
-  native public virtual NeoCellPattern WithCenter();
+  native public NeoCellPattern WithCenter();
 
   /// Remove every occurrence of the origin.
   @id("system_7dce7f78-2c8f-5a1f-aa80-89dc217dcdff")
   @system(kind: .WorldAuthoring)
-  native public virtual NeoCellPattern WithoutCenter();
+  native public NeoCellPattern WithoutCenter();
 
   @id("system_02a01003-41ff-531c-a63c-1e905ca88d7d")
   @system(kind: .WorldAuthoring)

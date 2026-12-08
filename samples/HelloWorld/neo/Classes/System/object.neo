@@ -1,0 +1,32 @@
+/// The root of every NeoScript type.
+@id("system_61ea079d-5f64-45f6-87c8-b6424bda09ad")
+@system(kind: .ScriptRuntime)
+class object {
+  @id("system_a9229ca6-afaa-4e05-a1ba-e56f8d3f640f")
+  @system(kind: .ScriptRuntime)
+  native public virtual bool Equals(object? obj);
+
+  @id("system_3ff7ecde-28e0-4e0a-8758-1725a4802716")
+  @system(kind: .ScriptRuntime)
+  native public static bool Equals(object? objA, object? objB);
+
+  @id("system_ed4ca7e8-2939-493c-a06c-e3d6c7be89e9")
+  @system(kind: .ScriptRuntime)
+  native public virtual int GetHashCode();
+
+  @id("system_77f5b40f-a44b-43aa-b3b5-13ad7a286706")
+  @system(kind: .ScriptRuntime)
+  native public Type GetType();
+
+  @id("system_f47c9145-859b-46f3-a1db-427c772e15d3")
+  @system(kind: .ScriptRuntime)
+  native protected object MemberwiseClone();
+
+  @id("system_7f378286-37b3-4a2e-86e9-6bf718ff9ef7")
+  @system(kind: .ScriptRuntime)
+  native public static bool ReferenceEquals(object? objA, object? objB);
+
+  @id("system_11f5674b-46d3-4319-82bf-72d657de66f4")
+  @system(kind: .ScriptRuntime)
+  native public virtual string? ToString();
+}

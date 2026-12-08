@@ -1,0 +1,8 @@
+@id("system_d002b786-c17a-4371-905d-3653451db3d3")
+@system(kind: .ScriptRuntime)
+class NeoDivideByZeroError : NeoArithmeticError {
+  @id("system_5538df3f-643f-4c8b-be97-272244dbef71")
+  public NeoDivideByZeroError(string message, NeoError? innerError = null)
+  : base(message: message, innerError: innerError) {
+  }
+}

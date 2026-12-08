@@ -1,0 +1,93 @@
+/// Defines a number type.
+@id("system_1e71630f-2060-451e-9516-8d0ce060666a")
+@system(kind: .ScriptRuntime)
+interface INumber<
+  @id("system_b32627a3-c245-4b68-9c3d-40007c5fed72")
+  TSelf extends INumber<TSelf>?
+> : IComparable, IComparable<TSelf>, IComparisonOperators<TSelf, TSelf, bool>, IModulusOperators<TSelf, TSelf, TSelf>, INumberBase<TSelf> {
+  @id("system_36f4b1a2-d608-4914-a10b-d7f2be301334")
+  static virtual TSelf Clamp(TSelf value, TSelf min, TSelf max) {
+    if (min > max) {
+      throw new NeoArgumentError($"'{min}' cannot be greater than {max}.");
+    }
+    TSelf result = value;
+    result = TSelf.Max(result, min);
+    result = TSelf.Min(result, max);
+    return result;
+  }
+
+  @id("system_1f166019-648d-4824-96e3-119fbf382c1b")
+  static virtual TSelf ClampNative(TSelf value, TSelf min, TSelf max) {
+    if (min > max) {
+      throw new NeoArgumentError($"'{min}' cannot be greater than {max}.");
+    }
+    TSelf result = value;
+    result = TSelf.MaxNative(result, min);
+    result = TSelf.MinNative(result, max);
+    return result;
+  }
+
+  @id("system_f85577d9-b49d-4b6d-8aa4-d79f8bc2bec2")
+  static virtual TSelf CopySign(TSelf value, TSelf sign) {
+    TSelf result = value;
+    if (TSelf.IsNegative(value) != TSelf.IsNegative(sign)) {
+      result = checked(-result);
+    }
+    return result;
+  }
+
+  @id("system_adf4267e-caa8-4a4f-8f3a-fe70d188e300")
+  static virtual TSelf Max(TSelf x, TSelf y) {
+    if (x != y) {
+      if (!TSelf.IsNaN(x)) {
+        return y < x ? x : y;
+      }
+      return x;
+    }
+    return TSelf.IsNegative(y) ? x : y;
+  }
+
+  @id("system_4dcecfed-b2de-43e7-aa14-d39cbb762f6b")
+  static virtual TSelf MaxNative(TSelf x, TSelf y) => x > y ? x : y;
+
+  @id("system_15087c59-bd06-439e-bb23-5c5dedd7223e")
+  static virtual TSelf MaxNumber(TSelf x, TSelf y) {
+    if (x != y) {
+      if (!TSelf.IsNaN(y)) {
+        return y < x ? x : y;
+      }
+      return x;
+    }
+    return TSelf.IsNegative(y) ? x : y;
+  }
+
+  @id("system_a10e9c91-b363-4bd2-963d-9938fb40ec15")
+  static virtual TSelf Min(TSelf x, TSelf y) {
+    if (x != y && !TSelf.IsNaN(x)) {
+      return x < y ? x : y;
+    }
+    return TSelf.IsNegative(x) ? x : y;
+  }
+
+  @id("system_be75e00f-7016-4121-89f2-fb4f7c52c7e1")
+  static virtual TSelf MinNative(TSelf x, TSelf y) => x < y ? x : y;
+
+  @id("system_5a8f69a8-d263-4c11-933a-64317d454eb4")
+  static virtual TSelf MinNumber(TSelf x, TSelf y) {
+    if (x != y) {
+      if (!TSelf.IsNaN(y)) {
+        return x < y ? x : y;
+      }
+      return x;
+    }
+    return TSelf.IsNegative(x) ? x : y;
+  }
+
+  @id("system_24b2f993-76df-44f8-9091-cb0ee208d141")
+  static virtual int Sign(TSelf value) {
+    if (value != TSelf.Zero) {
+      return TSelf.IsNegative(value) ? -1 : 1;
+    }
+    return 0;
+  }
+}

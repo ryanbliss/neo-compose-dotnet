@@ -1,0 +1,13 @@
+/// Defines ++.
+@id("system_d05342a4-a1b7-4e40-bb34-d691c4087085")
+@system(kind: .ScriptRuntime)
+interface IIncrementOperators<
+  @id("system_77e682c4-ece6-4911-8270-0eaf61465c55")
+  TSelf extends IIncrementOperators<TSelf>?
+> {
+  @id("system_940c932c-6f9c-4dc5-9676-bf396d84daa8")
+  static abstract TSelf operator ++(TSelf value);
+
+  @id("system_95a5ffec-d274-4360-bf1a-776c1df2ec32")
+  static virtual TSelf operator checked ++(TSelf value) => ++value;
+}
