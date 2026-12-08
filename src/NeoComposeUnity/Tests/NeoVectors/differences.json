@@ -1,5 +1,5 @@
 {
-  "$comment": "T754, T857, T884. Each case of a vendored vector file that the SDK answers differently: the file, the case's name, the SDK's answer and its kind. Answers are written as NeoVectorParityTests writes them (decimal text: ok, syntax, scale or digits; arithmetic: 'result <text>' or 'error <name>', a ToFloat result as its float32 bits; math: the float32 bits; random: the content seed then each call's result; Set keys: same or different; a program case: its value or 'error <class id> <message>', then its logs and debug events; a member chain: each field the SDK's chain entries resolve, '<field> <value>'; storage placement: the placed storage; an export table: '<kind> is <ordinal>; <ordinal> is <kind>', and for a name only the SDK's enum holds, an added case 'sdk: <table> <kind>'; a variable token: the text the interpolator shows, or 'throws <exception>: <message>'). kind is 'game' when a script or a game's stored data sees the difference (a value, its text, the class a catch matches, a stored value's key or storage) and 'message' when only an error text differs. A case leaves this table only when an upstream tag the owner merges changes the SDK.",
+  "$comment": "T754, T857, T884, T885. Each case of a vendored vector file that the SDK answers differently: the file, the case's name, the SDK's answer and its kind. Answers are written as NeoVectorParityTests writes them (decimal text: ok, syntax, scale or digits; arithmetic: 'result <text>' or 'error <name>', a ToFloat result as its float32 bits; math: the float32 bits; random: the content seed then each call's result; Set keys: same or different; a program case: its value (a vector 'vector {x: <value>, …}', a constructed value 'fields {<name>: <value>, …}') or 'error <class id> <message>' (the class left out where the file states none, and 'containing <part>' where the file states a part of the message and the SDK's holds it), then its logs and debug events; a member chain: each field the SDK's chain entries resolve, '<field> <value>'; storage placement: the placed storage; an export table: '<kind> is <ordinal>; <ordinal> is <kind>', and for a name only the SDK's enum holds, an added case 'sdk: <table> <kind>'; a variable token: the text the interpolator shows, or 'throws <exception>: <message>'). kind is 'game' when a script or a game's stored data sees the difference (a value, its text, the class a catch matches, a stored value's key or storage) and 'message' when only an error text differs. A case leaves this table only when an upstream tag the owner merges changes the SDK.",
   "differences": [
     {
       "file": "math.json",
@@ -209,6 +209,48 @@
       "file": "variable-token.json",
       "case": "a broken token before a token",
       "sdk": "throws KeyNotFoundException: Dialogue text node 'node-vectors' references missing text variable 'a}b'.",
+      "kind": "game"
+    },
+    {
+      "file": "arithmetic.json",
+      "case": "pin: IntNegateZeroSign",
+      "sdk": "float 40490fdb",
+      "kind": "game"
+    },
+    {
+      "file": "arithmetic.json",
+      "case": "pin: IntMultiplyZeroSign",
+      "sdk": "float 40490fdb",
+      "kind": "game"
+    },
+    {
+      "file": "arithmetic.json",
+      "case": "pin: IntDivideZeroSign",
+      "sdk": "float 40490fdb",
+      "kind": "game"
+    },
+    {
+      "file": "vector-math.json",
+      "case": "pin: Vector2IntNegateZeroSign",
+      "sdk": "float 40490fdb",
+      "kind": "game"
+    },
+    {
+      "file": "vector-math.json",
+      "case": "pin: Vector3IntNegateZeroSign",
+      "sdk": "float 40490fdb",
+      "kind": "game"
+    },
+    {
+      "file": "vector-math.json",
+      "case": "pin: Vector2IntDivideZeroSign",
+      "sdk": "float 40490fdb",
+      "kind": "game"
+    },
+    {
+      "file": "control-flow.json",
+      "case": "upstream: nested loops run past 10,000 total iterations",
+      "sdk": "int 0",
       "kind": "game"
     }
   ]

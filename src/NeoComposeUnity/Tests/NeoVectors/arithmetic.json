@@ -1,0 +1,2923 @@
+{
+  "format": "neo-vectors/arithmetic/1",
+  "cases": [
+    {
+      "name": "upstream: float 0.1 + 0.2 rounds to 32 bits",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptMathParityFixture.cs",
+        "blob": "39c7c34af865f39dc493d734bc70f87c9a687d12",
+        "case": "float 0.1 + 0.2 rounds to 32 bits"
+      },
+      "getter": {
+        "compilerRevision": 19,
+        "parameters": [],
+        "instructions": [
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 4,
+                          "required": true
+                        },
+                        "value": 0.10000000149011612
+                      }
+                    },
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 4,
+                          "required": true
+                        },
+                        "value": 0.20000000298023224
+                      }
+                    }
+                  ],
+                  "numeric": "float"
+                }
+              }
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 4,
+          "required": true
+        }
+      },
+      "result": {
+        "float": "3e99999a"
+      }
+    },
+    {
+      "name": "upstream: float 1 / 3 rounds to 32 bits",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptMathParityFixture.cs",
+        "blob": "39c7c34af865f39dc493d734bc70f87c9a687d12",
+        "case": "float 1 / 3 rounds to 32 bits"
+      },
+      "getter": {
+        "compilerRevision": 19,
+        "parameters": [],
+        "instructions": [
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "/",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 4,
+                          "required": true
+                        },
+                        "value": 1
+                      }
+                    },
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 4,
+                          "required": true
+                        },
+                        "value": 3
+                      }
+                    }
+                  ],
+                  "numeric": "float"
+                }
+              }
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 4,
+          "required": true
+        }
+      },
+      "result": {
+        "float": "3eaaaaab"
+      }
+    },
+    {
+      "name": "upstream: float 16777216 + 1 has no 32-bit successor",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptMathParityFixture.cs",
+        "blob": "39c7c34af865f39dc493d734bc70f87c9a687d12",
+        "case": "float 16777216 + 1 has no 32-bit successor"
+      },
+      "getter": {
+        "compilerRevision": 19,
+        "parameters": [],
+        "instructions": [
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 4,
+                          "required": true
+                        },
+                        "value": 16777216
+                      }
+                    },
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 4,
+                          "required": true
+                        },
+                        "value": 1
+                      }
+                    }
+                  ],
+                  "numeric": "float"
+                }
+              }
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 4,
+          "required": true
+        }
+      },
+      "result": {
+        "float": "4b800000"
+      }
+    },
+    {
+      "name": "upstream: float 0.1 * 3 rounds to 32 bits",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptMathParityFixture.cs",
+        "blob": "39c7c34af865f39dc493d734bc70f87c9a687d12",
+        "case": "float 0.1 * 3 rounds to 32 bits"
+      },
+      "getter": {
+        "compilerRevision": 19,
+        "parameters": [],
+        "instructions": [
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "*",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 4,
+                          "required": true
+                        },
+                        "value": 0.10000000149011612
+                      }
+                    },
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 4,
+                          "required": true
+                        },
+                        "value": 3
+                      }
+                    }
+                  ],
+                  "numeric": "float"
+                }
+              }
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 4,
+          "required": true
+        }
+      },
+      "result": {
+        "float": "3e99999a"
+      }
+    },
+    {
+      "name": "upstream: float 1 - 0.9 rounds to 32 bits",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptMathParityFixture.cs",
+        "blob": "39c7c34af865f39dc493d734bc70f87c9a687d12",
+        "case": "float 1 - 0.9 rounds to 32 bits"
+      },
+      "getter": {
+        "compilerRevision": 19,
+        "parameters": [],
+        "instructions": [
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "-",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 4,
+                          "required": true
+                        },
+                        "value": 1
+                      }
+                    },
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 4,
+                          "required": true
+                        },
+                        "value": 0.8999999761581421
+                      }
+                    }
+                  ],
+                  "numeric": "float"
+                }
+              }
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 4,
+          "required": true
+        }
+      },
+      "result": {
+        "float": "3dccccd0"
+      }
+    },
+    {
+      "name": "upstream: float 5.5 % 2 is exact",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptMathParityFixture.cs",
+        "blob": "39c7c34af865f39dc493d734bc70f87c9a687d12",
+        "case": "float 5.5 % 2 is exact"
+      },
+      "getter": {
+        "compilerRevision": 19,
+        "parameters": [],
+        "instructions": [
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "%",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 4,
+                          "required": true
+                        },
+                        "value": 5.5
+                      }
+                    },
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 4,
+                          "required": true
+                        },
+                        "value": 2
+                      }
+                    }
+                  ],
+                  "numeric": "float"
+                }
+              }
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 4,
+          "required": true
+        }
+      },
+      "result": {
+        "float": "3fc00000"
+      }
+    },
+    {
+      "name": "upstream: float 7 / 2 keeps its fraction",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptMathParityFixture.cs",
+        "blob": "39c7c34af865f39dc493d734bc70f87c9a687d12",
+        "case": "float 7 / 2 keeps its fraction"
+      },
+      "getter": {
+        "compilerRevision": 19,
+        "parameters": [],
+        "instructions": [
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "/",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 4,
+                          "required": true
+                        },
+                        "value": 7
+                      }
+                    },
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 4,
+                          "required": true
+                        },
+                        "value": 2
+                      }
+                    }
+                  ],
+                  "numeric": "float"
+                }
+              }
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 4,
+          "required": true
+        }
+      },
+      "result": {
+        "float": "40600000"
+      }
+    },
+    {
+      "name": "upstream: int 7 / 2 truncates",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptMathParityFixture.cs",
+        "blob": "39c7c34af865f39dc493d734bc70f87c9a687d12",
+        "case": "int 7 / 2 truncates"
+      },
+      "getter": {
+        "compilerRevision": 19,
+        "parameters": [],
+        "instructions": [
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "/",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 2,
+                          "required": true
+                        },
+                        "value": 7
+                      }
+                    },
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 2,
+                          "required": true
+                        },
+                        "value": 2
+                      }
+                    }
+                  ],
+                  "numeric": "int"
+                }
+              }
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "result": {
+        "int": 3
+      }
+    },
+    {
+      "name": "upstream: int -7 / 2 truncates toward zero",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptMathParityFixture.cs",
+        "blob": "39c7c34af865f39dc493d734bc70f87c9a687d12",
+        "case": "int -7 / 2 truncates toward zero"
+      },
+      "getter": {
+        "compilerRevision": 19,
+        "parameters": [],
+        "instructions": [
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "/",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 2,
+                          "required": true
+                        },
+                        "value": -7
+                      }
+                    },
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 2,
+                          "required": true
+                        },
+                        "value": 2
+                      }
+                    }
+                  ],
+                  "numeric": "int"
+                }
+              }
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "result": {
+        "int": -3
+      }
+    },
+    {
+      "name": "upstream: int 7 % -2 keeps the dividend's sign",
+      "source": {
+        "kind": "upstream",
+        "tag": "v0.81.13",
+        "commit": "66ee9dac",
+        "path": "src/NeoComposeUnity/Tests/NeoScriptMathParityFixture.cs",
+        "blob": "39c7c34af865f39dc493d734bc70f87c9a687d12",
+        "case": "int 7 % -2 keeps the dividend's sign"
+      },
+      "getter": {
+        "compilerRevision": 19,
+        "parameters": [],
+        "instructions": [
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "%",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 2,
+                          "required": true
+                        },
+                        "value": 7
+                      }
+                    },
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 2,
+                          "required": true
+                        },
+                        "value": -2
+                      }
+                    }
+                  ],
+                  "numeric": "int"
+                }
+              }
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "result": {
+        "int": 1
+      }
+    },
+    {
+      "name": "pin: DecimalSignNegative",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t859/pin.json",
+        "case": "DecimalSignNegative",
+        "cli": "0.93.18"
+      },
+      "sourceText": "decimal d = decimal.Parse(\"-2.50\"); return Math.Sign(d);",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T859Cases.DecimalSignNegative",
+          "uri": "Classes/T859Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "d",
+              "typeInfo": {
+                "type": 20,
+                "required": true
+              },
+              "pointer": {
+                "type": "function",
+                "function": {
+                  "type": "textOp",
+                  "info": {
+                    "op": "parse",
+                    "number": "decimal",
+                    "argPointers": [
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 3,
+                            "required": true
+                          },
+                          "value": "-2.50"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "source": {
+                  "line": 80,
+                  "column": 72
+                }
+              }
+            },
+            "source": {
+              "line": 80,
+              "column": 47
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "function",
+              "function": {
+                "type": "mathOp",
+                "info": {
+                  "op": "sign",
+                  "argPointers": [
+                    {
+                      "type": "variable",
+                      "variableId": "d"
+                    }
+                  ],
+                  "decimal": true
+                }
+              },
+              "source": {
+                "line": 80,
+                "column": 99
+              }
+            },
+            "source": {
+              "line": 80,
+              "column": 83
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "result": {
+        "int": -1
+      }
+    },
+    {
+      "name": "pin: DecimalSignPositive",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t859/pin.json",
+        "case": "DecimalSignPositive",
+        "cli": "0.93.18"
+      },
+      "sourceText": "decimal d = decimal.Parse(\"0.01\"); return Math.Sign(d);",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T859Cases.DecimalSignPositive",
+          "uri": "Classes/T859Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "d",
+              "typeInfo": {
+                "type": 20,
+                "required": true
+              },
+              "pointer": {
+                "type": "function",
+                "function": {
+                  "type": "textOp",
+                  "info": {
+                    "op": "parse",
+                    "number": "decimal",
+                    "argPointers": [
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 3,
+                            "required": true
+                          },
+                          "value": "0.01"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "source": {
+                  "line": 82,
+                  "column": 72
+                }
+              }
+            },
+            "source": {
+              "line": 82,
+              "column": 47
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "function",
+              "function": {
+                "type": "mathOp",
+                "info": {
+                  "op": "sign",
+                  "argPointers": [
+                    {
+                      "type": "variable",
+                      "variableId": "d"
+                    }
+                  ],
+                  "decimal": true
+                }
+              },
+              "source": {
+                "line": 82,
+                "column": 98
+              }
+            },
+            "source": {
+              "line": 82,
+              "column": 82
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "result": {
+        "int": 1
+      }
+    },
+    {
+      "name": "pin: DecimalSignZero",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t859/pin.json",
+        "case": "DecimalSignZero",
+        "cli": "0.93.18"
+      },
+      "sourceText": "decimal d = decimal.Parse(\"0.00\"); return Math.Sign(d);",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T859Cases.DecimalSignZero",
+          "uri": "Classes/T859Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "d",
+              "typeInfo": {
+                "type": 20,
+                "required": true
+              },
+              "pointer": {
+                "type": "function",
+                "function": {
+                  "type": "textOp",
+                  "info": {
+                    "op": "parse",
+                    "number": "decimal",
+                    "argPointers": [
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 3,
+                            "required": true
+                          },
+                          "value": "0.00"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "source": {
+                  "line": 84,
+                  "column": 68
+                }
+              }
+            },
+            "source": {
+              "line": 84,
+              "column": 43
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "function",
+              "function": {
+                "type": "mathOp",
+                "info": {
+                  "op": "sign",
+                  "argPointers": [
+                    {
+                      "type": "variable",
+                      "variableId": "d"
+                    }
+                  ],
+                  "decimal": true
+                }
+              },
+              "source": {
+                "line": 84,
+                "column": 94
+              }
+            },
+            "source": {
+              "line": 84,
+              "column": 78
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "result": {
+        "int": 0
+      }
+    },
+    {
+      "name": "pin: DecimalSignNegativeZero",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t859/pin.json",
+        "case": "DecimalSignNegativeZero",
+        "cli": "0.93.18"
+      },
+      "sourceText": "decimal d = decimal.Parse(\"-0.00\"); return Math.Sign(d);",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T859Cases.DecimalSignNegativeZero",
+          "uri": "Classes/T859Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "d",
+              "typeInfo": {
+                "type": 20,
+                "required": true
+              },
+              "pointer": {
+                "type": "function",
+                "function": {
+                  "type": "textOp",
+                  "info": {
+                    "op": "parse",
+                    "number": "decimal",
+                    "argPointers": [
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 3,
+                            "required": true
+                          },
+                          "value": "-0.00"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "source": {
+                  "line": 86,
+                  "column": 76
+                }
+              }
+            },
+            "source": {
+              "line": 86,
+              "column": 51
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "function",
+              "function": {
+                "type": "mathOp",
+                "info": {
+                  "op": "sign",
+                  "argPointers": [
+                    {
+                      "type": "variable",
+                      "variableId": "d"
+                    }
+                  ],
+                  "decimal": true
+                }
+              },
+              "source": {
+                "line": 86,
+                "column": 103
+              }
+            },
+            "source": {
+              "line": 86,
+              "column": 87
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "result": {
+        "int": 0
+      }
+    },
+    {
+      "name": "pin: IntNegateZeroSign",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t859/pin.json",
+        "case": "IntNegateZeroSign",
+        "cli": "0.93.18"
+      },
+      "difference": {
+        "path": "docs/neo-authoring/language.html",
+        "section": "int-zero-sign"
+      },
+      "sourceText": "int z = 0; int n = -z; float f = n; return Math.Atan2(0.0, f);",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T859Cases.IntNegateZeroSign",
+          "uri": "Classes/T859Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "z",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 2,
+                    "required": true
+                  },
+                  "value": 0
+                }
+              }
+            },
+            "source": {
+              "line": 88,
+              "column": 47
+            }
+          },
+          {
+            "type": "variable",
+            "variable": {
+              "id": "n",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "operation",
+                "operation": {
+                  "type": "arithmetic",
+                  "arithmetic": {
+                    "type": "*",
+                    "pointers": [
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 2,
+                            "required": true
+                          },
+                          "value": -1
+                        }
+                      },
+                      {
+                        "type": "variable",
+                        "variableId": "z"
+                      }
+                    ],
+                    "numeric": "int"
+                  }
+                }
+              }
+            },
+            "source": {
+              "line": 88,
+              "column": 58
+            }
+          },
+          {
+            "type": "variable",
+            "variable": {
+              "id": "f",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "variable",
+                "variableId": "n"
+              }
+            },
+            "source": {
+              "line": 88,
+              "column": 70
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "function",
+              "function": {
+                "type": "mathOp",
+                "info": {
+                  "op": "atan2",
+                  "argPointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 4,
+                          "required": true
+                        },
+                        "value": 0
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "f"
+                    }
+                  ]
+                }
+              },
+              "source": {
+                "line": 88,
+                "column": 100
+              }
+            },
+            "source": {
+              "line": 88,
+              "column": 83
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 4,
+          "required": true
+        }
+      },
+      "result": {
+        "float": "00000000"
+      }
+    },
+    {
+      "name": "pin: IntMultiplyZeroSign",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t859/pin.json",
+        "case": "IntMultiplyZeroSign",
+        "cli": "0.93.18"
+      },
+      "difference": {
+        "path": "docs/neo-authoring/language.html",
+        "section": "int-zero-sign"
+      },
+      "sourceText": "int z = 0; int n = z * -1; float f = n; return Math.Atan2(0.0, f);",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T859Cases.IntMultiplyZeroSign",
+          "uri": "Classes/T859Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "z",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 2,
+                    "required": true
+                  },
+                  "value": 0
+                }
+              }
+            },
+            "source": {
+              "line": 90,
+              "column": 49
+            }
+          },
+          {
+            "type": "variable",
+            "variable": {
+              "id": "n",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "operation",
+                "operation": {
+                  "type": "arithmetic",
+                  "arithmetic": {
+                    "type": "*",
+                    "pointers": [
+                      {
+                        "type": "variable",
+                        "variableId": "z"
+                      },
+                      {
+                        "type": "operation",
+                        "operation": {
+                          "type": "arithmetic",
+                          "arithmetic": {
+                            "type": "*",
+                            "pointers": [
+                              {
+                                "type": "value",
+                                "value": {
+                                  "typeInfo": {
+                                    "type": 2,
+                                    "required": true
+                                  },
+                                  "value": -1
+                                }
+                              },
+                              {
+                                "type": "value",
+                                "value": {
+                                  "typeInfo": {
+                                    "type": 2,
+                                    "required": true
+                                  },
+                                  "value": 1
+                                }
+                              }
+                            ],
+                            "numeric": "int"
+                          }
+                        }
+                      }
+                    ],
+                    "numeric": "int"
+                  }
+                }
+              }
+            },
+            "source": {
+              "line": 90,
+              "column": 60
+            }
+          },
+          {
+            "type": "variable",
+            "variable": {
+              "id": "f",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "variable",
+                "variableId": "n"
+              }
+            },
+            "source": {
+              "line": 90,
+              "column": 76
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "function",
+              "function": {
+                "type": "mathOp",
+                "info": {
+                  "op": "atan2",
+                  "argPointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 4,
+                          "required": true
+                        },
+                        "value": 0
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "f"
+                    }
+                  ]
+                }
+              },
+              "source": {
+                "line": 90,
+                "column": 106
+              }
+            },
+            "source": {
+              "line": 90,
+              "column": 89
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 4,
+          "required": true
+        }
+      },
+      "result": {
+        "float": "00000000"
+      }
+    },
+    {
+      "name": "pin: IntDivideZeroSign",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t859/pin.json",
+        "case": "IntDivideZeroSign",
+        "cli": "0.93.18"
+      },
+      "difference": {
+        "path": "docs/neo-authoring/language.html",
+        "section": "int-zero-sign"
+      },
+      "sourceText": "int z = 0; int n = z / -1; float f = n; return Math.Atan2(0.0, f);",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T859Cases.IntDivideZeroSign",
+          "uri": "Classes/T859Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "z",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 2,
+                    "required": true
+                  },
+                  "value": 0
+                }
+              }
+            },
+            "source": {
+              "line": 92,
+              "column": 47
+            }
+          },
+          {
+            "type": "variable",
+            "variable": {
+              "id": "n",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "operation",
+                "operation": {
+                  "type": "arithmetic",
+                  "arithmetic": {
+                    "type": "/",
+                    "pointers": [
+                      {
+                        "type": "variable",
+                        "variableId": "z"
+                      },
+                      {
+                        "type": "operation",
+                        "operation": {
+                          "type": "arithmetic",
+                          "arithmetic": {
+                            "type": "*",
+                            "pointers": [
+                              {
+                                "type": "value",
+                                "value": {
+                                  "typeInfo": {
+                                    "type": 2,
+                                    "required": true
+                                  },
+                                  "value": -1
+                                }
+                              },
+                              {
+                                "type": "value",
+                                "value": {
+                                  "typeInfo": {
+                                    "type": 2,
+                                    "required": true
+                                  },
+                                  "value": 1
+                                }
+                              }
+                            ],
+                            "numeric": "int"
+                          }
+                        }
+                      }
+                    ],
+                    "numeric": "int"
+                  }
+                }
+              }
+            },
+            "source": {
+              "line": 92,
+              "column": 58
+            }
+          },
+          {
+            "type": "variable",
+            "variable": {
+              "id": "f",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "variable",
+                "variableId": "n"
+              }
+            },
+            "source": {
+              "line": 92,
+              "column": 74
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "function",
+              "function": {
+                "type": "mathOp",
+                "info": {
+                  "op": "atan2",
+                  "argPointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 4,
+                          "required": true
+                        },
+                        "value": 0
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "f"
+                    }
+                  ]
+                }
+              },
+              "source": {
+                "line": 92,
+                "column": 104
+              }
+            },
+            "source": {
+              "line": 92,
+              "column": 87
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 4,
+          "required": true
+        }
+      },
+      "result": {
+        "float": "00000000"
+      }
+    },
+    {
+      "name": "pin: IntNegateZeroText",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t859/pin.json",
+        "case": "IntNegateZeroText",
+        "cli": "0.93.18"
+      },
+      "sourceText": "int z = 0; int n = -z; return $\"{n}\";",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T859Cases.IntNegateZeroText",
+          "uri": "Classes/T859Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "z",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 2,
+                    "required": true
+                  },
+                  "value": 0
+                }
+              }
+            },
+            "source": {
+              "line": 94,
+              "column": 48
+            }
+          },
+          {
+            "type": "variable",
+            "variable": {
+              "id": "n",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "operation",
+                "operation": {
+                  "type": "arithmetic",
+                  "arithmetic": {
+                    "type": "*",
+                    "pointers": [
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 2,
+                            "required": true
+                          },
+                          "value": -1
+                        }
+                      },
+                      {
+                        "type": "variable",
+                        "variableId": "z"
+                      }
+                    ],
+                    "numeric": "int"
+                  }
+                }
+              }
+            },
+            "source": {
+              "line": 94,
+              "column": 59
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "+",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 3,
+                          "required": true
+                        },
+                        "value": ""
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "n"
+                    }
+                  ]
+                }
+              }
+            },
+            "source": {
+              "line": 94,
+              "column": 71
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 3,
+          "required": true
+        }
+      },
+      "result": {
+        "text": "0"
+      }
+    },
+    {
+      "name": "pin: FloatNegateZeroSign",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t859/pin.json",
+        "case": "FloatNegateZeroSign",
+        "cli": "0.93.18"
+      },
+      "sourceText": "float z = 0.0; float n = -z; return Math.Atan2(0.0, n);",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T859Cases.FloatNegateZeroSign",
+          "uri": "Classes/T859Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "z",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 4,
+                    "required": true
+                  },
+                  "value": 0
+                }
+              }
+            },
+            "source": {
+              "line": 96,
+              "column": 49
+            }
+          },
+          {
+            "type": "variable",
+            "variable": {
+              "id": "n",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "operation",
+                "operation": {
+                  "type": "arithmetic",
+                  "arithmetic": {
+                    "type": "*",
+                    "pointers": [
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 2,
+                            "required": true
+                          },
+                          "value": -1
+                        }
+                      },
+                      {
+                        "type": "variable",
+                        "variableId": "z"
+                      }
+                    ],
+                    "numeric": "float"
+                  }
+                }
+              }
+            },
+            "source": {
+              "line": 96,
+              "column": 64
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "function",
+              "function": {
+                "type": "mathOp",
+                "info": {
+                  "op": "atan2",
+                  "argPointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 4,
+                          "required": true
+                        },
+                        "value": 0
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "n"
+                    }
+                  ]
+                }
+              },
+              "source": {
+                "line": 96,
+                "column": 95
+              }
+            },
+            "source": {
+              "line": 96,
+              "column": 78
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 4,
+          "required": true
+        }
+      },
+      "result": {
+        "float": "40490fdb"
+      }
+    },
+    {
+      "name": "pin: FloatNegateZero",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t859/pin.json",
+        "case": "FloatNegateZero",
+        "cli": "0.93.18"
+      },
+      "sourceText": "float z = 0.0; return -z;",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T859Cases.FloatNegateZero",
+          "uri": "Classes/T859Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "z",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 4,
+                    "required": true
+                  },
+                  "value": 0
+                }
+              }
+            },
+            "source": {
+              "line": 98,
+              "column": 45
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "*",
+                  "pointers": [
+                    {
+                      "type": "value",
+                      "value": {
+                        "typeInfo": {
+                          "type": 2,
+                          "required": true
+                        },
+                        "value": -1
+                      }
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "z"
+                    }
+                  ],
+                  "numeric": "float"
+                }
+              }
+            },
+            "source": {
+              "line": 98,
+              "column": 60
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 4,
+          "required": true
+        }
+      },
+      "result": {
+        "float": "80000000"
+      }
+    },
+    {
+      "name": "pin: IntDivideTruncates",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t859/pin.json",
+        "case": "IntDivideTruncates",
+        "cli": "0.93.18"
+      },
+      "sourceText": "int a = -7; int b = 2; return a / b;",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T859Cases.IntDivideTruncates",
+          "uri": "Classes/T859Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "a",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "operation",
+                "operation": {
+                  "type": "arithmetic",
+                  "arithmetic": {
+                    "type": "*",
+                    "pointers": [
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 2,
+                            "required": true
+                          },
+                          "value": -1
+                        }
+                      },
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 2,
+                            "required": true
+                          },
+                          "value": 7
+                        }
+                      }
+                    ],
+                    "numeric": "int"
+                  }
+                }
+              }
+            },
+            "source": {
+              "line": 100,
+              "column": 46
+            }
+          },
+          {
+            "type": "variable",
+            "variable": {
+              "id": "b",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 2,
+                    "required": true
+                  },
+                  "value": 2
+                }
+              }
+            },
+            "source": {
+              "line": 100,
+              "column": 58
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "/",
+                  "pointers": [
+                    {
+                      "type": "variable",
+                      "variableId": "a"
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "b"
+                    }
+                  ],
+                  "numeric": "int"
+                }
+              }
+            },
+            "source": {
+              "line": 100,
+              "column": 69
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "result": {
+        "int": -3
+      }
+    },
+    {
+      "name": "pin: IntRemainderSign",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t859/pin.json",
+        "case": "IntRemainderSign",
+        "cli": "0.93.18"
+      },
+      "sourceText": "int a = -7; int b = 2; return a % b;",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T859Cases.IntRemainderSign",
+          "uri": "Classes/T859Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "a",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "operation",
+                "operation": {
+                  "type": "arithmetic",
+                  "arithmetic": {
+                    "type": "*",
+                    "pointers": [
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 2,
+                            "required": true
+                          },
+                          "value": -1
+                        }
+                      },
+                      {
+                        "type": "value",
+                        "value": {
+                          "typeInfo": {
+                            "type": 2,
+                            "required": true
+                          },
+                          "value": 7
+                        }
+                      }
+                    ],
+                    "numeric": "int"
+                  }
+                }
+              }
+            },
+            "source": {
+              "line": 102,
+              "column": 44
+            }
+          },
+          {
+            "type": "variable",
+            "variable": {
+              "id": "b",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 2,
+                    "required": true
+                  },
+                  "value": 2
+                }
+              }
+            },
+            "source": {
+              "line": 102,
+              "column": 56
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "%",
+                  "pointers": [
+                    {
+                      "type": "variable",
+                      "variableId": "a"
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "b"
+                    }
+                  ],
+                  "numeric": "int"
+                }
+              }
+            },
+            "source": {
+              "line": 102,
+              "column": 67
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "result": {
+        "int": -1
+      }
+    },
+    {
+      "name": "pin: IntDivideByZero",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t859/pin.json",
+        "case": "IntDivideByZero",
+        "cli": "0.93.18"
+      },
+      "sourceText": "int a = 1; int b = 0; return a / b;",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T859Cases.IntDivideByZero",
+          "uri": "Classes/T859Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "a",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 2,
+                    "required": true
+                  },
+                  "value": 1
+                }
+              }
+            },
+            "source": {
+              "line": 104,
+              "column": 43
+            }
+          },
+          {
+            "type": "variable",
+            "variable": {
+              "id": "b",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 2,
+                    "required": true
+                  },
+                  "value": 0
+                }
+              }
+            },
+            "source": {
+              "line": 104,
+              "column": 54
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "/",
+                  "pointers": [
+                    {
+                      "type": "variable",
+                      "variableId": "a"
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "b"
+                    }
+                  ],
+                  "numeric": "int"
+                }
+              }
+            },
+            "source": {
+              "line": 104,
+              "column": 65
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "error": {
+        "class": "system_a6998aea-3c72-5696-af9d-cfe2b4ed73ab",
+        "message": "Division by zero"
+      }
+    },
+    {
+      "name": "pin: IntRemainderByZero",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t859/pin.json",
+        "case": "IntRemainderByZero",
+        "cli": "0.93.18"
+      },
+      "sourceText": "int a = 1; int b = 0; return a % b;",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T859Cases.IntRemainderByZero",
+          "uri": "Classes/T859Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "a",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 2,
+                    "required": true
+                  },
+                  "value": 1
+                }
+              }
+            },
+            "source": {
+              "line": 106,
+              "column": 46
+            }
+          },
+          {
+            "type": "variable",
+            "variable": {
+              "id": "b",
+              "typeInfo": {
+                "type": 2,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 2,
+                    "required": true
+                  },
+                  "value": 0
+                }
+              }
+            },
+            "source": {
+              "line": 106,
+              "column": 57
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "%",
+                  "pointers": [
+                    {
+                      "type": "variable",
+                      "variableId": "a"
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "b"
+                    }
+                  ],
+                  "numeric": "int"
+                }
+              }
+            },
+            "source": {
+              "line": 106,
+              "column": 68
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "error": {
+        "class": "system_a6998aea-3c72-5696-af9d-cfe2b4ed73ab",
+        "message": "Modulo by zero"
+      }
+    },
+    {
+      "name": "pin: FloatDivideByZero",
+      "source": {
+        "kind": "pin",
+        "record": "scripts/pin-probe/t859/pin.json",
+        "case": "FloatDivideByZero",
+        "cli": "0.93.18"
+      },
+      "sourceText": "float a = 1.0; float b = 0.0; return a / b;",
+      "getter": {
+        "compilerRevision": 19,
+        "source": {
+          "name": "T859Cases.FloatDivideByZero",
+          "uri": "Classes/T859Cases.neo",
+          "coordinateSpace": "file"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": "Unknown",
+              "required": true
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [
+          {
+            "type": "variable",
+            "variable": {
+              "id": "a",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 4,
+                    "required": true
+                  },
+                  "value": 1
+                }
+              }
+            },
+            "source": {
+              "line": 108,
+              "column": 47
+            }
+          },
+          {
+            "type": "variable",
+            "variable": {
+              "id": "b",
+              "typeInfo": {
+                "type": 4,
+                "required": true
+              },
+              "pointer": {
+                "type": "value",
+                "value": {
+                  "typeInfo": {
+                    "type": 4,
+                    "required": true
+                  },
+                  "value": 0
+                }
+              }
+            },
+            "source": {
+              "line": 108,
+              "column": 62
+            }
+          },
+          {
+            "type": "return",
+            "pointer": {
+              "type": "operation",
+              "operation": {
+                "type": "arithmetic",
+                "arithmetic": {
+                  "type": "/",
+                  "pointers": [
+                    {
+                      "type": "variable",
+                      "variableId": "a"
+                    },
+                    {
+                      "type": "variable",
+                      "variableId": "b"
+                    }
+                  ],
+                  "numeric": "float"
+                }
+              }
+            },
+            "source": {
+              "line": 108,
+              "column": 77
+            }
+          }
+        ],
+        "typeInfo": {
+          "type": 4,
+          "required": true
+        }
+      },
+      "error": {
+        "class": "system_a6998aea-3c72-5696-af9d-cfe2b4ed73ab",
+        "message": "Division by zero"
+      }
+    }
+  ]
+}

@@ -1,0 +1,134 @@
+{
+  "format": "unity-csharp/2",
+  "mode": "worktree",
+  "worktree": {
+    "path": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-885-a1-neo-compose-dotnet",
+    "head": "21cbf6651a7a3c0eb0cec084d486ebd993a7f0b1",
+    "merging": false,
+    "files": 3048,
+    "absent": []
+  },
+  "project": "samples/HelloWorld",
+  "arguments": [],
+  "tests": {
+    "platform": "EditMode",
+    "filter": "NeoCompose.Tests.NeoVectorParityTests",
+    "results": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-885-a1/.artifacts/unity-csharp/worktree/run/test-results.xml",
+    "testLog": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-885-a1/.artifacts/unity-csharp/worktree/run/test-log.jsonl",
+    "result": "Failed(Child)",
+    "total": 19,
+    "passed": 15,
+    "failed": 4,
+    "inconclusive": 0,
+    "skipped": 0,
+    "failures": [
+      {
+        "name": "NeoCompose.Tests.NeoVectorParityTests.ArithmeticAgreesWithTheEvaluator",
+        "message": "arithmetic.json: 25 cases run, 25 in the file, 0 listed as differences\n3 failure(s):\n[pin: IntNegateZeroSign] expected 'float 00000000', the SDK answers 'float 40490fdb'\n[pin: IntMultiplyZeroSign] expected 'float 00000000', the SDK answers 'float 40490fdb'\n[pin: IntDivideZeroSign] expected 'float 00000000', the SDK answers 'float 40490fdb'",
+        "kind": "unknown",
+        "at": {
+          "file": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-885-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.cs",
+          "line": 442
+        },
+        "errors": []
+      },
+      {
+        "name": "NeoCompose.Tests.NeoVectorParityTests.ControlFlowAgreesWithTheEvaluator",
+        "message": "control-flow.json: 43 cases run, 43 in the file, 0 listed as differences\n2 failure(s):\n[upstream: nested loops run past 10,000 total iterations] expected 'error \"NeoScript loop iteration limit of 10000 exceeded.\"', the SDK answers 'float 00000000'\n[pin: ThrowPastUnmatchedCatch] expected 'error system_791c90d0-8414-5971-8c1c-680f933ab42c \"original\"', the SDK answers 'error system_bdca6d33-5224-5412-8e50-bef6fe0720bf \"Catch type must derive from NeoError.\"'",
+        "kind": "unknown",
+        "at": {
+          "file": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-885-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.cs",
+          "line": 442
+        },
+        "errors": []
+      },
+      {
+        "name": "NeoCompose.Tests.NeoVectorParityTests.MathFunctionsAgreeWithTheEvaluator",
+        "message": "math-functions.json: 99 cases run, 99 in the file, 0 listed as differences\n3 failure(s):\n[upstream: Round leaves a value at the 2^53 boundary unchanged] expected 'int 9007199254740992', the SDK answers 'number 9007199254740992'\n[upstream: Floor leaves a value at the 2^53 boundary unchanged] expected 'int 9007199254740992', the SDK answers 'number 9007199254740992'\n[upstream: Truncate leaves a negative value at the 2^53 boundary unchanged] expected 'int -9007199254740992', the SDK answers 'number -9007199254740992'",
+        "kind": "unknown",
+        "at": {
+          "file": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-885-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.cs",
+          "line": 442
+        },
+        "errors": []
+      },
+      {
+        "name": "NeoCompose.Tests.NeoVectorParityTests.VectorMathAgreesWithTheEvaluator",
+        "message": "vector-math.json: 96 cases run, 96 in the file, 0 listed as differences\n3 failure(s):\n[pin: Vector2IntNegateZeroSign] expected 'float 00000000', the SDK answers 'float 40490fdb'\n[pin: Vector3IntNegateZeroSign] expected 'float 00000000', the SDK answers 'float 40490fdb'\n[pin: Vector2IntDivideZeroSign] expected 'float 00000000', the SDK answers 'float 40490fdb'",
+        "kind": "unknown",
+        "at": {
+          "file": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-885-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.cs",
+          "line": 442
+        },
+        "errors": []
+      }
+    ],
+    "logged": {
+      "kept": 0,
+      "other": 10,
+      "outside": 0
+    }
+  },
+  "outcome": "tests-failed",
+  "reason": "4 of 19 tests failed",
+  "errors": [],
+  "errorCount": 0,
+  "editor": {
+    "path": "/Applications/Unity/Unity-6000.6.9f1/Unity.app/Contents/MacOS/Unity",
+    "version": "6000.6.9f1",
+    "revision": "8c45277fb9c5"
+  },
+  "runner": {
+    "commit": "6ce39f94a2472166b3a63acb97f3ce4a5badf85f",
+    "changed": []
+  },
+  "copy": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-885-a1/.artifacts/unity-csharp/worktree/tree",
+  "copyChanges": [
+    "samples/HelloWorld/ProjectSettings/ProjectAuditorSettings.asset",
+    "samples/HelloWorld/ProjectSettings/ProjectVersion.txt"
+  ],
+  "worktreeChanges": [],
+  "exitCode": 2,
+  "signal": null,
+  "timedOut": false,
+  "wallSeconds": 57.6,
+  "graphics": true,
+  "userData": {
+    "company": "NeoLaneRun-f66df167819cc586",
+    "product": "HelloWorld",
+    "settings": "rewritten",
+    "persistentDataPath": "/Users/jameshunt/Library/Application Support/NeoLaneRun-f66df167819cc586/HelloWorld",
+    "preferences": "/Users/jameshunt/Library/Preferences/unity.NeoLaneRun-f66df167819cc586.HelloWorld.plist",
+    "removed": [
+      "/Users/jameshunt/Library/Application Support/NeoLaneRun-f66df167819cc586",
+      "/Users/jameshunt/Library/Preferences/unity.NeoLaneRun-f66df167819cc586.HelloWorld.plist"
+    ],
+    "left": [],
+    "restored": true,
+    "defaults": {
+      "status": 0,
+      "message": ""
+    }
+  },
+  "assemblies": [
+    {
+      "name": "HelloWorld",
+      "definition": "Assets/Scripts/HelloWorld.asmdef",
+      "built": true
+    },
+    {
+      "name": "HelloWorld.PlayMode.Tests",
+      "definition": "Assets/Tests/PlayMode/HelloWorld.PlayMode.Tests.asmdef",
+      "built": true
+    },
+    {
+      "name": "Tests",
+      "definition": "Assets/Tests/HelloWorld.Tests.asmdef",
+      "built": true
+    }
+  ],
+  "lockChanges": [],
+  "manifestChanged": false,
+  "log": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-885-a1/.artifacts/unity-csharp/worktree/run/unity.log",
+  "result": "/Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-885-a1/.artifacts/unity-csharp/worktree/run/result.json"
+}

@@ -1,5 +1,5 @@
 {
-  "$comment": "T754, T857, T884. Each file here is a byte-for-byte copy of a vector file of the neo-graph-object-db repository at its entry's commit, read from path there; lastChanged is the commit that last changed it. NeoVectorParityTests checks that these entries are exactly the vector files in this folder and checks each digest before running the file. Re-vendor by copying the file again and updating its commit and digest; never edit a vendored file.",
+  "$comment": "T754, T857, T884, T885. Each file here is a byte-for-byte copy of a vector file of the neo-graph-object-db repository at its entry's commit, read from path there; lastChanged is the commit that last changed it. NeoVectorParityTests checks that these entries are exactly the vector files in this folder and checks each digest before running the file. Re-vendor by copying the file again and updating its commit and digest; never edit a vendored file.",
   "repository": "neo-graph-object-db",
   "files": [
     {
@@ -78,6 +78,55 @@
       "commit": "fb73c11f080fe0cf1c2e1282d34bf0bd6dea0fa3",
       "lastChanged": "5c8a25cc640737a7a5e9c0bbe6bfc61f9be92484",
       "sha256": "c1bdf359f8e2b8989f61b6360b29f7da3bbba2e787f7c9a76c342fa81954b0c0"
+    },
+    {
+      "file": "text.json",
+      "path": "packages/neo-runtime/test/cross-language/text.json",
+      "commit": "6ce39f94a2472166b3a63acb97f3ce4a5badf85f",
+      "lastChanged": "6943fd215cddbbcb1c17e2ad209fa26044ec194e",
+      "sha256": "a67ca695e92d4a8529d1a544da3eb4761622fb651f73dac91cb1bafbab465192"
+    },
+    {
+      "file": "arithmetic.json",
+      "path": "packages/neo-runtime/test/cross-language/arithmetic.json",
+      "commit": "6ce39f94a2472166b3a63acb97f3ce4a5badf85f",
+      "lastChanged": "6943fd215cddbbcb1c17e2ad209fa26044ec194e",
+      "sha256": "d00dc413ea0218fa9a16f71ab88b84bef620778ff7a207a9e5a598fd49a2626c"
+    },
+    {
+      "file": "vector-math.json",
+      "path": "packages/neo-runtime/test/cross-language/vector-math.json",
+      "commit": "6ce39f94a2472166b3a63acb97f3ce4a5badf85f",
+      "lastChanged": "6943fd215cddbbcb1c17e2ad209fa26044ec194e",
+      "sha256": "06c993baef17b02b09ec9ad7a2b93f8a0fe6b33b4289f48c579c3ab81f33acd5"
+    },
+    {
+      "file": "bitwise.json",
+      "path": "packages/neo-runtime/test/cross-language/bitwise.json",
+      "commit": "6ce39f94a2472166b3a63acb97f3ce4a5badf85f",
+      "lastChanged": "6943fd215cddbbcb1c17e2ad209fa26044ec194e",
+      "sha256": "09114b559fa7cdac893db1be3628588de36a857367506e5987f39508b88ad358"
+    },
+    {
+      "file": "math-functions.json",
+      "path": "packages/neo-runtime/test/cross-language/math-functions.json",
+      "commit": "6ce39f94a2472166b3a63acb97f3ce4a5badf85f",
+      "lastChanged": "6943fd215cddbbcb1c17e2ad209fa26044ec194e",
+      "sha256": "c6e76fc7abdd06044e7c877bc48528cfdce1475b9b51caab963d4eceae464140"
+    },
+    {
+      "file": "control-flow.json",
+      "path": "packages/neo-runtime/test/cross-language/control-flow.json",
+      "commit": "6ce39f94a2472166b3a63acb97f3ce4a5badf85f",
+      "lastChanged": "6943fd215cddbbcb1c17e2ad209fa26044ec194e",
+      "sha256": "bb423bdefb40632352e1a642040221dcc7e083137eb83582795d8666f9884e50"
+    },
+    {
+      "file": "construction-order.json",
+      "path": "packages/neo-runtime/test/cross-language/construction-order.json",
+      "commit": "6ce39f94a2472166b3a63acb97f3ce4a5badf85f",
+      "lastChanged": "6943fd215cddbbcb1c17e2ad209fa26044ec194e",
+      "sha256": "fa08a467e09c7f88854d17649fa41e5566ea48f515aa4bf96de6ecd9cf1f2d94"
     }
   ]
 }

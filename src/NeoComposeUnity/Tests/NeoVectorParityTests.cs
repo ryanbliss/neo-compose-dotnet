@@ -19,7 +19,7 @@ using JsonMember = NeoCompose.Runtime.Json.Member;
 namespace NeoCompose.Tests
 {
     /// <summary>
-    /// T754, T857, T884. The language-neutral vector files the TypeScript
+    /// T754, T857, T884, T885. The language-neutral vector files the TypeScript
     /// packages publish (vendored byte for byte under <c>NeoVectors/</c>,
     /// each one's source in <c>NeoVectors/SOURCE.json</c>) run against the
     /// SDK's own hand-written rules: <see cref="NeoDecimalValues.GetViolation"/>,
@@ -338,11 +338,14 @@ namespace NeoCompose.Tests
         /// Runs a file's cases. <paramref name="counted"/> of the file's
         /// cases have no SDK entry to run against (<paramref name="countedAs"/>
         /// says which); they are counted, not run, so the cases run and those
-        /// counted make up the file.
+        /// counted make up the file. The SDK's answer to each case
+        /// <paramref name="reported"/> names is written to the test's output
+        /// whether or not it agrees; a name the file lacks fails.
         /// </summary>
-        private static void RunCases(string file, List<VectorCase> cases, int fileCount, int counted = 0, string? countedAs = null)
+        private static void RunCases(string file, List<VectorCase> cases, int fileCount, int counted = 0, string? countedAs = null, string[]? reported = null)
         {
             Dictionary<string, string> listed = ListedDifferences(file);
+            var reports = new HashSet<string>(reported ?? Array.Empty<string>(), StringComparer.Ordinal);
             var failures = new List<string>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
             int run = 0;
@@ -368,6 +371,10 @@ namespace NeoCompose.Tests
                 catch (Exception exception)
                 {
                     actual = $"throws {exception.GetType().Name}: {exception.Message}";
+                }
+                if (reports.Contains(testCase.Name))
+                {
+                    TestContext.WriteLine($"{file} [{testCase.Name}] the SDK answers '{actual}', the file expects '{testCase.Expected}'");
                 }
                 if (testCase.InFile)
                 {
@@ -402,6 +409,13 @@ namespace NeoCompose.Tests
                 if (!seen.Contains(name))
                 {
                     failures.Add($"[{name}] is listed in differences.json but {file} has no such case");
+                }
+            }
+            foreach (string name in reports)
+            {
+                if (!seen.Contains(name))
+                {
+                    failures.Add($"[{name}] is to be reported but {file} has no such case");
                 }
             }
 

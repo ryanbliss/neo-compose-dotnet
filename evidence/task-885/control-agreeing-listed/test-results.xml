@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="19" result="Failed(Child)" total="19" passed="18" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 02:36:46Z" end-time="2026-12-08 02:37:14Z" duration="28.4871245">
+  <test-suite type="TestSuite" id="1000" name="HelloWorld" fullname="HelloWorld" runstate="Runnable" testcasecount="5693" result="Failed" site="Child" start-time="2026-12-08 02:36:46Z" end-time="2026-12-08 02:37:14Z" duration="28.487125" total="19" passed="18" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="SetUpFixture" id="1002" name="NeoCompose.Unity.Tests.dll" fullname="MuteAudioDuringTests" classname="MuteAudioDuringTests" runstate="Runnable" testcasecount="5625" result="Failed" site="Child" start-time="2026-12-08 02:36:46Z" end-time="2026-12-08 02:37:14Z" duration="28.436778" total="19" passed="18" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="60073" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="7267" name="NeoCompose" fullname="NeoCompose" runstate="Runnable" testcasecount="5625" result="Failed" site="Child" start-time="2026-12-08 02:36:46Z" end-time="2026-12-08 02:37:14Z" duration="28.387101" total="19" passed="18" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="7268" name="Tests" fullname="NeoCompose.Tests" runstate="Runnable" testcasecount="5625" result="Failed" site="Child" start-time="2026-12-08 02:36:46Z" end-time="2026-12-08 02:37:14Z" duration="28.336816" total="19" passed="18" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestFixture" id="5759" name="NeoVectorParityTests" fullname="NeoCompose.Tests.NeoVectorParityTests" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" testcasecount="19" result="Failed" site="Child" start-time="2026-12-08 02:36:46Z" end-time="2026-12-08 02:37:14Z" duration="28.284188" total="19" passed="18" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-case id="5773" name="EachVendoredFileHasItsRecordedDigest" fullname="NeoCompose.Tests.NeoVectorParityTests.EachVendoredFileHasItsRecordedDigest" methodname="EachVendoredFileHasItsRecordedDigest" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="174659049" result="Passed" start-time="2026-12-08 02:36:46Z" end-time="2026-12-08 02:36:46Z" duration="0.034591" asserts="0">
+              <properties>
+                <property name="Order" value="0" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="5767" name="ArithmeticAgreesWithTheEvaluator" fullname="NeoCompose.Tests.NeoVectorParityTests.ArithmeticAgreesWithTheEvaluator" methodname="ArithmeticAgreesWithTheEvaluator" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="1941621420" result="Passed" start-time="2026-12-08 02:36:46Z" end-time="2026-12-08 02:36:47Z" duration="0.964773" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[arithmetic.json: 25 cases run, 25 in the file, 3 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5769" name="BitwiseAgreesWithTheEvaluator" fullname="NeoCompose.Tests.NeoVectorParityTests.BitwiseAgreesWithTheEvaluator" methodname="BitwiseAgreesWithTheEvaluator" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="1953793608" result="Failed" start-time="2026-12-08 02:36:47Z" end-time="2026-12-08 02:36:51Z" duration="4.404880" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <failure>
+                <message><![CDATA[bitwise.json: 163 cases run, 163 in the file, 0 listed as differences
+1 failure(s):
+[upstream: shiftLeft 0 by 0] is listed as a difference but now agrees: 'int 0']]></message>
+                <stack-trace><![CDATA[at NeoCompose.Tests.NeoVectorParityTests.RunCases (System.String file, System.Collections.Generic.List`1[T] cases, System.Int32 fileCount, System.Int32 counted, System.String countedAs, System.String[] reported) [0x0045d] in /Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-885-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.cs:442
+at NeoCompose.Tests.NeoVectorParityTests.RunPrograms (System.String file, System.String format, System.String[] reported) [0x000fa] in /Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-885-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.Programs.cs:186
+at NeoCompose.Tests.NeoVectorParityTests.BitwiseAgreesWithTheEvaluator () [0x00000] in /Users/jameshunt/Projects/neo-graph-object-db.ralph-worktrees/20261206T143816Z-19861/task-885-a1/.artifacts/unity-csharp/worktree/tree/src/NeoComposeUnity/Tests/NeoVectorParityTests.Programs.cs:127
+]]></stack-trace>
+              </failure>
+              <output><![CDATA[bitwise.json: 163 cases run, 163 in the file, 0 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5765" name="CollectionQueriesAgreeWithTheEvaluator" fullname="NeoCompose.Tests.NeoVectorParityTests.CollectionQueriesAgreeWithTheEvaluator" methodname="CollectionQueriesAgreeWithTheEvaluator" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="1184457424" result="Passed" start-time="2026-12-08 02:36:51Z" end-time="2026-12-08 02:36:56Z" duration="4.450221" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[collection-queries.json: 161 cases run, 161 in the file, 3 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5772" name="ConstructionOrderAgreesWithTheEvaluator" fullname="NeoCompose.Tests.NeoVectorParityTests.ConstructionOrderAgreesWithTheEvaluator" methodname="ConstructionOrderAgreesWithTheEvaluator" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="399156577" result="Passed" start-time="2026-12-08 02:36:56Z" end-time="2026-12-08 02:36:56Z" duration="0.391969" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[Neo Compose localized text id 'pre' was not found.
+construction-order.json: 22 cases run, 22 in the file, 0 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5771" name="ControlFlowAgreesWithTheEvaluator" fullname="NeoCompose.Tests.NeoVectorParityTests.ControlFlowAgreesWithTheEvaluator" methodname="ControlFlowAgreesWithTheEvaluator" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="1809812228" result="Passed" start-time="2026-12-08 02:36:56Z" end-time="2026-12-08 02:36:57Z" duration="1.197443" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[control-flow.json: 43 cases run, 43 in the file, 1 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5775" name="DecimalArithmeticAgreesWithNeoDecimalMath" fullname="NeoCompose.Tests.NeoVectorParityTests.DecimalArithmeticAgreesWithNeoDecimalMath" methodname="DecimalArithmeticAgreesWithNeoDecimalMath" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="1057072586" result="Passed" start-time="2026-12-08 02:36:57Z" end-time="2026-12-08 02:36:57Z" duration="0.004517" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[decimal-arithmetic.json: 181 cases run, 181 in the file, 1 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5774" name="DecimalTextAgreesWithGetViolation" fullname="NeoCompose.Tests.NeoVectorParityTests.DecimalTextAgreesWithGetViolation" methodname="DecimalTextAgreesWithGetViolation" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="617858835" result="Passed" start-time="2026-12-08 02:36:57Z" end-time="2026-12-08 02:36:57Z" duration="0.000733" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[decimal-text.json: 37 cases run, 37 in the file, 3 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5762" name="ExportTablesAgreeWithTheSdkEnums" fullname="NeoCompose.Tests.NeoVectorParityTests.ExportTablesAgreeWithTheSdkEnums" methodname="ExportTablesAgreeWithTheSdkEnums" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="1575001420" result="Passed" start-time="2026-12-08 02:36:57Z" end-time="2026-12-08 02:36:57Z" duration="0.001688" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[export-tables.json: 38 cases run, 38 in the file, 2 names only the SDK holds checked, 2 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5776" name="MathAgreesWithNeoMathKernel" fullname="NeoCompose.Tests.NeoVectorParityTests.MathAgreesWithNeoMathKernel" methodname="MathAgreesWithNeoMathKernel" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="497893781" result="Passed" start-time="2026-12-08 02:36:57Z" end-time="2026-12-08 02:36:57Z" duration="0.003885" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[math.json: 350 cases run, 350 in the file, 2 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5770" name="MathFunctionsAgreeWithTheEvaluator" fullname="NeoCompose.Tests.NeoVectorParityTests.MathFunctionsAgreeWithTheEvaluator" methodname="MathFunctionsAgreeWithTheEvaluator" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="411035140" result="Passed" start-time="2026-12-08 02:36:57Z" end-time="2026-12-08 02:37:00Z" duration="2.698078" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[math-functions.json: 99 cases run, 99 in the file, 0 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5760" name="MemberChainsAgreeWithNeoMemberShapeResolution" fullname="NeoCompose.Tests.NeoVectorParityTests.MemberChainsAgreeWithNeoMemberShapeResolution" methodname="MemberChainsAgreeWithNeoMemberShapeResolution" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="889093798" result="Passed" start-time="2026-12-08 02:37:00Z" end-time="2026-12-08 02:37:00Z" duration="0.020055" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[member-chain.json: fields neither entry resolves, not compared: argumentTypes in 4 cases, returnTypeInfo in 14 cases, system in 26 cases
+member-chain.json: 45 cases run, 45 in the file, 8 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5764" name="NumberTextAgreesWithTheEvaluator" fullname="NeoCompose.Tests.NeoVectorParityTests.NumberTextAgreesWithTheEvaluator" methodname="NumberTextAgreesWithTheEvaluator" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="397815395" result="Passed" start-time="2026-12-08 02:37:00Z" end-time="2026-12-08 02:37:01Z" duration="0.843655" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[number-text.json: 30 cases run, 30 in the file, 11 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5777" name="RandomAgreesWithNeoRandom" fullname="NeoCompose.Tests.NeoVectorParityTests.RandomAgreesWithNeoRandom" methodname="RandomAgreesWithNeoRandom" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="1862732116" result="Passed" start-time="2026-12-08 02:37:01Z" end-time="2026-12-08 02:37:01Z" duration="0.003173" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[random.json: 59 cases run, 59 in the file, 0 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5778" name="SetKeysAgreeWithNeoSetEntryKey" fullname="NeoCompose.Tests.NeoVectorParityTests.SetKeysAgreeWithNeoSetEntryKey" methodname="SetKeysAgreeWithNeoSetEntryKey" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="952158254" result="Passed" start-time="2026-12-08 02:37:01Z" end-time="2026-12-08 02:37:01Z" duration="0.009185" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[set-keys.json: 43 cases run, 43 in the file, 0 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5761" name="StoragePlacementAgreesWithTheOwnershipRules" fullname="NeoCompose.Tests.NeoVectorParityTests.StoragePlacementAgreesWithTheOwnershipRules" methodname="StoragePlacementAgreesWithTheOwnershipRules" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="1331235169" result="Passed" start-time="2026-12-08 02:37:01Z" end-time="2026-12-08 02:37:01Z" duration="0.002678" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[storage-placement.json: 31 cases run, 31 in the file, 0 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5766" name="TextAgreesWithTheEvaluator" fullname="NeoCompose.Tests.NeoVectorParityTests.TextAgreesWithTheEvaluator" methodname="TextAgreesWithTheEvaluator" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="1020072864" result="Passed" start-time="2026-12-08 02:37:01Z" end-time="2026-12-08 02:37:11Z" duration="10.645776" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[text.json [pin: FloatParseWide] the SDK answers 'float 4b800000', the file expects 'float 4b800000'
+text.json [pin: FloatTryParseWide] the SDK answers 'float 4b800000', the file expects 'float 4b800000'
+text.json [pin: FloatParseNear] the SDK answers 'float 3f800000', the file expects 'float 3f800000'
+text.json [pin: FloatTryParseNear] the SDK answers 'float 3f800000', the file expects 'float 3f800000'
+text.json [pin: FloatParseLong] the SDK answers 'float 3f800000', the file expects 'float 3f800000'
+text.json [pin: FloatTryParseLong] the SDK answers 'float 3f800000', the file expects 'float 3f800000'
+text.json: 401 cases run, 401 in the file, 0 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5763" name="VariableTokensReadAsNeoDialogueTextInterpolatorShowsThem" fullname="NeoCompose.Tests.NeoVectorParityTests.VariableTokensReadAsNeoDialogueTextInterpolatorShowsThem" methodname="VariableTokensReadAsNeoDialogueTextInterpolatorShowsThem" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="1310664736" result="Passed" start-time="2026-12-08 02:37:11Z" end-time="2026-12-08 02:37:11Z" duration="0.004796" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[variable-token.json: 20 cases run, 42 in the file, 22 write cases with no SDK twin counted, not run, 5 listed as differences
+]]></output>
+            </test-case>
+            <test-case id="5768" name="VectorMathAgreesWithTheEvaluator" fullname="NeoCompose.Tests.NeoVectorParityTests.VectorMathAgreesWithTheEvaluator" methodname="VectorMathAgreesWithTheEvaluator" classname="NeoCompose.Tests.NeoVectorParityTests" runstate="Runnable" seed="27213721" result="Passed" start-time="2026-12-08 02:37:11Z" end-time="2026-12-08 02:37:14Z" duration="2.594287" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[vector-math.json: 96 cases run, 96 in the file, 3 listed as differences
+<b><color=#2EA3FF>MCP-FOR-UNITY</color></b>: [TestRunnerNoThrottle] Restored Interaction Mode after test run.
+Saving results to: /Users/jameshunt/Library/Application Support/NeoLaneRun-e769e4b73bd7364f/HelloWorld/TestResults.xml
+]]></output>
+            </test-case>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
