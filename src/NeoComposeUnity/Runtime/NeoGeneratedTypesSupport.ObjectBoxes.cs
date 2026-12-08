@@ -231,7 +231,7 @@ namespace NeoCompose.Runtime
                 return NeoValuePayload.Boxed(raw, box.ValueType, held, Array.Empty<MemberValue>(), box);
             }
             insertion = insertion?.ForBox(refusal) ?? new CollectionInsertion(plan, context, ownership, refusal);
-            insertion.Reserve(held, box.Payload, id);
+            bool bindAlias = insertion.Reserve(held, box.Payload);
             var rows = new List<MemberValue>();
             NeoTimestamp now = NeoTimestamp.Now();
             object? rawPayload = ComputeRuntimeConstructorPayload(client, held, box.Payload, rows, now,
@@ -240,7 +240,7 @@ namespace NeoCompose.Runtime
                 slot.name, scope: null, insertion: insertion,
                 selections: plan is null ? null : new LocalCollectionSelections.Materialization(plan, context, ownership));
             var payload = NeoValuePayload.Boxed(rawPayload, box.ValueType, held, rows, box);
-            if (publishBox)
+            if (publishBox && bindAlias)
                 insertion.Publish(held, box, MemberValueFactory.Create(slot, payload, id, now, now));
             return payload;
         }

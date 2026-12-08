@@ -325,6 +325,16 @@ namespace NeoCompose.Runtime
             });
         }
 
+        // Two copies of one fresh local collection have distinct stored rows.
+        // Pending reads and the after-commit callback must not attach the local to either one.
+        internal void DiscardCopiedCollectionAlias(object identity)
+        {
+            if (pendingAttachments is null || !pendingAttachments.Remove(identity, out var attachment) || attachment.Row is not { } row)
+                return;
+            attachmentsByRow!.Remove((attachment.Ownership, row.id));
+            attachment.Row = null;
+        }
+
         internal Attachment? AttachmentForRow(NeoValueOwnership ownership, string id) =>
             attachmentsByRow is not null && attachmentsByRow.TryGetValue((ownership, id), out var attachment) ? attachment : null;
 

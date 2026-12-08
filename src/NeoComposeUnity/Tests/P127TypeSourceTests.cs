@@ -1351,15 +1351,17 @@ namespace NeoCompose.Tests
             Assert.That(child.genericBindings, Is.Null);
         }
 
-        [TestCase(1)]
-        [TestCase(128)]
-        public void BorrowingAnImmutableConstructorArgumentDoesNotReadItsOtherHolders(int holders)
+        [TestCase(1, false)]
+        [TestCase(128, false)]
+        [TestCase(1, true)]
+        [TestCase(512, true)]
+        public void BorrowingAPlacedConstructorArgumentSkipsItsOtherHolders(int holders, bool mutable)
         {
             using NeoClient client = BuildClient(data =>
             {
                 data.classes["carrier"] = Class("carrier", "Reward", new());
                 data.classes["skill"] = Class("skill", "Skill", new());
-                data.classes["skill"].allowedStorage = NeoMemberStorage.Immutable;
+                data.classes["skill"].allowedStorage = mutable ? NeoMemberStorage.Session : NeoMemberStorage.Immutable;
                 data.members["skill"] = ClassSlot("skill", "Skill", "skill", null);
                 data.classes["root-class"].schema["Skill"] = "skill";
                 ((ObjectMemberValue)data.values["root-assets-value"]).value!["Skill"] = "gardening";
@@ -1384,13 +1386,39 @@ namespace NeoCompose.Tests
             {
                 ["__arg_0__"] = "gardening"
             });
+            using var candidate = client.ReadCandidate(new NeoWritePlan(client));
+            // Warm class resolution and the placement index before measuring.
+            NeoTypeSources.PlaceConstructorArguments(client, next);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            for (int iteration = 0; iteration < 100; iteration++)
+                NeoTypeSources.PlaceConstructorArguments(client, next);
+            watch.Stop();
+            TestContext.WriteLine($"Constructor argument placement: {holders} holders, mutable={mutable}, {watch.Elapsed.TotalMilliseconds:F2} ms / 100.");
+            var probes = new HolderProbeCounter();
+            var pool = (Stack<HashSet<string>>)typeof(NeoClient)
+                .GetField("idSetPool", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(client);
+            pool.Push(new HashSet<string>(probes));
             var enclosing = client.BeginGetterReadCapture();
             var placed = NeoTypeSources.PlaceConstructorArguments(client, next);
             var capture = client.EndGetterReadCapture(enclosing);
             int reads = capture.reads?.Count ?? 0;
             client.RecycleGetterCapture(capture);
             Assert.That(placed, Is.Null);
-            Assert.That(reads, Is.Zero);
+            Assert.That(reads, Is.LessThanOrEqualTo(mutable ? 1 : 0));
+            TestContext.WriteLine($"Indexed holder IDs inserted or probed: {probes.Holders}.");
+            Assert.That(probes.Holders, Is.LessThanOrEqualTo(1));
+        }
+
+        private sealed class HolderProbeCounter : IEqualityComparer<string>
+        {
+            public int Holders;
+            public bool Equals(string? left, string? right) => string.Equals(left, right, StringComparison.Ordinal);
+            public int GetHashCode(string id)
+            {
+                if (id.StartsWith("reward-", StringComparison.Ordinal))
+                    Holders++;
+                return StringComparer.Ordinal.GetHashCode(id);
+            }
         }
 
         [Test]

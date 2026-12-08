@@ -1,0 +1,36 @@
+{
+  "source": [
+    "class Item { public int V=0; }",
+    "class Bag { public (object,int) Pair=(1,0); public object Held=1; public List<List<int>> Pairs=[]; public List<object> Items=[]; }",
+    "class Probe { public static Bag Saved=new Bag();",
+    "public static int FieldCast(){ Item x=new(); Saved.Held=x; ((Item)Saved.Held).V=7; return x.V; }",
+    "public static int TupleCast(){ Item x=new(); Saved.Pair=(x,0); ((Item)Saved.Pair.Item1).V=7; return x.V; }",
+    "public static bool StaticField(){ Item x=new(); Saved.Held=x; return ReferenceEquals(Saved.Held,x); }",
+    "public static bool LocalField(){ Item x=new(); Bag b=new(); b.Held=x; return ReferenceEquals(b.Held,x); }",
+    "public static bool ListAdd(){ Item x=new(); Saved.Items.Add(x); return ReferenceEquals(Saved.Items[0],x); }",
+    "public static bool DoubleOwner(){ Item x=new(); Saved.Held=x; Saved.Items.Add(x); return true; }",
+    "public static void StoredCopyWrite(){ List<int> a=[1]; Saved.Held=[a,a]; }",
+    "public static bool StoredCopy(){ var pairs=(List<List<int>>)Saved.Held; pairs[0][0]=2; return pairs[1][0]==1; }",
+    "public static int LiveBoxes(){ List<int> a=[1]; Saved.Held=[a,a]; a.Add(2); var pairs=(List<List<int>>)Saved.Held; return a.Count*100+pairs[0].Count*10+pairs[1].Count; }",
+    "public static int LiveTyped(){ List<int> a=[1]; Saved.Pairs=[a,a]; a.Add(2); return a.Count*100+Saved.Pairs[0].Count*10+Saved.Pairs[1].Count; }",
+    "public static void TypedCopyWrite(){ List<int> a=[1]; Saved.Pairs=[a,a]; }",
+    "public static bool TypedCopy(){ Saved.Pairs[0][0]=2; return Saved.Pairs[1][0]==1; }",
+    "}"
+  ],
+  "returns": {
+    "FieldCast": 7,
+    "TupleCast": 7,
+    "StaticField": true,
+    "LocalField": true,
+    "ListAdd": true,
+    "LiveBoxes": 222,
+    "LiveTyped": 222
+  },
+  "refuses": {
+    "DoubleOwner": "already owned"
+  },
+  "persists": {
+    "StoredCopy": true,
+    "TypedCopy": true
+  }
+}

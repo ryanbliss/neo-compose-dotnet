@@ -478,17 +478,35 @@ namespace NeoCompose.Runtime
                 Array.Empty<string>(), memberId);
             Member = member;
             Action = action;
-            ReturnTypeInfo = returnTypeInfo;
-            ArgumentTypes = signature.ArgumentTypes;
+            // Older exports execute the declared dialogue selection directly. Current
+            // script bodies consume sets of IDs. Cache the boundary each body uses.
+            ReturnTypeInfo = BodyType(returnTypeInfo, action.typeInfo);
+            var declared = signature.ArgumentTypes;
+            FunctionArgumentTypeInfo[]? projected = null;
+            for (int i = 0; i < declared.Length; i++)
+            {
+                TypeInfo? compiled = action.parameters is { } parameters && i + 2 < parameters.Length
+                    ? parameters[i + 2].typeInfo : null;
+                var read = BodyType(declared[i], compiled);
+                if (!ReferenceEquals(read, declared[i]))
+                    (projected ??= (FunctionArgumentTypeInfo[])declared.Clone())[i] = read;
+            }
+            ArgumentTypes = projected ?? declared;
             Deferred = deferred;
             IsStatic = member.Modifier == NeoMemberModifierKind.Static;
 #if NEO_COMPOSE_PROFILING
             Profile = new Unity.Profiling.ProfilerMarker("NeoScript." + member.name);
 #endif
-            HasGenericSignature = NeoNSFunctionRuntime.ContainsGeneric(returnTypeInfo)
+            HasGenericSignature = NeoNSFunctionRuntime.ContainsGeneric(ReturnTypeInfo)
                 || Array.Exists(ArgumentTypes, NeoNSFunctionRuntime.ContainsGeneric);
             GenericParams = signature.GenericParams;
             DefaultTypeArguments = NeoFunctionTypeArguments.Defaults(GenericParams);
+        }
+
+        private static T BodyType<T>(T declared, TypeInfo? compiled) where T : TypeInfo
+        {
+            var read = (T)NeoGenericResolution.ReadDialogueSets(declared);
+            return ReferenceEquals(declared, read) || NeoClient.TypeInfoMatches(declared, compiled) ? declared : read;
         }
 
         /// <summary>The client's <see cref="NeoClient.SchemaResolution"/> this was resolved under.</summary>

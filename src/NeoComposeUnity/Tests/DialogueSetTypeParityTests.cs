@@ -41,6 +41,19 @@ namespace NeoCompose.Tests
             Assert.AreEqual(Fixture()["returns"]![probe]!.ToObject<object>(), value, probe);
         }
 
+        public static IEnumerable<TestCaseData> CallableReturns() =>
+            Fixture("dialogue-set-callable-fixture.json")["returns"]!.Children<JProperty>()
+                .Select(property => new TestCaseData(property.Name, property.Value.ToObject<object>()));
+
+        [TestCaseSource(nameof(CallableReturns))]
+        public void DialogueSetCallableReturnsItsElements(string method, object expected)
+        {
+            ProjectData data = NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "dialogue-set-callable-export.json")));
+            using var client = NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
+            var probe = data.classes.Values.Single(type => type.name == "Probe");
+            Assert.That(NeoMemberNSFunction.GetOrCreateStatic(client, probe.schema[method]).InvokeStatic(), Is.EqualTo(expected));
+        }
+
         private static NeoClient Client()
         {
             ProjectData data = NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "dialogue-set-type-parity-export.json")));
@@ -48,8 +61,8 @@ namespace NeoCompose.Tests
                 localization: NeoLocalization.LoadMain(data.localization, new LocaleSource()));
         }
 
-        private static JObject Fixture() =>
-            JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "dialogue-set-type-parity-fixture.json")));
+        private static JObject Fixture(string fileName = "dialogue-set-type-parity-fixture.json") =>
+            JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, fileName)));
 
         private sealed class LocaleSource : INeoLocalizationLocaleFileSource
         {

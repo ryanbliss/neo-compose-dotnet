@@ -6186,7 +6186,10 @@ namespace NeoCompose.Runtime
                         if (!parentInferred)
                         {
                             parentInferred = true;
-                            TryInferMemberForValueId(parent.Key, visitingValueIds, out parentMember, ownership);
+                            if (parent.Value.valueType is not null)
+                                parentMember = TypeRules.PayloadMemberOf(null, parent.Value);
+                            else
+                                TryInferMemberForValueId(parent.Key, visitingValueIds, out parentMember, ownership);
                         }
                         return parentMember;
                     }
@@ -10066,9 +10069,9 @@ namespace NeoCompose.Runtime
                     throw new System.InvalidOperationException(
                         $"NSFunction member '{member.id}' compiled argument {i} must use parameter id '{expectedId}'.");
                 }
-                if (!TypeInfoMatches(
+                if (!CompiledTypeMatches(
                         argumentTypes[i],
-                        action.parameters[i + 2].typeInfo, genericForwards))
+                        action.parameters[i + 2].typeInfo))
                 {
                     throw new System.InvalidOperationException(
                         $"NSFunction member '{member.id}' compiled argument {i} type does not match its declared signature.");
@@ -10077,11 +10080,18 @@ namespace NeoCompose.Runtime
             bool validReturn = returnTypeInfo is VoidTypeInfo
                 ? action.typeInfo?.type == MemberKind.Null
                     && action.typeInfo.required
-                : TypeInfoMatches(returnTypeInfo, action.typeInfo, genericForwards);
+                : CompiledTypeMatches(returnTypeInfo, action.typeInfo);
             if (!validReturn)
             {
                 throw new System.InvalidOperationException(
                     $"NSFunction member '{member.id}' compiled action return type does not match its declared return type.");
+            }
+            bool CompiledTypeMatches(Json.TypeInfo declared, Json.TypeInfo? compiled)
+            {
+                if (TypeInfoMatches(declared, compiled, genericForwards))
+                    return true;
+                var read = NeoGenericResolution.ReadDialogueSets(declared);
+                return !ReferenceEquals(read, declared) && TypeInfoMatches(read, compiled, genericForwards);
             }
         }
 
