@@ -44,7 +44,7 @@ namespace NeoCompose.Tests
             void Stage(NeoWriteBatch b)
             {
                 b.Plan.Set(NeoValueOwnership.Session, row);
-                b.TrackCollectionAttachment(alias, row, member, NeoValueOwnership.Session, context, () => callbacks++);
+                b.TrackCollectionAttachment(alias, row, member, NeoValueOwnership.Session, context, () => callbacks++, alias);
                 Assert.IsTrue(b.HasCurrentCollectionAttachment(alias, context));
                 if (change == "rolledBack")
                     throw new InvalidOperationException("late stage failure");
@@ -83,11 +83,11 @@ namespace NeoCompose.Tests
             var row = new ArrayMemberValue { id = Guid.NewGuid().ToString(), value = Array.Empty<string>() };
             var bad = new ArrayMemberValue { id = Guid.NewGuid().ToString(), value = Array.Empty<string>() };
             int firstCallbacks = 0, rejectedCallbacks = 0;
-            batch.Stage(b => { b.Plan.Set(NeoValueOwnership.Session, row); b.TrackCollectionAttachment(first, row, member, NeoValueOwnership.Session, context, () => firstCallbacks++); });
+            batch.Stage(b => { b.Plan.Set(NeoValueOwnership.Session, row); b.TrackCollectionAttachment(first, row, member, NeoValueOwnership.Session, context, () => firstCallbacks++, first); });
             Assert.Throws<InvalidOperationException>(() => batch.Stage(b =>
             {
                 b.Plan.Set(NeoValueOwnership.Session, bad);
-                b.TrackCollectionAttachment(rejected, bad, member, NeoValueOwnership.Session, context, () => rejectedCallbacks++);
+                b.TrackCollectionAttachment(rejected, bad, member, NeoValueOwnership.Session, context, () => rejectedCallbacks++, rejected);
                 b.PendingAttachment(rejected, context);
                 throw new InvalidOperationException("late failure");
             }));

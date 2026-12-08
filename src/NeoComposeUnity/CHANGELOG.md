@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.85.11] - 2026-12-08
+
+- A list selected by a constructor-assigned reference can be updated without storing the object that holds the reference.
+- Removing a tuple from a list or set frees its class value for reuse.
+- A new instance can store a boxed tuple, list or dictionary. Changes made through the original list remain visible through the box.
+- Clearing or replacing a stored collection of boxed class tuples releases the items for reuse.
+- Generic method overrides inherit omitted type parameters from their base method.
+
 ## [0.85.10] - 2026-12-08
 
 - Unordered list initializers replace their declared defaults. A removed constructor entry retains its identity when a save reloads.

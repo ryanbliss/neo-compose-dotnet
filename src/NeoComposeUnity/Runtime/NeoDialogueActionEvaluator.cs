@@ -2429,6 +2429,7 @@ namespace NeoCompose.Runtime
             string? unboundChildId = null,
             bool copiesConstructorArgument = false)
         {
+            NSGetterEvaluator.ObserveReleasedClass(assigned, ctx);
             // A constructing detached object stores its own copy of a local
             // list in a List slot, so that write copies nothing first.
             bool detachedListCopy = copiesConstructorArgument
@@ -3056,7 +3057,15 @@ namespace NeoCompose.Runtime
                         && WritesSessionTarget(instruction.target.writability)
                         && Eval(keyOfTarget.keyOf.key, scope, ctx) is string key
                         && NSGetterEvaluator.TryFindDetachedSlot(detached.plan, key, keyOfTarget.keyOf, ctx, out int slotIndex))
-                        return CollectionMutation.DetachedList(detached, slotIndex);
+                    {
+                        var slot = detached.plan.slots[slotIndex];
+                        if (slot.kind == NeoGeneratedTypesSupport.DetachedSlotKind.List)
+                            return CollectionMutation.DetachedList(detached, slotIndex);
+                        // The list belongs to the selected row. Its detached holder needs no row.
+                        if (slot.member is LookupMember && NSGetterEvaluator.TryReadDetachedMember(detached, key, ctx, out var reference, keyOfTarget.keyOf))
+                            return ResolveCollectionValueMutation(client, instruction, scope, ctx,
+                                NSGetterEvaluator.ReadThroughReference(reference, ctx));
+                    }
                     receiver = NSGetterEvaluator.ForwardDetached(detached, ctx);
                 }
                 if (instruction.target.typeInfo is LookupTypeInfo && FindValueId(receiver, ctx) is not null)
@@ -4434,6 +4443,8 @@ namespace NeoCompose.Runtime
                 id = row.id;
                 return true;
             }
+            if (member is ClassMember)
+                NSGetterEvaluator.ObserveReleasedClass(value, ctx);
             return TryGetValueReferenceId(value, ctx, out id);
         }
 
@@ -4776,7 +4787,7 @@ namespace NeoCompose.Runtime
             }
             // P127 §1.3. A box stores its payload beside its held type.
             if (member is ObjectMember objectSlot && value is NeoBox or NeoTypeValue or CultureInfo or NumberFormatInfo or NSGetterEvaluator.NeoBuiltInComparer)
-                value = NeoGeneratedTypesSupport.EvaluatorObjectPayload(client, objectSlot, ownership, value!, ctx, id, plan);
+                value = NeoGeneratedTypesSupport.EvaluatorObjectPayload(client, objectSlot, ownership, value!, ctx, id, plan, insertion);
             // P67 §6. A script variant value stores as its pair.
             if (value is NeoVariantReference variant)
             {

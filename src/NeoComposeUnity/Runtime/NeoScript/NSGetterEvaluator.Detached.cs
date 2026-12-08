@@ -229,7 +229,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// Reads <paramref name="key"/> off a detached object: a stored slot,
         /// or an NSProperty getter bound to the object. False leaves every other key to the row path.
         /// </summary>
-        private static bool TryReadDetachedMember(
+        internal static bool TryReadDetachedMember(
             NeoScriptObject value,
             string key,
             Context ctx,

@@ -4201,8 +4201,11 @@ namespace NeoCompose.Runtime
             // A slot outside the let-go graph holds all of it, so its row stays.
             if (kept is not null && kept.ContainsKey(sourceValueId))
                 return sourceValueId;
-            return PrepareFreshClone(plan, NeoValueOwnership.Session, sourceOwnership, sourceValueId,
+            string copy = PrepareFreshClone(plan, NeoValueOwnership.Session, sourceOwnership, sourceValueId,
                 member, ListenerCopyIntent.ConstructionProjection, retainedRows: retainedRows, kept: kept);
+            if (plan.Resolve(NeoValueOwnership.Session, copy)?.valueType is not null)
+                NeoTypeSources.PlaceOwnerless(this, plan, copy);
+            return copy;
         }
 
         private string PrepareFreshClone(

@@ -6994,13 +6994,30 @@ namespace NeoCompose.Runtime
             {
                 if ((!Tracks(member) && value is not NeoScript.NeoBox) || value is null)
                     return;
-                Action publish = () => NeoScript.NSGetterEvaluator.BindInsertedCollection(value, member, row.id, ownership, context);
+                // The collection and its box are two handles on one stored row.
+                // Pending mutations look up the payload by identity.
+                object identity = value;
+                if (value is NeoScript.NeoBox { Payload: { } contents } box
+                    && context.client.TypeRules.Box(box.ValueType).Member is { } held && IsCollectionMember(held))
+                {
+                    member = held;
+                    identity = contents;
+                }
+                void Bind() => BindAliases(value, member, row.id, ownership, context);
                 if (plan?.HeldBy is { } batch)
-                    batch.TrackCollectionAttachment(value, row, member, ownership, context, publish);
+                    batch.TrackCollectionAttachment(value, row, member, ownership, context, Bind, identity);
                 else if (plan is not null)
-                    plan.AfterCommit(publish);
+                    plan.AfterCommit(Bind);
                 else
-                    pending.Add(publish);
+                    pending.Add(Bind);
+            }
+
+            internal static void BindAliases(object value, Member member, string id, NeoValueOwnership ownership,
+                NeoScript.NSGetterEvaluator.Context context)
+            {
+                NeoScript.NSGetterEvaluator.BindInsertedCollection(value, member, id, ownership, context);
+                if (value is NeoScript.NeoBox { Payload: { } contents } && IsCollectionMember(member))
+                    NeoScript.NSGetterEvaluator.BindInsertedCollection(contents, member, id, ownership, context);
             }
 
             internal void Complete()

@@ -302,7 +302,7 @@ namespace NeoCompose.Runtime
         }
 
         internal void TrackCollectionAttachment(object value, MemberValue row, Member member,
-            NeoValueOwnership ownership, NSGetterEvaluator.Context context, Action completed)
+            NeoValueOwnership ownership, NSGetterEvaluator.Context context, Action completed, object alias)
         {
             var attachment = new Attachment
             {
@@ -313,7 +313,7 @@ namespace NeoCompose.Runtime
                 Context = context,
                 Removal = member is ListMember or DictionaryMember ? new RemovalContext(Plan, ownership, row, member) : null
             };
-            object identity = NSGetterEvaluator.SequenceCollectionIdentity(value);
+            object identity = NSGetterEvaluator.SequenceCollectionIdentity(alias);
             if (!(pendingAttachments ??= new(NSGetterEvaluator.ReferenceEqualityComparer.Instance)).TryAdd(identity, attachment))
                 throw new NSGetterRuntimeError("Collection is already owned by another entry.");
             (attachmentJournal ??= new()).Add(identity);
@@ -413,6 +413,7 @@ namespace NeoCompose.Runtime
         internal bool IsStaging => staging != 0;
 
         internal bool HasCollections => collections.Count != 0;
+        internal bool HasReleases => releases is { Count: > 0 };
 
         /// <summary>
         /// Bumped whenever a read may newly reach a pending collection.

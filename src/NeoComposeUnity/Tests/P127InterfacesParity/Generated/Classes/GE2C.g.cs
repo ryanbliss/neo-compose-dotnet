@@ -73,16 +73,9 @@ namespace NeoCompose.Tests.P127InterfacesParity
             return TryWritable<GE2C<T>>(out writable);
         }
 
-        private NeoGenericBinding<NeoList<T>>? _vIPvCBinding;
-
         NeoList<T> IPvC<NeoList<T>>.V
         {
-            get
-            {
-                var child = node.Get<NeoMember>("V#332bf395-1f2d-48df-b75a-274d9c68863c");
-                _vIPvCBinding ??= NeoGenericBindings.Resolve<NeoList<T>>(client, child);
-                return _vIPvCBinding.Read(child);
-            }
+            get => throw new global::System.NotSupportedException("Cannot project computed property \"IPvC<NeoList<T>>.V\" from \"IReadOnlyList<T>\" to \"NeoList<T>\". Use a stored property for this interface projection.");
         }
 
         public sealed class Fields

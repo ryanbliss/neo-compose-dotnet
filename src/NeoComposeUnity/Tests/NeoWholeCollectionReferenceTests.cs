@@ -4,6 +4,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NeoCompose.Runtime;
@@ -34,7 +35,7 @@ namespace NeoCompose.Tests
         [TestCase("OptionalPresent", false)]
         [TestCase("ConcreteLiveAlias", 3)]
         [TestCase("BodyLiveAlias", 3)]
-        [TestCase("BodyWriteThrough", 3, Ignore = "ryanbliss/neo-compose#2622: an Add through a body-stored Reference field does not reach its target")]
+        [TestCase("BodyWriteThrough", 3)]
         [TestCase("SetLiveAlias", 3)]
         [TestCase("MutateThroughParameter", 3)]
         public void AuthoredConstructorKeepsTheReferenceTarget(string name, object expected)
@@ -42,6 +43,19 @@ namespace NeoCompose.Tests
             using var client = Client();
             var function = client.members.Values.Single(member => member is NSFunctionMember && member.name == name);
             Assert.AreEqual(expected, NeoMemberNSFunction.GetOrCreateStatic(client, function.id).InvokeStatic(Array.Empty<object?>()));
+        }
+
+        [Test]
+        public void AddingThroughAReferenceLeavesItsHolderDetached()
+        {
+            using var client = Client();
+            var function = client.members.Values.OfType<NSFunctionMember>().Single(member => member.name == "BodyWriteThrough");
+            var context = new NSGetterEvaluator.Context(client, null, null);
+            var scope = new Dictionary<string, object?>();
+            NeoScriptExecutor.Execute(client, function.action!, scope, context);
+            Assert.That(scope["x"], Is.TypeOf<NeoScriptObject>());
+            Assert.That(((NeoScriptObject)scope["x"]!).attachedId, Is.Null);
+            Assert.That(Input(client).Get<NeoMemberList>("Numbers").Count, Is.EqualTo(3));
         }
 
         [Test]
