@@ -4154,9 +4154,10 @@ namespace NeoCompose.Runtime
             {
                 WritabilityKind.Save => NeoValueOwnership.Save,
                 WritabilityKind.ImmutableToSaveLookup => NeoValueOwnership.Save,
-                // A constructor local starts in Session, but placement can
-                // adopt that same identity into Save before this assignment.
-                WritabilityKind.Session when target.pointer is KeyOfPointer => ResolveRuntimeTargetOwnership(
+                // A keyed write lands on the row its receiver holds: a local
+                // can hold a Save row, and placement can adopt a constructor
+                // local's identity into Save before this assignment.
+                WritabilityKind.Session or WritabilityKind.Local when target.pointer is KeyOfPointer => ResolveRuntimeTargetOwnership(
                     client, target.pointer, scope, ctx, keyOfReceiver),
                 WritabilityKind.Session => NeoValueOwnership.Session,
                 WritabilityKind.ImmutableToSessionLookup => NeoValueOwnership.Session,
