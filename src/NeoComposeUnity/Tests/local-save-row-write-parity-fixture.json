@@ -1,0 +1,25 @@
+{
+  "source": [
+    "@storage(allowed: .Save) class MulchData { public int Days = 3; public List<int> Marks = []; }",
+    "@storage(allowed: .Save) class PlacedItem { }",
+    "@storage(allowed: .Save) class PlacedMulchItem : PlacedItem { public MulchData Data = new(); public void Freshen(int n) { this.Data.Days -= n; } }",
+    "class FrozenItem { }",
+    "class FrozenMulch : FrozenItem { public MulchData Data = new(); }",
+    "class Probe {",
+    " @storage(allowed: .Save) public static List<List<PlacedItem>> Cells = [[new PlacedMulchItem()], [new PlacedItem(), new PlacedMulchItem()]];",
+    " @storage(allowed: .Immutable) public static List<FrozenItem> Frozen = [new FrozenMulch()];",
+    " public static int Sum() { int sum = 0; foreach (List<PlacedItem> cell in Cells) { foreach (PlacedItem placed in cell) { if (placed is PlacedMulchItem mulch) { sum += mulch.Data.Days * 10 + mulch.Data.Marks.Count; } } } return sum; }",
+    " public static List<List<PlacedItem>> Gather() { List<List<PlacedItem>> cells = []; foreach (List<PlacedItem> stored in Cells) { cells.Add(stored.ToList()); } return cells; }",
+    " public static void DecayWrite() { List<List<PlacedItem>> cells = Gather(); for (int i = 0; i < cells.Count; i++) { foreach (PlacedItem placed in cells[i]) { if (!(placed is PlacedMulchItem lying)) continue; lying.Data.Days -= 1; lying.Data.Marks.Add(i); } } }",
+    " public static int Decay() { return Sum(); }",
+    " public static int Freshened() { List<PlacedItem> cell = Gather()[1]; foreach (PlacedItem placed in cell) { if (placed is PlacedMulchItem lying) { lying.Freshen(2); } } return Sum(); }",
+    " public static int AssetWrite() { List<FrozenItem> items = []; items.Add(Frozen[0]); foreach (FrozenItem item in items) { if (item is FrozenMulch frozen) { frozen.Data.Days -= 1; } } return 0; }",
+    "}"
+  ],
+  "returns": {
+    "Freshened": 40
+  },
+  "persists": {
+    "Decay": 42
+  }
+}
