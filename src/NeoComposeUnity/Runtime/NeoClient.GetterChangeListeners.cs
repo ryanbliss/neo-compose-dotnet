@@ -29,6 +29,9 @@ namespace NeoCompose.Runtime
             internal bool Queued;
             // Queued only to arm: its first read calls no handler.
             internal bool Arming;
+            // The value last read: a re-read equal to it calls no handler.
+            internal object? LastValue;
+            internal bool HasLastValue;
 
             internal GetterSubscription(ObjectMemberValue owner, string getterId, Json.TypeInfo observedType)
             {
@@ -207,7 +210,11 @@ namespace NeoCompose.Runtime
             object? receiver = NSGetterEvaluator.UnwrapRow(owner, context, ownership);
             scope.SetLocal("listenerOwner", receiver);
             object? value = NSGetterEvaluator.EvalPointer(subscription.Read, scope, context);
-            if (!notify)
+            bool unchanged = notify && subscription.HasLastValue
+                && ShallowGetterValueEquals(subscription.LastValue, value, context);
+            subscription.LastValue = value;
+            subscription.HasLastValue = true;
+            if (!notify || unchanged)
                 return;
             object?[] arguments = { value };
             foreach (NeoDelegateValue target in subscription.Targets.ToArray())

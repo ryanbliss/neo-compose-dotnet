@@ -117,6 +117,16 @@ namespace NeoCompose.Runtime
             internal HashSet<string>? sequenceRows;
             internal HashSet<GridRead>? sequenceGridReads;
             internal HashSet<string>? sequenceGrids;
+            // A comparable getter is a dependency node. `reads`
+            // then holds only the rows it read itself (its index set), and
+            // replayReads every row, for enclosing captures that fold.
+            internal IdBuffer? replayReads;
+            internal List<DependencyEdge>? deps;
+            internal List<(GetterMemoEntry dependent, int generation)>? dependents;
+            internal int depGeneration;
+            internal bool suspect;
+            internal bool verifying;
+            internal bool node;
 
             // An entry that read a grid answers only while no grid change is
             // pending: a write can move the grid's indexes before the change
@@ -236,14 +246,26 @@ namespace NeoCompose.Runtime
             internal readonly IdBuffer? valueReads;
             internal readonly HashSet<string>? constructedRows;
             internal readonly long id;
+            // Dependency nodes: the capture's own reads and the nodes it read.
+            internal readonly IdBuffer? ownReads;
+            internal readonly List<DependencyEdge>? deps;
+            internal readonly int ownFoldStart;
+            internal readonly int ownFoldEnd;
+            internal readonly long enclosingId;
 
-            internal GetterCaptureFrame(IdBuffer? reads, GridReadBuffer? gridReads, IdBuffer? valueReads, HashSet<string>? constructedRows, long id)
+            internal GetterCaptureFrame(IdBuffer? reads, GridReadBuffer? gridReads, IdBuffer? valueReads, HashSet<string>? constructedRows, long id,
+                IdBuffer? ownReads = null, List<DependencyEdge>? deps = null, int ownFoldStart = -1, int ownFoldEnd = -1, long enclosingId = 0)
             {
                 this.reads = reads;
                 this.gridReads = gridReads;
                 this.valueReads = valueReads;
                 this.constructedRows = constructedRows;
                 this.id = id;
+                this.ownReads = ownReads;
+                this.deps = deps;
+                this.ownFoldStart = ownFoldStart;
+                this.ownFoldEnd = ownFoldEnd;
+                this.enclosingId = enclosingId;
             }
         }
 
@@ -264,11 +286,14 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal GetterCaptureFrame BeginGetterReadCapture(bool readsOnly = false)
         {
-            var previous = new GetterCaptureFrame(getterReadCapture, getterGridReadCapture, getterValueReadCapture, getterConstructedRows, getterCaptureId);
+            var previous = new GetterCaptureFrame(getterReadCapture, getterGridReadCapture, getterValueReadCapture, getterConstructedRows, getterCaptureId,
+                getterOwnReadCapture, getterDepCapture);
             getterCaptureId = ++lastGetterCaptureId;
             getterConstructedRows = null;
             getterGridReadCapture = null;
             getterReadCapture = RentReadList();
+            getterOwnReadCapture = RentReadList();
+            getterDepCapture = null;
             if (!readsOnly && CapturesValueReads)
                 getterValueReadCapture = RentReadList();
             return previous;
@@ -302,20 +327,39 @@ namespace NeoCompose.Runtime
             IdBuffer? valueReads = ReferenceEquals(getterValueReadCapture, previous.valueReads)
                 ? null
                 : getterValueReadCapture;
-            var capture = new GetterCaptureFrame(getterReadCapture, getterGridReadCapture, valueReads, getterConstructedRows, getterCaptureId);
+            IdBuffer? ownReads = getterOwnReadCapture;
+            List<DependencyEdge>? deps = getterDepCapture;
             // Accumulating into a freshly constructed result does not make
             // that result an input, and the capture keeps each read once.
             // Compact before enclosing captures inherit the reads, without
             // scanning the Session store.
             if (getterConstructedRows is { } constructed)
             {
-                if (capture.reads is { } reads)
+                if (getterReadCapture is { } reads)
                     RemoveConstructed(reads, constructed);
-                if (capture.valueReads is { } ids)
+                if (valueReads is { } ids)
                     RemoveConstructed(ids, constructed);
+                if (ownReads is not null)
+                    RemoveConstructed(ownReads, constructed);
             }
-            if (capture.reads is not null)
-                KeepDistinct(capture.reads);
+            if (getterReadCapture is not null)
+                KeepDistinct(getterReadCapture);
+            if (ownReads is not null)
+                KeepDistinct(ownReads);
+            // The enclosing capture indexes every read this one
+            // made unless Memoize turns this one into a dependency node.
+            int ownFoldStart = -1;
+            int ownFoldEnd = -1;
+            if (previous.ownReads is { } enclosingOwn && getterReadCapture is { } full)
+            {
+                ownFoldStart = enclosingOwn.Count;
+                enclosingOwn.AddRange(full);
+                ownFoldEnd = enclosingOwn.Count;
+            }
+            var capture = new GetterCaptureFrame(getterReadCapture, getterGridReadCapture, valueReads, getterConstructedRows, getterCaptureId,
+                ownReads, deps, ownFoldStart, ownFoldEnd, previous.id);
+            getterOwnReadCapture = previous.ownReads;
+            getterDepCapture = previous.deps;
             capture.gridReads?.KeepDistinct(distinctGridReads);
             getterConstructedRows = previous.constructedRows;
             getterCaptureId = previous.id;
@@ -415,6 +459,8 @@ namespace NeoCompose.Runtime
                 ReturnGridReads(capture.gridReads);
             if (capture.valueReads is not null)
                 ReturnReadList(capture.valueReads);
+            if (capture.ownReads is not null)
+                ReturnReadList(capture.ownReads);
         }
 
         private void ReturnGridReads(GridReadBuffer reads)
@@ -457,6 +503,8 @@ namespace NeoCompose.Runtime
                 NoteMutableRead(id);
             if (getterReadCapture is { } reads)
                 RecordRowRead(reads, id);
+            if (getterOwnReadCapture is { } own)
+                RecordRowRead(own, id);
         }
 
         internal void NoteValueReads(IEnumerable<string> ids)
@@ -479,6 +527,8 @@ namespace NeoCompose.Runtime
                 ObserveScriptWrites(rowId);
             if (getterReadCapture is { } reads)
                 RecordRowRead(reads, rowId);
+            if (getterOwnReadCapture is { } own)
+                RecordRowRead(own, rowId);
         }
 
         /// <summary>
@@ -495,6 +545,8 @@ namespace NeoCompose.Runtime
             {
                 capturedIn = getterCaptureId;
                 RecordRowRead(reads, rowId);
+                if (getterOwnReadCapture is { } own)
+                    RecordRowRead(own, rowId);
             }
         }
 
@@ -531,7 +583,7 @@ namespace NeoCompose.Runtime
         {
             if (ActiveSequenceOwners is not null)
             {
-                if (entry.reads is { } sequenceReads)
+                if ((entry.replayReads ?? entry.reads) is { } sequenceReads)
                     for (int i = 0; i < sequenceReads.Count; i++)
                         NoteSequenceRow(sequenceReads.items[i]);
                 if (entry.gridReads is { } sequenceGrid)
@@ -559,8 +611,17 @@ namespace NeoCompose.Runtime
             if (getterReadCapture is null || entry.replayedIn == getterCaptureId)
                 return;
             entry.replayedIn = getterCaptureId;
-            if (entry.reads is not null)
-                getterReadCapture.AddRange(entry.reads);
+            IdBuffer? replay = entry.replayReads ?? entry.reads;
+            if (replay is not null)
+                getterReadCapture.AddRange(replay);
+            if (getterOwnReadCapture is { } own)
+            {
+                // A node is a dependency; anything else folds.
+                if (entry.node)
+                    (getterDepCapture ??= new List<DependencyEdge>()).Add(new DependencyEdge(entry, SnapshotGetterValue(entry)));
+                else if (replay is not null)
+                    own.AddRange(replay);
+            }
             if (entry.gridReads is not null)
                 OpenGridReadCapture().AddRange(entry.gridReads);
         }
@@ -597,6 +658,8 @@ namespace NeoCompose.Runtime
             holdsValuelessReads = false;
             if (!getterMemo.TryGetValue(key, out GetterMemoEntry? entry) || entry.forgotten || !SharesDepartedView(entry))
                 return null;
+            if (entry.suspect && !VerifySuspect(entry))
+                return null;
             if (entry.valueless)
             {
                 holdsValuelessReads = HoldsCurrentReads(entry);
@@ -615,7 +678,8 @@ namespace NeoCompose.Runtime
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool HoldsCurrentReads(GetterMemoEntry entry) =>
-            (!entry.readsGrid || (gridChangesPending == 0 && scriptWriteBatch is null))
+            !entry.suspect
+            && (!entry.readsGrid || (gridChangesPending == 0 && scriptWriteBatch is null))
             && (entry.valueReads is not null || entry.valueless || !CapturesValueReads)
             && SharesDepartedView(entry);
 
@@ -653,7 +717,7 @@ namespace NeoCompose.Runtime
             GetterCaptureFrame capture,
             NeoScript.NSGetterEvaluator.MemoizedCollection? list = null)
         {
-            GetterMemoEntry? entry = Memoize(key, capture, valueless: false);
+            GetterMemoEntry? entry = Memoize(key, capture, valueless: false, scalar, row, list);
             if (entry is null)
                 return null;
             entry.scalar = scalar;
@@ -905,7 +969,8 @@ namespace NeoCompose.Runtime
         }
 
         // Returns the entry for the caller to fill with the result.
-        private GetterMemoEntry? Memoize(GetterMemoKey key, GetterCaptureFrame capture, bool valueless)
+        private GetterMemoEntry? Memoize(GetterMemoKey key, GetterCaptureFrame capture, bool valueless,
+            object? scalar = null, NeoScript.NSGetterEvaluator.RowReference? row = null, NeoScript.NSGetterEvaluator.MemoizedCollection? list = null)
         {
             getterMemo.TryGetValue(key, out GetterMemoEntry? entry);
             // P98 §2.4: the memo is keyed by row id, so an answer read from a
@@ -941,9 +1006,36 @@ namespace NeoCompose.Runtime
                 DropDependent(entry);
                 entry = null;
             }
+            // A comparable NSProperty getter indexes only its
+            // own reads and depends on the nodes it read through.
+            bool node = false;
+            GetterValueSnapshot nodeValue = default;
+            if (capture.ownReads is { } ownReads)
+            {
+                if (!valueless && key.kind == DependentKind.Getter && TryGetMember(key.memberId, out NSPropertyMember? _))
+                {
+                    nodeValue = SnapshotGetterValue(scalar, row, list);
+                    node = nodeValue.comparable;
+                }
+                if (node)
+                {
+                    capture = new GetterCaptureFrame(ownReads, capture.gridReads, capture.valueReads, capture.constructedRows, capture.id,
+                        capture.reads, capture.deps, capture.ownFoldStart, capture.ownFoldEnd, capture.enclosingId);
+                }
+                else
+                    ReturnReadList(ownReads);
+                // The enclosing capture depends on this node instead of its reads.
+                if (node && getterOwnReadCapture is { } enclosingOwn && getterCaptureId == capture.enclosingId
+                    && capture.ownFoldStart >= 0 && enclosingOwn.Count == capture.ownFoldEnd)
+                    enclosingOwn.Truncate(capture.ownFoldStart);
+            }
             GetterMemoEntry dependent = IndexDependent(key, entry, capture);
             if (!ReferenceEquals(dependent, entry))
                 getterMemo[key] = dependent;
+            if (capture.ownReads is not null || dependent.node || dependent.deps is not null)
+                LinkDependencies(dependent, node, node ? capture.ownReads : null, node ? capture.deps : null);
+            if (node && getterOwnReadCapture is not null && getterCaptureId == capture.enclosingId)
+                (getterDepCapture ??= new List<DependencyEdge>()).Add(new DependencyEdge(dependent, nodeValue));
             dependent.valueless = valueless;
             dependent.valueReads = valueReads;
             dependent.departedView = departedView;
@@ -1158,6 +1250,9 @@ namespace NeoCompose.Runtime
             if (entry.forgotten)
                 return false;
             entry.ForgetResult();
+            entry.suspect = false;
+            if (entry.dependents is { Count: not 0 })
+                PropagateSuspicion(entry);
             // A revived entry's reads may differ from those a capture still
             // open took from it.
             entry.replayedIn = 0;
@@ -1171,6 +1266,13 @@ namespace NeoCompose.Runtime
         private void AbandonMemoEntry(GetterMemoEntry entry)
         {
             entry.abandoned = true;
+            entry.depGeneration++;
+            entry.deps = null;
+            if (entry.replayReads is { } replay)
+            {
+                entry.replayReads = null;
+                ReturnReadList(replay);
+            }
             deadMemoIndexEntries += entry.rowMemberships;
             if (entry.key.kind == DependentKind.Getter)
                 dirtyMemoRows.Add(entry.key.rowId);
@@ -1405,8 +1507,18 @@ namespace NeoCompose.Runtime
                     GetterMemoEntry entry = memoInvalidationScratch[i];
                     if (entry.key.kind == DependentKind.Effect)
                         QueueEffect(entry.key);
-                    else if (ForgetMemoEntry(entry) && HasGetterWatchers)
-                        QueueGetterChange(entry.key);
+                    else
+                    {
+                        GetterValueSnapshot before = getterWatchersByRow.Count != 0
+                            && getterWatchersByRow.ContainsKey(entry.key.rowId)
+                            ? SnapshotGetterValue(entry)
+                            : default;
+                        if (ForgetMemoEntry(entry) && HasGetterWatchers)
+                        {
+                            NoteGetterBaseline(entry.key, before);
+                            QueueGetterChange(entry.key);
+                        }
+                    }
                 }
                 memoInvalidationScratch.Clear();
             }
@@ -1438,6 +1550,7 @@ namespace NeoCompose.Runtime
                     AbandonMemoEntry(entry);
                 }
                 getterMemo.Clear();
+                pendingSuspects.Clear();
                 if (effectsByKey.Count != 0)
                     return;
                 getterMemoEntriesByRow.Clear();
@@ -1476,13 +1589,15 @@ namespace NeoCompose.Runtime
         /// watch hears a getter once per read: the first change drops the
         /// entry, and the next read records it again.
         /// </summary>
-        internal IDisposable WatchGetters(string rowId, NeoMemberClass node)
+        internal IDisposable WatchGetters(string rowId, NeoMemberClass node, IReadOnlyList<string>? readKeys = null)
         {
             if (!getterWatchersByRow.TryGetValue(rowId, out List<NeoMemberClass>? nodes))
                 getterWatchersByRow[rowId] = nodes = new List<NeoMemberClass>(1);
             nodes.Add(node);
+            RetainGetterWatchShape(node, readKeys, 1);
             return new NeoDisposableSubscription(() =>
             {
+                RetainGetterWatchShape(node, readKeys, -1);
                 if (!getterWatchersByRow.TryGetValue(rowId, out List<NeoMemberClass>? watching))
                     return;
                 watching.Remove(node);
@@ -1512,7 +1627,10 @@ namespace NeoCompose.Runtime
                 // listener finds it.
                 if (node.FindGetterChild(key.memberId) is { } getter
                     && pendingGetterChangeSet.Add((node, getter)))
+                {
                     pendingGetterChanges.Add((node, getter));
+                    pendingGetterChangeKeys[(node, getter)] = key;
+                }
             }
         }
 
@@ -1525,6 +1643,8 @@ namespace NeoCompose.Runtime
         {
             if (getterChangeHolds != 0)
                 return;
+            if (pendingSuspects.Count != 0)
+                VerifyPendingSuspects();
             if (pendingGetterChanges.Count != 0)
                 RaiseGetterChanges();
             ArmGetterSubscriptions();
@@ -1543,11 +1663,12 @@ namespace NeoCompose.Runtime
             try
             {
                 foreach (var (node, getter) in draining)
-                    if (!node.isDisposed)
+                    if (!node.isDisposed && !GetterChangeUnchanged(node, getter))
                         RaiseChanged(node, getter);
             }
             finally
             {
+                ClearGetterBaselines();
                 draining.Clear();
                 spareGetterChanges = draining;
                 EndChangeBatch();
@@ -1580,6 +1701,7 @@ namespace NeoCompose.Runtime
             // An idle boundary has nothing to drain or raise.
             if (getterChangeHolds > 1
                 || (pendingGetterChanges.Count == 0 && pendingGetterSubscriptions.Count == 0 && pendingGetterArms.Count == 0
+                    && pendingSuspects.Count == 0
                     && !EffectsPending && !userChangesPending && !dialogueTurnPending && pendingFieldChanges is null))
                 getterChangeHolds--;
             else
@@ -1597,6 +1719,8 @@ namespace NeoCompose.Runtime
             {
                 if (--getterChangeHolds == 0)
                 {
+                    if (pendingSuspects.Count != 0)
+                        VerifyPendingSuspects();
                     // Prepare every invalidated getter's reference subscriptions
                     // before user callbacks, even when only a selection control changed.
                     bool batchFields = changeBatchDepth == 0

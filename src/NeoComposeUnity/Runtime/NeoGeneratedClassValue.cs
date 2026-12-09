@@ -4,6 +4,7 @@
 #nullable enable
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using NeoCompose.Runtime.Json;
 using UnityEngine;
@@ -713,7 +714,7 @@ namespace NeoCompose.Runtime
                 _ = callback.Method.MethodHandle.GetFunctionPointer();
 #endif
                 watchedNode.OnChanged += Handle;
-                IDisposable? getters = WatchGetters();
+                IDisposable? getters = WatchGetters(new[] { field.Key });
                 if (getters is not null)
                     ReadGetter(field.Key);
                 return new NeoDisposableSubscription(() =>
@@ -842,7 +843,7 @@ namespace NeoCompose.Runtime
                     handler(new NeoChangedArgs<TFields>(changes, client.CurrentChangeSource));
                 }
                 watchedNode.OnChanged += Handle;
-                IDisposable? getters = WatchGetters();
+                IDisposable? getters = WatchGetters(readersByKey.Keys.ToArray());
                 if (getters is not null)
                     foreach (var pair in orderedReaders)
                         ReadGetter(pair.Key.Key);
@@ -863,10 +864,12 @@ namespace NeoCompose.Runtime
         /// memoized result because something it read changed. A getter is
         /// heard once per read, so each handler reads it again.
         /// </summary>
-        private IDisposable? WatchGetters() =>
+        // readKeys names the getters the handler re-reads; null is a handler
+        // that hears every change without reading.
+        private IDisposable? WatchGetters(IReadOnlyList<string>? readKeys = null) =>
             isClassDefaultReference || valueId is not string id
                 ? null
-                : client.WatchGetters(id, node);
+                : client.WatchGetters(id, node, readKeys);
 
         /// <summary>Reads getter <paramref name="key"/>, if it is one, so its reads are recorded.</summary>
         private void ReadGetter(string key)

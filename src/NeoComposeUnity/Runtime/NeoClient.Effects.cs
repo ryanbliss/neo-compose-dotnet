@@ -154,6 +154,7 @@ namespace NeoCompose.Runtime
             effectsByKey.Clear();
             effectInstances.Clear();
             pendingEffects.Clear();
+            pendingEffectSuspects.Clear();
             dirtyEffectRows.Clear();
             dirtyEffectRowSet.Clear();
             effectOrphans.Clear();
@@ -181,6 +182,7 @@ namespace NeoCompose.Runtime
             {
                 return scriptRuntimeStarted
                     && (pendingEffects.Count != 0
+                        || pendingEffectSuspects.Count != 0
                         || dirtyEffectRows.Count != 0
                         || effectOrphansDirty
                         || effectRescanPending
@@ -333,6 +335,8 @@ namespace NeoCompose.Runtime
                 ArmGetterSubscriptions();
                 if (RunPendingLifecycleHook())
                     continue;
+                if (pendingEffectSuspects.Count != 0)
+                    VerifyEffectSuspects();
                 if (pendingEffects.Count == 0)
                     return;
                 EffectState state = pendingEffects.Dequeue();
@@ -422,7 +426,43 @@ namespace NeoCompose.Runtime
             }
             // A deterministic run repeats its reads, which revives the
             // entry the run replaces.
+            // An effect that read dependency nodes
+            // indexes only its own reads and depends on the nodes: a node
+            // that changes makes it suspect, and it runs only when a node's
+            // value moved. Otherwise it indexes every read.
+            if (capture.ownReads is { } own && capture.deps is { Count: not 0 } deps)
+            {
+                IdBuffer? replay = capture.reads;
+                capture = new GetterCaptureFrame(own, capture.gridReads, capture.valueReads, capture.constructedRows, capture.id,
+                    replay, deps, capture.ownFoldStart, capture.ownFoldEnd, capture.enclosingId);
+                state.dependency = IndexDependent(key, state.dependency, capture);
+                LinkDependencies(state.dependency, true, replay, deps);
+                return;
+            }
+            if (capture.ownReads is not null)
+                ReturnReadList(capture.ownReads);
             state.dependency = IndexDependent(key, state.dependency, capture);
+            if (state.dependency.deps is not null || state.dependency.node)
+                LinkDependencies(state.dependency, false, null, null);
+        }
+
+        // Effects whose node dependencies changed, to
+        // verify before the drain decides what runs.
+        private readonly List<GetterMemoEntry> pendingEffectSuspects = new();
+
+        private void VerifyEffectSuspects()
+        {
+            for (int i = 0; i < pendingEffectSuspects.Count; i++)
+            {
+                GetterMemoEntry entry = pendingEffectSuspects[i];
+                if (!entry.suspect || entry.forgotten || entry.abandoned)
+                    continue;
+                // A queued effect runs anyway, and relinks when it does.
+                if (effectsByKey.TryGetValue(entry.key, out EffectState? state) && state.queued)
+                    continue;
+                VerifySuspect(entry);
+            }
+            pendingEffectSuspects.Clear();
         }
 
         // Shared by effects and data hooks.

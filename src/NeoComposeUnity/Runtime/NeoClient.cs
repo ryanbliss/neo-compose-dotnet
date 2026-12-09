@@ -1076,6 +1076,8 @@ namespace NeoCompose.Runtime
             pendingGetterSubscriptions.Clear();
             pendingGetterArms.Clear();
             getterWatchersByRow.Clear();
+            fieldReadWatches.Clear();
+            anyChangeWatches.Clear();
             pendingGetterChanges.Clear();
             pendingGetterChangeSet.Clear();
             InvalidateGetterMemo();
@@ -8461,7 +8463,13 @@ namespace NeoCompose.Runtime
             Json.TypeInfo[]? typeArguments)
         {
             IdBuffer? capture = getterReadCapture;
+            // The run's own reads and node dependencies are suspended with
+            // its full reads.
+            IdBuffer? own = getterOwnReadCapture;
+            List<DependencyEdge>? deps = getterDepCapture;
             getterReadCapture = null;
+            getterOwnReadCapture = null;
+            getterDepCapture = null;
             try
             {
                 return NormalizeNativeFunctionReturn(
@@ -8471,6 +8479,8 @@ namespace NeoCompose.Runtime
             finally
             {
                 getterReadCapture = capture;
+                getterOwnReadCapture = own;
+                getterDepCapture = deps;
             }
         }
 
