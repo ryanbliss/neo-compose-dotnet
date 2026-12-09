@@ -4,7 +4,7 @@
 
 ## [0.85.14] - 2026-12-09
 
-- A NeoScript member write through a local list, a nested list or an `is` binding lands on the Save row the local holds. `lying.Data.Days -= 1` inside `foreach (PlacedItem placed in cells[i])` no longer fails with "Member 'Days' is not Session-owned". A write that reaches an Asset row this way is still refused.
+- A NeoScript member write or collection change through a local list, a nested list or an `is` binding lands on the Save row the local holds. `lying.Data.Days -= 1` inside `foreach (PlacedItem placed in cells[i])` no longer fails with "Member 'Days' is not Session-owned". A write that reaches an Asset row this way is still refused.
 
 ## [0.85.13] - 2026-12-08
 

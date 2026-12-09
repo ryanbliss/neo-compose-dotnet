@@ -16,8 +16,9 @@ using NUnit.Framework;
 namespace NeoCompose.Tests
 {
     /// <summary>
-    /// A member write through a local list, nested list, or <c>is</c> binding
-    /// lands on the Save row the local holds. The cases are a verbatim copy of
+    /// A member or collection write through a local list, nested list, or
+    /// <c>is</c> binding lands on the Save row the local holds, and an Asset
+    /// row reached that way is refused. The cases are a verbatim copy of
     /// neo-compose's <c>cli/src/commands/__fixtures__/local-save-row-write-parity.json</c>;
     /// <c>cli/src/commands/local-save-row-write-parity.test.ts</c> writes the export
     /// when <c>NEO_LOCAL_SAVE_ROW_WRITE_PARITY_EXPORT</c> names this package's copy.
@@ -46,6 +47,15 @@ namespace NeoCompose.Tests
             using NeoClient initial = Client();
             using NeoClient reloaded = NeoTestSaveStack.WriteAndReload(initial, probe);
             Assert.AreEqual(Fixture()["persists"]![probe]!.Value<long>(), Convert.ToInt64(InvokeProbe(reloaded, probe)), probe);
+        }
+
+        // .NET only: `neo test` sets no writability host, so TS accepts this write.
+        [Test]
+        public void RefusesAnAssetRowReachedThroughALocal()
+        {
+            using NeoClient client = Client();
+            var error = Assert.Catch<NSGetterRuntimeError>(() => InvokeProbe(client, "AssetWrite"));
+            StringAssert.Contains("value is Asset-owned", error!.Message);
         }
 
         private static NeoClient Client()
