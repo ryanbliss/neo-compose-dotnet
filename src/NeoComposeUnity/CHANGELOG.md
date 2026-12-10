@@ -5,6 +5,7 @@
 ## [0.85.18] - 2026-12-10
 
 - `Variants.X.Initialize()` runs the class constructor once, and a nested child's constructor once. Spawning the object, or its first `ToVariant`, reuses that construction instead of running the constructors again. The new object equals the same save loaded cold: a spawned object's save stores only what differs from its construction, as a loaded one's does.
+- A lookup variant built from C# with `Initialize(row)` records its row, so a saved instance loads.
 
 ## [0.85.17] - 2026-12-10
 
