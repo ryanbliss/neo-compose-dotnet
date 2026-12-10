@@ -15,8 +15,10 @@ namespace NeoCompose.Runtime
         // construction output. Switching variants retires one layer and
         // composes another without rerunning the receiver constructor, so a
         // root of a class with variants keeps the temporary graph its
-        // construction produced, before any layer. The snapshot lives exactly
-        // as long as the installed expansion that took it.
+        // construction produced, before any layer. A nested root its enclosing
+        // construction already built inline reuses those rows; any other nested
+        // root keeps a snapshot too, so a swap reruns no constructor at all.
+        // The snapshot lives exactly as long as the installed expansion that took it.
         internal sealed class ConstructionSnapshot
         {
             internal readonly ObjectMemberValue Inputs;
@@ -24,14 +26,44 @@ namespace NeoCompose.Runtime
             internal readonly ClassMember Member;
             internal readonly List<MemberValue> Rows;
             internal readonly List<DeclarativeReplayWrite> DeclarativeAnswers;
+            // The construction read its random identity, so only its own root
+            // may reuse its rows. It is kept here because a restore reads no
+            // identity, and the expansion's own flag also counts its layers' reads.
+            internal readonly bool IdentitySensitive;
 
-            internal ConstructionSnapshot(ObjectMemberValue inputs, ObjectMemberValue root, ClassMember member, List<MemberValue> rows, List<DeclarativeReplayWrite> declarativeAnswers)
+            internal ConstructionSnapshot(ObjectMemberValue inputs, ObjectMemberValue root, ClassMember member, List<MemberValue> rows, List<DeclarativeReplayWrite> declarativeAnswers, bool identitySensitive)
             {
                 Inputs = inputs;
                 Root = root;
                 Member = member;
                 Rows = rows;
                 DeclarativeAnswers = declarativeAnswers;
+                IdentitySensitive = identitySensitive;
+            }
+        }
+
+        /// <summary>
+        /// A nested root's construction as its enclosing construction already
+        /// ran it: the call inside the enclosing constructor, with the same
+        /// recipe the nested root stores. Its independent replay reuses those
+        /// rows rather than running the constructor again.
+        /// </summary>
+        internal sealed class InlineConstruction
+        {
+            internal readonly ObjectMemberValue Root;
+            internal readonly List<DeclarativeReplayWrite> DeclarativeAnswers;
+
+            internal InlineConstruction(ObjectMemberValue root, List<DeclarativeReplayWrite> declarativeAnswers)
+            {
+                Root = root;
+                DeclarativeAnswers = declarativeAnswers;
+            }
+
+            internal NeoGeneratedTypesSupport.RuntimeConstructedClassValue Reuse(NeoClient client)
+            {
+                client.declarativeReplayWrites?.AddRange(DeclarativeAnswers);
+                return new NeoGeneratedTypesSupport.RuntimeConstructedClassValue(Root,
+                    NeoGeneratedTypesSupport.UnplacedClassMember(client, Root.classId!, null, Root));
             }
         }
 
@@ -59,14 +91,20 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// The root's construction output as temporary rows, restored from
-        /// its snapshot when its constructor inputs are unchanged; otherwise null.
+        /// The snapshot of the root's construction when its constructor inputs
+        /// are unchanged: the one this replay's candidate took, or the installed one.
         /// </summary>
-        private NeoGeneratedTypesSupport.RuntimeConstructedClassValue? RestoreConstruction(ObjectMemberValue root)
+        private ConstructionSnapshot? RestorableConstruction(ObjectMemberValue root)
         {
-            if (!constructionSnapshots.TryGetValue(root.id, out ConstructionSnapshot? snapshot)
-                || ConstructorInputsDidChange(snapshot.Inputs, root))
-                return null;
+            ConstructionSnapshot? snapshot = null;
+            if (candidateReplay?.Constructions.TryGetValue(root.id, out snapshot) != true)
+                constructionSnapshots.TryGetValue(root.id, out snapshot);
+            return snapshot is null || ConstructorInputsDidChange(snapshot.Inputs, root) ? null : snapshot;
+        }
+
+        /// <summary>The root's construction output as temporary rows, restored from its snapshot.</summary>
+        private NeoGeneratedTypesSupport.RuntimeConstructedClassValue RestoreConstruction(ConstructionSnapshot snapshot)
+        {
             var plan = new NeoWritePlan(this);
             foreach (MemberValue row in snapshot.Rows)
                 plan.Set(NeoValueOwnership.Session, CloneRowForWrite(row));
@@ -74,15 +112,18 @@ namespace NeoCompose.Runtime
             // Independent child roots need the same declarative answers as a fresh replay.
             declarativeReplayWrites?.AddRange(snapshot.DeclarativeAnswers);
             if (ResolveValueRow(snapshot.Root.id) is not ObjectMemberValue restored)
-                throw new InvalidOperationException($"Construction snapshot for '{root.id}' lost its root row.");
+                throw new InvalidOperationException($"Construction snapshot for '{snapshot.Inputs.id}' lost its root row.");
             return new NeoGeneratedTypesSupport.RuntimeConstructedClassValue(restored, snapshot.Member);
         }
 
-        /// <summary>Keeps the temporary graph a construction just produced, for a class with variants.</summary>
+        /// <summary>
+        /// Keeps the temporary graph a construction just produced, for a class
+        /// with variants or a nested root its enclosing replay will expand again.
+        /// </summary>
         private ConstructionSnapshot? TakeConstructionSnapshot(
-            ObjectMemberValue root, NeoGeneratedTypesSupport.RuntimeConstructedClassValue constructed)
+            ObjectMemberValue root, NeoGeneratedTypesSupport.RuntimeConstructedClassValue constructed, bool identitySensitive, bool nested)
         {
-            if (!HasVariants(root.classId) || replayAllocationScope is not { } scope)
+            if (!(nested || HasVariants(root.classId)) || replayAllocationScope is not { } scope)
                 return null;
             var rows = new List<MemberValue>(scope.Ids.Count);
             foreach (string id in scope.Ids)
@@ -93,7 +134,7 @@ namespace NeoCompose.Runtime
                 if (row is not null)
                     rows.Add(CloneRowForWrite(row));
             }
-            return new ConstructionSnapshot((ObjectMemberValue)CloneRowForWrite(root), constructed.value, constructed.member, rows, new List<DeclarativeReplayWrite>(declarativeReplayWrites!));
+            return new ConstructionSnapshot((ObjectMemberValue)CloneRowForWrite(root), constructed.value, constructed.member, rows, new List<DeclarativeReplayWrite>(declarativeReplayWrites!), identitySensitive);
         }
 
         private void InstallConstructionSnapshot(string rootId, ConstructionSnapshot? snapshot)
@@ -104,15 +145,22 @@ namespace NeoCompose.Runtime
                 constructionSnapshots[rootId] = snapshot;
         }
 
-        /// <summary>A construction change other than the applied variant, which layers over the output.</summary>
+        /// <summary>
+        /// A construction change other than the applied variant, which layers
+        /// over the output. A variant-built root's recipe is its variant: the
+        /// constructor pair a swap stamps on it is never read.
+        /// </summary>
         private static bool ConstructorInputsDidChange(ObjectMemberValue before, ObjectMemberValue after) =>
             after.classId != before.classId
             || after.instanceVariantId != before.instanceVariantId
             || after.instanceVariantRowValueId != before.instanceVariantRowValueId
-            || after.instanceConstructorId != before.instanceConstructorId
+            || (after.instanceVariantId is null && ConstructorCallDidChange(before, after))
             || (after.value is null) != (before.value is null)
-            || !NeoSemanticJson.MapsEqual(after.constructorArgs, before.constructorArgs)
             || !TypeBinding.BindingsEqual(after.genericBindings, before.genericBindings);
+
+        private static bool ConstructorCallDidChange(ObjectMemberValue before, ObjectMemberValue after) =>
+            after.instanceConstructorId != before.instanceConstructorId
+            || !NeoSemanticJson.MapsEqual(after.constructorArgs, before.constructorArgs);
 
     }
 }

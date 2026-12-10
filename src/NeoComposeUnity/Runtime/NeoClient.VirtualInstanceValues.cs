@@ -1480,7 +1480,7 @@ namespace NeoCompose.Runtime
             private set;
         }
 
-        private PreparedVirtualExpansion ExpandVirtualInstanceRootCore(ObjectMemberValue instanceRoot, bool prepareOnly = false, NeoValueOwnership? replayOwnership = null, NestedReplayBoundary? preparedBoundary = null)
+        private PreparedVirtualExpansion ExpandVirtualInstanceRootCore(ObjectMemberValue instanceRoot, bool prepareOnly = false, NeoValueOwnership? replayOwnership = null, NestedReplayBoundary? preparedBoundary = null, InlineConstruction? inline = null)
         {
             long identityReads = Random.IdentityReadCount;
             using var randomFrame = Random.EnterIdentity(instanceRoot.id);
@@ -1524,6 +1524,7 @@ namespace NeoCompose.Runtime
                 SlotClassArguments(placementMember, instanceRoot.classId!, rootStamp);
             NeoGeneratedTypesSupport.RuntimeConstructedClassValue constructed;
             ConstructionSnapshot? snapshot = null;
+            bool identitySensitive = false;
             bool wasReplaying = isReplayingVirtualInstance;
             string? previousReplayingRootId = replayingVirtualInstanceRootId;
             string? previousReplayingClassId = replayingVirtualInstanceClassId;
@@ -1567,7 +1568,7 @@ namespace NeoCompose.Runtime
                 }
                 else
                 {
-                    constructed = ReplayVirtualInstance(instanceRoot, placementMember, replayClassArguments, out snapshot);
+                    constructed = ReplayVirtualInstance(instanceRoot, placementMember, replayClassArguments, inline, nested: replayBoundary is not null, out snapshot, out identitySensitive);
                     if (replayBoundary?.IncomingAnswers is { } incoming)
                     {
                         declarativeReplayReceiver = replayBoundary.OwnerRootId;
@@ -1663,7 +1664,7 @@ namespace NeoCompose.Runtime
                 if (allocations.ExistingListenerProjections is { Count: > 0 } projections)
                     ResolveConstructedListenerProjections(projections, () => graph);
                 RemapVirtualReplayIdentities(graph, expansion, allocations.ExistingListenerDefaults);
-                ComposeIndependentDeclarativeAnswers(graph, expansion);
+                ComposeIndependentDeclarativeAnswers(graph, expansion, inlineReplayable: !identitySensitive);
                 // P127 §12.1: the replay built its rows under an ownerless
                 // temporary root. Place them under the instance's own root.
                 Member rootMember = placementMember
@@ -1739,13 +1740,26 @@ namespace NeoCompose.Runtime
             ObjectMemberValue root,
             ClassMember? placementMember,
             IReadOnlyDictionary<string, TypeBinding>? classArguments,
-            out ConstructionSnapshot? snapshot)
+            InlineConstruction? inline,
+            bool nested,
+            out ConstructionSnapshot? snapshot,
+            out bool identitySensitive)
         {
-            var constructed = RestoreConstruction(root) ?? ReplayVirtualConstruction(
-                root,
-                placementMember,
-                classArguments);
-            snapshot = TakeConstructionSnapshot(root, constructed);
+            long identityReads = Random.IdentityReadCount;
+            ConstructionSnapshot? restored = RestorableConstruction(root);
+            NeoGeneratedTypesSupport.RuntimeConstructedClassValue constructed;
+            if (restored is not null)
+                constructed = RestoreConstruction(restored);
+            else if (inline is not null)
+                constructed = inline.Reuse(this);
+            else
+                constructed = ReplayVirtualConstruction(root, placementMember, classArguments);
+            identitySensitive = restored?.IdentitySensitive ?? Random.IdentityReadCount != identityReads;
+            // A restored snapshot stays as it was. An inline construction's
+            // rows belong to the enclosing replay.
+            snapshot = restored ?? (inline is null
+                ? TakeConstructionSnapshot(root, constructed, identitySensitive, nested)
+                : null);
             if (root.instanceAppliedVariantId is string appliedVariantId)
             {
                 NeoMemberClassWritable node = ReplayView(constructed);

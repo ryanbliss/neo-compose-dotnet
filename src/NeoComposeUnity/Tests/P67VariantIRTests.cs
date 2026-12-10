@@ -592,7 +592,9 @@ namespace NeoCompose.Tests
         /// A swap to a new variant replays its root once: the stamp's replay
         /// already reads the new selection, and the commit reuses it. Up's
         /// Overrides answer the Label its own Apply pins, and clearing that pin
-        /// changes what a replay reads, so that swap replays again.
+        /// changes what a replay reads, so that swap replays again. After the
+        /// root's first expansion no replay runs the constructor: each expands
+        /// the stored construction snapshot.
         /// </summary>
         [Test]
         public void VariantApply_ReplaysTheRootAgainOnlyForAClearedPin()
@@ -601,8 +603,12 @@ namespace NeoCompose.Tests
             NeoMemberClassWritable node = NeoVariantSupport.InitializeNode(
                 client, WidgetClassId, client.variants["variant-plain"]);
             // Initialize() stores the whole graph, which the first swap unpins.
+            // That swap is the root's first expansion: it constructs once.
+            int constructions = client.VirtualConstructionCount;
             NeoVariantSupport.ApplyToNode(client, client.variants["variant-up"], node, node.ownership);
+            Assert.AreEqual(1, client.VirtualConstructionCount - constructions);
             int before = client.VirtualReplayCount;
+            constructions = client.VirtualConstructionCount;
 
             NeoVariantSupport.ApplyToNode(client, client.variants["variant-plain"], node, node.ownership);
 
@@ -610,6 +616,7 @@ namespace NeoCompose.Tests
             before = client.VirtualReplayCount;
             NeoVariantSupport.ApplyToNode(client, client.variants["variant-up"], node, node.ownership);
             Assert.AreEqual(2, client.VirtualReplayCount - before);
+            Assert.AreEqual(constructions, client.VirtualConstructionCount);
             Assert.AreEqual("up", ReadLabel(client, node));
         }
 
@@ -638,9 +645,11 @@ namespace NeoCompose.Tests
             for (int i = 0; i < 3; i++)
             {
                 int before = client.VirtualReplayCount;
+                int constructions = client.VirtualConstructionCount;
                 NeoVariantSupport.ApplyToNode(client, client.variants[i % 2 == 0 ? "variant-up" : "variant-plain"], node, node.ownership);
                 Assert.AreEqual(2, client.VirtualReplayCount - before,
                     "The root and nested Group replay once, then commit installs that prepared graph.");
+                Assert.AreEqual(constructions, client.VirtualConstructionCount, "A swap runs no constructor.");
                 Assert.AreSame(group, node.Get<NeoMemberClassWritable>("Group"));
                 Assert.AreEqual(7d, group.Get<NeoMemberIntWritable>("Count").value?.value);
             }

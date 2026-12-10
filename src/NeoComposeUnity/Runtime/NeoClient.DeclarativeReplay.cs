@@ -81,7 +81,13 @@ namespace NeoCompose.Runtime
             return NeoMember.CreateWritable(client, member, row.value[index], client.ChildOwnership(member, tuple.ownership));
         }
 
-        private void ComposeIndependentDeclarativeAnswers(VirtualExpansionNode graph, PreparedVirtualExpansion expansion)
+        /// <summary>
+        /// Replays each independent root inside <paramref name="graph"/> that
+        /// an enclosing layer answers, or answered before. When
+        /// <paramref name="inlineReplayable"/>, a root whose recipe matches the
+        /// call the enclosing construction made reuses that call's rows.
+        /// </summary>
+        private void ComposeIndependentDeclarativeAnswers(VirtualExpansionNode graph, PreparedVirtualExpansion expansion, bool inlineReplayable)
         {
             bool hasAnswers = declarativeReplayWrites is { Count: > 0 };
             bool hadAnswers = nestedReplayRootsByOwner.ContainsKey(expansion.Root.id);
@@ -95,6 +101,7 @@ namespace NeoCompose.Runtime
             Index(graph, null);
             var paths = new Dictionary<VirtualExpansionNode, IncomingDeclarativeAnswers>();
             var incoming = new Dictionary<VirtualExpansionNode, IncomingDeclarativeAnswers>();
+            var inlineAnswers = new Dictionary<VirtualExpansionNode, List<DeclarativeReplayWrite>>();
             foreach (var node in nodes.Values)
                 if (node.independentRoot is { } child
                     && nestedReplayBoundaries.TryGetValue(child.id, out var previous)
@@ -110,7 +117,12 @@ namespace NeoCompose.Runtime
                 if (nodes.TryGetValue(write.ReceiverId, out var receiver)
                     && positions[receiver].start >= positions[boundary].start
                     && positions[receiver].start < positions[boundary].end)
+                {
+                    if (!inlineAnswers.TryGetValue(boundary, out var answers))
+                        inlineAnswers[boundary] = answers = new List<DeclarativeReplayWrite>();
+                    answers.Add(write);
                     continue;
+                }
                 Path(target, boundary).Writes.Add((write.Key, write.Operation));
             }
             foreach (var pair in incoming)
@@ -125,18 +137,29 @@ namespace NeoCompose.Runtime
                     Ownership = node.effectiveOwnership,
                     IncomingAnswers = pair.Value,
                 };
-                candidateReplay?.Remove(boundary.Root.id);
+                // The enclosing layer may answer a root it left alone before.
+                candidateReplay?.Replace(boundary.Root.id);
                 replayingVirtualRootIds.Enter(this, boundary.Root);
                 try
                 {
                     var nested = ExpandVirtualInstanceRootCore(boundary.Root, prepareOnly: true,
-                        replayOwnership: boundary.Ownership, preparedBoundary: boundary);
+                        replayOwnership: boundary.Ownership, preparedBoundary: boundary,
+                        inline: inlineReplayable ? Inline(node) : null);
                     if (pair.Value.Children.Count == 0 && pair.Value.Writes.Count == 0)
                         nested.Boundary = null;
                     expansion.Nested.Add(nested);
                 }
                 finally { replayingVirtualRootIds.Remove(boundary.Root.id); }
             }
+
+            // The inline rows already hold the enclosing layer's answers, which
+            // the nested replay applies again. That is the same result only
+            // because each answer is a plain assignment.
+            InlineConstruction? Inline(VirtualExpansionNode node)
+                => node.row is ObjectMemberValue { classId: not null } row
+                    && !ConstructorInputsDidChange(row, node.independentRoot!)
+                    ? new InlineConstruction(row, inlineAnswers.GetValueOrDefault(node) ?? new List<DeclarativeReplayWrite>())
+                    : null;
 
             IncomingDeclarativeAnswers Path(VirtualExpansionNode node, VirtualExpansionNode boundary)
             {

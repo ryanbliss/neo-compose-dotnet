@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.85.16] - 2026-12-09
+
+- A same-class `ToVariant` swaps the variant on the placed object. The object's GameObject, its child renderers and their C# wrappers survive, and the new variant's root and child overrides show. Before, the first swap after `Initialize()` could destroy and rebuild the GameObject, and swapping back and forth could leave a child override's old sprite on screen.
+- A variant swap runs no constructor, for the root or any nested child, once the object has expanded: after it is spawned or loaded, or after its first swap following `Initialize()`. Each child reuses what its parent's construction already built, or its own construction from an earlier expansion. A swapped object equals the same save loaded cold.
+
 ## [0.85.15] - 2026-12-09
 
 - A getter that read another memoized getter recomputes only when that getter's value changed, not whenever something it read changed. An effect whose getter inputs all re-read equal does not run. This applies to getters returning a number, string, bool, enum option or class row.

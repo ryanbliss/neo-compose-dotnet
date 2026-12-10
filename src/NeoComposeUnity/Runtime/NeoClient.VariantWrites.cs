@@ -109,14 +109,11 @@ namespace NeoCompose.Runtime
         private void RefreshPreparedVariant(NeoMemberClassWritable node, ObjectMemberValue root)
         {
             CandidateReplay candidate = candidateReplay!;
-            candidate.AffectedRoots.Add(root.id);
-            if (virtualValueIdsByRoot.TryGetValue(root.id, out var previous))
-                candidate.HiddenVirtualIds.UnionWith(previous);
             // A variant replays its root for the new selection, and again when
             // its declarative halves clear a pin. A replay must not read the
             // previous one's defaults as stored rows: it would omit them, and
             // Add discards the old ones.
-            candidate.Remove(root.id);
+            candidate.Replace(root.id);
             replayingVirtualRootIds.Enter(this, root);
             try
             {
@@ -208,6 +205,8 @@ namespace NeoCompose.Runtime
             }
             if (!prepared.NestedMapKeysMatch())
                 return false;
+            foreach (string nested in prepared.NestedRoots.Keys)
+                candidate.Replace(nested);
             candidate.Add(prepared.Expansion);
             return true;
 
