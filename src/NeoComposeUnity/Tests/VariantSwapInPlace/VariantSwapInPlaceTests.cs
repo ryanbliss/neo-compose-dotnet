@@ -93,6 +93,7 @@ namespace NeoCompose.Tests
         [TestCase("SpawnThenSwap")]
         [TestCase("ToVariantUnspawned")]
         [TestCase("ColdLoad")]
+        [TestCase("WriteThenSpawn")]
         public void NewInstanceConstructsOnceAndEqualsAColdLoad(string flow)
         {
             var machine = (Machine)Machine.Variants.Built.Initialize();
@@ -111,6 +112,14 @@ namespace NeoCompose.Tests
                     // Only a placed machine reaches the save.
                     Place(machine);
                     break;
+                case "WriteThenSpawn":
+                    // Writes before the spawn reach the save with the machine.
+                    machine.Data.Count = 7;
+                    ArtOf(machine).FlipX = true;
+                    Place(machine);
+                    Assert.AreEqual(7, machine.Data.Count, flow);
+                    Assert.IsTrue(ArtOf(machine).FlipX, flow);
+                    break;
                 case "ColdLoad":
                     Place(machine);
                     Probe.ToReady(machine);
@@ -122,7 +131,6 @@ namespace NeoCompose.Tests
             }
             AssertConstructedOnce(machine, flow);
             string live = Snapshot(machine);
-            Debug.Log("ZZ " + flow + " " + live.Replace("\n", " "));
 
             Reload();
 

@@ -162,14 +162,18 @@ namespace NeoCompose.Tests
             Assert.AreEqual("up", ReadLabel(client, node));
         }
 
+        /// <summary>
+        /// #638: Initialize() builds the instance as its root's first
+        /// expansion, so the constructor runs once and nothing replays it.
+        /// </summary>
         [Test]
         public void VariantInitializeDoesNotReplayItsFreshConstruction()
         {
             using NeoClient client = LoadClient();
             int before = client.VirtualConstructionCount;
             var node = NeoVariantSupport.InitializeNode(client, WidgetClassId, client.variants["variant-up"]);
-            Assert.AreEqual(before, client.VirtualConstructionCount, "Recording creation provenance must not reconstruct a fresh instance.");
             Assert.AreEqual("up", ReadLabel(client, node));
+            Assert.AreEqual(1, client.VirtualConstructionCount - before, "Recording creation provenance must not reconstruct a fresh instance.");
         }
 
         [Test]
@@ -302,18 +306,22 @@ namespace NeoCompose.Tests
         }
 
         /// <summary>
-        /// ToVariant replays the root's construction after Apply has written.
-        /// When that replay fails, nothing the closure wrote is published.
+        /// ToVariant restores the root's construction and runs Apply. When
+        /// the swap fails after Apply has written, nothing the closure wrote
+        /// is published.
         /// </summary>
         [Test]
-        public void VariantApplyRejectsFailedReplayWithoutPublishingItsClosureWrites()
+        public void VariantApplyRejectsAFailedSwapWithoutPublishingItsClosureWrites()
         {
             ProjectData data = BuildVariantProjectData();
             using NeoClient client = NeoTestSaveStack.ClientFromSchema(data);
             string targetId = NeoVariantSupport.InitializeNode(
                 client, WidgetClassId, client.variants["variant-plain"]).value!.id;
-            ((DelegateMemberValue)data.values["value-plain-initialize"]).value!.action!.instructions =
-                new Instruction[] { Return(ClassConstructorPointer("missing-variant-class")) };
+            var apply = ((DelegateMemberValue)data.values["value-up-apply"]).value!.action!;
+            apply.instructions = new List<Instruction>(apply.instructions)
+            {
+                new ThrowInstruction { type = InstructionKind.Throw, pointer = Literal("apply failed") },
+            }.ToArray();
             string beforeSession = Newtonsoft.Json.JsonConvert.SerializeObject(client.sessionValues);
             string beforeSave = client.SerializeSaveData();
             int changes = 0;
@@ -535,6 +543,9 @@ namespace NeoCompose.Tests
 
             Assert.AreEqual("plain", ReadLabel(client, node));
             Assert.AreEqual(1d, node.Get<NeoMemberClassWritable>("Data").Get<NeoMemberIntWritable>("Count").value?.value);
+            // Up's Apply writes Trace once; after that a cycle adds no rows.
+            NeoVariantSupport.ApplyToNode(client, client.variants["variant-up"], node, node.ownership);
+            NeoVariantSupport.ApplyToNode(client, client.variants["variant-plain"], node, node.ownership);
             int sessionRows = client.sessionValues.Count;
             NeoVariantSupport.ApplyToNode(client, client.variants["variant-up"], node, node.ownership);
             NeoVariantSupport.ApplyToNode(client, client.variants["variant-plain"], node, node.ownership);
@@ -594,7 +605,8 @@ namespace NeoCompose.Tests
         /// Overrides answer the Label its own Apply pins, and clearing that pin
         /// changes what a replay reads, so that swap replays again. After the
         /// root's first expansion no replay runs the constructor: each expands
-        /// the stored construction snapshot.
+        /// the stored construction snapshot. Initialize() is that first
+        /// expansion (#638).
         /// </summary>
         [Test]
         public void VariantApply_ReplaysTheRootAgainOnlyForAClearedPin()
@@ -602,11 +614,10 @@ namespace NeoCompose.Tests
             using NeoClient client = NeoTestSaveStack.ClientFromSchema(BuildVariantProjectData());
             NeoMemberClassWritable node = NeoVariantSupport.InitializeNode(
                 client, WidgetClassId, client.variants["variant-plain"]);
-            // Initialize() stores the whole graph, which the first swap unpins.
-            // That swap is the root's first expansion: it constructs once.
+            // The first swap restores Initialize()'s construction.
             int constructions = client.VirtualConstructionCount;
             NeoVariantSupport.ApplyToNode(client, client.variants["variant-up"], node, node.ownership);
-            Assert.AreEqual(1, client.VirtualConstructionCount - constructions);
+            Assert.AreEqual(constructions, client.VirtualConstructionCount);
             int before = client.VirtualReplayCount;
             constructions = client.VirtualConstructionCount;
 

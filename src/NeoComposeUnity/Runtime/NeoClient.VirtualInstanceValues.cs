@@ -1048,24 +1048,11 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// P75 acceptance criterion 3 — records the variant a runtime
-        /// <c>Variants.X.Initialize()</c> was built from on the row it
-        /// produced, then expands it so members the construction left at
-        /// their declared values resolve through the virtual layer instead of
-        /// being frozen at construction time.
-        ///
-        /// <para>The Base selection needs nothing here: its construction
-        /// already stamped the constructor pair, which is the whole recipe.
-        /// </para>
-        /// </summary>
-        /// <summary>
         /// A variant's new instance as its root's first expansion. The
         /// construction runs once, inside that expansion, and its snapshot is
         /// what a spawn or the first <c>ToVariant</c> restores.
         /// </summary>
-        internal NeoMemberClassWritable InitializeVariantInstance(
-            VariantRecord record,
-            string? lookupRowValueId)
+        internal ObjectMemberValue AddVariantInstanceRoot(VariantRecord record, string? lookupRowValueId)
         {
             NeoTimestamp now = NeoTimestamp.Now();
             var root = new ObjectMemberValue
@@ -1081,20 +1068,20 @@ namespace NeoCompose.Runtime
             var plan = new NeoWritePlan(this);
             plan.Set(NeoValueOwnership.Session, root, silent: true);
             plan.Commit();
-            var member = new ClassMember
-            {
-                id = $"__neo_variant_instance_{record.id}",
-                name = "VariantInstance",
-                kind = MemberKind.Class,
-                DeclaredClassId = record.classId,
-                classArguments = record.typeArguments,
-                createdAt = now,
-                updatedAt = now,
-            };
-            using var wrapperReads = SuppressValueReads();
-            return new NeoMemberClassWritable(this, member, root.id, NeoValueOwnership.Session, bindsOnRead: true);
+            return root;
         }
 
+        /// <summary>
+        /// P75 acceptance criterion 3 — records the variant a runtime
+        /// <c>Variants.X.Initialize()</c> was built from on the row it
+        /// produced, then expands it so members the construction left at
+        /// their declared values resolve through the virtual layer instead of
+        /// being frozen at construction time.
+        ///
+        /// <para>The Base selection needs nothing here: its construction
+        /// already stamped the constructor pair, which is the whole recipe.
+        /// </para>
+        /// </summary>
         internal void StampConstructedVariantInstance(
             NeoMemberClassWritable node,
             VariantRecord? record,
@@ -2641,6 +2628,7 @@ namespace NeoCompose.Runtime
                 // and insertions. Replaying by index would apply another entry's defaults.
                 string[]? stored = (materialized as ArrayMemberValue)?.value;
                 var membership = stored is null ? null : new HashSet<string>(stored, StringComparer.Ordinal);
+                HashSet<string>? constructed = null;
                 for (int index = 0; index < node.listChildren.Count; index++)
                 {
                     VirtualExpansionNode child = node.listChildren[index];
@@ -2649,7 +2637,7 @@ namespace NeoCompose.Runtime
                     // An instance with its own recipe that took a constructed
                     // entry's place answers for it, as in a materialized list.
                     else if (index < stored!.Length
-                        && !node.listChildren.Exists(entry => entry.virtualId == stored[index])
+                        && !(constructed ??= node.listChildren.Select(entry => entry.virtualId).ToHashSet(StringComparer.Ordinal)).Contains(stored[index])
                         && TryGetReplayOverlay(ownership, stored[index], out MemberValue? replacement)
                         && replacement is ObjectMemberValue replacementRoot
                         && IsVirtualInstanceRoot(replacementRoot))

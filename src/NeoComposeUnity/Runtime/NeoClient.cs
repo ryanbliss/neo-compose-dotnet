@@ -5282,8 +5282,32 @@ namespace NeoCompose.Runtime
                 foreach (string id in entries)
                     PromoteValueGraph(plan, sourceOwnership, targetOwnership, id, visited, entry);
             }
+            PromoteVirtualOverlays(plan, sourceOwnership, targetOwnership, valueId, visited);
             plan.Remove(sourceOwnership, valueId);
             plan.HeldBy?.Rehome(valueId, sourceOwnership, targetOwnership);
+        }
+
+        /// <summary>
+        /// A sparse instance's writes over its construction are rows at its
+        /// virtual ids, in the store of its root. They follow the root, as
+        /// its stored children do.
+        /// </summary>
+        private void PromoteVirtualOverlays(
+            NeoWritePlan plan,
+            NeoValueOwnership sourceOwnership,
+            NeoValueOwnership targetOwnership,
+            string rootId,
+            HashSet<string> visited)
+        {
+            if (virtualValueIdsByRoot.TryGetValue(rootId, out var ids))
+                foreach (string id in ids)
+                    if (plan.TryGetWritable(sourceOwnership, id, out _)
+                        && TryInferMemberForValueId(id, out Member? member)
+                        && ChildOwnership(member, targetOwnership) == targetOwnership)
+                        PromoteValueGraph(plan, sourceOwnership, targetOwnership, id, visited, member);
+            if (nestedReplayRootsByOwner.TryGetValue(rootId, out var nested))
+                foreach (string id in nested)
+                    PromoteVirtualOverlays(plan, sourceOwnership, targetOwnership, id, visited);
         }
 
         private bool OwnedValueGraphCollidesWithOwnership(

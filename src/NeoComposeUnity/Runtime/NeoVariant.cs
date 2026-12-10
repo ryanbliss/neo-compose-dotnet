@@ -374,8 +374,12 @@ namespace NeoCompose.Runtime
             object? lookupRow = null,
             string? lookupRowValueId = null)
         {
-            if (record is not null && lookupRowValueId is not null == lookupRow is not null && !client.IsReplayingVirtualInstance)
-                return client.InitializeVariantInstance(record, lookupRowValueId);
+            // #638: a new variant instance is its root's first expansion,
+            // which constructs it once. A replay constructs in place, and a
+            // row without an id can't be recorded for one.
+            if (record is not null && !client.IsReplayingVirtualInstance
+                && (lookupRow is null || lookupRowValueId is not null))
+                return VariantInstanceNode(client, record, client.AddVariantInstanceRoot(record, lookupRowValueId));
             NeoMemberClassWritable node;
             if (record is null)
             {
@@ -878,6 +882,14 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException(
                     $"Variant '{DescribeVariant(record)}' Initialize produced value '{producedValueId}', which has no object row.");
             }
+            NeoMemberClassWritable node = VariantInstanceNode(client, record, row);
+            RequireClosedTarget(client, record, node);
+            return node;
+        }
+
+        /// <summary>The Session view of a variant's new instance.</summary>
+        private static NeoMemberClassWritable VariantInstanceNode(NeoClient client, VariantRecord record, ObjectMemberValue row)
+        {
             string producedClassId = row.classId ?? record.classId;
             var factoryMember = new ClassMember
             {
@@ -894,14 +906,12 @@ namespace NeoCompose.Runtime
                 updatedAt = row.updatedAt,
             };
             using var wrapperReads = client.SuppressValueReads();
-            var node = new NeoMemberClassWritable(
+            return new NeoMemberClassWritable(
                 client,
                 factoryMember,
-                producedValueId,
+                row.id,
                 NeoValueOwnership.Session,
                 bindsOnRead: true);
-            RequireClosedTarget(client, record, node);
-            return node;
         }
 
         /// <summary>
