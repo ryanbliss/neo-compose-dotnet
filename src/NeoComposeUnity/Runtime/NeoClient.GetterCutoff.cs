@@ -210,7 +210,8 @@ namespace NeoCompose.Runtime
         private IdBuffer? getterOwnReadCapture;
         private List<DependencyEdge>? getterDepCapture;
         // Suspect nodes someone watches: verified before changes are raised.
-        private readonly List<GetterMemoEntry> pendingSuspects = new();
+        private List<GetterMemoEntry> pendingSuspects = new();
+        private List<GetterMemoEntry>? spareSuspects;
 
         /// <summary>
         /// Records what a freshly indexed entry depends on. A node keeps the
@@ -302,19 +303,39 @@ namespace NeoCompose.Runtime
         private void VerifyPendingSuspects()
         {
             // Verification reads; any change it finds queues for this flush.
-            for (int i = 0; i < pendingSuspects.Count; i++)
+            // A read can close a boundary that verifies re-entrantly, and can
+            // suspect again what it already verified, so each pass drains a
+            // list of its own until nothing new is suspect.
+            while (pendingSuspects.Count != 0)
             {
-                GetterMemoEntry entry = pendingSuspects[i];
-                if (!entry.suspect || entry.forgotten || entry.abandoned)
-                    continue;
-                if (!CanMemoizeGetters)
+                var draining = pendingSuspects;
+                pendingSuspects = spareSuspects ?? new();
+                spareSuspects = null;
+                int next = 0;
+                try
                 {
-                    ForgetSuspect(entry);
-                    continue;
+                    while (next < draining.Count)
+                    {
+                        GetterMemoEntry entry = draining[next++];
+                        if (!entry.suspect || entry.forgotten || entry.abandoned)
+                            continue;
+                        if (!CanMemoizeGetters)
+                        {
+                            ForgetSuspect(entry);
+                            continue;
+                        }
+                        VerifySuspect(entry);
+                    }
                 }
-                VerifySuspect(entry);
+                finally
+                {
+                    // A throw leaves the rest queued for the next flush.
+                    for (int i = next; i < draining.Count; i++)
+                        pendingSuspects.Add(draining[i]);
+                    draining.Clear();
+                    spareSuspects = draining;
+                }
             }
-            pendingSuspects.Clear();
         }
 
         // The node's inputs changed its value: it leaves like any changed getter.
