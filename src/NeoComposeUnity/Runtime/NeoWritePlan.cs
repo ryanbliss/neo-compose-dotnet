@@ -431,6 +431,15 @@ namespace NeoCompose.Runtime
             || Rows.ContainsKey((NeoValueOwnership.Save, id))
             || Rows.ContainsKey((NeoValueOwnership.User, id));
 
+        /// <summary>Whether this plan removes a row at <paramref name="id"/> from any writable store.</summary>
+        internal bool RemovesRow(string id) =>
+            Removes(NeoValueOwnership.Session, id)
+            || Removes(NeoValueOwnership.Save, id)
+            || Removes(NeoValueOwnership.User, id);
+
+        private bool Removes(NeoValueOwnership ownership, string id) =>
+            Rows.TryGetValue((ownership, id), out MemberValue? row) && row is null or { IsRemoved: true };
+
         internal bool TryGetWritable(NeoValueOwnership ownership, string id, out MemberValue? row)
         {
             if (Rows.TryGetValue((ownership, id), out row))
@@ -1131,6 +1140,7 @@ namespace NeoCompose.Runtime
                     if (binding.Value.valueId is string next)
                         changed.Add((binding.Key.ownership, next));
                 }
+                HashSet<string>? retiredReplayRows = RetiredReplayRows(preparedExpansions);
                 // Grid indexes go stale with the rows, and stay so until their
                 // change publishes: a getter that read a grid is no hit
                 // until then.
@@ -1174,7 +1184,7 @@ namespace NeoCompose.Runtime
                 // Effects the commit queues run once it publishes, inside its change batch.
                 HoldGetterChanges();
                 held = true;
-                InstallCandidateExpansions(preparedExpansions, changed);
+                InstallCandidateExpansions(preparedExpansions, retiredReplayRows, changed);
                 if (plan.Bindings.Count != 0)
                 {
                     InvalidateGetterMemo();

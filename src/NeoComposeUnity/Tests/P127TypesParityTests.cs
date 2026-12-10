@@ -112,7 +112,7 @@ namespace NeoCompose.Tests
                 var root = (ObjectMemberValue)client.ResolveValueRow(client.members[hold.schema["TL"]].valueId!)!;
                 string[] entries = ((ArrayMemberValue)client.ResolveValueRow(root.constructorArgs!["__arg_0__"]!.Value<string>()!)!).value!;
                 object expansion = typeof(NeoClient).GetMethod("ExpandVirtualInstanceRootCore", Private)!
-                    .Invoke(client, new object?[] { root, true, null, null })!;
+                    .Invoke(client, new object?[] { root, true, null, null, null })!;
                 var replayed = (System.Collections.IDictionary)expansion.GetType().GetField("Values", Private)!.GetValue(expansion)!;
                 Assert.That(entries, Has.Length.EqualTo(2));
                 foreach (string entry in entries)

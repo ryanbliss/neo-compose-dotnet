@@ -542,11 +542,15 @@ namespace NeoCompose.Runtime
             return ordered;
         }
 
-        private void InstallCandidateExpansions(CandidateReplay? candidate,
-            HashSet<(NeoValueOwnership ownership, string valueId)> changed)
+        /// <summary>
+        /// The rows whose views <paramref name="candidate"/> retires. Runs
+        /// before the plan stores its rows, so a row the plan writes still
+        /// reads as it was.
+        /// </summary>
+        private HashSet<string>? RetiredReplayRows(CandidateReplay? candidate)
         {
             if (candidate is null)
-                return;
+                return null;
 #if NEO_COMPOSE_PROFILING
             using var marker = InstallReplayMarker.Auto();
 #endif
@@ -571,11 +575,24 @@ namespace NeoCompose.Runtime
                     && nextRoot.classId == previousRoot.classId)
                     retired.Remove(root);
             // A local recipe change, as a variant swap, is in place: a row the
-            // plan leaves alone and the new recipe still resolves, as the same
-            // kind and class, keeps its views.
+            // new recipe still resolves, as the same kind and class, keeps its
+            // views. That holds for a row the swap rewrites, as one whose pin it
+            // clears: the views re-read it like any other write. A row it
+            // removes from a store retires.
             if (CurrentChangeSource != NeoChangeSource.External)
-                retired.RemoveWhere(id => !candidate.Plan.WritesRow(id)
+                retired.RemoveWhere(id => !candidate.Plan.RemovesRow(id)
                     && SameReplayIdentity(PreviousReplayRow(id), InstalledReplayRow(candidate, id)));
+            return retired;
+        }
+
+        private void InstallCandidateExpansions(CandidateReplay? candidate, HashSet<string>? retired,
+            HashSet<(NeoValueOwnership ownership, string valueId)> changed)
+        {
+            if (candidate is null || retired is null)
+                return;
+#if NEO_COMPOSE_PROFILING
+            using var marker = InstallReplayMarker.Auto();
+#endif
             DisposeWrappersTouchingRows(retired);
             // Replaying an enclosing root also rebuilds unchanged siblings.
             // Only semantic row or ownership changes need notifications.
@@ -624,7 +641,8 @@ namespace NeoCompose.Runtime
 
         /// <summary>The row <paramref name="id"/> resolves to once <paramref name="candidate"/> installs.</summary>
         private MemberValue? InstalledReplayRow(CandidateReplay candidate, string id) =>
-            sessionData.values.TryGetValue(id, out var session) ? session
+            candidate.Plan.WritesRow(id) ? candidate.Plan.Resolve(id)
+            : sessionData.values.TryGetValue(id, out var session) ? session
             : saveData.values.TryGetValue(id, out var save) ? save
             : userSource.userData.values.TryGetValue(id, out var user) ? user
             : data.values.TryGetValue(id, out var asset) ? asset
@@ -727,6 +745,8 @@ namespace NeoCompose.Runtime
             internal readonly Dictionary<string, HashSet<string>> Parents = new();
             internal readonly Dictionary<string, HashSet<string>> VirtualContainerMembers = new();
             internal readonly Dictionary<string, PreparedVirtualExpansion> Expansions = new();
+            // A replaced expansion's construction, for the replay that replaces it.
+            internal readonly Dictionary<string, ConstructionSnapshot> Constructions = new();
             internal readonly Dictionary<(NeoValueOwnership scope, string ownerId), Dictionary<string, NeoDelegateValue[]>> ListenerDefaults = new();
             internal readonly Dictionary<string, MemberValue> Values = new();
             internal readonly Dictionary<string, NeoValueOwnership> Ownership = new();
@@ -800,6 +820,30 @@ namespace NeoCompose.Runtime
                     Placements[pair.Key] = pair.Value;
                 foreach (var nested in expansion.Nested)
                     Add(nested);
+            }
+
+            /// <summary>
+            /// Withdraws a root's expansion for a replay that replaces it: the
+            /// rows it answered hide, and its views refresh, once the replay
+            /// installs. The constructions it and its nested roots took stay
+            /// available to that replay.
+            /// </summary>
+            internal void Replace(string rootId)
+            {
+                AffectedRoots.Add(rootId);
+                if (Plan.Client.virtualValueIdsByRoot.TryGetValue(rootId, out var previous))
+                    HiddenVirtualIds.UnionWith(previous);
+                if (Expansions.TryGetValue(rootId, out var replaced))
+                    KeepConstructions(replaced);
+                Remove(rootId);
+            }
+
+            private void KeepConstructions(PreparedVirtualExpansion expansion)
+            {
+                if (expansion.Construction is { } construction)
+                    Constructions[expansion.Root.id] = construction;
+                foreach (var nested in expansion.Nested)
+                    KeepConstructions(nested);
             }
 
             /// <summary>Withdraws a root's expansion from the proposed graph.</summary>

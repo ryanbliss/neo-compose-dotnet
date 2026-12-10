@@ -1,0 +1,92 @@
+class GardenLayer : NeoObjectLayer {}
+@relations(targetLayer: GardenLayer)
+class GardenLink : NeoObjectLayerLink {
+  @storage(allowed: .Save)
+  @settings(kind: .Unordered)
+  protected override List<NeoObjectBase> Objects = [];
+}
+@relations(objectLayers: [GardenLayer], objectImports: [Machine])
+class Garden : NeoTileGrid {}
+class StackData {
+  public int Count = 0;
+}
+class Item {
+  public SpriteInfo PlacedSprite = SpriteInfo.Empty;
+  public SpriteInfo ReadySprite = SpriteInfo.Empty;
+  public StackData DefaultData = new();
+}
+class Art(Reference<SpriteInfo> sprite, int? order = null) : NeoSpriteObjectBase {
+  @storage(allowed: .Writable)
+  public override bool Enabled = true;
+  @storage(allowed: .Writable)
+  public override Vector3 Size = new(1, 1, 0);
+  @storage(allowed: .Writable)
+  public override Reference<SpriteInfo> Sprite = sprite;
+  @storage(allowed: .Writable)
+  public override bool FlipX = false;
+  public override bool FlipY => false;
+  public override NeoSpriteMaskInteraction MaskInteraction => .None;
+  @storage(allowed: .Immutable)
+  protected int? BaseSortingOrder = order;
+  public override int? SortingOrder => this.BaseSortingOrder;
+}
+@relations(defaultLayer: GardenLayer, compatibleLayers: [GardenLayer])
+abstract class PlacedThing(Item item, Vector3? size = null, int order = 0) : NeoObject {
+  public override List<NeoPlacementTile> PlacementTiles = [new NeoPlacementTile { Cell = new(0, 0) }];
+  public override NeoCollider? Collider = new() { Size = new(1, 1), Offset = new(0.5, 0.5), IsTrigger = false };
+  public virtual StackData Data = item.DefaultData.Clone();
+  public override Vector3 Size = size ?? Vector3(1, 1, 0);
+  protected override List<NeoObjectBase> Children = [
+    new Art(item.PlacedSprite, order) {
+      Name = "Sprite",
+      Size = size ?? Vector3(1, 1, 0),
+    },
+  ];
+  public virtual NeoSortingGroup? SortingGroup = new();
+  protected Art SelectFirstSprite() {
+    if (this.FirstOrDefault((check) => check is Art) is not Art art) {
+      throw "Missing art";
+    }
+    return art;
+  }
+}
+abstract class PlacedMachine<TData extends StackData>(Item item, Vector3 size) : PlacedThing(item, size) {
+  public override TData Data;
+}
+class Machine(Item item) : PlacedMachine<StackData>(item, new(1, 2, 0)) {}
+NeoVariant<Machine> Built = new(initialize: () => new Machine(Items.Machine), overrides: new { Collider = new { Size = new(0.875, 0.75), Offset = new(0.5, 0.375) }, SortingGroup = new { SortPoint = new(0.5, 0) } });
+NeoVariant<Machine> Idle = new(initialize: () => new Machine(Items.Machine), overrides: new { Collider = new { Size = new(0.875, 0.75), Offset = new(0.5, 0.375) }, SortingGroup = new { SortPoint = new(0.5, 0) } });
+NeoVariant<Machine> Ready = new(initialize: () => new Machine(Items.Machine), overrides: new { Collider = new { Size = new(0.875, 0.75), Offset = new(0.5, 0.375) }, SortingGroup = new { SortPoint = new(0.5, 0) } }, childOverrides: [new NeoAnimationChildOverride<Art>(selector: SelectFirstSprite, overrides: new { Sprite = Items.Machine.ReadySprite })]);
+class Items {
+  public static Item Machine = new() { PlacedSprite = Images.MachineArt.Slice(0), ReadySprite = Images.MachineArt.Slice(1) };
+}
+class Stored {
+  @storage(allowed: .Save) public static Garden Grid = new() { Children = [new GardenLink()] };
+}
+class Probe {
+  public static GardenLink Link() {
+    if (Stored.Grid.Children[0] is not GardenLink link) {
+      throw "Missing link";
+    }
+    return link;
+  }
+  public static Machine Place() {
+    var machine = Machine.Variants.Built.Initialize();
+    var placed = Probe.Link().TrySpawn(Vector2Int(1, 1), machine);
+    if (!placed.Ok) {
+      throw placed.Message ?? "Spawn failed";
+    }
+    machine.ToVariant(Machine.Variants.Idle);
+    return machine;
+  }
+  public static int ProbeCheck() {
+    var machine = Probe.Place();
+    Probe.ToReady(machine);
+    Probe.ToIdle(machine);
+    Probe.ToBase(machine);
+    return Probe.Link().Count;
+  }
+  public static void ToReady(Machine machine) { machine.ToVariant(Machine.Variants.Ready); }
+  public static void ToIdle(Machine machine) { machine.ToVariant(Machine.Variants.Idle); }
+  public static void ToBase(Machine machine) { machine.ToVariant(Machine.Variants.Base); }
+}
