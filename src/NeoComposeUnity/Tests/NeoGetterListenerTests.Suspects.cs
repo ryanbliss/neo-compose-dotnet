@@ -35,11 +35,14 @@ namespace NeoCompose.Tests
         // Verifying a suspect evaluates its dependencies. Anything that
         // evaluation reaches may open and close a change boundary (here the
         // native Explode inside Boom), which flushes and verifies re-entrantly
-        // while the outer flush is still walking its suspects. Nothing reads
+        // while the outer flush is still walking its suspects. A busy boundary
+        // also raises a change of its own (Echo) mid-walk. Nothing reads
         // Sprays but the watchers themselves.
-        [TestCase("view")]
-        [TestCase("script")]
-        public void EveryRowSharingANodeHearsEachWriteWhenVerificationReenters(string path)
+        [TestCase("view", false)]
+        [TestCase("view", true)]
+        [TestCase("script", false)]
+        [TestCase("script", true)]
+        public void EveryRowSharingANodeHearsEachWriteWhenVerificationReenters(string path, bool busy)
         {
             using Fixture fixture = Build(AddSprays);
             var heard = new List<int>[Sprays];
@@ -60,19 +63,33 @@ namespace NeoCompose.Tests
                     watches.Add(view);
                     watches.Add(view.Watch(row.Add));
                 }
+                var echoes = new List<int>();
+                if (busy)
+                {
+                    var watcher = new NeoMemberClassWritable(fixture.client, "member-watcher", "value-watcher", NeoValueOwnership.Save);
+                    var echo = new GetterWatchView(fixture.client, watcher);
+                    watches.Add(watcher);
+                    watches.Add(echo);
+                    watches.Add(echo.WatchEcho(echoes.Add));
+                }
                 bool reentered = false;
                 fixture.onExplode = () =>
                 {
                     if (reentered)
                         return;
                     reentered = true;
-                    fixture.client.RunTransaction(() => { });
+                    fixture.client.RunTransaction(() =>
+                    {
+                        if (busy)
+                            fixture.Write("value-other", "member-other", 7);
+                    });
                 };
 
                 fixture.WriteLeft(1);
                 fixture.WriteLeft(2);
 
                 Assert.IsTrue(reentered, "Verification evaluated Boom.");
+                CollectionAssert.AreEqual(busy ? new[] { 7 } : Array.Empty<int>(), echoes, "The nested boundary raised its own change.");
                 if (path == "script")
                     CollectionAssert.AreEqual(Enumerable.Repeat(1, Sprays).Concat(Enumerable.Repeat(2, Sprays)),
                         fixture.heard.Select(entry => entry.value), "Every subscription heard both writes.");

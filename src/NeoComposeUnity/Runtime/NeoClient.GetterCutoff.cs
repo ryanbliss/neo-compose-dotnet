@@ -314,9 +314,9 @@ namespace NeoCompose.Runtime
                 int next = 0;
                 try
                 {
-                    while (next < draining.Count)
+                    for (; next < draining.Count; next++)
                     {
-                        GetterMemoEntry entry = draining[next++];
+                        GetterMemoEntry entry = draining[next];
                         if (!entry.suspect || entry.forgotten || entry.abandoned)
                             continue;
                         if (!CanMemoizeGetters)
