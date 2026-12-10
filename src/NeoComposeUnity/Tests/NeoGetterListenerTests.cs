@@ -31,7 +31,7 @@ namespace NeoCompose.Tests
     /// </code>
     /// <c>Heard</c>, <c>Also</c>, and <c>Explode</c> are native.
     /// </summary>
-    public class NeoGetterListenerTests
+    public partial class NeoGetterListenerTests
     {
         [Test]
         public void WrapperIndexAndEscapedGraphsNeverCallAuthoredEquality()
@@ -414,6 +414,7 @@ namespace NeoCompose.Tests
             internal readonly List<(string handler, int value)> heard = new();
             internal Action<string>? onHeard;
             internal bool explode;
+            internal Action? onExplode;
 
             internal void Subscribe(string getterId, string handler = "member-heard", bool add = true,
                 string ownerId = "value-watcher", TypeInfo? observedType = null) =>
@@ -1403,7 +1404,11 @@ namespace NeoCompose.Tests
             {
                 ["member-heard"] = Record("member-heard"),
                 ["member-also"] = Record("member-also"),
-                ["member-explode"] = (_, _, _, _) => fixture.explode ? throw new InvalidOperationException("Boom.") : 0,
+                ["member-explode"] = (_, _, _, _) =>
+                {
+                    fixture.onExplode?.Invoke();
+                    return fixture.explode ? throw new InvalidOperationException("Boom.") : 0;
+                },
             });
             return fixture;
         }

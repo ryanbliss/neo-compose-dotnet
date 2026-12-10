@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.85.19] - 2026-12-10
+
+- A getter watch no longer goes silent when several watched getters read the same memoized getter. Before, if checking one of them started another notification pass, some of the others could be left waiting to be checked with nothing scheduled to check them. Their C# `OnChanged` watchers and NeoScript subscriptions then stayed quiet until something read the getter. Now every watched getter is checked or recomputed before its watchers are notified.
+
 ## [0.85.18] - 2026-12-10
 
 - `Variants.X.Initialize()` runs the class constructor once, and a nested child's constructor once. Spawning the object, or its first `ToVariant`, reuses that construction instead of running the constructors again. The new object equals the same save loaded cold: a spawned object's save stores only what differs from its construction, as a loaded one's does.
