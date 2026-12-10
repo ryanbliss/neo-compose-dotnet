@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+## [0.85.18] - 2026-12-10
+
+- `Variants.X.Initialize()` runs the class constructor once, and a nested child's constructor once. Spawning the object, or its first `ToVariant`, reuses that construction instead of running the constructors again. The new object equals the same save loaded cold: a spawned object's save stores only what differs from its construction, as a loaded one's does.
 ## [0.85.17] - 2026-12-10
 
 - A `Reference<T>` to a null-checked `readonly T?` member runs. The runtime accepts it when the row's member is readonly, including virtual and override readonly members. Before, it failed with "… is a SpriteInfo?, but the reference declares SpriteInfo." A mutable `T?` row still refuses a `Reference<T>`.
