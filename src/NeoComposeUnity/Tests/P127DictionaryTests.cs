@@ -251,14 +251,34 @@ namespace NeoCompose.Tests
             Assert.That(result.ReturnValue, Is.EqualTo(true));
         }
         [Test]
-        public void ScriptDictionaryAddOverwritesTheEqualEntry()
+        public void ScriptDictionaryAddRejectsTheEqualEntry()
         {
-            Run(Assignment("D", NewCollection(false, NewComparer())),
-                new CollectionCallInstruction { type = InstructionKind.CollectionCall, mutation = "Add", target = Assignment("D", Value(null)).target, args = new[] { Value("Q"), Value(2d) } });
+            Assign("D", NewCollection(false, NewComparer()));
+            string save = client.SerializeSaveData();
+            var error = Assert.Catch(() => Run(
+                new CollectionCallInstruction { type = InstructionKind.CollectionCall, mutation = "Add", target = Assignment("D", Value(null)).target, args = new[] { Value("Q"), Value(2d) } }));
+            Assert.That(error!.Message, Does.Contain("An item with the same key has already been added. Key: Q"));
             Assert.That(client.TryGetValue(NeoValueOwnership.Save, "b6-dict-D", out ObjectMemberValue? row), Is.True);
             Assert.That(row!.value!.Keys, Is.EqualTo(new[] { "q" }));
-            Assert.That(Eval(new KeyOfPointer { type = PointerKind.KeyOf, keyOf = new KeyOf { pointer = Ref(row.id), key = Value("Q") } }), Is.EqualTo(2d));
+            Assert.That(Eval(KeyOfRow(row.id, "Q")), Is.EqualTo(1d));
+            Assert.That(client.SerializeSaveData(), Is.EqualTo(save));
         }
+        [Test]
+        public void ScriptDictionaryIndexerReplacesTheEqualEntry()
+        {
+            Assign("D", NewCollection(false, NewComparer()));
+            Run(new AssignInstruction
+            {
+                type = InstructionKind.Assign,
+                operatorValue = "=",
+                target = new WriteTarget { pointer = KeyOfRow("b6-dict-D", "Q"), typeInfo = Type(MemberKind.Float), writability = WritabilityKind.Save },
+                pointer = Value(2d)
+            });
+            Assert.That(client.TryGetValue(NeoValueOwnership.Save, "b6-dict-D", out ObjectMemberValue? row), Is.True);
+            Assert.That(row!.value!.Keys, Is.EqualTo(new[] { "q" }));
+            Assert.That(Eval(KeyOfRow(row.id, "q")), Is.EqualTo(2d));
+        }
+        private Pointer KeyOfRow(string rowId, string key) => new KeyOfPointer { type = PointerKind.KeyOf, keyOf = new KeyOf { pointer = Ref(rowId), key = Value(key) } };
         [TestCase("empty")]
         [TestCase("literal")]
         [TestCase("comparer")]
