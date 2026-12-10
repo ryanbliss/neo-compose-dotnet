@@ -203,6 +203,86 @@ namespace NeoCompose.Tests
             Assert.AreEqual(1d, restored.Get<NeoMemberClassWritable>("Data").Get<NeoMemberIntWritable>("Count").value!.value);
         }
 
+        /// <summary>
+        /// #638: a new instance stays sparse until it is adopted. A write
+        /// made before then goes with it into the save, whether the save
+        /// takes the instance itself or a copy because Session still holds it.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void WritesBeforeAdoptionReachTheSave(bool sessionHeld)
+        {
+            ProjectData data = BuildVariantProjectData();
+            AddHeldWidget(data);
+            if (sessionHeld)
+                AddSessionHeldWidget(data);
+            StringMember note = StringField("widget-note", "Note");
+            note.Storage = NeoMemberStorage.Inherit;
+            data.members[note.id] = note;
+            data.classes[WidgetClassId].schema["Note"] = note.id;
+            string saved;
+            using (NeoClient client = NeoTestSaveStack.ClientFromSchema(data))
+            {
+                var node = NeoVariantSupport.InitializeNode(client, WidgetClassId, client.variants["variant-plain"]);
+                if (sessionHeld)
+                    client.session.SetSerializedValue("SessionHeld", NeoValueWritePayload.FromValueReference(node.value!.id));
+                node.Get<NeoMemberStringWritable>("Note").Set("written");
+                client.save.SetSerializedValue("Held", NeoValueWritePayload.FromValueReference(node.value!.id));
+                Assert.AreEqual("written", client.save.Get<NeoMemberClass>("Held").Get<NeoMemberString>("Note").value?.value);
+                saved = client.SerializeSaveData();
+            }
+            using NeoClient reopened = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: saved);
+            var held = reopened.save.Get<NeoMemberClass>("Held");
+            Assert.AreEqual("written", held.Get<NeoMemberString>("Note").value?.value);
+            Assert.AreEqual("plain", ReadLabel(reopened, held));
+        }
+
+        /// <summary>
+        /// #638: C#'s lookup <c>Initialize(row)</c> records the row it was
+        /// given, so the instance constructs once and its save loads.
+        /// </summary>
+        [Test]
+        public void LookupInitializeFromCSharpRecordsItsRow()
+        {
+            ProjectData data = BuildVariantProjectData();
+            AddHeldWidget(data);
+            string saved;
+            using (NeoClient client = NeoTestSaveStack.ClientFromSchema(data))
+            {
+                int constructions = client.VirtualConstructionCount;
+                var node = NeoVariantSupport.InitializeNode(
+                    client, WidgetClassId, client.variants["variant-lookup"], new RowReference("value-target"));
+                Assert.AreEqual("value-target", ((ObjectMemberValue)node.value!).instanceVariantRowValueId);
+                Assert.AreEqual(1, client.VirtualConstructionCount - constructions);
+                client.save.SetSerializedValue("Held", NeoValueWritePayload.FromValueReference(node.value!.id));
+                Assert.AreEqual(1, client.VirtualConstructionCount - constructions);
+                saved = client.SerializeSaveData();
+            }
+            using NeoClient reopened = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: saved);
+            var held = (ObjectMemberValue)reopened.save.Get<NeoMemberClass>("Held").value!;
+            Assert.AreEqual("variant-lookup", held.instanceVariantId);
+            Assert.AreEqual("value-target", held.instanceVariantRowValueId);
+        }
+
+        /// <summary>
+        /// #638: Initialize()'s construction runs inside its root's first
+        /// expansion, but its error is the recipe's own, as before.
+        /// </summary>
+        [Test]
+        public void VariantInitializeThrowsTheRecipesOwnError()
+        {
+            ProjectData data = BuildVariantProjectData();
+            using NeoClient client = NeoTestSaveStack.ClientFromSchema(data);
+            ((DelegateMemberValue)data.values["value-plain-initialize"]).value!.action!.instructions =
+                new Instruction[] { Return(ClassConstructorPointer("missing-variant-class")) };
+
+            Exception error = Assert.Catch(() => NeoVariantSupport.InitializeNode(
+                client, WidgetClassId, client.variants["variant-plain"]))!;
+
+            StringAssert.DoesNotContain("could not replay", error.Message);
+            StringAssert.Contains("missing-variant-class", error.Message);
+        }
+
         [Test]
         public void VariantInitialize_RunsOverridesButNotApply()
         {
@@ -1603,6 +1683,31 @@ namespace NeoCompose.Tests
             StringAssert.Contains("but the instance binds it to 'string'", error.Message);
         }
 
+        /// <summary>
+        /// #638: a generic variant's new instance stores the closed target
+        /// its record names, so it keeps its arguments in a slot that spells
+        /// none, and through a reload.
+        /// </summary>
+        [Test]
+        public void GenericVariantInitializeStampsItsClosedTarget()
+        {
+            ProjectData data = GenericWidgetProjectData();
+            AddHeldWidget(data);
+            string saved;
+            using (NeoClient client = NeoTestSaveStack.ClientFromSchema(data))
+            {
+                var node = NeoVariantSupport.InitializeNode(client, WidgetClassId, client.variants["variant-up"]);
+                Assert.AreEqual(TestTypeBindings.Of(MemberKind.Int), ((ObjectMemberValue)node.value!).genericBindings![WidgetParamT]);
+                node.Get<NeoMemberIntWritable>("Payload").Set(7);
+                client.save.SetSerializedValue("Held", NeoValueWritePayload.FromValueReference(node.value!.id));
+                saved = client.SerializeSaveData();
+            }
+            using NeoClient reopened = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: saved);
+            var held = reopened.save.Get<NeoMemberClass>("Held");
+            Assert.AreEqual("up", ReadLabel(reopened, held));
+            Assert.AreEqual(7d, held.Get<NeoMemberInt>("Payload").value?.value);
+        }
+
         [Test]
         public void GenericVariantRefusesAnInitializeThatBuildsAnotherConstruction()
         {
@@ -1615,7 +1720,10 @@ namespace NeoCompose.Tests
             Exception error = Assert.Catch(() => NeoVariantSupport.InitializeNode(
                 client, WidgetClassId, client.variants["variant-up"]))!;
 
-            StringAssert.Contains("but the instance binds it to 'string'", error.Message);
+            // #638: Initialize() constructs as its root's first expansion,
+            // which closes the construction to the variant's target, as a
+            // cold load does.
+            StringAssert.Contains("type argument 'widget-param-t' does not match closed class 'widget-class'", error.Message);
         }
 
         [Test]
@@ -2512,6 +2620,37 @@ namespace NeoCompose.Tests
         /// Adds an optional Save-held <c>Widget? Held</c> to the root class.
         /// No root row assigns it.
         /// </summary>
+        /// <summary>A Session-held <c>Widget? SessionHeld</c> on the root class.</summary>
+        private static void AddSessionHeldWidget(ProjectData data)
+        {
+            data.members["root-session-held"] = new ClassMember
+            {
+                id = "root-session-held",
+                projectId = ProjectId,
+                name = "SessionHeld",
+                kind = MemberKind.Class,
+                DeclaredClassId = WidgetClassId,
+                Requirement = NeoMemberRequirementKind.Optional,
+                Storage = NeoMemberStorage.Session,
+                createdAt = "x",
+                updatedAt = "x",
+            };
+            data.classes["root-class"].schema["SessionHeld"] = "root-session-held";
+        }
+
+        private sealed class RowReference : INeoValueReference
+        {
+            internal RowReference(string valueId)
+            {
+                this.valueId = valueId;
+            }
+
+            public string? valueId
+            {
+                get;
+            }
+        }
+
         private static void AddHeldWidget(ProjectData data)
         {
             data.members["root-held"] = new ClassMember

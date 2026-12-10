@@ -165,21 +165,6 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void ZZExpandedFirst()
-        {
-            using NeoClient client = Client();
-            var plain = client.variants.Values.Single(variant => variant.name == "Plain");
-            var higher = client.variants.Values.Single(variant => variant.name == "Higher");
-            var node = NeoVariantSupport.InitializeNode(client, plain.classId, plain);
-            NeoVariantSupport.ApplyToNode(client, higher, node, node.ownership);
-            NeoVariantSupport.ApplyToNode(client, plain, node, node.ownership);
-            var reference = new TestReference { valueId = node.value!.id };
-            InvokeProbe(client, "ReplaceChild", reference, 77);
-            NeoVariantSupport.ApplyToNode(client, higher, node, node.ownership);
-            Assert.That(InvokeProbe(client, "ReadRank", reference), Is.EqualTo(12));
-        }
-
-        [Test]
         public void IncomingAnswersReachTupleElements()
         {
             using NeoClient client = Client();

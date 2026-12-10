@@ -5282,32 +5282,36 @@ namespace NeoCompose.Runtime
                 foreach (string id in entries)
                     PromoteValueGraph(plan, sourceOwnership, targetOwnership, id, visited, entry);
             }
-            PromoteVirtualOverlays(plan, sourceOwnership, targetOwnership, valueId, visited);
+            if (WrittenVirtualOverlays(plan, sourceOwnership, targetOwnership, valueId) is { } overlays)
+                foreach (var (overlayId, overlayMember) in overlays)
+                    PromoteValueGraph(plan, sourceOwnership, targetOwnership, overlayId, visited, overlayMember);
             plan.Remove(sourceOwnership, valueId);
             plan.HeldBy?.Rehome(valueId, sourceOwnership, targetOwnership);
         }
 
         /// <summary>
-        /// A sparse instance's writes over its construction are rows at its
-        /// virtual ids, in the store of its root. They follow the root, as
-        /// its stored children do.
+        /// A sparse instance's writes over its construction: rows at its
+        /// virtual ids, and at its nested roots', in the store of the root.
+        /// They travel with the root into <paramref name="targetOwnership"/>,
+        /// as its stored children do. Null for a row with none.
         /// </summary>
-        private void PromoteVirtualOverlays(
+        private List<(string valueId, Member member)>? WrittenVirtualOverlays(
             NeoWritePlan plan,
             NeoValueOwnership sourceOwnership,
             NeoValueOwnership targetOwnership,
             string rootId,
-            HashSet<string> visited)
+            List<(string valueId, Member member)>? found = null)
         {
             if (virtualValueIdsByRoot.TryGetValue(rootId, out var ids))
                 foreach (string id in ids)
                     if (plan.TryGetWritable(sourceOwnership, id, out _)
                         && TryInferMemberForValueId(id, out Member? member)
                         && ChildOwnership(member, targetOwnership) == targetOwnership)
-                        PromoteValueGraph(plan, sourceOwnership, targetOwnership, id, visited, member);
+                        (found ??= new()).Add((id, member!));
             if (nestedReplayRootsByOwner.TryGetValue(rootId, out var nested))
                 foreach (string id in nested)
-                    PromoteVirtualOverlays(plan, sourceOwnership, targetOwnership, id, visited);
+                    found = WrittenVirtualOverlays(plan, sourceOwnership, targetOwnership, id, found);
+            return found;
         }
 
         private bool OwnedValueGraphCollidesWithOwnership(
@@ -5479,6 +5483,12 @@ namespace NeoCompose.Runtime
                         NeoTypeBindingViews.ComparerSlotMember),
                 };
             }
+
+            if (clone is ObjectMemberValue
+                && plan.TryGetOwnership(sourceValueId, out NeoValueOwnership sourceOwnership)
+                && WrittenVirtualOverlays(plan, sourceOwnership, targetOwnership, sourceValueId) is { } overlays)
+                foreach (var (overlayId, overlayMember) in overlays)
+                    CloneValueGraphToOwnership(plan, targetOwnership, overlayId, remappedIds, overlayMember);
 
             plan.Set(targetOwnership, clone);
             return clone.id;

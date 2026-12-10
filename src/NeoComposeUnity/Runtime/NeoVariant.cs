@@ -366,6 +366,11 @@ namespace NeoCompose.Runtime
         /// handle and the evaluator share one implementation: the `Initialize`
         /// closure (or, for the base selection, the class's own declared
         /// construction), then `Overrides`, then `ChildOverrides`.
+        ///
+        /// <para>A named variant's new instance runs that path as its root's
+        /// first expansion (#638), so it constructs once and its snapshot is
+        /// what a spawn or a <c>ToVariant</c> restores. Inside a replay the
+        /// path runs in place, as the replay's construction.</para>
         /// </summary>
         internal static NeoMemberClassWritable InitializeNode(
             NeoClient client,
@@ -374,12 +379,13 @@ namespace NeoCompose.Runtime
             object? lookupRow = null,
             string? lookupRowValueId = null)
         {
-            // #638: a new variant instance is its root's first expansion,
-            // which constructs it once. A replay constructs in place, and a
-            // row without an id can't be recorded for one.
-            if (record is not null && !client.IsReplayingVirtualInstance
-                && (lookupRow is null || lookupRowValueId is not null))
-                return VariantInstanceNode(client, record, client.AddVariantInstanceRoot(record, lookupRowValueId));
+            if (record is not null && !client.IsReplayingVirtualInstance)
+            {
+                // A row the expansion can't name fails in LookupArguments, as in a replay.
+                string? rowValueId = lookupRowValueId ?? (lookupRow as INeoValueReference)?.valueId;
+                if (lookupRow is null || rowValueId is not null)
+                    return VariantInstanceNode(client, record, client.AddVariantInstanceRoot(record, rowValueId));
+            }
             NeoMemberClassWritable node;
             if (record is null)
             {
@@ -416,11 +422,6 @@ namespace NeoCompose.Runtime
             }
             // `Apply` deliberately does not run on this path (§4.1).
             ApplyDeclarativeHalves(client, record, node, NeoValueOwnership.Session);
-            // The construction below the closure already stamped its
-            // constructor pair (P75 §4). Recording the variant on top is what
-            // makes the row replay through the SAME declarative layer it was
-            // built from, rather than through the class's own construction.
-            client.StampConstructedVariantInstance(node, record, lookupRowValueId);
             return node;
         }
 
@@ -456,8 +457,6 @@ namespace NeoCompose.Runtime
                 || (node.value?.id is string valueId && client.IsInsideAnotherExpansion(valueId));
             if (!inPlace && !client.IsReplayingVirtualInstance && !client.IsPreparingVariant)
             {
-                if (record is not null)
-                    client.ExpandInitializedVariantRoot(node, ownership, record.id, lookupRowValueId);
                 client.PrepareVariantApply(node, scoped => ApplyToNode(client, record, scoped,
                     ownership, lookupRow, lookupRowValueId));
                 return;

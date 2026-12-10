@@ -94,9 +94,13 @@ namespace NeoCompose.Tests
         [TestCase("ToVariantUnspawned")]
         [TestCase("ColdLoad")]
         [TestCase("WriteThenSpawn")]
+        [TestCase("ScriptSpawnThenSwap")]
         public void NewInstanceConstructsOnceAndEqualsAColdLoad(string flow)
         {
-            var machine = (Machine)Machine.Variants.Built.Initialize();
+            // NeoScript's Place() runs Initialize(), TrySpawn and ToVariant.
+            var machine = flow == "ScriptSpawnThenSwap"
+                ? (Machine)Probe.Place()
+                : (Machine)Machine.Variants.Built.Initialize();
             switch (flow)
             {
                 case "Spawn":
@@ -119,6 +123,8 @@ namespace NeoCompose.Tests
                     Place(machine);
                     Assert.AreEqual(7, machine.Data.Count, flow);
                     Assert.IsTrue(ArtOf(machine).FlipX, flow);
+                    break;
+                case "ScriptSpawnThenSwap":
                     break;
                 case "ColdLoad":
                     Place(machine);
