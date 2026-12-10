@@ -242,6 +242,138 @@ namespace NeoCompose.Tests
                 (value, _) => handler(value), () => Convert.ToInt32(ComputeProperty(key).value));
             public IDisposable WatchEcho(Action<int> handler) => WatchField(new NeoField<int>("Echo"),
                 (value, _) => handler(value), () => Convert.ToInt32(ComputeProperty("Echo").value));
+            public IDisposable WatchList(string key, Action<object?> handler) => WatchField(new NeoField<object?>(key),
+                (value, _) => handler(value), () => ComputeProperty(key).value);
+        }
+
+        // Getter cutoff: a getter that returns the same stored list row is
+        // "equal" by row id, but its entries moved. A listener that re-reads
+        // the list must still observe the new entries.
+        [TestCase("script")]
+        [TestCase("view")]
+        public void ListGetterListenerObservesEntryWritesToTheSameListRow(string path)
+        {
+            var listType = new CollectionTypeInfo { type = MemberKind.List, entryTypeInfo = IntType(), required = true };
+            using Fixture fixture = Build(data =>
+            {
+                data.members["member-score"] = IntMember("member-score", "Score");
+                data.members["member-scores"] = new ListMember
+                {
+                    id = "member-scores",
+                    projectId = ProjectId,
+                    name = "Scores",
+                    kind = MemberKind.List,
+                    entryMemberId = "member-score",
+                    Requirement = NeoMemberRequirementKind.Required,
+                };
+                data.members["member-all-scores"] = Getter("member-all-scores", "AllScores", KeyOf(This(), "Scores"), returnType: listType);
+                data.classes["class-watcher"].schema["Scores"] = "member-scores";
+                data.classes["class-watcher"].schema["AllScores"] = "member-all-scores";
+                ((ObjectMemberValue)data.values["value-watcher"]).value!["Scores"] = "value-scores";
+                data.values["value-scores"] = new ArrayMemberValue { id = "value-scores", value = new[] { "score-0", "score-1" }, containerId = "value-watcher" };
+                data.values["score-0"] = new NumberMemberValue { id = "score-0", value = 1, containerId = "value-scores" };
+                data.values["score-1"] = new NumberMemberValue { id = "score-1", value = 2, containerId = "value-scores" };
+                ((FunctionMember)data.members["member-heard"]).argumentTypes[0] = new FunctionArgumentTypeInfo
+                {
+                    name = "next",
+                    type = MemberKind.List,
+                    required = true,
+                    entryTypeInfo = IntType(),
+                };
+            });
+            var heard = new List<string>();
+            IDisposable? watch = null;
+            NeoMemberClassWritable? node = null;
+            GetterWatchView? view = null;
+            if (path == "script")
+            {
+                fixture.client.RegisterNativeFunctionInvokers(new Dictionary<string, NeoClient.NeoNativeFunctionInvoker>
+                {
+                    ["member-heard"] = (_, _, args, _) =>
+                    {
+                        heard.Add(Entries(args[0]));
+                        return null;
+                    },
+                });
+                fixture.Subscribe("member-all-scores", observedType: listType);
+            }
+            else
+            {
+                node = new NeoMemberClassWritable(fixture.client, "member-watcher", "value-watcher", NeoValueOwnership.Save);
+                view = new GetterWatchView(fixture.client, node);
+                watch = view.WatchList("AllScores", value => heard.Add(Entries(value)));
+            }
+            void WriteScore(string valueId, int value)
+            {
+                Assert.IsTrue(fixture.client.TryGetMember("member-score", out JsonMember? member));
+                Assert.IsTrue(fixture.client.TryWriteLeaf(NeoValueOwnership.Save,
+                    new NumberMemberValue { id = valueId, value = value, containerId = "value-scores" }, member!, "value"));
+            }
+            var scores = new NeoMemberListWritable(fixture.client, "member-scores", "value-scores", NeoValueOwnership.Save);
+            try
+            {
+                if (path == "script")
+                {
+                    // A script subscription's read does not track the entries
+                    // themselves, so drive it with membership changes: the
+                    // list row keeps its id each time.
+                    scores.AddSerialized(NeoValueWritePayload.FromInt(9));
+                    CollectionAssert.AreEqual(new[] { "1,2,9" }, heard, "The first add.");
+                    WriteScore("score-0", 5);
+                    scores.AddSerialized(NeoValueWritePayload.FromInt(11));
+                    CollectionAssert.AreEqual(new[] { "1,2,9", "5,2,9,11" }, heard, "The second add.");
+                }
+                else
+                {
+                    WriteScore("score-0", 5);
+                    CollectionAssert.AreEqual(new[] { "5,2" }, heard, "The first entry write.");
+                    WriteScore("score-1", 7);
+                    CollectionAssert.AreEqual(new[] { "5,2", "5,7" }, heard, "The second entry write.");
+                    scores.AddSerialized(NeoValueWritePayload.FromInt(9));
+                    CollectionAssert.AreEqual(new[] { "5,2", "5,7", "5,7,9" }, heard, "The add.");
+                }
+            }
+            finally
+            {
+                scores.Dispose();
+                watch?.Dispose();
+                view?.Dispose();
+                node?.Dispose();
+            }
+        }
+
+        // A view drops a getter change that re-reads equal only when every
+        // listener on the node re-reads that getter. One that hears every
+        // change keeps it heard.
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AnAnyChangeWatcherKeepsEqualGetterChangesHeard(bool anyChange)
+        {
+            using Fixture fixture = Build();
+            using var node = new NeoMemberClassWritable(fixture.client, "member-watcher", "value-watcher", NeoValueOwnership.Save);
+            using var view = new GetterWatchView(fixture.client, node);
+            var heard = new List<int>();
+            using IDisposable sum = view.Watch("Sum", heard.Add);
+            using IDisposable? any = anyChange ? view.WatchAnyChange((_, _, _) => { }) : null;
+
+            fixture.client.RunTransaction(() =>
+            {
+                fixture.WriteLeft(1);
+                fixture.Write("watcher-right", "member-right", -1);
+            });
+
+            CollectionAssert.AreEqual(anyChange ? new[] { 0 } : Array.Empty<int>(), heard, "Sum stayed 0.");
+        }
+
+        // The handler re-reads the list it was given.
+        private static string Entries(object? value)
+        {
+            if (value is not System.Collections.IEnumerable entries || value is string)
+                throw new AssertionException($"Expected a list, got {value?.GetType().FullName ?? "null"}.");
+            var text = new List<string>();
+            foreach (object? entry in entries)
+                text.Add(Convert.ToInt32(entry).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return string.Join(",", text);
         }
 
         private const string ProjectId = "project-getter-listeners";
@@ -400,7 +532,7 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void BitwiseGetterTracksStoredOperandsAndCompoundWritesNotify()
+        public void BitwiseGetterTracksStoredOperandsAndCallsOnChange()
         {
             Pointer Bitwise(Pointer value) => new FunctionPointer
             {
@@ -425,10 +557,10 @@ namespace NeoCompose.Tests
                 typeInfo = new VoidTypeInfo { type = MemberKind.Void, required = true },
                 instructions = new Instruction[] { Assign(target, Bitwise(target)) },
             }, new Dictionary<string, object?>(), new NSGetterEvaluator.Context(fixture.client, null, null));
-            // A write notifies even when the derived result stays the same.
-            CollectionAssert.AreEqual(new[] { ("member-heard", 10), ("member-heard", 10) }, fixture.heard);
+            // The compound write leaves the result at 10, so it calls nothing.
+            CollectionAssert.AreEqual(new[] { ("member-heard", 10) }, fixture.heard);
             fixture.WriteLeft(16);
-            CollectionAssert.AreEqual(new[] { ("member-heard", 10), ("member-heard", 10), ("member-heard", 18) }, fixture.heard);
+            CollectionAssert.AreEqual(new[] { ("member-heard", 10), ("member-heard", 18) }, fixture.heard);
         }
 
         [Test]
@@ -458,7 +590,7 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void StalenessCallsEvenWhenTheResultIsEqualButUnreadWritesDoNot()
+        public void EqualResultsAndUnreadWritesCallNothing()
         {
             using Fixture fixture = Build();
             fixture.Subscribe("member-sum");
@@ -474,10 +606,9 @@ namespace NeoCompose.Tests
 
             CollectionAssert.AreEquivalent(new[]
             {
-                ("member-heard", 0),
                 ("member-also", 1),
                 ("member-heard", -1),
-            }, fixture.heard, "Sum stayed 0 and still called; Value never read Right or Other.");
+            }, fixture.heard, "Sum stayed 0 and called nothing; Value never read Right or Other.");
         }
 
         [Test]

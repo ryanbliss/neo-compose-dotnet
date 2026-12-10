@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.85.15] - 2026-12-09
+
+- A getter that read another memoized getter recomputes only when that getter's value changed, not whenever something it read changed. An effect whose getter inputs all re-read equal does not run. This applies to getters returning a number, string, bool, enum option or class row.
+- A getter change that re-reads to an equal value calls no handler. This covers NeoScript getter subscriptions and C# field watchers that re-read the getter. A getter returning a stored list still calls its handlers when the list's entries change.
+
 ## [0.85.14] - 2026-12-09
 
 - A NeoScript member write or collection change through a local list, a nested list or an `is` binding lands on the Save row the local holds. `lying.Data.Days -= 1` inside `foreach (PlacedItem placed in cells[i])` no longer fails with "Member 'Days' is not Session-owned". A write that reaches an Asset row this way is still refused.
