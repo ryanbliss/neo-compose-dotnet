@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.ReferenceParity
     public partial class Tally : NeoGeneratedClassValue, IReadOnlyTally
     {
         internal Tally(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "bb47f24a-d453-4ad4-8322-5d839dcbfb79", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "67fa205f-066d-4f8c-8aef-4c04b1059bb1", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -48,8 +48,8 @@ namespace NeoCompose.Tests.ReferenceParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "bb47f24a-d453-4ad4-8322-5d839dcbfb79",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("N", "c41b008a-711b-4a32-a06a-72b42852ec93", N)
+                "67fa205f-066d-4f8c-8aef-4c04b1059bb1",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("N", "5c32976a-ef6d-4b62-80d0-1ce998a46fbc", N)
             );
         }
 

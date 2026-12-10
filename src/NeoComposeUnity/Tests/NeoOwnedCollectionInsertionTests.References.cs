@@ -233,7 +233,7 @@ namespace NeoCompose.Tests
                     var closed = NeoReferenceTypes.SlotTypeInfo(client, set, NeoGenericResolution.EnvFromStamp(
                         client,
                         TestTypeBindings.Stamp((generic.genericParamId, bound))))!;
-                    Assert.IsFalse(NeoReferenceTypes.SlotFits(actual, closed));
+                    Assert.IsFalse(NeoReferenceTypes.SlotFits(actual, closed, NeoMemberMutabilityKind.Mutable));
                     return;
                 }
                 TypeInfo expected = NeoReferenceTypes.SlotTypeInfo(client, member,
@@ -245,13 +245,13 @@ namespace NeoCompose.Tests
                     var wrong = NeoReferenceTypes.SlotTypeInfo(client, set, NeoGenericResolution.EnvFromStamp(
                         client,
                         TestTypeBindings.Stamp((generic.genericParamId, TestTypeBindings.Of(mode == "string" ? integer : text)))))!;
-                    Assert.IsFalse(NeoReferenceTypes.SlotFits(actual, wrong));
+                    Assert.IsFalse(NeoReferenceTypes.SlotFits(actual, wrong, NeoMemberMutabilityKind.Mutable));
                 }
                 if (mode == "optional")
                 {
                     Assert.IsFalse(actual.required);
                     var required = new LookupTypeInfo { type = MemberKind.Lookup, required = true, entryTypeInfo = ((LookupTypeInfo)actual).entryTypeInfo };
-                    Assert.IsFalse(NeoReferenceTypes.SlotFits(actual, required));
+                    Assert.IsFalse(NeoReferenceTypes.SlotFits(actual, required, NeoMemberMutabilityKind.Mutable));
                 }
             }
         }

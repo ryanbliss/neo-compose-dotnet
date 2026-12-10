@@ -21,7 +21,7 @@ namespace NeoCompose.Tests.ReferenceParity
 
         bool TryWritable(out NeoCollider writable);
 
-        new NeoReadOnlyVector2 Size { get; }
+        new bool? IsTrigger { get; }
 
 
         /// <summary>
@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.ReferenceParity
         /// </summary>
         new NeoReadOnlyVector2? Offset { get; }
 
-        new bool? IsTrigger { get; }
+        new NeoReadOnlyVector2 Size { get; }
     }
 
     public partial class NeoCollider : NeoGeneratedClassValue, IReadOnlyNeoCollider, INeoCollider
@@ -44,20 +44,20 @@ namespace NeoCompose.Tests.ReferenceParity
         {
         }
 
-        public NeoCollider(NeoVector2? Size = null, NeoVector2? Offset = null, bool? IsTrigger = null)
-            : this(TestProjectNeo.RequireInstance().Client, CreateFactoryNode(Size, Offset, IsTrigger), false, NeoValueOwnership.Session)
+        public NeoCollider(bool? IsTrigger = null, NeoVector2? Offset = null, NeoVector2? Size = null)
+            : this(TestProjectNeo.RequireInstance().Client, CreateFactoryNode(IsTrigger, Offset, Size), false, NeoValueOwnership.Session)
         {
         }
 
-        private static NeoMemberClassWritable CreateFactoryNode(NeoVector2? Size = null, NeoVector2? Offset = null, bool? IsTrigger = null)
+        private static NeoMemberClassWritable CreateFactoryNode(bool? IsTrigger = null, NeoVector2? Offset = null, NeoVector2? Size = null)
         {
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
                 "system_2cc9e5a8-cfde-4090-a97e-e3dc287e348d",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Size", "system_c66c17e3-ecfc-4f41-96de-6a53bb2acd4f", Size),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("IsTrigger", "system_6ed1890b-0ae6-4979-bf5b-6f216d69f432", IsTrigger),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Offset", "system_ec5b5d5e-7053-4378-87d1-9cceec30ff1a", Offset),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("IsTrigger", "system_6ed1890b-0ae6-4979-bf5b-6f216d69f432", IsTrigger)
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Size", "system_c66c17e3-ecfc-4f41-96de-6a53bb2acd4f", Size)
             );
         }
 
@@ -113,28 +113,20 @@ namespace NeoCompose.Tests.ReferenceParity
         NeoReadOnlyVector2 INeoCollider.Size => Size;
         NeoReadOnlyVector2? INeoCollider.Offset => Offset;
 
-        public virtual NeoVector2 Size
+        public virtual bool? IsTrigger
         {
             get
             {
-                var memberNode = writableNode.Get<NeoMemberVector2Writable>("Size");
-                if (TryGetStoredView<NeoVector2>("Size", memberNode, out var cached)) return cached;
-                return CacheStoredView("Size", memberNode, new NeoVector2(memberNode, this));
+                if (TryReadDetached("IsTrigger", out object? detachedValue))
+                {
+                    return detachedValue is null ? (bool?)null : (bool)detachedValue!;
+                }
+                return node.Get<NeoMemberBool>("IsTrigger").value?.value;
             }
             set
             {
-                ThrowIfReadOnly("NeoCollider.Size");
-                NeoGeneratedTypesSupport.SetVector2(writableNode, "Size", value);
-            }
-        }
-
-        NeoReadOnlyVector2 IReadOnlyNeoCollider.Size
-        {
-            get
-            {
-                var memberNode = node.Get<NeoMemberVector2>("Size");
-                if (TryGetStoredView<NeoReadOnlyVector2>("Size", memberNode, out var cached)) return cached;
-                return CacheStoredView("Size", memberNode, new NeoReadOnlyVector2(memberNode));
+                ThrowIfReadOnly("NeoCollider.IsTrigger");
+                NeoGeneratedTypesSupport.SetValue(writableNode, "IsTrigger", NeoGeneratedTypesSupport.Value(value));
             }
         }
 
@@ -168,20 +160,28 @@ namespace NeoCompose.Tests.ReferenceParity
             }
         }
 
-        public virtual bool? IsTrigger
+        public virtual NeoVector2 Size
         {
             get
             {
-                if (TryReadDetached("IsTrigger", out object? detachedValue))
-                {
-                    return detachedValue is null ? (bool?)null : (bool)detachedValue!;
-                }
-                return node.Get<NeoMemberBool>("IsTrigger").value?.value;
+                var memberNode = writableNode.Get<NeoMemberVector2Writable>("Size");
+                if (TryGetStoredView<NeoVector2>("Size", memberNode, out var cached)) return cached;
+                return CacheStoredView("Size", memberNode, new NeoVector2(memberNode, this));
             }
             set
             {
-                ThrowIfReadOnly("NeoCollider.IsTrigger");
-                NeoGeneratedTypesSupport.SetValue(writableNode, "IsTrigger", NeoGeneratedTypesSupport.Value(value));
+                ThrowIfReadOnly("NeoCollider.Size");
+                NeoGeneratedTypesSupport.SetVector2(writableNode, "Size", value);
+            }
+        }
+
+        NeoReadOnlyVector2 IReadOnlyNeoCollider.Size
+        {
+            get
+            {
+                var memberNode = node.Get<NeoMemberVector2>("Size");
+                if (TryGetStoredView<NeoReadOnlyVector2>("Size", memberNode, out var cached)) return cached;
+                return CacheStoredView("Size", memberNode, new NeoReadOnlyVector2(memberNode));
             }
         }
 
@@ -189,20 +189,20 @@ namespace NeoCompose.Tests.ReferenceParity
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoVector2> Size = new("Size");
+            public static readonly NeoField<bool?> IsTrigger = new("IsTrigger");
 
             public static readonly NeoField<NeoVector2?> Offset = new("Offset");
 
-            public static readonly NeoField<bool?> IsTrigger = new("IsTrigger");
+            public static readonly NeoField<NeoVector2> Size = new("Size");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
         {
             return new Dictionary<INeoField, Func<string?>>
             {
-                [Fields.Size] = () => null,
-                [Fields.Offset] = () => null,
                 [Fields.IsTrigger] = () => null,
+                [Fields.Offset] = () => null,
+                [Fields.Size] = () => null,
             };
         }
 
@@ -220,9 +220,9 @@ namespace NeoCompose.Tests.ReferenceParity
         {
             return new Dictionary<INeoField, Func<object?>>
             {
-                [Fields.Size] = () => Size,
-                [Fields.Offset] = () => Offset,
                 [Fields.IsTrigger] = () => IsTrigger,
+                [Fields.Offset] = () => Offset,
+                [Fields.Size] = () => Size,
             };
         }
 

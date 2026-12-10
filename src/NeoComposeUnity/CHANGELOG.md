@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.85.17] - 2026-12-10
+
+- A `Reference<T>` to a null-checked `readonly T?` member runs. The runtime accepts it when the row's member is readonly, including virtual and override readonly members. Before, it failed with "… is a SpriteInfo?, but the reference declares SpriteInfo." A mutable `T?` row still refuses a `Reference<T>`.
+- A `Reference<T?>` to a `T` member loads and runs. Writing null through it fails with "… is an int, which can't hold null." instead of storing null in the non-null row.
+
 ## [0.85.16] - 2026-12-09
 
 - A same-class `ToVariant` swaps the variant on the placed object. The object's GameObject, its child renderers and their C# wrappers survive, and the new variant's root and child overrides show. Before, the first swap after `Initialize()` could destroy and rebuild the GameObject, and swapping back and forth could leave a child override's old sprite on screen.

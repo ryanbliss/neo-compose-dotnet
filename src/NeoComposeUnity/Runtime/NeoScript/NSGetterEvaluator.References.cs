@@ -381,7 +381,7 @@ namespace NeoCompose.Runtime.NeoScript
                 && NeoReferenceTypes.Category(target, ctx.client) == NeoReferenceCategory.Handle)
                 return;
             TypeInfo stored = StoredSlotType(reference, member, reference.Place, ctx);
-            if (NeoReferenceTypes.SlotFits(stored, target))
+            if (NeoReferenceTypes.SlotFits(stored, target, member.Mutability))
                 return;
             throw new NSGetterRuntimeError(NeoReferenceTypes.FitError(
                 ctx.client,
@@ -398,7 +398,26 @@ namespace NeoCompose.Runtime.NeoScript
                 return false;
             if (!ctx.client.TryInferMemberForValueId(reference.TargetId, out JsonMember? member))
                 return false;
-            return reference.Target is null || NeoReferenceTypes.SlotFits(StoredSlotType(reference, member, reference.Place, ctx), reference.Target);
+            return reference.Target is null || NeoReferenceTypes.SlotFits(StoredSlotType(reference, member, reference.Place, ctx), reference.Target, member.Mutability);
+        }
+
+        /// <summary>
+        /// #3157. A <c>Reference&lt;T?&gt;</c> may name a <c>T</c> row, which
+        /// still refuses null. Only a nullable target can write one, so only
+        /// it reads the row.
+        /// </summary>
+        internal static void AssertTargetTakesNull(NSSlotReference reference, NSSlotPlace? place, Context ctx)
+        {
+            if (reference.Target is not { required: false })
+                return;
+            TypeInfo stored = TargetSlotType(reference, place, ctx);
+            if (!stored.required)
+                return;
+            throw new NSGetterRuntimeError(NeoReferenceTypes.NullError(
+                ctx.client,
+                ReferenceSubject(reference.MemberId, ctx),
+                reference.TargetId,
+                stored));
         }
 
         /// <summary>The stored type of the slot <paramref name="reference"/> names, which <paramref name="place"/> holds when known.</summary>

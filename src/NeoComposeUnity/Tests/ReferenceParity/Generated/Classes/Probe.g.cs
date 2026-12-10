@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.ReferenceParity
     public partial class Probe : NeoGeneratedClassValue, IReadOnlyProbe
     {
         internal Probe(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "a1478ca6-7ca2-41ac-bbd2-87fa71388b81", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "2f0e4267-c477-4594-a39a-cd9e40c8ae9e", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int AssetField()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "09c811b2-b86a-4837-b9a5-a71b214417e4");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "e9e25e06-077b-433c-bba5-36aac1809d3c");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int AssetTarget()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "7447ae48-11aa-49c9-9768-23e74b98484f");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "31399bf2-8300-487c-9fc0-2df44b749aa8");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -53,7 +53,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int BagAdd()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "fd7dca19-63e9-428a-be90-9d7117f676bc");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "f64d0356-c919-424f-aa27-2d6be3e5fcff");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -61,7 +61,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int BagRemove()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "8773cf17-e488-4064-8baa-1271f5f587dc");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "e58a2d52-a708-4229-b15c-8af43a4f8de9");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -71,7 +71,7 @@ namespace NeoCompose.Tests.ReferenceParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "a14add32-7545-4d87-adcd-05cd6cfde3f4", NeoValueOwnership.Asset);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "014a75ea-8a6d-4491-bea7-9270e5ae3dab", NeoValueOwnership.Asset);
                 var child = binding.GetRequiredNode<NeoMemberInt>();
                 return NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Base' has no value.");
             }
@@ -82,14 +82,14 @@ namespace NeoCompose.Tests.ReferenceParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "0e6e4ba8-ec49-4443-93a8-0905ce8800d0", NeoValueOwnership.Save);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "8dfff407-3fe5-4b3a-8c8a-02b80acdcc30", NeoValueOwnership.Save);
                 var child = binding.GetRequiredNode<NeoMemberClassWritable>();
                 return global::NeoCompose.Tests.ReferenceParity.Pinboard.CreateWritable(client, (NeoMemberClassWritable)child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "0e6e4ba8-ec49-4443-93a8-0905ce8800d0", NeoValueOwnership.Save);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "8dfff407-3fe5-4b3a-8c8a-02b80acdcc30", NeoValueOwnership.Save);
                 binding.BindValue(value);
             }
         }
@@ -97,23 +97,23 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int BoxedRef()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "8948ade5-1908-4671-8f70-e098b04d59b4");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ea4bdd44-6361-41aa-94ef-71925f4a6b39");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
 
-        [NeoMemberMethod("558592ac-c66e-4013-b491-8a6356e2d6da")]
+        [NeoMemberMethod("0cf867c8-4919-428a-a81e-24d3fd985efa")]
         public static void BumpCount()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "558592ac-c66e-4013-b491-8a6356e2d6da");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "0cf867c8-4919-428a-a81e-24d3fd985efa");
             node.InvokeStatic();
         }
 
         public static int CallHook()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "1e0cd419-b765-4366-bf75-b9ff5ac57054");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "077e7106-7fdd-4c7c-b358-6d5b5bc60983");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -121,7 +121,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int ChosenSet()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ddf6c348-836a-4528-ac50-a207c3027913");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a9a83998-4bef-4b57-8180-58f56ea3da8f");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -129,7 +129,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int ConstructedPin()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "92f00df3-1055-4225-8f9d-74def1958fbc");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "526c5796-a114-4caa-aae9-be9358fa1d0e");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -137,7 +137,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int Dangling()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "88baa71c-603a-45c1-9cf5-e97a0e8fca5f");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "80a5a84b-1046-4a3b-9fe5-138b8c9b1cf2");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -145,7 +145,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int DanglingRead()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "49b1aad2-d540-483f-9714-8eae7cd83cbf");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "b4f28dac-f5de-4460-b752-3340ca4ee235");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -153,7 +153,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int Entry()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ca2bad9e-574e-4615-94ad-e0f16dd3b828");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "fda95efc-0883-4535-9db1-d4b59ae2e614");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -161,7 +161,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int EntryRemoved()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "2c453d42-f361-471f-ae2b-187d082c0b45");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "12b7ab88-299a-494c-a2ac-1ab9c7275503");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -169,7 +169,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int EntryReplaced()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "75c55316-82e2-419d-9a7c-9a797037d0c3");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "f1d82290-1d5d-40bd-abb8-b7828393473c");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -177,7 +177,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static bool EnumThrough()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "8f54095f-d0f2-4d0a-8e60-98d0e8764e65");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "2a72fab7-58b9-4f20-9257-a0dc0506e22f");
             var result = node.InvokeStatic();
             return (bool)result!;
         }
@@ -185,7 +185,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int Equal()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "be0adf96-2eae-4e26-b8ff-dec2bf97994e");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "5470971a-d28d-409b-9cc3-68726a7182d0");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -193,7 +193,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int FillRefs(IReadOnlyList<NeoReference<int>> rs)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "9419d970-7d3f-4680-bf6a-f46dbd475638");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "21ab800b-9f00-46e2-80f4-a203d1e7fdb0");
             var result = node.InvokeStatic((object?)(rs));
             return Convert.ToInt32(result);
         }
@@ -203,14 +203,14 @@ namespace NeoCompose.Tests.ReferenceParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "802026c2-d1fb-4d90-8e86-75eb495721d4", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "b35ff78b-c95f-4207-9f9d-f6068861e8fa", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberClassWritable>();
                 return global::NeoCompose.Tests.ReferenceParity.Gauge.CreateWritable(client, (NeoMemberClassWritable)child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "802026c2-d1fb-4d90-8e86-75eb495721d4", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "b35ff78b-c95f-4207-9f9d-f6068861e8fa", NeoValueOwnership.Session);
                 binding.BindValue(value);
             }
         }
@@ -218,7 +218,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static bool GenericHandle()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ac49b21b-dd84-4049-9f3f-3b557d09cfa3");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "4997566c-37b0-495c-87dd-12acb991348d");
             var result = node.InvokeStatic();
             return (bool)result!;
         }
@@ -226,7 +226,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int GenericSlot()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "e0b4888d-c441-40bf-bc40-efa3dbde69c1");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "f9e225cb-1411-4062-aeb6-893098ce356a");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -234,7 +234,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int GetterRef()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "e2c3b397-2f36-4d6d-ab3c-13ad7162ff31");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "22565707-d618-44da-a1a8-06bb88aa3a5d");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -242,7 +242,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int Heard()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "810985af-648b-4497-b8d6-a129c52114ce");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "7b0d8db1-cc35-4788-bfdd-da06f0f62c63");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -250,7 +250,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int HeldWrite()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "8f8bb6a3-1e10-4f4f-a577-727542fe0548");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "88e2f721-53d4-47b8-81f1-98ce2cd48d25");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -260,14 +260,14 @@ namespace NeoCompose.Tests.ReferenceParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "bc34f04a-6bc2-4597-8ad1-1b556e7a7cc2", NeoValueOwnership.Save);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "a2688706-0fd0-4537-9587-516da4e33226", NeoValueOwnership.Save);
                 if (!binding.TryGetNode<NeoMemberDelegate>(out var child) || child is null) return null;
                 return ((NeoMemberDelegate)child).value?.value is null ? null : ((NeoMemberDelegate)child).Bind<int>(result => Convert.ToInt32(result));
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "bc34f04a-6bc2-4597-8ad1-1b556e7a7cc2", NeoValueOwnership.Save);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "a2688706-0fd0-4537-9587-516da4e33226", NeoValueOwnership.Save);
                 var delegateValue = NeoGeneratedTypesSupport.DelegateValue(value);
                 binding.GetOrCreateWritableNode<NeoMemberDelegateWritable>(delegateValue).Set(value);
             }
@@ -276,7 +276,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int KeepsListRow()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "bdd2b052-f9b5-42cb-adb2-2d2121a17f10");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "9e391898-2476-484d-a394-c8f70e69a19d");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -284,7 +284,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int KeepsStaticListRow()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "0d2a6236-dcbc-491b-b585-171ab2ea52d5");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ecad2939-ec68-4cf9-a9d4-d891d110b524");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -292,7 +292,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static bool KindThrough()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "544998e5-f311-42aa-9baf-4827385e2e7d");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "87f3cfde-2747-4e02-97c6-622a2b25c373");
             var result = node.InvokeStatic();
             return (bool)result!;
         }
@@ -300,7 +300,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static string LabelThrough()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "c3126acd-ecb9-44e5-862c-a75bd1b56776");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "c7ed57a2-1d8a-4d69-a8ea-4bc37a0c0495");
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -308,16 +308,16 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int Layers()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "f0bbabef-5344-4dff-acf6-cd0be7a1fafb");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "4e1deabf-d08e-4551-ac6b-0451c6b3f4db");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
 
-        [NeoMemberMethod("ab331f6e-533a-42d6-abe7-c06767d39c28")]
+        [NeoMemberMethod("19bbfb7e-f24a-4c01-9b6d-ed9ec9ec2c91")]
         public static void Listen()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ab331f6e-533a-42d6-abe7-c06767d39c28");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "19bbfb7e-f24a-4c01-9b6d-ed9ec9ec2c91");
             node.InvokeStatic();
         }
 
@@ -326,14 +326,14 @@ namespace NeoCompose.Tests.ReferenceParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "d5a0f852-093a-4fc0-9e82-1b88f4fcb25f", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "8ee4f60b-5cee-4520-84b0-2337d67c2dad", NeoValueOwnership.Session);
                 if (!binding.TryGetNode<NeoMemberInt>(out var child) || child is null) return null;
                 return NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "d5a0f852-093a-4fc0-9e82-1b88f4fcb25f", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "8ee4f60b-5cee-4520-84b0-2337d67c2dad", NeoValueOwnership.Session);
                 binding.SetValue(NeoGeneratedTypesSupport.Value(value));
             }
         }
@@ -341,7 +341,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int Memo()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "39ce3d7c-3573-4b0b-be4a-e99c83f1f7e3");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "32276520-ab8c-4f8c-b9f2-0b98695cb260");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -349,7 +349,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int NewRefArgument()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "64974e94-e227-4267-aead-7abaf48ab679");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "3883a6f4-2595-4fde-b4ab-07126a25ed6a");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -357,7 +357,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int NewRefList()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "cb235168-931c-49c5-8868-41b20ce6380a");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "9c433ab5-c774-4997-aa2b-ecaa4c15f38b");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -365,7 +365,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static IReadOnlyDictionary<string, NeoReference<int>> NewRefMap()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "68622d62-e80f-4b57-b33b-a63888838e43");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "855f13f8-1641-4a57-b13c-de65eaab6f2b");
             var result = node.InvokeStatic();
             return NeoGeneratedTypesSupport.ReadScriptDictionary<NeoReference<int>>(result, resultEntry => { return NeoGeneratedTypesSupport.ReadReference<int>(client, resultEntry) ?? throw new InvalidOperationException("NeoScript returned no reference."); });
         }
@@ -373,15 +373,23 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int NewRefReturn()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "2d9462d8-9590-4a82-8403-38d428da232f");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "041c420b-4f32-4d2f-b719-919674f6efea");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
+        }
+
+        public static string OverrideLook()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a87cd536-51e0-4a99-be13-6a8159c352c4");
+            var result = node.InvokeStatic();
+            return (string)result!;
         }
 
         public static int PackedTarget()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "6bf950a1-3782-4e49-a0f6-1e0423f41d6e");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a77672d6-bdcc-422c-9d4f-be030785c073");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -389,7 +397,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int PicksByTarget()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "4777c1d3-cf64-487a-b7ce-354c4fc4aec2");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "53d00425-8b0b-4d97-bc37-8895110f888b");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -399,14 +407,14 @@ namespace NeoCompose.Tests.ReferenceParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "98d9d054-cd89-4a9f-9337-dba5c219286e", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "15fc17bc-f837-4673-b673-d9971c7130ce", NeoValueOwnership.Session);
                 if (!binding.TryGetNode<NeoMemberLookupWritable>(out var child) || child is null) return null;
                 return NeoGeneratedTypesSupport.ReadReference<int>(client, child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "98d9d054-cd89-4a9f-9337-dba5c219286e", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "15fc17bc-f837-4673-b673-d9971c7130ce", NeoValueOwnership.Session);
                 binding.SetValue(NeoGeneratedTypesSupport.Value(NeoGeneratedTypesSupport.ReferenceSelection(client, binding.GetNodeOrEmpty<NeoMemberLookup>(), value)));
             }
         }
@@ -414,7 +422,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int PinSaved()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "bf94bc94-e4d4-4035-99f2-5fdd994ff201");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "158a5daa-b92f-4423-8da6-2964a9988242");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -422,7 +430,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int PinnedStart()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ba815046-f06c-4f5e-97c2-6866ffbfed0a");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "d387cd37-50db-4e52-8fa1-a8006715cf9f");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -430,15 +438,32 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int PinnedWrite()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "f70580e7-84fe-4853-add3-11e7bc92955c");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "5b78125e-6d4e-430f-af4b-b53a549de707");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
+        }
+
+        public static Item Plain
+        {
+            get
+            {
+                var client = TestProjectNeo.RequireInstance().Client;
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "8654cadb-5600-488c-bda9-bd719363da3c", NeoValueOwnership.Session);
+                var child = binding.GetRequiredNode<NeoMemberClassWritable>();
+                return global::NeoCompose.Tests.ReferenceParity.Item.CreateWritable(client, (NeoMemberClassWritable)child);
+            }
+            set
+            {
+                var client = TestProjectNeo.RequireInstance().Client;
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "8654cadb-5600-488c-bda9-bd719363da3c", NeoValueOwnership.Session);
+                binding.BindValue(value);
+            }
         }
 
         public static int RRStart()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "2b086b07-fa64-4eb4-8d82-a24d3f34b9e0");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "96489255-6b83-41d9-a7cc-fea18ea5ecd3");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -446,7 +471,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int ReadA()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "e7c60e4b-9707-4a0f-9f25-552f03fa22e9");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "cf74b7d8-c4ad-4f8f-bd42-ed573e2eee01");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -454,7 +479,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int ReadThrough()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "76b4204b-2358-455a-84c4-72d12176d453");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "0818b7da-d13f-4f83-9476-30bbccd01d81");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -462,31 +487,39 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int ReadWrite()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "001aaa1f-d68a-4141-bf0a-5e35ae56026d");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "d4b26af1-8d7a-4cc7-8b4d-f4f7d6c3ccce");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
+        }
+
+        public static string ReadonlyLook()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "7d57956b-d573-4aa8-88b8-b1923cd92116");
+            var result = node.InvokeStatic();
+            return (string)result!;
         }
 
         public static int ReadonlyTarget()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "5adbddc2-46e2-4602-b0bb-05aa56ab9b82");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "c13812dc-1752-47a9-b85d-bbc2eb47f7b3");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
 
-        [NeoMemberMethod("f4284ba9-9956-4bdb-94a5-c3343156d312")]
+        [NeoMemberMethod("18b154bc-f6f4-4035-9932-d808bd8fdc77")]
         public static void RebindToOther()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "f4284ba9-9956-4bdb-94a5-c3343156d312");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "18b154bc-f6f4-4035-9932-d808bd8fdc77");
             node.InvokeStatic();
         }
 
         public static int RefListByTarget()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "c475fede-0f42-4b4a-a709-a1c3decb0823");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "7174c676-1de6-4e86-999f-832d7b57f1e5");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -494,7 +527,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int RefListSum()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ea5f5eb6-bbf6-4aa5-8765-91e63bb01d2d");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "b009031d-f5e9-4379-be4d-4fa9a46c1ea9");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -502,7 +535,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int RefMapWrite()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "816f73d5-f27a-4105-83d8-e7fb80a905a6");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "1bb2c20b-9948-4264-9278-e5a72a06ba60");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -510,7 +543,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int ReplacedRead()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "94d992de-077c-4dcd-a7c6-9240aed4bd1c");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "37fe7867-e48e-434d-91fc-6b4dfe19ac7f");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -518,9 +551,26 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int ReplacedReadLocal()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "44ac1688-8724-4e5c-bf44-be359a37265e");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "cb3b4d97-380b-44dd-8b48-a186e6bdc564");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
+        }
+
+        public static Item Ripe
+        {
+            get
+            {
+                var client = TestProjectNeo.RequireInstance().Client;
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "e01b6888-02ea-4a5f-8e41-0a6930e17813", NeoValueOwnership.Session);
+                var child = binding.GetRequiredNode<NeoMemberClassWritable>();
+                return global::NeoCompose.Tests.ReferenceParity.Item.CreateWritable(client, (NeoMemberClassWritable)child);
+            }
+            set
+            {
+                var client = TestProjectNeo.RequireInstance().Client;
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "e01b6888-02ea-4a5f-8e41-0a6930e17813", NeoValueOwnership.Session);
+                binding.BindValue(value);
+            }
         }
 
         public static int Saved
@@ -528,14 +578,14 @@ namespace NeoCompose.Tests.ReferenceParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "c63525a9-1ce9-49dc-942a-ad1ffb0871c2", NeoValueOwnership.Save);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "6a947616-54c5-4caf-b63e-f09b277dba90", NeoValueOwnership.Save);
                 var child = binding.GetRequiredNode<NeoMemberInt>();
                 return NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Saved' has no value.");
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "c63525a9-1ce9-49dc-942a-ad1ffb0871c2", NeoValueOwnership.Save);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "6a947616-54c5-4caf-b63e-f09b277dba90", NeoValueOwnership.Save);
                 binding.SetValue(NeoGeneratedTypesSupport.Value(value));
             }
         }
@@ -543,7 +593,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int SavedHookReads()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "798ad2a0-274d-4f35-9ccc-54db529d4e8d");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "efa186c8-6f97-40e6-a395-c332b08f8e59");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -553,14 +603,14 @@ namespace NeoCompose.Tests.ReferenceParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "ea955725-5be9-4068-a269-77cba82a85c9", NeoValueOwnership.Save);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "3beedf6a-bb1b-4741-b8de-ea7af7cf79d7", NeoValueOwnership.Save);
                 if (!binding.TryGetNode<NeoMemberLookupWritable>(out var child) || child is null) return null;
                 return NeoGeneratedTypesSupport.ReadReference<int?>(client, child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "ea955725-5be9-4068-a269-77cba82a85c9", NeoValueOwnership.Save);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "3beedf6a-bb1b-4741-b8de-ea7af7cf79d7", NeoValueOwnership.Save);
                 binding.SetValue(NeoGeneratedTypesSupport.Value(NeoGeneratedTypesSupport.ReferenceSelection(client, binding.GetNodeOrEmpty<NeoMemberLookup>(), value)));
             }
         }
@@ -568,7 +618,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int SavedOwnerSessionSlot()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a9cf2482-e414-4a46-b481-1ee9e8a7981e");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "18b0f103-a1d6-4c74-a194-af7d683697e1");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -578,14 +628,14 @@ namespace NeoCompose.Tests.ReferenceParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "b8e8d42c-2764-4095-8089-b5143fde40df", NeoValueOwnership.Save);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "d18c8458-3952-4479-bdac-3ad9e815000d", NeoValueOwnership.Save);
                 if (!binding.TryGetNode<NeoMemberLookupWritable>(out var child) || child is null) return null;
                 return NeoGeneratedTypesSupport.ReadReference<int>(client, child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "b8e8d42c-2764-4095-8089-b5143fde40df", NeoValueOwnership.Save);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "d18c8458-3952-4479-bdac-3ad9e815000d", NeoValueOwnership.Save);
                 binding.SetValue(NeoGeneratedTypesSupport.Value(NeoGeneratedTypesSupport.ReferenceSelection(client, binding.GetNodeOrEmpty<NeoMemberLookup>(), value)));
             }
         }
@@ -593,7 +643,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int SavedPinsAuthored()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "065828c7-a373-4d9b-94d1-c9492238dd29");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "fdf2252d-cd17-447b-ab5b-b556b3d994d4");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -601,7 +651,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int SavedPinsSaved()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a1f26054-7c2b-4a8b-9a36-d79bd539d414");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "cc0f1bd4-34a3-4675-88b5-07ee4295ba75");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -609,7 +659,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int SavedPinsSession()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "8eb1b071-28ed-440a-9afc-4c7fae886b69");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "b86f3428-7223-4541-a476-4d1e65f8f211");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -617,7 +667,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int SavedPinsSessionClosure()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "7a21c70b-ea4d-471d-9b2e-88b493d8c3b1");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "3421cb18-3d41-40fe-ac9a-84b9571d6446");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -625,7 +675,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int SavedPinsSessionDictionary()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "134b7d7c-d57f-4cfc-8ae1-36194d814b0b");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "2f4ff3a6-1b7c-43fd-a80c-63b2393edfbd");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -633,7 +683,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int SavedPinsStatic()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "0f2ae6ad-fb83-4aec-88f8-9b1a9cfdd156");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "667ab544-0016-4be7-a456-dddfc55cd104");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -641,9 +691,26 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int ScoresThrough()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "03d15154-f303-4ce2-987e-cdf8f28a74b5");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "00cb5424-3715-4f7c-ab36-04b829713065");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
+        }
+
+        public static View Screen
+        {
+            get
+            {
+                var client = TestProjectNeo.RequireInstance().Client;
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "96ee12d4-4c81-43fb-b744-bb45315eb362", NeoValueOwnership.Session);
+                var child = binding.GetRequiredNode<NeoMemberClassWritable>();
+                return global::NeoCompose.Tests.ReferenceParity.View.CreateWritable(client, (NeoMemberClassWritable)child);
+            }
+            set
+            {
+                var client = TestProjectNeo.RequireInstance().Client;
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "96ee12d4-4c81-43fb-b744-bb45315eb362", NeoValueOwnership.Session);
+                binding.BindValue(value);
+            }
         }
 
         public static NeoList<int> Shared
@@ -651,10 +718,18 @@ namespace NeoCompose.Tests.ReferenceParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "8def64fc-4dcf-4191-95b7-2d9a72653a76", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "1542da57-8080-4947-844f-9f23fd650c9f", NeoValueOwnership.Session);
                 var child = binding.GetNodeOrEmpty<NeoMemberListWritable>();
                 return new NeoList<int>(client, child, () => binding.GetOrCreateWritableNode<NeoMemberListWritable>(Array.Empty<string>()), (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item));
             }
+        }
+
+        public static string ShowLook(IReadOnlyItem item)
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "482b121a-2b25-4101-8ec0-2f8668da95d7");
+            var result = node.InvokeStatic((object?)(item));
+            return (string)result!;
         }
 
         public static Tally? Spare
@@ -662,14 +737,14 @@ namespace NeoCompose.Tests.ReferenceParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "06b10a3d-1e56-42ec-8152-0ac3a91ff0b1", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "8bf09fe0-1926-4e5f-acc0-bf0d64ab279e", NeoValueOwnership.Session);
                 if (!binding.TryGetNode<NeoMemberClassWritable>(out var child) || child is null) return null;
                 return ((NeoMemberClass)child).value?.value is null ? null : global::NeoCompose.Tests.ReferenceParity.Tally.CreateWritable(client, (NeoMemberClassWritable)child);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "06b10a3d-1e56-42ec-8152-0ac3a91ff0b1", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "8bf09fe0-1926-4e5f-acc0-bf0d64ab279e", NeoValueOwnership.Session);
                 binding.BindValue(value);
             }
         }
@@ -677,7 +752,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int StaticReplaced()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "cc5da905-1adb-4eaa-b6d7-b32eed173fb7");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "d7f21235-34a9-4812-9048-6d7c2d567df4");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -685,7 +760,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int StaticSlot()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "343cabd3-6960-4a92-9025-d4e664b7b416");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "6ed32c05-d53b-4fab-a666-1f563c8782e8");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -695,7 +770,7 @@ namespace NeoCompose.Tests.ReferenceParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "4700e2b0-418e-486d-ba23-27e127a81f83", NeoValueOwnership.Asset);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "ed855df6-46d9-4303-bc5c-5a8f17d08c0c", NeoValueOwnership.Asset);
                 var child = binding.GetRequiredNode<NeoMemberClass>();
                 return global::NeoCompose.Tests.ReferenceParity.Tally.Create(client, (NeoMemberClass)child);
             }
@@ -704,7 +779,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int StoreHook()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "4307c6cb-17c5-4182-9253-e3bfe629f265");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "04772921-35d1-4178-a612-75cf14ad29d4");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -714,7 +789,7 @@ namespace NeoCompose.Tests.ReferenceParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "dbbe9194-a866-4e0c-b90b-0d2b289f2866", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "80b5dedd-f8e0-497e-bd3d-51109e914db8", NeoValueOwnership.Session);
                 var child = binding.GetNodeOrEmpty<NeoMemberListWritable>();
                 return new NeoSet<int>(client, child, () => binding.GetOrCreateWritableNode<NeoMemberListWritable>(Array.Empty<string>()), (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item));
             }
@@ -723,7 +798,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int TallyRefs()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "07f00593-2e00-4477-b8e5-237ce7136e3f");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "8b567112-adec-4aa6-98c0-f860305afa0a");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -733,7 +808,7 @@ namespace NeoCompose.Tests.ReferenceParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "a723d88e-a991-498a-b99a-95b163c50f9d", NeoValueOwnership.Asset);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "42ff1a08-71f6-4834-8d97-613f4b7b96d4", NeoValueOwnership.Asset);
                 var child = binding.GetRequiredNode<NeoMemberString>();
                 return ((NeoMemberString)child).value?.value ?? throw new InvalidOperationException("Required string 'Title' has no value.");
             }
@@ -742,7 +817,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static string TitleThrough()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "f882026c-51cb-4058-a2a1-be3d6fc73c09");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "b1018551-c96f-46f1-a832-8249099f8953");
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -752,14 +827,14 @@ namespace NeoCompose.Tests.ReferenceParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "524abc94-9c1f-42b3-b47b-ea4a1d412536", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "08bd5716-67bd-4773-a412-4ceb824a83ff", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberInt>();
                 return NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Total' has no value.");
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "524abc94-9c1f-42b3-b47b-ea4a1d412536", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "08bd5716-67bd-4773-a412-4ceb824a83ff", NeoValueOwnership.Session);
                 binding.SetValue(NeoGeneratedTypesSupport.Value(value));
             }
         }
@@ -767,7 +842,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int TypedBoxRef()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "26645e3c-970a-422a-a0aa-a178f039f8b7");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "53d9199d-4271-462c-a16d-5e93e19ac4eb");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -775,7 +850,7 @@ namespace NeoCompose.Tests.ReferenceParity
         public static bool VectorThrough()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "7ad4ca6a-82f4-4119-b8aa-4fc7aa5ee87d");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a3d35496-4a8e-42d2-94b4-1bbaffcb3ce0");
             var result = node.InvokeStatic();
             return (bool)result!;
         }
@@ -783,31 +858,47 @@ namespace NeoCompose.Tests.ReferenceParity
         public static int VirtualTarget()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "d608d9f5-8ebe-408e-95a2-6723321b1534");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "780a6602-8eb7-46e1-8dbd-271d80e62853");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
 
-        [NeoMemberMethod("780e570c-ae84-4a47-b983-7502ba1864eb")]
+        public static int WidenedLook()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "72b1bdaa-9a5c-4fc6-aba1-d2efdedd91c9");
+            var result = node.InvokeStatic();
+            return Convert.ToInt32(result);
+        }
+
+        public static int WidenedNull()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "282b8371-6e05-4133-9604-90e04ce4cf83");
+            var result = node.InvokeStatic();
+            return Convert.ToInt32(result);
+        }
+
+        [NeoMemberMethod("511a7131-0463-4337-bafb-09ed16136c38")]
         public static void WriteCount()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "780e570c-ae84-4a47-b983-7502ba1864eb");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "511a7131-0463-4337-bafb-09ed16136c38");
             node.InvokeStatic();
         }
 
-        [NeoMemberMethod("790a5c93-0750-4b9c-9ee1-6861ace5ff2f")]
+        [NeoMemberMethod("7f3013db-4e75-4eb6-8027-e85d41af325a")]
         public static void WriteOther()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "790a5c93-0750-4b9c-9ee1-6861ace5ff2f");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "7f3013db-4e75-4eb6-8027-e85d41af325a");
             node.InvokeStatic();
         }
 
         public static int XsRefStart()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "90723a59-48a3-4177-b798-4457ee5fbbc1");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "1b2a6e05-0270-4866-b62e-b804afbff6de");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -820,7 +911,7 @@ namespace NeoCompose.Tests.ReferenceParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a1478ca6-7ca2-41ac-bbd2-87fa71388b81");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "2f0e4267-c477-4594-a39a-cd9e40c8ae9e");
         }
 
         internal static Probe Create(NeoClient client, NeoMemberClass node)

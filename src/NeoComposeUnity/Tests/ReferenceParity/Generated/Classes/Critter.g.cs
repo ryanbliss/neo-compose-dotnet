@@ -31,25 +31,25 @@ namespace NeoCompose.Tests.ReferenceParity
         {
         }
 
-        public Critter(string? Name = null, NeoVector3? Position = null, NeoVector3? Size = null, bool? Enabled = null, NeoCollider? Collider = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null, IEnumerable<NeoObjectBase>? Children = null, int? Age = null)
-            : this(TestProjectNeo.RequireInstance().Client, CreateFactoryNode(Name, Position, Size, Enabled, Collider, PlacementTiles, Children, Age), false, NeoValueOwnership.Session)
+        public Critter(NeoCollider? Collider = null, bool? Enabled = null, string? Name = null, NeoVector3? Position = null, NeoVector3? Size = null, IEnumerable<NeoObjectBase>? Children = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null, int? Age = null)
+            : this(TestProjectNeo.RequireInstance().Client, CreateFactoryNode(Collider, Enabled, Name, Position, Size, Children, PlacementTiles, Age), false, NeoValueOwnership.Session)
         {
         }
 
-        private static NeoMemberClassWritable CreateFactoryNode(string? Name = null, NeoVector3? Position = null, NeoVector3? Size = null, bool? Enabled = null, NeoCollider? Collider = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null, IEnumerable<NeoObjectBase>? Children = null, int? Age = null)
+        private static NeoMemberClassWritable CreateFactoryNode(NeoCollider? Collider = null, bool? Enabled = null, string? Name = null, NeoVector3? Position = null, NeoVector3? Size = null, IEnumerable<NeoObjectBase>? Children = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null, int? Age = null)
         {
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "e8f89656-02f7-42dd-b3bf-184444c79da2",
+                "5cc420b5-58c3-4414-9d19-a53de02117e3",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Collider", "system_a0083c92-72f7-405f-8863-ff86f995d36d", Collider),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Enabled", "system_4858148e-1c42-449d-8a03-c1601da529bd", Enabled),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Name", "system_b21bfd01-1234-4f49-ab6b-889f829cb148", Name),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Position", "system_7fc41bde-418a-4507-8c4b-9b75d7012125", Position),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Size", "system_e1d820d8-56b1-43ac-aa10-0a019f0dc38f", Size),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Enabled", "system_4858148e-1c42-449d-8a03-c1601da529bd", Enabled),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Collider", "system_a0083c92-72f7-405f-8863-ff86f995d36d", Collider),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("PlacementTiles", "system_5a9ca1f5-a21b-4d4e-8c55-00341af594b4", PlacementTiles),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Children", "system_bb5d2cf1-a0dd-4eba-a62e-0e1bf0177071", Children),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Age", "b3a427a7-ad5a-44ba-8065-dc52aeb086ab", Age)
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("PlacementTiles", "system_5a9ca1f5-a21b-4d4e-8c55-00341af594b4", PlacementTiles),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Age", "384106c3-b655-40bc-8ee5-2d31dc234f30", Age)
             );
         }
 
@@ -108,7 +108,7 @@ namespace NeoCompose.Tests.ReferenceParity
             return NeoGeneratedTypesSupport.ApplyVariant(this, variant);
         }
 
-        public static NeoClassRef<Critter> Definition { get; } = new NeoClassRef<Critter>("e8f89656-02f7-42dd-b3bf-184444c79da2");
+        public static NeoClassRef<Critter> Definition { get; } = new NeoClassRef<Critter>("5cc420b5-58c3-4414-9d19-a53de02117e3");
 
         public int Age
         {
@@ -133,6 +133,14 @@ namespace NeoCompose.Tests.ReferenceParity
             }
         }
 
+        IReadOnlyNeoCollider? IReadOnlyNeoObjectBase.Collider
+        {
+            get
+            {
+                return (IReadOnlyNeoCollider?)(object)((NeoObjectBase)this).Collider!;
+            }
+        }
+
         NeoReadOnlyVector3 IReadOnlyNeoObjectBase.Position
         {
             get
@@ -149,17 +157,13 @@ namespace NeoCompose.Tests.ReferenceParity
             }
         }
 
-        IReadOnlyNeoCollider? IReadOnlyNeoObjectBase.Collider
-        {
-            get
-            {
-                return (IReadOnlyNeoCollider?)(object)((NeoObjectBase)this).Collider!;
-            }
-        }
-
         public new sealed class Fields
         {
             private Fields() {}
+
+            public static readonly NeoField<NeoCollider?> Collider = new("Collider");
+
+            public static readonly NeoField<bool> Enabled = new("Enabled");
 
             public static readonly NeoField<string> Name = new("Name");
 
@@ -167,19 +171,15 @@ namespace NeoCompose.Tests.ReferenceParity
 
             public static readonly NeoField<NeoVector3> Size = new("Size");
 
-            public static readonly NeoField<bool> Enabled = new("Enabled");
-
-            public static readonly NeoField<NeoCollider?> Collider = new("Collider");
-
-            public static readonly NeoField<NeoList<NeoPlacementTile>> PlacementTiles = new("PlacementTiles");
+            public static readonly NeoField<Vector2Int> Cell = new("Cell");
 
             internal static readonly NeoField<NeoList<NeoObjectBase>> Children = new("Children");
 
-            public static readonly NeoField<Vector2Int> Cell = new("Cell");
+            public static readonly NeoField<int> Count = new("Count");
 
             public static readonly NeoField<Vector2Int?> GridCell = new("GridCell");
 
-            public static readonly NeoField<int> Count = new("Count");
+            public static readonly NeoField<NeoList<NeoPlacementTile>> PlacementTiles = new("PlacementTiles");
 
             public static readonly NeoField<int> Age = new("Age");
         }
@@ -188,16 +188,16 @@ namespace NeoCompose.Tests.ReferenceParity
         {
             return new Dictionary<INeoField, Func<string?>>
             {
+                [Fields.Collider] = () => null,
+                [Fields.Enabled] = () => null,
                 [Fields.Name] = () => null,
                 [Fields.Position] = () => null,
                 [Fields.Size] = () => null,
-                [Fields.Enabled] = () => null,
-                [Fields.Collider] = () => null,
-                [Fields.PlacementTiles] = () => null,
-                [Fields.Children] = () => null,
                 [Fields.Cell] = () => null,
-                [Fields.GridCell] = () => null,
+                [Fields.Children] = () => null,
                 [Fields.Count] = () => null,
+                [Fields.GridCell] = () => null,
+                [Fields.PlacementTiles] = () => null,
                 [Fields.Age] = () => null,
             };
         }
@@ -216,16 +216,16 @@ namespace NeoCompose.Tests.ReferenceParity
         {
             return new Dictionary<INeoField, Func<object?>>
             {
+                [Fields.Collider] = () => Collider,
+                [Fields.Enabled] = () => Enabled,
                 [Fields.Name] = () => Name,
                 [Fields.Position] = () => Position,
                 [Fields.Size] = () => Size,
-                [Fields.Enabled] = () => Enabled,
-                [Fields.Collider] = () => Collider,
-                [Fields.PlacementTiles] = () => PlacementTiles,
-                [Fields.Children] = () => Children,
                 [Fields.Cell] = () => Cell,
-                [Fields.GridCell] = () => GridCell,
+                [Fields.Children] = () => Children,
                 [Fields.Count] = () => Count,
+                [Fields.GridCell] = () => GridCell,
+                [Fields.PlacementTiles] = () => PlacementTiles,
                 [Fields.Age] = () => Age,
             };
         }

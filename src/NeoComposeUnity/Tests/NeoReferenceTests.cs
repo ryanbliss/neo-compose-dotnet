@@ -48,6 +48,26 @@ namespace NeoCompose.Tests
             StringAssert.Contains(Case("refuses", probe).Value<string>(), ProbeError(Data(), probe));
         }
 
+        public static IEnumerable<string> Fits()
+        {
+            foreach (JToken fit in Fixture()["fits"]!)
+                yield return fit.Value<string>("case")!;
+        }
+
+        /// <summary>#3157. The shared table the server's <c>referenceTargetFits</c> reads too.</summary>
+        [TestCaseSource(nameof(Fits))]
+        public void SlotReferenceFitsItsRow(string fitCase)
+        {
+            JToken fit = Fixture()["fits"]!.Single(candidate => candidate.Value<string>("case") == fitCase);
+
+            Assert.AreEqual(
+                fit.Value<bool>("fits"),
+                NeoReferenceTypes.SlotFits(
+                    fit["stored"]!.ToObject<TypeInfo>()!,
+                    fit["target"]!.ToObject<TypeInfo>()!,
+                    (NeoMemberMutabilityKind)fit.Value<int>("mutability")));
+        }
+
         [Test]
         public void BoundReferenceWritesItsEntryUntilItIsRemoved()
         {
