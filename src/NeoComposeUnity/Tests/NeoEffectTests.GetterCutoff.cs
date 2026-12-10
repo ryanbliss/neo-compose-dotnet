@@ -3,6 +3,8 @@
 
 #nullable enable
 
+using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
@@ -82,6 +84,57 @@ namespace NeoCompose.Tests
             fixture.WriteNumber("value-native-only", "member-native-only", 10_000);
 
             Assert.Greater(fixture.ReadNumber("value-signal"), signal + 5_000, "The plant ran again after its cap.");
+        }
+
+        [Test]
+        public void AGetterKeptAtAnEqualValueReplaysItsInputsNewReads()
+        {
+            // Pick => this.Count == 0 ? root.Save.Target : root.Save.Signal;
+            // Picked => this.Pick + 1;
+            using Fixture fixture = Build(plants: 1, configure: data =>
+            {
+                Pointer pick = new ConditionalPointer
+                {
+                    type = PointerKind.Conditional,
+                    condition = new OperationPointer
+                    {
+                        type = PointerKind.Operation,
+                        operation = new BooleanOperation
+                        {
+                            type = OperationKind.Boolean,
+                            expression = new BooleanExpression
+                            {
+                                condition = new Condition
+                                {
+                                    type = OperatorKind.EqualTo,
+                                    operand1 = KeyOf(This(), "Count"),
+                                    operand2 = Literal(0),
+                                },
+                            },
+                        },
+                    },
+                    whenTrue = RootSave("Target"),
+                    whenFalse = RootSave("Signal"),
+                };
+                data.members["member-pick"] = Getter("member-pick", "Pick", pick);
+                data.members["member-picked"] = Getter("member-picked", "Picked", Add(KeyOf(This(), "Pick"), Literal(1)));
+                data.classes["class-plant"].schema["Pick"] = "member-pick";
+                data.classes["class-plant"].schema["Picked"] = "member-picked";
+            });
+            using var plant = new NeoMemberClassWritable(fixture.client, "member-plant-entry", "plant-0", NeoValueOwnership.Save);
+            NeoMemberNSProperty picked = plant.Get<NeoMemberNSProperty>("Picked");
+            var before = new HashSet<string>();
+            using (fixture.client.CaptureValueReads(before))
+                Assert.AreEqual(1, Convert.ToInt32(picked.Compute("plant-0").value));
+            Assert.That(before, Does.Contain("value-target"));
+
+            // Pick moves from Target to Signal, both 0, so Picked stays memoized.
+            fixture.WriteNumber("plant-0-count", "member-count", 1);
+            var after = new HashSet<string>();
+            using (fixture.client.CaptureValueReads(after))
+                Assert.AreEqual(1, Convert.ToInt32(picked.Compute("plant-0").value));
+
+            Assert.That(after, Does.Contain("value-signal").And.Not.Contain("value-target"));
         }
 
         private static void AddTotals(ProjectData data, Pointer recorded)
