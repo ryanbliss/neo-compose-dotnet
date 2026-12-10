@@ -1,10 +1,12 @@
 #nullable enable
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Tests.VariantSwapInPlace;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 namespace NeoCompose.Tests
 {
@@ -84,6 +86,101 @@ namespace NeoCompose.Tests
             Assert.AreEqual(swapped, Observe(PlacedMachine()));
         }
 
+        // #638: Initialize() keeps the construction it ran. Whatever follows,
+        // the machine and its nested Art each construct exactly once, and the
+        // machine equals a cold load of the same save.
+        [TestCase("Spawn")]
+        [TestCase("SpawnThenSwap")]
+        [TestCase("ToVariantUnspawned")]
+        [TestCase("ColdLoad")]
+        public void NewInstanceConstructsOnceAndEqualsAColdLoad(string flow)
+        {
+            var machine = (Machine)Machine.Variants.Built.Initialize();
+            switch (flow)
+            {
+                case "Spawn":
+                    Place(machine);
+                    break;
+                case "SpawnThenSwap":
+                    Place(machine);
+                    Probe.ToReady(machine);
+                    break;
+                case "ToVariantUnspawned":
+                    Probe.ToReady(machine);
+                    AssertConstructedOnce(machine, flow);
+                    // Only a placed machine reaches the save.
+                    Place(machine);
+                    break;
+                case "ColdLoad":
+                    Place(machine);
+                    Probe.ToReady(machine);
+                    Reload();
+                    machine = PlacedMachine();
+                    break;
+                default:
+                    throw new System.ArgumentOutOfRangeException(nameof(flow), flow, null);
+            }
+            AssertConstructedOnce(machine, flow);
+            string live = Snapshot(machine);
+            Debug.Log("ZZ " + flow + " " + live.Replace("\n", " "));
+
+            Reload();
+
+            var cold = PlacedMachine();
+            AssertConstructedOnce(cold, "cold load");
+            Assert.AreEqual(live, Snapshot(cold));
+        }
+
+        private void AssertConstructedOnce(Machine machine, string flow)
+        {
+            Assert.AreEqual(1, client.ConstructorRunCount(machine.classId!), flow + ": Machine");
+            Assert.AreEqual(1, client.ConstructorRunCount(ArtOf(machine).classId!), flow + ": Art");
+        }
+
+        // The rows the machine resolves, its wrappers, and the sprite it renders.
+        private string Snapshot(Machine machine)
+        {
+            var renderer = new GameObject("Snapshot renderer");
+            renderer.transform.SetParent(root.transform);
+            renderer.AddComponent<NeoTileGridRenderer>().Render(Stored.Grid.Content);
+            Assert.IsTrue(machine.TryGetGameObject(out var placed));
+            var wrappers = new object[] { machine }
+                .Concat(((INeoObjectCompositionSource)machine).Children)
+                .Select(wrapper => wrapper.GetType().Name);
+            return string.Join(
+                "\n",
+                Observe(machine),
+                $"wrappers={string.Join(",", wrappers)}",
+                $"rendered={placed!.GetComponentInChildren<SpriteRenderer>().sprite.name}",
+                Rows(machine.WritableBackingNode).ToString());
+        }
+
+        private static JToken Rows(NeoMember node)
+        {
+            switch (node)
+            {
+                case NeoMemberClass fields:
+                    var row = new JObject
+                    {
+                        ["$node"] = node.GetType().Name,
+                        ["$class"] = fields.value?.classId,
+                        ["$variant"] = fields.value?.instanceVariantId,
+                        ["$applied"] = fields.value?.instanceAppliedVariantId,
+                    };
+                    foreach (var field in fields.OrderBy(field => field.Key, System.StringComparer.Ordinal))
+                        row[field.Key] = Rows(field.Value);
+                    return row;
+                case IEnumerable<NeoMember> items:
+                    return new JArray(items.Select(Rows));
+                default:
+                    return new JObject
+                    {
+                        ["$node"] = node.GetType().Name,
+                        ["value"] = node.value is null ? null : JObject.FromObject(node.value)["value"],
+                    };
+            }
+        }
+
         private void AssertSwapsInPlace(Machine machine, string[] variants)
         {
             root.AddComponent<NeoTileGridRenderer>().Render(Stored.Grid.Content);
@@ -107,8 +204,13 @@ namespace NeoCompose.Tests
         private static Machine Spawn()
         {
             var machine = (Machine)Machine.Variants.Built.Initialize();
-            Assert.IsTrue(((GardenLink)Probe.Link()).TrySpawn(new Vector2Int(1, 1), machine).Ok);
+            Place(machine);
             return machine;
+        }
+
+        private static void Place(Machine machine)
+        {
+            Assert.IsTrue(((GardenLink)Probe.Link()).TrySpawn(new Vector2Int(1, 1), machine).Ok);
         }
 
         private void Reload()
@@ -149,7 +251,7 @@ namespace NeoCompose.Tests
         // override, and the call-site values the constructor gave the child.
         private static string Observe(Machine machine)
         {
-            var art = (Art)((INeoObjectCompositionSource)machine).Children.Single();
+            var art = ArtOf(machine);
             return string.Join(
                 "\n",
                 $"sprite={art.Sprite.TargetId}",
@@ -157,6 +259,11 @@ namespace NeoCompose.Tests
                 $"collider={machine.Collider!.Size} {machine.Collider.Offset}",
                 $"sortPoint={machine.SortingGroup!.SortPoint}",
                 $"count={machine.Data.Count}");
+        }
+
+        private static Art ArtOf(Machine machine)
+        {
+            return (Art)((INeoObjectCompositionSource)machine).Children.Single();
         }
 
         private void RegisterSprites(string fileId, params Sprite[] sprites)

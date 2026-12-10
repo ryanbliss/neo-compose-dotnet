@@ -6253,6 +6253,8 @@ namespace NeoCompose.Runtime
             ConstructorChainArguments initializerArguments,
             int depth)
         {
+            if (depth == 0)
+                client.CountConstructorRun(resolved.classTypeInfo.classId);
             ConstructorRecord? record = link.record;
             if (record is null)
                 return;

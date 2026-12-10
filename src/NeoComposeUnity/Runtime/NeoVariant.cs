@@ -374,6 +374,8 @@ namespace NeoCompose.Runtime
             object? lookupRow = null,
             string? lookupRowValueId = null)
         {
+            if (record is not null && lookupRowValueId is not null == lookupRow is not null && !client.IsReplayingVirtualInstance)
+                return client.InitializeVariantInstance(record, lookupRowValueId);
             NeoMemberClassWritable node;
             if (record is null)
             {

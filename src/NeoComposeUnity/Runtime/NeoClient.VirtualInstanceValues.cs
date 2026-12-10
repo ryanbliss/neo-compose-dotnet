@@ -1058,6 +1058,43 @@ namespace NeoCompose.Runtime
         /// already stamped the constructor pair, which is the whole recipe.
         /// </para>
         /// </summary>
+        /// <summary>
+        /// A variant's new instance as its root's first expansion. The
+        /// construction runs once, inside that expansion, and its snapshot is
+        /// what a spawn or the first <c>ToVariant</c> restores.
+        /// </summary>
+        internal NeoMemberClassWritable InitializeVariantInstance(
+            VariantRecord record,
+            string? lookupRowValueId)
+        {
+            NeoTimestamp now = NeoTimestamp.Now();
+            var root = new ObjectMemberValue
+            {
+                id = Guid.NewGuid().ToString(),
+                createdAt = now,
+                updatedAt = now,
+                classId = record.classId,
+                value = new Dictionary<string, string>(),
+                instanceVariantId = record.id,
+                instanceVariantRowValueId = lookupRowValueId,
+            };
+            var plan = new NeoWritePlan(this);
+            plan.Set(NeoValueOwnership.Session, root, silent: true);
+            plan.Commit();
+            var member = new ClassMember
+            {
+                id = $"__neo_variant_instance_{record.id}",
+                name = "VariantInstance",
+                kind = MemberKind.Class,
+                DeclaredClassId = record.classId,
+                classArguments = record.typeArguments,
+                createdAt = now,
+                updatedAt = now,
+            };
+            using var wrapperReads = SuppressValueReads();
+            return new NeoMemberClassWritable(this, member, root.id, NeoValueOwnership.Session, bindsOnRead: true);
+        }
+
         internal void StampConstructedVariantInstance(
             NeoMemberClassWritable node,
             VariantRecord? record,
