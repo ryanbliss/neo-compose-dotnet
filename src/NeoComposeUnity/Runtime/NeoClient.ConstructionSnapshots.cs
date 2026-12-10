@@ -79,7 +79,7 @@ namespace NeoCompose.Runtime
 
         private readonly Dictionary<string, int> constructorRuns = new(StringComparer.Ordinal);
 
-        /// <summary>Every run of the class's declared constructor, live or replayed, nested ones included.</summary>
+        /// <summary>Runs of the class's declared constructor chain, live or replayed, nested ones included.</summary>
         internal int ConstructorRunCount(string classId) => constructorRuns.GetValueOrDefault(classId);
 
         internal void CountConstructorRun(string classId) => constructorRuns[classId] = ConstructorRunCount(classId) + 1;
