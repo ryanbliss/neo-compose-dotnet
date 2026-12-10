@@ -355,6 +355,7 @@ namespace NeoCompose.Runtime
                     Debug.LogException(new NeoEffectCycleException(
                         ClassIdOfEffect(key), key.memberId, key.rowId,
                         $"Effect '{state.entry.member?.name}' on '{key.rowId}' ran {EffectRunsPerDrain} times in one drain and stops until its next change. Effects that write what each other read keep triggering each other."));
+                    ListenToEveryRead(state);
                     continue;
                 }
                 if (state.runs > EffectRunsPerDrain)
@@ -424,13 +425,12 @@ namespace NeoCompose.Runtime
                 RecycleGetterCapture(capture);
                 return;
             }
-            // A deterministic run repeats its reads, which revives the
-            // entry the run replaces.
-            // An effect that read dependency nodes
-            // indexes only its own reads and depends on the nodes: a node
-            // that changes makes it suspect, and it runs only when a node's
-            // value moved. Otherwise it indexes every read.
-            if (capture.ownReads is { } own && capture.deps is { Count: not 0 } deps)
+            // A deterministic run repeats its reads, which revives the entry
+            // the run replaces. An effect that read dependency nodes indexes
+            // only its own reads and depends on the nodes: a node that
+            // changes makes it suspect, and it runs only when a node's value
+            // moved. Otherwise it indexes every read.
+            if (capture.ownReads is { } own && capture.deps is { Count: not 0 } deps && AllCurrent(deps))
             {
                 IdBuffer? replay = capture.reads;
                 capture = new GetterCaptureFrame(own, capture.gridReads, capture.valueReads, capture.constructedRows, capture.id,
@@ -446,9 +446,31 @@ namespace NeoCompose.Runtime
                 LinkDependencies(state.dependency, false, null, null);
         }
 
-        // Effects whose node dependencies changed, to
-        // verify before the drain decides what runs.
+        // Effects whose node dependencies changed, to verify before the
+        // drain decides what runs.
         private readonly List<GetterMemoEntry> pendingEffectSuspects = new();
+
+        /// <summary>
+        /// Indexes a capped effect on every row and cell its last run read.
+        /// The node links that queued it are spent and relink only when it
+        /// runs, so without this a change through a node would not queue it
+        /// again.
+        /// </summary>
+        private void ListenToEveryRead(EffectState state)
+        {
+            if (state.dependency is not { replayReads: { } full } entry)
+                return;
+            IdBuffer reads = RentReadList();
+            reads.AddRange(full);
+            GridReadBuffer? gridReads = null;
+            if (entry.gridReads is { } grid)
+            {
+                gridReads = RentGridReads();
+                gridReads.AddRange(grid);
+            }
+            state.dependency = IndexDependent(state.key, entry, new GetterCaptureFrame(reads, gridReads, null, null, 0));
+            LinkDependencies(state.dependency, false, null, null);
+        }
 
         private void VerifyEffectSuspects()
         {

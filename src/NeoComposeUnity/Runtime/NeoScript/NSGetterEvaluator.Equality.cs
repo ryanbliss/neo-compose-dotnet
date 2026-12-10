@@ -58,8 +58,10 @@ namespace NeoCompose.Runtime.NeoScript
 
         private static bool IsEnumValue(object value) => value is object?[] && enumValues.TryGetValue(value, out _);
 
-        // Whether a getter value is an enum option, for the notification cutoff.
-        internal static bool IsEnumSelection(object value) => IsEnumValue(value);
+        // Whether two getter values select the same enum option, or null
+        // when either is not an option.
+        internal static bool? EnumSelectionEquals(object a, object b) =>
+            IsEnumValue(a) && IsEnumValue(b) ? EnumValueEquals(a, b) : null;
 
         private static bool EnumValueEquals(object a, object b)
         {

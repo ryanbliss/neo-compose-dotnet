@@ -1078,6 +1078,7 @@ namespace NeoCompose.Runtime
             getterWatchersByRow.Clear();
             fieldReadWatches.Clear();
             anyChangeWatches.Clear();
+            ClearGetterBaselines();
             pendingGetterChanges.Clear();
             pendingGetterChangeSet.Clear();
             InvalidateGetterMemo();

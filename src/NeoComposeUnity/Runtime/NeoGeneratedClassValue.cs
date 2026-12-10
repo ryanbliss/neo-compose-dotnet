@@ -4,7 +4,6 @@
 #nullable enable
 
 using System;
-using System.Linq;
 using System.Collections.Generic;
 using NeoCompose.Runtime.Json;
 using UnityEngine;
@@ -843,7 +842,7 @@ namespace NeoCompose.Runtime
                     handler(new NeoChangedArgs<TFields>(changes, client.CurrentChangeSource));
                 }
                 watchedNode.OnChanged += Handle;
-                IDisposable? getters = WatchGetters(readersByKey.Keys.ToArray());
+                IDisposable? getters = WatchGetters(new List<string>(readersByKey.Keys));
                 if (getters is not null)
                     foreach (var pair in orderedReaders)
                         ReadGetter(pair.Key.Key);

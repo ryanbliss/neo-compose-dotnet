@@ -47,11 +47,16 @@ namespace NeoCompose.Runtime
                 && optionId == other.optionId;
         }
 
-        internal GetterValueSnapshot SnapshotGetterValue(GetterMemoEntry entry) =>
-            entry.forgotten || entry.valueless ? default : SnapshotGetterValue(entry.scalar, entry.row, entry.list);
+        private GetterValueSnapshot SnapshotGetterValue(GetterMemoEntry entry) =>
+            entry.forgotten || entry.valueless
+                ? default
+                : SnapshotGetterValue(entry.key.memberId, entry.scalar, entry.row, entry.list);
 
-        internal GetterValueSnapshot SnapshotGetterValue(
-            object? scalar, NeoScript.NSGetterEvaluator.RowReference? row, NeoScript.NSGetterEvaluator.MemoizedCollection? list)
+        private GetterValueSnapshot SnapshotGetterValue(
+            string memberId,
+            object? scalar,
+            NeoScript.NSGetterEvaluator.RowReference? row,
+            NeoScript.NSGetterEvaluator.MemoizedCollection? list)
         {
             if (row is not null)
             {
@@ -63,9 +68,12 @@ namespace NeoCompose.Runtime
             }
             if (list is not null)
             {
-                // An enum's memo holds its option id as a one-entry recipe.
+                // An enum's memo holds its option id as a one-entry recipe,
+                // which a one-string list getter's result also matches.
                 if (list is { entries: { Length: 1 } ids, entryMember: null, keys: null, isSet: false, row: null, detached: null, tuple: null }
-                    && ids[0] is string optionId)
+                    && ids[0] is string optionId
+                    && TryGetMember(memberId, out NSPropertyMember? member)
+                    && member.getter.typeInfo is EnumTypeInfo)
                     return new GetterValueSnapshot(null, null, default, optionId);
                 return default;
             }
@@ -84,7 +92,7 @@ namespace NeoCompose.Runtime
 
         private void NoteGetterBaseline(GetterMemoKey key, in GetterValueSnapshot before)
         {
-            if (before.comparable && getterWatchersByRow.ContainsKey(key.rowId))
+            if (before.comparable)
                 pendingGetterBaselines.TryAdd(key, before);
         }
 
@@ -98,14 +106,14 @@ namespace NeoCompose.Runtime
         {
             if (readKeys is null)
             {
-                Count(anyChangeWatches, node, delta);
+                AdjustWatchCount(anyChangeWatches, node, delta);
                 return;
             }
             for (int i = 0; i < readKeys.Count; i++)
-                Count(fieldReadWatches, (node, readKeys[i]), delta);
+                AdjustWatchCount(fieldReadWatches, (node, readKeys[i]), delta);
         }
 
-        private static void Count<TKey>(Dictionary<TKey, int> counts, TKey key, int delta)
+        private static void AdjustWatchCount<TKey>(Dictionary<TKey, int> counts, TKey key, int delta)
             where TKey : notnull
         {
             counts.TryGetValue(key, out int count);
@@ -165,14 +173,14 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>A shallow equality for a subscription's last delivered value.</summary>
-        internal static bool ShallowGetterValueEquals(object? before, object? after, NeoScript.NSGetterEvaluator.Context ctx)
+        private static bool ShallowGetterValueEquals(object? before, object? after, NeoScript.NSGetterEvaluator.Context ctx)
         {
             if (before is null || after is null)
                 return before is null && after is null;
             if (before is string or bool or double or int or long or float)
                 return before.Equals(after);
-            if (NeoScript.NSGetterEvaluator.IsEnumSelection(before) && NeoScript.NSGetterEvaluator.IsEnumSelection(after))
-                return before is object?[] { Length: 1 } l && after is object?[] { Length: 1 } r && Equals(l[0], r[0]);
+            if (NeoScript.NSGetterEvaluator.EnumSelectionEquals(before, after) is bool sameOption)
+                return sameOption;
             if (ReferenceEquals(before, after))
                 return true;
             // Class rows by id; a stored list keeps its id while its entries change.
@@ -216,6 +224,7 @@ namespace NeoCompose.Runtime
             if (entry.replayReads is { } old && !ReferenceEquals(old, replayReads))
                 ReturnReadList(old);
             entry.replayReads = null;
+            DropReplayGridReads(entry);
             entry.deps = null;
             if (!node)
             {
@@ -228,7 +237,39 @@ namespace NeoCompose.Runtime
             if (deps is null)
                 return;
             for (int i = 0; i < deps.Count; i++)
-                (deps[i].entry.dependents ??= new()).Add((entry, entry.depGeneration));
+                AddDependent(deps[i].entry, entry);
+        }
+
+        // Relinking leaves a dependent's older links in its nodes' lists,
+        // spent. A list compacts once it doubles, so a stable node read by
+        // getters and effects that rerun keeps only their live links.
+        private const int MinDependentsCompaction = 8;
+
+        private static readonly Predicate<(GetterMemoEntry dependent, int generation)> IsSpentLink =
+            link => link.generation != link.dependent.depGeneration || link.dependent.abandoned;
+
+        private static void AddDependent(GetterMemoEntry node, GetterMemoEntry dependent)
+        {
+            var links = node.dependents ??= new();
+            if (links.Count >= node.dependentsCompactAt)
+            {
+                links.RemoveAll(IsSpentLink);
+                node.dependentsCompactAt = Math.Max(MinDependentsCompaction, links.Count * 2);
+            }
+            links.Add((dependent, dependent.depGeneration));
+        }
+
+        /// <summary>
+        /// Whether every node a capture read is still current. A node its own
+        /// evaluation or run changed links nothing: the reader indexes every
+        /// row it read instead, as one that read no node does.
+        /// </summary>
+        private static bool AllCurrent(List<DependencyEdge> deps)
+        {
+            for (int i = 0; i < deps.Count; i++)
+                if (deps[i].entry is not { forgotten: false, abandoned: false, suspect: false })
+                    return false;
+            return true;
         }
 
         // A forgotten node makes every live dependent suspect. The links are
@@ -286,11 +327,8 @@ namespace NeoCompose.Runtime
                 return;
             }
             GetterValueSnapshot before = SnapshotGetterValue(entry);
-            if (ForgetMemoEntry(entry) && HasGetterWatchers)
-            {
+            if (ForgetMemoEntry(entry) && HasGetterWatchers && QueueGetterChange(entry.key))
                 NoteGetterBaseline(entry.key, before);
-                QueueGetterChange(entry.key);
-            }
         }
 
         /// <summary>
@@ -331,27 +369,55 @@ namespace NeoCompose.Runtime
                     return !entry.forgotten && !entry.abandoned;
             }
             // Still a node: relink, and rebuild the full reads from the
-            // current dependencies for enclosing captures that fold.
+            // current dependencies for enclosing captures that fold. Its own
+            // grid reads already hold every cell it read then, so the replay
+            // adds the cells its dependencies read now. The value ids it
+            // kept may name rows a dependency no longer reads: a dependency
+            // capture evaluates it again.
             entry.suspect = false;
             entry.depGeneration++;
+            entry.valueReads = null;
             IdBuffer replay = RentReadList();
             if (entry.reads is { } own)
                 replay.AddRange(own);
+            DropReplayGridReads(entry);
+            GridReadBuffer? replayGrid = null;
             if (deps is not null)
             {
                 for (int i = 0; i < deps.Count; i++)
                 {
                     GetterMemoEntry dep = deps[i].entry;
-                    (dep.dependents ??= new()).Add((entry, entry.depGeneration));
+                    AddDependent(dep, entry);
                     if ((dep.replayReads ?? dep.reads) is { } depReads)
                         replay.AddRange(depReads);
+                    if ((dep.replayGridReads ?? dep.gridReads) is { } depGrid)
+                    {
+                        if (replayGrid is null)
+                        {
+                            replayGrid = RentGridReads();
+                            if (entry.gridReads is { } ownGrid)
+                                replayGrid.AddRange(ownGrid);
+                        }
+                        replayGrid.AddRange(depGrid);
+                    }
                 }
             }
             KeepDistinct(replay);
             if (entry.replayReads is { } old)
                 ReturnReadList(old);
             entry.replayReads = replay;
+            replayGrid?.KeepDistinct(distinctGridReads);
+            entry.replayGridReads = replayGrid;
             return true;
+        }
+
+        private void DropReplayGridReads(GetterMemoEntry entry)
+        {
+            if (entry.replayGridReads is { } grid)
+            {
+                entry.replayGridReads = null;
+                ReturnGridReads(grid);
+            }
         }
 
         private GetterMemoEntry? CurrentDependency(GetterMemoEntry dep)

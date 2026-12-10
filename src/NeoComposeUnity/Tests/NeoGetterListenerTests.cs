@@ -315,8 +315,8 @@ namespace NeoCompose.Tests
                 if (path == "script")
                 {
                     // A script subscription's read does not track the entries
-                    // themselves (baseline too), so drive it with membership
-                    // changes: the list row keeps its id each time.
+                    // themselves, so drive it with membership changes: the
+                    // list row keeps its id each time.
                     scores.AddSerialized(NeoValueWritePayload.FromInt(9));
                     CollectionAssert.AreEqual(new[] { "1,2,9" }, heard, "The first add.");
                     WriteScore("score-0", 5);
@@ -340,6 +340,29 @@ namespace NeoCompose.Tests
                 view?.Dispose();
                 node?.Dispose();
             }
+        }
+
+        // A view drops a getter change that re-reads equal only when every
+        // listener on the node re-reads that getter. One that hears every
+        // change keeps it heard.
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AnAnyChangeWatcherKeepsEqualGetterChangesHeard(bool anyChange)
+        {
+            using Fixture fixture = Build();
+            using var node = new NeoMemberClassWritable(fixture.client, "member-watcher", "value-watcher", NeoValueOwnership.Save);
+            using var view = new GetterWatchView(fixture.client, node);
+            var heard = new List<int>();
+            using IDisposable sum = view.Watch("Sum", heard.Add);
+            using IDisposable? any = anyChange ? view.WatchAnyChange((_, _, _) => { }) : null;
+
+            fixture.client.RunTransaction(() =>
+            {
+                fixture.WriteLeft(1);
+                fixture.Write("watcher-right", "member-right", -1);
+            });
+
+            CollectionAssert.AreEqual(anyChange ? new[] { 0 } : Array.Empty<int>(), heard, "Sum stayed 0.");
         }
 
         // The handler re-reads the list it was given.
