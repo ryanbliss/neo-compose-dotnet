@@ -2641,10 +2641,19 @@ namespace NeoCompose.Runtime
                 // and insertions. Replaying by index would apply another entry's defaults.
                 string[]? stored = (materialized as ArrayMemberValue)?.value;
                 var membership = stored is null ? null : new HashSet<string>(stored, StringComparer.Ordinal);
-                foreach (var child in node.listChildren)
+                for (int index = 0; index < node.listChildren.Count; index++)
                 {
+                    VirtualExpansionNode child = node.listChildren[index];
                     if (membership is null || membership.Contains(child.virtualId))
                         OverlaySparseInstance(expansion, child, membership is null ? null : child.virtualId, ownership, instanceRoot);
+                    // An instance with its own recipe that took a constructed
+                    // entry's place answers for it, as in a materialized list.
+                    else if (index < stored!.Length
+                        && !node.listChildren.Exists(entry => entry.virtualId == stored[index])
+                        && TryGetReplayOverlay(ownership, stored[index], out MemberValue? replacement)
+                        && replacement is ObjectMemberValue replacementRoot
+                        && IsVirtualInstanceRoot(replacementRoot))
+                        OverlaySparseInstance(expansion, child, stored[index], ownership, instanceRoot);
                 }
                 return;
             }
