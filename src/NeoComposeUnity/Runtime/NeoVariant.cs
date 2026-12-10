@@ -366,6 +366,11 @@ namespace NeoCompose.Runtime
         /// handle and the evaluator share one implementation: the `Initialize`
         /// closure (or, for the base selection, the class's own declared
         /// construction), then `Overrides`, then `ChildOverrides`.
+        ///
+        /// <para>A named variant's new instance runs that path as its root's
+        /// first expansion (#638), so it constructs once and its snapshot is
+        /// what a spawn or a <c>ToVariant</c> restores. Inside a replay the
+        /// path runs in place, as the replay's construction.</para>
         /// </summary>
         internal static NeoMemberClassWritable InitializeNode(
             NeoClient client,
@@ -374,6 +379,13 @@ namespace NeoCompose.Runtime
             object? lookupRow = null,
             string? lookupRowValueId = null)
         {
+            if (record is not null && !client.IsReplayingVirtualInstance)
+            {
+                // A row the expansion can't name fails in LookupArguments, as in a replay.
+                string? rowValueId = lookupRowValueId ?? (lookupRow as INeoValueReference)?.valueId;
+                if (lookupRow is null || rowValueId is not null)
+                    return VariantInstanceNode(client, record, client.AddVariantInstanceRoot(record, rowValueId));
+            }
             NeoMemberClassWritable node;
             if (record is null)
             {
@@ -410,11 +422,6 @@ namespace NeoCompose.Runtime
             }
             // `Apply` deliberately does not run on this path (§4.1).
             ApplyDeclarativeHalves(client, record, node, NeoValueOwnership.Session);
-            // The construction below the closure already stamped its
-            // constructor pair (P75 §4). Recording the variant on top is what
-            // makes the row replay through the SAME declarative layer it was
-            // built from, rather than through the class's own construction.
-            client.StampConstructedVariantInstance(node, record, lookupRowValueId);
             return node;
         }
 
@@ -450,8 +457,6 @@ namespace NeoCompose.Runtime
                 || (node.value?.id is string valueId && client.IsInsideAnotherExpansion(valueId));
             if (!inPlace && !client.IsReplayingVirtualInstance && !client.IsPreparingVariant)
             {
-                if (record is not null)
-                    client.ExpandInitializedVariantRoot(node, ownership, record.id, lookupRowValueId);
                 client.PrepareVariantApply(node, scoped => ApplyToNode(client, record, scoped,
                     ownership, lookupRow, lookupRowValueId));
                 return;
@@ -876,6 +881,14 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException(
                     $"Variant '{DescribeVariant(record)}' Initialize produced value '{producedValueId}', which has no object row.");
             }
+            NeoMemberClassWritable node = VariantInstanceNode(client, record, row);
+            RequireClosedTarget(client, record, node);
+            return node;
+        }
+
+        /// <summary>The Session view of a variant's new instance.</summary>
+        private static NeoMemberClassWritable VariantInstanceNode(NeoClient client, VariantRecord record, ObjectMemberValue row)
+        {
             string producedClassId = row.classId ?? record.classId;
             var factoryMember = new ClassMember
             {
@@ -892,14 +905,12 @@ namespace NeoCompose.Runtime
                 updatedAt = row.updatedAt,
             };
             using var wrapperReads = client.SuppressValueReads();
-            var node = new NeoMemberClassWritable(
+            return new NeoMemberClassWritable(
                 client,
                 factoryMember,
-                producedValueId,
+                row.id,
                 NeoValueOwnership.Session,
                 bindsOnRead: true);
-            RequireClosedTarget(client, record, node);
-            return node;
         }
 
         /// <summary>

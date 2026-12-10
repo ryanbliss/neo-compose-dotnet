@@ -77,7 +77,9 @@ namespace NeoCompose.Tests
         /// <summary>
         /// A field write over a stored row commits no plan: a placed crop's
         /// SortPoint, and a plain class's Progress. The crop's Position still
-        /// commits one, which validates and indexes the move.
+        /// commits one, which validates and indexes the move. A spawned crop
+        /// keeps its construction sparse, as after a cold load, so its first
+        /// SortPoint write materializes the row.
         /// </summary>
         [Test]
         public void FieldWritesOutsideAPlacementCommitNoPlan()
@@ -85,6 +87,7 @@ namespace NeoCompose.Tests
             using NeoClient client = Client();
             InvokeProbe(client, "Setup", 2);
             InvokeProbe(client, "SetupTally");
+            InvokeProbe(client, "MoveCropSortX", 1, 3);
             int plans = 0;
             client.OnWritableValuesPublished += (_, _) => plans++;
 

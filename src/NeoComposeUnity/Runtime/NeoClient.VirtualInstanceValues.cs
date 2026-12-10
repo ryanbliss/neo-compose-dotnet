@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text;
 using NeoCompose.Runtime.Json;
@@ -1048,73 +1049,44 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// P75 acceptance criterion 3 — records the variant a runtime
-        /// <c>Variants.X.Initialize()</c> was built from on the row it
-        /// produced, then expands it so members the construction left at
-        /// their declared values resolve through the virtual layer instead of
-        /// being frozen at construction time.
-        ///
-        /// <para>The Base selection needs nothing here: its construction
-        /// already stamped the constructor pair, which is the whole recipe.
-        /// </para>
+        /// A variant's new instance as its root's first expansion. The
+        /// construction runs once, inside that expansion, and its snapshot is
+        /// what a spawn or the first <c>ToVariant</c> restores.
         /// </summary>
-        internal void StampConstructedVariantInstance(
-            NeoMemberClassWritable node,
-            VariantRecord? record,
-            string? lookupRowValueId)
+        internal ObjectMemberValue AddVariantInstanceRoot(VariantRecord record, string? lookupRowValueId)
         {
-            if (record is null)
-                return;
-            // A replay constructs a throwaway graph by calling straight back
-            // into this path. Expanding it there would recurse without bound,
-            // and its rows are discarded anyway.
-            if (isReplayingVirtualInstance)
-                return;
-            ObjectMemberValue source = node.value
-                ?? throw new InvalidOperationException(
-                    $"Variant '{record.id}' produced a node with no backing value row.");
-            // A fresh Session construction already contains the initializer's
-            // result. Recording its recipe must not execute that recipe again.
-            // Reselections and roots already expanded retain the normal write path.
-            if (node.ownership == NeoValueOwnership.Session
-                && source.instanceVariantId is null
-                && !virtualRootByFootprintId.ContainsKey(source.id))
+            NeoTimestamp now = NeoTimestamp.Now();
+            var root = new ObjectMemberValue
             {
-                source.instanceVariantId = record.id;
-                source.instanceVariantRowValueId = lookupRowValueId;
-                return;
+                id = Guid.NewGuid().ToString(),
+                createdAt = now,
+                updatedAt = now,
+                classId = record.classId,
+                value = new Dictionary<string, string>(),
+                instanceVariantId = record.id,
+                instanceVariantRowValueId = lookupRowValueId,
+                // The variant's closed target (P127 §4.9).
+                genericBindings = record.typeArguments is { Count: > 0 } arguments
+                    ? new Dictionary<string, TypeBinding>(arguments, StringComparer.Ordinal)
+                    : null,
+            };
+            var plan = new NeoWritePlan(this);
+            plan.Set(NeoValueOwnership.Session, root, silent: true);
+            try
+            {
+                plan.Commit();
             }
-            var root = (ObjectMemberValue)CloneRowForWrite(source);
-            root.instanceVariantId = record.id;
-            root.instanceVariantRowValueId = lookupRowValueId;
-            SetWritableValue(node.ownership, root, "instanceVariantId");
+            // The recipe's own error, as when Initialize() ran it outside a replay.
+            catch (InvalidOperationException error) when (error.Data[ReplayRootKey] as string == root.id && error.InnerException is not null)
+            {
+                ExceptionDispatchInfo.Capture(error.InnerException).Throw();
+                throw;
+            }
+            return root;
         }
 
-        /// <summary>
-        /// A root built by <c>Variants.X.Initialize()</c> carries its complete
-        /// graph and is not expanded until something replays it. Reselecting
-        /// that same variant replays nothing, yet still clears the pins its
-        /// declarative layer answers; without this root's expansion, a pin
-        /// under a materialized nested Class replays that nested row's own
-        /// declaration default instead of the variant. Expand it first, as
-        /// loading it does. A root inside any expansion, its own or an
-        /// enclosing one, is already overlaid.
-        /// </summary>
-        internal void ExpandInitializedVariantRoot(
-            NeoMemberClassWritable node,
-            NeoValueOwnership ownership,
-            string variantId,
-            string? rowValueId)
-        {
-            if (node.value?.id is not string valueId
-                || virtualRootByFootprintId.ContainsKey(valueId)
-                || !TryGetOverlaidValue(ownership, valueId, out ObjectMemberValue? root)
-                || root.instanceVariantId != variantId
-                || root.instanceVariantRowValueId != rowValueId)
-                return;
-            ExpandVirtualInstanceRoot(root);
-            RefreshVirtualWrapperTree(node);
-        }
+        // Names the root on the error its failed replay throws.
+        private const string ReplayRootKey = "NeoReplayRootId";
 
         internal void RefreshVirtualInstanceVariant(
             NeoMemberClassWritable node,
@@ -1586,7 +1558,10 @@ namespace NeoCompose.Runtime
             {
                 throw new InvalidOperationException(
                     $"P75 could not replay sparse instance '{instanceRoot.id}' of class '{instanceRoot.classId}'. {error.Message}",
-                    error);
+                    error)
+                {
+                    Data = { [ReplayRootKey] = instanceRoot.id }
+                };
             }
             finally
             {
@@ -2604,12 +2579,27 @@ namespace NeoCompose.Runtime
                 // and insertions. Replaying by index would apply another entry's defaults.
                 string[]? stored = (materialized as ArrayMemberValue)?.value;
                 var membership = stored is null ? null : new HashSet<string>(stored, StringComparer.Ordinal);
-                foreach (var child in node.listChildren)
+                HashSet<string>? constructed = null;
+                for (int index = 0; index < node.listChildren.Count; index++)
                 {
+                    VirtualExpansionNode child = node.listChildren[index];
                     if (membership is null || membership.Contains(child.virtualId))
                         OverlaySparseInstance(expansion, child, membership is null ? null : child.virtualId, ownership, instanceRoot);
+                    else if (index < stored!.Length && ReplacesConstructedEntry(stored[index]))
+                        OverlaySparseInstance(expansion, child, stored[index], ownership, instanceRoot);
                 }
                 return;
+
+                // An instance with its own recipe that took a constructed
+                // entry's place answers for it, as in a materialized list.
+                bool ReplacesConstructedEntry(string storedId)
+                {
+                    constructed ??= node.listChildren.Select(entry => entry.virtualId).ToHashSet(StringComparer.Ordinal);
+                    return !constructed.Contains(storedId)
+                        && TryGetReplayOverlay(ownership, storedId, out MemberValue? replacement)
+                        && replacement is ObjectMemberValue replacementRoot
+                        && IsVirtualInstanceRoot(replacementRoot);
+                }
             }
             // Fully materialized constructor lists have fresh row IDs. Their
             // authored child overrides still correspond by constructor position.

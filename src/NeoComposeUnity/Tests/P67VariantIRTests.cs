@@ -162,14 +162,18 @@ namespace NeoCompose.Tests
             Assert.AreEqual("up", ReadLabel(client, node));
         }
 
+        /// <summary>
+        /// #638: Initialize() builds the instance as its root's first
+        /// expansion, so the constructor runs once and nothing replays it.
+        /// </summary>
         [Test]
         public void VariantInitializeDoesNotReplayItsFreshConstruction()
         {
             using NeoClient client = LoadClient();
             int before = client.VirtualConstructionCount;
             var node = NeoVariantSupport.InitializeNode(client, WidgetClassId, client.variants["variant-up"]);
-            Assert.AreEqual(before, client.VirtualConstructionCount, "Recording creation provenance must not reconstruct a fresh instance.");
             Assert.AreEqual("up", ReadLabel(client, node));
+            Assert.AreEqual(1, client.VirtualConstructionCount - before, "Recording creation provenance must not reconstruct a fresh instance.");
         }
 
         [Test]
@@ -197,6 +201,88 @@ namespace NeoCompose.Tests
             NeoVariantSupport.ApplyToNode(reopened, reopened.variants["variant-plain"], restored, restored.ownership);
             Assert.AreEqual("plain", ReadLabel(reopened, restored));
             Assert.AreEqual(1d, restored.Get<NeoMemberClassWritable>("Data").Get<NeoMemberIntWritable>("Count").value!.value);
+        }
+
+        /// <summary>
+        /// #638: a new instance stays sparse until it is adopted. A write
+        /// made before then goes with it into the save, whether the save
+        /// takes the instance itself or a copy because Session still holds it.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void WritesBeforeAdoptionReachTheSave(bool sessionHeld)
+        {
+            ProjectData data = BuildVariantProjectData();
+            AddHeldWidget(data);
+            if (sessionHeld)
+                AddSessionHeldWidget(data);
+            StringMember note = StringField("widget-note", "Note");
+            note.Storage = NeoMemberStorage.Inherit;
+            data.members[note.id] = note;
+            data.classes[WidgetClassId].schema["Note"] = note.id;
+            string saved;
+            using (NeoClient client = NeoTestSaveStack.ClientFromSchema(data))
+            {
+                var node = NeoVariantSupport.InitializeNode(client, WidgetClassId, client.variants["variant-plain"]);
+                if (sessionHeld)
+                    client.session.SetSerializedValue("SessionHeld", NeoValueWritePayload.FromValueReference(node.value!.id));
+                node.Get<NeoMemberStringWritable>("Note").Set("written");
+                client.save.SetSerializedValue("Held", NeoValueWritePayload.FromValueReference(node.value!.id));
+                Assert.AreEqual("written", client.save.Get<NeoMemberClass>("Held").Get<NeoMemberString>("Note").value?.value);
+                saved = client.SerializeSaveData();
+            }
+            using NeoClient reopened = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: saved);
+            var held = reopened.save.Get<NeoMemberClass>("Held");
+            Assert.AreEqual("written", held.Get<NeoMemberString>("Note").value?.value);
+            Assert.AreEqual("plain", ReadLabel(reopened, held));
+        }
+
+        /// <summary>
+        /// #638: C#'s lookup <c>Initialize(row)</c> records the row it was
+        /// given, so the instance constructs once and its save loads.
+        /// </summary>
+        [Test]
+        public void LookupInitializeFromCSharpRecordsItsRow()
+        {
+            ProjectData data = BuildVariantProjectData();
+            AddHeldWidget(data);
+            string saved;
+            using (NeoClient client = NeoTestSaveStack.ClientFromSchema(data))
+            {
+                int constructions = client.VirtualConstructionCount;
+                var node = NeoVariantSupport.InitializeNode(
+                    client, WidgetClassId, client.variants["variant-lookup"], new RowReference("value-target"));
+                Assert.AreEqual("value-target", ((ObjectMemberValue)node.value!).instanceVariantRowValueId);
+                Assert.AreEqual(1, client.VirtualConstructionCount - constructions);
+                client.save.SetSerializedValue("Held", NeoValueWritePayload.FromValueReference(node.value!.id));
+                Assert.AreEqual(1, client.VirtualConstructionCount - constructions);
+                saved = client.SerializeSaveData();
+            }
+            using NeoClient reopened = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: saved);
+            var held = (ObjectMemberValue)reopened.save.Get<NeoMemberClass>("Held").value!;
+            Assert.AreEqual("variant-lookup", held.instanceVariantId);
+            Assert.AreEqual("value-target", held.instanceVariantRowValueId);
+        }
+
+        /// <summary>
+        /// #638: Initialize()'s construction runs inside its root's first
+        /// expansion, but its error is the recipe's own, as before.
+        /// </summary>
+        [Test]
+        public void VariantInitializeThrowsTheRecipesOwnError()
+        {
+            ProjectData data = BuildVariantProjectData();
+            using NeoClient client = NeoTestSaveStack.ClientFromSchema(data);
+            ((DelegateMemberValue)data.values["value-plain-initialize"]).value!.action!.instructions =
+                new Instruction[] { Return(ClassConstructorPointer("missing-variant-class")) };
+            int sessionRows = client.sessionValues.Count;
+
+            Exception error = Assert.Catch(() => NeoVariantSupport.InitializeNode(
+                client, WidgetClassId, client.variants["variant-plain"]))!;
+
+            StringAssert.DoesNotContain("could not replay", error.Message);
+            StringAssert.Contains("missing-variant-class", error.Message);
+            Assert.AreEqual(sessionRows, client.sessionValues.Count, "A failed Initialize leaves no root.");
         }
 
         [Test]
@@ -302,18 +388,22 @@ namespace NeoCompose.Tests
         }
 
         /// <summary>
-        /// ToVariant replays the root's construction after Apply has written.
-        /// When that replay fails, nothing the closure wrote is published.
+        /// ToVariant restores the root's construction and runs Apply. When
+        /// the swap fails after Apply has written, nothing the closure wrote
+        /// is published.
         /// </summary>
         [Test]
-        public void VariantApplyRejectsFailedReplayWithoutPublishingItsClosureWrites()
+        public void VariantApplyRejectsAFailedSwapWithoutPublishingItsClosureWrites()
         {
             ProjectData data = BuildVariantProjectData();
             using NeoClient client = NeoTestSaveStack.ClientFromSchema(data);
             string targetId = NeoVariantSupport.InitializeNode(
                 client, WidgetClassId, client.variants["variant-plain"]).value!.id;
-            ((DelegateMemberValue)data.values["value-plain-initialize"]).value!.action!.instructions =
-                new Instruction[] { Return(ClassConstructorPointer("missing-variant-class")) };
+            var apply = ((DelegateMemberValue)data.values["value-up-apply"]).value!.action!;
+            apply.instructions = new List<Instruction>(apply.instructions)
+            {
+                new ThrowInstruction { type = InstructionKind.Throw, pointer = Literal("apply failed") },
+            }.ToArray();
             string beforeSession = Newtonsoft.Json.JsonConvert.SerializeObject(client.sessionValues);
             string beforeSave = client.SerializeSaveData();
             int changes = 0;
@@ -535,6 +625,9 @@ namespace NeoCompose.Tests
 
             Assert.AreEqual("plain", ReadLabel(client, node));
             Assert.AreEqual(1d, node.Get<NeoMemberClassWritable>("Data").Get<NeoMemberIntWritable>("Count").value?.value);
+            // Up's Apply writes Trace once; after that a cycle adds no rows.
+            NeoVariantSupport.ApplyToNode(client, client.variants["variant-up"], node, node.ownership);
+            NeoVariantSupport.ApplyToNode(client, client.variants["variant-plain"], node, node.ownership);
             int sessionRows = client.sessionValues.Count;
             NeoVariantSupport.ApplyToNode(client, client.variants["variant-up"], node, node.ownership);
             NeoVariantSupport.ApplyToNode(client, client.variants["variant-plain"], node, node.ownership);
@@ -594,7 +687,8 @@ namespace NeoCompose.Tests
         /// Overrides answer the Label its own Apply pins, and clearing that pin
         /// changes what a replay reads, so that swap replays again. After the
         /// root's first expansion no replay runs the constructor: each expands
-        /// the stored construction snapshot.
+        /// the stored construction snapshot. Initialize() is that first
+        /// expansion (#638).
         /// </summary>
         [Test]
         public void VariantApply_ReplaysTheRootAgainOnlyForAClearedPin()
@@ -602,11 +696,10 @@ namespace NeoCompose.Tests
             using NeoClient client = NeoTestSaveStack.ClientFromSchema(BuildVariantProjectData());
             NeoMemberClassWritable node = NeoVariantSupport.InitializeNode(
                 client, WidgetClassId, client.variants["variant-plain"]);
-            // Initialize() stores the whole graph, which the first swap unpins.
-            // That swap is the root's first expansion: it constructs once.
+            // The first swap restores Initialize()'s construction.
             int constructions = client.VirtualConstructionCount;
             NeoVariantSupport.ApplyToNode(client, client.variants["variant-up"], node, node.ownership);
-            Assert.AreEqual(1, client.VirtualConstructionCount - constructions);
+            Assert.AreEqual(constructions, client.VirtualConstructionCount);
             int before = client.VirtualReplayCount;
             constructions = client.VirtualConstructionCount;
 
@@ -1592,6 +1685,31 @@ namespace NeoCompose.Tests
             StringAssert.Contains("but the instance binds it to 'string'", error.Message);
         }
 
+        /// <summary>
+        /// #638: a generic variant's new instance stores the closed target
+        /// its record names, so it keeps its arguments in a slot that spells
+        /// none, and through a reload.
+        /// </summary>
+        [Test]
+        public void GenericVariantInitializeStampsItsClosedTarget()
+        {
+            ProjectData data = GenericWidgetProjectData();
+            AddHeldWidget(data);
+            string saved;
+            using (NeoClient client = NeoTestSaveStack.ClientFromSchema(data))
+            {
+                var node = NeoVariantSupport.InitializeNode(client, WidgetClassId, client.variants["variant-up"]);
+                Assert.AreEqual(TestTypeBindings.Of(MemberKind.Int), ((ObjectMemberValue)node.value!).genericBindings![WidgetParamT]);
+                node.Get<NeoMemberIntWritable>("Payload").Set(7);
+                client.save.SetSerializedValue("Held", NeoValueWritePayload.FromValueReference(node.value!.id));
+                saved = client.SerializeSaveData();
+            }
+            using NeoClient reopened = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: saved);
+            var held = reopened.save.Get<NeoMemberClass>("Held");
+            Assert.AreEqual("up", ReadLabel(reopened, held));
+            Assert.AreEqual(7d, held.Get<NeoMemberInt>("Payload").value?.value);
+        }
+
         [Test]
         public void GenericVariantRefusesAnInitializeThatBuildsAnotherConstruction()
         {
@@ -1604,7 +1722,10 @@ namespace NeoCompose.Tests
             Exception error = Assert.Catch(() => NeoVariantSupport.InitializeNode(
                 client, WidgetClassId, client.variants["variant-up"]))!;
 
-            StringAssert.Contains("but the instance binds it to 'string'", error.Message);
+            // #638: Initialize() constructs as its root's first expansion,
+            // which closes the construction to the variant's target, as a
+            // cold load does.
+            StringAssert.Contains("type argument 'widget-param-t' does not match closed class 'widget-class'", error.Message);
         }
 
         [Test]
@@ -2495,6 +2616,38 @@ namespace NeoCompose.Tests
             // The authored widget carries its evaluated field like an export does.
             ((ObjectMemberValue)data.values["value-target"]).value!["Data"] = "value-target-data";
             data.values["value-target-data"] = ObjectValue("value-target-data", BoxClassId);
+        }
+
+        /// <summary>A Session-held <c>Widget? SessionHeld</c> on the root class.</summary>
+        private static void AddSessionHeldWidget(ProjectData data)
+        {
+            data.members["root-session-held"] = new ClassMember
+            {
+                id = "root-session-held",
+                projectId = ProjectId,
+                name = "SessionHeld",
+                kind = MemberKind.Class,
+                DeclaredClassId = WidgetClassId,
+                Requirement = NeoMemberRequirementKind.Optional,
+                Storage = NeoMemberStorage.Session,
+                createdAt = "x",
+                updatedAt = "x",
+            };
+            data.classes["root-class"].schema["SessionHeld"] = "root-session-held";
+        }
+
+        /// <summary>A C# handle to a stored row, as a generated wrapper is.</summary>
+        private sealed class RowReference : INeoValueReference
+        {
+            internal RowReference(string valueId)
+            {
+                this.valueId = valueId;
+            }
+
+            public string? valueId
+            {
+                get;
+            }
         }
 
         /// <summary>

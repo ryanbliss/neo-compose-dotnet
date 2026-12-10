@@ -77,6 +77,13 @@ namespace NeoCompose.Runtime
             private set;
         }
 
+        private readonly Dictionary<string, int> constructorRuns = new(StringComparer.Ordinal);
+
+        /// <summary>Runs of the class's declared constructor chain, live or replayed, nested ones included.</summary>
+        internal int ConstructorRunCount(string classId) => constructorRuns.GetValueOrDefault(classId);
+
+        internal void CountConstructorRun(string classId) => constructorRuns[classId] = ConstructorRunCount(classId) + 1;
+
         private bool HasVariants(string? classId)
         {
             if (classId is null || data.variants is not { Count: > 0 } variants)
