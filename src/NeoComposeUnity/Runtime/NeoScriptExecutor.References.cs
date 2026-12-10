@@ -64,6 +64,8 @@ namespace NeoCompose.Runtime
             NeoScriptScope scope,
             NSGetterEvaluator.Context ctx)
         {
+            if (assigned is null)
+                NSGetterEvaluator.AssertTargetTakesNull(slot, place, ctx);
             if (place is null)
             {
                 WriteEntry(client, target, slot, containerId, assigned, ctx);

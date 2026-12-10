@@ -106,7 +106,7 @@ namespace NeoCompose.Tests
             using NeoClient client = Client(data);
             var context = new NSGetterEvaluator.Context(client, null, null, NeoValueOwnership.Asset);
             var getter = OmittedGetter(OmittedKey(OmittedKey(OmittedRow(assetsMember.valueId!), "Season"), key));
-            StringAssert.Contains($"The given key '{key}' was not present in the dictionary.", Assert.Catch(() => NSGetterEvaluator.Evaluate(getter, context)).Message);
+            StringAssert.Contains($"Missing key '{key}' on object", Assert.Catch(() => NSGetterEvaluator.Evaluate(getter, context)).Message);
         }
 
         [TestCase(false)]

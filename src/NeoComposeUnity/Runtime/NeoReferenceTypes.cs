@@ -406,10 +406,16 @@ namespace NeoCompose.Runtime
         /// <summary>
         /// Whether a row whose stored type is <paramref name="stored"/> fits a
         /// slot reference to <paramref name="target"/> (P112 §4.3). A slot
-        /// reference also writes the target, so the fit is exact, nullability
-        /// included.
+        /// reference also writes the target, so the fit is exact apart from
+        /// the outer <c>?</c> (#3157): a <c>Reference&lt;T?&gt;</c> fits a
+        /// <c>T</c> row, which still refuses a null write, and a
+        /// <c>Reference&lt;T&gt;</c> fits a <c>T?</c> row only when the row is
+        /// readonly, the slot the compiler's <c>Reference(x)</c> narrows once
+        /// <c>x</c> is null-checked. The server's <c>referenceTargetFits</c>.
         /// </summary>
-        internal static bool SlotFits(TypeInfo stored, TypeInfo target) => InvariantlyEqual(stored, target);
+        internal static bool SlotFits(TypeInfo stored, TypeInfo target, NeoMemberMutabilityKind row) =>
+            ShapesEqual(stored, target)
+            && (stored.required || !target.required || row == NeoMemberMutabilityKind.ReadOnly);
 
         /// <summary>
         /// P113 §3.6. The type a class row has as a reference target: its
@@ -862,10 +868,15 @@ namespace NeoCompose.Runtime
             TypeInfo stored,
             TypeInfo target)
         {
-            string storedName = Format(client, stored);
-            string article = storedName.Length > 0 && "aeiouAEIOU".IndexOf(storedName[0]) >= 0 ? "an" : "a";
-            return $"{subject} target '{targetId}' is {article} {storedName}, but the reference declares {Format(client, target)}.";
+            return $"{subject} target '{targetId}' is {WithArticle(Format(client, stored))}, but the reference declares {Format(client, target)}.";
         }
+
+        /// <summary>#3157. A <c>Reference&lt;T?&gt;</c> naming a <c>T</c> row writes null. The server's <c>referenceNullError</c>.</summary>
+        internal static string NullError(NeoClient client, string subject, string targetId, TypeInfo stored) =>
+            $"{subject} target '{targetId}' is {WithArticle(Format(client, stored))}, which can't hold null.";
+
+        private static string WithArticle(string typeName) =>
+            $"{(typeName.Length > 0 && "aeiouAEIOU".IndexOf(typeName[0]) >= 0 ? "an" : "a")} {typeName}";
 
         /// <summary>
         /// The server's <c>typeInfosInvariantlyEqual</c> with

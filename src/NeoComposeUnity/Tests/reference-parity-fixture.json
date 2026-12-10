@@ -1,5 +1,5 @@
 {
-  "$comment": "P112 §12 cross-runtime reference parity fixture. Each case calls a static Probe function of `source` on a fresh session; `returns` pins its result and `refuses` a fragment of the error it throws. The web half runs the cases through `neo test`; the Unity half runs them over a `neo export` of the same source. `Entry`, `EntryRemoved`, and `HeldWrite` read a bound reference to a scalar entry, which source can't select (an entry has no path), so each host's own test seeds that selection and runs them. Vendor this file verbatim.",
+  "$comment": "P112 §12 cross-runtime reference parity fixture. Each case calls a static Probe function of `source` on a fresh session; `returns` pins its result and `refuses` a fragment of the error it throws. The web half runs the cases through `neo test`; the Unity half runs them over a `neo export` of the same source. `Entry`, `EntryRemoved`, and `HeldWrite` read a bound reference to a scalar entry, which source can't select (an entry has no path), so each host's own test seeds that selection and runs them. Vendor this file verbatim. `fits` judges a slot reference's target against a row's stored type and mutability (0 mutable, 1 readonly) directly, for the rows source can't build.",
   "source": [
     "enum Mood { Calm, Happy }",
     "",
@@ -140,6 +140,26 @@
     "  public static int NewRefArgument() { return Probe.FillRefs(new()); }",
     "  public static Dictionary<string, Reference<int>> NewRefMap() { return new(); }",
     "  public static int NewRefReturn() { var g = Probe.G; var m = Probe.NewRefMap(); m[\"c\"] = Reference(g.Count); var r = m[\"c\"]; r = 5; return g.Count; }",
+    "  public static string ShowLook(Item item) { var v = Probe.Screen; v.Look = item.Ready != null ? Reference(item.Ready) : Reference(item.Placed); return v.Look; }",
+    "  public static string ReadonlyLook() { return Probe.ShowLook(Probe.Plain); }",
+    "  public static string OverrideLook() { return Probe.ShowLook(Probe.Ripe); }",
+    "  public static int WidenedLook() { var v = Probe.Screen; v.Maybe = Reference(v.Spare); int? before = v.Maybe; v.Maybe = 6; return (before ?? 0) * 10 + v.Spare; }",
+    "  public static int WidenedNull() { var v = Probe.Screen; v.Maybe = Reference(v.Spare); v.Maybe = null; return v.Spare; }",
+    "  @storage(allowed: .Session) public static Item Plain = new();",
+    "  @storage(allowed: .Session) public static Item Ripe = new RipeItem();",
+    "  @storage(allowed: .Session) public static View Screen = new();",
+    "}",
+    "",
+    "class Item { @settings(format: .Plain) public virtual readonly string? Ready = \"ready\"; @settings(format: .Plain) public readonly string Placed = \"placed\"; }",
+    "",
+    "class RipeItem : Item { @settings(format: .Plain) public override readonly string? Ready = \"ripe\"; }",
+    "",
+    "class View {",
+    "  public int Spare = 2;",
+    "  @settings(format: .Plain) public string Shown = \"none\";",
+    "  public Reference<string> Look;",
+    "  public Reference<int?> Maybe;",
+    "  public View() { this.Look = Reference(this.Shown); this.Maybe = Reference(this.Spare); }",
     "}"
   ],
   "returns": {
@@ -186,7 +206,10 @@
     "TypedBoxRef": 4,
     "NewRefList": 61,
     "NewRefArgument": 81,
-    "NewRefReturn": 5
+    "NewRefReturn": 5,
+    "ReadonlyLook": "ready",
+    "OverrideLook": "ripe",
+    "WidenedLook": 26
   },
   "refuses": {
     "ReadonlyTarget": "`Gauge.Fixed` is readonly, so",
@@ -200,6 +223,69 @@
     "ReplacedRead": "which no longer exists",
     "ReplacedReadLocal": "which no longer exists",
     "EntryReplaced": "which no longer exists",
-    "StaticReplaced": "which no longer exists"
-  }
+    "StaticReplaced": "which no longer exists",
+    "WidenedNull": "is an int, which can't hold null."
+  },
+  "fits": [
+    {
+      "case": "readonly int? row, Reference<int>",
+      "stored": {
+        "type": 2,
+        "required": false
+      },
+      "target": {
+        "type": 2,
+        "required": true
+      },
+      "mutability": 1,
+      "fits": true
+    },
+    {
+      "case": "mutable int? row, Reference<int>",
+      "stored": {
+        "type": 2,
+        "required": false
+      },
+      "target": {
+        "type": 2,
+        "required": true
+      },
+      "mutability": 0,
+      "fits": false
+    },
+    {
+      "case": "int row, Reference<int?>",
+      "stored": {
+        "type": 2,
+        "required": true
+      },
+      "target": {
+        "type": 2,
+        "required": false
+      },
+      "mutability": 0,
+      "fits": true
+    },
+    {
+      "case": "readonly Reference<int?> row, Reference<Reference<int>>",
+      "stored": {
+        "type": 29,
+        "required": true,
+        "targetTypeInfo": {
+          "type": 2,
+          "required": false
+        }
+      },
+      "target": {
+        "type": 29,
+        "required": true,
+        "targetTypeInfo": {
+          "type": 2,
+          "required": true
+        }
+      },
+      "mutability": 1,
+      "fits": false
+    }
+  ]
 }
