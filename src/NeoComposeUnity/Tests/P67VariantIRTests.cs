@@ -275,12 +275,14 @@ namespace NeoCompose.Tests
             using NeoClient client = NeoTestSaveStack.ClientFromSchema(data);
             ((DelegateMemberValue)data.values["value-plain-initialize"]).value!.action!.instructions =
                 new Instruction[] { Return(ClassConstructorPointer("missing-variant-class")) };
+            int sessionRows = client.sessionValues.Count;
 
             Exception error = Assert.Catch(() => NeoVariantSupport.InitializeNode(
                 client, WidgetClassId, client.variants["variant-plain"]))!;
 
             StringAssert.DoesNotContain("could not replay", error.Message);
             StringAssert.Contains("missing-variant-class", error.Message);
+            Assert.AreEqual(sessionRows, client.sessionValues.Count, "A failed Initialize leaves no root.");
         }
 
         [Test]
@@ -2616,10 +2618,6 @@ namespace NeoCompose.Tests
             data.values["value-target-data"] = ObjectValue("value-target-data", BoxClassId);
         }
 
-        /// <summary>
-        /// Adds an optional Save-held <c>Widget? Held</c> to the root class.
-        /// No root row assigns it.
-        /// </summary>
         /// <summary>A Session-held <c>Widget? SessionHeld</c> on the root class.</summary>
         private static void AddSessionHeldWidget(ProjectData data)
         {
@@ -2638,6 +2636,7 @@ namespace NeoCompose.Tests
             data.classes["root-class"].schema["SessionHeld"] = "root-session-held";
         }
 
+        /// <summary>A C# handle to a stored row, as a generated wrapper is.</summary>
         private sealed class RowReference : INeoValueReference
         {
             internal RowReference(string valueId)
@@ -2651,6 +2650,10 @@ namespace NeoCompose.Tests
             }
         }
 
+        /// <summary>
+        /// Adds an optional Save-held <c>Widget? Held</c> to the root class.
+        /// No root row assigns it.
+        /// </summary>
         private static void AddHeldWidget(ProjectData data)
         {
             data.members["root-held"] = new ClassMember
