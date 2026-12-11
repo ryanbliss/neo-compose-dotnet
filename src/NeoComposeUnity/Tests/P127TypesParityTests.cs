@@ -863,8 +863,7 @@ namespace NeoCompose.Tests
         private static NeoClient Client()
         {
             Assert.That(Directory.Exists(Path.Combine(PackageRoot, "P127TypesParity/Generated")), Is.True, "Vendor the compiled types generated artifact.");
-            ProjectData data = NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "p127-types-parity-export.json")));
-            return Open(data);
+            return Open(NeoTestExport.ReadShared(Path.Combine(PackageRoot, "p127-types-parity-export.json")));
         }
 
         // A constructor argument's stored strings resolve at load, when its instance replays.

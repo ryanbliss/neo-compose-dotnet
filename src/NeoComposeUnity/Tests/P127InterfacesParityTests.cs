@@ -28,7 +28,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GeneratedR24DefaultSlotsMatchSharedFixture()
         {
-            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
             using var project = new G.TestProjectNeo(client);
             int[] actual =
             {
@@ -86,7 +86,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GeneratedR24HidingSlotsMatchSharedFixture()
         {
-            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
             using var project = new G.TestProjectNeo(client);
             int[] actual =
             {
@@ -107,7 +107,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GeneratedR24InterfaceOverrideSlotsMatchSharedFixture()
         {
-            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
             using var project = new G.TestProjectNeo(client);
             int[] actual =
             {
@@ -145,7 +145,7 @@ namespace NeoCompose.Tests
         [Test]
         public void GeneratedUnlistedInterfaceKeepsBaseExplicitSite()
         {
-            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
             var owner = client.ProjectDataForRuntime.classes.Values.Single(type => type.name == "R15Unlisted");
             var node = NeoGeneratedTypesSupport.CreateWritableClassValue(client, owner.id);
             var value = P127InterfacesParity.R15Unlisted.CreateWritable(client, node);
@@ -158,7 +158,7 @@ namespace NeoCompose.Tests
         [TestCase(false, 3, 2)]
         public void GeneratedRelistingPropertyMapsEachAccessor(bool getterOverride, int expectedGet, int expectedSet)
         {
-            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
             string name = getterOverride ? "R23CX" : "R23CY";
             var owner = client.ProjectDataForRuntime.classes.Values.Single(type => type.name == name);
             var node = NeoGeneratedTypesSupport.CreateWritableClassValue(client, owner.id);
@@ -230,7 +230,7 @@ namespace NeoCompose.Tests
         public void ReturnsWhatTheSharedFixtureRequires(string name, JToken expected)
         {
             Assert.That(File.Exists(Export), Is.True, "Vendor the validated B3 export before running parity.");
-            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
             var probe = client.ProjectDataForRuntime.classes.Values.Single(type => type.name == "Probe");
             var function = (NSFunctionMember)client.ProjectDataForRuntime.members[probe.schema[name]];
             object? value = NeoMemberNSFunction.GetOrCreateStatic(client, function.id).InvokeStatic(Array.Empty<object?>());

@@ -22,7 +22,7 @@ namespace NeoCompose.Tests
         [SetUp]
         public void SetUp()
         {
-            client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText("Packages/com.ryanbliss.neocompose/Tests/p127-types-parity-export.json")), assumeCurrentSchema: false);
+            client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared("Packages/com.ryanbliss.neocompose/Tests/p127-types-parity-export.json"), assumeCurrentSchema: false);
             ctx = new NSGetterEvaluator.Context(client, null, null);
             scope = new NeoScriptScope();
         }

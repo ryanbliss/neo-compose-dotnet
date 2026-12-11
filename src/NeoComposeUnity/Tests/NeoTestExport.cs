@@ -64,6 +64,29 @@ namespace NeoCompose.Tests
 
         internal static ProjectData Read(string corpusJson) => Source(corpusJson).ReadProjectData();
 
+        private static readonly Dictionary<string, ProjectData> SharedByPath = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// The corpus file at <paramref name="path"/>, parsed once per fixture
+        /// or parameterized group (<see cref="NeoTestRunReset"/> releases it).
+        /// Parsing a large export costs seconds, and parity fixtures open a
+        /// client per case. Every caller shares the instance, so treat
+        /// it as read-only: a test that edits the schema or its members parses
+        /// its own copy with <see cref="Read"/>.
+        /// </summary>
+        internal static ProjectData ReadShared(string path)
+        {
+            string key = Path.GetFullPath(path);
+            if (!SharedByPath.TryGetValue(key, out ProjectData? data))
+            {
+                data = Read(File.ReadAllText(key));
+                SharedByPath.Add(key, data);
+            }
+            return data;
+        }
+
+        internal static void ReleaseShared() => SharedByPath.Clear();
+
         /// <summary>
         /// Named partitions over in-memory rows keyed by partition key, for
         /// schemas built in code. Each file read is recorded in <paramref name="reads"/>.

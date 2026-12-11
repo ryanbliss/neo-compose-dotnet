@@ -168,7 +168,7 @@ namespace NeoCompose.Tests
         [TestCaseSource(nameof(Cases))]
         public void RunsEverySharedCase(string export, string name, JToken expected, bool refusal, bool persists)
         {
-            using var initial = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(export)), assumeCurrentSchema: false);
+            using var initial = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(export), assumeCurrentSchema: false);
             NeoClient? reloaded = null;
             // A persists case writes and reloads inside the call, so a
             // divergence its write throws is caught like the read's.
