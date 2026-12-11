@@ -261,13 +261,9 @@ namespace NeoCompose.Tests
             Assert.AreNotEqual(source.id, cloned!.id);
             Assert.AreNotEqual(typeof(NullMemberValue), cloned.GetType(), "The clone must use the member's typed carrier.");
             var payload = JObject.FromObject(cloned)["value"]!;
-            // A list keeps its null, as the web's default clone does (#521).
-            // A dictionary still clones null to empty in both runtimes
-            // (ryanbliss/neo-compose#2612).
-            if (kind is MemberKind.Dictionary)
-                Assert.IsEmpty((JContainer)payload, "A dictionary keeps its typed-null-to-empty behavior.");
-            else
-                Assert.AreEqual(JTokenType.Null, payload.Type);
+            // Lists and dictionaries keep their null, as the web's default
+            // clone does (#521, ryanbliss/neo-compose#2612).
+            Assert.AreEqual(JTokenType.Null, payload.Type);
             Assert.AreSame(source, data.values[source.id], "Cloning must not replace the authored row.");
             Assert.AreEqual(JTokenType.Null, JObject.FromObject(source)["value"]!.Type);
         }

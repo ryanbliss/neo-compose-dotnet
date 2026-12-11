@@ -1090,10 +1090,11 @@ namespace NeoCompose.Tests
 
             dialogue.Start();
 
+            // Add takes a new key and leaves the seeded entry alone.
             Assert.IsTrue(client.TryGetValue("dict-value", out ObjectMemberValue? dict));
-            Assert.IsTrue(dict!.value!.TryGetValue("slot", out string valueId));
-            Assert.IsTrue(client.TryGetValue(valueId, out StringMemberValue? entry));
-            Assert.AreEqual("Potion", entry!.value);
+            Assert.AreEqual("dict-entry-slot", dict!.value!["slot"]);
+            Assert.IsTrue(client.TryGetValue(dict.value["bag"], out StringMemberValue? entry));
+            Assert.AreEqual("Elixir", entry!.value);
         }
 
         [Test]
@@ -2515,8 +2516,8 @@ namespace NeoCompose.Tests
                             },
                             DictionaryTypeInfo(StringTypeInfo()),
                             CollectionMutationKind.Add,
-                            StringPointer("slot"),
-                            StringPointer("Potion"))),
+                            StringPointer("bag"),
+                            StringPointer("Elixir"))),
                     ["dialogue-action-dict-remove"] = ActionDialogue(
                         "dialogue-action-dict-remove",
                         CollectionAction(
