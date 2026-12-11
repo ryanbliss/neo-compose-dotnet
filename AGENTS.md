@@ -16,7 +16,7 @@ NeoCompose is a Unity 6 C# package. Package source in `/src/NeoComposeUnity` (Ru
 - Test your changes. Fix root causes of failures, even if not yours.
 - Tests live in `src/NeoComposeUnity/Tests/` (package) and `samples/HelloWorld/Assets/Tests/` (sample). Both run from the sample's Unity Test Runner. `dotnet build` doesn't work due to Unity dependencies.
 - Run the fixtures that cover your change in one call from `samples/HelloWorld`: `unity test --filter "FixtureA;FixtureB"`. Each call spends ~30 s starting the editor. With Unity open (e.g., after `unity open`), use MCP `run_tests` with `test_names`.
-- Fixture names miss regressions: nearly every test runs the core client. If you change `src/NeoComposeUnity/Runtime/` or `Editor/`, run the full suite once before marking the PR ready. Otherwise don't run it unless asked.
+- Don't run the full suite unless asked; the nightly run covers it.
 - Full suite, from `samples/HelloWorld`: `unity test -o editmode-results.xml`, then `unity test --mode PlayMode -o playmode-results.xml`. EditMode takes ~25 min and peaks near 8 GB, so run one Unity editor at a time.
 - Parity fixtures open clients from `NeoTestExport.ReadShared(path)`, which parses each export once per run. A test that edits the schema or its members parses its own copy with `NeoTestExport.Read`.
 - List the tests you ran in your PR.
