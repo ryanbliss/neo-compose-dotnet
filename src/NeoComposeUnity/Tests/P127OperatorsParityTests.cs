@@ -34,7 +34,7 @@ namespace NeoCompose.Tests
         {
             Assert.That(File.Exists(Export), Is.True, "Vendor Compose's validated B5 export.");
             Assert.That(Directory.Exists(Root + "P127OperatorsParity/Generated"), Is.True, "Vendor the generated artifact alongside its export.");
-            Assert.That(NeoTestExport.Read(File.ReadAllText(Export)).classes.Values.Any(type => type.name == "Probe"), Is.True);
+            Assert.That(NeoTestExport.ReadShared(Export).classes.Values.Any(type => type.name == "Probe"), Is.True);
         }
 
         public static IEnumerable<TestCaseData> Cases() => JObject.Parse(File.ReadAllText(Fixture))["returns"]!
@@ -76,7 +76,7 @@ namespace NeoCompose.Tests
         {
             Assert.That(File.Exists(Export), Is.True, "Vendor Compose's validated B5 export.");
             Assert.That(Directory.Exists(Root + "P127OperatorsParity/Generated"), Is.True, "Vendor the generated artifact alongside its export.");
-            return NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            return NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
         }
 
         private static object? Invoke(NeoClient client, string name)

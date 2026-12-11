@@ -20,7 +20,7 @@ namespace NeoCompose.Tests
         [SetUp]
         public void SetUp()
         {
-            client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText("Packages/com.ryanbliss.neocompose/Tests/p127-types-parity-export.json")), assumeCurrentSchema: false);
+            client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared("Packages/com.ryanbliss.neocompose/Tests/p127-types-parity-export.json"), assumeCurrentSchema: false);
             ctx = new NSGetterEvaluator.Context(client, null, null);
         }
 
@@ -30,7 +30,7 @@ namespace NeoCompose.Tests
         [Test]
         public void StoredCollectionViewsKeepTheirOwnTypeAsEnumerables()
         {
-            using NeoClient local = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText("Packages/com.ryanbliss.neocompose/Tests/sequence-generated-export.json")), assumeCurrentSchema: false);
+            using NeoClient local = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared("Packages/com.ryanbliss.neocompose/Tests/sequence-generated-export.json"), assumeCurrentSchema: false);
             NeoMemberClassWritable kinds = NeoGeneratedTypesSupport.CreateWritableClassValue(local, "12500000-0000-4000-8000-000000000085");
             var numbers = new NeoReadOnlySet<NeoMember>(local, kinds.Get<NeoMemberListWritable>("Numbers"), (_, item) => item, _ => null);
             var children = new NeoReadOnlyList<NeoMember>(local, kinds.Get<NeoMemberListWritable>("Children"), (_, item) => item);

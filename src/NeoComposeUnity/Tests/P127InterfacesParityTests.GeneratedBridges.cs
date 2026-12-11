@@ -1361,7 +1361,7 @@ namespace NeoCompose.Tests
             var fixture = JObject.Parse(File.ReadAllText(Root + "p127-interfaces-parity-fixture.json"));
             if (slot >= 0)
                 Assert.That(fixture["returns"]![group]!.Value<string>()!.Split(',')[slot], Is.EqualTo(neoExpected), "Shared fixture pin changed");
-            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
             using var project = new G.TestProjectNeo(client);
             if (slot < 0)
             {

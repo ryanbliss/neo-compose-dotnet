@@ -121,7 +121,7 @@ namespace NeoCompose.Tests
         }
 
         private static NeoClient ControlClient() => NeoTestSaveStack.ClientFromSchema(
-            NeoTestExport.Read(File.ReadAllText(Root + "controls-export.json")), assumeCurrentSchema: false);
+            NeoTestExport.ReadShared(Root + "controls-export.json"), assumeCurrentSchema: false);
         private static object? Call(NeoClient client, string name, params object?[] args) =>
             NeoMemberNSFunction.GetOrCreateStatic(client, client.members.Values.Single(m => m is NSFunctionMember && m.name == name).id).InvokeStatic(args);
         [TestCase("RemoveListAliases", "Lists", 22)]
@@ -444,7 +444,7 @@ namespace NeoCompose.Tests
         [TestCaseSource(nameof(Cases))]
         public void Acceptance(string path, string name, object expected, bool refusal)
         {
-            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(path)), assumeCurrentSchema: false);
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(path), assumeCurrentSchema: false);
             var member = client.members.Values.Single(m => m is NSFunctionMember && m.name == name);
             object? Invoke() => NeoMemberNSFunction.GetOrCreateStatic(client, member.id).InvokeStatic(Array.Empty<object?>());
             if (refusal)
