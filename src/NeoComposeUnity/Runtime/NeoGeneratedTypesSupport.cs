@@ -3569,6 +3569,13 @@ namespace NeoCompose.Runtime
                 throw new ArgumentNullException(nameof(classId));
             suppliedValues ??= Array.Empty<NeoGeneratedConstructorValue>();
             AssertMemberWiseConstructionIsAvailable(client, classId);
+            // Generated constructors for classes without their own declaration
+            // pass member values here. Apply those values after the base body.
+            if (HasImplicitBaseConstructor(client, classId))
+            {
+                return EvaluateDeclaredConstructor(
+                    client, classId, null, Array.Empty<NeoDeclaredConstructorArgument>(), suppliedValues);
+            }
             List<RuntimeConstructorField> fields = BuildGeneratedConstructorFields(
                 suppliedValues,
                 nameof(suppliedValues));
@@ -4992,8 +4999,8 @@ namespace NeoCompose.Runtime
         /// <summary>
         /// One link of a resolved constructor chain: the record to run plus the
         /// base link its <c>: base(...)</c> clause selected. A null
-        /// <see cref="record"/> is the implicit <c>new()</c> — member
-        /// initializers only, no body (§6.1.2).
+        /// <see cref="record"/> is the implicit <c>new()</c>. It has
+        /// no body of its own but may still invoke a base constructor.
         /// </summary>
         internal sealed class NeoResolvedConstructorLink
         {
@@ -5098,6 +5105,12 @@ namespace NeoCompose.Runtime
                         $"Declared constructor call on '{schemaClass!.name}' supplies {argumentNames.Count} arguments but resolved to the implicit parameterless constructor. Regenerate the NeoScript IR from the current schema.");
                 }
                 link = new NeoResolvedConstructorLink();
+                if (schemaClass!.constructorIds is not { Length: > 0 })
+                {
+                    ConstructorRecord? implicitBase = ResolveImplicitBaseConstructor(client, schemaClass, null);
+                    if (implicitBase is not null)
+                        link.baseLink = ResolveConstructorLink(client, implicitBase, new HashSet<string>());
+                }
             }
             else
             {
@@ -5364,28 +5377,43 @@ namespace NeoCompose.Runtime
             }
         }
 
+        internal static bool HasImplicitBaseConstructor(NeoClient client, string classId) =>
+            client.TryGetClass(classId, out NeoSchemaClass? schemaClass)
+            && schemaClass.constructorIds is not { Length: > 0 }
+            && string.IsNullOrEmpty(schemaClass.requiredConstructorId)
+            && ConstructorDeclaringBase(client, schemaClass) is not null;
+
+        private static NeoSchemaClass? ConstructorDeclaringBase(NeoClient client, NeoSchemaClass owningClass)
+        {
+            // Skip implicit links. Only the nearest declaration can receive base().
+            string? id = owningClass.extendsClassId;
+            for (int depth = 0; !string.IsNullOrEmpty(id); depth++)
+            {
+                if (depth >= client.classes.Count)
+                    throw new InvalidOperationException($"Class '{owningClass.name}' has a cyclic base chain.");
+                if (!client.TryGetClass(id!, out NeoSchemaClass? parent))
+                    throw new InvalidOperationException($"Class '{owningClass.name}' extends missing class '{id}'.");
+                if (parent.constructorIds is { Length: > 0 } || !string.IsNullOrEmpty(parent.requiredConstructorId))
+                    return parent;
+                id = parent.extendsClassId;
+            }
+            return null;
+        }
+
         private static ConstructorRecord? ResolveImplicitBaseConstructor(
             NeoClient client,
             NeoSchemaClass owningClass,
-            ConstructorRecord record)
+            ConstructorRecord? record)
         {
-            string? baseClassId = owningClass.extendsClassId;
-            if (string.IsNullOrEmpty(baseClassId))
+            NeoSchemaClass? baseClass = ConstructorDeclaringBase(client, owningClass);
+            if (baseClass is null)
                 return null;
-            if (!client.TryGetClass(baseClassId!, out NeoSchemaClass? baseClass))
-            {
-                throw new InvalidOperationException(
-                    $"Declared constructor '{record.id}' extends missing class '{baseClassId}'.");
-            }
-            IReadOnlyList<string> baseConstructorIds =
-                ResolvableConstructorIds(baseClass!);
-            if (baseConstructorIds.Count == 0)
-                return null;
+            IReadOnlyList<string> baseConstructorIds = ResolvableConstructorIds(baseClass);
             foreach (string candidateId in baseConstructorIds)
             {
                 ConstructorRecord candidate = RequireConstructorRecord(
                     client,
-                    baseClassId!,
+                    baseClass.id,
                     baseClass.name,
                     candidateId);
                 // P65 §2.3: a constructor whose every parameter is defaulted
@@ -5396,13 +5424,13 @@ namespace NeoCompose.Runtime
             }
             // Header construction may use only the base member initializers.
             // A required base constructor must still receive its arguments.
-            if (owningClass.requiredConstructorId == record.id &&
+            if (record is not null && owningClass.requiredConstructorId == record.id &&
                 string.IsNullOrEmpty(baseClass.requiredConstructorId))
             {
                 return null;
             }
             throw new InvalidOperationException(
-                $"Declared constructor '{record.id}' on class '{owningClass.name}' must call a base constructor: '{baseClass.name}' declares constructors but none parameterless.");
+                $"Class '{owningClass.name}' must call a base constructor: '{baseClass.name}' declares constructors but none parameterless.");
         }
 
         private static ConstructorRecord ResolveBaseOverloadByNameSet(
@@ -6173,14 +6201,14 @@ namespace NeoCompose.Runtime
             object? thisValue,
             NeoScript.NSGetterEvaluator.Context ctx)
         {
-            ConstructorRecord record = link.record!;
+            ConstructorRecord? record = link.record;
             ConstructorRecord baseRecord = link.baseLink!.record!;
             var baseArguments = new object?[baseRecord.argumentTypes.Length];
             var boundBaseSlots = new bool[baseRecord.argumentTypes.Length];
             ConstructorBaseArgument[] declaredBaseArguments =
-                record.baseArguments ?? Array.Empty<ConstructorBaseArgument>();
+                record?.baseArguments ?? Array.Empty<ConstructorBaseArgument>();
             FunctionWithReturnType[] compiled =
-                record.compiledBaseArguments ?? Array.Empty<FunctionWithReturnType>();
+                record?.compiledBaseArguments ?? Array.Empty<FunctionWithReturnType>();
             bool[]? baseTaint = NeoClient.MeasuresReads ? new bool[baseArguments.Length] : null;
             for (int i = 0; i < declaredBaseArguments.Length; i++)
             {
@@ -6197,7 +6225,7 @@ namespace NeoCompose.Runtime
                     expectValue: true,
                     "Base argument",
                     declaredBaseArguments[i].name,
-                    record.id);
+                    record!.id);
                 if (baseTaint is not null)
                     baseTaint[link.baseArgumentTargets[i]] = NeoClient.EndValueTaint(taint);
                 if (baseArguments[link.baseArgumentTargets[i]] is null)
@@ -6219,7 +6247,7 @@ namespace NeoCompose.Runtime
                 if (!NeoParameterDefaults.HasDefault(baseParameter))
                 {
                     throw new InvalidOperationException(
-                        $"Declared constructor '{record.id}' binds no argument for base parameter '{baseParameter.name}' of constructor '{baseRecord.id}'. Regenerate the NeoScript IR from the current schema.");
+                        $"Constructor call binds no argument for base parameter '{baseParameter.name}' of constructor '{baseRecord.id}'. Regenerate the NeoScript IR from the current schema.");
                 }
                 baseArguments[i] = InstanceParameterDefault(client, instanceEnv, baseParameter, $"Constructor '{baseRecord.id}'");
             }
@@ -6255,15 +6283,8 @@ namespace NeoCompose.Runtime
         {
             if (depth == 0)
                 client.CountConstructorRun(resolved.classTypeInfo.classId);
-            ConstructorRecord? record = link.record;
-            if (record is null)
-                return;
-
             if (link.baseLink is not null)
             {
-                ConstructorRecord baseRecord = link.baseLink.record
-                    ?? throw new InvalidOperationException(
-                        $"Declared constructor '{record.id}' resolved an empty base link.");
                 object?[] baseArguments = initializerArguments.At(depth + 1)
                     ?? EvaluateDeclaredBaseArguments(client, resolved.genericEnv, link, argumentValues, thisValue, ctx);
                 RunDeclaredConstructorChain(
@@ -6277,6 +6298,10 @@ namespace NeoCompose.Runtime
                     initializerArguments,
                     depth + 1);
             }
+
+            ConstructorRecord? record = link.record;
+            if (record is null)
+                return;
 
             // P49 §1.5 — the base clause's initializer block, applied once the
             // base has run and before this constructor's own body, so the body
@@ -6630,8 +6655,8 @@ namespace NeoCompose.Runtime
         /// <summary>
         /// P43 §8 — the seam generated C# constructors call. A null
         /// <paramref name="constructorId"/> is the implicit <c>new()</c>:
-        /// member initializers only, no body, which is what a class keeps even
-        /// after declaring constructors (§6.1.2).
+        /// no body of its own. A class without declared constructors still
+        /// calls its base constructor before applying the supplied fields.
         /// </summary>
         public static NeoMemberClassWritable EvaluateDeclaredConstructor(
             NeoClient client,
