@@ -5046,7 +5046,10 @@ namespace NeoCompose.Runtime.NeoScript
             // Dict / Class record: receiver is Dictionary<string, ...>.
             if (AsObjectRecord(receiver) is { } record)
             {
-                if (FindRowReference(receiver, ctx) is { } dictionaryReference
+                // A deconstructed value already has the stored key. An explicit
+                // dictionary index, even inside the same loop, still resolves equality.
+                if (!keyOf.storedKey
+                    && FindRowReference(receiver, ctx) is { } dictionaryReference
                     && dictionaryReference.CollectionMember(ctx.client) is DictionaryMember
                     && ctx.client.ReadValue(dictionaryReference.ownership, dictionaryReference.valueId, ref dictionaryReference.node) is ObjectMemberValue { comparer: not null } dictionaryRow)
                     k = StoredDictionaryKey(dictionaryRow, dictionaryReference.ownership, k, ctx, out _) ?? k;
@@ -5059,7 +5062,10 @@ namespace NeoCompose.Runtime.NeoScript
                     receiverRow);
                 if (Dispatched(dispatched))
                     return dispatched;
-                if (record!.TryGetValue(k, out var at))
+                bool found = keyOf.storedKey && record is RuntimeDictionary runtime
+                    ? runtime.TryGetStoredValue(k, out var at)
+                    : record.TryGetValue(k, out at);
+                if (found)
                 {
                     // A local dictionary holds the original array even after its
                     // list grows. A pending read can bypass EvalPointer's refresh.

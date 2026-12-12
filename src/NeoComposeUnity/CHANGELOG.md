@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.85.28] - 2026-12-12
+
+- Newly compiled NeoScript dictionary loops that deconstruct keys and values skip redundant comparer calls. Explicit dictionary lookups still use the comparer.
+
 ## [0.85.27] - 2026-12-12
 
 - Replacing an object in a field, static, list or dictionary can keep a child from the previous object. Storing the replacement in a second slot still requires a copy.

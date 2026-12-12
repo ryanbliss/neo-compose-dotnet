@@ -10258,7 +10258,8 @@ namespace NeoCompose.Tests
                             ""key"": {
                               ""type"": ""variable"",
                               ""variableId"": ""#foreach117#key""
-                            }
+                            },
+                            ""storedKey"": true
                           }
                         }
                       ],
