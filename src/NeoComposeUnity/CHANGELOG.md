@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.85.22] - 2026-12-11
+
+- Reading a cached class property after an inventory transfer no longer turns the item into a dictionary and breaks the generated C# getter.
+- NeoScript can add and remove enum options and dialogue references in a set inside a list.
+- Adding an item to a local dictionary's list now survives a write to a stored dictionary in the same script.
+- A constructor helper, callback or setter that stores a local list keeps the same list as its caller.
+
 ## [0.85.21] - 2026-12-11
 
 - A script can read a spawned object's new position through a local variable it kept across the spawn, even if the evaluation context changed.

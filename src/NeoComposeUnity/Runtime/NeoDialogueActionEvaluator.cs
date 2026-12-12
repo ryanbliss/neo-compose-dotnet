@@ -3033,17 +3033,17 @@ namespace NeoCompose.Runtime
                 {
                     // Evaluating the key can commit the held batch, so the pending
                     // collection belongs to the one held now.
-                    if (NSGetterEvaluator.FindPendingTarget(keyOfTarget, scope, ctx, out receiver, out var owner, out object? entry) is { } pending)
+                    if (NSGetterEvaluator.FindPendingTarget(keyOfTarget, scope, ctx, out receiver, out var pendingEntry, out object? entry) is { } pending)
                         return CollectionMutation.Target(PendingTarget(client, client.PendingScriptWrites!, pending, instruction.target.typeInfo));
                     // An entry of a pending collection: its store is the
                     // collection's, and reading the collection would commit it.
-                    if (owner is not null)
+                    if (pendingEntry is { } owner)
                         return CollectionMutation.Target(ResolveCollectionTarget(client, new WriteTarget
                         {
                             pointer = keyOfTarget,
                             typeInfo = instruction.target.typeInfo,
                             writability = owner.Ownership == NeoValueOwnership.Save ? WritabilityKind.Save : WritabilityKind.Session,
-                        }, scope, ctx, evaluatedTarget: entry, targetEvaluated: true, knownOwnership: owner.Ownership));
+                        }, scope, ctx, evaluatedTarget: entry, targetEvaluated: true, pendingEntry: owner));
                 }
                 else
                 {
@@ -3877,9 +3877,9 @@ namespace NeoCompose.Runtime
             object? evaluatedTarget = null,
             bool targetEvaluated = false,
             object? keyOfReceiver = null,
-            NeoValueOwnership? knownOwnership = null)
+            (NeoValueOwnership Ownership, string? EntryId)? pendingEntry = null)
         {
-            NeoValueOwnership ownership = knownOwnership ?? TargetOwnership(client, target, scope, ctx, keyOfReceiver);
+            NeoValueOwnership ownership = pendingEntry?.Ownership ?? TargetOwnership(client, target, scope, ctx, keyOfReceiver);
             string? rowId;
             JsonMember? member = null;
             if (target.pointer is StaticMemberPointer staticMember)
@@ -3888,6 +3888,11 @@ namespace NeoCompose.Runtime
                 // A generic type's static holds what its construction binds.
                 member = binding.Member;
                 rowId = binding.ValueId;
+            }
+            else if (target.typeInfo is LookupTypeInfo && pendingEntry?.EntryId is { } selectionId)
+            {
+                // The pending collection has already evaluated the index.
+                rowId = selectionId;
             }
             else if (target.typeInfo is LookupTypeInfo && target.pointer is KeyOfPointer lookupKeyOf)
             {
@@ -3898,27 +3903,34 @@ namespace NeoCompose.Runtime
                 // mutations target the save-side ref list: read the
                 // receiver's raw member id instead of evaluating the lookup.
                 object? receiver = keyOfReceiver ?? Eval(lookupKeyOf.keyOf.pointer, scope, ctx);
-                string? receiverRowId = FindValueId(receiver, ctx);
-                object? key = Eval(lookupKeyOf.keyOf.key, scope, ctx);
-                rowId = null;
-                string lookupKey = ToStringKey(key, "Lookup member key");
-                if (receiverRowId is not null
-                    && client.TryGetValue(receiverRowId, out ObjectMemberValue? receiverRow)
-                    && receiverRow!.value is not null
-                    && receiverRow.value.TryGetValue(lookupKey, out string? memberRowId))
+                if (receiver is object?[] entries)
                 {
-                    rowId = memberRowId;
+                    rowId = NSGetterEvaluator.RawListEntry(entries, lookupKeyOf.keyOf.key, scope, ctx) as string;
                 }
-                // P75: the save-side ref list's key is omitted on a
-                // collapse-stamped receiver; the deterministic virtual id is
-                // where the write materializes.
-                else if (receiverRowId is not null
-                    && client.TryGetVirtualClassChildValueId(
-                        receiverRowId,
-                        lookupKey,
-                        out string? virtualLookupId))
+                else
                 {
-                    rowId = virtualLookupId;
+                    rowId = null;
+                    string? receiverRowId = FindValueId(receiver, ctx);
+                    object? key = Eval(lookupKeyOf.keyOf.key, scope, ctx);
+                    string lookupKey = ToStringKey(key, "Lookup member key");
+                    if (receiverRowId is not null
+                        && client.TryGetValue(receiverRowId, out ObjectMemberValue? receiverRow)
+                        && receiverRow!.value is not null
+                        && receiverRow.value.TryGetValue(lookupKey, out string? memberRowId))
+                    {
+                        rowId = memberRowId;
+                    }
+                    // P75: the save-side ref list's key is omitted on a
+                    // collapse-stamped receiver; the deterministic virtual id is
+                    // where the write materializes.
+                    else if (receiverRowId is not null
+                        && client.TryGetVirtualClassChildValueId(
+                            receiverRowId,
+                            lookupKey,
+                            out string? virtualLookupId))
+                    {
+                        rowId = virtualLookupId;
+                    }
                 }
             }
             else
