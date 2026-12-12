@@ -5,6 +5,7 @@ using System.Linq;
 using NUnit.Framework;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
+using NeoCompose.Runtime.NeoScript;
 using NeoCompose.Tests.VariantSwapInPlace;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -84,6 +85,24 @@ namespace NeoCompose.Tests
             Reload();
 
             Assert.AreEqual(swapped, Observe(PlacedMachine()));
+        }
+
+        [Test]
+        public void UnswappedPlacementWithReplacedDataReadsItsPositionAcrossContexts()
+        {
+            var machine = (Machine)Machine.Variants.Built.Initialize();
+            var replacement = machine.Data.Clone();
+            replacement.Count = 7;
+            machine.Data = replacement;
+            Place(machine);
+            var script = client.CreateGetterContext(NeoValueOwnership.Save);
+            var placed = NSGetterEvaluator.UnwrapGeneratedValue(PlacedMachine(), script);
+            var later = new NSGetterEvaluator.Context(client, null, null, valueOwnership: NeoValueOwnership.Save);
+            Assert.AreEqual(7d, NeoTileGridRendererTests.ReadField(placed, later, "Data", "Count"));
+            Assert.AreEqual(1d, NeoTileGridRendererTests.ReadField(placed, later, "Position", "x"));
+            Assert.AreEqual(1d, NeoTileGridRendererTests.ReadField(placed, script, "Position", "x"));
+            Reload();
+            Assert.AreEqual(7, PlacedMachine().Data.Count);
         }
 
         // #638: Initialize() keeps the construction it ran. Whatever follows,

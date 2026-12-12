@@ -49,9 +49,8 @@ namespace NeoCompose.Tests
             Assert.IsTrue(NeoLayerLinkRuntime.TryInvoke(NeoLayerLinkRuntime.TrySpawnId, link,
                 new object?[] { new Vector2Int(80, 90), local }, ctx, out _));
             // The script reads the spawn's own write through the record it
-            // held. A record on a private or retired graph misses it (#610).
-            if (contextKind is "shared" or "cross" or "foreign")
-                Assert.AreEqual(80d, ReadField(local, originContext, "Position", "x"));
+            // held, including when a commit replaced the shared context.
+            Assert.AreEqual(80d, ReadField(local, originContext, "Position", "x"));
             Assert.IsTrue(client.TryGetValue(NeoValueOwnership.Save, id, out ObjectMemberValue? placed));
             Assert.IsFalse(client.HasWritableValue(NeoValueOwnership.Session, id));
             Assert.That(grid.BuildObjectLayerRecords(ObjectsLayerClassId, null).Any(row => row.InstanceId == id), Is.True);
@@ -65,6 +64,29 @@ namespace NeoCompose.Tests
             placed = (ObjectMemberValue)client.ResolveValueRow(id)!;
             Assert.AreEqual(17, ((NumberMemberValue)client.ResolveClassChildRow(placed, "Counter")!).value);
             Assert.That(client.SerializeSaveData(), Does.Contain(id));
+        }
+
+        [Test]
+        public void PrivateContextObservesNullAndClassChangesAfterNativeWrites()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            var ctx = new NSGetterEvaluator.Context(client, null, null, valueOwnership: NeoValueOwnership.Session);
+            object? Replace(string classId, bool empty = false)
+            {
+                var plan = new NeoWritePlan(client);
+                plan.Set(NeoValueOwnership.Session, new ObjectMemberValue
+                {
+                    id = "local-record",
+                    classId = classId,
+                    value = empty ? null : new(),
+                });
+                plan.Commit();
+                return NSGetterEvaluator.EvaluatePointer(Reference("local-record"), new NeoScriptScope(0), ctx);
+            }
+            Assert.IsNotNull(Replace(ObjectClassId));
+            Assert.IsNull(Replace(ObjectClassId, empty: true));
+            Assert.IsNotNull(Replace(ObjectClassId));
+            Assert.AreEqual(ObjectsLayerClassId, NSGetterEvaluator.FindRowReference(Replace(ObjectsLayerClassId), ctx)?.classId);
         }
 
         // #606: a placement commit inside a script can open the context that
@@ -185,7 +207,7 @@ namespace NeoCompose.Tests
         }
 
         // Reads local.key1.key2… the way a script's member access does.
-        private static object? ReadField(object? local, NSGetterEvaluator.Context ctx, params string[] path)
+        internal static object? ReadField(object? local, NSGetterEvaluator.Context ctx, params string[] path)
         {
             Pointer pointer = new VariablePointer { type = PointerKind.Variable, variableId = "local" };
             foreach (string key in path)
