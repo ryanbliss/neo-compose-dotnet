@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.85.20] - 2026-12-11
+
+- A sprite held across a variant swap now reads the incoming variant's field when the swap clears a previous write. The live sprite and the saved object agree without a reload.
+- NeoScript functions can return a filtered list of owned class instances. Calling another function with the result keeps the matching objects available.
+- A dictionary extension can read a set of references to saved objects from a Session dictionary. The runtime now checks each selected object in its own store.
+
 ## [0.85.19] - 2026-12-10
 
 - A getter watch no longer goes silent when several watched getters read the same memoized getter. Before, if checking one of them started another notification pass, some of the others could be left waiting to be checked with nothing scheduled to check them. Their C# `OnChanged` watchers and NeoScript subscriptions then stayed quiet until something read the getter. Now every watched getter is checked or recomputed before its watchers are notified.

@@ -2648,17 +2648,16 @@ namespace NeoCompose.Runtime
                             return;
                         NeoValueOwnership? rowOwnership =
                             NSGetterEvaluator.FindRowOwnershipByReference(value, ctx);
-                        bool selectionIds = IsSelectionIdSet(typeInfo, entryType);
                         int index = 0;
                         // Arrays, the common case, iterate without boxing an enumerator.
                         if (value is object?[] entries)
                         {
                             foreach (object? entry in entries)
-                                ValidateResolvedEntry(client, entry, entryType, selectionIds, rowOwnership, ctx, subject.Entry(index++));
+                                ValidateResolvedEntry(client, entry, entryType, typeInfo, rowOwnership, ctx, subject.Entry(index++));
                             return;
                         }
                         foreach (object? entry in (System.Collections.IEnumerable)value)
-                            ValidateResolvedEntry(client, entry, entryType, selectionIds, rowOwnership, ctx, subject.Entry(index++));
+                            ValidateResolvedEntry(client, entry, entryType, typeInfo, rowOwnership, ctx, subject.Entry(index++));
                         return;
                     }
                 case MemberKind.Dictionary:
@@ -2823,9 +2822,11 @@ namespace NeoCompose.Runtime
                     return rows;
                 bool rowEntries = entryType.type is MemberKind.Class or MemberKind.Interface;
                 Member? entryMember = rowRef?.EntryMember(client);
+                // A lookup can select a Save row from a Session collection.
+                NeoValueOwnership? entryOwnership = typeInfo.type == MemberKind.Lookup ? null : rowOwnership;
                 for (int i = 0; i < rows.Length; i++)
                 {
-                    object? entry = NSGetterEvaluator.ResolveListEntry(rows, i, rowRef, rowOwnership, ctx, entryMember);
+                    object? entry = NSGetterEvaluator.ResolveListEntry(rows, i, rowRef, entryOwnership, ctx, entryMember);
                     // A resolved row record is already canonical: normalizing
                     // it would only read its row again.
                     if (!rowEntries || !NSGetterEvaluator.IsRowRecord(entry, ctx))
@@ -2852,9 +2853,14 @@ namespace NeoCompose.Runtime
             // Nested entries may still hold the array from before a mutation.
             // Normalize its current contents before advancing the shared identity.
             enumerable = (IEnumerable)NSGetterEvaluator.RuntimeCollection(value, ctx)!;
+            // Where retains the source member and its row ids. Untagged strings
+            // supplied by a caller must still fail the class shape check.
+            Member? source = entryType?.type is MemberKind.Class or MemberKind.Interface
+                && !NSGetterEvaluator.HoldsValues(value) ? NSGetterEvaluator.CollectionEntryMember(value, ctx) : null;
             var result = new List<object?>();
-            foreach (object? entry in enumerable)
+            foreach (object? raw in enumerable)
             {
+                object? entry = source is null ? raw : NSGetterEvaluator.ResolveValueIfId(raw, ctx, null, source);
                 result.Add(entryType is null
                     ? entry
                     : Normalize(
@@ -2880,12 +2886,12 @@ namespace NeoCompose.Runtime
             NeoClient client,
             object? entry,
             TypeInfo entryType,
-            bool selectionIds,
+            TypeInfo collectionType,
             NeoValueOwnership? rowOwnership,
             NSGetterEvaluator.Context ctx,
             ValueSubject entrySubject)
         {
-            if (selectionIds)
+            if (IsSelectionIdSet(collectionType, entryType))
             {
                 if (entry is not string selectionId || string.IsNullOrEmpty(selectionId))
                     throw new InvalidOperationException(
@@ -2895,7 +2901,7 @@ namespace NeoCompose.Runtime
             ValidateResolvedRuntimeValue(
                 client,
                 rowOwnership is null ? entry
-                    : NSGetterEvaluator.ResolveValueIfId(entry, ctx, rowOwnership),
+                    : NSGetterEvaluator.ResolveValueIfId(entry, ctx, collectionType.type == MemberKind.Lookup ? null : rowOwnership),
                 entryType,
                 ctx,
                 entrySubject);
