@@ -280,7 +280,7 @@ namespace NeoCompose.Tests
             Assert.That(row!.value!.Keys, Is.EqualTo(new[] { "q" }));
             Assert.That(Eval(KeyOfRow(row.id, "q")), Is.EqualTo(2d));
         }
-        private Pointer KeyOfRow(string rowId, string key) => new KeyOfPointer { type = PointerKind.KeyOf, keyOf = new KeyOf { pointer = Ref(rowId), key = Value(key) } };
+        private KeyOfPointer KeyOfRow(string rowId, string key) => new KeyOfPointer { type = PointerKind.KeyOf, keyOf = new KeyOf { pointer = Ref(rowId), key = Value(key) } };
         [TestCase("empty")]
         [TestCase("literal")]
         [TestCase("comparer")]
@@ -619,6 +619,41 @@ namespace NeoCompose.Tests
             var json = JObject.FromObject(p, JsonSerializer.Create(new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore }));
             Assert.That(json.Property("entries"), Is.Null);
             Assert.DoesNotThrow(() => json.ToObject<Pointer>());
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DeconstructedValuesReadStoredKeysWithoutComparisons(bool nonReflexive)
+        {
+            var comparer = new CountingComparer((entry, key) => !nonReflexive && object.Equals(entry, key));
+            var dictionary = new RuntimeDictionary(
+                new NSGetterEvaluator.BoundEquality(TestTypeBindings.Of(MemberKind.String), null, ctx),
+                new NeoHashTable<object?, object?>(comparer, NeoHashTableKind.Dictionary));
+            dictionary.Add("2", 1d);
+            dictionary.Add("10", 2d);
+            dictionary.Add("a", 3d);
+
+            // The compiler projects the keys and emits an indexed read for the value binding.
+            Pointer Read(string key) => new KeyOfPointer
+            {
+                type = PointerKind.KeyOf,
+                keyOf = new KeyOf { pointer = Value(dictionary), key = Value(key), storedKey = true },
+            };
+            comparer.Calls = 0;
+            Assert.That(dictionary.Keys.Select(key => Eval(Read(key))).ToArray(), Is.EqualTo(new[] { 1d, 2d, 3d }));
+            Assert.That(comparer.Calls, Is.Zero);
+        }
+
+        [Test]
+        public void ExplicitIndexStillUsesStoredDictionaryComparer()
+        {
+            Assign("D", NewCollection(false, NewComparer()));
+            Assert.That(Eval(KeyOfRow("b6-dict-D", "Q")), Is.EqualTo(1d));
+            KeyOfPointer projected = KeyOfRow("b6-dict-D", "q");
+            projected.keyOf.storedKey = true;
+            Assert.That(Eval(projected), Is.EqualTo(1d));
+            projected.keyOf.key = Value("Q");
+            Assert.Throws<NSGetterRuntimeError>(() => Eval(projected));
         }
 
         // Select over a dictionary with an authored comparer. Reading entries
