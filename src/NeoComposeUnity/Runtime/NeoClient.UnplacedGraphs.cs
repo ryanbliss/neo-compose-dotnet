@@ -106,16 +106,25 @@ namespace NeoCompose.Runtime
             seen ??= new HashSet<string>(System.StringComparer.Ordinal);
             if (!seen.Add(id))
                 return false;
-            if (!sharedValueIds.TryGetValue(id, out SharedOwners? shared))
+            // Only the active path detects cycles. PlacedOwner can check a holder
+            // again while validating the list it just collected.
+            try
             {
-                if (!TryFindSingleOwnedParent(ownership, id, out string? parentId, out NeoValueOwnership parentOwnership))
-                    return !executionRootIds.Contains(id);
-                return IsPlacedValue(parentOwnership, parentId, seen);
+                if (!sharedValueIds.TryGetValue(id, out SharedOwners? shared))
+                {
+                    if (!TryFindSingleOwnedParent(ownership, id, out string? parentId, out NeoValueOwnership parentOwnership))
+                        return !executionRootIds.Contains(id);
+                    return IsPlacedValue(parentOwnership, parentId, seen);
+                }
+                if (PlacedOwner(ownership, id, shared, null, seen) is not null)
+                    return true;
+                // A parentless row is placed when the host holds it.
+                return FindSharedHolder(ownership, id, shared, null) is null && !executionRootIds.Contains(id);
             }
-            if (PlacedOwner(ownership, id, shared, null, seen) is not null)
-                return true;
-            // A parentless row is placed when the host holds it.
-            return FindSharedHolder(ownership, id, shared, null) is null && !executionRootIds.Contains(id);
+            finally
+            {
+                seen.Remove(id);
+            }
         }
 
         /// <summary>
@@ -130,7 +139,8 @@ namespace NeoCompose.Runtime
             string id,
             SharedOwners shared,
             string? except = null,
-            HashSet<string>? seen = null)
+            HashSet<string>? seen = null,
+            string? replacing = null)
         {
             if (!shared.placedKnown)
             {
@@ -157,11 +167,43 @@ namespace NeoCompose.Runtime
                         owners.RemoveAt(i);
                     continue;
                 }
-                if (owner.id != except)
+                // A slot being replaced still owns its graph until commit. Ignore
+                // that path for this check only, without evicting cached owners.
+                if (owner.id != except && (replacing is null || !ReleasedByReplacement(owner, replacing)))
                     return owner;
                 i++;
             }
             return null;
+        }
+
+        private bool ReleasedByReplacement((string id, NeoValueOwnership ownership) owner, string replacing)
+        {
+            HashSet<string>? seen = null;
+            while (!IsBindingOwner(owner.id))
+            {
+                if (sharedValueIds.TryGetValue(owner.id, out var shared))
+                {
+                    // A local alias is harmless. A second placed path keeps this row alive.
+                    if (PlacedOwner(owner.ownership, owner.id, shared) is not { } placed
+                        || PlacedOwner(owner.ownership, owner.id, shared, placed.id) is not null)
+                        return false;
+                    if (owner.id == replacing)
+                        return true;
+                    owner = placed;
+                }
+                else
+                {
+                    if (owner.id == replacing)
+                        return true;
+                    if (!TryFindSingleOwnedParent(owner.ownership, owner.id, out string? parent, out var store))
+                        return false;
+                    owner = (parent, store);
+                }
+                seen ??= new(System.StringComparer.Ordinal);
+                if (!seen.Add(owner.id))
+                    return false;
+            }
+            return false;
         }
 
         /// <summary>
@@ -384,12 +426,12 @@ namespace NeoCompose.Runtime
         /// refuses. Each shared row the graph reaches gets its slot here as
         /// its placed owner once the write commits.
         /// </summary>
-        private void AssertPlaceableGraph(NeoWritePlan plan, NeoValueOwnership ownership, string rootId)
+        private void AssertPlaceableGraph(NeoWritePlan plan, NeoValueOwnership ownership, string rootId, string? replacing)
         {
             // Only sharing gives a row a second owner.
             if (sharedValueIds.Count == 0)
                 return;
-            var walk = new PlaceableGraphWalk(rootId);
+            var walk = new PlaceableGraphWalk(rootId, replacing);
             walk.pending.Push((rootId, TryInferMemberForValueId(rootId, out Member? rootMember) ? rootMember : null));
             while (walk.pending.Count != 0)
             {
@@ -421,13 +463,15 @@ namespace NeoCompose.Runtime
         private sealed class PlaceableGraphWalk
         {
             internal readonly string rootId;
+            internal readonly string? replacing;
             internal readonly HashSet<string> reached;
             internal readonly Stack<(string id, Member? member)> pending = new();
             // The shared rows reached, each with its slot's row in the graph.
             internal List<(string valueId, string ownerId)>? shared;
 
-            internal PlaceableGraphWalk(string rootId)
+            internal PlaceableGraphWalk(string rootId, string? replacing)
             {
+                this.replacing = replacing;
                 this.rootId = rootId;
                 reached = new HashSet<string>(System.StringComparer.Ordinal) { rootId };
             }
@@ -448,7 +492,7 @@ namespace NeoCompose.Runtime
                 throw new System.InvalidOperationException(SharedInGraphError(plan, ownership, walk.rootId, childId));
             if (sharedValueIds.TryGetValue(childId, out SharedOwners? shared))
             {
-                if (PlacedOwner(ownership, childId, shared, parentId) is { } owner)
+                if (PlacedOwner(ownership, childId, shared, parentId, replacing: walk.replacing) is { } owner)
                     throw new System.InvalidOperationException(OwnershipError(childId, owner.id, SlotName(parentId, childId)));
                 (walk.shared ??= new List<(string valueId, string ownerId)>()).Add((childId, parentId));
             }

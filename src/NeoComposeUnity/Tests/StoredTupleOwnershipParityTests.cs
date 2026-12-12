@@ -81,6 +81,19 @@ namespace NeoCompose.Tests
             }
         }
 
+        [Test]
+        public void ReplacementCannotIgnoreAnOwnerRetainedByTheHost()
+        {
+            var data = NeoTestExport.ReadShared(Root + "object-slot-ownership-export.json");
+            using var client = NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
+            var probe = data.classes.Values.Single(type => type.name == "Probe");
+            // After the first invocation, the host holds a second path to Store.A through Home.Parent.
+            var pair = NeoMemberNSFunction.GetOrCreateStatic(client, probe.schema["HostShared"]).InvokeStatic();
+            var swap = NeoMemberNSFunction.GetOrCreateStatic(client, probe.schema["HostSwap"]);
+            var error = Assert.Catch(() => swap.InvokeStatic(new[] { pair }));
+            StringAssert.Contains("already owned", error.ToString());
+        }
+
         public static IEnumerable<TestCaseData> Cases()
         {
             foreach (var (file, export, prefix) in new[]
