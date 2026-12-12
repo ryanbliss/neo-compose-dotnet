@@ -230,6 +230,72 @@ namespace NeoCompose.Tests
             Assert.IsNull(roundTripped["keyOf"]!["memberId"]);
         }
 
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void AbstractContracts_VisitSharedAncestorsOnce(bool leafFirst, bool hasContract)
+        {
+            const int depth = 256;
+            var chain = new List<Member>();
+            var members = new Dictionary<string, Member>();
+            for (int i = 0; i < depth; i++)
+            {
+                var member = new IntMember
+                {
+                    id = $"member-{i}",
+                    extendsMemberId = i == 0 ? null : chain[i - 1].id,
+                    Modifier = i == 0 && hasContract ? NeoMemberModifierKind.Abstract : NeoMemberModifierKind.Virtual,
+                };
+                chain.Add(member);
+                members.Add(member.id, member);
+            }
+
+            int reads = 0;
+            var contracts = new NeoSchemaClassInheritance.AbstractContractLookup(id =>
+            {
+                reads++;
+                return members[id];
+            });
+            Member? expected = hasContract ? chain[0] : null;
+            if (leafFirst)
+                chain.Reverse();
+            foreach (Member member in chain)
+            {
+                if (member.extendsMemberId is not null)
+                    Assert.AreSame(expected, contracts.Find(member));
+            }
+            // The cycle detector can read one extra link per two steps.
+            Assert.LessOrEqual(reads, depth + depth / 2);
+        }
+
+        [Test]
+        public void AbstractContracts_StopAtTheNearestDeclarationAndExcludeSelf()
+        {
+            var root = new IntMember { id = "root", Modifier = NeoMemberModifierKind.Abstract };
+            var middle = new IntMember { id = "middle", extendsMemberId = root.id, Modifier = NeoMemberModifierKind.Abstract };
+            var leaf = new IntMember { id = "leaf", extendsMemberId = middle.id };
+            var members = new Dictionary<string, Member> { [root.id] = root, [middle.id] = middle };
+            var contracts = new NeoSchemaClassInheritance.AbstractContractLookup(id => members[id]);
+
+            Assert.AreSame(middle, contracts.Find(leaf));
+            Assert.AreSame(root, contracts.Find(middle));
+            Assert.AreSame(middle, contracts.Find(leaf));
+        }
+
+        [Test]
+        public void AbstractContracts_CachedAbstractMemberCannotImplementItsOwnCycle()
+        {
+            var parent = new IntMember { id = "parent", extendsMemberId = "child", Modifier = NeoMemberModifierKind.Abstract };
+            var child = new IntMember { id = "child", extendsMemberId = parent.id };
+            var members = new Dictionary<string, Member> { [parent.id] = parent, [child.id] = child };
+            var contracts = new NeoSchemaClassInheritance.AbstractContractLookup(id => members[id]);
+
+            Assert.AreSame(parent, contracts.Find(child));
+            var error = Assert.Throws<System.InvalidOperationException>(() => contracts.Find(parent));
+            StringAssert.Contains("Circular override chain", error!.Message);
+        }
+
         [Test]
         public void AbstractReadonly_ConcreteReadonlyOverrideReadsItsDefault()
         {
