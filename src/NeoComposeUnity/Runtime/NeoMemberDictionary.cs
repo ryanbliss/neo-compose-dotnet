@@ -287,7 +287,7 @@ namespace NeoCompose.Runtime
             string nextId;
             if (setValue?.isValueReference == true)
             {
-                nextId = client.ImportValueReference(plan, entryOwnership, setValue.valueId!, out bool sourceMoved, previousId);
+                nextId = client.ImportValueReference(plan, entryOwnership, setValue.valueId!, out bool sourceMoved, previousId, requestedSlot: (parentRow.id, key));
                 if (nextId == previousId)
                     return;
                 client.RestampAdoptedValue(plan, entryOwnership, nextId, entryMember, parentRow);

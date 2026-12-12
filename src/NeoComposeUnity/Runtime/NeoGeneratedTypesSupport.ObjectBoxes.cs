@@ -337,8 +337,12 @@ namespace NeoCompose.Runtime
             CollectionInsertion? insertion = null,
             string? destinationId = null)
         {
-            if (insertion is not null && value is NeoBox && insertion.TryBox(value, out string existing))
+            if (insertion is not null && value is NeoBox box && insertion.TryBox(value, out string existing))
+            {
+                if (box.ReleasedCollection)
+                    throw new NSGetterRuntimeError("Collection value is already owned by another entry. Use .Clone() to attach a separate value.");
                 return existing;
+            }
             string valueId = destinationId ?? Guid.NewGuid().ToString();
             if (insertion is not null && value is NeoBox)
             {

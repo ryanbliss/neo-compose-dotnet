@@ -39,6 +39,17 @@ namespace NeoCompose.Runtime.NeoScript
                 : AssetKey(valueType.Head.Type, payload) ?? this;
         }
 
+        internal bool ReleasedCollection
+        {
+            get; private set;
+        }
+
+        internal void ReleaseCollection(object contents)
+        {
+            Payload = contents;
+            ReleasedCollection = true;
+        }
+
         internal object IdentityKey
         {
             get;
@@ -53,7 +64,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// <summary>The evaluator value; null only for <c>new object()</c>.</summary>
         internal object? Payload
         {
-            get;
+            get; private set;
         }
 
         /// <summary><c>new object()</c>: a fresh identity with no payload.</summary>

@@ -3771,9 +3771,10 @@ namespace NeoCompose.Runtime
             out bool sourceMoved,
             string? currentDestinationValueId = null,
             ListenerCopyIntent listenerCopyIntent = ListenerCopyIntent.IndependentCopy,
-            Dictionary<string, string>? clonedValueIds = null)
+            Dictionary<string, string>? clonedValueIds = null,
+            (string? parentId, string? key) requestedSlot = default)
         {
-            string result = ImportValueReference(plan, targetOwnership, sourceValueId, out HashSet<string>? moved, currentDestinationValueId, listenerCopyIntent, clonedValueIds);
+            string result = ImportValueReference(plan, targetOwnership, sourceValueId, out HashSet<string>? moved, currentDestinationValueId, listenerCopyIntent, clonedValueIds, requestedSlot: requestedSlot);
             sourceMoved = moved is not null;
             return result;
         }
@@ -3787,7 +3788,9 @@ namespace NeoCompose.Runtime
             string? currentDestinationValueId = null,
             ListenerCopyIntent listenerCopyIntent = ListenerCopyIntent.IndependentCopy,
             Dictionary<string, string>? clonedValueIds = null,
-            string? destinationParentId = null)
+            string? destinationParentId = null,
+            (string? parentId, string? key) requestedSlot = default,
+            string? destinationMemberId = null)
         {
             string? slotClassId = SlotSuppliedClassId(plan, sourceValueId);
             string imported = ImportValueReferenceGraph(
@@ -3798,7 +3801,7 @@ namespace NeoCompose.Runtime
                 currentDestinationValueId,
                 listenerCopyIntent,
                 clonedValueIds,
-                destinationParentId);
+                destinationParentId, requestedSlot, destinationMemberId);
             if (slotClassId is not null)
                 NameCopiedRootClass(plan, targetOwnership, imported, slotClassId);
             return imported;
@@ -3852,7 +3855,9 @@ namespace NeoCompose.Runtime
             string? currentDestinationValueId,
             ListenerCopyIntent listenerCopyIntent,
             Dictionary<string, string>? clonedValueIds,
-            string? destinationParentId = null)
+            string? destinationParentId = null,
+            (string? parentId, string? key) requestedSlot = default,
+            string? destinationMemberId = null)
         {
             if (targetOwnership == NeoValueOwnership.Asset)
             {
@@ -3891,7 +3896,16 @@ namespace NeoCompose.Runtime
                         return PrepareFreshClone(plan, targetOwnership, sourceOwnership, sourceValueId, sharedChildMember, listenerCopyIntent, clonedValueIds);
                     }
                     if (IsPlacedValue(parentOwnership, parentValueId))
-                        throw AlreadyOwned(sourceValueId, parentValueId);
+                    {
+                        string? destination = null;
+                        if ((requestedSlot.parentId ?? destinationParentId) is { } parentId)
+                            destination = SlotName(parentId, currentDestinationValueId, requestedSlot.key);
+                        else if (destinationMemberId is not null)
+                            destination = DeclaredSlotName(destinationMemberId);
+                        else if (currentDestinationValueId is not null)
+                            destination = RowPath(currentDestinationValueId, new());
+                        throw new System.InvalidOperationException(OwnershipError(sourceValueId, parentValueId, destination));
+                    }
                     // P127 §8.1. An unplaced graph's slot only refers to its value,
                     // so the new slot takes the same row and the graph keeps it.
                     bool placed = IsPlacedDestination(targetOwnership, destinationParentId);
@@ -5582,6 +5596,10 @@ namespace NeoCompose.Runtime
                 }
 
                 public (string valueId, Member? member) Current => current;
+
+                // A duplicate child id alone does not identify the conflicting slots.
+                internal string? CurrentFieldKey => stage == FieldsStage ? fields.Current.Key : null;
+                internal int? CurrentEntryIndex => stage == EntriesStage ? index - 1 : null;
 
                 object IEnumerator.Current => current;
 

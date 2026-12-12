@@ -57,8 +57,8 @@ namespace NeoCompose.Tests
             if (refusal)
             {
                 var error = Assert.Catch<NSGetterRuntimeError>(() => Invoke())!;
-                // Compose's toThrow(string) asserts the message fragment; ownership
-                // refusals include runtime ids that differ on each construction.
+                if (name is "SwSE2" or "SwSE3")
+                    Assert.That(error.DiagnosticMessage, Is.EqualTo("A value of type 'SwCi' is already owned by 'SwStore.S.Comparer' and cannot be attached to 'SwStore.T.Comparer'. Call Clone() explicitly."));
                 Assert.That(error.DiagnosticMessage, Does.Contain(expected!.Value<string>()));
                 Assert.That(error.Payload.Message, Is.EqualTo(error.DiagnosticMessage));
                 return;

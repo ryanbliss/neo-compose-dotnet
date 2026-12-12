@@ -420,13 +420,17 @@ namespace NeoCompose.Runtime
 
         private sealed class PlaceableGraphWalk
         {
+            internal readonly string rootId;
             internal readonly HashSet<string> reached;
             internal readonly Stack<(string id, Member? member)> pending = new();
             // The shared rows reached, each with its slot's row in the graph.
             internal List<(string valueId, string ownerId)>? shared;
 
-            internal PlaceableGraphWalk(string rootId) =>
+            internal PlaceableGraphWalk(string rootId)
+            {
+                this.rootId = rootId;
                 reached = new HashSet<string>(System.StringComparer.Ordinal) { rootId };
+            }
         }
 
         private void ReachPlacedChild(
@@ -441,14 +445,61 @@ namespace NeoCompose.Runtime
             if (row is null || !IsSharedAggregate(row))
                 return;
             if (!walk.reached.Add(childId))
-                throw AlreadyOwned(childId, parentId);
+                throw new System.InvalidOperationException(SharedInGraphError(plan, ownership, walk.rootId, childId));
             if (sharedValueIds.TryGetValue(childId, out SharedOwners? shared))
             {
                 if (PlacedOwner(ownership, childId, shared, parentId) is { } owner)
-                    throw AlreadyOwned(childId, owner.id);
+                    throw new System.InvalidOperationException(OwnershipError(childId, owner.id, SlotName(parentId, childId)));
                 (walk.shared ??= new List<(string valueId, string ownerId)>()).Add((childId, parentId));
             }
             walk.pending.Push((childId, childMember));
+        }
+
+        // The placement walk visits siblings before descendants. Only on a
+        // refusal, follow the owning slots in declaration order so a value in
+        // both Cats[1] and Pet names the first declared field as its owner.
+        private string SharedInGraphError(NeoWritePlan plan, NeoValueOwnership ownership, string rootId, string sharedId)
+        {
+            var visited = new HashSet<string>();
+            var pending = new Stack<(string id, Member? member, string? parent, string? key, int? index)>();
+            TryInferMemberForValueId(rootId, out var rootMember);
+            pending.Push((rootId, rootMember, null, null, null));
+            string? first = null;
+            while (pending.Count != 0)
+            {
+                var (id, member, parent, key, index) = pending.Pop();
+                if (id == sharedId && parent is not null)
+                {
+                    string? slot = SlotName(parent, id, key, entryIndex: index);
+                    if (first is not null)
+                        return FormatOwnershipError(sharedId, first, slot);
+                    first = slot;
+                    continue;
+                }
+                if (!visited.Add(id) || PlanRow(plan, ownership, id) is not { } row || !IsSharedAggregate(row))
+                    continue;
+                var children = new List<(string id, Member? member, string? key, int? index)>();
+                if (row is ObjectMemberValue { classId: { } classId } obj && TryGetClass(classId, out _))
+                {
+                    foreach (var entry in ResolveInstanceSurfaceSchema(classId))
+                        if (ClassChildValueId(obj, entry.schemaKey) is { } child
+                            && TryResolveOwnedChildMember(obj, member, entry.schemaKey) is { } field)
+                            children.Add((child, field, entry.schemaKey, null));
+                }
+                else
+                {
+                    using var links = EnumerateOwnedChildLinks(row, member).GetEnumerator();
+                    while (links.MoveNext())
+                        children.Add((links.Current.valueId, links.Current.member, links.CurrentFieldKey, links.CurrentEntryIndex));
+                }
+                for (int i = children.Count - 1; i >= 0; i--)
+                {
+                    var child = children[i];
+                    if (ChildOwnership(child.member, ownership) == ownership)
+                        pending.Push((child.id, child.member, id, child.key, child.index));
+                }
+            }
+            return FormatOwnershipError(sharedId, first, null);
         }
 
         private static MemberValue? PlanRow(NeoWritePlan plan, NeoValueOwnership ownership, string id) =>
@@ -458,8 +509,96 @@ namespace NeoCompose.Runtime
         private static bool IsSharedAggregate(MemberValue row) =>
             row is ObjectMemberValue { value: not null, valueType: null } or ArrayMemberValue { value: not null };
 
-        private static System.InvalidOperationException AlreadyOwned(string valueId, string parentId) =>
-            new($"Class value '{valueId}' is already owned by parent value '{parentId}' and cannot be assigned to another parent. Use .Clone() to create an independent Class value before assigning it.");
+        // Resolve names only on a refusal. Successful graph writes don't walk
+        // ancestors or build paths, and anonymous slots never expose row ids.
+        internal string OwnershipError(string valueId, string parentId, string? destination)
+            => FormatOwnershipError(valueId, SlotName(parentId, valueId), destination);
+
+        private string FormatOwnershipError(string valueId, string? owner, string? destination)
+        {
+            string subject = "A value";
+            if (ResolveValueRow(valueId) is ObjectMemberValue row
+                && NeoGeneratedTypesSupport.ResolveClassValueClassId(this, valueId, row) is { } classId
+                && TryGetClass(classId, out var type))
+                subject += $" of type '{type.name}'";
+            string by = owner is null ? "another slot" : $"'{owner}'";
+            if (owner is not null && owner == destination)
+                by = $"another {by}";
+            string to = destination is null ? "" : $" to '{destination}'";
+            return $"{subject} is already owned by {by} and cannot be attached{to}. Call Clone() explicitly.";
+        }
+
+        internal string? DeclaredSlotName(string memberId) =>
+            FindSchemaPlacement(memberId) is { } slot ? $"{slot.ownerClass.name}.{slot.schemaKey}" : null;
+
+        private string? RowPath(string id, HashSet<string> visited)
+        {
+            if (!visited.Add(id))
+                return null;
+            if (TryGetValueOwnership(id, out var ownership)
+                && TryFindOwnedParent(ownership, id, out string? parent))
+                return SlotName(parent, id, visited: visited);
+            return TryInferMemberForValueId(id, out var member) ? DeclaredSlotName(member.id) : null;
+        }
+
+        private string? SlotName(string parentId, string? childId, string? key = null, HashSet<string>? visited = null, int? entryIndex = null)
+        {
+            if (IsBindingOwner(parentId))
+                return DeclaredSlotName(parentId.Substring(parentId.IndexOf(':') + 1));
+            MemberValue? parent = ResolveValueRow(parentId);
+            if (scriptWriteBatch is not null && TryGetValueOwnership(parentId, out var store))
+                parent = scriptWriteBatch?.PendingRow(store, parentId) ?? parent;
+            if (parent is null)
+                return null;
+            visited ??= new();
+            if (childId is not null && parent.comparer?.valueId == childId)
+                return RowPath(parentId, visited) is { } collection ? $"{collection}.Comparer" : null;
+            if (parent is ObjectMemberValue { value: { } fields } obj)
+            {
+                if (NeoGeneratedTypesSupport.ResolveClassValueClassId(this, parentId, obj) is { } classId
+                    && TryGetClass(classId, out var type))
+                {
+                    if (key is null && childId is not null)
+                        foreach (var entry in ResolveInstanceSurfaceSchema(classId))
+                            if (ClassChildValueId(obj, entry.schemaKey) == childId)
+                            {
+                                key = entry.schemaKey;
+                                break;
+                            }
+                    if (key is null)
+                        return null;
+                    if (TryGetValueOwnership(parentId, out var ownership)
+                        && TryFindOwnedParent(ownership, parentId, out string? holder)
+                        && !IsBindingOwner(holder) && visited.Add(parentId)
+                        && SlotName(holder, parentId, visited: visited) is { } path)
+                        return $"{path}.{key}";
+                    return TryResolveMergedSchemaMember(classId, key, out var field)
+                        ? DeclaredSlotName(field.id) ?? $"{type.name}.{key}"
+                        : null;
+                }
+                if (key is null && childId is not null)
+                    foreach (var field in fields)
+                        if (field.Value == childId)
+                        {
+                            key = field.Key;
+                            break;
+                        }
+                if (key is null)
+                    return null;
+                return RowPath(parentId, visited) is { } dict ? $"{dict}[{key}]" : null;
+            }
+            if (RowPath(parentId, visited) is not { } container)
+                return null;
+            if (parent is ArrayMemberValue { value: { } entries } && childId is not null)
+            {
+                int index = entryIndex ?? System.Array.IndexOf(entries, childId);
+                if (index >= 0)
+                    return TryInferMemberForValueId(parentId, out var member) && member is TupleMember
+                        ? $"{container}.Item{index + 1}"
+                        : $"{container}[{index}]";
+            }
+            return container;
+        }
 
         /// <summary>
         /// The rows of a graph about to be removed that another owner still

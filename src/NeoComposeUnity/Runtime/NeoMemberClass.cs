@@ -1173,7 +1173,7 @@ namespace NeoCompose.Runtime
                         childOwnership,
                         setValue.valueId!,
                         out bool sourceMoved,
-                        client.StoredReplayDestinationValueId(valueId, key, existingValueId, setValue.valueId));
+                        client.StoredReplayDestinationValueId(valueId, key, existingValueId, setValue.valueId), requestedSlot: (valueId, key));
                     if (sourceMoved)
                         RetargetMovedReferenceAfterCommit(plan, setValue, childMember, importedValueId, childOwnership);
                     if (importedValueId == existingValueId)
@@ -1279,7 +1279,7 @@ namespace NeoCompose.Runtime
                     childOwnership,
                     setValue.valueId!,
                     out bool sourceMoved,
-                    client.StoredReplayDestinationValueId(valueId, key, null, setValue.valueId));
+                    client.StoredReplayDestinationValueId(valueId, key, null, setValue.valueId), requestedSlot: (valueId, key));
                 if (sourceMoved)
                 {
                     RetargetMovedReferenceAfterCommit(plan, setValue, childMember, newValueId, childOwnership);

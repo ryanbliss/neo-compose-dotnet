@@ -3939,8 +3939,8 @@ namespace NeoCompose.Runtime
                         ownership,
                         reference.sourceValueId))
                 {
-                    throw new InvalidOperationException(
-                        $"Constructed field '{reference.path}' cannot attach value '{reference.sourceValueId}' because it is already owned by parent value '{parentValueId}'. Call Clone() explicitly before constructing another owner.");
+                    throw new InvalidOperationException(client.OwnershipError(
+                        reference.sourceValueId, parentValueId, client.DeclaredSlotName(reference.member.id)));
                 }
             }
 
@@ -8978,7 +8978,7 @@ namespace NeoCompose.Runtime
             if (member is SetMember or DictionaryMember && (insertion?.context ?? scope?.ExistingEvaluationContext ?? selections?.Context) is { } comparerContext)
             {
                 var comparer = NeoScript.NSGetterEvaluator.WriteCollectionComparer(runtimeValue, null, insertion?.ownership ?? comparerContext.valueOwnership,
-                    comparerContext, valueReference, member.name);
+                    comparerContext, valueReference, member.id);
                 if (comparer is not null)
                     payload = new NeoValuePayload(payload) { comparer = comparer };
             }

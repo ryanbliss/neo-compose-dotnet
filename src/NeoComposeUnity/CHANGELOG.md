@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.85.24] - 2026-12-11
+
+- When a value already has an owner, Unity names the conflicting fields, collection entries or comparer when it can resolve them.
+- A script can store a boxed list or dictionary again after removing its entry. The collection keeps its values and still rejects a second owner.
+- Moving a list of objects to a new dictionary key keeps the objects available.
+
 ## [0.85.23] - 2026-12-11
 
 - Creating a subclass without a constructor now runs its base constructor, including across intermediate classes. Optional arguments use the base constructor's defaults.

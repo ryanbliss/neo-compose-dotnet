@@ -27,7 +27,7 @@ namespace NeoCompose.Tests
         public void AnOwnedClassValueCantJoinASecondStoredTuple(string name)
         {
             Exception error = Assert.Catch(() => NeoSourceParityFixture.AssertTrueCase(FixtureFile, name));
-            StringAssert.Contains("is already owned by parent value", error.ToString());
+            StringAssert.Contains("A value of type 'Item' is already owned by 'Bag.CRows[0].Item1[0]'", error.ToString());
         }
 
         [TestCase("Get")]

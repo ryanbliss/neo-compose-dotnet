@@ -11451,6 +11451,42 @@ namespace NeoCompose.Runtime.NeoScript
             return value?.hasHostReference == true;
         }
 
+        // Resolve box entries before the batch collects aliases. After a
+        // reload, reading these entries can create their first live handles.
+        internal static bool PrepareRemovedBox(MemberValue row, Context ctx, NeoValueOwnership ownership, NeoWriteBatch batch)
+        {
+            if (row.valueType is not { } held || ctx.client.TypeRules.Box(held).Member is not { } member
+                || member is not (ListMember or DictionaryMember))
+                return false;
+            var aliases = new List<object>();
+            ctx.rowAliases.GetInto(ownership, row.id, aliases);
+            object? values = null;
+            foreach (object alias in aliases)
+            {
+                if (alias is not NeoBox box)
+                    continue;
+                values ??= CopiedCollectionContents(UnwrapCached(row, ctx, ownership, member)!, ctx);
+                batch.AfterPublication(() =>
+                {
+                    if (box.Payload is object?[] origin && values is object?[] entries)
+                    {
+                        LinkRuntimeListSnapshot(origin, entries);
+                        box.ReleaseCollection(entries);
+                    }
+                    else if (box.Payload is IDictionary<string, object?> dictionary
+                        && values is IDictionary<string, object?> items)
+                    {
+                        dictionary.Clear();
+                        foreach (var item in items)
+                            dictionary.Add(item.Key, item.Value);
+                        KeepDerived(dictionary, null, values: true);
+                        box.ReleaseCollection(dictionary);
+                    }
+                });
+            }
+            return values is not null;
+        }
+
         // A removed owned aggregate survives only through ordinary evaluator aliases.
         // Its stored identity still retires, so explicit References do not follow it.
         internal static void RetainRemovedCollectionAlias(
