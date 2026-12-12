@@ -43,6 +43,29 @@ namespace NeoCompose.Tests
             Assert.AreEqual(Fixture()["returns"]![probe]!.ToObject<object>(), InvokeProbe(client, probe));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void HeldSpriteReadsTheNewOverrideAfterAVariantSwap(bool pin)
+        {
+            using NeoClient client = Client();
+            var sprout = client.variants.Values.Single(variant => variant.name == "Sprout");
+            var grown = client.variants.Values.Single(variant => variant.name == "Grown");
+            var crop = NeoVariantSupport.InitializeNode(client, sprout.classId, sprout);
+            var sprite = (NeoMemberClassWritable)crop.Get<NeoMemberList>("Children").Single();
+            var pivot = sprite.Get<NeoMemberVector2Writable>("Pivot");
+            if (pin)
+                pivot.Set(new UnityEngine.Vector2(2, 1));
+            Assert.That(pivot.value!.value!.y, Is.EqualTo(pin ? 1f : 0f));
+
+            NeoVariantSupport.ApplyToNode(client, grown, crop, crop.ownership);
+
+            Assert.IsFalse(sprite.isDisposed);
+            var current = sprite.Get<NeoMemberVector2Writable>("Pivot");
+            Assert.IsFalse(current.isDisposed);
+            Assert.AreSame(client.ResolveValueRow(current.value!.id), current.value);
+            Assert.That(current.value.value!.y, Is.EqualTo(0.125f));
+        }
+
         [Test]
         public void SwappingAPlacedCropAppliesEveryLayerEachTime()
         {

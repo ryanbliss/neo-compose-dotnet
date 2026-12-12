@@ -577,11 +577,9 @@ namespace NeoCompose.Runtime
             // A local recipe change, as a variant swap, is in place: a row the
             // new recipe still resolves, as the same kind and class, keeps its
             // views. That holds for a row the swap rewrites, as one whose pin it
-            // clears: the views re-read it like any other write. A row it
-            // removes from a store retires.
+            // clears: the views re-read it like any other write.
             if (CurrentChangeSource != NeoChangeSource.External)
-                retired.RemoveWhere(id => !candidate.Plan.RemovesRow(id)
-                    && SameReplayIdentity(PreviousReplayRow(id), InstalledReplayRow(candidate, id)));
+                retired.RemoveWhere(id => SameReplayIdentity(PreviousReplayRow(id), InstalledReplayRow(candidate, id)));
             return retired;
         }
 
@@ -641,7 +639,14 @@ namespace NeoCompose.Runtime
 
         /// <summary>The row <paramref name="id"/> resolves to once <paramref name="candidate"/> installs.</summary>
         private MemberValue? InstalledReplayRow(CandidateReplay candidate, string id) =>
-            candidate.Plan.WritesRow(id) ? candidate.Plan.Resolve(id)
+            // Clearing an override removes the stored row, but the same
+            // field can still resolve through the incoming variant. A
+            // tombstone or a move to another store still retires the view.
+            candidate.Plan.RemovesRow(id)
+                ? candidate.Ownership.TryGetValue(id, out var owner)
+                    && candidate.Plan.Rows.TryGetValue((owner, id), out var pin) && pin is null
+                    && candidate.Values.TryGetValue(id, out var inherited) ? inherited : null
+            : candidate.Plan.WritesRow(id) ? candidate.Plan.Resolve(id)
             : sessionData.values.TryGetValue(id, out var session) ? session
             : saveData.values.TryGetValue(id, out var save) ? save
             : userSource.userData.values.TryGetValue(id, out var user) ? user
