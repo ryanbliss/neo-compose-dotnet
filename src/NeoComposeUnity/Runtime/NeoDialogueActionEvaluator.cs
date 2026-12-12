@@ -4363,12 +4363,20 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// Whether an object slot takes <paramref name="value"/> by reference:
-        /// a class value, stored or local, held as a class slot holds it (P127 §1.2).
+        /// An object slot takes a class value by reference (P127 §1.2). A boxed
+        /// collection can also move by reference when its owner was replaced.
+        /// The released graph keeps the alias, but only one placed slot can take it.
         /// </summary>
-        internal static bool HoldsStoredClassValue(object? value, NSGetterEvaluator.Context ctx) =>
-            value is NeoScriptObject || (value is not (null or NeoBox)
+        internal static bool TakesObjectByReference(object? value, NSGetterEvaluator.Context ctx)
+        {
+            if (value is NeoBox box)
+                return box.ValueType.Head!.Type is MemberKind.List or MemberKind.Dictionary
+                    && NSGetterEvaluator.FindRowReference(box, ctx) is { } row
+                    && ctx.client.HeldByReleasedRoot(row.valueId, row.ownership)
+                    && ctx.client.IsUnplacedOwnedValue(row.ownership, row.valueId);
+            return value is NeoScriptObject || (value is not null
                 && NSGetterEvaluator.FindRowClassIdByReference(value, ctx) is not null);
+        }
 
         private static bool TryGetClassValueReferenceId(
             object? value,
@@ -4388,7 +4396,7 @@ namespace NeoCompose.Runtime
                 valueId = box.valueId;
                 return true;
             }
-            if (typeInfo.type == MemberKind.Object && HoldsStoredClassValue(value, ctx))
+            if (typeInfo.type == MemberKind.Object && TakesObjectByReference(value, ctx))
                 return TryGetValueReferenceId(value, ctx, out valueId);
             if (typeInfo.type is not (MemberKind.Class or MemberKind.Interface))
                 return false;
@@ -5660,7 +5668,7 @@ namespace NeoCompose.Runtime
                 {
                     SlotWrite slotWrite = SlotWrite.Keep;
                     string? sharedId = null;
-                    if (typeInfo.type == MemberKind.Class || binding.Member is ObjectMember && HoldsStoredClassValue(value, ctx))
+                    if (typeInfo.type == MemberKind.Class || binding.Member is ObjectMember && TakesObjectByReference(value, ctx))
                     {
                         string? valueId = FindValueId(value, ctx);
                         NeoValueOwnership sourceOwnership = default;
@@ -6954,7 +6962,7 @@ namespace NeoCompose.Runtime
                 else if ((inserts || mutation == CollectionMutationKind.Remove)
                     && entryMember is not LookupMember
                     && (entryTypeInfo.type == MemberKind.Class || entryMember is ClassMember or ListMember or DictionaryMember
-                        || entryMember is ObjectMember && HoldsStoredClassValue(args[valueIndex], ctx))
+                        || entryMember is ObjectMember && TakesObjectByReference(args[valueIndex], ctx))
                     && TryGetInsertionReferenceId(entryMember,
                         args[valueIndex],
                         ctx,

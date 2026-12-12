@@ -187,7 +187,7 @@ namespace NeoCompose.Runtime
                                     // An object static takes a class value by reference, as a class static does (P127 §1.2).
                                     if (value is not null
                                         && (binding.Member is ClassMember
-                                            || binding.Member is ObjectMember && NeoScriptExecutor.HoldsStoredClassValue(value, context)))
+                                            || binding.Member is ObjectMember && NeoScriptExecutor.TakesObjectByReference(value, context)))
                                     {
                                         var reference = NSGetterEvaluator.ConstructorReferenceOf(value, context)
                                             ?? throw new NSGetterRuntimeError($"Static initializer '{member.name}' produced no class identity.");

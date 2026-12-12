@@ -215,7 +215,9 @@ namespace NeoCompose.Tests
                 new VariableInstruction { type = InstructionKind.Variable, variable = new Variable { id = "cmp", typeInfo = new ClassTypeInfo { type = MemberKind.Class, required = true, classId = comparerClass }, pointer = NewComparer() } },
                 Assignment(set ? "S" : "D", NewCollection(set, local)),
                 Assignment(set ? "T" : "E", NewCollection(set, local))));
-            Assert.That(error!.Message, Does.Contain("cannot be attached to '" + (set ? "T" : "E") + ".Comparer'. Call Clone() explicitly."));
+            string owner = set ? "S" : "D";
+            string destination = set ? "T" : "E";
+            Assert.That(error!.Message, Is.EqualTo($"A value of type 'Ci' is already owned by 'Save.{owner}.Comparer' and cannot be attached to 'Save.{destination}.Comparer'. Call Clone() explicitly."));
         }
         [TestCase(true)]
         [TestCase(false)]
