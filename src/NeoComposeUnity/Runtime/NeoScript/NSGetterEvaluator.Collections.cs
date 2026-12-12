@@ -21,6 +21,7 @@ namespace NeoCompose.Runtime.NeoScript
             internal readonly object?[] origin;
             internal object?[] current;
             internal LocalList? growing;
+            internal object?[] Snapshot() => growing?.Snapshot() ?? current;
             internal bool captured;
             internal RowReference? reference;
             internal object? referenceIndex;
@@ -69,14 +70,14 @@ namespace NeoCompose.Runtime.NeoScript
                 && ReferenceEquals(list.reference, reference)
                 && ReferenceEquals(list.referenceIndex, ctx.rowReverseIndex))
                 return ReadAssignedList(list, row, reference, ctx);
-            return list.growing?.Snapshot() ?? list.current;
+            return list.Snapshot();
         }
 
         // Insertion traverses a local list's live snapshot without publishing its
         // pending row. Published identities are resolved by the normal import path.
         internal static object? CurrentInsertionList(object? value) =>
             value is object?[] array && runtimeLists.TryGetValue(array, out RuntimeListIdentity identity)
-                ? identity.growing?.Snapshot() ?? identity.current
+                ? identity.Snapshot()
                 : value;
 
         private static object? ReadAssignedList(RuntimeListIdentity identity, ArrayMemberValue row, RowReference reference, Context ctx)

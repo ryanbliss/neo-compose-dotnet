@@ -34,6 +34,21 @@ namespace NeoCompose.Tests
     public partial class NeoGetterListenerTests
     {
         [Test]
+        public void GetterCannotReplayAClassFromAnotherContextAsADictionary()
+        {
+            using var fixture = Build();
+            var client = fixture.client;
+            Assert.IsTrue(client.TryGetValue(NeoValueOwnership.Save, "value-watcher", out MemberValue? row));
+            var origin = new NSGetterEvaluator.Context(client, null, null);
+            var reader = new NSGetterEvaluator.Context(client, null, null);
+            var record = NSGetterEvaluator.UnwrapRow(row!, origin, NeoValueOwnership.Save)!;
+            Assert.That(NSGetterEvaluator.FindRowReference(record, reader), Is.Null);
+            Assert.That(NSGetterEvaluator.MemoizableCollection(record, reader, default), Is.Null);
+            Assert.That(NSGetterEvaluator.MemoizableCollection(new[] { record }, reader, default), Is.Null);
+            Assert.That(NSGetterEvaluator.MemoizableCollection(record, origin, default)!.row!.valueId, Is.EqualTo(row!.id));
+        }
+
+        [Test]
         public void WrapperIndexAndEscapedGraphsNeverCallAuthoredEquality()
         {
             using var fixture = Build();

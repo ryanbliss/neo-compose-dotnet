@@ -5061,6 +5061,10 @@ namespace NeoCompose.Runtime.NeoScript
                     return dispatched;
                 if (record!.TryGetValue(k, out var at))
                 {
+                    // A local dictionary holds the original array even after its
+                    // list grows. A pending read can bypass EvalPointer's refresh.
+                    if (at is object?[] array && runtimeLists.TryGetValue(array, out var local) && local.reference is null)
+                        return local.Snapshot();
                     // A primitive is its own value: only a value id
                     // resolves through the record's row.
                     if (at is not string)
@@ -5092,6 +5096,20 @@ namespace NeoCompose.Runtime.NeoScript
             if (ctx.client.CommitRemovedScriptAlias(list, ctx)
                 && RuntimeCollection(list, ctx) is object?[] current)
                 return ReadListEntry(current, keyPointer, scope, ctx);
+            // A primitive entry is its own value: only a value id
+            // resolves through the list's row.
+            object? entry = RawListEntry(list, keyPointer, scope, ctx);
+            if (entry is not string)
+                return ReadNestedCollectionAlias(entry, ctx);
+            RowReference? listRef = FindRowReference(list, ctx);
+            if (listRef is null && HoldsValues(list))
+                return entry;
+            return ResolveValueIfId(entry, ctx, listRef?.ownership, CollectionEntryMember(listRef, list, ctx));
+        }
+
+        // A selection mutation needs the row id before the read resolves the selection.
+        internal static object? RawListEntry(object?[] list, Pointer keyPointer, NeoScriptScope scope, Context ctx)
+        {
             int idx;
             // A number variable indexes without boxing its value.
             if (keyPointer is VariablePointer indexVariable && scope.TryReadNumber(indexVariable, out double position))
@@ -5121,15 +5139,7 @@ namespace NeoCompose.Runtime.NeoScript
                     throw new NSGetterRuntimeError($"List index must be an integer; got '{key}'", NeoErrorContract.NeoIndexOutOfRangeError);
                 }
             }
-            // A primitive entry is its own value: only a value id
-            // resolves through the list's row.
-            object? entry = list[idx];
-            if (entry is not string)
-                return ReadNestedCollectionAlias(entry, ctx);
-            RowReference? listRef = FindRowReference(list, ctx);
-            if (listRef is null && HoldsValues(list))
-                return entry;
-            return ResolveValueIfId(entry, ctx, listRef?.ownership, CollectionEntryMember(listRef, list, ctx));
+            return list[idx];
         }
 
         // A collection held in a local container follows its owner just as
@@ -5186,14 +5196,14 @@ namespace NeoCompose.Runtime.NeoScript
         /// targets, found without reading it. Otherwise null, with
         /// <paramref name="receiver"/> the key's receiver, and, when the
         /// target is an entry of a pending collection, <paramref name="owner"/>
-        /// that collection and <paramref name="entry"/> the entry.
+        /// its store and row id, and <paramref name="entry"/> the entry.
         /// </summary>
         internal static NeoWriteBatch.PendingCollection? FindPendingTarget(
             Pointer pointer,
             NeoScriptScope scope,
             Context ctx,
             out object? receiver,
-            out NeoWriteBatch.PendingCollection? owner,
+            out (NeoValueOwnership Ownership, string? EntryId)? owner,
             out object? entry) =>
             FindPending(pointer, PendingRead.Target, scope, ctx, evaluate: false, out entry, out receiver, out owner);
 
@@ -5265,7 +5275,7 @@ namespace NeoCompose.Runtime.NeoScript
             bool evaluate,
             out object? value,
             out object? receiver,
-            out NeoWriteBatch.PendingCollection? owner)
+            out (NeoValueOwnership Ownership, string? EntryId)? owner)
         {
             NeoWriteBatch batch = ctx.client.PendingScriptWrites!;
             receiver = null;
@@ -5276,8 +5286,8 @@ namespace NeoCompose.Runtime.NeoScript
                 // collection reads through its pending row.
                 if (FindPending(keyOf.keyOf.pointer, PendingRead.Entry, scope, ctx, evaluate: true, out receiver, out _, out _) is { } outer)
                 {
-                    owner = outer;
                     string? entryId = PendingEntryId(outer, keyOf.keyOf.key, scope, ctx);
+                    owner = (outer.Ownership, entryId);
                     // Evaluating the key can call a function that commits the held batch.
                     if (entryId is not null && ctx.client.PendingScriptWrites is { } current
                         && Answers(current, outer.Ownership, entryId, read) is { } nested)
@@ -13091,6 +13101,10 @@ namespace NeoCompose.Runtime.NeoScript
                     ctx.client.ShareConstructedGetterRow(sourceRef!, source, ctx, capture, markEscaped: false);
                     return new MemoizedCollection { row = sourceRef };
                 }
+                // A released or foreign class record has no row in this context.
+                // Caching its fields as dictionary entries would lose its identity.
+                if (source is NeoObjectRecord)
+                    return null;
                 // The legacy set recipe cannot preserve a bound comparer or its
                 // cached hashes. Keep typed sets on ordinary getter evaluation.
                 if (source is RuntimeSet { Equality: not null })

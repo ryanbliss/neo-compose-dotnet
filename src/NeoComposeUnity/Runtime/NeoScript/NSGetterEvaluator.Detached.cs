@@ -537,7 +537,10 @@ namespace NeoCompose.Runtime.NeoScript
             Context ctx,
             KeyOf site) =>
             TryFindDetachedSlot(value.plan, key, site, ctx, out int index)
-            && (value.constructing
+            // Only the constructor body's own collection arguments are copied.
+            // Helpers, callbacks and setters keep their caller's local list.
+            && (value.constructing && assigned is object?[] list
+                && ctx.constructorArguments is { } arguments && Array.IndexOf(arguments, list) >= 0
                 || !NeoGeneratedTypesSupport.AssignedLocalList(value.plan.slots[index], assigned, ctx)
                 && !NeoGeneratedTypesSupport.HoldsOtherDetachedSlot(value, index, assigned))
             && NeoGeneratedTypesSupport.TryStoreDetachedSlot(value, index, assigned, ctx);

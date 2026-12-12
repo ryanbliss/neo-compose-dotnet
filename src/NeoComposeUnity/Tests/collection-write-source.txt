@@ -1,0 +1,48 @@
+enum Mood { Happy, Sad }
+class Store {
+  public Set<Mood> Moods = [];
+  public List<Set<Mood>> MoodGrid = [[]];
+  public Set<NeoDialogueReference> Lines = [];
+  public List<Set<NeoDialogueReference>> Grid = [[]];
+  public Dictionary<string, List<int>> Map = {};
+}
+class Helper { public List<int> Val = []; public Helper(List<int> v) { Init(v); } public void Init(List<int> x) { Val = x; } }
+class Callback {
+  public List<int> Val = [];
+  public Callback(List<int> v) { var a = v.Where(x => { Val = v; return true; }).ToList(); }
+}
+class Setter {
+  public List<int> Val = [];
+  public List<int> P { get => Val; set => Val = value; }
+  public Setter(List<int> v) { P = v; }
+}
+class TupleInput { public List<int> Val = []; public TupleInput((List<int>, int) t) { Val = t.Item1; } }
+class Direct { public List<int> Val = []; public Direct(List<int> v) { Val = v; } }
+class Probe {
+  public static Store Value = new();
+  public static int Calls = 0;
+  public static int NextIndex() { Calls += 1; return Calls; }
+  public static int IndexedOnce() {
+    Value.MoodGrid.Add([]);
+    Value.MoodGrid[NextIndex()].Add(Mood.Happy);
+    return Calls * 10 + Value.MoodGrid[1].Count;
+  }
+  public static int Remove() {
+    Value.Grid[0].Add("line.a");
+    Value.Grid[0].Remove("line.a");
+    return Value.Grid[0].Count;
+  }
+  public static int EnumAssign() { Set<Mood> s = [Mood.Happy, Mood.Sad]; Value.Moods = s; return Value.Moods.Count; }
+  public static int EnumInsert() { Value.MoodGrid.Add([Mood.Happy]); return Value.MoodGrid[1].Count; }
+  public static int EnumEntry() { Value.MoodGrid[0].Add(Mood.Happy); return Value.MoodGrid[0].Count; }
+  public static int LineAssign() { Set<NeoDialogueReference> s = ["line.a"]; Value.Lines = s; return Value.Lines.Count; }
+  public static int LineInsert() { Value.Grid.Add(["line.a"]); return Value.Grid[1].Count; }
+  public static int LineEntry() { Value.Grid[0].Add("line.a"); return Value.Grid[0].Count; }
+  public static int MapWrite() { Dictionary<string, List<int>> l = { "a": [1] }; var h = new Store(); h.Map["b"] = [3]; l["a"].Add(2); return h.Map.Count * 10 + l["a"].Count; }
+  public static int MapHeld() { Dictionary<string, List<int>> l = { "a": [1] }; var h = new Store(); var y = l["a"]; y.Add(2); h.Map["b"] = [3]; return l["a"].Count; }
+  public static int ConstructorHelper() { List<int> l = [1]; var h = new Helper(l); l.Add(2); h.Val.Add(3); return h.Val.Count * 10 + l.Count; }
+  public static int CallbackWrite() { List<int> l = [1]; var h = new Callback(l); l.Add(2); return h.Val.Count; }
+  public static int SetterWrite() { List<int> l = [1]; var h = new Setter(l); l.Add(2); return h.Val.Count; }
+  public static int TupleWrite() { List<int> l = [1]; var h = new TupleInput((l, 0)); l.Add(2); return h.Val.Count; }
+  public static int DirectWrite() { List<int> l = [1]; var h = new Direct(l); l.Add(2); return h.Val.Count; }
+}
