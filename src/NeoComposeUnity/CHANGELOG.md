@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.85.29] - 2026-12-12
+
+- SDK schema tests reuse abstract member lookups when validating read-only overrides in deep inheritance chains.
+
 ## [0.85.28] - 2026-12-12
 
 - Newly compiled NeoScript dictionary loops that deconstruct keys and values skip redundant comparer calls. Explicit dictionary lookups still use the comparer.

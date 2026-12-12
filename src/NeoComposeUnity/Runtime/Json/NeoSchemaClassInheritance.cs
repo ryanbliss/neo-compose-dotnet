@@ -275,6 +275,61 @@ namespace NeoCompose.Runtime.Json
             return null;
         }
 
+        // One pass over the schema. Cache the nearest abstract declaration
+        // at or above each visited ancestor, including the absence of one.
+        internal sealed class AbstractContractLookup
+        {
+            private readonly Func<string, Member?> lookup;
+            private readonly Dictionary<string, Member?> contracts = new();
+            private readonly List<string> path = new();
+
+            internal AbstractContractLookup(Func<string, Member?> lookup)
+            {
+                this.lookup = lookup;
+            }
+
+            internal Member? Find(Member member)
+            {
+                if (string.IsNullOrEmpty(member.extendsMemberId))
+                    return null;
+                if (TryGetContract(member.extendsMemberId!, member, out Member? known))
+                    return known;
+                return Walk(member);
+            }
+
+            private bool TryGetContract(string id, Member member, out Member? contract)
+            {
+                // A cached path back to this member must still trip the walk's cycle check.
+                return contracts.TryGetValue(id, out contract) && contract?.id != member.id;
+            }
+
+            private Member? Walk(Member member)
+            {
+                path.Clear();
+                Member? contract = null;
+                WalkExtendsMemberChain(member, lookup, current =>
+                {
+                    if (current.id == member.id)
+                        return null;
+                    path.Add(current.id);
+                    if (current.Modifier == NeoMemberModifierKind.Abstract)
+                    {
+                        contract = current;
+                        return current;
+                    }
+                    if (!string.IsNullOrEmpty(current.extendsMemberId)
+                        && TryGetContract(current.extendsMemberId!, member, out contract))
+                    {
+                        return current;
+                    }
+                    return null;
+                });
+                foreach (string id in path)
+                    contracts[id] = contract;
+                return contract;
+            }
+        }
+
         /// <summary>
         /// Walks the <c>extendsMemberId</c> chain from
         /// <paramref name="startId"/>, returning the first non-null value

@@ -2852,24 +2852,11 @@ namespace NeoCompose.Runtime
 
         private void ValidateReadOnlyAbstractContracts()
         {
+            var contracts = new NeoSchemaClassInheritance.AbstractContractLookup(
+                id => data.members.TryGetValue(id, out Member? value) ? value : null);
             foreach (Member member in data.members.Values)
             {
-                if (string.IsNullOrEmpty(member.extendsMemberId))
-                    continue;
-
-                Member? abstractContract = null;
-                NeoSchemaClassInheritance.WalkExtendsMemberChain(
-                    member,
-                    id => data.members.TryGetValue(id, out Member? value) ? value : null,
-                    current =>
-                    {
-                        if (current.id == member.id || current.Modifier != NeoMemberModifierKind.Abstract)
-                        {
-                            return null;
-                        }
-                        abstractContract = current;
-                        return current.id;
-                    });
+                Member? abstractContract = contracts.Find(member);
                 if (abstractContract is null)
                     continue;
 
