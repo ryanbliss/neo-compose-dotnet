@@ -414,6 +414,10 @@ namespace NeoCompose.Runtime.Json
         public Pointer pointer = null!;
         public Pointer key = null!;
 
+        /// <summary>The key came from this dictionary's deconstructing foreach.</summary>
+        [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+        public bool storedKey;
+
         /// <summary>The runtime's schema entries for this read, one per receiver Class.</summary>
         [JsonIgnore]
         internal NeoScript.NSGetterEvaluator.MemberSiteTarget? resolvedMembers;
