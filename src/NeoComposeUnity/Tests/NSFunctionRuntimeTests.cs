@@ -1172,6 +1172,51 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void FilteredClassListKeepsItsOwnedEntriesAcrossScriptCalls()
+        {
+            var item = new ClassMember { id = "item", kind = MemberKind.Class, DeclaredClassId = "receiver-class" };
+            var items = new ListMember { id = "items", kind = MemberKind.List, entryMemberId = item.id };
+            var itemType = new ClassTypeInfo { type = MemberKind.Class, classId = "receiver-class", required = true };
+            var listType = ListType(itemType);
+            var filter = ScriptFunction("filter", "Filter", false, listType, Array.Empty<FunctionArgumentTypeInfo>(),
+                Action(listType, Array.Empty<FunctionArgumentTypeInfo>(), Return(KeepAll(Key(Variable("__this__"), "Items"), itemType))));
+            var receiver = ObjectValue("receiver-value", "receiver-class");
+            receiver.value!["Items"] = "items-value";
+            using var client = BuildClient(new JsonMember[] { item, items, filter },
+                ReceiverClass(("Items", items.id), ("Filter", filter.id)),
+                additionalValues: new MemberValue[] { receiver, ObjectValue("child", "receiver-class"),
+                    new ArrayMemberValue { id = "items-value", value = new[] { "child" } } });
+            var ctx = new NSGetterEvaluator.Context(client, null, null);
+            object? result = NeoNSFunctionRuntime.InvokeImmediate(client, filter.id,
+                NSGetterEvaluator.UnwrapRow(receiver, ctx, NeoValueOwnership.Asset), Array.Empty<object?>(), ctx);
+            var entries = (object?[])NSGetterEvaluator.ResolveHostCollection(result, ctx)!;
+            Assert.That(((INeoValueReference)entries[0]!).valueId, Is.EqualTo("child"));
+        }
+
+        [Test]
+        public void DictionaryOfLookupsResolvesSelectionsOutsideTheDictionaryStore()
+        {
+            var item = ObjectValue("inventory", "receiver-class");
+            var holders = new ArrayMemberValue { id = "holders", value = new[] { item.id } };
+            var index = new ObjectMemberValue { id = "index", value = new Dictionary<string, string> { ["slug"] = holders.id } };
+            using var client = BuildClient(Array.Empty<JsonMember>(), ReceiverClass());
+            client.SetWritableValue(NeoValueOwnership.Save, item);
+            client.SetWritableValue(NeoValueOwnership.Session, holders);
+            client.SetWritableValue(NeoValueOwnership.Session, index);
+            var ctx = new NSGetterEvaluator.Context(client, null, null);
+            object? dictionary = NSGetterEvaluator.UnwrapRow(index, ctx, NeoValueOwnership.Session);
+            var lookup = new LookupTypeInfo
+            {
+                type = MemberKind.Lookup,
+                required = true,
+                entryTypeInfo = new ClassTypeInfo { type = MemberKind.Class, classId = "receiver-class", required = true },
+            };
+            NeoScriptValueMarshaller.ValidateResolvedRuntimeValue(client, dictionary, DictionaryType(lookup), ctx, "receiver");
+            object? set = NSGetterEvaluator.UnwrapRow(holders, ctx, NeoValueOwnership.Session);
+            Assert.That(NeoScriptValueMarshaller.NormalizeResolved(client, NeoValueOwnership.Session, set, lookup, ctx, "return"), Is.SameAs(set));
+        }
+
+        [Test]
         public void RowBackedClassListReturns_RejectAnEntryOfAnotherClass()
         {
             var other = new NeoSchemaClass
