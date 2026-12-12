@@ -1512,6 +1512,20 @@ namespace NeoCompose.Runtime
                 return resolved;
             }
 
+            // Arguments are checked in the caller's frame. Close IEnumerable<T>
+            // and other interfaces against the receiver before that check.
+            if (typeInfo.type == MemberKind.Interface && ContainsGeneric(typeInfo))
+            {
+                return new InterfaceTypeInfo
+                {
+                    type = MemberKind.Interface,
+                    required = typeInfo.required,
+                    interfaceId = NeoReferenceTypes.InterfaceIdOf(typeInfo)!,
+                    typeArguments = ResolveInvocationTypeArguments(
+                        client, NeoReferenceTypes.TypeArgumentsOf(typeInfo), genericEnv, visitingMembers, projection),
+                };
+            }
+
             if (typeInfo.type == MemberKind.Class)
             {
                 string? classId = typeInfo switch

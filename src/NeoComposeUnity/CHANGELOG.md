@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.85.26] - 2026-12-12
+
+- Generic class methods now use the receiver's type arguments for interface parameters and return values. Passing a list to `IEnumerable<T>` no longer fails when the caller has no binding for `T`.
+
 ## [0.85.25] - 2026-12-12
 
 - A script can move a boxed list or dictionary to another slot after replacing its owner. The original alias still sees the same collection, and a second owner is refused.

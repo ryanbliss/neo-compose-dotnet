@@ -3967,6 +3967,31 @@ namespace NeoCompose.Tests
             var nestedEnum = (EnumTypeInfo)nestedClass.typeArguments![boxParamId];
             Assert.AreEqual(enumId, nestedEnum.enumId);
 
+            var open = new GenericTypeInfo { type = MemberKind.Generic, required = true, genericParamId = forwardedParamId };
+            var sequence = new FunctionArgumentTypeInfo
+            {
+                type = MemberKind.Interface,
+                required = true,
+                interfaceId = NeoSequenceContract.Enumerable,
+                typeArguments = new() { [NeoSequenceContract.EnumerableElement] = open },
+            };
+            var parameter = (InterfaceTypeInfo)NeoNSFunctionRuntime.ResolveInvocationTypeInfo(client, sequence, env);
+            Assert.AreEqual(NeoSequenceContract.Enumerable, parameter.interfaceId);
+            Assert.AreEqual(enumId, ((EnumTypeInfo)parameter.typeArguments![NeoSequenceContract.EnumerableElement]).enumId);
+            Assert.AreSame(open, sequence.typeArguments[NeoSequenceContract.EnumerableElement]);
+            Assert.AreSame(parameter, NeoNSFunctionRuntime.ResolveInvocationTypeInfo(client, parameter, env));
+
+            var returned = new InterfaceTypeInfo
+            {
+                type = MemberKind.Interface,
+                required = false,
+                interfaceId = NeoSequenceContract.Enumerator,
+                typeArguments = new() { [NeoSequenceContract.EnumeratorElement] = open },
+            };
+            var cursor = (InterfaceTypeInfo)NeoNSFunctionRuntime.ResolveInvocationTypeInfo(client, returned, env);
+            Assert.IsFalse(cursor.required);
+            Assert.AreEqual(enumId, ((EnumTypeInfo)cursor.typeArguments![NeoSequenceContract.EnumeratorElement]).enumId);
+
             var set = (LookupTypeInfo)NeoNSFunctionRuntime.ResolveInvocationTypeInfo(
                 client,
                 new LookupTypeInfo
