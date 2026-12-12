@@ -394,7 +394,8 @@ namespace NeoCompose.Runtime
 
         private HashSet<string>? BindValueReference(NeoValueWritePayload payload)
         {
-            // An object static holds a class value by reference, as a class static does (P127 §1.2).
+            // Object statics bind class values and released collection boxes by reference.
+            // A boxed list has an array row with the held type, unlike an ordinary list.
             // A collection static takes an unplaced collection's row (P127 §8.1).
             if (member is not (ClassMember or ObjectMember { objectType: null } or ListMember or DictionaryMember))
             {
@@ -405,7 +406,8 @@ namespace NeoCompose.Runtime
                 ?? throw new System.InvalidOperationException(
                     $"Static member '{member.name}' received a value reference without an id.");
             if (!client.TryGetValue(sourceValueId, out MemberValue? sourceRow)
-                || (member is ClassMember or ObjectMember && sourceRow is not ObjectMemberValue))
+                || (member is ClassMember && sourceRow is not ObjectMemberValue)
+                || (member is ObjectMember && sourceRow is not (ObjectMemberValue or ArrayMemberValue { valueType: { Head: { Type: MemberKind.List } } })))
             {
                 throw new System.InvalidOperationException(
                     $"Cannot bind static member '{member.name}' to missing Class value '{sourceValueId}'.");

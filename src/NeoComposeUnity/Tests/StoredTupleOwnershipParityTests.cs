@@ -25,6 +25,23 @@ namespace NeoCompose.Tests
         private const string Fixture = Root + "stored-tuple-ownership-parity-fixture.json";
         private const string Export = Root + "stored-tuple-ownership-parity-export.json";
 
+        [Test]
+        public void ReplacedOwnersBoxCanMoveToAStaticOnlyOnce()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            var probe = client.classes.Values.Single(type => type.name == "Probe");
+            NSFunctionMember Function(string name) => (NSFunctionMember)client.members[probe.schema[name]];
+            var move = Function("ReplacedFieldFreeBox");
+            // Insert St.SO = o before St.B.O = o. The second store must see the static owner.
+            var toStatic = Function("BoxReaddToStatic").action!.instructions.OfType<AssignInstruction>().Last();
+            var body = move.action!;
+            var instructions = body.instructions.ToList();
+            instructions.Insert(instructions.FindLastIndex(step => step is AssignInstruction), toStatic);
+            body.instructions = instructions.ToArray();
+            var error = Assert.Catch(() => NeoMemberNSFunction.GetOrCreateStatic(client, move.id).InvokeStatic());
+            StringAssert.Contains("into O would share", error.ToString());
+        }
+
         [TestCase("Generic")]
         [TestCase("Field")]
         [TestCase("Dict")]
@@ -97,13 +114,6 @@ namespace NeoCompose.Tests
             }
             try
             {
-                // Replacing the entire owner still retains the box in its old
-                // graph. Removing an individual box is covered below.
-                if (export == Export && name == "ReplacedFieldFreeBox")
-                {
-                    StringAssert.Contains("would share", Assert.Catch(() => Invoke()).ToString(), name);
-                    return;
-                }
                 if (refusal)
                 {
                     Exception error = Assert.Catch(() => Invoke());

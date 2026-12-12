@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.85.25] - 2026-12-12
+
+- A script can move a boxed list or dictionary to another slot after replacing its owner. The original alias still sees the same collection, and a second owner is refused.
+
 ## [0.85.24] - 2026-12-11
 
 - When a value already has an owner, Unity names the conflicting fields, collection entries or comparer when it can resolve them.
