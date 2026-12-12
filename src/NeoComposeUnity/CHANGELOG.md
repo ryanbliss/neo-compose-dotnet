@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.85.21] - 2026-12-11
+
+- A script can read a spawned object's new position through a local variable it kept across the spawn, even if the evaluation context changed.
+- Variant initialization sees earlier writes from the same script. A Base variant now reuses its first construction when the object moves into the save or changes variant.
+
 ## [0.85.20] - 2026-12-11
 
 - A sprite held across a variant swap now reads the incoming variant's field when the swap clears a previous write. The live sprite and the saved object agree without a reload.

@@ -10936,6 +10936,7 @@ namespace NeoCompose.Runtime.NeoScript
                     case BoolMemberValue boolean:
                         return Box(boolean.value);
                     case NullMemberValue:
+                    case ObjectMemberValue { value: null }:
                         return null;
                     case StringMemberValue text:
                         // Translations can change while an evaluation context is retained.
@@ -10962,6 +10963,13 @@ namespace NeoCompose.Runtime.NeoScript
             RowCacheKey cacheKey = MakeRowCacheKey(ownership, row.id, member);
             if (ctx.rowUnwrapCache.TryGetValue(cacheKey, out var cached))
             {
+                // Private and retired graphs miss native commit notifications.
+                // A memo miss gives us the current row, so refresh a stale
+                // field map here without tracking every evaluation context.
+                if (cached is NeoObjectRecord record && row is ObjectMemberValue current
+                    && (!ReferenceEquals(record.fields, current.value)
+                        || current.classId is not null && record.reference?.classId != current.classId))
+                    RefreshCachedRowAfterWrite(row, ctx, ownership);
                 UnwrapMemo.Remember(node, row, ctx, ownership, memberId, cached);
                 return cached;
             }
@@ -11272,6 +11280,8 @@ namespace NeoCompose.Runtime.NeoScript
             if (row is ObjectMemberValue { value: not null } objectRow
                 && cached is IDictionary<string, object?> record)
             {
+                if (record is NeoObjectRecord objectRecord)
+                    objectRecord.fields = objectRow.value;
                 record.Clear();
                 if (objectRow.value is not null)
                 {
@@ -11812,6 +11822,7 @@ namespace NeoCompose.Runtime.NeoScript
 
             /// <summary>The detached object that attached to this record's row, if one did.</summary>
             internal NeoScriptObject? attachedObject;
+            internal IDictionary<string, string>? fields;
             internal RuntimeSetReferences? setReferences;
 
             /// <summary>Names the leaf a shadow moved this record's row onto, as does the object that attached to it.</summary>
@@ -12017,7 +12028,7 @@ namespace NeoCompose.Runtime.NeoScript
             NeoValueOwnership ownership,
             IDictionary<string, string> dict)
         {
-            var result = new NeoObjectRecord(rowId, ownership, dict.Count);
+            var result = new NeoObjectRecord(rowId, ownership, dict.Count) { fields = dict };
             foreach (var kvp in dict)
                 result[kvp.Key] = kvp.Value;
             return result;

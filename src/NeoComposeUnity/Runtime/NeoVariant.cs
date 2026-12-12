@@ -384,7 +384,7 @@ namespace NeoCompose.Runtime
                 // A row the expansion can't name fails in LookupArguments, as in a replay.
                 string? rowValueId = lookupRowValueId ?? (lookupRow as INeoValueReference)?.valueId;
                 if (lookupRow is null || rowValueId is not null)
-                    return VariantInstanceNode(client, record, client.AddVariantInstanceRoot(record, rowValueId));
+                    return VariantInstanceNode(client, record, client.AddVariantInstanceRoot(record.classId, record, rowValueId));
             }
             NeoMemberClassWritable node;
             if (record is null)
@@ -393,6 +393,15 @@ namespace NeoCompose.Runtime
                 {
                     throw new InvalidOperationException(
                         "The Base variant is not collection-bound and cannot receive a row.");
+                }
+                if (!client.IsReplayingVirtualInstance)
+                {
+                    // Replay also accepts immutable objects that were authored
+                    // offline. A new Base instance must be constructible here.
+                    NeoGeneratedTypesSupport.ResolveDeclaredConstructor(client,
+                        new ClassTypeInfo { type = MemberKind.Class, required = true, classId = classId },
+                        null, Array.Empty<string>(), Array.Empty<NeoGeneratedTypesSupport.RuntimeConstructorField>());
+                    return VariantInstanceNode(client, null, client.AddVariantInstanceRoot(classId, null, null));
                 }
                 // Base selection: the class's own construction. Required
                 // constructor parameters must be settleable, exactly as §6 says.
@@ -887,18 +896,18 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>The Session view of a variant's new instance.</summary>
-        private static NeoMemberClassWritable VariantInstanceNode(NeoClient client, VariantRecord record, ObjectMemberValue row)
+        private static NeoMemberClassWritable VariantInstanceNode(NeoClient client, VariantRecord? record, ObjectMemberValue row)
         {
-            string producedClassId = row.classId ?? record.classId;
+            string producedClassId = row.classId ?? record!.classId;
             var factoryMember = new ClassMember
             {
-                id = $"__neo_variant_instance_{record.id}",
+                id = $"__neo_variant_instance_{record?.id ?? producedClassId}",
                 name = "VariantInstance",
                 kind = MemberKind.Class,
                 DeclaredClassId = producedClassId,
                 // The variant's closed target (P127 §4.9). A subclass row
                 // closes its own params, which its stamp records.
-                classArguments = producedClassId == record.classId
+                classArguments = record is not null && producedClassId == record.classId
                     ? record.typeArguments
                     : null,
                 createdAt = row.createdAt,

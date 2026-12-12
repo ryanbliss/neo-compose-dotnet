@@ -177,6 +177,96 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void BaseInitializeStillRejectsImmutableOnlyClasses()
+        {
+            var data = BuildVariantProjectData();
+            data.classes[WidgetClassId].allowedStorage = NeoMemberStorage.Immutable;
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var error = Assert.Throws<InvalidOperationException>(() =>
+                NeoVariantSupport.InitializeNode(client, WidgetClassId, null));
+            StringAssert.Contains("Cannot construct immutable-only class", error!.Message);
+        }
+
+        [TestCase(null)]
+        [TestCase("variant-down")] // Down initializes Up in its own replay.
+        public void BaseAndNestedInitializeConstructOnceThroughAdoptionAndSwap(string? variant)
+        {
+            ProjectData data = BuildVariantProjectData();
+            AddHeldWidget(data);
+            // Use the declared-constructor path counted by ConstructorRunCount.
+            data.values["value-up-initialize"] = Closure("value-up-initialize", Return(new FunctionPointer
+            {
+                type = PointerKind.Function,
+                function = new DeclaredConstructorFunction
+                {
+                    type = FunctionKind.DeclaredConstructor,
+                    info = new DeclaredConstructorInfo
+                    {
+                        schemaClassInfo = ClassType(WidgetClassId),
+                        args = Array.Empty<DeclaredConstructorArgument>(),
+                        fields = Array.Empty<FunctionClassConstructorField>(),
+                    },
+                },
+            }));
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            int before = client.ConstructorRunCount(WidgetClassId);
+            var node = NeoVariantSupport.InitializeNode(client, WidgetClassId, variant is null ? null : client.variants[variant]);
+            Assert.AreEqual(before + 1, client.ConstructorRunCount(WidgetClassId), "Initialize");
+            client.save.SetSerializedValue("Held", NeoValueWritePayload.FromValueReference(node.value!.id));
+            var held = client.save.Get<NeoMemberClassWritable>("Held");
+            Assert.AreEqual(variant is null ? "unset" : "down", ReadLabel(client, held));
+            Assert.AreEqual(before + 1, client.ConstructorRunCount(WidgetClassId), "Adopt");
+            NeoVariantSupport.ApplyToNode(client, client.variants["variant-plain"], held, held.ownership);
+            Assert.AreEqual("plain", ReadLabel(client, held));
+            Assert.AreEqual(before + 1, client.ConstructorRunCount(WidgetClassId), "Swap");
+            using var reopened = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: client.SerializeSaveData());
+            Assert.AreEqual("plain", ReadLabel(reopened, reopened.save.Get<NeoMemberClass>("Held")));
+            Assert.AreEqual(1, reopened.ConstructorRunCount(WidgetClassId), "Cold load");
+        }
+
+        [Test]
+        public void VariantInitializerReadsEarlierScriptWrites()
+        {
+            ProjectData data = BuildVariantProjectData();
+            data.members["level"] = StringField("level", "Level");
+            data.classes["root-class"].schema["Level"] = "level";
+            ((ObjectMemberValue)data.values["value-session"]).value!["Level"] = "value-level";
+            data.values["value-level"] = StringValue("value-level", "old");
+            ((StringMember)data.members["widget-trace"]).defaultValue = new StringMemberValueBase
+            {
+                init = new InitializerBody
+                {
+                    code = "root.Session.Level",
+                    compiled = new FunctionWithReturnType
+                    {
+                        compilerRevision = FunctionWithReturnType.CurrentCompilerRevision,
+                        parameters = new[]
+                        {
+                            new Variable { id = "__this__", typeInfo = ClassType(WidgetClassId) },
+                            new Variable { id = "__root__", typeInfo = ClassType("root-class") },
+                        },
+                        typeInfo = new PrimitiveTypeInfo { type = MemberKind.String, required = true },
+                        instructions = new Instruction[] { Return(PointerKeyOf(VariableMemberRead("__root__", "Session"), "Level")) },
+                    },
+                },
+            };
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            client.EnterScriptWrites();
+            try
+            {
+                var batch = client.ScriptWriteBatch("value-level")!;
+                batch.Plan.Set(NeoValueOwnership.Session, StringValue("value-level", "new"));
+                Assert.IsTrue(client.HasPendingScriptWrites);
+                var node = NeoVariantSupport.InitializeNode(client, WidgetClassId, client.variants["variant-up"]);
+                Assert.AreEqual("new", node.Get<NeoMemberString>("Trace").value?.value);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
+        [Test]
         public void FreshVariantRetainsItsRecipeThroughAdoptionAndReload()
         {
             ProjectData data = ClonedBoxProjectData();

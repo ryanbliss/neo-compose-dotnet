@@ -1053,23 +1053,28 @@ namespace NeoCompose.Runtime
         /// construction runs once, inside that expansion, and its snapshot is
         /// what a spawn or the first <c>ToVariant</c> restores.
         /// </summary>
-        internal ObjectMemberValue AddVariantInstanceRoot(VariantRecord record, string? lookupRowValueId)
+        internal ObjectMemberValue AddVariantInstanceRoot(string classId, VariantRecord? record, string? lookupRowValueId)
         {
+            // First expansion runs the constructor inside the commit, where
+            // reads cannot flush earlier writes from this script.
+            CommitScriptWrites();
             NeoTimestamp now = NeoTimestamp.Now();
             var root = new ObjectMemberValue
             {
                 id = Guid.NewGuid().ToString(),
                 createdAt = now,
                 updatedAt = now,
-                classId = record.classId,
+                classId = classId,
                 value = new Dictionary<string, string>(),
-                instanceVariantId = record.id,
+                instanceVariantId = record?.id,
                 instanceVariantRowValueId = lookupRowValueId,
                 // The variant's closed target (P127 §4.9).
-                genericBindings = record.typeArguments is { Count: > 0 } arguments
+                genericBindings = record?.typeArguments is { Count: > 0 } arguments
                     ? new Dictionary<string, TypeBinding>(arguments, StringComparer.Ordinal)
                     : null,
             };
+            if (record is null)
+                StampConstructionProvenance(root, null, new Dictionary<string, JToken?>());
             var plan = new NeoWritePlan(this);
             plan.Set(NeoValueOwnership.Session, root, silent: true);
             try
