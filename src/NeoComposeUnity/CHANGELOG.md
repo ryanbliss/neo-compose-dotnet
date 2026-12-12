@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.85.27] - 2026-12-12
+
+- Replacing an object in a field, static, list or dictionary can keep a child from the previous object. Storing the replacement in a second slot still requires a copy.
+
 ## [0.85.26] - 2026-12-12
 
 - Generic class methods now use the receiver's type arguments for interface parameters and return values. Passing a list to `IEnumerable<T>` no longer fails when the caller has no binding for `T`.

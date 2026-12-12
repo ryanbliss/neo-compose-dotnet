@@ -2,6 +2,9 @@
   "source": [
     "class Item { public int V=0; }",
     "class Bag { public (object,int) Pair=(1,0); public object Held=1; public List<List<int>> Pairs=[]; public List<object> Items=[]; }",
+    "class Family { public Item? Pet = null; public Item? Other = null; public List<Item> Items = []; }",
+    "class Home { public Family? Parent = null; public Family Default = new Family(); public Item? Child = new Item(); public List<(Item, int)> Rows = []; }",
+    "class Store { public static Family? A = null; public static Family? B = null; public static Home H = new Home(); public static List<Family> Families = []; public static Dictionary<string,Family> Map = {}; }",
     "class Probe { public static Bag Saved=new Bag();",
     "public static int FieldCast(){ Item x=new(); Saved.Held=x; ((Item)Saved.Held).V=7; return x.V; }",
     "public static int TupleCast(){ Item x=new(); Saved.Pair=(x,0); ((Item)Saved.Pair.Item1).V=7; return x.V; }",
@@ -15,6 +18,32 @@
     "public static int LiveTyped(){ List<int> a=[1]; Saved.Pairs=[a,a]; a.Add(2); return a.Count*100+Saved.Pairs[0].Count*10+Saved.Pairs[1].Count; }",
     "public static void TypedCopyWrite(){ List<int> a=[1]; Saved.Pairs=[a,a]; }",
     "public static bool TypedCopy(){ Saved.Pairs[0][0]=2; return Saved.Pairs[1][0]==1; }",
+    "public static bool ReplaceField() { var c = new Item(); var f1 = new Family(); f1.Pet = c; var f2 = new Family(); f2.Pet = c; Store.H.Parent = f1; Store.H.Parent = f2; return Store.H.Parent.Pet == c && f1.Pet == c; }",
+    "public static bool ReplaceListEntry() { var c = new Item(); var f1 = new Family(); f1.Pet = c; var f2 = new Family(); f2.Pet = c; Store.Families.Add(f1); Store.Families[0] = f2; return Store.Families[0].Pet == c && f1.Pet == c; }",
+    "public static bool ReplaceDictionaryEntry() { var c = new Item(); var f1 = new Family(); f1.Pet = c; var f2 = new Family(); f2.Pet = c; Store.Map[\"a\"] = f1; Store.Map[\"a\"] = f2; return Store.Map[\"a\"].Pet == c && f1.Pet == c; }",
+    "public static bool ReplaceTwice() { var c = new Item(); var f1 = new Family(); f1.Pet = c; var f2 = new Family(); f2.Pet = c; Store.A = f1; Store.A = f2; Store.A = f1; return Store.A.Pet == c; }",
+    "public static bool RefuseOther() { var c = new Item(); var f1 = new Family(); f1.Pet = c; var f2 = new Family(); f2.Pet = c; Store.A = f1; Store.B = f2; return true; }",
+    "public static bool RefuseRetain() { var c = new Item(); var f1 = new Family(); f1.Pet = c; var f2 = new Family(); f2.Pet = c; Store.A = f1; Store.A = f2; Store.B = f1; return true; }",
+    "public static bool RefuseDuplicate() { var c = new Item(); var f1 = new Family(); f1.Pet = c; var f2 = new Family(); f2.Pet = c; f2.Other = c; Store.A = f1; Store.A = f2; return true; }",
+    "public static bool RefuseWrong() { var c = new Item(); var f1 = new Family(); f1.Pet = c; var f2 = new Family(); f2.Pet = c; Store.A = f1; Store.B = new Family(); Store.B = f2; return true; }",
+    "public static bool RefuseEntry() { var c = new Item(); var f1 = new Family(); f1.Pet = c; var f2 = new Family(); f2.Pet = c; Store.Families.Add(f1); Store.Families.Add(new Family()); Store.Families[1] = f2; return true; }",
+    "public static bool ReplaceNested() { var c = new Item(); var f1 = new Family(); f1.Pet = c; var f2 = new Family(); f2.Pet = c; f1.Pet = null; f1.Items.Add(c); Store.A = f1; Store.A = f2; return Store.A.Pet == c && f1.Items[0] == c; }",
+    "public static bool RefuseNested() { var c = new Item(); var f1 = new Family(); f1.Pet = c; var f2 = new Family(); f2.Pet = c; f1.Pet = null; f1.Items.Add(c); Store.A = f1; Store.B = new Family(); Store.B = f2; return true; }",
+    "public static bool DefaultItem() { Store.H.Default.Items.Add(Store.H.Child!); return true; }",
+    "public static bool DefaultTuple() { Store.H.Rows.Add((Store.H.Child!, 1)); return true; }",
+    "public static bool DefaultFamily() { Store.Families.Add(Store.H.Default); return true; }",
+    "public static bool CloneChild() { Item x = Store.H.Child!.Clone(); Store.H.Default.Items.Add(x); x.V = 1; return Store.H.Child!.V == 0; }",
+    "public static bool CloneFamily() { Family f = Store.H.Default.Clone(); Store.Families.Add(f); return f != Store.H.Default; }",
+    "public static bool ReplaceStatic() { var c = new Item(); var f1 = new Family(); f1.Pet = c; var f2 = new Family(); f2.Pet = c; Store.A = f1; Store.A = f2; c.V = 6; return Store.A == f2 && Store.A.Pet!.V == 6 && f1.Pet == c; }",
+    "public static void ReplacedChildWrite() { var child = new Item(); var left = new Family(); left.Pet = child; var right = new Family(); right.Pet = child; Store.A = left; Store.A = right; child.V = 12; }",
+    "public static bool ReplacedChild() => Store.A!.Pet!.V == 12;",
+    "public static bool ReleasedAlias() { var c = new Item(); var left = new Family(); left.Items.Add(c); var local = new Family(); local.Items.Add(new Item()); local.Items = left.Items; var right = new Family(); right.Pet = c; Store.A = left; Store.A = right; return Store.A.Pet == c && local.Items[0] == c; }",
+    "public static bool RefuseLiveAlias() { var c = new Item(); var left = new Family(); left.Items.Add(c); var local = new Family(); local.Items.Add(new Item()); local.Items = left.Items; var right = new Family(); right.Pet = c; Store.A = left; Store.B = right; return true; }",
+    "public static (Home, Family) HostShared() { var c = new Item(); var left = new Family(); left.Pet = c; var right = new Family(); right.Pet = c; var home = new Home(); home.Parent = left; Store.A = left; return (home, right); }",
+    "public static bool HostSwap((Home, Family) pair) { Store.A = pair.Item2; return pair.Item1.Parent!.Pet == Store.A.Pet; }",
+    "public static bool DefaultIndirect() { var f = new Family(); f.Pet = Store.H.Child!; Store.A = f; return true; }",
+    "public static bool DefaultSame() { Store.H.Child = Store.H.Child; return Store.H.Child != null; }",
+    "public static bool MoveDefault() { var c = Store.H.Child!; Store.H.Child = null; Store.H.Default.Items.Add(c); return Store.H.Default.Items[0] == c; }",
     "}"
   ],
   "returns": {
@@ -24,13 +53,36 @@
     "LocalField": true,
     "ListAdd": true,
     "LiveBoxes": 222,
-    "LiveTyped": 222
+    "LiveTyped": 222,
+    "ReplaceField": true,
+    "ReplaceListEntry": true,
+    "ReplaceDictionaryEntry": true,
+    "ReplaceTwice": true,
+    "ReplaceNested": true,
+    "CloneChild": true,
+    "CloneFamily": true,
+    "ReplaceStatic": true,
+    "ReleasedAlias": true,
+    "DefaultSame": true,
+    "MoveDefault": true
   },
   "refuses": {
-    "DoubleOwner": "already owned"
+    "DoubleOwner": "already owned",
+    "RefuseOther": "already owned",
+    "RefuseRetain": "already owned",
+    "RefuseDuplicate": "already owned",
+    "RefuseWrong": "already owned",
+    "RefuseEntry": "already owned",
+    "RefuseNested": "already owned",
+    "DefaultItem": "already owned",
+    "DefaultTuple": "already owned",
+    "DefaultFamily": "already owned",
+    "RefuseLiveAlias": "already owned",
+    "DefaultIndirect": "already owned"
   },
   "persists": {
     "StoredCopy": true,
-    "TypedCopy": true
+    "TypedCopy": true,
+    "ReplacedChild": true
   }
 }

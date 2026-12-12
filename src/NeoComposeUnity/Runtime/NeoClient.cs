@@ -3910,7 +3910,7 @@ namespace NeoCompose.Runtime
                     // so the new slot takes the same row and the graph keeps it.
                     bool placed = IsPlacedDestination(targetOwnership, destinationParentId);
                     if (placed)
-                        AssertPlaceableGraph(plan, sourceOwnership, sourceValueId);
+                        AssertPlaceableGraph(plan, sourceOwnership, sourceValueId, currentDestinationValueId);
                     ShareValue(sourceValueId);
                     // The row's new slot is its placed owner.
                     if (placed)
@@ -3922,7 +3922,7 @@ namespace NeoCompose.Runtime
                 // parentless, and can still share a row a placed slot owns.
                 if (sharedValueIds.Count != 0 && IsPlacedDestination(targetOwnership, destinationParentId))
                 {
-                    AssertPlaceableGraph(plan, sourceOwnership, sourceValueId);
+                    AssertPlaceableGraph(plan, sourceOwnership, sourceValueId, currentDestinationValueId);
                     NotePlacedOwner(plan, sourceOwnership, sourceValueId, destinationParentId);
                 }
                 CaptureListenerMove(plan, sourceOwnership, targetOwnership, sourceValueId, null);
