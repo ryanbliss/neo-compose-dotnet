@@ -7593,16 +7593,31 @@ namespace NeoCompose.Runtime.NeoScript
                     : null;
             bool cacheable = replayClassArguments is null && enclosingEnv is null
                 && ReferenceEquals(classInfo, constructor.info.schemaClassInfo);
-            if (!cacheable
-                || !NeoGeneratedTypesSupport.TryGetResolvedSite(
-                    ctx.client,
-                    constructor.info,
-                    ref constructor.info.resolvedSite,
-                    out NeoGeneratedTypesSupport.RuntimeConstructorMetadata metadata)
+            object? site = null;
+            if (cacheable)
+                NeoGeneratedTypesSupport.TryGetResolvedSite(ctx.client, constructor.info, ref constructor.info.resolvedSite, out site!);
+            if (site is DeclaredConstructorInfo inherited)
+                return EvalDeclaredConstructor(inherited, scope, ctx);
+            if (site is not NeoGeneratedTypesSupport.RuntimeConstructorMetadata metadata
                 || metadata.replayStoredInstance != ctx.IsEvaluatingInitializer)
             {
                 try
                 {
+                    // The compiler emits classConstructor for a class without
+                    // constructors. A base body still needs declared-call order,
+                    // including evaluating the initializer block last.
+                    if (NeoGeneratedTypesSupport.HasImplicitBaseConstructor(ctx.client, classInfo.classId))
+                    {
+                        var call = new DeclaredConstructorInfo
+                        {
+                            schemaClassInfo = constructor.info.schemaClassInfo,
+                            args = Array.Empty<DeclaredConstructorArgument>(),
+                            fields = constructor.info.fields,
+                        };
+                        if (cacheable)
+                            NeoGeneratedTypesSupport.CacheResolvedSite(ctx.client, constructor.info, ref constructor.info.resolvedSite, call);
+                        return EvalDeclaredConstructor(call, scope, ctx);
+                    }
                     metadata = NeoGeneratedTypesSupport
                         .ValidateRuntimeClassConstructorMetadata(
                         ctx.client,

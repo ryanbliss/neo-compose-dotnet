@@ -1506,6 +1506,57 @@ namespace NeoCompose.Tests
             Assert.AreEqual("from-base-clause", ReadString(client, node.value!, "Tag"));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ImplicitConstructionRunsTheNearestCallableBaseAndKeepsItsOwnRecipe(bool intermediate)
+        {
+            ProjectData data = BuildProjectData();
+            data.classes["cog-class"].requiredConstructorId = null;
+            data.constructors.Remove("ctor-cog");
+            data.constructors["ctor-gear"].argumentTypes[0].defaultValue =
+                new ParameterDefaultValue { value = "base default" };
+            if (intermediate)
+            {
+                data.classes["middle"] = new NeoSchemaClass
+                {
+                    id = "middle",
+                    name = "Middle",
+                    projectId = ProjectId,
+                    extendsClassId = "gear-class",
+                    schema = new Dictionary<string, string>(),
+                };
+                data.classes["cog-class"].extendsClassId = "middle";
+            }
+
+            using NeoClient client = NeoTestSaveStack.ClientFromSchema(data);
+            var call = ReturnFunction(new FunctionPointer
+            {
+                type = PointerKind.Function,
+                function = new ClassConstructorFunction
+                {
+                    type = FunctionKind.ClassConstructor,
+                    info = new FunctionClassConstructorInfo
+                    {
+                        schemaClassInfo = ClassType("cog-class"),
+                        fields = Array.Empty<FunctionClassConstructorField>(),
+                    },
+                },
+            });
+            call.typeInfo = ClassType("cog-class");
+            var ctx = new NSGetterEvaluator.Context(client, null, null);
+            ObjectMemberValue root = RequireConstructedRoot(client, ctx, NSGetterEvaluator.Evaluate(call, ctx));
+            Assert.AreEqual("base default", ReadString(client, root, "Label"));
+            Assert.AreEqual("cog-class", root.classId);
+            Assert.IsNull(root.instanceConstructorId);
+            Assert.IsEmpty(root.constructorArgs!);
+
+            var generated = NeoGeneratedTypesSupport.CreateWritableClassValue(client, "cog-class");
+            Assert.AreEqual("base default", ReadString(client, generated.value!, "Label"));
+            var supplied = NeoGeneratedTypesSupport.CreateWritableClassValue(
+                client, "cog-class", new NeoGeneratedConstructorValue("Label", "gear-label", "override"));
+            Assert.AreEqual("override", ReadString(client, supplied.value!, "Label"));
+        }
+
         [Test]
         public void HeaderBaseFillsATypeDefaultParameter()
         {

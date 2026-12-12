@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.85.23] - 2026-12-11
+
+- Creating a subclass without a constructor now runs its base constructor, including across intermediate classes. Optional arguments use the base constructor's defaults.
+
 ## [0.85.22] - 2026-12-11
 
 - Reading a cached class property after an inventory transfer no longer turns the item into a dictionary and breaks the generated C# getter.

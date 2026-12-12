@@ -52,9 +52,9 @@ namespace NeoCompose.Runtime
             internal bool TryGet(string classId, out object?[]? arguments)
             {
                 NeoResolvedConstructorLink? current = link;
-                for (int depth = 0; current?.record is ConstructorRecord record; depth++)
+                for (int depth = 0; current is not null; depth++)
                 {
-                    if (record.classId == classId)
+                    if (current.record?.classId == classId)
                     {
                         arguments = At(depth);
                         return arguments is not null;
@@ -73,7 +73,7 @@ namespace NeoCompose.Runtime
             IReadOnlyDictionary<string, NeoGenericEnvEntry> instanceEnv,
             NeoScript.NSGetterEvaluator.Context ctx)
         {
-            if (link.record is null)
+            if (link.record is null && link.baseLink is null)
                 return default;
             if (link.baseLink?.record is null)
                 return new ConstructorChainArguments(link, values, null);
@@ -86,31 +86,34 @@ namespace NeoCompose.Runtime
             NeoResolvedConstructorLink current = link;
             for (int depth = 0; depth < baseCount; depth++)
             {
-                ConstructorRecord record = current.record!;
-                bool readsThis;
-                lock (cache.gate)
-                {
-                    if (!cache.baseReadsThis.TryGetValue(record, out readsThis))
-                    {
-                        // Compiled IR is immutable. Inspect each constructor once
-                        // through its typed graph, without serializing a second
-                        // JSON tree or mistaking object-shaped literal data for IR.
-                        readsThis = (record.compiledBaseArguments ?? Array.Empty<FunctionWithReturnType>())
-                            .Any(body => body.parameters is { Length: > 0 }
-                                && NeoScript.NeoScriptIrWalker.AnyPointer(
-                                    body.instructions,
-                                    pointer => pointer is VariablePointer variable
-                                        && variable.variableId == body.parameters[0].id));
-                        cache.baseReadsThis.Add(record, readsThis);
-                    }
-                }
-                if (readsThis)
+                if (current.record is ConstructorRecord record && BaseArgumentsReadThis(cache, record))
                     break;
                 values = EvaluateDeclaredBaseArguments(client, instanceEnv, current, values, null, ctx);
                 bases[depth] = values;
                 current = current.baseLink!;
             }
             return new ConstructorChainArguments(link, root, bases);
+        }
+
+        private static bool BaseArgumentsReadThis(ConstructorSchemaCache cache, ConstructorRecord record)
+        {
+            lock (cache.gate)
+            {
+                if (!cache.baseReadsThis.TryGetValue(record, out bool readsThis))
+                {
+                    // Compiled IR is immutable. Inspect each constructor once
+                    // through its typed graph, without serializing a second
+                    // JSON tree or mistaking object-shaped literal data for IR.
+                    readsThis = (record.compiledBaseArguments ?? Array.Empty<FunctionWithReturnType>())
+                        .Any(body => body.parameters is { Length: > 0 }
+                            && NeoScript.NeoScriptIrWalker.AnyPointer(
+                                body.instructions,
+                                pointer => pointer is VariablePointer variable
+                                    && variable.variableId == body.parameters[0].id));
+                    cache.baseReadsThis.Add(record, readsThis);
+                }
+                return readsThis;
+            }
         }
 
         private static string? ResolveInitializerOwner(NeoClient client, InitializerBody init, Member member, string? constructedClassId) =>
