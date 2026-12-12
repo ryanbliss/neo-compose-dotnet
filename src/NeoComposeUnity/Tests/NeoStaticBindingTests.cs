@@ -1639,7 +1639,7 @@ namespace NeoCompose.Tests
             InvalidOperationException error = Assert.Throws<InvalidOperationException>(() =>
                 CreateOwnedParent(client, childId))!;
 
-            StringAssert.Contains("already owned by parent value", error.Message);
+            Assert.That(error.Message, Is.EqualTo("A value of type 'OwnedChild' is already owned by another 'OwnedParent.Child' and cannot be attached to 'OwnedParent.Child'. Call Clone() explicitly."));
             StringAssert.Contains("Clone()", error.Message);
             Assert.AreEqual(beforeSecondParent, client.sessionValues.Count);
         }
@@ -1664,7 +1664,7 @@ namespace NeoCompose.Tests
                 CreateOwnedParent(client, childId))!;
 
             StringAssert.Contains(
-                "already owned by parent value 'static:static-owned-child-session'",
+                "already owned by 'Rules.static-owned-child-session'",
                 error.Message);
             StringAssert.Contains("Clone()", error.Message);
             Assert.AreEqual(before, client.sessionValues.Count);

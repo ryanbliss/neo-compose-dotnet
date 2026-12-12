@@ -902,7 +902,7 @@ namespace NeoCompose.Runtime
                         }
                         // Build the join before live-alias checks can prune dead
                         // weak entries from these existing participating indexes.
-                        foreach (var context in contexts.Values)
+                        void AssociateAliases(NSGetterEvaluator.Context context)
                         {
                             if (removedIds.Count <= context.rowAliases.Keys.Count)
                             {
@@ -917,9 +917,23 @@ namespace NeoCompose.Runtime
                                         Associate(key.rowId, context);
                             }
                         }
+                        foreach (var context in contexts.Values)
+                            AssociateAliases(context);
                         foreach (string id in removed)
                             if (AttachmentForRow(ownership, id) is { } attachment)
                                 Associate(id, attachment.Context);
+
+                        // Reading a removed box can create the first handles for
+                        // its entries. Revisit only the indexes that read one.
+                        HashSet<NSGetterEvaluator.Context>? expanded = null;
+                        foreach (var pair in associations)
+                            if (Plan.Resolve(ownership, pair.Key) is { valueType: not null } boxed)
+                                foreach (var context in pair.Value.Values)
+                                    if (NSGetterEvaluator.PrepareRemovedBox(boxed, context, ownership, this))
+                                        (expanded ??= new()).Add(context);
+                        if (expanded is not null)
+                            foreach (var context in expanded)
+                                AssociateAliases(context);
                         var retained = new Dictionary<(NeoValueOwnership scope, string id), string>();
                         // The existing removal walk is descendants first. Across
                         // all caches, retain a parent before any aliased child.

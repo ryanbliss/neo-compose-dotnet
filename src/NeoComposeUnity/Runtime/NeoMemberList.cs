@@ -879,7 +879,7 @@ namespace NeoCompose.Runtime
                     plan,
                     entryOwnership,
                     entryValue.valueId!,
-                    out bool sourceMoved);
+                    out bool sourceMoved, requestedSlot: (parentRow.id, null));
                 client.RestampAdoptedValue(plan, entryOwnership, newValueId, entryMember, parentRow);
                 if (sourceMoved)
                 {
@@ -1265,7 +1265,7 @@ namespace NeoCompose.Runtime
                     plan,
                     entryOwnership,
                     entryValue.valueId!,
-                    out bool sourceMoved);
+                    out bool sourceMoved, requestedSlot: (containerRow.id, null));
                 client.RestampAdoptedValue(plan, entryOwnership, newValueId, entryMember, containerRow);
                 StampContainerId(plan, entryOwnership, newValueId, containerValueId);
                 NeoTypeSources.PlaceCreatedUnder(client, plan, containerValueId, containerRow, member, newValueId);

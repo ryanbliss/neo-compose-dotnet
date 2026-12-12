@@ -383,7 +383,7 @@ namespace NeoCompose.Runtime.NeoScript
             ? TypeBinding.Closed(new TypeHead(MemberKind.Enum, true, enumId: member.keyEnumId))
             : TypeBinding.Closed(new TypeHead(MemberKind.String, true));
 
-        internal static NeoCollectionComparer? WriteCollectionComparer(object? collection, NeoWritePlan? plan, NeoValueOwnership ownership, Context ctx, Func<object?, NeoConstructorValueReference?>? resolveReference = null, string collectionName = "collection")
+        internal static NeoCollectionComparer? WriteCollectionComparer(object? collection, NeoWritePlan? plan, NeoValueOwnership ownership, Context ctx, Func<object?, NeoConstructorValueReference?>? resolveReference = null, string? collectionMemberId = null)
         {
             var origin = collection is null ? null : FindRowReference(collection, ctx)
                 ?? NeoGeneratedTypesSupport.ConstructorCollectionOrigin(collection);
@@ -412,7 +412,11 @@ namespace NeoCompose.Runtime.NeoScript
                 string? sourceId = FindRowIdByReference(comparer, ctx) ?? ConstructorReferenceOf(comparer, ctx)?.valueId;
                 if (sourceId is not null && ctx.client.TryGetValueOwnership(sourceId, out var sourceOwnership)
                     && ctx.client.TryFindOwnedParent(sourceOwnership, sourceId, out string? parentId))
-                    throw new NSGetterRuntimeError($"Aggregate value '{sourceId}' is already owned by parent value '{parentId}' and cannot be attached to '{collectionName}.Comparer'. Call Clone() explicitly.");
+                {
+                    string? destination = collectionMemberId is not null && ctx.client.DeclaredSlotName(collectionMemberId) is { } name
+                        ? $"{name}.Comparer" : null;
+                    throw new NSGetterRuntimeError(ctx.client.OwnershipError(sourceId, parentId, destination));
+                }
                 if (resolveReference is not null)
                     return new NeoCollectionComparer
                     {

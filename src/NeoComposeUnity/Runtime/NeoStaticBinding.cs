@@ -435,7 +435,7 @@ namespace NeoCompose.Runtime
                     plan, Ownership,
                     sourceValueId,
                     out movedValueIds,
-                    ValueId);
+                    ValueId, destinationMemberId: member.id);
             }
             string? expectedMapKey = client.ResolveStaticMapKey(member);
             if (!plan.TryGet(

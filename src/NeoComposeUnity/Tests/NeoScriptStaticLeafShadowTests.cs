@@ -242,9 +242,43 @@ namespace NeoCompose.Tests
                 BoxesCall("Add", Variable("b")),
                 AssignShape(Variable("b"))));
 
-            StringAssert.Contains("already owned by parent value 'boxes-leaf'", error!.Message);
+            Assert.That(error!.Message, Is.EqualTo("A value of type 'ShapeBox' is already owned by 'Assets.Rig.Child.Boxes[1]' and cannot be attached to 'Assets.Rig.Child.Shape'. Call Clone() explicitly."));
             Assert.IsInstanceOf<NullMemberValue>(client.ResolveValueRow("shape-leaf"), "The failed assignment wrote nothing to the leaf.");
             AssertRecordUntouched(client);
+        }
+
+        [Test]
+        public void RefusedDictionaryWriteNamesTheSourceAndRequestedKey()
+        {
+            using NeoClient client = BuildClient();
+            var error = Assert.Catch<NSGetterRuntimeError>(() => Run(client,
+                Local("b", NewBox(4)),
+                AssignShape(Variable("b")),
+                Assign(Key(Key(Child(This()), "ByName", "by-name-member"), String("fern")),
+                    BoxType(required: true), Variable("b"))));
+
+            Assert.That(error!.Message, Is.EqualTo("A value of type 'ShapeBox' is already owned by 'Assets.Rig.Child.Shape' and cannot be attached to 'Assets.Rig.Child.ByName[fern]'. Call Clone() explicitly."));
+        }
+
+        [Test]
+        public void PendingDictionaryEntryNamesTheOwningKey()
+        {
+            using NeoClient client = BuildClient();
+            var error = Assert.Catch<NSGetterRuntimeError>(() => Run(client,
+                Local("b", NewBox(4)),
+                Assign(Key(Key(Child(This()), "ByName", "by-name-member"), String("fern")),
+                    BoxType(required: true), Variable("b")),
+                AssignShape(Variable("b"))));
+
+            Assert.That(error!.Message, Is.EqualTo("A value of type 'ShapeBox' is already owned by 'Assets.Rig.Child.ByName[fern]' and cannot be attached to 'Assets.Rig.Child.Shape'. Call Clone() explicitly."));
+        }
+
+        [Test]
+        public void AnonymousSlotsDoNotExposeStorageIds()
+        {
+            using NeoClient client = BuildClient();
+            Assert.That(client.OwnershipError("unknown-child", "unknown-parent", null),
+                Is.EqualTo("A value is already owned by another slot and cannot be attached. Call Clone() explicitly."));
         }
 
         // this.Child.Shape = new ShapeBox { Width = 7 }; then Width = 8, in one transaction.

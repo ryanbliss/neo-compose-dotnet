@@ -5469,15 +5469,16 @@ namespace NeoCompose.Runtime
                 : ReplayedDestination(plan, client, referenceId, NeoClient.ReplaySlot(parentRowId, key)) ?? currentId;
 
         /// <param name="destinationParentId">The row that will hold the slot; null when the caller doesn't name it.</param>
+        /// <param name="destinationKey">The field or dictionary key to name on an ownership refusal.</param>
         internal static string ImportClassValueReference(NeoWritePlan plan, NeoClient client,
             NeoValueOwnership ownership, string sourceValueId, NSGetterEvaluator.Context ctx,
-            string? currentDestinationValueId = null, string? destinationParentId = null)
+            string? currentDestinationValueId = null, string? destinationParentId = null, string? destinationKey = null)
         {
             try
             {
                 bool hadSourceOwnership = plan.TryGetOwnership(sourceValueId, out NeoValueOwnership sourceOwnership);
                 string importedId = client.ImportValueReference(plan, ownership, sourceValueId,
-                    out HashSet<string>? movedIds, currentDestinationValueId, destinationParentId: destinationParentId);
+                    out HashSet<string>? movedIds, currentDestinationValueId, destinationParentId: destinationParentId, requestedSlot: (destinationParentId, destinationKey));
                 if (movedIds is not null && hadSourceOwnership)
                 {
                     // A held batch commits later, but the execution's aliases
@@ -6086,7 +6087,7 @@ namespace NeoCompose.Runtime
                     if (slotWrite == SlotWrite.Share)
                     {
                         string importedId = ImportClassValueReference(plan, client, ownership, sharedId!, ctx,
-                            destinationParentId: parentRowId);
+                            destinationParentId: parentRowId, destinationKey: key);
                         ObjectMemberValue rebound = WritableParent();
                         rebound.value![key] = importedId;
                         rebound.updatedAt = now;
@@ -6138,7 +6139,7 @@ namespace NeoCompose.Runtime
                                 ctx,
                                 ReplayedFieldDestination(plan, client, parentRowId, key, existingId, referenceId!),
 
-                                parentRowId);
+                                parentRowId, key);
                             if (importedId == existingId)
                                 return;
                             ObjectMemberValue rebound = WritableParent();
@@ -6191,7 +6192,7 @@ namespace NeoCompose.Runtime
                             ctx,
                             ReplayedFieldDestination(plan, client, parentRowId, key, null, linkedReferenceId!),
 
-                            parentRowId);
+                            parentRowId, key);
                         client.RestampAdoptedValue(plan, ownership, linked.value[key], member, linked);
                         plan.AfterCommit(() => ctx.allocationTracker.RegisterConstructedParent(
                             linked.value[key],
@@ -7264,6 +7265,11 @@ namespace NeoCompose.Runtime
                                     CollectionRowEnv(client, current), $"[{key}]", rowId, ctx);
                                 break;
                         }
+                    // A new key takes a stored collection by reference just as
+                    // List.Add does. A replacement keeps the existing slot.
+                    if (existingId is null && referenceId is null && entryMember is ListMember or DictionaryMember
+                        && TryGetInsertionReferenceId(entryMember, value, ctx, out string? collectionId))
+                        referenceId = collectionId;
                     if (existingId is not null && client.TryGetValue(existingId, out MemberValue? existing))
                     {
                         if (referenceId is null)
@@ -7297,7 +7303,7 @@ namespace NeoCompose.Runtime
                             referenceId,
                             ctx,
                             existingId,
-                            current!.id);
+                            current!.id, key);
                         if (replacementId == existingId)
                             return;
                         client.RestampAdoptedValue(plan, ownership, replacementId, entryMember, current!);
@@ -7323,7 +7329,7 @@ namespace NeoCompose.Runtime
                             ctx,
                             ReplayedDestination(plan, client, referenceId),
 
-                            destinationParentId: current!.id);
+                            destinationParentId: current!.id, destinationKey: key);
                         client.RestampAdoptedValue(plan, ownership, childId, entryMember, current!);
                         string importedId = childId;
                         batch.AfterCommit(() => ctx.allocationTracker.RegisterConstructedParent(

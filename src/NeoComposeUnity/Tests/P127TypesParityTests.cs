@@ -644,7 +644,15 @@ namespace NeoCompose.Tests
         public void ProbeRefuses(string probe)
         {
             using NeoClient client = Client();
-            StringAssert.Contains(Fixture()["refuses"]![probe]!.Value<string>(), Assert.Catch(() => InvokeProbe(client, probe))!.Message);
+            string message = Assert.Catch(() => InvokeProbe(client, probe))!.Message;
+            StringAssert.Contains(Fixture()["refuses"]![probe]!.Value<string>(), message);
+            if (probe is "UnplacedStaticTwoSlots" or "UnplacedNestedTwoSlotsPlaced")
+            {
+                string holder = probe == "UnplacedStaticTwoSlots" ? "UgFarm" : "UgWorld.One";
+                StringAssert.Contains($"A value of type 'UgCat' is already owned by '{holder}.Cats[1]' and cannot be attached to '{holder}.Pet'. Call Clone() explicitly.", message);
+            }
+            if (probe == "Om_SC_RtWhole")
+                StringAssert.Contains("A value of type 'OmNg' is already owned by 'ScRt.B' and cannot be attached to 'ScRt.T'. Call Clone() explicitly.", message);
         }
 
         /// <summary>
@@ -662,7 +670,7 @@ namespace NeoCompose.Tests
             Exception cause = error;
             while (cause.InnerException is not null)
                 cause = cause.InnerException;
-            StringAssert.Contains("is already owned by parent value", cause.Message, error.ToString());
+            StringAssert.Contains("is already owned by", cause.Message, error.ToString());
         }
 
         /// <summary>
@@ -680,7 +688,7 @@ namespace NeoCompose.Tests
             Exception cause = error;
             while (cause.InnerException is not null)
                 cause = cause.InnerException;
-            StringAssert.Contains("is already owned by parent value", cause.Message, error.ToString());
+            StringAssert.Contains("is already owned by", cause.Message, error.ToString());
         }
 
         [Test]

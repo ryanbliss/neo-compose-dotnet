@@ -23,7 +23,7 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException("Spawn cannot adopt an immutable asset object.");
             bool owned = TryFindOwnedParent(sourceOwnership, valueId, out string? parentId);
             if (owned)
-                throw new InvalidOperationException($"Object '{valueId}' is already owned by '{parentId}'. Clone it explicitly before spawning it again.");
+                throw new InvalidOperationException(OwnershipError(valueId, parentId!, null));
             if (sourceOwnership == targetOwnership)
                 return;
             if (sourceOwnership != NeoValueOwnership.Session || targetOwnership != NeoValueOwnership.Save)
