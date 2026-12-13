@@ -1400,9 +1400,12 @@ namespace NeoCompose.Runtime
             }
             bool tombstone = client.values.ContainsKey(entryValueId)
                 || !plan.TryGetWritable(entryOwnership, entryValueId, out _);
-            if (client.ActiveScriptContext is { } context)
+            NeoScript.NSGetterEvaluator.Context? context = client.ActiveScriptContext;
+            if (context is not null)
                 NeoScript.NSGetterEvaluator.RetainClassAliases(plan, context, entryOwnership, entryValueId, entryMember);
-            client.StageOwnedRemoval(plan, entryOwnership, entryValueId, entryMember, tombstone);
+            // A local a removed collection backs keeps its contents.
+            client.StageOwnedRemoval(plan, entryOwnership, entryValueId, entryMember, tombstone,
+                context is null ? null : removed => NeoScript.NSGetterEvaluator.RetainRemovedOwnedAliases(plan, context, entryOwnership, removed));
         }
 
         private void StampContainerId(

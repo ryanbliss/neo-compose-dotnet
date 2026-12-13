@@ -1401,7 +1401,7 @@
     {
       "id": "class:5bbe5e7e-9e82-4661-aac0-7959fdb89701",
       "path": "Generated/Classes/Probe.g.cs",
-      "hash": "cbaf85ddee54b6fc8fab7db1d66857e20aafe6fede6ee2bdebe38511d02c369f"
+      "hash": "f444c1e3c2b1cf13484d402dca3eb6207df4b659895b5a5d3d022231b2279496"
     },
     {
       "id": "class:cd610655-92ee-4994-b48e-4ef5c0507d51",
@@ -2116,7 +2116,12 @@
     {
       "id": "class:76f026a4-303d-4749-8af6-05e8f977e263",
       "path": "Generated/Classes/WrBag.g.cs",
-      "hash": "e9aa446b43472a54a936b48ceb5944c5e3092d9a447b3943f196afe6b71adccd"
+      "hash": "4ae365c83c2bd159a734a40845f8733a871f76fd94fc2770fd727f28a87cce23"
+    },
+    {
+      "id": "class:624d144f-b19a-43e9-9264-72390ca62fbb",
+      "path": "Generated/Classes/WrHolder.g.cs",
+      "hash": "3d754af57dbb65ef66e8040856d0a489937baea2325cda5073a76bf4788e9280"
     },
     {
       "id": "class:f1302a9a-edeb-463b-9a80-0b88b1e23dbd",
@@ -2311,7 +2316,7 @@
     {
       "id": "project:factories",
       "path": "Generated/TestProjectNeo.Factories.g.cs",
-      "hash": "3fc5371b28c9d72c1236e63aba121cf176387df5f4057c8368444fa2f262989b"
+      "hash": "e074db00ae23caf5914eb78f088c7364d5efea29fcbfedde38b070f569ce3444"
     },
     {
       "id": "project:functions",

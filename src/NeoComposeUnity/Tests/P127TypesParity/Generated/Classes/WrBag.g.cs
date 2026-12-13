@@ -27,6 +27,8 @@ namespace NeoCompose.Tests.P127TypesParity
 
         NeoList<NeoList<int>> Flat { get; }
 
+        NeoList<NeoList<WrHolder>> Holders { get; }
+
         NeoList<NeoDictionary<NeoList<int>>> Maps { get; }
 
         NeoList<NeoList<NeoList<int>>> Nested { get; }
@@ -44,12 +46,12 @@ namespace NeoCompose.Tests.P127TypesParity
         {
         }
 
-        public WrBag(IEnumerable<int>? Field = null, IEnumerable<IEnumerable<int>>? Assigned = null, IEnumerable<IEnumerable<IEnumerable<int>>>? Nested = null, IEnumerable<IEnumerable<int>>? Flat = null, IEnumerable<IDictionary<string, IEnumerable<int>>>? Maps = null)
-            : this(TestProjectNeo.RequireInstance().Client, CreateFactoryNode(Field, Assigned, Nested, Flat, Maps), false, NeoValueOwnership.Session)
+        public WrBag(IEnumerable<int>? Field = null, IEnumerable<IEnumerable<int>>? Assigned = null, IEnumerable<IEnumerable<IEnumerable<int>>>? Nested = null, IEnumerable<IEnumerable<int>>? Flat = null, IEnumerable<IDictionary<string, IEnumerable<int>>>? Maps = null, IEnumerable<IEnumerable<WrHolder>>? Holders = null)
+            : this(TestProjectNeo.RequireInstance().Client, CreateFactoryNode(Field, Assigned, Nested, Flat, Maps, Holders), false, NeoValueOwnership.Session)
         {
         }
 
-        private static NeoMemberClassWritable CreateFactoryNode(IEnumerable<int>? Field = null, IEnumerable<IEnumerable<int>>? Assigned = null, IEnumerable<IEnumerable<IEnumerable<int>>>? Nested = null, IEnumerable<IEnumerable<int>>? Flat = null, IEnumerable<IDictionary<string, IEnumerable<int>>>? Maps = null)
+        private static NeoMemberClassWritable CreateFactoryNode(IEnumerable<int>? Field = null, IEnumerable<IEnumerable<int>>? Assigned = null, IEnumerable<IEnumerable<IEnumerable<int>>>? Nested = null, IEnumerable<IEnumerable<int>>? Flat = null, IEnumerable<IDictionary<string, IEnumerable<int>>>? Maps = null, IEnumerable<IEnumerable<WrHolder>>? Holders = null)
         {
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
@@ -59,7 +61,8 @@ namespace NeoCompose.Tests.P127TypesParity
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Assigned", "c7ea407e-512c-44f3-9594-9fdb27d246d8", Assigned),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Nested", "4ef97962-31a5-45aa-97aa-d7ce8911f562", Nested),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Flat", "54d66209-a2c9-4b16-8569-68c75952e265", Flat),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Maps", "05fb9650-0528-4c3d-a163-f76e74af2b96", Maps)
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Maps", "05fb9650-0528-4c3d-a163-f76e74af2b96", Maps),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Holders", "5923ebec-f7c3-4719-8cd2-c91ff8babe9c", Holders)
             );
         }
 
@@ -147,6 +150,16 @@ namespace NeoCompose.Tests.P127TypesParity
             }
         }
 
+        public NeoList<NeoList<WrHolder>> Holders
+        {
+            get
+            {
+                var memberNode = writableNode.Get<NeoMemberListWritable>("Holders");
+                if (TryGetStoredView<NeoList<NeoList<WrHolder>>>("Holders", memberNode, out var cached)) return cached;
+                return CacheStoredView("Holders", memberNode, new NeoList<NeoList<WrHolder>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Holders"), (client, child) => new NeoList<WrHolder>(client, (NeoMemberList)child, () => (NeoMemberListWritable)child, (client, child) => global::NeoCompose.Tests.P127TypesParity.WrHolder.CreateWritable(client, (NeoMemberClassWritable)child), item => NeoGeneratedTypesSupport.ValueReference(item)), item => NeoGeneratedTypesSupport.Value(item)));
+            }
+        }
+
         public NeoList<NeoDictionary<NeoList<int>>> Maps
         {
             get
@@ -180,6 +193,8 @@ namespace NeoCompose.Tests.P127TypesParity
             public static readonly NeoField<NeoList<NeoList<int>>> Flat = new("Flat");
 
             public static readonly NeoField<NeoList<NeoDictionary<NeoList<int>>>> Maps = new("Maps");
+
+            public static readonly NeoField<NeoList<NeoList<WrHolder>>> Holders = new("Holders");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
@@ -191,6 +206,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 [Fields.Nested] = () => null,
                 [Fields.Flat] = () => null,
                 [Fields.Maps] = () => null,
+                [Fields.Holders] = () => null,
             };
         }
 
@@ -213,6 +229,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 [Fields.Nested] = () => Nested,
                 [Fields.Flat] = () => Flat,
                 [Fields.Maps] = () => Maps,
+                [Fields.Holders] = () => Holders,
             };
         }
 
