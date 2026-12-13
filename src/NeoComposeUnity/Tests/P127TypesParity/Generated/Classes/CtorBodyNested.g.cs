@@ -101,7 +101,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Val");
                 if (TryGetStoredView<NeoList<NeoList<CastCat>>>("Val", memberNode, out var cached)) return cached;
-                return CacheStoredView("Val", memberNode, new NeoList<NeoList<CastCat>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Val"), (client, child) => throw new NotSupportedException(), item => NeoGeneratedTypesSupport.Value(item), () => ThrowIfReadOnly("CtorBodyNested.Val"), () => IsReadOnly));
+                return CacheStoredView("Val", memberNode, new NeoList<NeoList<CastCat>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Val"), (client, child) => new NeoList<CastCat>(client, (NeoMemberList)child, () => (NeoMemberListWritable)child, (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(client, writableChild) : global::NeoCompose.Tests.P127TypesParity.CastCat.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("Item"), () => IsReadOnly), item => NeoGeneratedTypesSupport.Value(item), () => ThrowIfReadOnly("CtorBodyNested.Val"), () => IsReadOnly));
             }
         }
 
@@ -111,7 +111,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = node.Get<NeoMemberList>("Val");
                 if (TryGetStoredView<NeoReadOnlyList<NeoReadOnlyList<IReadOnlyCastCat>>>("Val", memberNode, out var cached)) return cached;
-                return CacheStoredView("Val", memberNode, new NeoReadOnlyList<NeoReadOnlyList<IReadOnlyCastCat>>(client, memberNode, (client, child) => throw new NotSupportedException()));
+                return CacheStoredView("Val", memberNode, new NeoReadOnlyList<NeoReadOnlyList<IReadOnlyCastCat>>(client, memberNode, (client, child) => new NeoReadOnlyList<IReadOnlyCastCat>(client, (NeoMemberList)child, (client, child) => global::NeoCompose.Tests.P127TypesParity.CastCat.Create(client, (NeoMemberClass)child))));
             }
         }
 

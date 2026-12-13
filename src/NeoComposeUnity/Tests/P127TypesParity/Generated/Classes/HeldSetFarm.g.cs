@@ -115,7 +115,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = writableNode.Get<NeoMemberDictionaryWritable>("ByName");
                 if (TryGetStoredView<NeoDictionary<NeoSet<int>>>("ByName", memberNode, out var cached)) return cached;
-                return CacheStoredView("ByName", memberNode, new NeoDictionary<NeoSet<int>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberDictionaryWritable>("ByName"), (client, child) => throw new NotSupportedException(), item => NeoGeneratedTypesSupport.Value(item), () => ThrowIfReadOnly("HeldSetFarm.ByName"), () => IsReadOnly));
+                return CacheStoredView("ByName", memberNode, new NeoDictionary<NeoSet<int>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberDictionaryWritable>("ByName"), (client, child) => new NeoSet<int>(client, (NeoMemberList)child, () => (NeoMemberListWritable)child, (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item), () => ThrowIfReadOnly("Item"), () => IsReadOnly), item => NeoGeneratedTypesSupport.Value(item), () => ThrowIfReadOnly("HeldSetFarm.ByName"), () => IsReadOnly));
             }
         }
 
@@ -125,7 +125,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = node.Get<NeoMemberDictionary>("ByName");
                 if (TryGetStoredView<NeoReadOnlyDictionary<NeoReadOnlySet<int>>>("ByName", memberNode, out var cached)) return cached;
-                return CacheStoredView("ByName", memberNode, new NeoReadOnlyDictionary<NeoReadOnlySet<int>>(client, memberNode, (client, child) => throw new NotSupportedException()));
+                return CacheStoredView("ByName", memberNode, new NeoReadOnlyDictionary<NeoReadOnlySet<int>>(client, memberNode, (client, child) => new NeoReadOnlySet<int>(client, (NeoMemberList)child, (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item))));
             }
         }
 
@@ -185,7 +185,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Sets");
                 if (TryGetStoredView<NeoList<NeoSet<int>>>("Sets", memberNode, out var cached)) return cached;
-                return CacheStoredView("Sets", memberNode, new NeoList<NeoSet<int>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Sets"), (client, child) => throw new NotSupportedException(), item => NeoGeneratedTypesSupport.Value(item), () => ThrowIfReadOnly("HeldSetFarm.Sets"), () => IsReadOnly));
+                return CacheStoredView("Sets", memberNode, new NeoList<NeoSet<int>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Sets"), (client, child) => new NeoSet<int>(client, (NeoMemberList)child, () => (NeoMemberListWritable)child, (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item), () => ThrowIfReadOnly("Item"), () => IsReadOnly), item => NeoGeneratedTypesSupport.Value(item), () => ThrowIfReadOnly("HeldSetFarm.Sets"), () => IsReadOnly));
             }
         }
 
@@ -195,7 +195,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = node.Get<NeoMemberList>("Sets");
                 if (TryGetStoredView<NeoReadOnlyList<NeoReadOnlySet<int>>>("Sets", memberNode, out var cached)) return cached;
-                return CacheStoredView("Sets", memberNode, new NeoReadOnlyList<NeoReadOnlySet<int>>(client, memberNode, (client, child) => throw new NotSupportedException()));
+                return CacheStoredView("Sets", memberNode, new NeoReadOnlyList<NeoReadOnlySet<int>>(client, memberNode, (client, child) => new NeoReadOnlySet<int>(client, (NeoMemberList)child, (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item))));
             }
         }
 

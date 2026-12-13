@@ -5719,9 +5719,12 @@ namespace NeoCompose.Runtime
                             // A row the static lets go of keeps its contents for its other holder.
                             if (!released)
                                 NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, binding.Ownership, valueId, member, value);
+                            // A collection a literal holds becomes its entry's row, as a field's does.
+                            string? replacing = released ? null : valueId;
                             object? payload = NeoGeneratedTypesSupport.MaterializeCollectionAssignment(
                                 client, member, value, binding.Ownership, ctx, plan, binding.GenericEnvironment,
-                                currentDestinationValueId: released ? null : valueId);
+                                member is ListMember or DictionaryMember ? NeoGeneratedTypesSupport.CollectionInsertion.Assignment(plan, ctx, binding.Ownership, replacing) : null,
+                                currentDestinationValueId: replacing);
                             string updatedId = binding.PreparePayload(plan, payload,
                                 removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, ctx, binding.Ownership, removed),
                                 freshRow: released);
@@ -6124,8 +6127,12 @@ namespace NeoCompose.Runtime
                     }
                     if (released)
                         bound = false;
+                    // A collection a literal holds becomes its entry's row, so
+                    // the caller's local and the entry stay one collection.
+                    string? replacing = bound ? existingId : null;
                     value = NeoGeneratedTypesSupport.MaterializeCollectionAssignment(client, member, value, ownership, ctx, plan, targetEnv,
-                        currentDestinationValueId: bound ? existingId : null);
+                        member is ListMember or DictionaryMember ? NeoGeneratedTypesSupport.CollectionInsertion.Assignment(plan, ctx, ownership, replacing) : null,
+                        currentDestinationValueId: replacing);
                     if (bound)
                     {
                         if (TryGetClassValueReferenceId(

@@ -121,7 +121,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = writableNode.Get<NeoMemberDictionaryWritable>("Bins");
                 if (TryGetStoredView<NeoDictionary<NeoList<int>>>("Bins", memberNode, out var cached)) return cached;
-                return CacheStoredView("Bins", memberNode, new NeoDictionary<NeoList<int>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberDictionaryWritable>("Bins"), (client, child) => throw new NotSupportedException(), item => NeoGeneratedTypesSupport.Value(item)));
+                return CacheStoredView("Bins", memberNode, new NeoDictionary<NeoList<int>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberDictionaryWritable>("Bins"), (client, child) => new NeoList<int>(client, (NeoMemberList)child, () => (NeoMemberListWritable)child, (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item)), item => NeoGeneratedTypesSupport.Value(item)));
             }
         }
 
@@ -146,7 +146,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Grid");
                 if (TryGetStoredView<NeoList<NeoList<int>>>("Grid", memberNode, out var cached)) return cached;
-                return CacheStoredView("Grid", memberNode, new NeoList<NeoList<int>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Grid"), (client, child) => throw new NotSupportedException(), item => NeoGeneratedTypesSupport.Value(item)));
+                return CacheStoredView("Grid", memberNode, new NeoList<NeoList<int>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Grid"), (client, child) => new NeoList<int>(client, (NeoMemberList)child, () => (NeoMemberListWritable)child, (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item)), item => NeoGeneratedTypesSupport.Value(item)));
             }
         }
 

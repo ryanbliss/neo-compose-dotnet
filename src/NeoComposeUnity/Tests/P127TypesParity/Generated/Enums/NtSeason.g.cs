@@ -27,8 +27,8 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return optionId switch
             {
-                "1227f5a4-84af-46a7-8c92-697167da7470" => NtSeason.Spring,
-                "a584c504-e709-4de8-b61c-cda4d3e0ddc0" => NtSeason.Summer,
+                "d0c8bb03-6e43-4cfe-8259-b52fbfa6d4cd" => NtSeason.Spring,
+                "d4337677-9b7a-4fa4-a83a-0f93ffe6d24a" => NtSeason.Summer,
                 _ => NeoUndeclaredEnumOptions<NtSeason>.FromOptionId(optionId),
             };
         }
@@ -37,8 +37,8 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return value switch
             {
-                NtSeason.Spring => "1227f5a4-84af-46a7-8c92-697167da7470",
-                NtSeason.Summer => "a584c504-e709-4de8-b61c-cda4d3e0ddc0",
+                NtSeason.Spring => "d0c8bb03-6e43-4cfe-8259-b52fbfa6d4cd",
+                NtSeason.Summer => "d4337677-9b7a-4fa4-a83a-0f93ffe6d24a",
                 _ => NeoUndeclaredEnumOptions<NtSeason>.OptionId(value),
             };
         }
@@ -55,8 +55,8 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return optionId switch
             {
-                "1227f5a4-84af-46a7-8c92-697167da7470" => true,
-                "a584c504-e709-4de8-b61c-cda4d3e0ddc0" => true,
+                "d0c8bb03-6e43-4cfe-8259-b52fbfa6d4cd" => true,
+                "d4337677-9b7a-4fa4-a83a-0f93ffe6d24a" => true,
                 _ => false,
             };
         }

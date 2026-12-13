@@ -39,7 +39,7 @@ namespace NeoCompose.Tests.P127TypesParity
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "fcb57de3-5043-4273-9968-796a15fbfdfa");
             var result = node.InvokeStatic();
-            return NeoGeneratedTypesSupport.ReadScriptList<IReadOnlyCcKitten>(result, resultEntry => { return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultEntry, false, static (factoryClient, factoryNode) => CcKitten.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => CcKitten.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => CcKitten.CreateDetached(factoryClient, factoryValue, factorySaved)); });
+            return NeoGeneratedTypesSupport.ReadScriptList<IReadOnlyCcKitten>(result, resultEntry => { return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultEntry, false, static (factoryClient, factoryNode) => CcKitten.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => CcKitten.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => CcKitten.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction"); });
         }
 
         public CcKittenMake()

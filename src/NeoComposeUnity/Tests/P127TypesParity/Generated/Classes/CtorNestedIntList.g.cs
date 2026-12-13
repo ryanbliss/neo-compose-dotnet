@@ -101,7 +101,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Val");
                 if (TryGetStoredView<NeoList<NeoList<int>>>("Val", memberNode, out var cached)) return cached;
-                return CacheStoredView("Val", memberNode, new NeoList<NeoList<int>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Val"), (client, child) => throw new NotSupportedException(), item => NeoGeneratedTypesSupport.Value(item), () => ThrowIfReadOnly("CtorNestedIntList.Val"), () => IsReadOnly));
+                return CacheStoredView("Val", memberNode, new NeoList<NeoList<int>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Val"), (client, child) => new NeoList<int>(client, (NeoMemberList)child, () => (NeoMemberListWritable)child, (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item), () => ThrowIfReadOnly("Item"), () => IsReadOnly), item => NeoGeneratedTypesSupport.Value(item), () => ThrowIfReadOnly("CtorNestedIntList.Val"), () => IsReadOnly));
             }
         }
 
@@ -111,7 +111,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = node.Get<NeoMemberList>("Val");
                 if (TryGetStoredView<NeoReadOnlyList<NeoReadOnlyList<int>>>("Val", memberNode, out var cached)) return cached;
-                return CacheStoredView("Val", memberNode, new NeoReadOnlyList<NeoReadOnlyList<int>>(client, memberNode, (client, child) => throw new NotSupportedException()));
+                return CacheStoredView("Val", memberNode, new NeoReadOnlyList<NeoReadOnlyList<int>>(client, memberNode, (client, child) => new NeoReadOnlyList<int>(client, (NeoMemberList)child, (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."))));
             }
         }
 

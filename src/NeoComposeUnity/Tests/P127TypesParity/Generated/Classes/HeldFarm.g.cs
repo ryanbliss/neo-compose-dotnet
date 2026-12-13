@@ -155,7 +155,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Deep");
                 if (TryGetStoredView<NeoList<NeoList<NeoList<CastCat>>>>("Deep", memberNode, out var cached)) return cached;
-                return CacheStoredView("Deep", memberNode, new NeoList<NeoList<NeoList<CastCat>>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Deep"), (client, child) => throw new NotSupportedException(), item => NeoGeneratedTypesSupport.Value(item)));
+                return CacheStoredView("Deep", memberNode, new NeoList<NeoList<NeoList<CastCat>>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Deep"), (client, child) => new NeoList<NeoList<CastCat>>(client, (NeoMemberList)child, () => (NeoMemberListWritable)child, (client, child) => new NeoList<CastCat>(client, (NeoMemberList)child, () => (NeoMemberListWritable)child, (client, child) => global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(client, (NeoMemberClassWritable)child), item => NeoGeneratedTypesSupport.ValueReference(item)), item => NeoGeneratedTypesSupport.Value(item)), item => NeoGeneratedTypesSupport.Value(item)));
             }
         }
 
@@ -165,7 +165,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Grid");
                 if (TryGetStoredView<NeoList<NeoList<CastCat>>>("Grid", memberNode, out var cached)) return cached;
-                return CacheStoredView("Grid", memberNode, new NeoList<NeoList<CastCat>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Grid"), (client, child) => throw new NotSupportedException(), item => NeoGeneratedTypesSupport.Value(item)));
+                return CacheStoredView("Grid", memberNode, new NeoList<NeoList<CastCat>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Grid"), (client, child) => new NeoList<CastCat>(client, (NeoMemberList)child, () => (NeoMemberListWritable)child, (client, child) => global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(client, (NeoMemberClassWritable)child), item => NeoGeneratedTypesSupport.ValueReference(item)), item => NeoGeneratedTypesSupport.Value(item)));
             }
         }
 
@@ -185,7 +185,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = writableNode.Get<NeoMemberDictionaryWritable>("ListByName");
                 if (TryGetStoredView<NeoDictionary<NeoList<CastCat>>>("ListByName", memberNode, out var cached)) return cached;
-                return CacheStoredView("ListByName", memberNode, new NeoDictionary<NeoList<CastCat>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberDictionaryWritable>("ListByName"), (client, child) => throw new NotSupportedException(), item => NeoGeneratedTypesSupport.Value(item)));
+                return CacheStoredView("ListByName", memberNode, new NeoDictionary<NeoList<CastCat>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberDictionaryWritable>("ListByName"), (client, child) => new NeoList<CastCat>(client, (NeoMemberList)child, () => (NeoMemberListWritable)child, (client, child) => global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(client, (NeoMemberClassWritable)child), item => NeoGeneratedTypesSupport.ValueReference(item)), item => NeoGeneratedTypesSupport.Value(item)));
             }
         }
 
