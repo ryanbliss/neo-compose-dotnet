@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.85.30] - 2026-12-13
+
+- Removed `NeoGeneratedClassValue.ThrowReadOnlyMembership`. Generated classes stopped calling it in neo-compose #2800; re-export generated classes with a current CLI before updating.
+
 ## [0.85.29] - 2026-12-12
 
 - SDK schema tests reuse abstract member lookups when validating read-only overrides in deep inheritance chains.

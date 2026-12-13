@@ -1,0 +1,42 @@
+{
+  "source": [
+    "class Item { public int V = 0; }",
+    "class Items { public List<Item> Values = []; }",
+    "class Bag { public List<(Item, int)> IRows = []; public List<List<Item>> LL = []; public List<(List<Item>, int)> CRows = []; }",
+    "class Hold { public Dictionary<string, Bag> D = {}; }",
+    "class Hs { public static Hold N = new Hold(); public static Bag? NB = new Bag(); public static Items C = new Items(); public static Items I = new Items(); }",
+    "class CastCat { public int Lives = 9; }",
+    "class HeldFarm { public List<List<CastCat>> Grid = [[new CastCat()]]; public Dictionary<string, List<CastCat>> ListByName = {}; }",
+    "class HeldWorld { public HeldFarm? One = null; }",
+    "class Probe {",
+    "  public static bool ReplacedDictEntry() { Item x = new(); Hs.N.D[\"a\"] = new Bag(); Hs.N.D[\"a\"].IRows.Add((x, 1)); Hs.N.D[\"a\"] = new Bag(); Hs.C.Values.Add(x); return Hs.C.Values[Hs.C.Values.Count - 1] == x; }",
+    "  public static bool NulledStaticDefault() { Item x = new(); Hs.NB!.IRows.Add((x, 1)); Hs.NB = null; Hs.C.Values.Add(x); return Hs.C.Values[Hs.C.Values.Count - 1] == x; }",
+    "  public static void ReloadReplacedDictEntryWrite() { Item x = new(); Hs.N.D[\"a\"] = new Bag(); Hs.N.D[\"a\"].IRows.Add((x, 1)); Hs.N.D[\"a\"] = new Bag(); Hs.C.Values.Add(x); }",
+    "  public static bool ReloadReplacedDictEntry() { Item x = Hs.C.Values[0]; Hs.C.Values.RemoveAt(0); Hs.I.Values.Add(x); return Hs.I.Values.Count == 1; }",
+    "  public static void ReloadNulledStaticDefaultWrite() { Item x = new(); Hs.NB!.IRows.Add((x, 1)); Hs.NB = null; Hs.C.Values.Add(x); }",
+    "  public static bool ReloadNulledStaticDefault() { Item x = Hs.C.Values[0]; Hs.C.Values.RemoveAt(0); Hs.I.Values.Add(x); return Hs.I.Values.Count == 1; }",
+    "  public static int HeldTakenKey() { var w = new HeldWorld(); w.One = new HeldFarm(); var g = w.One!.Grid; w.One = null; var h = new HeldFarm(); h.ListByName[\"a\"] = g[0]; return h.ListByName[\"a\"].Count; }",
+    "  public static string HeldTakenKeyWritten() { var w = new HeldWorld(); w.One = new HeldFarm(); var g = w.One!.Grid; w.One = null; var h = new HeldFarm(); h.ListByName[\"a\"] = g[0]; h.ListByName[\"a\"] = []; return $\"{h.ListByName[\"a\"].Count},{g[0].Count}\"; }",
+    "  public static bool ClassListWriteBack() { Bag b = new Bag(); b.CRows.Add(([], 2)); (List<Item>, int) t = b.CRows[0]; Item x = new Item(); x.V = 7; t.Item1.Add(x); b.CRows.Add(t); return b.CRows[1].Item1.Count == 1 && b.CRows[1].Item1[0].V == 7 && b.CRows[1].Item1[0] == x; }",
+    "  public static bool ListClassLiteralCopy() { Bag b = new Bag(); Item x = new Item(); x.V = 7; b.LL.Add([x]); b.LL.Add(b.LL[0]); return b.LL[1].Count == 1 && b.LL[1][0] == x; }",
+    "  public static bool ListClassAddThenCopy() { Bag b = new Bag(); b.LL.Add([]); Item x = new Item(); x.V = 7; b.LL[0].Add(x); b.LL.Add(b.LL[0]); return b.LL[1].Count == 1 && b.LL[1][0] == x; }",
+    "  public static bool FreshTupleClassAddThenCopy() { Bag b = new Bag(); b.CRows.Add(([], 2)); Item x = new Item(); x.V = 7; b.CRows[0].Item1.Add(x); b.CRows.Add(b.CRows[0]); return b.CRows[1].Item1.Count == 1 && b.CRows[1].Item1[0] == x; }",
+    "  public static bool ClassIndexWriteBack() { Bag b = new Bag(); b.CRows.Add(([], 2)); b.CRows.Add(([], 3)); (List<Item>, int) t = b.CRows[0]; Item x = new Item(); x.V = 7; t.Item1.Add(x); b.CRows[1] = t; return b.CRows[1].Item1.Count == 1 && b.CRows[1].Item1[0] == x; }",
+    "}"
+  ],
+  "returns": {
+    "ReplacedDictEntry": true,
+    "NulledStaticDefault": true,
+    "HeldTakenKey": 1,
+    "HeldTakenKeyWritten": "0,1",
+    "ClassListWriteBack": true,
+    "ListClassLiteralCopy": true,
+    "ListClassAddThenCopy": true,
+    "FreshTupleClassAddThenCopy": true,
+    "ClassIndexWriteBack": true
+  },
+  "persists": {
+    "ReloadReplacedDictEntry": true,
+    "ReloadNulledStaticDefault": true
+  }
+}
