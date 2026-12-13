@@ -47,10 +47,66 @@ namespace NeoCompose.Tests
         [TestCase("WriteEntryThenReadFreshLines", 1)]
         [TestCase("AddThenReadNeedsScoresCount", 2)]
         [TestCase("WriteThenReadNestedNeedsTotal", 505)]
+        [TestCase("BagsEntryWrite", 707)]
         public void ReaderWriteLeavesTheGetterUnchanged(string probe, double expected)
         {
             using NeoClient client = Client();
             Assert.AreEqual(expected, Convert.ToDouble(Invoke(client, probe)), probe);
+        }
+
+        // A forgotten entry revives when the getter reads the same rows
+        // again, though each evaluation returns a new result.
+        [TestCase("Needs", false)]
+        [TestCase("Needs", true)]
+        [TestCase("FreshLines", false)]
+        [TestCase("Evaluation", false)]
+        [TestCase("NestedNeeds", false)]
+        [TestCase("BagG", false)]
+        [TestCase("Bags", false)]
+        [TestCase("NeedsScores", false)]
+        [TestCase("Outer", false)]
+        [TestCase("FirstPlus", false)]
+        public void ForgottenEntryRevivesOverANewResult(string getter, bool materialize)
+        {
+            using NeoClient client = Client();
+            var node = NeoGeneratedTypesSupport.StaticBinding(client, Member(client, "P").id, NeoValueOwnership.Session)
+                .GetRequiredNode<NeoMemberClassWritable>();
+            using var view = new WatchView(client, node, client.classes.Values.Single(type => type.name == "Plant").id);
+            var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Session, view.valueId!, Property(client, getter).id, NeoValueOwnership.Session);
+            object? first = view.Compute(getter);
+            if (materialize)
+                Assert.IsNotNull(((NeoScriptObject)first!).valueId);
+            NeoClient.GetterMemoEntry entry = client.FindMemoizedGetter(key)!;
+            Assert.IsNotNull(entry);
+
+            Assert.IsTrue(client.ForgetMemoizedGetter(key));
+            _ = view.Compute(getter);
+
+            Assert.AreSame(entry, client.FindMemoizedGetter(key));
+        }
+
+        // A revived entry listens to its new result alone: a write to the
+        // old one, which a caller may still hold, leaves it.
+        [Test]
+        public void RevivedEntryListensToItsNewResultAlone()
+        {
+            using NeoClient client = Client();
+            var node = NeoGeneratedTypesSupport.StaticBinding(client, Member(client, "P").id, NeoValueOwnership.Session)
+                .GetRequiredNode<NeoMemberClassWritable>();
+            using var view = new WatchView(client, node, client.classes.Values.Single(type => type.name == "Plant").id);
+            var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Session, view.valueId!, Property(client, "Needs").id, NeoValueOwnership.Session);
+            var old = (NeoScriptObject)view.Compute("Needs")!;
+            NeoClient.GetterMemoEntry entry = client.FindMemoizedGetter(key)!;
+            client.ForgetMemoizedGetter(key);
+            var revived = (NeoScriptObject)view.Compute("Needs")!;
+            Assert.AreNotSame(old, revived);
+
+            client.InvalidateGetterMemoForRow(old.SharedReadKey());
+            Assert.AreSame(entry, client.FindMemoizedGetter(key));
+            Assert.AreSame(revived, view.Compute("Needs"));
+
+            client.InvalidateGetterMemoForRow(revived.SharedReadKey());
+            Assert.IsNull(client.FindMemoizedGetter(key));
         }
 
         // A C# caller that needs an id makes Needs' result rows. The memo
@@ -213,6 +269,9 @@ namespace NeoCompose.Tests
 
         private static Member Member(NeoClient client, string name) =>
             client.members.Values.Single(member => member.name == name);
+
+        private static NSPropertyMember Property(NeoClient client, string name) =>
+            client.members.Values.OfType<NSPropertyMember>().Single(member => member.name == name);
 
         private static object? Invoke(NeoClient client, string probe) =>
             NeoMemberNSFunction.GetOrCreateStatic(client, Member(client, probe).id).InvokeStatic(Array.Empty<object?>());

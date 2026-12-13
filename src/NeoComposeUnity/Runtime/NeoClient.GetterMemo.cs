@@ -79,6 +79,11 @@ namespace NeoCompose.Runtime
             // would have.
             public IdBuffer? reads;
             public GridReadBuffer? gridReads;
+            // The result's own ids: its shared read key, or its rows. A
+            // caller's write to them forgets the entry. Each evaluation
+            // returns a new result, so they stay out of reads, which a
+            // revival compares.
+            internal IdBuffer? ownResult;
             // Every value id the evaluation reported to a dependency capture
             // (an animation segment source, a nested constructor). A hit
             // reports the same ids, so a capture sees exactly what the
@@ -427,20 +432,60 @@ namespace NeoCompose.Runtime
             }
         }
 
+        // The own ids of the result MemoizeGetter is about to keep for the
+        // capture numbered pendingOwnResultCapture.
+        private IdBuffer? pendingOwnResult;
+        private long pendingOwnResultCapture;
+
         /// <summary>
         /// A memoized getter's result is shared by every read until a caller
-        /// writes to it. The entry reads the result, so that write forgets
-        /// the entry: the writer keeps the old result, and the next read
-        /// evaluates a new one. A read that only reads costs nothing more.
+        /// writes to it. The entry listens to the result, so that write
+        /// forgets the entry: the writer keeps the old result, and the next
+        /// read evaluates a new one. A memo hit costs nothing more.
         /// </summary>
-        internal static void ReadOwnResult(in GetterCaptureFrame capture, string id)
+        internal void ReadOwnResult(in GetterCaptureFrame capture, string id)
         {
-            capture.reads?.Add(id);
-            capture.ownReads?.Add(id);
+            if (pendingOwnResultCapture != capture.id)
+            {
+                pendingOwnResult?.Clear();
+                pendingOwnResultCapture = capture.id;
+            }
+            (pendingOwnResult ??= RentReadList()).Add(id);
         }
 
-        internal static void ReadOwnResult(in GetterCaptureFrame capture, NeoScript.NeoScriptObject result) =>
+        internal void ReadOwnResult(in GetterCaptureFrame capture, NeoScript.NeoScriptObject result) =>
             ReadOwnResult(capture, result.SharedReadKey());
+
+        private IdBuffer? TakeOwnResult(long captureId)
+        {
+            IdBuffer? ids = pendingOwnResult;
+            if (ids is not { Count: not 0 } || pendingOwnResultCapture != captureId)
+                return null;
+            pendingOwnResult = null;
+            return ids;
+        }
+
+        /// <summary>
+        /// Lists <paramref name="entry"/> under its result's own ids. A
+        /// revived entry stops listening to its old result, which a caller
+        /// may still hold and write.
+        /// </summary>
+        private void KeepOwnResult(GetterMemoEntry entry, IdBuffer? ids)
+        {
+            if (entry.ownResult is { } old)
+            {
+                entry.ownResult = null;
+                for (int i = 0; i < old.Count; i++)
+                    UnindexRowReader(old.items[i], entry);
+                ReturnReadList(old);
+            }
+            if (ids is null)
+                return;
+            KeepDistinct(ids);
+            entry.ownResult = ids;
+            for (int i = 0; i < ids.Count; i++)
+                IndexRowReader(ids.items[i], entry);
+        }
 
         internal void ShareConstructedGetterRow(
             NeoScript.NSGetterEvaluator.RowReference row,
@@ -490,11 +535,13 @@ namespace NeoCompose.Runtime
             {
                 if (entry.abandoned)
                     continue;
-                IdBuffer reads = entry.reads ??= RentReadList();
+                bool own = entry.ownResult?.Contains(id) == true;
+                IdBuffer target = own ? entry.ownResult! : entry.reads!;
                 foreach (MemberValue row in rows)
                 {
-                    reads.Add(row.id);
-                    entry.replayReads?.Add(row.id);
+                    target.Add(row.id);
+                    if (!own)
+                        entry.replayReads?.Add(row.id);
                     IndexRowReader(row.id, entry);
                 }
             }
@@ -767,11 +814,27 @@ namespace NeoCompose.Runtime
             GetterCaptureFrame capture,
             NeoScript.NSGetterEvaluator.MemoizedCollection? list = null)
         {
+            IdBuffer? ownResult = TakeOwnResult(capture.id);
             if (scalar is NeoScript.NeoScriptObject { sharedGetterResult: true } result)
-                ReadOwnResult(in capture, result);
+                (ownResult ??= RentReadList()).Add(result.SharedReadKey());
+            // A hit on a nested getter reads the result it shares, where its
+            // evaluation read nothing. The entry listens to its own result
+            // anyway, so reads leave it out and compare alike either way.
+            if (ownResult is not null)
+            {
+                if (capture.reads is { Count: not 0 } reads)
+                    RemoveOwnResult(reads, ownResult);
+                if (capture.ownReads is { Count: not 0 } ownReads)
+                    RemoveOwnResult(ownReads, ownResult);
+            }
             GetterMemoEntry? entry = Memoize(key, capture, valueless: false, scalar, row, list);
             if (entry is null)
+            {
+                if (ownResult is not null)
+                    ReturnReadList(ownResult);
                 return null;
+            }
+            KeepOwnResult(entry, ownResult);
             entry.scalar = scalar;
             entry.row = row;
             entry.list = list;
@@ -1246,6 +1309,41 @@ namespace NeoCompose.Runtime
             memoIndexEntries++;
         }
 
+        private void RemoveOwnResult(IdBuffer reads, IdBuffer ownResult)
+        {
+            // A result is mostly one shared read key; a large row graph is looked up by set.
+            HashSet<string>? own = null;
+            if (ownResult.Count > 8)
+            {
+                own = RentIdSet();
+                for (int i = 0; i < ownResult.Count; i++)
+                    own.Add(ownResult.items[i]);
+            }
+            string[] items = reads.items;
+            int kept = 0;
+            for (int i = 0; i < reads.Count; i++)
+            {
+                string id = items[i];
+                if (!(own?.Contains(id) ?? ownResult.Contains(id)))
+                    items[kept++] = id;
+            }
+            reads.Truncate(kept);
+            if (own is not null)
+                ReturnIdSet(own);
+        }
+
+        private void UnindexRowReader(string id, GetterMemoEntry entry)
+        {
+            if (!getterMemoEntriesByRow.TryGetValue(id, out List<GetterMemoEntry>? entries) || !entries.Remove(entry))
+                return;
+            entry.rowMemberships--;
+            memoIndexEntries--;
+            if (entries.Count != 0)
+                return;
+            getterMemoEntriesByRow.Remove(id);
+            memoEntryListPool.Push(entries);
+        }
+
         private void IndexGridReads(GetterMemoEntry entry)
         {
             var reader = new GridMemoReader(entry);
@@ -1336,6 +1434,13 @@ namespace NeoCompose.Runtime
                     dirtyMemoRows.Add(reads.items[i]);
                 entry.reads = null;
                 ReturnReadList(reads);
+            }
+            if (entry.ownResult is { } ownResult)
+            {
+                for (int i = 0; i < ownResult.Count; i++)
+                    dirtyMemoRows.Add(ownResult.items[i]);
+                entry.ownResult = null;
+                ReturnReadList(ownResult);
             }
             DropGridReaders(entry);
         }
