@@ -29,9 +29,9 @@ namespace NeoCompose.Runtime
                 return;
             NeoValueOwnership targetOwnership = target ?? PersistedOwnership;
             var sourceOwnership = targetOwnership == PersistedOwnership ? NeoValueOwnership.Session : PersistedOwnership;
-            Queue<(string id, Member? member)>? pending = null;
-            foreach (var link in EnumerateConstructorDependencyLinks(value, targetOwnership, plan))
-                (pending ??= new()).Enqueue(link);
+            Queue<(string id, Member? member, TypeInfo? argument)>? pending = null;
+            foreach (var link in EnumerateTypedConstructorReferences(value, targetOwnership, plan))
+                (pending ??= new()).Enqueue((link.id, null, link.type));
             if (pending is null)
                 return;
 
@@ -39,7 +39,7 @@ namespace NeoCompose.Runtime
             var copies = new List<MemberValue>();
             while (pending.Count > 0)
             {
-                var (id, member) = pending.Dequeue();
+                var (id, member, argument) = pending.Dequeue();
                 if (!visited.Add(id))
                     continue;
                 MemberValue? row;
@@ -52,18 +52,22 @@ namespace NeoCompose.Runtime
                         continue;
                     copies.Add(CloneValueRow(row));
                 }
+                // Inferring a constructor input's member can walk all of its parents.
+                // Only a writable row that we actually traverse needs that context.
+                if (argument is not null)
+                    member = ConstructorDependencyMember(id, argument);
                 foreach (var child in EnumerateOwnedChildLinks(row, member))
                     if (ChildOwnership(child.member, targetOwnership) != sourceOwnership)
-                        pending.Enqueue((child.valueId, child.member));
+                        pending.Enqueue((child.valueId, child.member, null));
                 if (member is ListMember list && IsUnorderedList(list))
                 {
                     var owner = GetWritableStore(targetOwnership).values.ContainsKey(id) ? targetOwnership : sourceOwnership;
                     var entry = TryResolveCollectionEntryMember(list, row);
                     foreach (var childId in EnumerateContainerMemberValueIds(owner, id))
-                        pending.Enqueue((childId, entry));
+                        pending.Enqueue((childId, entry, null));
                 }
-                foreach (var dependency in EnumerateConstructorDependencyLinks(row, targetOwnership, plan))
-                    pending.Enqueue(dependency);
+                foreach (var link in EnumerateTypedConstructorReferences(row, targetOwnership, plan))
+                    pending.Enqueue((link.id, null, link.type));
             }
 
             foreach (var row in copies)
@@ -276,12 +280,15 @@ namespace NeoCompose.Runtime
         }
 
         private IEnumerable<(string id, Member? member)> EnumerateConstructorDependencyLinks(
-            MemberValue value, NeoValueOwnership ownership, NeoWritePlan? plan = null)
+            MemberValue value, NeoValueOwnership ownership)
         {
-            foreach (var (id, type) in EnumerateTypedConstructorReferences(value, ownership, plan))
-                yield return (id, TryInferMemberForValueId(id, out Member? member)
-                    ? member : NeoTypeBindingViews.View(NeoTypeBindings.ArgumentOf(NeoTypeRules.Declared(type))));
+            foreach (var (id, type) in EnumerateTypedConstructorReferences(value, ownership))
+                yield return (id, ConstructorDependencyMember(id, type));
         }
+
+        private Member ConstructorDependencyMember(string id, TypeInfo type) =>
+            TryInferMemberForValueId(id, out Member? member)
+                ? member : NeoTypeBindingViews.View(NeoTypeBindings.ArgumentOf(NeoTypeRules.Declared(type)));
 
         private IEnumerable<(string id, TypeInfo type)> EnumerateTypedConstructorReferences(
             MemberValue value, NeoValueOwnership ownership, NeoWritePlan? plan = null)
