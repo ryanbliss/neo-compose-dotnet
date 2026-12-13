@@ -13,7 +13,7 @@ namespace Assets.Scripts.Neo
 {
     public interface IContractExplicitChildFunctionHandler : IContractBaseFunctionHandler
     {
-        bool Run(int count);
+        new bool Run(int count);
     }
 
     public interface IReadOnlyContractExplicitChild : IReadOnlyContractBase

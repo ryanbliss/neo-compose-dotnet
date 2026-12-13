@@ -105,7 +105,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
         }
 
 
-        public bool Equals(object? a, object? b)
+        public new bool Equals(object? a, object? b)
         {
             var result = InvokeFunction("Equals", a, b);
             return (bool)result!;

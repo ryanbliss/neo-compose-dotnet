@@ -103,7 +103,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
 
 
 
-        public bool Equals(object? x, object? y)
+        public new bool Equals(object? x, object? y)
         {
             var result = InvokeFunction("Equals", x, y);
             return (bool)result!;

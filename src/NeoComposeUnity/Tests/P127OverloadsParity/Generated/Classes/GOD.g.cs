@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         {
         }
 
-        public static int S(int e, int f)
+        public new static int S(int e, int f)
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "9d8da40a-220e-43ac-bf17-0fade2ec55e3");
