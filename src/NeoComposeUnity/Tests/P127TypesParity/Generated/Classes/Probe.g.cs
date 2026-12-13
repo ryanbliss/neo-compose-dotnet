@@ -11232,6 +11232,38 @@ namespace NeoCompose.Tests.P127TypesParity
             return (bool)result!;
         }
 
+        public static string OrderedHolderClearedSavedReleased()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "f5435688-669d-4956-bc5a-7af2c01adc51");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        [NeoMemberMethod("bb85f87b-a9b3-49b6-b48d-40d74197881b")]
+        public static void OrderedHolderClearedSavedReleasedWrite()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "bb85f87b-a9b3-49b6-b48d-40d74197881b");
+            node.InvokeStatic();
+        }
+
+        public static string OrderedHolderReplacedSavedReleased()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "73c86f8f-acf9-4f65-ad9d-0fc085be1baa");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        [NeoMemberMethod("dfc4113e-ca3f-437d-a99d-51cae44a4ec2")]
+        public static void OrderedHolderReplacedSavedReleasedWrite()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "dfc4113e-ca3f-437d-a99d-51cae44a4ec2");
+            node.InvokeStatic();
+        }
+
         public static Vector2 Origin(Vector2 v = default!)
         {
             var client = TestProjectNeo.RequireInstance().Client;
@@ -13328,12 +13360,76 @@ namespace NeoCompose.Tests.P127TypesParity
             return (string)result!;
         }
 
+        public static string UnorderedClearedSavedLocalReleased()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a6b36656-8fbf-49aa-87e2-2c7443223806");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        [NeoMemberMethod("a6927b28-66a0-4e94-bc87-fd01680429ea")]
+        public static void UnorderedClearedSavedLocalReleasedWrite()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a6927b28-66a0-4e94-bc87-fd01680429ea");
+            node.InvokeStatic();
+        }
+
+        public static string UnorderedClearedSavedMapLocalReleased()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "87ec38bc-cc42-465e-8d3b-7fa2b6107e62");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        [NeoMemberMethod("43e88ee8-94c1-4379-966f-26df0911f6ff")]
+        public static void UnorderedClearedSavedMapLocalReleasedWrite()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "43e88ee8-94c1-4379-966f-26df0911f6ff");
+            node.InvokeStatic();
+        }
+
+        public static string UnorderedHolderClearedSavedReleased()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "3ae2eb7b-a6fa-4695-b04a-2ce1933227aa");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        [NeoMemberMethod("7b628bf4-96d1-4fe9-8577-ac229cb2f04a")]
+        public static void UnorderedHolderClearedSavedReleasedWrite()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "7b628bf4-96d1-4fe9-8577-ac229cb2f04a");
+            node.InvokeStatic();
+        }
+
         public static string UnorderedHolderLocalSecondOwner()
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "f62f8b6e-f74a-4850-86cd-8d7bfd40fcfd");
             var result = node.InvokeStatic();
             return (string)result!;
+        }
+
+        public static string UnorderedHolderReplacedSavedReleased()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "de5616ba-78b0-42f6-b287-3924185a4a77");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        [NeoMemberMethod("091e2147-15cc-4956-a5da-2df44c59d7b1")]
+        public static void UnorderedHolderReplacedSavedReleasedWrite()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "091e2147-15cc-4956-a5da-2df44c59d7b1");
+            node.InvokeStatic();
         }
 
         public static string UnorderedLaterAddedTwice()
@@ -13374,6 +13470,22 @@ namespace NeoCompose.Tests.P127TypesParity
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "33207883-f4b3-483d-ad0b-f1a82a779986");
             var result = node.InvokeStatic();
             return (string)result!;
+        }
+
+        public static string UnorderedListHolderReplacedSavedReleased()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "4acfc0c6-2053-41c8-9c2e-95553ab57321");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        [NeoMemberMethod("d082e83b-dbbe-4943-a60e-f9a1d1d8cbc3")]
+        public static void UnorderedListHolderReplacedSavedReleasedWrite()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "d082e83b-dbbe-4943-a60e-f9a1d1d8cbc3");
+            node.InvokeStatic();
         }
 
         public static string UnorderedLocalAddedTwice()
@@ -13422,6 +13534,38 @@ namespace NeoCompose.Tests.P127TypesParity
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "8cca7ab7-5a93-4bd9-95b8-2fee7cae09a9");
             var result = node.InvokeStatic();
             return (string)result!;
+        }
+
+        public static string UnorderedMapReassignedLocalSecondOwner()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "01003fd2-47ca-4dd0-9e9b-0b920e0e8dda");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        public static string UnorderedReassignedLocalSecondOwner()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "90e93787-5b48-43b8-becb-f2d4914d7ba0");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        public static string UnorderedRemovedSavedLocalReleased()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "aa684807-eead-410f-aecc-cfe0b5aedf8f");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        [NeoMemberMethod("884dabd0-cb61-4e05-9b6a-e2ffc052404d")]
+        public static void UnorderedRemovedSavedLocalReleasedWrite()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "884dabd0-cb61-4e05-9b6a-e2ffc052404d");
+            node.InvokeStatic();
         }
 
         public static string UnorderedReplacedLocalReleased()
