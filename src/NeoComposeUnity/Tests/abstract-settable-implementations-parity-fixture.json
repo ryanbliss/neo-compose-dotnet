@@ -13,7 +13,14 @@
     "  public static int BodiedWrite() { Base b = new Bodied(); b.Count = 4; return b.Count; }",
     "  public static int AutoWrite() { Base b = new Auto(); int before = b.Count; b.Count += 3; return before * 10 + b.Count; }",
     "  public static int AutoBareWrite() { Base b = new AutoBare() { Count = 2 }; int before = b.Count; b.Count = 7; return before * 10 + b.Count; }",
-    "}"
+    "  public static int ContractRead() { ICounted c = new Tally(); return c.Count; }",
+    "  public static int ContractWrite() { ICounted c = new Tally(); c.Count = 5; return c.Count; }",
+    "  public static int ContractStoredWrite() { ICounted c = new TallyStored(); c.Count += 5; return c.Count; }",
+    "}",
+    "interface ICounted { int Count { get; set; } }",
+    "abstract class Counted : ICounted { public abstract int Count { get; set; } }",
+    "class Tally : Counted { private int _count = 3; public override int Count { get { return _count; } set { _count = value + 1; } } }",
+    "class TallyStored : Counted { public override int Count = 2; }"
   ],
   "returns": {
     "StoredRead": 5,
@@ -21,6 +28,9 @@
     "StoredCompound": 4,
     "BodiedWrite": 8,
     "AutoWrite": 69,
-    "AutoBareWrite": 27
+    "AutoBareWrite": 27,
+    "ContractRead": 3,
+    "ContractWrite": 6,
+    "ContractStoredWrite": 7
   }
 }

@@ -58,7 +58,7 @@ namespace NeoCompose.Tests.AbstractSettableImplementations
             return Convert.ToInt32(result);
         }
 
-        public static int StoredCompound()
+        public static int ContractRead()
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "df61a95a-c59b-4972-ae69-db627c73e59b");
@@ -66,7 +66,7 @@ namespace NeoCompose.Tests.AbstractSettableImplementations
             return Convert.ToInt32(result);
         }
 
-        public static int StoredRead()
+        public static int ContractStoredWrite()
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "09165c3f-1875-42f7-b898-b4a8453308e6");
@@ -74,10 +74,34 @@ namespace NeoCompose.Tests.AbstractSettableImplementations
             return Convert.ToInt32(result);
         }
 
-        public static int StoredWrite()
+        public static int ContractWrite()
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "d5b90196-b046-42ee-b147-e56855dbc17a");
+            var result = node.InvokeStatic();
+            return Convert.ToInt32(result);
+        }
+
+        public static int StoredCompound()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "b59d4dd9-572a-4df5-a06a-9252a606e445");
+            var result = node.InvokeStatic();
+            return Convert.ToInt32(result);
+        }
+
+        public static int StoredRead()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "e9d54b78-22ea-4c45-aede-90a9b5d4afc1");
+            var result = node.InvokeStatic();
+            return Convert.ToInt32(result);
+        }
+
+        public static int StoredWrite()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "75b414df-1179-4edc-9ece-58cc33d03624");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
