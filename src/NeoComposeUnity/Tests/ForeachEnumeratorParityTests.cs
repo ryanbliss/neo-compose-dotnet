@@ -1,0 +1,50 @@
+// Copyright (c) Ryan Bliss and contributors. All rights reserved.
+// Licensed under the MIT License.
+
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NeoCompose.Runtime;
+using NeoCompose.Runtime.Json;
+using NeoCompose.Runtime.NeoScript;
+using Newtonsoft.Json.Linq;
+using NUnit.Framework;
+
+namespace NeoCompose.Tests
+{
+    /// <summary>
+    /// ryanbliss/neo-compose#2475. <c>foreach</c> over a type that enumerates
+    /// by pattern, as in the CLI source fixture.
+    /// </summary>
+    public class ForeachEnumeratorParityTests
+    {
+        private const string PackageRoot = "Packages/com.ryanbliss.neocompose/Tests";
+
+        public static IEnumerable<string> Returns()
+        {
+            foreach (JProperty testCase in Fixture()["returns"]!.Children<JProperty>())
+                yield return testCase.Name;
+        }
+
+        [TestCaseSource(nameof(Returns))]
+        public void ProbeReturns(string probe)
+        {
+            using NeoClient client = NeoTestSaveStack.ClientFromSchema(
+                NeoTestExport.ReadShared(Path.Combine(PackageRoot, "foreach-enumerator-parity-export.json")),
+                assumeCurrentSchema: false);
+            Member function = client.members.Values.Single(member =>
+                member is NSFunctionMember && member.name == probe);
+
+            object? result = NeoMemberNSFunction.GetOrCreateStatic(client, function.id)
+                .InvokeStatic(Array.Empty<object?>());
+
+            Assert.AreEqual(Fixture()["returns"]![probe]!.ToObject<object>(), result);
+        }
+
+        private static JObject Fixture() =>
+            JObject.Parse(File.ReadAllText(Path.Combine(PackageRoot, "foreach-enumerator-parity-fixture.json")));
+    }
+}
