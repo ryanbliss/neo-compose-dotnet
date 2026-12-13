@@ -535,15 +535,29 @@ namespace NeoCompose.Runtime.NeoScript
             object? collection = ListQueryReceiver(EvalPointer(info.collectionPointer, scope, ctx), ctx);
             bool isList = CollectionIsList(collection);
             if (info.lazyElementType is { } element)
-                return new QuerySequence(info.op, collection, element, info.function, scope, ctx, info);
+            {
+                var deferred = new QuerySequence(info.op, collection, element, info.function, scope, ctx, info);
+                if (info.op == "Skip" && deferred.Count == 0 && collection is EnumerableQuery { Source: QuerySequence prior })
+                    return prior;
+                if (info.op == "Concat")
+                {
+                    if (deferred.Source.Source is QuerySequence { Window: { Count: 0 } })
+                        return deferred.Other!.Source;
+                    if (deferred.Other!.Source is QuerySequence { Window: { Count: 0 } })
+                        return deferred.Source.Source;
+                }
+                return deferred;
+            }
             if (info.op == "ElementAt")
-                return ElementAt(collection, NeoInt32.Wrap(Number(EvalPointer(info.countPointer!, scope, ctx)!)), ctx);
+            {
+                int position = NeoInt32.Wrap(Number(EvalPointer(info.countPointer!, scope, ctx)!));
+                return QueryEntry(ElementAt(collection, position, ctx), info.enumEntries);
+            }
             if (info.op == "Any" && info.function is null && collection is EnumerableQuery input)
             {
                 if (QuerySize(input, true, ctx) is int length)
                     return length != 0;
-                if (input.Source is QuerySequence { Order: not null })
-                    return QueryEndpoint(input, false, ctx, out _);
+                return QueryEndpoint(input, false, ctx, out _);
             }
             if (info.equality is not null && info.op is "Distinct")
                 return EqualitySetQuery(info, collection, scope, ctx);
@@ -598,12 +612,16 @@ namespace NeoCompose.Runtime.NeoScript
                     {
                         RequireSequenceClient(q.Owner, ctx);
                         var previous = ctx.client.ActiveSequenceOwners;
+                        using var depthScope = new QueryDepthScope(ctx, q);
                         q.Dependencies?.Enter(ctx.client);
                         try
                         {
                             found = q.Order!.Extreme(ctx, true, true, ref callback, out result);
                         }
-                        finally { ctx.client.ActiveSequenceOwners = previous; }
+                        finally
+                        {
+                            ctx.client.ActiveSequenceOwners = previous;
+                        }
                     }
                     if (!found && info.op == "Last")
                         throw new NSGetterRuntimeError("Last() found no matching entry.", NeoErrorContract.NeoInvalidOperationError);

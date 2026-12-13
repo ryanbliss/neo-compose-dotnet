@@ -228,6 +228,34 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void NestedSelectManyResultsCountTowardTheDepthLimit()
+        {
+            object? query = Run("Powers", 1d);
+            for (int i = 0; i < 63; i++)
+                query = Run("QueryNested", query);
+            var atLimit = Run("QueryTake", query, 1d);
+            query = Run("QueryNested", query);
+            var mixed = Run("QueryTake", query, 1d);
+            var deep = Run("QueryNested", query);
+            foreach (var name in new[] { "QueryCount", "QueryContains", "Collect" })
+            {
+                Assert.That(() => Run(name, deep), Throws.Exception.With.Message.Contains("query depth exceeded"));
+                Assert.That(() => Run(name, mixed), Throws.Exception.With.Message.Contains("query depth exceeded"));
+                Assert.That(Run(name, atLimit), Is.EqualTo(Run(name, query)));
+            }
+            Assert.That(Run("QueryCount", query), Is.EqualTo(1d));
+            Assert.That(Run("QueryContains", query), Is.False);
+            Assert.That(Run("Collect", query), Is.EqualTo(new object?[] { 1d }));
+        }
+
+        [Test]
+        public void NestedQueryCountsCheckForOverflow()
+        {
+            object source = Enumerable.Repeat<object?>(1d, 46341).ToArray();
+            Assert.That(() => Run("QueryFlatSize", source), Throws.Exception.With.Message.Contains("overflow"));
+        }
+
+        [Test]
         public void DeferredTakeReopensItsGeneratorWithoutReadingPastTheLimit()
         {
             object? query = Run("QueryTake", Run("QueryShortCircuit"), 1d);

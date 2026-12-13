@@ -861,6 +861,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 RequireSequenceClient(query.Owner, ctx);
                 var previous = ctx.client.ActiveSequenceOwners;
+                using var depthScope = new QueryDepthScope(ctx, query);
                 query.Dependencies?.Enter(ctx.client);
                 try
                 {
@@ -870,7 +871,10 @@ namespace NeoCompose.Runtime.NeoScript
                     return CreatedCollection(KeepDerived(sorted.Length == 0 ? new object?[0] : sorted, null, true),
                         MemberKind.List, conversion.elementType, ctx);
                 }
-                finally { ctx.client.ActiveSequenceOwners = previous; }
+                finally
+                {
+                    ctx.client.ActiveSequenceOwners = previous;
+                }
             }
             object? cursor = conversion.operation == "collectEnumerator" ? source : AcquireSequenceCursor(source, conversion.elementType, ctx);
             if (conversion.operation == "getEnumerator")

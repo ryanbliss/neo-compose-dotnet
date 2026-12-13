@@ -8,7 +8,7 @@ namespace NeoCompose.Tests
     internal static class NeoScriptSequenceParityFixture
     {
         public const string Json = @"{
-  ""source"": ""interface ICapability { int Count { get; } }\nclass Probe {\n public bool CapabilityGuard<T>(List<T> values) => values[0] is ICapability;\n public IEnumerable<int> Powers(int count) { int value = 1; foreach (var i in 0..count) { yield return value; value *= 2; } }\n public int Sum(IEnumerable<int> values) { int sum = 0; foreach (var value in values) sum += value; return sum; }\n public IEnumerator<int> Cleanup() { try { yield return 1; yield return 2; } finally { throw \""cleanup\""; } }\n public int Unstarted(IEnumerator<int> cursor) { cursor.Dispose(); cursor.Dispose(); return 7; }\n public int Started(IEnumerator<int> cursor) { cursor.MoveNext(); cursor.Dispose(); return 0; }\n public List<int> Collect(IEnumerable<int> values) => values;\n public List<int> Remaining(IEnumerator<int> values) => values;\n public IEnumerator<int> Cursor(IEnumerable<int> values) => values;\n public IEnumerable<int> Range(int start, int end) => start..end;\n public IEnumerable<int> Flow() { int i = 0; while (i < 5) { i++; if (i == 2) continue; switch (i) { case 3: yield return 30; break; default: yield return i; break; } if (i == 4) break; } yield break; }\n public int DirectRange(int start, int end) { int sum = 0; foreach (var value in start..end) sum += value; return sum; }\n \n public IEnumerable<int> CleanupOrder(Dictionary<string, int> log) { try { try { yield return 1; yield return 2; } finally { log[\""value\""] = log[\""value\""] * 10 + 2; } } finally { log[\""value\""] = log[\""value\""] * 10 + 3; } }\n public int First(IEnumerable<int> values) { foreach (var value in values) return value; return -1; }\n public int Break(IEnumerable<int> values) { foreach (var value in values) break; return 0; }\n public IEnumerable<int> Nested(IEnumerable<int> values) { foreach (var value in values) foreach (var offset in 0..2) yield return value * 10 + offset; }\n public IEnumerable<T> One<T>(T value) { yield return value; }\n public int Boundaries(IEnumerable<int> source) { List<int> local = source; local = source; List<List<int>> lists = [source]; lists.Add(source); Dictionary<string, List<int>> dict = {\""a\"": source}; dict[\""b\""] = source; (List<int> Values, int Tag) pair = (source, 1); return local.Count() + lists[0].Count() + lists[1].Count() + dict[\""a\""].Count() + dict[\""b\""].Count() + pair.Values.Count(); }\n public IEnumerable<int> Coalesce(IEnumerable<int>? left, IEnumerable<int> right) { var value = left ?? right; return value; }\n public List<int> CoalesceList(IEnumerable<int>? left, IEnumerable<int> right) => left ?? right;\n public IEnumerator<int> CoalesceCursor(IEnumerable<int>? left, IEnumerable<int> right) => left ?? right;\n \n public IEnumerable<int> InterfaceDefault() => 0..2;\n public List<IEnumerable<int>> ListDefault() => [0..2];\n public Dictionary<string, IEnumerable<int>> DictionaryDefault() => {\""a\"": 0..2};\n \n public IEnumerable<int> Graph(int count) { List<int> values = List.Repeat(1, count); foreach (var value in values) yield return value; }\n public IEnumerable<int> Growing(int count) { List<List<int>> graph = []; foreach (var i in 0..count) { graph.Add([i]); yield return i; } yield return graph.Last().First(); }\n  public bool Inspect(List<int> values) { IEnumerable<int> alias = values; return values is IEnumerable<int> && alias is IEnumerable<int>; }\n public bool InspectGeneric<T>(T values) => values is IEnumerable<int>;\n public int InspectNested(List<List<int>> values) => values.Where((v) => v is IEnumerable<int>).Count();\n public IEnumerable<T> Relay<T>(List<T> values) { foreach (var value in values) yield return value; }\n public bool EmptyAliases() { List<int> first = [1].Take(0); List<int> second = [1].Skip(1); List<int> third = 0..0; IEnumerable<int> a = first; IEnumerable<int> b = second; IEnumerable<int> c = third; return first == a && second == b && third == c; }\n\n public bool InspectInner<T>(List<T> values) => values[0] is IEnumerable<int>;\n public bool InspectTuple<T>(List<T> values) { (T Value, int Tag) pair = (values[0], 0); return pair.Value is IEnumerable<int>; }\n public bool InspectSwitch<T>(List<T> values) => values[0] switch { IEnumerable<int> sequence => true, _ => false };\n\n public bool WidenedMerges(bool chooseLeft, int key) {\n   IEnumerable<int>? absent = null;\n   IEnumerable<int> present = 4..6;\n   List<int> values = [1, 2];\n   var coalesced = absent ?? values;\n   var conditional = chooseLeft ? present : values;\n   var switched = key switch { 1 => present, _ => values };\n   IEnumerable<int> assigned = absent ?? [3];\n   return coalesced is IEnumerable<int> && conditional is IEnumerable<int> && switched is IEnumerable<int> && assigned is IEnumerable<int>;\n }\n public IEnumerable<int> WidenedReturn(IEnumerable<int>? absent, List<int> values) => absent ?? values;\n public bool WidenedAlias() {\n   List<int> values = [1]; IEnumerable<int> alias = values;\n   values.Add(2); values.Add(3);\n   if (!(alias is IEnumerable<int>)) throw \""List alias lost collection type\"";\n   List<int> collected = alias;\n   return collected.Count() == 3;\n }\n public bool WidenedTuple() {\n   List<int> values = [1];\n   var source = (A: 1, B: (Values: values, Tag: 2));\n   (int A, (IEnumerable<int> Values, int Tag) B) destination = source;\n   values.Add(2);\n   List<int> alias = destination.B.Values;\n   if (!(destination.B.Values is IEnumerable<int>)) throw \""Widened tuple lost collection type\""; if (alias.Count() != 2) throw \""Widened tuple lost list mutation\""; return true;\n }\n public bool LocalSequenceSlots() {\n   List<int> values = [1];\n   List<IEnumerable<int>> lists = [values]; lists[0] = values;\n   Dictionary<string, IEnumerable<int>> map = {}; map[\""a\""] = values;\n   return lists[0] is IEnumerable<int> && map[\""a\""] is IEnumerable<int>;\n }\n\n public bool TypedBindings() {\n   List<List<int>> nested = [[1], [2]];\n   int count = 0;\n   foreach (IEnumerable<int> item in nested) { if (!(item is IEnumerable<int>)) return false; count++; }\n   Dictionary<string, List<int>> map = {\""a\"": [3]};\n   foreach (IEnumerable<int> item in map.Values) { if (!(item is IEnumerable<int>)) return false; count++; }\n   foreach ((string key, IEnumerable<int> item) in map) { if (!(item is IEnumerable<int>)) return false; count++; }\n   List<(int A, List<int> B)> tuples = [(1, [4])];\n   foreach ((int A, IEnumerable<int> B) pair in tuples) { if (!(pair.B is IEnumerable<int>)) return false; count++; }\n   return count == 5 && nested.Where((IEnumerable<int> item) => item is IEnumerable<int>).Count() == 2\n     && nested.Select((IEnumerable<int> item) => item is IEnumerable<int>).All((item) => item)\n     && tuples.Where(((int A, IEnumerable<int> B) pair) => pair.B is IEnumerable<int>).Count() == 1;\n }\n public IEnumerable<List<int>> ListGenerator() { yield return [1]; yield return [2]; }\n public IEnumerable<int> TypedYield(IEnumerable<List<int>> values) { foreach (IEnumerable<int> item in values) yield return item is IEnumerable<int> ? 1 : 0; }\n public bool TypedSequenceLoop(IEnumerable<List<int>> values) {\n   int count = 0;\n   foreach (IEnumerable<int> item in values) { if (!(item is IEnumerable<int>)) return false; count++; }\n   return count == 2;\n }\n public int ConstraintSum<T extends IEnumerable<int>>(T values) { int sum = 0; foreach (var item in values) sum += item; return sum; }\n\n public List<int> QueryZip(IEnumerable<int> left, IEnumerable<int> right) => left.Zip(right, (a, b) => a + b);\n public List<int> QueryConcat(IEnumerable<int> left, IEnumerable<int> right) => left.Concat(right);\n public List<int> QueryFlatten(IEnumerable<IEnumerable<int>> sources) => sources.SelectMany((source) => source);\n public bool QueryAny(IEnumerable<int> source) => source.Any((n) => n > 0);\n public int QueryCount(IEnumerable<int> source) => source.Count();\n public int QueryFirst(IEnumerable<int> source) => source.First();\n public int QueryConstrained<T extends IEnumerable<int>>(T source) => source.Sum();\n public int QueryDictionary(Dictionary<string, int> source) => source.Where((key, value) => key == \""a\"").Sum((key, value) => value);\n public int QueryDictionarySequence(Dictionary<string, int> source) { IEnumerable<int> values = source; return values.Where((n) => n > 0).Sum(); }\n public int QueryList(List<int> source) => source.Where((n) => n > 1).Sum();\n public IEnumerable<int> QueryShortCircuit() { yield return 1; throw \""resumed\""; }\n public IEnumerable<int> QueryCleanup() { try { yield return 1; yield return 2; } finally { throw \""query cleanup\""; } }\n public List<int> QueryOrdered(IEnumerable<int> source) => source.OrderBy((n) => n % 2).ThenByDescending((n) => n);\n public IEnumerable<int> QueryDeferred(IEnumerable<int> source, int limit) => source.Where(x => x > limit).Select(x => x * 2);\n public IEnumerable<int> QueryTake(IEnumerable<int> source, int amount) => source.Take(amount);\n public IEnumerable<int> QueryChain(IEnumerable<int> source) => source.OrderBy(x => x % 2).ThenByDescending(x => x);\n public int QueryIndex(IEnumerable<int> source, int index) => source.ElementAt(index);\n public int QueryLive() { List<int> values = [1]; var query = values.Where(n => n > 0); values.Add(2); int first = query.Sum(); values.Add(4); return first * 10 + query.Sum(); }\n public List<int> QueryMutation() { List<int> items = [1, 2, 3]; return items.Select((item) => { items.Remove(item); return item; }); }\n}\n"",
+  ""source"": ""interface ICapability { int Count { get; } }\nclass Probe {\n public bool CapabilityGuard<T>(List<T> values) => values[0] is ICapability;\n public IEnumerable<int> Powers(int count) { int value = 1; foreach (var i in 0..count) { yield return value; value *= 2; } }\n public int Sum(IEnumerable<int> values) { int sum = 0; foreach (var value in values) sum += value; return sum; }\n public IEnumerator<int> Cleanup() { try { yield return 1; yield return 2; } finally { throw \""cleanup\""; } }\n public int Unstarted(IEnumerator<int> cursor) { cursor.Dispose(); cursor.Dispose(); return 7; }\n public int Started(IEnumerator<int> cursor) { cursor.MoveNext(); cursor.Dispose(); return 0; }\n public List<int> Collect(IEnumerable<int> values) => values;\n public List<int> Remaining(IEnumerator<int> values) => values;\n public IEnumerator<int> Cursor(IEnumerable<int> values) => values;\n public IEnumerable<int> Range(int start, int end) => start..end;\n public IEnumerable<int> Flow() { int i = 0; while (i < 5) { i++; if (i == 2) continue; switch (i) { case 3: yield return 30; break; default: yield return i; break; } if (i == 4) break; } yield break; }\n public int DirectRange(int start, int end) { int sum = 0; foreach (var value in start..end) sum += value; return sum; }\n \n public IEnumerable<int> CleanupOrder(Dictionary<string, int> log) { try { try { yield return 1; yield return 2; } finally { log[\""value\""] = log[\""value\""] * 10 + 2; } } finally { log[\""value\""] = log[\""value\""] * 10 + 3; } }\n public int First(IEnumerable<int> values) { foreach (var value in values) return value; return -1; }\n public int Break(IEnumerable<int> values) { foreach (var value in values) break; return 0; }\n public IEnumerable<int> Nested(IEnumerable<int> values) { foreach (var value in values) foreach (var offset in 0..2) yield return value * 10 + offset; }\n public IEnumerable<T> One<T>(T value) { yield return value; }\n public int Boundaries(IEnumerable<int> source) { List<int> local = source; local = source; List<List<int>> lists = [source]; lists.Add(source); Dictionary<string, List<int>> dict = {\""a\"": source}; dict[\""b\""] = source; (List<int> Values, int Tag) pair = (source, 1); return local.Count() + lists[0].Count() + lists[1].Count() + dict[\""a\""].Count() + dict[\""b\""].Count() + pair.Values.Count(); }\n public IEnumerable<int> Coalesce(IEnumerable<int>? left, IEnumerable<int> right) { var value = left ?? right; return value; }\n public List<int> CoalesceList(IEnumerable<int>? left, IEnumerable<int> right) => left ?? right;\n public IEnumerator<int> CoalesceCursor(IEnumerable<int>? left, IEnumerable<int> right) => left ?? right;\n \n public IEnumerable<int> InterfaceDefault() => 0..2;\n public List<IEnumerable<int>> ListDefault() => [0..2];\n public Dictionary<string, IEnumerable<int>> DictionaryDefault() => {\""a\"": 0..2};\n \n public IEnumerable<int> Graph(int count) { List<int> values = List.Repeat(1, count); foreach (var value in values) yield return value; }\n public IEnumerable<int> Growing(int count) { List<List<int>> graph = []; foreach (var i in 0..count) { graph.Add([i]); yield return i; } yield return graph.Last().First(); }\n  public bool Inspect(List<int> values) { IEnumerable<int> alias = values; return values is IEnumerable<int> && alias is IEnumerable<int>; }\n public bool InspectGeneric<T>(T values) => values is IEnumerable<int>;\n public int InspectNested(List<List<int>> values) => values.Where((v) => v is IEnumerable<int>).Count();\n public IEnumerable<T> Relay<T>(List<T> values) { foreach (var value in values) yield return value; }\n public bool EmptyAliases() { List<int> first = [1].Take(0); List<int> second = [1].Skip(1); List<int> third = 0..0; IEnumerable<int> a = first; IEnumerable<int> b = second; IEnumerable<int> c = third; return first == a && second == b && third == c; }\n\n public bool InspectInner<T>(List<T> values) => values[0] is IEnumerable<int>;\n public bool InspectTuple<T>(List<T> values) { (T Value, int Tag) pair = (values[0], 0); return pair.Value is IEnumerable<int>; }\n public bool InspectSwitch<T>(List<T> values) => values[0] switch { IEnumerable<int> sequence => true, _ => false };\n\n public bool WidenedMerges(bool chooseLeft, int key) {\n   IEnumerable<int>? absent = null;\n   IEnumerable<int> present = 4..6;\n   List<int> values = [1, 2];\n   var coalesced = absent ?? values;\n   var conditional = chooseLeft ? present : values;\n   var switched = key switch { 1 => present, _ => values };\n   IEnumerable<int> assigned = absent ?? [3];\n   return coalesced is IEnumerable<int> && conditional is IEnumerable<int> && switched is IEnumerable<int> && assigned is IEnumerable<int>;\n }\n public IEnumerable<int> WidenedReturn(IEnumerable<int>? absent, List<int> values) => absent ?? values;\n public bool WidenedAlias() {\n   List<int> values = [1]; IEnumerable<int> alias = values;\n   values.Add(2); values.Add(3);\n   if (!(alias is IEnumerable<int>)) throw \""List alias lost collection type\"";\n   List<int> collected = alias;\n   return collected.Count() == 3;\n }\n public bool WidenedTuple() {\n   List<int> values = [1];\n   var source = (A: 1, B: (Values: values, Tag: 2));\n   (int A, (IEnumerable<int> Values, int Tag) B) destination = source;\n   values.Add(2);\n   List<int> alias = destination.B.Values;\n   if (!(destination.B.Values is IEnumerable<int>)) throw \""Widened tuple lost collection type\""; if (alias.Count() != 2) throw \""Widened tuple lost list mutation\""; return true;\n }\n public bool LocalSequenceSlots() {\n   List<int> values = [1];\n   List<IEnumerable<int>> lists = [values]; lists[0] = values;\n   Dictionary<string, IEnumerable<int>> map = {}; map[\""a\""] = values;\n   return lists[0] is IEnumerable<int> && map[\""a\""] is IEnumerable<int>;\n }\n\n public bool TypedBindings() {\n   List<List<int>> nested = [[1], [2]];\n   int count = 0;\n   foreach (IEnumerable<int> item in nested) { if (!(item is IEnumerable<int>)) return false; count++; }\n   Dictionary<string, List<int>> map = {\""a\"": [3]};\n   foreach (IEnumerable<int> item in map.Values) { if (!(item is IEnumerable<int>)) return false; count++; }\n   foreach ((string key, IEnumerable<int> item) in map) { if (!(item is IEnumerable<int>)) return false; count++; }\n   List<(int A, List<int> B)> tuples = [(1, [4])];\n   foreach ((int A, IEnumerable<int> B) pair in tuples) { if (!(pair.B is IEnumerable<int>)) return false; count++; }\n   return count == 5 && nested.Where((IEnumerable<int> item) => item is IEnumerable<int>).Count() == 2\n     && nested.Select((IEnumerable<int> item) => item is IEnumerable<int>).All((item) => item)\n     && tuples.Where(((int A, IEnumerable<int> B) pair) => pair.B is IEnumerable<int>).Count() == 1;\n }\n public IEnumerable<List<int>> ListGenerator() { yield return [1]; yield return [2]; }\n public IEnumerable<int> TypedYield(IEnumerable<List<int>> values) { foreach (IEnumerable<int> item in values) yield return item is IEnumerable<int> ? 1 : 0; }\n public bool TypedSequenceLoop(IEnumerable<List<int>> values) {\n   int count = 0;\n   foreach (IEnumerable<int> item in values) { if (!(item is IEnumerable<int>)) return false; count++; }\n   return count == 2;\n }\n public int ConstraintSum<T extends IEnumerable<int>>(T values) { int sum = 0; foreach (var item in values) sum += item; return sum; }\n\n public List<int> QueryZip(IEnumerable<int> left, IEnumerable<int> right) => left.Zip(right, (a, b) => a + b);\n public List<int> QueryConcat(IEnumerable<int> left, IEnumerable<int> right) => left.Concat(right);\n public List<int> QueryFlatten(IEnumerable<IEnumerable<int>> sources) => sources.SelectMany((source) => source);\n public bool QueryAny(IEnumerable<int> source) => source.Any((n) => n > 0);\n public int QueryCount(IEnumerable<int> source) => source.Count();\n public int QueryFirst(IEnumerable<int> source) => source.First();\n public int QueryConstrained<T extends IEnumerable<int>>(T source) => source.Sum();\n public int QueryDictionary(Dictionary<string, int> source) => source.Where((key, value) => key == \""a\"").Sum((key, value) => value);\n public int QueryDictionarySequence(Dictionary<string, int> source) { IEnumerable<int> values = source; return values.Where((n) => n > 0).Sum(); }\n public int QueryList(List<int> source) => source.Where((n) => n > 1).Sum();\n public IEnumerable<int> QueryShortCircuit() { yield return 1; throw \""resumed\""; }\n public IEnumerable<int> QueryCleanup() { try { yield return 1; yield return 2; } finally { throw \""query cleanup\""; } }\n public List<int> QueryOrdered(IEnumerable<int> source) => source.OrderBy((n) => n % 2).ThenByDescending((n) => n);\n public IEnumerable<int> QueryDeferred(IEnumerable<int> source, int limit) => source.Where(x => x > limit).Select(x => x * 2);\n public IEnumerable<int> QueryTake(IEnumerable<int> source, int amount) => source.Take(amount);\n public IEnumerable<int> QueryChain(IEnumerable<int> source) => source.OrderBy(x => x % 2).ThenByDescending(x => x);\n public int QueryIndex(IEnumerable<int> source, int index) => source.ElementAt(index);\n public int QueryLive() { List<int> values = [1]; var query = values.Where(n => n > 0); values.Add(2); int first = query.Sum(); values.Add(4); return first * 10 + query.Sum(); }\n public List<int> QueryMutation() { List<int> items = [1, 2, 3]; return items.Select((item) => { items.Remove(item); return item; }); }\n public IEnumerable<int> QueryNested(IEnumerable<int> prior) { List<int> a = [0]; return a.SelectMany(x => prior); }\n public bool QueryContains(IEnumerable<int> source) => source.Contains(0);\n public int QueryFlatSize(List<int> source) { var inner = source.Take(46341); return source.SelectMany(x => inner).Count(); }\n}\n"",
   ""bodies"": {
     ""CapabilityGuard"": {
       ""compilerRevision"": 20,
@@ -16612,6 +16612,622 @@ namespace NeoCompose.Tests
       },
       ""dependencies"": {
         ""recordIds"": [""builtin:Root"", ""pending:class:Probe.neo:Probe""],
+        ""typeNames"": []
+      }
+    },
+    ""QueryNested"": {
+      ""compilerRevision"": 20,
+      ""source"": {
+        ""name"": ""Probe.QueryNested"",
+        ""uri"": ""Probe.neo"",
+        ""coordinateSpace"": ""file""
+      },
+      ""parameters"": [
+        {
+          ""id"": ""__this__"",
+          ""typeInfo"": {
+            ""type"": 7,
+            ""required"": true,
+            ""classId"": ""pending:class:Probe.neo:Probe""
+          },
+          ""pointer"": {
+            ""type"": ""value"",
+            ""value"": {
+              ""typeInfo"": {
+                ""type"": 7,
+                ""required"": true,
+                ""classId"": ""pending:class:Probe.neo:Probe""
+              },
+              ""value"": null
+            }
+          }
+        },
+        {
+          ""id"": ""__root__"",
+          ""typeInfo"": {
+            ""type"": 7,
+            ""required"": true,
+            ""classId"": ""builtin:Root""
+          },
+          ""pointer"": {
+            ""type"": ""value"",
+            ""value"": {
+              ""typeInfo"": {
+                ""type"": 7,
+                ""required"": true,
+                ""classId"": ""builtin:Root""
+              },
+              ""value"": null
+            }
+          }
+        },
+        {
+          ""id"": ""__arg_0__"",
+          ""typeInfo"": {
+            ""type"": 22,
+            ""required"": true,
+            ""interfaceId"": ""system_d1413390-a2a6-4137-a8f8-e931da847345"",
+            ""typeArguments"": {
+              ""system_b0cbeea1-21c9-4164-b6de-20f4f3fbbfa2"": {
+                ""type"": 2,
+                ""required"": true
+              }
+            }
+          },
+          ""pointer"": {
+            ""type"": ""value"",
+            ""value"": {
+              ""typeInfo"": {
+                ""type"": 22,
+                ""required"": true,
+                ""interfaceId"": ""system_d1413390-a2a6-4137-a8f8-e931da847345"",
+                ""typeArguments"": {
+                  ""system_b0cbeea1-21c9-4164-b6de-20f4f3fbbfa2"": {
+                    ""type"": 2,
+                    ""required"": true
+                  }
+                }
+              },
+              ""value"": null
+            }
+          }
+        }
+      ],
+      ""instructions"": [
+        {
+          ""type"": ""variable"",
+          ""variable"": {
+            ""id"": ""a"",
+            ""typeInfo"": {
+              ""type"": 6,
+              ""required"": true,
+              ""entryTypeInfo"": {
+                ""type"": 2,
+                ""required"": true
+              }
+            },
+            ""pointer"": {
+              ""type"": ""listLiteral"",
+              ""typeInfo"": {
+                ""type"": 6,
+                ""required"": true,
+                ""entryTypeInfo"": {
+                  ""type"": 2,
+                  ""required"": true
+                }
+              },
+              ""entries"": [
+                {
+                  ""type"": ""value"",
+                  ""value"": {
+                    ""typeInfo"": {
+                      ""type"": 2,
+                      ""required"": true
+                    },
+                    ""value"": 0
+                  }
+                }
+              ]
+            }
+          },
+          ""source"": {
+            ""line"": 136,
+            ""column"": 64
+          }
+        },
+        {
+          ""type"": ""return"",
+          ""pointer"": {
+            ""type"": ""function"",
+            ""function"": {
+              ""type"": ""collectionQuery"",
+              ""info"": {
+                ""collectionPointer"": {
+                  ""type"": ""sequenceConversion"",
+                  ""operation"": ""queryEnumerable"",
+                  ""pointer"": {
+                    ""type"": ""variable"",
+                    ""variableId"": ""a""
+                  },
+                  ""elementType"": {
+                    ""type"": 2,
+                    ""required"": true
+                  }
+                },
+                ""op"": ""SelectMany"",
+                ""function"": {
+                  ""compilerRevision"": 20,
+                  ""source"": {
+                    ""uri"": ""Probe.neo"",
+                    ""coordinateSpace"": ""file"",
+                    ""name"": ""Probe.QueryNested <callback>""
+                  },
+                  ""parameters"": [
+                    {
+                      ""id"": ""x"",
+                      ""typeInfo"": {
+                        ""type"": 2,
+                        ""required"": true
+                      },
+                      ""pointer"": {
+                        ""type"": ""value"",
+                        ""value"": {
+                          ""typeInfo"": {
+                            ""type"": 2,
+                            ""required"": true
+                          },
+                          ""value"": null
+                        }
+                      }
+                    }
+                  ],
+                  ""instructions"": [
+                    {
+                      ""type"": ""return"",
+                      ""pointer"": {
+                        ""type"": ""variable"",
+                        ""variableId"": ""__arg_0__""
+                      },
+                      ""source"": {
+                        ""line"": 136,
+                        ""column"": 108
+                      }
+                    }
+                  ],
+                  ""typeInfo"": {
+                    ""type"": 22,
+                    ""required"": true,
+                    ""interfaceId"": ""system_d1413390-a2a6-4137-a8f8-e931da847345"",
+                    ""typeArguments"": {
+                      ""system_b0cbeea1-21c9-4164-b6de-20f4f3fbbfa2"": {
+                        ""type"": 2,
+                        ""required"": true
+                      }
+                    }
+                  }
+                },
+                ""lazyElementType"": {
+                  ""type"": 2,
+                  ""required"": true
+                }
+              }
+            },
+            ""source"": {
+              ""line"": 136,
+              ""column"": 102
+            }
+          },
+          ""source"": {
+            ""line"": 136,
+            ""column"": 83
+          }
+        }
+      ],
+      ""typeInfo"": {
+        ""type"": 22,
+        ""required"": true,
+        ""interfaceId"": ""system_d1413390-a2a6-4137-a8f8-e931da847345"",
+        ""typeArguments"": {
+          ""system_b0cbeea1-21c9-4164-b6de-20f4f3fbbfa2"": {
+            ""type"": 2,
+            ""required"": true
+          }
+        }
+      },
+      ""dependencies"": {
+        ""recordIds"": [
+          ""builtin:Root"",
+          ""pending:class:Probe.neo:Probe"",
+          ""system_d1413390-a2a6-4137-a8f8-e931da847345""
+        ],
+        ""typeNames"": []
+      }
+    },
+    ""QueryContains"": {
+      ""compilerRevision"": 20,
+      ""source"": {
+        ""name"": ""Probe.QueryContains"",
+        ""uri"": ""Probe.neo"",
+        ""coordinateSpace"": ""file""
+      },
+      ""parameters"": [
+        {
+          ""id"": ""__this__"",
+          ""typeInfo"": {
+            ""type"": 7,
+            ""required"": true,
+            ""classId"": ""pending:class:Probe.neo:Probe""
+          },
+          ""pointer"": {
+            ""type"": ""value"",
+            ""value"": {
+              ""typeInfo"": {
+                ""type"": 7,
+                ""required"": true,
+                ""classId"": ""pending:class:Probe.neo:Probe""
+              },
+              ""value"": null
+            }
+          }
+        },
+        {
+          ""id"": ""__root__"",
+          ""typeInfo"": {
+            ""type"": 7,
+            ""required"": true,
+            ""classId"": ""builtin:Root""
+          },
+          ""pointer"": {
+            ""type"": ""value"",
+            ""value"": {
+              ""typeInfo"": {
+                ""type"": 7,
+                ""required"": true,
+                ""classId"": ""builtin:Root""
+              },
+              ""value"": null
+            }
+          }
+        },
+        {
+          ""id"": ""__arg_0__"",
+          ""typeInfo"": {
+            ""type"": 22,
+            ""required"": true,
+            ""interfaceId"": ""system_d1413390-a2a6-4137-a8f8-e931da847345"",
+            ""typeArguments"": {
+              ""system_b0cbeea1-21c9-4164-b6de-20f4f3fbbfa2"": {
+                ""type"": 2,
+                ""required"": true
+              }
+            }
+          },
+          ""pointer"": {
+            ""type"": ""value"",
+            ""value"": {
+              ""typeInfo"": {
+                ""type"": 22,
+                ""required"": true,
+                ""interfaceId"": ""system_d1413390-a2a6-4137-a8f8-e931da847345"",
+                ""typeArguments"": {
+                  ""system_b0cbeea1-21c9-4164-b6de-20f4f3fbbfa2"": {
+                    ""type"": 2,
+                    ""required"": true
+                  }
+                }
+              },
+              ""value"": null
+            }
+          }
+        }
+      ],
+      ""instructions"": [
+        {
+          ""type"": ""return"",
+          ""pointer"": {
+            ""type"": ""function"",
+            ""function"": {
+              ""type"": ""contains"",
+              ""info"": {
+                ""collectionPointer"": {
+                  ""type"": ""sequenceConversion"",
+                  ""operation"": ""queryEnumerable"",
+                  ""pointer"": {
+                    ""type"": ""variable"",
+                    ""variableId"": ""__arg_0__""
+                  },
+                  ""elementType"": {
+                    ""type"": 2,
+                    ""required"": true
+                  }
+                },
+                ""valuePointer"": {
+                  ""type"": ""value"",
+                  ""value"": {
+                    ""typeInfo"": {
+                      ""type"": 2,
+                      ""required"": true
+                    },
+                    ""value"": 0
+                  }
+                }
+              }
+            },
+            ""source"": {
+              ""line"": 137,
+              ""column"": 71
+            }
+          },
+          ""source"": {
+            ""line"": 137,
+            ""column"": 56
+          }
+        }
+      ],
+      ""typeInfo"": {
+        ""type"": 1,
+        ""required"": true
+      },
+      ""dependencies"": {
+        ""recordIds"": [
+          ""builtin:Root"",
+          ""pending:class:Probe.neo:Probe"",
+          ""system_d1413390-a2a6-4137-a8f8-e931da847345""
+        ],
+        ""typeNames"": []
+      }
+    },
+    ""QueryFlatSize"": {
+      ""compilerRevision"": 20,
+      ""source"": {
+        ""name"": ""Probe.QueryFlatSize"",
+        ""uri"": ""Probe.neo"",
+        ""coordinateSpace"": ""file""
+      },
+      ""parameters"": [
+        {
+          ""id"": ""__this__"",
+          ""typeInfo"": {
+            ""type"": 7,
+            ""required"": true,
+            ""classId"": ""pending:class:Probe.neo:Probe""
+          },
+          ""pointer"": {
+            ""type"": ""value"",
+            ""value"": {
+              ""typeInfo"": {
+                ""type"": 7,
+                ""required"": true,
+                ""classId"": ""pending:class:Probe.neo:Probe""
+              },
+              ""value"": null
+            }
+          }
+        },
+        {
+          ""id"": ""__root__"",
+          ""typeInfo"": {
+            ""type"": 7,
+            ""required"": true,
+            ""classId"": ""builtin:Root""
+          },
+          ""pointer"": {
+            ""type"": ""value"",
+            ""value"": {
+              ""typeInfo"": {
+                ""type"": 7,
+                ""required"": true,
+                ""classId"": ""builtin:Root""
+              },
+              ""value"": null
+            }
+          }
+        },
+        {
+          ""id"": ""__arg_0__"",
+          ""typeInfo"": {
+            ""type"": 6,
+            ""required"": true,
+            ""entryTypeInfo"": {
+              ""type"": 2,
+              ""required"": true
+            }
+          },
+          ""pointer"": {
+            ""type"": ""value"",
+            ""value"": {
+              ""typeInfo"": {
+                ""type"": 6,
+                ""required"": true,
+                ""entryTypeInfo"": {
+                  ""type"": 2,
+                  ""required"": true
+                }
+              },
+              ""value"": null
+            }
+          }
+        }
+      ],
+      ""instructions"": [
+        {
+          ""type"": ""variable"",
+          ""variable"": {
+            ""id"": ""inner"",
+            ""typeInfo"": {
+              ""type"": 22,
+              ""required"": true,
+              ""interfaceId"": ""system_d1413390-a2a6-4137-a8f8-e931da847345"",
+              ""typeArguments"": {
+                ""system_b0cbeea1-21c9-4164-b6de-20f4f3fbbfa2"": {
+                  ""type"": 2,
+                  ""required"": true
+                }
+              }
+            },
+            ""pointer"": {
+              ""type"": ""function"",
+              ""function"": {
+                ""type"": ""collectionQuery"",
+                ""info"": {
+                  ""collectionPointer"": {
+                    ""type"": ""sequenceConversion"",
+                    ""operation"": ""queryEnumerable"",
+                    ""pointer"": {
+                      ""type"": ""variable"",
+                      ""variableId"": ""__arg_0__""
+                    },
+                    ""elementType"": {
+                      ""type"": 2,
+                      ""required"": true
+                    }
+                  },
+                  ""op"": ""Take"",
+                  ""countPointer"": {
+                    ""type"": ""value"",
+                    ""value"": {
+                      ""typeInfo"": {
+                        ""type"": 2,
+                        ""required"": true
+                      },
+                      ""value"": 46341
+                    }
+                  },
+                  ""lazyElementType"": {
+                    ""type"": 2,
+                    ""required"": true
+                  }
+                }
+              },
+              ""source"": {
+                ""line"": 138,
+                ""column"": 70
+              }
+            }
+          },
+          ""source"": {
+            ""line"": 138,
+            ""column"": 47
+          }
+        },
+        {
+          ""type"": ""return"",
+          ""pointer"": {
+            ""type"": ""function"",
+            ""function"": {
+              ""type"": ""count"",
+              ""info"": {
+                ""collectionPointer"": {
+                  ""type"": ""sequenceConversion"",
+                  ""operation"": ""queryEnumerable"",
+                  ""pointer"": {
+                    ""type"": ""function"",
+                    ""function"": {
+                      ""type"": ""collectionQuery"",
+                      ""info"": {
+                        ""collectionPointer"": {
+                          ""type"": ""sequenceConversion"",
+                          ""operation"": ""queryEnumerable"",
+                          ""pointer"": {
+                            ""type"": ""variable"",
+                            ""variableId"": ""__arg_0__""
+                          },
+                          ""elementType"": {
+                            ""type"": 2,
+                            ""required"": true
+                          }
+                        },
+                        ""op"": ""SelectMany"",
+                        ""function"": {
+                          ""compilerRevision"": 20,
+                          ""source"": {
+                            ""uri"": ""Probe.neo"",
+                            ""coordinateSpace"": ""file"",
+                            ""name"": ""Probe.QueryFlatSize <callback>""
+                          },
+                          ""parameters"": [
+                            {
+                              ""id"": ""x"",
+                              ""typeInfo"": {
+                                ""type"": 2,
+                                ""required"": true
+                              },
+                              ""pointer"": {
+                                ""type"": ""value"",
+                                ""value"": {
+                                  ""typeInfo"": {
+                                    ""type"": 2,
+                                    ""required"": true
+                                  },
+                                  ""value"": null
+                                }
+                              }
+                            }
+                          ],
+                          ""instructions"": [
+                            {
+                              ""type"": ""return"",
+                              ""pointer"": {
+                                ""type"": ""variable"",
+                                ""variableId"": ""inner""
+                              },
+                              ""source"": {
+                                ""line"": 138,
+                                ""column"": 109
+                              }
+                            }
+                          ],
+                          ""typeInfo"": {
+                            ""type"": 22,
+                            ""required"": true,
+                            ""interfaceId"": ""system_d1413390-a2a6-4137-a8f8-e931da847345"",
+                            ""typeArguments"": {
+                              ""system_b0cbeea1-21c9-4164-b6de-20f4f3fbbfa2"": {
+                                ""type"": 2,
+                                ""required"": true
+                              }
+                            }
+                          }
+                        },
+                        ""lazyElementType"": {
+                          ""type"": 2,
+                          ""required"": true
+                        }
+                      }
+                    },
+                    ""source"": {
+                      ""line"": 138,
+                      ""column"": 103
+                    }
+                  },
+                  ""elementType"": {
+                    ""type"": 2,
+                    ""required"": true
+                  }
+                }
+              }
+            },
+            ""source"": {
+              ""line"": 138,
+              ""column"": 121
+            }
+          },
+          ""source"": {
+            ""line"": 138,
+            ""column"": 79
+          }
+        }
+      ],
+      ""typeInfo"": {
+        ""type"": 2,
+        ""required"": true
+      },
+      ""dependencies"": {
+        ""recordIds"": [
+          ""builtin:Root"",
+          ""pending:class:Probe.neo:Probe"",
+          ""system_d1413390-a2a6-4137-a8f8-e931da847345""
+        ],
         ""typeNames"": []
       }
     }

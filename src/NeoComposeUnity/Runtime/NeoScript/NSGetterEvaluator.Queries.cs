@@ -30,6 +30,58 @@ namespace NeoCompose.Runtime.NeoScript
         private static object? OpenQuerySource(EnumerableQuery query, Context ctx) =>
             AcquireSequenceCursor(RuntimeCollection(query.Source, ctx), query.ElementType, ctx);
 
+        // A chain of three or more parts exposes a cheap count when every
+        // appended part is a concrete collection or a direct list slice.
+        private static bool HasCollectionParts(QuerySequence query)
+        {
+            static bool CollectionPart(object? source) => source is object?[] or RuntimeSet
+                or QuerySequence { Window: { Count: 0 } }
+                or QuerySequence { Window: not null, Order: null, Source: { Source: object?[] } };
+            while (true)
+            {
+                if (!CollectionPart(query.Other!.Source))
+                    return false;
+                if (query.Source.Source is not QuerySequence { Op: "Concat" } left)
+                    return CollectionPart(query.Source.Source);
+                query = left;
+            }
+        }
+
+        // Count and default Contains on SelectMany consume nested sequences
+        // directly, preserving terminal shortcuts such as skipping a sort.
+        private static bool VisitNestedQueries(QuerySequence query, Context ctx, Func<EnumerableQuery, bool> visit)
+        {
+            var cursor = new CollectionCursor(query.Source, ctx);
+            try
+            {
+                while (cursor.MoveNextUnresolved())
+                {
+                    var part = QueryEnumerable(query.Callback!.Invoke(ctx, cursor.ResolveEntry(ctx)), ctx);
+                    int depth = ctx.NestedQueryDepth;
+                    if (part.Source is QuerySequence nested)
+                        ctx.NestedQueryDepth = CheckedQueryDepth(depth + nested.Depth);
+                    try
+                    {
+                        if (visit(part))
+                            return true;
+                    }
+                    finally
+                    {
+                        ctx.NestedQueryDepth = depth;
+                    }
+                }
+                return false;
+            }
+            catch (Exception error) when (cursor.CaptureFailure(error))
+            {
+                throw;
+            }
+            finally
+            {
+                cursor.Dispose();
+            }
+        }
+
         // Count evaluates projections, Any may use a cheap length. Neither
         // requires a sort to compute the size of an ordered window.
         private static int? QuerySize(EnumerableQuery input, bool cheap, Context ctx)
@@ -37,25 +89,52 @@ namespace NeoCompose.Runtime.NeoScript
             var previous = ctx.client.ActiveSequenceOwners;
             try
             {
+                if (input.Source is RuntimeSet set)
+                    return set.Count;
                 if (input.Source is ScriptSequence script)
                     RequireSequenceClient(script.Owner, ctx);
                 else if (input.Source is object?[] list && RuntimeCollection(list, ctx) is object?[] items)
                     return items.Length;
                 if (input.Source is QuerySequence q)
                 {
+                    using var depthScope = new QueryDepthScope(ctx, q);
                     q.Dependencies?.Enter(ctx.client);
                     if (q.Window?.Count == 0)
                         return 0;
-                    if (q.Order is not null || (cheap && q.Op is "Select" or "Reverse" or "Skip" or "Take"))
+                    if (!cheap && q.Op == "SelectMany")
+                    {
+                        int total = 0;
+                        VisitNestedQueries(q, ctx, part =>
+                        {
+                            total = NeoInt32.Add(total, QuerySize(part, false, ctx)!.Value, true);
+                            return false;
+                        });
+                        return total;
+                    }
+                    if (q.Op == "Concat")
+                    {
+                        // Count appended iterators newest first, then use cheap sizes on the original pair.
+                        if (q.Source.Source is QuerySequence { Op: "Concat" })
+                        {
+                            if (cheap && !HasCollectionParts(q))
+                                return null;
+                            return NeoInt32.Add(QuerySize(q.Other!, false, ctx)!.Value, QuerySize(q.Source, false, ctx)!.Value, true);
+                        }
+                        // Concat asks each child for a non-enumerating count first.
+                        int? Size(EnumerableQuery part) =>
+                            QuerySize(part, true, ctx) ?? (cheap ? null : QuerySize(part, false, ctx));
+                        if (Size(q.Source) is not int left)
+                            return null;
+                        return Size(q.Other!) is int right ? NeoInt32.Add(left, right, true) : null;
+                    }
+                    if (q.Order is not null || q.Op == "Reverse"
+                        || (q.Window is { } slice && (q.Source.Source is object?[] || (!cheap && slice.Start + slice.Count == int.MaxValue)))
+                        || (cheap && q.Op == "Select"))
                     {
                         if (QuerySize(q.Order?.Source ?? q.Source, cheap, ctx) is not int size)
                             return null;
                         if (q.Window is { } window)
                             return Math.Max(0, Math.Min(size - window.Start, window.Count));
-                        if (q.Order is null && q.Op == "Skip")
-                            return Math.Max(0, size - q.Count);
-                        if (q.Order is null && q.Op == "Take")
-                            return Math.Min(size, q.Count);
                         return size;
                     }
                 }
@@ -69,22 +148,67 @@ namespace NeoCompose.Runtime.NeoScript
                         length++;
                     return length;
                 }
-                catch (Exception error) when (cursor.CaptureFailure(error)) { throw; }
-                finally { cursor.Dispose(); }
+                catch (Exception error) when (cursor.CaptureFailure(error))
+                {
+                    throw;
+                }
+                finally
+                {
+                    cursor.Dispose();
+                }
             }
-            finally { ctx.client.ActiveSequenceOwners = previous; }
+            finally
+            {
+                ctx.client.ActiveSequenceOwners = previous;
+            }
         }
 
-        // Contains can ignore ordering only when the whole source is visible.
-        private static object? UnorderedInput(object? collection, Context ctx)
+        // Default membership ignores order and duplicate occurrences. Do
+        // not bypass an ordered window or a user-defined equality comparer.
+        private static bool QueryContains(EnumerableQuery input, object? target, FunctionCollectionContainsInfo info,
+            BoundEquality? equality, Context ctx)
         {
-            while (collection is EnumerableQuery { Source: QuerySequence { Window: null, Order: { } order } q })
+            var previous = ctx.client.ActiveSequenceOwners;
+            try
             {
-                RequireSequenceClient(q.Owner, ctx);
-                q.Dependencies?.Enter(ctx.client);
-                collection = new EnumerableQuery(RuntimeCollection(order.Source.Source, ctx), order.Source.ElementType);
+                if (input.Source is QuerySequence { Window: null } q)
+                {
+                    RequireSequenceClient(q.Owner, ctx);
+                    using var depthScope = new QueryDepthScope(ctx, q);
+                    q.Dependencies?.Enter(ctx.client);
+                    if (q.Op == "SelectMany")
+                        return VisitNestedQueries(q, ctx, part => QueryContains(part, target, info, equality, ctx));
+                    if (q.Op == "Concat")
+                    {
+                        // Probe appended parts newest first, then the original pair in order.
+                        bool Contains(EnumerableQuery part) => QueryContains(part, target, info, equality, ctx);
+                        if (q.Source.Source is QuerySequence { Op: "Concat" })
+                            return Contains(q.Other!) || Contains(q.Source);
+                        return Contains(q.Source) || Contains(q.Other!);
+                    }
+                    if (q.Order is not null || q.Op == "Reverse" || (q.Op == "Distinct" && q.Comparer is null))
+                        return QueryContains(q.Order?.Source ?? q.Source, target, info, equality, ctx);
+                }
+                if (input.Source is RuntimeSet set)
+                    return set.Contains(RuntimeSetKey(target, set, ctx));
+                if (input.Source is object?[] list)
+                {
+                    var collection = RuntimeCollection(list, ctx);
+                    if (equality is not null && TryStoredSetContains(collection, target, equality, ctx, out bool contains))
+                        return contains;
+                    if (equality is null && StoredSetEntryMember(collection, ctx) is { } member)
+                        return SetHoldsKey(collection, target, member, ctx);
+                }
+                if (equality is not null)
+                    return EqualityIndexOf(input, target, equality, false, ctx) >= 0;
+                if (info.reference && target is not null)
+                    return ReferenceIndexOf(input, target, ctx) >= 0;
+                return ContainsEntry(input, target, ValueIdOf(target, ctx), info.@decimal, ctx);
             }
-            return collection;
+            finally
+            {
+                ctx.client.ActiveSequenceOwners = previous;
+            }
         }
 
         private static bool QueryEndpoint(EnumerableQuery input, bool last, Context ctx, out object? result)
@@ -96,10 +220,11 @@ namespace NeoCompose.Runtime.NeoScript
                 if (input.Source is QuerySequence q)
                 {
                     RequireSequenceClient(q.Owner, ctx);
+                    using var depthScope = new QueryDepthScope(ctx, q);
                     q.Dependencies?.Enter(ctx.client);
                     if (q.Order is { } order)
                     {
-                        if (q.Window is { } range)
+                        if (q.Window is { } range && (last || range.Start != 0 || range.Count == 0))
                         {
                             var slice = order.Sort(ctx, last ? range : (range.Start, Math.Min(1, range.Count)), last);
                             if (slice.Length == 0)
@@ -110,6 +235,27 @@ namespace NeoCompose.Runtime.NeoScript
                         PreparedCollectionCallback unused = default;
                         return order.Extreme(ctx, last, false, ref unused, out result);
                     }
+                    if (q.Op == "Concat")
+                        return QueryEndpoint(last ? q.Other! : q.Source, last, ctx, out result)
+                            || QueryEndpoint(last ? q.Source : q.Other!, last, ctx, out result);
+                    if (!last && q.Op == "Distinct")
+                        return QueryEndpoint(q.Source, false, ctx, out result);
+                    if (q.Window is { } window)
+                    {
+                        if (window.Count == 0)
+                            return false;
+                        if (!last)
+                            return TryQueryAt(q.Source, window.Start, ctx, out result);
+                        if (QuerySize(q.Source, true, ctx) is int size)
+                        {
+                            if (window.Start >= size)
+                                return false;
+                            int end = window.Start + window.Count;
+                            if (end < size)
+                                return TryQueryAt(q.Source, end - 1, ctx, out result);
+                            return QueryEndpoint(q.Source, true, ctx, out result);
+                        }
+                    }
                     if (q.Op == "Reverse")
                         return QueryEndpoint(q.Source, !last, ctx, out result);
                     if (q.Op == "Select")
@@ -119,26 +265,45 @@ namespace NeoCompose.Runtime.NeoScript
                         result = q.Callback!.Invoke(ctx, item);
                         return true;
                     }
-                    if (last && q.Op == "Where" && q.Source.Source is object?[])
+                    // Scan consecutive list filters backwards, but test predicates in declaration order.
+                    if (last && q.Op == "Where")
                     {
-                        var snapshot = new CollectionSnapshot();
-                        snapshot.Take(RuntimeCollection(q.Source.Source, ctx), ctx);
-                        try
+                        var filters = new List<QueryCallback> { q.Callback! };
+                        var source = q.Source;
+                        while (source.Source is QuerySequence { Op: "Where" } filter)
                         {
-                            for (int i = snapshot.Count - 1; i >= 0; i--)
-                            {
-                                object? entry = snapshot.Resolve(i, ctx);
-                                if (!q.Callback!.Test(ctx, entry))
-                                    continue;
-                                result = entry;
-                                return true;
-                            }
-                            return false;
+                            RequireSequenceClient(filter.Owner, ctx);
+                            filter.Dependencies?.Enter(ctx.client);
+                            filters.Add(filter.Callback!);
+                            source = filter.Source;
                         }
-                        finally { snapshot.Clear(); }
+                        if (source.Source is object?[])
+                        {
+                            var snapshot = new CollectionSnapshot();
+                            snapshot.Take(RuntimeCollection(source.Source, ctx), ctx);
+                            try
+                            {
+                                for (int i = snapshot.Count - 1; i >= 0; i--)
+                                {
+                                    object? entry = snapshot.Resolve(i, ctx);
+                                    int j = filters.Count - 1;
+                                    while (j >= 0 && filters[j].Test(ctx, entry))
+                                        j--;
+                                    if (j >= 0)
+                                        continue;
+                                    result = entry;
+                                    return true;
+                                }
+                                return false;
+                            }
+                            finally
+                            {
+                                snapshot.Clear();
+                            }
+                        }
                     }
                 }
-                var cursor = new CollectionCursor(new EnumerableQuery(RuntimeCollection(input.Source, ctx), input.ElementType), ctx);
+                var cursor = new CollectionCursor(input, ctx);
                 bool found = false;
                 try
                 {
@@ -151,63 +316,130 @@ namespace NeoCompose.Runtime.NeoScript
                     }
                     return found;
                 }
-                catch (Exception error) when (cursor.CaptureFailure(error)) { throw; }
-                finally { cursor.Dispose(); }
+                catch (Exception error) when (cursor.CaptureFailure(error))
+                {
+                    throw;
+                }
+                finally
+                {
+                    cursor.Dispose();
+                }
             }
-            finally { ctx.client.ActiveSequenceOwners = previous; }
+            finally
+            {
+                ctx.client.ActiveSequenceOwners = previous;
+            }
         }
 
         private static object? ElementAt(object? collection, int index, Context ctx)
         {
+            if (TryQueryAt(collection, index, ctx, out object? item))
+                return item;
+            throw new NSGetterRuntimeError("Specified argument was out of the range of valid values. (Parameter 'index')", NeoErrorContract.NeoArgumentOutOfRangeError);
+        }
+
+        private static bool TryQueryAt(object? collection, int index, Context ctx, out object? result)
+        {
+            result = null;
+            if (index < 0)
+                return false;
             var previous = ctx.client.ActiveSequenceOwners;
             try
             {
-                if (index >= 0 && collection is EnumerableQuery { Source: QuerySequence query } source)
+                if (collection is EnumerableQuery { Source: QuerySequence q } source)
                 {
-                    RequireSequenceClient(query.Owner, ctx);
-                    query.Dependencies?.Enter(ctx.client);
-                    if (query.Op == "Select")
-                        return query.Callback!.Invoke(ctx, ElementAt(query.Source, index, ctx));
-                    if (index == 0 && query.Order is not null && query.Window is null)
+                    RequireSequenceClient(q.Owner, ctx);
+                    using var depthScope = new QueryDepthScope(ctx, q);
+                    q.Dependencies?.Enter(ctx.client);
+                    if (q.Order is { } order)
                     {
-                        if (QueryEndpoint(source, false, ctx, out object? first))
-                            return first;
-                        index = -1;
+                        var (start, count) = q.Window ?? (0, int.MaxValue);
+                        if (index >= count)
+                            return false;
+                        if (start + index == 0)
+                            return QueryEndpoint(source, false, ctx, out result);
+                        var window = order.Sort(ctx, (start + index, 1));
+                        if (window.Length == 0)
+                            return false;
+                        result = window[0];
+                        return true;
                     }
+                    if (q.Op == "Select")
+                    {
+                        if (!TryQueryAt(q.Source, index, ctx, out object? item))
+                            return false;
+                        result = q.Callback!.Invoke(ctx, item);
+                        return true;
+                    }
+                    if (q.Window is { } slice)
+                        return index < slice.Count && TryQueryAt(q.Source, index + slice.Start, ctx, out result);
+                    if (index == 0 && q.Op == "Distinct")
+                        return QueryEndpoint(q.Source, false, ctx, out result);
+                    if (q.Op == "Concat")
+                        return TryConcatAt(q, ref index, ctx, out result);
                 }
-                return ReadAt(collection, index, ctx);
+                return ScanAt(collection, ref index, ctx, out result);
             }
-            finally { ctx.client.ActiveSequenceOwners = previous; }
+            finally
+            {
+                ctx.client.ActiveSequenceOwners = previous;
+            }
         }
 
-        private static object? ReadAt(object? collection, int index, Context ctx)
+        // Repeated Concat calls append parts. An explicit right-hand query
+        // stays a single part, even when it is another concatenation.
+        private static bool TryConcatAt(QuerySequence chain, ref int index, Context ctx, out object? result)
         {
-            if (index >= 0)
+            var previous = ctx.client.ActiveSequenceOwners;
+            try
             {
-                if (collection is EnumerableQuery { Source: QuerySequence { Order: { } order } q })
-                {
-                    var (start, count) = q.Window ?? (0, int.MaxValue);
-                    if (index < count)
-                    {
-                        var window = order.Sort(ctx, (start + index, 1));
-                        if (window.Length != 0)
-                            return window[0];
-                    }
-                }
-                else
-                {
-                    var cursor = new CollectionCursor(collection, ctx);
-                    try
-                    {
-                        while (cursor.MoveNextUnresolved())
-                            if (index-- == 0)
-                                return cursor.ResolveEntry(ctx);
-                    }
-                    catch (Exception error) when (cursor.CaptureFailure(error)) { throw; }
-                    finally { cursor.Dispose(); }
-                }
+                RequireSequenceClient(chain.Owner, ctx);
+                chain.Dependencies?.Enter(ctx.client);
+                bool found = chain.Source.Source is QuerySequence { Op: "Concat" } left
+                    ? TryConcatAt(left, ref index, ctx, out result)
+                    : TryPartAt(chain.Source, ref index, ctx, out result);
+                return found || TryPartAt(chain.Other!, ref index, ctx, out result);
             }
-            throw new NSGetterRuntimeError("Specified argument was out of the range of valid values. (Parameter 'index')", NeoErrorContract.NeoArgumentOutOfRangeError);
+            finally
+            {
+                ctx.client.ActiveSequenceOwners = previous;
+            }
+        }
+
+        private static bool TryPartAt(EnumerableQuery part, ref int index, Context ctx, out object? result)
+        {
+            if (QuerySize(part, true, ctx) is not int length)
+                return ScanAt(part, ref index, ctx, out result);
+            if (index < length)
+                return TryQueryAt(part, index, ctx, out result);
+            index -= length;
+            result = null;
+            return false;
+        }
+
+        private static bool ScanAt(object? collection, ref int index, Context ctx, out object? result)
+        {
+            result = null;
+            var cursor = new CollectionCursor(collection, ctx);
+            try
+            {
+                while (cursor.MoveNextUnresolved())
+                {
+                    if (index-- != 0)
+                        continue;
+                    result = cursor.ResolveEntry(ctx);
+                    return true;
+                }
+                return false;
+            }
+            catch (Exception error) when (cursor.CaptureFailure(error))
+            {
+                throw;
+            }
+            finally
+            {
+                cursor.Dispose();
+            }
         }
 
         // The creating function's pooled scope and execution context may have
@@ -257,8 +489,14 @@ namespace NeoCompose.Runtime.NeoScript
                         callback.CompleteOperator(value);
                         return value;
                     }
-                    catch (Exception error) when (ctx.trace.Attach(error)) { throw; }
-                    finally { callback.Dispose(); }
+                    catch (Exception error) when (ctx.trace.Attach(error))
+                    {
+                        throw;
+                    }
+                    finally
+                    {
+                        callback.Dispose();
+                    }
                 }
                 finally
                 {
@@ -273,11 +511,37 @@ namespace NeoCompose.Runtime.NeoScript
                 Invoke(ctx, entry) is bool result ? result : throw new NSGetterRuntimeError("Collection predicate must return bool.");
         }
 
+        // SelectMany discovers additional query chains only when its callback runs.
+        private static int CheckedQueryDepth(int depth)
+        {
+            if (depth > 64)
+                throw new NSGetterRuntimeError("NeoScript query depth exceeded 64 operators.");
+            return depth;
+        }
+
+        // Charge the outer chain once, including operators skipped by terminal shortcuts.
+        private readonly struct QueryDepthScope : IDisposable
+        {
+            private readonly Context context;
+            private readonly int previous;
+
+            internal QueryDepthScope(Context ctx, QuerySequence query)
+            {
+                context = ctx;
+                previous = ctx.NestedQueryDepth;
+                if (previous == 0)
+                    ctx.NestedQueryDepth = query.Depth;
+            }
+
+            public void Dispose() => context.NestedQueryDepth = previous;
+        }
+
         private sealed class QuerySequence : ScriptSequence
         {
             // Cursor operations nest on the host stack, as do terminal shortcuts.
-            private readonly int depth;
+            internal readonly int Depth;
             internal readonly string Op;
+            private readonly bool sliceBeforeProjection;
             internal readonly EnumerableQuery Source;
             internal readonly EnumerableQuery? Other;
             internal readonly int Count;
@@ -288,18 +552,20 @@ namespace NeoCompose.Runtime.NeoScript
             internal readonly (int Start, int Count)? Window;
 
             internal QuerySequence(string op, object? collection, TypeInfo element, FunctionWithReturnType? callback,
-                NeoScriptScope scope, Context ctx, FunctionCollectionQueryInfo? info = null)
+                NeoScriptScope scope, Context ctx, FunctionCollectionQueryInfo? info = null, int? sliceCount = null)
                 : base(ctx.client, CloseContextType(element, ctx))
             {
                 Op = op;
                 Source = HoldQuerySource(collection, ctx);
+                // LINQ moves slices before a projection only for certain iterators.
+                sliceBeforeProjection = op == "Select"
+                    ? Source.Source is object?[] or QuerySequence { sliceBeforeProjection: true }
+                    : op is "Skip" or "Take" or "Reverse" or "Concat" or "Distinct" or "SelectMany";
                 if (info?.countPointer is { } count)
-                    Count = Math.Max(0, NeoInt32.Wrap(Number(EvalPointer(count, scope, ctx)!)));
+                    Count = sliceCount ?? Math.Max(0, NeoInt32.Wrap(Number(EvalPointer(count, scope, ctx)!)));
                 if (info?.otherPointer is { } other)
                     Other = HoldQuerySource(EvalPointer(other, scope, ctx), ctx);
-                depth = 1 + Math.Max((Source.Source as QuerySequence)?.depth ?? 0, (Other?.Source as QuerySequence)?.depth ?? 0);
-                if (depth > 64)
-                    throw new NSGetterRuntimeError("NeoScript query depth exceeded 64 operators.");
+                Depth = CheckedQueryDepth(1 + Math.Max((Source.Source as QuerySequence)?.Depth ?? 0, (Other?.Source as QuerySequence)?.Depth ?? 0));
                 if (callback is not null)
                     Callback = new QueryCallback(callback, scope, ctx);
                 if ((info?.ordering?.type ?? info?.equality?.type) is { } type)
@@ -311,23 +577,33 @@ namespace NeoCompose.Runtime.NeoScript
                         ? (Source.Source as QuerySequence)?.Order ?? throw new NSGetterRuntimeError($"{op} requires an ordered result.")
                         : null;
                     Order = new QueryOrder(this, previous);
+                    sliceBeforeProjection = true;
                 }
-                else if (op is "Skip" or "Take" && Source.Source is QuerySequence prior &&
-                    (prior.Order is not null || (prior.Callback is not null && prior.Source.Source is object?[] && (prior.Op == "Select" || prior.Window.HasValue))))
+                else if (op is "Skip" or "Take" && Source.Source is QuerySequence { Op: "Select", sliceBeforeProjection: true } projection)
                 {
-                    Order = prior.Order;
-                    if (Order is null)
-                    {
-                        Source = prior.Source;
-                        Callback = prior.Callback;
-                    }
-                    var (start, length) = prior.Window ?? (0, int.MaxValue);
-                    int amount = Math.Min(Count, length);
-                    Window = Order is not null && op == "Skip" && Count == 0
-                        ? prior.Window
-                        : op == "Skip" ? (start + amount, length - amount) : (start, amount);
+                    // Slice before projecting. Reuse the captured callback and the
+                    // evaluated count, including through multiple Select calls.
+                    Op = projection.Op;
+                    Callback = projection.Callback;
+                    var typeInfo = projection.Source.ElementType;
+                    var slice = new QuerySequence(op, projection.Source, typeInfo, null, scope, ctx, info, Count);
+                    Source = new EnumerableQuery(slice, typeInfo);
                 }
-                if ((Window.HasValue || op is "ThenBy" or "ThenByDescending" or "Skip") && collection is EnumerableQuery { Source: QuerySequence { Dependencies: { } dependencies } })
+                else if (op is "Skip" or "Take")
+                {
+                    var prior = Source.Source as QuerySequence;
+                    Order = prior?.Order;
+                    if (prior?.Window is not null || prior?.Order is not null)
+                        Source = prior.Source;
+                    var (start, length) = prior?.Window ?? (0, int.MaxValue);
+                    int amount = Math.Min(Count, length);
+                    Window = op == "Skip" ? (start + amount, length - amount) : (start, amount);
+                }
+                // A statically empty window stays empty through projections and filters.
+                // A list with zero entries, however, may grow before traversal.
+                if (Order is null && Other is null && Source.Source is QuerySequence { Window: { Count: 0 } } empty)
+                    Window = empty.Window;
+                if ((op is "ThenBy" or "ThenByDescending" or "Skip" or "Take") && collection is EnumerableQuery { Source: QuerySequence { Dependencies: { } dependencies } })
                     (Dependencies ??= new()).Inherit(dependencies);
                 if ((info?.ordering?.comparer ?? info?.equality?.comparer) is { } comparer)
                 {
@@ -375,7 +651,16 @@ namespace NeoCompose.Runtime.NeoScript
                 if (window?.Start >= entries.Length)
                     return Array.Empty<object?>();
                 if (last && window is { } range)
-                    window = (Math.Min(entries.Length, range.Start + range.Count) - 1, 1);
+                {
+                    int end = range.Start + range.Count;
+                    if (end >= entries.Length)
+                    {
+                        PreparedCollectionCallback unused = default;
+                        Extreme(ctx, true, false, ref unused, out object? item, entries);
+                        return new[] { item };
+                    }
+                    window = (end - 1, 1);
+                }
                 if (entries.Length <= 1 && collect)
                     return entries;
                 var levels = new NeoOrderLevel<object?>[depth];
@@ -394,13 +679,15 @@ namespace NeoCompose.Runtime.NeoScript
 
             // First and Last scan in source order. Only ties need the next
             // key. Last(predicate) filters in that same order before keying.
-            internal bool Extreme(Context ctx, bool last, bool filter, ref PreparedCollectionCallback predicate, out object? result)
+            internal bool Extreme(Context ctx, bool last, bool filter, ref PreparedCollectionCallback predicate, out object? result, object?[]? entries = null)
             {
                 result = null;
                 bool found = false;
                 var levels = Levels(ctx);
                 var keys = new object?[levels.Length];
-                var cursor = new CollectionCursor(new EnumerableQuery(RuntimeCollection(Source.Source, ctx), Source.ElementType), ctx);
+                // A buffered string is already resolved, even when it resembles a row id.
+                object source = entries is null ? Source : KeepDerived(entries, null, values: true);
+                var cursor = new CollectionCursor(source, ctx);
                 try
                 {
                     while (cursor.MoveNextUnresolved())
@@ -438,8 +725,14 @@ namespace NeoCompose.Runtime.NeoScript
                     }
                     return found;
                 }
-                catch (Exception error) when (cursor.CaptureFailure(error)) { throw; }
-                finally { cursor.Dispose(); }
+                catch (Exception error) when (cursor.CaptureFailure(error))
+                {
+                    throw;
+                }
+                finally
+                {
+                    cursor.Dispose();
+                }
             }
         }
 
@@ -464,13 +757,14 @@ namespace NeoCompose.Runtime.NeoScript
             internal QueryCursor(QuerySequence query) : base(query.Owner, query.ElementType)
             {
                 this.query = query;
-                remaining = query.Window?.Count ?? query.Count;
+                remaining = query.Window?.Count ?? 0;
                 if (query.Order is null)
                     index = query.Window?.Start ?? 0;
             }
 
             protected override bool Advance(Context ctx, out object? value)
             {
+                using var depthScope = new QueryDepthScope(ctx, query);
                 try
                 {
                     if (Next(ctx, out value))
@@ -497,7 +791,7 @@ namespace NeoCompose.Runtime.NeoScript
                     value = buffer[index++];
                     return true;
                 }
-                if ((query.Op == "Take" || query.Window.HasValue) && remaining == 0)
+                if (query.Window.HasValue && remaining == 0)
                     return false;
                 if (query.Op == "Reverse")
                 {
@@ -530,10 +824,20 @@ namespace NeoCompose.Runtime.NeoScript
                 {
                     if (query.Op == "SelectMany" && inner is not null)
                     {
-                        if (AdvanceSequenceCursor(inner, ctx))
+                        int depth = ctx.NestedQueryDepth;
+                        if (inner is QueryCursor nested)
+                            ctx.NestedQueryDepth = CheckedQueryDepth(depth + nested.query.Depth);
+                        try
                         {
-                            value = ReadSequenceCurrent(inner, ctx);
-                            return true;
+                            if (AdvanceSequenceCursor(inner, ctx))
+                            {
+                                value = ReadSequenceCurrent(inner, ctx);
+                                return true;
+                            }
+                        }
+                        finally
+                        {
+                            ctx.NestedQueryDepth = depth;
                         }
                         Finish(ref inner, ctx);
                     }
@@ -546,17 +850,9 @@ namespace NeoCompose.Runtime.NeoScript
                         input = OpenQuerySource(query.Other!, ctx);
                         continue;
                     }
-                    if (query.Window.HasValue)
+                    if (query.Window.HasValue && index > 0)
                     {
-                        if (index-- > 0)
-                            continue;
-                        remaining--;
-                        value = query.Callback!.Invoke(ctx, ReadSequenceCurrent(input, ctx));
-                        return true;
-                    }
-                    if (query.Op == "Skip" && remaining > 0)
-                    {
-                        remaining--;
+                        index--;
                         continue;
                     }
                     if (query.Op == "Zip" && !AdvanceSequenceCursor(inner, ctx))
@@ -591,9 +887,9 @@ namespace NeoCompose.Runtime.NeoScript
                                 return false;
                             break;
                         case "Take":
+                        case "Skip":
                             remaining--;
                             break;
-                        case "Skip":
                         case "Concat":
                             break;
                         default:
@@ -617,7 +913,10 @@ namespace NeoCompose.Runtime.NeoScript
                 {
                     Finish(ref inner, ctx);
                 }
-                finally { Finish(ref input, ctx); }
+                finally
+                {
+                    Finish(ref input, ctx);
+                }
             }
 
             protected override void Release()
@@ -635,6 +934,23 @@ namespace NeoCompose.Runtime.NeoScript
 
         private static object?[] ReadQuerySource(EnumerableQuery source, Context ctx)
         {
+            // Materializing a singleton ordered input needs no keys, even
+            // when Reverse or a subsequent sort requested the buffer.
+            if (source.Source is QuerySequence { Order: { } order, Window: null } q)
+            {
+                RequireSequenceClient(q.Owner, ctx);
+                var previous = ctx.client.ActiveSequenceOwners;
+                try
+                {
+                    using var depthScope = new QueryDepthScope(ctx, q);
+                    q.Dependencies?.Enter(ctx.client);
+                    return order.Sort(ctx, null, collect: true);
+                }
+                finally
+                {
+                    ctx.client.ActiveSequenceOwners = previous;
+                }
+            }
             var entries = new List<object?>();
             var cursor = OpenQuerySource(source, ctx);
             bool cleanup = true;
