@@ -7033,8 +7033,9 @@ namespace NeoCompose.Runtime
                 return NeoScriptExecutor.ImportClassValueReference(plan!, context.client, ownership, reference.valueId, context);
             }
 
-            // A boxed whole assignment copies a repeated local collection into
-            // each position. No single row can back that local after the copy.
+            // A boxed or List/Dictionary whole assignment copies a repeated local
+            // collection into each position. No single row can back that local
+            // after the copy.
             internal bool Reserve(Member member, object? value)
             {
                 if (!Tracks(member) || value is null)
