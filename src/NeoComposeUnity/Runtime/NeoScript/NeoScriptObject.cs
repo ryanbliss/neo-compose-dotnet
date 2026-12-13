@@ -108,6 +108,8 @@ namespace NeoCompose.Runtime.NeoScript
         // The id a getter capture notes when it reads a field of this shared
         // graph, so a later write to it reaches the getter as a row write
         // would, while the graph stays in slots. Kept on the graph's root.
+        // The getters that return the graph read it too, so a caller's write
+        // leaves their next answer as it was.
         private string? sharedReadKey;
         private static long sharedReadKeys;
 
@@ -119,13 +121,14 @@ namespace NeoCompose.Runtime.NeoScript
             return root;
         }
 
-        /// <summary>Notes a getter's read of this shared result's fields.</summary>
-        internal void NoteSharedRead()
+        internal string SharedReadKey()
         {
             NeoScriptObject root = Root();
-            root.sharedReadKey ??= "neo.shared:" + ++sharedReadKeys;
-            client.NoteRowRead(root.sharedReadKey);
+            return root.sharedReadKey ??= "neo.shared:" + ++sharedReadKeys;
         }
+
+        /// <summary>Notes a getter's read of this shared result's fields.</summary>
+        internal void NoteSharedRead() => client.NoteRowRead(SharedReadKey());
 
         /// <summary>Tells the getters that read this shared result that it changed.</summary>
         internal void NoteSharedChange()
@@ -136,14 +139,14 @@ namespace NeoCompose.Runtime.NeoScript
 
         /// <summary>
         /// Once this shared root is rows, a write lands there and never
-        /// reaches its read key. Its readers drop their answers, and a
-        /// capture still running reads the rows instead.
+        /// reaches its read key. Its readers keep their answers and read the
+        /// rows instead, as does a capture still running.
         /// </summary>
         internal void NoteSharedMaterialized(List<MemberValue> rows)
         {
             if (sharedReadKey is null)
                 return;
-            client.InvalidateGetterMemoForRow(sharedReadKey);
+            client.MoveGetterReaders(sharedReadKey, rows);
             if (!client.IsCapturingGetterReads)
                 return;
             foreach (MemberValue row in rows)

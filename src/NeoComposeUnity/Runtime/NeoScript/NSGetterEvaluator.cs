@@ -13177,6 +13177,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (source is object?[] array && NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(array, out var origin))
                 {
                     origin!.owner.ShareGetterResult();
+                    ctx.client.ReadOwnResult(in capture, origin.owner);
                     return new MemoizedCollection { detached = origin };
                 }
                 RowReference? sourceRef = FindRowReference(source, ctx);
@@ -13241,6 +13242,7 @@ namespace NeoCompose.Runtime.NeoScript
                     else if (entry is NeoScriptObject { attachedId: null } constructed)
                     {
                         constructed.ShareGetterResult();
+                        ctx.client.ReadOwnResult(in capture, constructed);
                         recipe[i] = constructed;
                     }
                     else if (FindRowReference(entry, ctx) is { } entryRef)
