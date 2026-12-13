@@ -31,7 +31,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class Box : NeoGeneratedClassValue, IReadOnlyBox
     {
         internal Box(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "fea4fd62-59af-46db-b9b4-c5ee79e20cde", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "1f74718a-3df3-4e12-b667-8aaa52976fc6", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -50,8 +50,8 @@ namespace NeoCompose.Tests.P127EqualityParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "fea4fd62-59af-46db-b9b4-c5ee79e20cde",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("V", "15a88f16-0a10-4db9-841c-d2c7f18f968a", V)
+                "1f74718a-3df3-4e12-b667-8aaa52976fc6",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("V", "8bc62a2c-c2c6-46c4-a425-24ff587e368f", V)
             );
         }
 

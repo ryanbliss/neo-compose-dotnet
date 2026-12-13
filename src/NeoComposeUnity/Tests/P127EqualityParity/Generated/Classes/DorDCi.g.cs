@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class DorDCi : NeoGeneratedClassValue, IReadOnlyDorDCi
     {
         internal DorDCi(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "58aef3fd-7880-40a1-9a92-7bcbbbbaa939", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "52d7820c-3fdd-42ce-bc9a-784d3e855f1d", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -41,7 +41,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "58aef3fd-7880-40a1-9a92-7bcbbbbaa939");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "52d7820c-3fdd-42ce-bc9a-784d3e855f1d");
         }
 
         internal static DorDCi Create(NeoClient client, NeoMemberClass node)

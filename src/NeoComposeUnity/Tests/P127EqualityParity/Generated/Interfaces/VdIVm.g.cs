@@ -17,7 +17,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         NeoDelegateValue FromI()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "950ab0e7-f094-4f11-b161-2f2b2e222045", NeoInterfaceBody.Function, client.TypeArguments.Of<VdIVm>(), "950ab0e7-f094-4f11-b161-2f2b2e222045", client.TypeArguments.Of<VdIVm>(), Array.Empty<object?>());
+            var result = NeoGeneratedTypesSupport.InvokeInterfaceSlot(client, this, "c6164f57-6527-4a79-833a-cc408f52be38", NeoInterfaceBody.Function, client.TypeArguments.Of<VdIVm>(), "c6164f57-6527-4a79-833a-cc408f52be38", client.TypeArguments.Of<VdIVm>(), Array.Empty<object?>());
             return (NeoDelegateValue)result!;
         }
     }

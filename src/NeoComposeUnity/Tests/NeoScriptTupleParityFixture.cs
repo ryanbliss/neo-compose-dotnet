@@ -178,42 +178,68 @@ namespace NeoCompose.Tests
               ""type"": ""contains"",
               ""info"": {
                 ""collectionPointer"": {
-                  ""type"": ""function"",
-                  ""function"": {
-                    ""type"": ""collectionQuery"",
-                    ""info"": {
-                      ""collectionPointer"": {
-                        ""type"": ""sequenceConversion"",
-                        ""operation"": ""queryEnumerable"",
-                        ""pointer"": {
-                          ""type"": ""variable"",
-                          ""variableId"": ""values""
+                  ""type"": ""sequenceConversion"",
+                  ""operation"": ""retainCollectionType"",
+                  ""pointer"": {
+                    ""type"": ""function"",
+                    ""function"": {
+                      ""type"": ""collectionQuery"",
+                      ""info"": {
+                        ""collectionPointer"": {
+                          ""type"": ""sequenceConversion"",
+                          ""operation"": ""queryEnumerable"",
+                          ""pointer"": {
+                            ""type"": ""variable"",
+                            ""variableId"": ""values""
+                          },
+                          ""elementType"": {
+                            ""type"": 30,
+                            ""required"": true,
+                            ""elements"": [
+                              {
+                                ""typeInfo"": {
+                                  ""type"": 4,
+                                  ""required"": true
+                                }
+                              },
+                              {
+                                ""typeInfo"": {
+                                  ""type"": 2,
+                                  ""required"": true
+                                }
+                              }
+                            ]
+                          }
                         },
-                        ""elementType"": {
-                          ""type"": 30,
-                          ""required"": true,
-                          ""elements"": [
-                            {
-                              ""typeInfo"": {
-                                ""type"": 4,
-                                ""required"": true
-                              }
-                            },
-                            {
-                              ""typeInfo"": {
-                                ""type"": 2,
-                                ""required"": true
-                              }
-                            }
-                          ]
-                        }
-                      },
-                      ""op"": ""ToSet""
+                        ""op"": ""ToSet""
+                      }
+                    },
+                    ""source"": {
+                      ""line"": 1,
+                      ""column"": 60
                     }
                   },
-                  ""source"": {
-                    ""line"": 1,
-                    ""column"": 60
+                  ""collectionType"": {
+                    ""type"": 9,
+                    ""required"": true,
+                    ""entryTypeInfo"": {
+                      ""type"": 30,
+                      ""required"": true,
+                      ""elements"": [
+                        {
+                          ""typeInfo"": {
+                            ""type"": 4,
+                            ""required"": true
+                          }
+                        },
+                        {
+                          ""typeInfo"": {
+                            ""type"": 2,
+                            ""required"": true
+                          }
+                        }
+                      ]
+                    }
                   }
                 },
                 ""valuePointer"": {
@@ -370,169 +396,195 @@ namespace NeoCompose.Tests
               }
             },
             ""pointer"": {
-              ""type"": ""function"",
-              ""function"": {
-                ""type"": ""collectionQuery"",
-                ""info"": {
-                  ""collectionPointer"": {
-                    ""type"": ""sequenceConversion"",
-                    ""operation"": ""queryEnumerable"",
-                    ""pointer"": {
-                      ""type"": ""listLiteral"",
-                      ""typeInfo"": {
-                        ""type"": 6,
-                        ""required"": true,
-                        ""entryTypeInfo"": {
-                          ""type"": 30,
+              ""type"": ""sequenceConversion"",
+              ""operation"": ""retainCollectionType"",
+              ""pointer"": {
+                ""type"": ""function"",
+                ""function"": {
+                  ""type"": ""collectionQuery"",
+                  ""info"": {
+                    ""collectionPointer"": {
+                      ""type"": ""sequenceConversion"",
+                      ""operation"": ""queryEnumerable"",
+                      ""pointer"": {
+                        ""type"": ""listLiteral"",
+                        ""typeInfo"": {
+                          ""type"": 6,
                           ""required"": true,
-                          ""elements"": [
-                            {
-                              ""typeInfo"": {
-                                ""type"": 4,
-                                ""required"": true
+                          ""entryTypeInfo"": {
+                            ""type"": 30,
+                            ""required"": true,
+                            ""elements"": [
+                              {
+                                ""typeInfo"": {
+                                  ""type"": 4,
+                                  ""required"": true
+                                }
+                              },
+                              {
+                                ""typeInfo"": {
+                                  ""type"": 2,
+                                  ""required"": true
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        ""entries"": [
+                          {
+                            ""type"": ""function"",
+                            ""function"": {
+                              ""type"": ""tupleCreate"",
+                              ""info"": {
+                                ""elementPointers"": [
+                                  {
+                                    ""type"": ""value"",
+                                    ""value"": {
+                                      ""typeInfo"": {
+                                        ""type"": 4,
+                                        ""required"": true
+                                      },
+                                      ""value"": 1
+                                    }
+                                  },
+                                  {
+                                    ""type"": ""value"",
+                                    ""value"": {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      },
+                                      ""value"": 2
+                                    }
+                                  }
+                                ],
+                                ""typeInfo"": {
+                                  ""type"": 30,
+                                  ""required"": true,
+                                  ""elements"": [
+                                    {
+                                      ""typeInfo"": {
+                                        ""type"": 4,
+                                        ""required"": true
+                                      }
+                                    },
+                                    {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      }
+                                    }
+                                  ]
+                                }
                               }
                             },
-                            {
-                              ""typeInfo"": {
-                                ""type"": 2,
-                                ""required"": true
-                              }
+                            ""source"": {
+                              ""line"": 1,
+                              ""column"": 15
                             }
-                          ]
-                        }
+                          },
+                          {
+                            ""type"": ""function"",
+                            ""function"": {
+                              ""type"": ""tupleCreate"",
+                              ""info"": {
+                                ""elementPointers"": [
+                                  {
+                                    ""type"": ""value"",
+                                    ""value"": {
+                                      ""typeInfo"": {
+                                        ""type"": 4,
+                                        ""required"": true
+                                      },
+                                      ""value"": 1
+                                    }
+                                  },
+                                  {
+                                    ""type"": ""value"",
+                                    ""value"": {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      },
+                                      ""value"": 2
+                                    }
+                                  }
+                                ],
+                                ""typeInfo"": {
+                                  ""type"": 30,
+                                  ""required"": true,
+                                  ""elements"": [
+                                    {
+                                      ""typeInfo"": {
+                                        ""type"": 4,
+                                        ""required"": true
+                                      }
+                                    },
+                                    {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            ""source"": {
+                              ""line"": 1,
+                              ""column"": 26
+                            }
+                          }
+                        ]
                       },
-                      ""entries"": [
-                        {
-                          ""type"": ""function"",
-                          ""function"": {
-                            ""type"": ""tupleCreate"",
-                            ""info"": {
-                              ""elementPointers"": [
-                                {
-                                  ""type"": ""value"",
-                                  ""value"": {
-                                    ""typeInfo"": {
-                                      ""type"": 4,
-                                      ""required"": true
-                                    },
-                                    ""value"": 1
-                                  }
-                                },
-                                {
-                                  ""type"": ""value"",
-                                  ""value"": {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    },
-                                    ""value"": 2
-                                  }
-                                }
-                              ],
-                              ""typeInfo"": {
-                                ""type"": 30,
-                                ""required"": true,
-                                ""elements"": [
-                                  {
-                                    ""typeInfo"": {
-                                      ""type"": 4,
-                                      ""required"": true
-                                    }
-                                  },
-                                  {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    }
-                                  }
-                                ]
-                              }
+                      ""elementType"": {
+                        ""type"": 30,
+                        ""required"": true,
+                        ""elements"": [
+                          {
+                            ""typeInfo"": {
+                              ""type"": 4,
+                              ""required"": true
                             }
                           },
-                          ""source"": {
-                            ""line"": 1,
-                            ""column"": 15
-                          }
-                        },
-                        {
-                          ""type"": ""function"",
-                          ""function"": {
-                            ""type"": ""tupleCreate"",
-                            ""info"": {
-                              ""elementPointers"": [
-                                {
-                                  ""type"": ""value"",
-                                  ""value"": {
-                                    ""typeInfo"": {
-                                      ""type"": 4,
-                                      ""required"": true
-                                    },
-                                    ""value"": 1
-                                  }
-                                },
-                                {
-                                  ""type"": ""value"",
-                                  ""value"": {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    },
-                                    ""value"": 2
-                                  }
-                                }
-                              ],
-                              ""typeInfo"": {
-                                ""type"": 30,
-                                ""required"": true,
-                                ""elements"": [
-                                  {
-                                    ""typeInfo"": {
-                                      ""type"": 4,
-                                      ""required"": true
-                                    }
-                                  },
-                                  {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    }
-                                  }
-                                ]
-                              }
+                          {
+                            ""typeInfo"": {
+                              ""type"": 2,
+                              ""required"": true
                             }
-                          },
-                          ""source"": {
-                            ""line"": 1,
-                            ""column"": 26
                           }
-                        }
-                      ]
+                        ]
+                      }
                     },
-                    ""elementType"": {
-                      ""type"": 30,
-                      ""required"": true,
-                      ""elements"": [
-                        {
-                          ""typeInfo"": {
-                            ""type"": 4,
-                            ""required"": true
-                          }
-                        },
-                        {
-                          ""typeInfo"": {
-                            ""type"": 2,
-                            ""required"": true
-                          }
-                        }
-                      ]
-                    }
-                  },
-                  ""op"": ""ToSet""
+                    ""op"": ""ToSet""
+                  }
+                },
+                ""source"": {
+                  ""line"": 1,
+                  ""column"": 41
                 }
               },
-              ""source"": {
-                ""line"": 1,
-                ""column"": 41
+              ""collectionType"": {
+                ""type"": 9,
+                ""required"": true,
+                ""entryTypeInfo"": {
+                  ""type"": 30,
+                  ""required"": true,
+                  ""elements"": [
+                    {
+                      ""typeInfo"": {
+                        ""type"": 4,
+                        ""required"": true
+                      }
+                    },
+                    {
+                      ""typeInfo"": {
+                        ""type"": 2,
+                        ""required"": true
+                      }
+                    }
+                  ]
+                }
               }
             }
           },
@@ -2894,6 +2946,10 @@ namespace NeoCompose.Tests
                             ""type"": 2,
                             ""required"": true
                           }
+                        },
+                        ""lazyElementType"": {
+                          ""type"": 2,
+                          ""required"": true
                         }
                       }
                     },
@@ -4796,221 +4852,247 @@ namespace NeoCompose.Tests
               }
             },
             ""pointer"": {
-              ""type"": ""function"",
-              ""function"": {
-                ""type"": ""collectionQuery"",
-                ""info"": {
-                  ""collectionPointer"": {
-                    ""type"": ""sequenceConversion"",
-                    ""operation"": ""queryEnumerable"",
-                    ""pointer"": {
-                      ""type"": ""listLiteral"",
-                      ""typeInfo"": {
-                        ""type"": 6,
-                        ""required"": true,
-                        ""entryTypeInfo"": {
-                          ""type"": 30,
+              ""type"": ""sequenceConversion"",
+              ""operation"": ""retainCollectionType"",
+              ""pointer"": {
+                ""type"": ""function"",
+                ""function"": {
+                  ""type"": ""collectionQuery"",
+                  ""info"": {
+                    ""collectionPointer"": {
+                      ""type"": ""sequenceConversion"",
+                      ""operation"": ""queryEnumerable"",
+                      ""pointer"": {
+                        ""type"": ""listLiteral"",
+                        ""typeInfo"": {
+                          ""type"": 6,
                           ""required"": true,
-                          ""elements"": [
-                            {
-                              ""typeInfo"": {
-                                ""type"": 2,
-                                ""required"": true
+                          ""entryTypeInfo"": {
+                            ""type"": 30,
+                            ""required"": true,
+                            ""elements"": [
+                              {
+                                ""typeInfo"": {
+                                  ""type"": 2,
+                                  ""required"": true
+                                }
+                              },
+                              {
+                                ""typeInfo"": {
+                                  ""type"": 2,
+                                  ""required"": true
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        ""entries"": [
+                          {
+                            ""type"": ""function"",
+                            ""function"": {
+                              ""type"": ""tupleCreate"",
+                              ""info"": {
+                                ""elementPointers"": [
+                                  {
+                                    ""type"": ""value"",
+                                    ""value"": {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      },
+                                      ""value"": 1
+                                    }
+                                  },
+                                  {
+                                    ""type"": ""value"",
+                                    ""value"": {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      },
+                                      ""value"": 2
+                                    }
+                                  }
+                                ],
+                                ""typeInfo"": {
+                                  ""type"": 30,
+                                  ""required"": true,
+                                  ""elements"": [
+                                    {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      }
+                                    },
+                                    {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      }
+                                    }
+                                  ]
+                                }
                               }
                             },
-                            {
-                              ""typeInfo"": {
-                                ""type"": 2,
-                                ""required"": true
-                              }
+                            ""source"": {
+                              ""line"": 1,
+                              ""column"": 15
                             }
-                          ]
-                        }
+                          },
+                          {
+                            ""type"": ""function"",
+                            ""function"": {
+                              ""type"": ""tupleCreate"",
+                              ""info"": {
+                                ""elementPointers"": [
+                                  {
+                                    ""type"": ""value"",
+                                    ""value"": {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      },
+                                      ""value"": 1
+                                    }
+                                  },
+                                  {
+                                    ""type"": ""value"",
+                                    ""value"": {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      },
+                                      ""value"": 2
+                                    }
+                                  }
+                                ],
+                                ""typeInfo"": {
+                                  ""type"": 30,
+                                  ""required"": true,
+                                  ""elements"": [
+                                    {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      }
+                                    },
+                                    {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            ""source"": {
+                              ""line"": 1,
+                              ""column"": 23
+                            }
+                          },
+                          {
+                            ""type"": ""function"",
+                            ""function"": {
+                              ""type"": ""tupleCreate"",
+                              ""info"": {
+                                ""elementPointers"": [
+                                  {
+                                    ""type"": ""value"",
+                                    ""value"": {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      },
+                                      ""value"": 3
+                                    }
+                                  },
+                                  {
+                                    ""type"": ""value"",
+                                    ""value"": {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      },
+                                      ""value"": 4
+                                    }
+                                  }
+                                ],
+                                ""typeInfo"": {
+                                  ""type"": 30,
+                                  ""required"": true,
+                                  ""elements"": [
+                                    {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      }
+                                    },
+                                    {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            ""source"": {
+                              ""line"": 1,
+                              ""column"": 31
+                            }
+                          }
+                        ]
                       },
-                      ""entries"": [
-                        {
-                          ""type"": ""function"",
-                          ""function"": {
-                            ""type"": ""tupleCreate"",
-                            ""info"": {
-                              ""elementPointers"": [
-                                {
-                                  ""type"": ""value"",
-                                  ""value"": {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    },
-                                    ""value"": 1
-                                  }
-                                },
-                                {
-                                  ""type"": ""value"",
-                                  ""value"": {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    },
-                                    ""value"": 2
-                                  }
-                                }
-                              ],
-                              ""typeInfo"": {
-                                ""type"": 30,
-                                ""required"": true,
-                                ""elements"": [
-                                  {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    }
-                                  },
-                                  {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    }
-                                  }
-                                ]
-                              }
+                      ""elementType"": {
+                        ""type"": 30,
+                        ""required"": true,
+                        ""elements"": [
+                          {
+                            ""typeInfo"": {
+                              ""type"": 2,
+                              ""required"": true
                             }
                           },
-                          ""source"": {
-                            ""line"": 1,
-                            ""column"": 15
-                          }
-                        },
-                        {
-                          ""type"": ""function"",
-                          ""function"": {
-                            ""type"": ""tupleCreate"",
-                            ""info"": {
-                              ""elementPointers"": [
-                                {
-                                  ""type"": ""value"",
-                                  ""value"": {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    },
-                                    ""value"": 1
-                                  }
-                                },
-                                {
-                                  ""type"": ""value"",
-                                  ""value"": {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    },
-                                    ""value"": 2
-                                  }
-                                }
-                              ],
-                              ""typeInfo"": {
-                                ""type"": 30,
-                                ""required"": true,
-                                ""elements"": [
-                                  {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    }
-                                  },
-                                  {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    }
-                                  }
-                                ]
-                              }
+                          {
+                            ""typeInfo"": {
+                              ""type"": 2,
+                              ""required"": true
                             }
-                          },
-                          ""source"": {
-                            ""line"": 1,
-                            ""column"": 23
                           }
-                        },
-                        {
-                          ""type"": ""function"",
-                          ""function"": {
-                            ""type"": ""tupleCreate"",
-                            ""info"": {
-                              ""elementPointers"": [
-                                {
-                                  ""type"": ""value"",
-                                  ""value"": {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    },
-                                    ""value"": 3
-                                  }
-                                },
-                                {
-                                  ""type"": ""value"",
-                                  ""value"": {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    },
-                                    ""value"": 4
-                                  }
-                                }
-                              ],
-                              ""typeInfo"": {
-                                ""type"": 30,
-                                ""required"": true,
-                                ""elements"": [
-                                  {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    }
-                                  },
-                                  {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    }
-                                  }
-                                ]
-                              }
-                            }
-                          },
-                          ""source"": {
-                            ""line"": 1,
-                            ""column"": 31
-                          }
-                        }
-                      ]
+                        ]
+                      }
                     },
-                    ""elementType"": {
-                      ""type"": 30,
-                      ""required"": true,
-                      ""elements"": [
-                        {
-                          ""typeInfo"": {
-                            ""type"": 2,
-                            ""required"": true
-                          }
-                        },
-                        {
-                          ""typeInfo"": {
-                            ""type"": 2,
-                            ""required"": true
-                          }
-                        }
-                      ]
-                    }
-                  },
-                  ""op"": ""ToSet""
+                    ""op"": ""ToSet""
+                  }
+                },
+                ""source"": {
+                  ""line"": 1,
+                  ""column"": 44
                 }
               },
-              ""source"": {
-                ""line"": 1,
-                ""column"": 44
+              ""collectionType"": {
+                ""type"": 9,
+                ""required"": true,
+                ""entryTypeInfo"": {
+                  ""type"": 30,
+                  ""required"": true,
+                  ""elements"": [
+                    {
+                      ""typeInfo"": {
+                        ""type"": 2,
+                        ""required"": true
+                      }
+                    },
+                    {
+                      ""typeInfo"": {
+                        ""type"": 2,
+                        ""required"": true
+                      }
+                    }
+                  ]
+                }
               }
             }
           },
@@ -5993,173 +6075,203 @@ namespace NeoCompose.Tests
               }
             },
             ""pointer"": {
-              ""type"": ""function"",
-              ""function"": {
-                ""type"": ""collectionQuery"",
-                ""info"": {
-                  ""collectionPointer"": {
-                    ""type"": ""sequenceConversion"",
-                    ""operation"": ""queryEnumerable"",
-                    ""pointer"": {
-                      ""type"": ""listLiteral"",
-                      ""typeInfo"": {
-                        ""type"": 6,
-                        ""required"": true,
-                        ""entryTypeInfo"": {
-                          ""type"": 30,
+              ""type"": ""sequenceConversion"",
+              ""operation"": ""retainCollectionType"",
+              ""pointer"": {
+                ""type"": ""function"",
+                ""function"": {
+                  ""type"": ""collectionQuery"",
+                  ""info"": {
+                    ""collectionPointer"": {
+                      ""type"": ""sequenceConversion"",
+                      ""operation"": ""queryEnumerable"",
+                      ""pointer"": {
+                        ""type"": ""listLiteral"",
+                        ""typeInfo"": {
+                          ""type"": 6,
                           ""required"": true,
-                          ""elements"": [
-                            {
-                              ""typeInfo"": {
-                                ""type"": 6,
-                                ""required"": true,
-                                ""entryTypeInfo"": {
+                          ""entryTypeInfo"": {
+                            ""type"": 30,
+                            ""required"": true,
+                            ""elements"": [
+                              {
+                                ""typeInfo"": {
+                                  ""type"": 6,
+                                  ""required"": true,
+                                  ""entryTypeInfo"": {
+                                    ""type"": 2,
+                                    ""required"": true
+                                  }
+                                }
+                              },
+                              {
+                                ""typeInfo"": {
                                   ""type"": 2,
                                   ""required"": true
                                 }
                               }
+                            ]
+                          }
+                        },
+                        ""entries"": [
+                          {
+                            ""type"": ""function"",
+                            ""function"": {
+                              ""type"": ""tupleCreate"",
+                              ""info"": {
+                                ""elementPointers"": [
+                                  {
+                                    ""type"": ""variable"",
+                                    ""variableId"": ""a""
+                                  },
+                                  {
+                                    ""type"": ""value"",
+                                    ""value"": {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      },
+                                      ""value"": 1
+                                    }
+                                  }
+                                ],
+                                ""typeInfo"": {
+                                  ""type"": 30,
+                                  ""required"": true,
+                                  ""elements"": [
+                                    {
+                                      ""typeInfo"": {
+                                        ""type"": 6,
+                                        ""required"": true,
+                                        ""entryTypeInfo"": {
+                                          ""type"": 2,
+                                          ""required"": true
+                                        }
+                                      }
+                                    },
+                                    {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
                             },
-                            {
-                              ""typeInfo"": {
+                            ""source"": {
+                              ""line"": 1,
+                              ""column"": 28
+                            }
+                          },
+                          {
+                            ""type"": ""function"",
+                            ""function"": {
+                              ""type"": ""tupleCreate"",
+                              ""info"": {
+                                ""elementPointers"": [
+                                  {
+                                    ""type"": ""variable"",
+                                    ""variableId"": ""a""
+                                  },
+                                  {
+                                    ""type"": ""value"",
+                                    ""value"": {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      },
+                                      ""value"": 1
+                                    }
+                                  }
+                                ],
+                                ""typeInfo"": {
+                                  ""type"": 30,
+                                  ""required"": true,
+                                  ""elements"": [
+                                    {
+                                      ""typeInfo"": {
+                                        ""type"": 6,
+                                        ""required"": true,
+                                        ""entryTypeInfo"": {
+                                          ""type"": 2,
+                                          ""required"": true
+                                        }
+                                      }
+                                    },
+                                    {
+                                      ""typeInfo"": {
+                                        ""type"": 2,
+                                        ""required"": true
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            ""source"": {
+                              ""line"": 1,
+                              ""column"": 36
+                            }
+                          }
+                        ]
+                      },
+                      ""elementType"": {
+                        ""type"": 30,
+                        ""required"": true,
+                        ""elements"": [
+                          {
+                            ""typeInfo"": {
+                              ""type"": 6,
+                              ""required"": true,
+                              ""entryTypeInfo"": {
                                 ""type"": 2,
                                 ""required"": true
                               }
                             }
-                          ]
-                        }
-                      },
-                      ""entries"": [
-                        {
-                          ""type"": ""function"",
-                          ""function"": {
-                            ""type"": ""tupleCreate"",
-                            ""info"": {
-                              ""elementPointers"": [
-                                {
-                                  ""type"": ""variable"",
-                                  ""variableId"": ""a""
-                                },
-                                {
-                                  ""type"": ""value"",
-                                  ""value"": {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    },
-                                    ""value"": 1
-                                  }
-                                }
-                              ],
-                              ""typeInfo"": {
-                                ""type"": 30,
-                                ""required"": true,
-                                ""elements"": [
-                                  {
-                                    ""typeInfo"": {
-                                      ""type"": 6,
-                                      ""required"": true,
-                                      ""entryTypeInfo"": {
-                                        ""type"": 2,
-                                        ""required"": true
-                                      }
-                                    }
-                                  },
-                                  {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    }
-                                  }
-                                ]
-                              }
-                            }
                           },
-                          ""source"": {
-                            ""line"": 1,
-                            ""column"": 28
-                          }
-                        },
-                        {
-                          ""type"": ""function"",
-                          ""function"": {
-                            ""type"": ""tupleCreate"",
-                            ""info"": {
-                              ""elementPointers"": [
-                                {
-                                  ""type"": ""variable"",
-                                  ""variableId"": ""a""
-                                },
-                                {
-                                  ""type"": ""value"",
-                                  ""value"": {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    },
-                                    ""value"": 1
-                                  }
-                                }
-                              ],
-                              ""typeInfo"": {
-                                ""type"": 30,
-                                ""required"": true,
-                                ""elements"": [
-                                  {
-                                    ""typeInfo"": {
-                                      ""type"": 6,
-                                      ""required"": true,
-                                      ""entryTypeInfo"": {
-                                        ""type"": 2,
-                                        ""required"": true
-                                      }
-                                    }
-                                  },
-                                  {
-                                    ""typeInfo"": {
-                                      ""type"": 2,
-                                      ""required"": true
-                                    }
-                                  }
-                                ]
-                              }
-                            }
-                          },
-                          ""source"": {
-                            ""line"": 1,
-                            ""column"": 36
-                          }
-                        }
-                      ]
-                    },
-                    ""elementType"": {
-                      ""type"": 30,
-                      ""required"": true,
-                      ""elements"": [
-                        {
-                          ""typeInfo"": {
-                            ""type"": 6,
-                            ""required"": true,
-                            ""entryTypeInfo"": {
+                          {
+                            ""typeInfo"": {
                               ""type"": 2,
                               ""required"": true
                             }
                           }
-                        },
-                        {
-                          ""typeInfo"": {
-                            ""type"": 2,
-                            ""required"": true
-                          }
-                        }
-                      ]
-                    }
-                  },
-                  ""op"": ""ToSet""
+                        ]
+                      }
+                    },
+                    ""op"": ""ToSet""
+                  }
+                },
+                ""source"": {
+                  ""line"": 1,
+                  ""column"": 49
                 }
               },
-              ""source"": {
-                ""line"": 1,
-                ""column"": 49
+              ""collectionType"": {
+                ""type"": 9,
+                ""required"": true,
+                ""entryTypeInfo"": {
+                  ""type"": 30,
+                  ""required"": true,
+                  ""elements"": [
+                    {
+                      ""typeInfo"": {
+                        ""type"": 6,
+                        ""required"": true,
+                        ""entryTypeInfo"": {
+                          ""type"": 2,
+                          ""required"": true
+                        }
+                      }
+                    },
+                    {
+                      ""typeInfo"": {
+                        ""type"": 2,
+                        ""required"": true
+                      }
+                    }
+                  ]
+                }
               }
             }
           },

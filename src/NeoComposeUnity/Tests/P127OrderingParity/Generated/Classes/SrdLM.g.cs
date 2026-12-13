@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127OrderingParity
     public partial class SrdLM : NeoGeneratedClassValue, IReadOnlySrdLM
     {
         internal SrdLM(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "d3c1601e-48ee-416e-9bf8-40f9969e52b1", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "d19c037b-e325-40e2-9f04-58d4be685de3", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127OrderingParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "d3c1601e-48ee-416e-9bf8-40f9969e52b1");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "d19c037b-e325-40e2-9f04-58d4be685de3");
         }
 
         internal static SrdLM Create(NeoClient client, NeoMemberClass node)

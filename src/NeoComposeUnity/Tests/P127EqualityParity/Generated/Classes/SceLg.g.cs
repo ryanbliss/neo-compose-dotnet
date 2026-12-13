@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class SceLg : NeoGeneratedClassValue, IReadOnlySceLg
     {
         internal SceLg(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "f8f6ffe6-8dad-4a27-919d-80d64e1ee5d5", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "a4bbd2a5-f93d-4e96-9e9a-056b801a008b", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static bool E(int a, int b)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "76b852eb-e116-43f8-a0ae-090b66bab927");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "dfef7071-7f0a-443a-93e0-727d3df8bcde");
             var result = node.InvokeStatic(a, b);
             return (bool)result!;
         }
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static int H(int n)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a35122d7-6e95-4c7c-b8fb-5263581f62f5");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "9f73bbb8-a091-431b-80fc-26e493c0b845");
             var result = node.InvokeStatic((object?)(n));
             return Convert.ToInt32(result);
         }
@@ -55,14 +55,14 @@ namespace NeoCompose.Tests.P127EqualityParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "ee93173d-3e7a-4ba7-9ad8-4e0b4da31e2b", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "087d2d85-5036-4f08-9c2f-9c012a65a99b", NeoValueOwnership.Session);
                 var child = binding.GetRequiredNode<NeoMemberString>();
                 return ((NeoMemberString)child).Text ?? throw new InvalidOperationException("Required string 'S' has no value.");
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "ee93173d-3e7a-4ba7-9ad8-4e0b4da31e2b", NeoValueOwnership.Session);
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "087d2d85-5036-4f08-9c2f-9c012a65a99b", NeoValueOwnership.Session);
                 binding.SetValue(NeoGeneratedTypesSupport.Value(value));
             }
         }
@@ -75,7 +75,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "f8f6ffe6-8dad-4a27-919d-80d64e1ee5d5");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a4bbd2a5-f93d-4e96-9e9a-056b801a008b");
         }
 
         internal static SceLg Create(NeoClient client, NeoMemberClass node)

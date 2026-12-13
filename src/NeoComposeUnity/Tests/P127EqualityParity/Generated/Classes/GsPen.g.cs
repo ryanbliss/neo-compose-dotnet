@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class GsPen<T> : NeoGeneratedClassValue, IReadOnlyGsPen<T>
     {
         internal GsPen(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "6004c3c0-9172-473c-a9a4-08f8dc22e702", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "ad8848bf-fb9d-4021-89d3-af08d5b16ee7", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -36,7 +36,7 @@ namespace NeoCompose.Tests.P127EqualityParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "6004c3c0-9172-473c-a9a4-08f8dc22e702" => new GsPen<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "ad8848bf-fb9d-4021-89d3-af08d5b16ee7" => new GsPen<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GsPen' without a concrete client type id."),
                 };
             });
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.P127EqualityParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "6004c3c0-9172-473c-a9a4-08f8dc22e702" => new GsPen<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "ad8848bf-fb9d-4021-89d3-af08d5b16ee7" => new GsPen<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GsPen' without a concrete client type id."),
                 };
             });

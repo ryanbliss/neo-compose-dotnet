@@ -534,6 +534,17 @@ namespace NeoCompose.Runtime.NeoScript
         {
             object? collection = ListQueryReceiver(EvalPointer(info.collectionPointer, scope, ctx), ctx);
             bool isList = CollectionIsList(collection);
+            if (info.lazyElementType is { } element)
+                return new QuerySequence(info.op, collection, element, info.function, scope, ctx, info);
+            if (info.op == "ElementAt")
+                return ElementAt(collection, NeoInt32.Wrap(Number(EvalPointer(info.countPointer!, scope, ctx)!)), ctx);
+            if (info.op == "Any" && info.function is null && collection is EnumerableQuery input)
+            {
+                if (QuerySize(input, true, ctx) is int length)
+                    return length != 0;
+                if (input.Source is QuerySequence { Order: not null })
+                    return QueryEndpoint(input, false, ctx, out _);
+            }
             if (info.equality is not null && info.op is "Distinct")
                 return EqualitySetQuery(info, collection, scope, ctx);
             if (info.equality is not null && info.op is "ToSet")
@@ -577,6 +588,27 @@ namespace NeoCompose.Runtime.NeoScript
             object? result = null;
             try
             {
+                if (info.op is "Last" or "LastOrDefault" && collection is EnumerableQuery { Source: QuerySequence q } query
+                    && (!hasCallback || (q.Order is not null && q.Window is null)))
+                {
+                    bool found;
+                    if (!hasCallback)
+                        found = QueryEndpoint(query, true, ctx, out result);
+                    else
+                    {
+                        RequireSequenceClient(q.Owner, ctx);
+                        var previous = ctx.client.ActiveSequenceOwners;
+                        q.Dependencies?.Enter(ctx.client);
+                        try
+                        {
+                            found = q.Order!.Extreme(ctx, true, true, ref callback, out result);
+                        }
+                        finally { ctx.client.ActiveSequenceOwners = previous; }
+                    }
+                    if (!found && info.op == "Last")
+                        throw new NSGetterRuntimeError("Last() found no matching entry.", NeoErrorContract.NeoInvalidOperationError);
+                    return result;
+                }
                 if (info.op is "Sum" or "Average" or "Min" or "Max" or "MinBy" or "MaxBy")
                     return result = ReduceCollection(info, collection, ref callback, scope, ctx);
                 if (info.op is "GroupBy" or "ToDictionary")

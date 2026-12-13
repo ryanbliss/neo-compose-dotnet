@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class NcHold : NeoGeneratedClassValue, IReadOnlyNcHold
     {
         internal NcHold(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "46430868-ecda-4ddb-89e9-dd645d6bb6c9", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "e23a7616-d59a-45eb-b3fc-c6bf174042f8", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,7 +39,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static INeoReadOnlySet<int>? Maybe(bool has)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "2ef857f2-3dd3-40e6-bc5b-062854194993");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "fccd9548-8184-4da4-92e4-05b00ecccae7");
             var result = node.InvokeStatic((object?)(has));
             if (result is null) return null;
             return result is null ? null : NeoGeneratedTypesSupport.ReadScriptSet<int>(result, resultEntry => { return Convert.ToInt32(resultEntry); });
@@ -55,8 +55,8 @@ namespace NeoCompose.Tests.P127EqualityParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "46430868-ecda-4ddb-89e9-dd645d6bb6c9",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Inner", "9695a37c-6e33-464c-87f2-273fb97a2b17", Inner)
+                "e23a7616-d59a-45eb-b3fc-c6bf174042f8",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Inner", "be67e78a-4581-442d-9f0f-382ff96770ad", Inner)
             );
         }
 

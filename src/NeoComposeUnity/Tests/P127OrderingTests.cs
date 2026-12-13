@@ -85,7 +85,7 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void ReSortsEveryLevelFromSourceOrderSoAnEagerThenByMatchesOneDotNetPass()
+        public void OrdersEveryLevelFromSourceOrderAndUsesTheSourceIndexToBreakTies()
         {
             var source = new[] { "d", "a", "c", "b", "e", "f" };
             var first = new NeoOrderLevel<int>(new[] { 1, 0, 1, 0, 1, 0 }, Ascending, false);
@@ -96,6 +96,28 @@ namespace NeoCompose.Tests
             Assert.That(
                 NeoEnumerableOrdering.OrderBy(source, new[] { first, second }, () => "unused", IsCatchable),
                 Is.EqualTo(new[] { "a", "b", "f", "d", "e", "c" }));
+        }
+
+        [Test]
+        public void OrderedWindowsUsePartialComparisonsAndPropagateErrorsDirectly()
+        {
+            var source = new[] { "a", "b", "c", "d", "e" };
+            var keys = new[] { 6, 4, 2, 8, 8 };
+            string trace = "";
+            int Compare(int x, int y)
+            {
+                trace += $"{x}:{y};";
+                return x.CompareTo(y);
+            }
+            var level = new NeoOrderLevel<int>(keys, Compare, false);
+            var window = NeoEnumerableOrdering.OrderBy(source, new[] { level }, () => "unused", IsCatchable, (1, 2));
+            Assert.That(window, Is.EqualTo(new[] { "b", "a" }));
+            Assert.That(trace, Is.EqualTo("2:6;2:8;2:8;2:4;2:4;6:4;6:8;6:8;8:8;"));
+
+            var boom = new NSGetterRuntimeError("boom");
+            var throwing = new NeoOrderLevel<int>(keys, (x, y) => throw boom, false);
+            Assert.That(Assert.Throws<NSGetterRuntimeError>(() =>
+                NeoEnumerableOrdering.OrderBy(source, new[] { throwing }, () => "unused", IsCatchable, (2, 1))), Is.SameAs(boom));
         }
 
         [Test]

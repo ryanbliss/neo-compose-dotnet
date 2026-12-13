@@ -23,7 +23,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class GsStatic<T> : NeoGeneratedClassValue, IReadOnlyGsStatic<T>
     {
         internal GsStatic(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "1642e667-e37c-4ffe-8b00-15b2a10f67d0", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "04182b37-c956-42fd-8457-a53c0d6b2979", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -32,7 +32,7 @@ namespace NeoCompose.Tests.P127EqualityParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "437fae95-86fd-4caf-ab6a-a0af8611be77", NeoValueOwnership.Session, client.TypeArguments.Of<GsStatic<T>>());
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "88618b4f-9d42-4ca4-a0e2-775c426e2bbf", NeoValueOwnership.Session, client.TypeArguments.Of<GsStatic<T>>());
                 var child = binding.GetNodeOrEmpty<NeoMemberListWritable>();
                 return new NeoList<NeoDelegate<T>>(client, child, () => binding.GetOrCreateWritableNode<NeoMemberListWritable>(Array.Empty<string>()), (client, child) => ((NeoMemberDelegate)child).Bind<T>(result => (T)result!), item => NeoGeneratedTypesSupport.Value(item));
             }
@@ -41,7 +41,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static T Get()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "87a274f8-5897-41a2-94ba-aca3dbc97497", client.TypeArguments.Of<GsStatic<T>>());
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "c3315cd7-b921-4114-a148-b75f0bdda172", client.TypeArguments.Of<GsStatic<T>>());
             var result = node.InvokeStatic();
             return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, result, "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
         }
@@ -51,7 +51,7 @@ namespace NeoCompose.Tests.P127EqualityParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "39c25847-1513-4f5b-afd5-02d3bf119ba6", NeoValueOwnership.Session, client.TypeArguments.Of<GsStatic<T>>());
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "f0e46582-92c0-4ea5-82f6-c4a50ab29027", NeoValueOwnership.Session, client.TypeArguments.Of<GsStatic<T>>());
                 var child = binding.GetNodeOrEmpty<NeoMemberListWritable>();
                 return new NeoList<T>(client, child, () => binding.GetOrCreateWritableNode<NeoMemberListWritable>(Array.Empty<string>()), (client, child) => NeoGenericBindings.Resolve<T>(client, (NeoMember)child).Read((NeoMember)child), item => NeoGenericBindings.Resolve<T>(client, child).Serialize(item));
             }
@@ -62,24 +62,24 @@ namespace NeoCompose.Tests.P127EqualityParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "af999b8a-100e-41a9-9eb0-b9d2b471f4b7", NeoValueOwnership.Session, client.TypeArguments.Of<GsStatic<T>>());
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "bffe5805-d928-46b7-b9af-e1ad0edaffd8", NeoValueOwnership.Session, client.TypeArguments.Of<GsStatic<T>>());
                 var node = binding.GetNodeOrEmpty<NeoMember>();
                 return NeoGenericBindings.Resolve<T>(client, node).Read(node);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "af999b8a-100e-41a9-9eb0-b9d2b471f4b7", NeoValueOwnership.Session, client.TypeArguments.Of<GsStatic<T>>());
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "bffe5805-d928-46b7-b9af-e1ad0edaffd8", NeoValueOwnership.Session, client.TypeArguments.Of<GsStatic<T>>());
                 var node = binding.GetNodeOrEmpty<NeoMember>();
                 binding.SetValue(NeoGenericBindings.Resolve<T>(client, node).Serialize(value));
             }
         }
 
-        [NeoMemberMethod("bc408bcf-fdc0-48b0-b8fb-ad91e02d595b")]
+        [NeoMemberMethod("5a8f3466-1cb3-4bac-93c8-ac1e38e99485")]
         public static void Put(T v)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "bc408bcf-fdc0-48b0-b8fb-ad91e02d595b", client.TypeArguments.Of<GsStatic<T>>());
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "5a8f3466-1cb3-4bac-93c8-ac1e38e99485", client.TypeArguments.Of<GsStatic<T>>());
             node.InvokeStatic((object?)(v));
         }
 
@@ -88,14 +88,14 @@ namespace NeoCompose.Tests.P127EqualityParity
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "22047cd7-653a-4596-b094-b177a94d7b61", NeoValueOwnership.Session, client.TypeArguments.Of<GsStatic<T>>());
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "dac73325-0d26-4e57-b81f-f878f51b3856", NeoValueOwnership.Session, client.TypeArguments.Of<GsStatic<T>>());
                 var node = binding.GetNodeOrEmpty<NeoMember>();
                 return NeoGenericBindings.Resolve<T>(client, node).Read(node);
             }
             set
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "22047cd7-653a-4596-b094-b177a94d7b61", NeoValueOwnership.Session, client.TypeArguments.Of<GsStatic<T>>());
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "dac73325-0d26-4e57-b81f-f878f51b3856", NeoValueOwnership.Session, client.TypeArguments.Of<GsStatic<T>>());
                 var node = binding.GetNodeOrEmpty<NeoMember>();
                 binding.SetValue(NeoGenericBindings.Resolve<T>(client, node).Serialize(value));
             }
@@ -108,7 +108,7 @@ namespace NeoCompose.Tests.P127EqualityParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "1642e667-e37c-4ffe-8b00-15b2a10f67d0" => new GsStatic<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "04182b37-c956-42fd-8457-a53c0d6b2979" => new GsStatic<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GsStatic' without a concrete client type id."),
                 };
             });
@@ -121,7 +121,7 @@ namespace NeoCompose.Tests.P127EqualityParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "1642e667-e37c-4ffe-8b00-15b2a10f67d0" => new GsStatic<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "04182b37-c956-42fd-8457-a53c0d6b2979" => new GsStatic<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GsStatic' without a concrete client type id."),
                 };
             });

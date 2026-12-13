@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.85.32] - 2026-12-13
+
+- Newly compiled List and IEnumerable queries stream results, support ElementAt, and avoid full sorting for ordered endpoints and ranges. Repeated traversal runs callbacks again. Use ToList() to take a snapshot before indexing or reuse. Previously compiled queries keep their eager behavior.
+
 ## [0.85.31] - 2026-12-13
 
 - Cloning values with collection constructor inputs skips redundant member lookups for shared assets. This speeds up the first read of getters that clone many values.

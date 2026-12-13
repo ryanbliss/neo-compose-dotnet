@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class FdH : NeoGeneratedClassValue, IReadOnlyFdH
     {
         internal FdH(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "2dbe1089-56a6-4aab-80ce-8d5424ff4f20", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "9ccf74d4-4513-4300-833f-4cd07b607454", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127EqualityParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "2dbe1089-56a6-4aab-80ce-8d5424ff4f20",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("C", "75cad3b8-2be5-4d4e-9c43-7ef674ae4c8d", C)
+                "9ccf74d4-4513-4300-833f-4cd07b607454",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("C", "27b05078-9f5e-45c3-9515-c49803a732c8", C)
             );
         }
 

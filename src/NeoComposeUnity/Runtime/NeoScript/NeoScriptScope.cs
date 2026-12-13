@@ -29,6 +29,38 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal readonly Dictionary<string, int> Slots = new(StringComparer.Ordinal);
 
+        // A deferred callback outlives the creating frame. Only retain the
+        // bindings it reads. If a new instruction is unknown to the walker,
+        // keep the complete frame as we do for a generator.
+        private string[]? queryReads;
+        internal Dictionary<string, object?> CaptureQuery(Instruction[] instructions, NeoScriptScope parent)
+        {
+            if (queryReads is null)
+            {
+                var ids = new HashSet<string>(StringComparer.Ordinal);
+                try
+                {
+                    NeoScriptIrWalker.AnyPointer(instructions, pointer =>
+                    {
+                        if (pointer is VariablePointer variable && !Slots.ContainsKey(variable.variableId))
+                            ids.Add(variable.variableId);
+                        return false;
+                    });
+                }
+                catch (NotSupportedException)
+                {
+                    return parent.Materialize();
+                }
+                queryReads = new string[ids.Count];
+                ids.CopyTo(queryReads);
+            }
+            var capture = new Dictionary<string, object?>(queryReads.Length, StringComparer.Ordinal);
+            foreach (string id in queryReads)
+                if (parent.TryGetValue(id, out object? value))
+                    capture.Add(id, value);
+            return capture;
+        }
+
         // A synchronous body's scope is idle again before the body's next
         // call, so one retained scope serves every call but a recursive one.
         // The scope stays on the layout and a flag tracks its use, so a call
@@ -73,7 +105,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         /// <summary>
         /// Slots of locals no one else can hold the list of: declared once
-        /// from a Where, whose result is always a fresh array, and otherwise
+        /// from an eager Where, whose result is a fresh array, and otherwise
         /// only read as the collection an operator consumes. A completed body
         /// returns their arrays to <see cref="NSGetterEvaluator.TemporaryLists"/>.
         /// </summary>
@@ -87,8 +119,8 @@ namespace NeoCompose.Runtime.NeoScript
             foreach (KeyValuePair<string, Pointer?> declaration in declared ?? new Dictionary<string, Pointer?>())
             {
                 // A Where's list keeps its type record, which a returned array drops.
-                if (declaration.Value is FunctionPointer { function: WhereFunction }
-                    or SequenceConversionPointer { operation: "retainCollectionType", pointer: FunctionPointer { function: WhereFunction } })
+                if (declaration.Value is FunctionPointer { function: WhereFunction { info: { lazyElementType: null } } }
+                    or SequenceConversionPointer { operation: "retainCollectionType", pointer: FunctionPointer { function: WhereFunction { info: { lazyElementType: null } } } })
                     (candidates ??= new HashSet<string>(StringComparer.Ordinal)).Add(declaration.Key);
             }
             if (candidates is null)
@@ -160,9 +192,9 @@ namespace NeoCompose.Runtime.NeoScript
             FirstFunction first => first.info.collectionPointer,
             FirstOrDefaultFunction first => first.info.collectionPointer,
             ListIndexFunction index => index.info.collectionPointer,
-            WhereFunction where => where.info.collectionPointer,
-            SelectFunction select => select.info.collectionPointer,
-            CollectionQueryFunction query => query.info.collectionPointer,
+            WhereFunction where when where.info.lazyElementType is null => where.info.collectionPointer,
+            SelectFunction select when select.info.lazyElementType is null => select.info.collectionPointer,
+            CollectionQueryFunction query when query.info.lazyElementType is null => query.info.collectionPointer,
             _ => null,
         };
 

@@ -70,9 +70,9 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (owner is null)
                 return;
-            if (value is GeneratorSequence or RangeSequence && value is ScriptSequence sequence)
+            if (value is GeneratorSequence or RangeSequence or QuerySequence && value is ScriptSequence sequence)
                 (sequence.Dependencies ??= new()).Attach(owner);
-            else if (value is GeneratorCursor cursor)
+            else if (value is GeneratorCursor or QueryCursor && value is ScriptCursor cursor)
                 (cursor.Dependencies ??= new()).Attach(owner);
         }
 
@@ -857,6 +857,21 @@ namespace NeoCompose.Runtime.NeoScript
                 return RetainSequenceCollectionType(source, conversion.collectionType!, ctx);
             if (conversion.operation == "queryEnumerable")
                 return new EnumerableQuery(source, CloseContextType(conversion.elementType, ctx));
+            if (conversion.operation == "collectEnumerable" && source is QuerySequence { Order: { } order, Window: null } query)
+            {
+                RequireSequenceClient(query.Owner, ctx);
+                var previous = ctx.client.ActiveSequenceOwners;
+                query.Dependencies?.Enter(ctx.client);
+                try
+                {
+                    var sorted = order.Sort(ctx, null, collect: true);
+                    for (int i = 0; i < sorted.Length; i++)
+                        sorted[i] = CoerceNumericBinding(sorted[i], conversion.elementType, "sequence entry", ctx);
+                    return CreatedCollection(KeepDerived(sorted.Length == 0 ? new object?[0] : sorted, null, true),
+                        MemberKind.List, conversion.elementType, ctx);
+                }
+                finally { ctx.client.ActiveSequenceOwners = previous; }
+            }
             object? cursor = conversion.operation == "collectEnumerator" ? source : AcquireSequenceCursor(source, conversion.elementType, ctx);
             if (conversion.operation == "getEnumerator")
                 return cursor;
@@ -879,7 +894,8 @@ namespace NeoCompose.Runtime.NeoScript
                 else if (cursor is ScriptCursor runtime)
                     runtime.Abandon();
             }
-            return KeepDerived(values.Count == 0 ? new object?[0] : values.ToArray(), null, true);
+            return CreatedCollection(KeepDerived(values.Count == 0 ? new object?[0] : values.ToArray(), null, true),
+                MemberKind.List, conversion.elementType, ctx);
         }
 
         private static object EvalRange(RangePointer range, NeoScriptScope scope, Context ctx)

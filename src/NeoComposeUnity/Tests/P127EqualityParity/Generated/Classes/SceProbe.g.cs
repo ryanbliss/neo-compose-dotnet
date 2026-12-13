@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class SceProbe : NeoGeneratedClassValue, IReadOnlySceProbe
     {
         internal SceProbe(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "06509383-6dba-4788-a6eb-7892fb487456", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "9f00e261-9ed7-4e6c-a460-d552b0607460", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static string XX()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "c50fb740-1559-4da9-9851-8f51f77b2275");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "87adea9f-795b-46cf-b48c-19cd28021bf7");
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static string XY()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "d8a45431-f5d9-48e0-ac3c-8273fc5ba059");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "0cecca78-e871-444c-86ac-2e755e4537d5");
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -58,7 +58,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "06509383-6dba-4788-a6eb-7892fb487456");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "9f00e261-9ed7-4e6c-a460-d552b0607460");
         }
 
         internal static SceProbe Create(NeoClient client, NeoMemberClass node)

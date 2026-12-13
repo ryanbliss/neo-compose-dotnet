@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class GsChild : NeoGeneratedClassValue, IReadOnlyGsChild
     {
         internal GsChild(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "a78b219d-381d-4734-a028-2ac73567c226", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "fb051e92-6c3a-4a6d-b563-aa1a00f3fdb6", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127EqualityParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "a78b219d-381d-4734-a028-2ac73567c226",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Count", "850c88fd-cf94-40c1-9b4f-655ef4bc9520", Count)
+                "fb051e92-6c3a-4a6d-b563-aa1a00f3fdb6",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Count", "468693c4-484c-4053-9edd-9cf47f6bc88d", Count)
             );
         }
 

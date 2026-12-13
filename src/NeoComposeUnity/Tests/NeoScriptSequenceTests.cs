@@ -180,11 +180,62 @@ namespace NeoCompose.Tests
         {
             var body = (JObject)bodies["QueryMutation"]!.DeepClone();
             if (oldQueryIr)
+            {
+                foreach (var marker in body.Descendants().OfType<JProperty>().Where(p => p.Name == "lazyElementType").ToArray())
+                    marker.Remove();
                 foreach (var pointer in body.Descendants().OfType<JObject>()
                     .Where(value => (string?)value["operation"] == "queryEnumerable").ToArray())
                     pointer.Replace(pointer["pointer"]!.DeepClone());
+            }
             Assert.That(NSGetterEvaluator.Evaluate(body.ToObject<FunctionWithReturnType>()!, context),
                 Is.EqualTo(new[] { 1d, 2d, 3d }));
+        }
+
+        [Test]
+        public void DeferredQueriesReadThroughAliasesAndRetainCallbacks()
+        {
+            Assert.That(Run("QueryLive"), Is.EqualTo(37d));
+            var powers = Run("Powers", 3d);
+            var query = Run("QueryDeferred", powers, 1d);
+            Assert.That(Run("QueryFirst", query), Is.EqualTo(4d));
+            Assert.That(Run("Collect", query), Is.EqualTo(new[] { 4d, 8d }));
+            var ordered = Run("QueryChain", powers);
+            Assert.That(Run("QueryFirst", ordered), Is.EqualTo(4d));
+            Assert.That(Run("QueryIndex", ordered, 1d), Is.EqualTo(2d));
+            Assert.That(Run("QueryCount", ordered), Is.EqualTo(3d));
+            Assert.That(Run("Collect", ordered), Is.EqualTo(new[] { 4d, 2d, 1d }));
+        }
+
+        [Test]
+        public void DeferredTerminalsCheckTheSequenceOwner()
+        {
+            object? source = Run("QueryChain", Run("Powers", 3d));
+            using var other = NeoTestSaveStack.LoadClient(File.ReadAllText("Packages/com.ryanbliss.neocompose/Tests/synth-example.json"));
+            context = new NSGetterEvaluator.Context(other, null, null);
+            foreach (var name in new[] { "QueryFirst", "QueryCount", "Collect" })
+                Assert.That(() => Run(name, source), Throws.Exception.With.Message.Contains("different project client"));
+            Assert.That(() => Run("QueryIndex", source, 1d), Throws.Exception.With.Message.Contains("different project client"));
+        }
+
+        [Test]
+        public void RejectsExcessiveDeferredQueryDepthBeforeAdvancing()
+        {
+            object? query = Run("Powers", 1d);
+            for (int i = 0; i < 64; i++)
+                query = Run("QueryTake", query, 1d);
+            Assert.That(Run("QueryFirst", query), Is.EqualTo(1d));
+            Assert.That(() => Run("QueryTake", query, 1d), Throws.Exception.With.Message.Contains("query depth exceeded"));
+        }
+
+        [Test]
+        public void DeferredTakeReopensItsGeneratorWithoutReadingPastTheLimit()
+        {
+            object? query = Run("QueryTake", Run("QueryShortCircuit"), 1d);
+            Assert.That(Run("QueryCount", query), Is.EqualTo(1d));
+            Assert.That(Run("QueryFirst", query), Is.EqualTo(1d));
+            Assert.That(Run("QueryCount", Run("QueryTake", Run("QueryCleanup"), 0d)), Is.EqualTo(0d));
+            object? cleanup = Run("QueryTake", Run("QueryCleanup"), 1d);
+            Assert.That(() => Run("QueryFirst", cleanup), Throws.Exception.With.Message.Contains("query cleanup"));
         }
 
         [Test]

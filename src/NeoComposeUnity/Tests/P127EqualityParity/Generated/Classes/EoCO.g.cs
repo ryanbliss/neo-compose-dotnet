@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class EoCO : NeoGeneratedClassValue, IReadOnlyEoCO
     {
         internal EoCO(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "c8328100-f00d-497f-b11c-cbb0e1d501dd", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "60fe67a2-c6c4-4ce9-a0fa-35d008aa1341", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,7 +39,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "c8328100-f00d-497f-b11c-cbb0e1d501dd");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "60fe67a2-c6c4-4ce9-a0fa-35d008aa1341");
         }
 
         internal static EoCO Create(NeoClient client, NeoMemberClass node)

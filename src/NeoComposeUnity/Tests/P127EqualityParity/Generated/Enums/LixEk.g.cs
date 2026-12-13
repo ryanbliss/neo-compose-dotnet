@@ -27,8 +27,8 @@ namespace NeoCompose.Tests.P127EqualityParity
         {
             return optionId switch
             {
-                "7470a376-59bf-4e0f-9036-c7d0fff67665" => LixEk.A,
-                "f87fed9d-60f4-45b9-bc9b-114ca0f4f55c" => LixEk.B,
+                "38363a62-a2ca-4564-ada9-e6de6b967fcb" => LixEk.A,
+                "e3504535-c449-4f19-a116-b8ad228fbf95" => LixEk.B,
                 _ => NeoUndeclaredEnumOptions<LixEk>.FromOptionId(optionId),
             };
         }
@@ -37,8 +37,8 @@ namespace NeoCompose.Tests.P127EqualityParity
         {
             return value switch
             {
-                LixEk.A => "7470a376-59bf-4e0f-9036-c7d0fff67665",
-                LixEk.B => "f87fed9d-60f4-45b9-bc9b-114ca0f4f55c",
+                LixEk.A => "38363a62-a2ca-4564-ada9-e6de6b967fcb",
+                LixEk.B => "e3504535-c449-4f19-a116-b8ad228fbf95",
                 _ => NeoUndeclaredEnumOptions<LixEk>.OptionId(value),
             };
         }
@@ -55,8 +55,8 @@ namespace NeoCompose.Tests.P127EqualityParity
         {
             return optionId switch
             {
-                "7470a376-59bf-4e0f-9036-c7d0fff67665" => true,
-                "f87fed9d-60f4-45b9-bc9b-114ca0f4f55c" => true,
+                "38363a62-a2ca-4564-ada9-e6de6b967fcb" => true,
+                "e3504535-c449-4f19-a116-b8ad228fbf95" => true,
                 _ => false,
             };
         }
