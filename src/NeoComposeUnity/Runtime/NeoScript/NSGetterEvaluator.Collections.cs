@@ -93,7 +93,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         // Field handles copy into another field. Only an unowned local list
         // can bind its identity to the destination. Class aliases use the existing
-        // retained-class path; nested containers keep their separate copy policy.
+        // retained-class path; dictionary, tuple and generic entries still copy.
         internal static RuntimeListIdentity? AssignedListIdentity(object? value, ListMember member, Context ctx,
             IReadOnlyDictionary<string, NeoGenericEnvEntry>? targetEnv = null)
         {
@@ -108,7 +108,7 @@ namespace NeoCompose.Runtime.NeoScript
                     entry,
                     NeoGenericResolution.SlotRowEnv(ctx.client, member, targetEnv ?? member.ownerEnvironment, null));
             }
-            if (entry is ListMember or DictionaryMember or TupleMember or GenericMember
+            if (entry is DictionaryMember or TupleMember or GenericMember
                 || value is not object?[] array
                 || (FindRowReference(array, ctx) is { } reference
                     && ctx.allocationTracker.LocalSelections?.IsPublicationLocal(array, reference) != true)
@@ -240,7 +240,9 @@ namespace NeoCompose.Runtime.NeoScript
                 var reference = new RowReference(valueId, ownership, null, member);
                 if (ctx.client.ReadValue(ownership, valueId, ref reference.node) is not ArrayMemberValue { value: not null } row)
                     continue;
-                object? snapshot = CopiedCollectionContents(UnwrapCached(row, ctx, ownership, member, reference.node), ctx);
+                // The local keeps its entries: a held inner list stays the one
+                // its own handles name, which keeps its contents when released.
+                object? snapshot = CopiedCollectionContents(UnwrapCached(row, ctx, ownership, member, reference.node), ctx, shallow: true);
                 if (ctx.allocationTracker.LocalSelections?.Find(previous.origin) is { } outgoingSelection)
                 {
                     (plan.LocalSelections ??= new LocalCollectionSelections.Publication(plan))

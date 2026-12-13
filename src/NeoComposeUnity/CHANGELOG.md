@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.85.36] - 2026-12-13
+
+- A local list of lists assigned to a field stays that field's list, as in the TypeScript runtime (#374, ryanbliss/neo-compose#3237). After `h.Val = o`, `o.Add([9])` changes `h.Val` too, where it used to change a separate copy. Replacing the field (`h.Val = [[9]]`) lets `o` keep its entries, including the inner lists other variables hold.
+- Adding a literal to an unordered list of collections stores the local collections it holds, as an ordered list does. After `b.Nested.Add([l])`, `l.Add(2)` changes the entry. A literal holding another holder's field list no longer throws `Cannot set IntMember … from String`.
+
 ## [0.85.35] - 2026-12-13
 
 - A write to an unstored result that a memoized getter returned now belongs to the caller who wrote it, as in `neo test` (#616). After `NeedsResult n = P.Needs; n.Total = 99;`, `P.Needs.Total` gives the getter's answer again, and enclosing getters that read `P.Needs` keep their answers. This also covers adding to a list the result holds, writing one of its entries, and passing it to a function that writes it. The caller keeps the object it wrote, and the next read evaluates the getter again. Reads that don't write still share one memoized result, and memo hits cost nothing extra. Each evaluation of a getter that returns an object, list or other collection now also listens to its result: one entry for each unstored object it returns, directly or in a collection, or one per row for a row-backed result. A getter that returns another getter's row-backed result also walks that result's rows on every evaluation, which costs time in proportion to its row count. Two callers that read the same result before either writes still share that one object, and a list held in a memoized tuple is still shared. Call `Clone()` before writing to get a separate copy.
