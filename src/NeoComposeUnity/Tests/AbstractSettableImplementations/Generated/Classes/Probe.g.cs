@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.AbstractSettableImplementations
     public partial class Probe : NeoGeneratedClassValue, IReadOnlyProbe
     {
         internal Probe(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "9b5addeb-7b87-49d6-a1c1-8c2f5cc6759f", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "62e92369-cda5-4d30-9e7e-1bf64a5affa0", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -34,10 +34,26 @@ namespace NeoCompose.Tests.AbstractSettableImplementations
         {
         }
 
+        public static int AutoBareWrite()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "d493f9d9-f73f-4a09-84dc-aa9831a18936");
+            var result = node.InvokeStatic();
+            return Convert.ToInt32(result);
+        }
+
+        public static int AutoWrite()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "e09f6c03-6d45-4a10-a28f-403b6565ba85");
+            var result = node.InvokeStatic();
+            return Convert.ToInt32(result);
+        }
+
         public static int BodiedWrite()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "79d50270-57a6-4ff9-8b93-6354a6813c20");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "9cd8f2af-8e6e-4c65-999f-07f6f5ba3878");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -45,7 +61,7 @@ namespace NeoCompose.Tests.AbstractSettableImplementations
         public static int StoredCompound()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "2f29dc14-4438-4f06-97ac-cc189633436b");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "df61a95a-c59b-4972-ae69-db627c73e59b");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -53,7 +69,7 @@ namespace NeoCompose.Tests.AbstractSettableImplementations
         public static int StoredRead()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "b1d2e428-3b7d-4c2d-94cb-8e7161893ae3");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "09165c3f-1875-42f7-b898-b4a8453308e6");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -61,7 +77,7 @@ namespace NeoCompose.Tests.AbstractSettableImplementations
         public static int StoredWrite()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "124ce7c0-2244-4fda-8676-2e7d5ac58b85");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "d5b90196-b046-42ee-b147-e56855dbc17a");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -74,7 +90,7 @@ namespace NeoCompose.Tests.AbstractSettableImplementations
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "9b5addeb-7b87-49d6-a1c1-8c2f5cc6759f");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "62e92369-cda5-4d30-9e7e-1bf64a5affa0");
         }
 
         internal static Probe Create(NeoClient client, NeoMemberClass node)

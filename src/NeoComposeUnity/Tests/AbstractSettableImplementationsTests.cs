@@ -43,5 +43,19 @@ namespace NeoCompose.Tests
 
             Assert.That(value.Count, Is.EqualTo(8));
         }
+
+        // neo-compose #3223: an auto-property override keeps its initializer.
+        [Test]
+        public void BaseTypedWritesReachTheAutoProperty()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
+            using var project = new A.TestProjectNeo(client);
+            A.Base value = new A.Auto();
+
+            Assert.That(value.Count, Is.EqualTo(6));
+            value.Count += 3;
+
+            Assert.That(((A.Auto)value).Count, Is.EqualTo(9));
+        }
     }
 }

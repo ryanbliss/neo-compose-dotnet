@@ -47,6 +47,8 @@ namespace NeoCompose.Tests.AbstractSettableImplementations
                 {
                     "5d982d95-cdff-4a3a-a63e-989cdf1cdf9d" => new Stored(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     "983bb111-abed-4fe8-87f3-409984f3c0c3" => new Bodied(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "9b5addeb-7b87-49d6-a1c1-8c2f5cc6759f" => new Auto(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "b1d2e428-3b7d-4c2d-94cb-8e7161893ae3" => new AutoBare(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'Base' without a concrete client type id."),
                 };
             });
@@ -61,6 +63,8 @@ namespace NeoCompose.Tests.AbstractSettableImplementations
                 {
                     "5d982d95-cdff-4a3a-a63e-989cdf1cdf9d" => new Stored(factoryClient, factoryNode, false, factoryNode.ownership),
                     "983bb111-abed-4fe8-87f3-409984f3c0c3" => new Bodied(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "9b5addeb-7b87-49d6-a1c1-8c2f5cc6759f" => new Auto(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "b1d2e428-3b7d-4c2d-94cb-8e7161893ae3" => new AutoBare(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'Base' without a concrete client type id."),
                 };
             });
@@ -72,6 +76,8 @@ namespace NeoCompose.Tests.AbstractSettableImplementations
             {
                 "5d982d95-cdff-4a3a-a63e-989cdf1cdf9d" => new Stored(client, value, !saved),
                 "983bb111-abed-4fe8-87f3-409984f3c0c3" => new Bodied(client, value, !saved),
+                "9b5addeb-7b87-49d6-a1c1-8c2f5cc6759f" => new Auto(client, value, !saved),
+                "b1d2e428-3b7d-4c2d-94cb-8e7161893ae3" => new AutoBare(client, value, !saved),
                 _ => null,
             };
         }

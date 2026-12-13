@@ -14,9 +14,19 @@
       "hash": "996e88f8d0f51dc563f30cc452ad420c921d3df52d61216f65296803594492dd"
     },
     {
+      "id": "class:9b5addeb-7b87-49d6-a1c1-8c2f5cc6759f",
+      "path": "Generated/Classes/Auto.g.cs",
+      "hash": "ec42ea35336bcfb06f0922c7536d872be7179e7df47c791091b552431c7d0ca6"
+    },
+    {
+      "id": "class:b1d2e428-3b7d-4c2d-94cb-8e7161893ae3",
+      "path": "Generated/Classes/AutoBare.g.cs",
+      "hash": "bc0e31d93a619fa386bedb9e74ea3a2b5953d3ead2f5f3c5e2e2ca3e4e97e16d"
+    },
+    {
       "id": "class:61589346-af45-49a9-9754-15e7dfc8ba90",
       "path": "Generated/Classes/Base.g.cs",
-      "hash": "b8af2f2aa7d6dd31014c80bb3fe54a6f46005cb3323f2f8351d8e8ce36f9a3d5"
+      "hash": "50d4cbf3caa38790e9d557fca6a96811a12d23b5546b65a4c17c2d38a4f9c204"
     },
     {
       "id": "class:983bb111-abed-4fe8-87f3-409984f3c0c3",
@@ -24,9 +34,9 @@
       "hash": "8c5a444741c8e7f843a02a0c753ce1aab57332863db3ea5def2c38553ed0ffec"
     },
     {
-      "id": "class:9b5addeb-7b87-49d6-a1c1-8c2f5cc6759f",
+      "id": "class:62e92369-cda5-4d30-9e7e-1bf64a5affa0",
       "path": "Generated/Classes/Probe.g.cs",
-      "hash": "d4cd66537c1565e639664d37f5d59668b7b07b6715b2eedd3c10bd316d62406a"
+      "hash": "172edb6991e830466cab0ca9e801b4e9ccb1eebefe2704e8877fd1306ccc26d6"
     },
     {
       "id": "class:root-save-class-id",
@@ -56,7 +66,7 @@
     {
       "id": "project:factories",
       "path": "Generated/TestProjectNeo.Factories.g.cs",
-      "hash": "b099e8de8e90c2d272bf588bea47331df917bfacbb539c429847cdaf6589fe7b"
+      "hash": "03aa91b0dd9f29a448b51860dd62ce75fe0b61a64c9e5a64729633d5ecefab26"
     },
     {
       "id": "project:functions",
