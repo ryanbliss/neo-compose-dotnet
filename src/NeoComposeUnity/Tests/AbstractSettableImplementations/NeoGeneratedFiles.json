@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "projectId": "project-id",
+  "codegenRevision": "da7e051bff488db1811e2d3d59f3489329d95e47b72ba8b9c72d9876f1fecd9f",
+  "files": [
+    {
+      "id": "class:58b76e17-60df-4120-a3e0-89ca04273431",
+      "path": "Generated/Classes/Animal.g.cs",
+      "hash": "1c57e096542b9106bb8c579f56ea2635f97602a7329d04cbd0cef2e937339309"
+    },
+    {
+      "id": "class:root-assets-class-id",
+      "path": "Generated/Classes/Assets.g.cs",
+      "hash": "996e88f8d0f51dc563f30cc452ad420c921d3df52d61216f65296803594492dd"
+    },
+    {
+      "id": "class:9b5addeb-7b87-49d6-a1c1-8c2f5cc6759f",
+      "path": "Generated/Classes/Auto.g.cs",
+      "hash": "ec42ea35336bcfb06f0922c7536d872be7179e7df47c791091b552431c7d0ca6"
+    },
+    {
+      "id": "class:b1d2e428-3b7d-4c2d-94cb-8e7161893ae3",
+      "path": "Generated/Classes/AutoBare.g.cs",
+      "hash": "bc0e31d93a619fa386bedb9e74ea3a2b5953d3ead2f5f3c5e2e2ca3e4e97e16d"
+    },
+    {
+      "id": "class:61589346-af45-49a9-9754-15e7dfc8ba90",
+      "path": "Generated/Classes/Base.g.cs",
+      "hash": "50d4cbf3caa38790e9d557fca6a96811a12d23b5546b65a4c17c2d38a4f9c204"
+    },
+    {
+      "id": "class:983bb111-abed-4fe8-87f3-409984f3c0c3",
+      "path": "Generated/Classes/Bodied.g.cs",
+      "hash": "8c5a444741c8e7f843a02a0c753ce1aab57332863db3ea5def2c38553ed0ffec"
+    },
+    {
+      "id": "class:62e92369-cda5-4d30-9e7e-1bf64a5affa0",
+      "path": "Generated/Classes/Probe.g.cs",
+      "hash": "172edb6991e830466cab0ca9e801b4e9ccb1eebefe2704e8877fd1306ccc26d6"
+    },
+    {
+      "id": "class:root-save-class-id",
+      "path": "Generated/Classes/Save.g.cs",
+      "hash": "6f62866ba9e172a48f633be8528be43f553f4d8f0cf47baa6c3eef74342d2311"
+    },
+    {
+      "id": "class:root-session-class-id",
+      "path": "Generated/Classes/Session.g.cs",
+      "hash": "06412a0512b5820f436fbe5b30c947eae749514da4c32795e7f7734ee5308721"
+    },
+    {
+      "id": "class:5d982d95-cdff-4a3a-a63e-989cdf1cdf9d",
+      "path": "Generated/Classes/Stored.g.cs",
+      "hash": "da59863957c5d0ea0db1554f7a4a9ffb3a43cb7bb9a609f6e087ab8f6091328b"
+    },
+    {
+      "id": "class:96c616e0-e204-5f56-9f77-90b195896a5a",
+      "path": "Generated/Classes/User.g.cs",
+      "hash": "1af4c0de72f1e2f68716e2e4098d69ba49b09dc43bfa8b350a0b0be514d1f587"
+    },
+    {
+      "id": "dialogues:root",
+      "path": "Generated/Dialogues/NeoDialogues.g.cs",
+      "hash": "ac929872480f847ada4a2de511e515326b180c37dbd196badac357ebfd3ebc17"
+    },
+    {
+      "id": "project:factories",
+      "path": "Generated/TestProjectNeo.Factories.g.cs",
+      "hash": "03aa91b0dd9f29a448b51860dd62ce75fe0b61a64c9e5a64729633d5ecefab26"
+    },
+    {
+      "id": "project:functions",
+      "path": "Generated/TestProjectNeo.Functions.g.cs",
+      "hash": "e2d314f33a4fafdb12fb7c06c0466890223efc24227946d6c32ff2ddf4383db2"
+    },
+    {
+      "id": "project:client",
+      "path": "Generated/TestProjectNeo.g.cs",
+      "hash": "6d8d356d3e8c577161ca413c8b2de230c7c79690510c14e41d8344168a9dff59"
+    },
+    {
+      "id": "project:user-client",
+      "path": "Generated/TestProjectUserNeo.g.cs",
+      "hash": "96a58bfb983ca96b7d71a4714cd582534f39ec5328ff3f41f46d13237e2dad0e"
+    }
+  ]
+}

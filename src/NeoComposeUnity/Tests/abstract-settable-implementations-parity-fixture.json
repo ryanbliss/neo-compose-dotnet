@@ -1,0 +1,26 @@
+{
+  "source": [
+    "class Animal { public int Legs = 4; }",
+    "abstract class Base { public abstract Animal Pet { get; set; } public abstract int Count { get; set; } }",
+    "class Stored : Base { public override Animal Pet = new(); public override int Count = 1; }",
+    "class Bodied : Base { private int _count = 3; public override Animal Pet = new(); public override int Count { get { return _count; } set { _count = value * 2; } } }",
+    "class Auto : Base { public override Animal Pet { get; set; } = new(); public override int Count { get; set; } = 6; }",
+    "class AutoBare : Base { public override Animal Pet { get; set; } = new(); public override int Count { get; set; } }",
+    "class Probe {",
+    "  public static int StoredRead() { Base b = new Stored(); return b.Count + b.Pet.Legs; }",
+    "  public static int StoredWrite() { Base b = new Stored(); b.Count = 5; b.Pet = new Animal() { Legs = 2 }; return b.Count * 10 + b.Pet.Legs; }",
+    "  public static int StoredCompound() { Base b = new Stored(); b.Count += 2; b.Count++; return b.Count; }",
+    "  public static int BodiedWrite() { Base b = new Bodied(); b.Count = 4; return b.Count; }",
+    "  public static int AutoWrite() { Base b = new Auto(); int before = b.Count; b.Count += 3; return before * 10 + b.Count; }",
+    "  public static int AutoBareWrite() { Base b = new AutoBare() { Count = 2 }; int before = b.Count; b.Count = 7; return before * 10 + b.Count; }",
+    "}"
+  ],
+  "returns": {
+    "StoredRead": 5,
+    "StoredWrite": 52,
+    "StoredCompound": 4,
+    "BodiedWrite": 8,
+    "AutoWrite": 69,
+    "AutoBareWrite": 27
+  }
+}

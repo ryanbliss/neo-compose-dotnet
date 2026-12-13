@@ -102,6 +102,10 @@ namespace NeoCompose.Tests
                 (Root + "object-slot-ownership.json", Root + "object-slot-ownership-export.json", "ObjectSlot_"),
                 // SDK #556, #532 and #401: class values released or added after capture, as `neo test` stores them.
                 (Root + "class-value-release-parity-fixture.json", Root + "class-value-release-parity-export.json", "ClassValueRelease_"),
+                // neo-compose #2404: writable stored fields implement abstract settable properties.
+                (Root + "abstract-settable-implementations-parity-fixture.json", Root + "abstract-settable-implementations-parity-export.json", "AbstractSettable_"),
+                // neo-compose #2467 and #2468: interface mapping and delegate variance.
+                (Root + "interface-generic-conformance-parity-fixture.json", Root + "interface-generic-conformance-parity-export.json", "InterfaceGenericConformance_"),
             })
             {
                 JObject fixture = JObject.Parse(File.ReadAllText(file));
