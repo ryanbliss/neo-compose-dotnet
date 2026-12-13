@@ -57,5 +57,18 @@ namespace NeoCompose.Tests
 
             Assert.That(((A.Auto)value).Count, Is.EqualTo(9));
         }
+
+        // neo-compose #3233: an abstract re-declaration leaves the interface's setter to its subclass.
+        [Test]
+        public void InterfaceTypedWritesRunTheSubclassSetter()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared(Export), assumeCurrentSchema: false);
+            using var project = new A.TestProjectNeo(client);
+            A.ICounted value = new A.Tally();
+
+            value.Count = 5;
+
+            Assert.That(value.Count, Is.EqualTo(6));
+        }
     }
 }
