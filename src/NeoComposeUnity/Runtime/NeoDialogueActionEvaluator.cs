@@ -6869,15 +6869,15 @@ namespace NeoCompose.Runtime
                                     INeoValuePayloadProvider provider => provider.ToNeoValuePayload(),
                                     _ => args[0],
                                 };
-                                // An entry holds its collections as an ordered list's does:
-                                // a stored one is copied, a local one becomes its row.
-                                bool collection = list.EntryMember is ListMember or DictionaryMember;
-                                if (collection && TryGetValueReferenceId(value, ctx, out _))
-                                    value = NSGetterEvaluator.CopiedCollectionContents(value, ctx);
+                                // A literal's local collections become the entry's rows, and
+                                // a stored one inside it shares or refuses by ownership. A
+                                // stored collection added directly keeps its untracked path.
+                                bool literal = list.EntryMember is ListMember or DictionaryMember
+                                    && !TryGetValueReferenceId(value, ctx, out _);
                                 value = NeoGeneratedTypesSupport.MaterializeCollectionAssignment(
                                     client, list.EntryMember, value, ownership, ctx, plan,
                                     NeoGenericResolution.RowEnv(client, list.value, list.member),
-                                    collection ? new NeoGeneratedTypesSupport.CollectionInsertion(plan, ctx, ownership) : null);
+                                    literal ? new NeoGeneratedTypesSupport.CollectionInsertion(plan, ctx, ownership) : null);
                                 payload = NeoValueWritePayload.FromValue(value);
                             }
                             string addedId = list.PrepareAddSerialized(plan, payload);

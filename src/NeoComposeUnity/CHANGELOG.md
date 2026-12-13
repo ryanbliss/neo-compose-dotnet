@@ -5,7 +5,7 @@
 ## [0.85.36] - 2026-12-13
 
 - A local list of lists assigned to a field stays that field's list, as in the TypeScript runtime (#374, ryanbliss/neo-compose#3237). After `h.Val = o`, `o.Add([9])` changes `h.Val` too, where it used to change a separate copy. Replacing the field (`h.Val = [[9]]`) lets `o` keep its entries, including the inner lists other variables hold.
-- Adding a literal to an unordered list of collections stores the local collections it holds, as an ordered list does. After `b.Nested.Add([l])`, `l.Add(2)` changes the entry. A literal holding another holder's field list no longer throws `Cannot set IntMember … from String`.
+- Adding a literal to an unordered list of collections stores the local collections it holds as the entry's own, as an ordered list does. After `b.Nested.Add([l])`, `l.Add(2)` changes the entry, and storing `l` in another stored slot is refused as already owned; call `ToList()` to store a copy. A stored list inside the literal is shared when the destination is not stored yet and refused as already owned when it is, where it used to throw `Cannot set IntMember … from String`. Adding a stored collection directly (`b.Nested.Add(other.Lists[0])`) is unchanged.
 
 ## [0.85.35] - 2026-12-13
 

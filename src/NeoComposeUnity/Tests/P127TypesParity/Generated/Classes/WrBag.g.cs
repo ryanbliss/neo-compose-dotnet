@@ -25,6 +25,8 @@ namespace NeoCompose.Tests.P127TypesParity
 
         NeoList<int> Field { get; }
 
+        NeoList<NeoList<int>> Flat { get; }
+
         NeoList<NeoList<NeoList<int>>> Nested { get; }
     }
 
@@ -40,12 +42,12 @@ namespace NeoCompose.Tests.P127TypesParity
         {
         }
 
-        public WrBag(IEnumerable<int>? Field = null, IEnumerable<IEnumerable<int>>? Assigned = null, IEnumerable<IEnumerable<IEnumerable<int>>>? Nested = null)
-            : this(TestProjectNeo.RequireInstance().Client, CreateFactoryNode(Field, Assigned, Nested), false, NeoValueOwnership.Session)
+        public WrBag(IEnumerable<int>? Field = null, IEnumerable<IEnumerable<int>>? Assigned = null, IEnumerable<IEnumerable<IEnumerable<int>>>? Nested = null, IEnumerable<IEnumerable<int>>? Flat = null)
+            : this(TestProjectNeo.RequireInstance().Client, CreateFactoryNode(Field, Assigned, Nested, Flat), false, NeoValueOwnership.Session)
         {
         }
 
-        private static NeoMemberClassWritable CreateFactoryNode(IEnumerable<int>? Field = null, IEnumerable<IEnumerable<int>>? Assigned = null, IEnumerable<IEnumerable<IEnumerable<int>>>? Nested = null)
+        private static NeoMemberClassWritable CreateFactoryNode(IEnumerable<int>? Field = null, IEnumerable<IEnumerable<int>>? Assigned = null, IEnumerable<IEnumerable<IEnumerable<int>>>? Nested = null, IEnumerable<IEnumerable<int>>? Flat = null)
         {
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
@@ -53,7 +55,8 @@ namespace NeoCompose.Tests.P127TypesParity
                 "76f026a4-303d-4749-8af6-05e8f977e263",
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Field", "f4399a2e-f245-4459-a74d-7a588bf1f1ad", Field),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Assigned", "c7ea407e-512c-44f3-9594-9fdb27d246d8", Assigned),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Nested", "4ef97962-31a5-45aa-97aa-d7ce8911f562", Nested)
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Nested", "4ef97962-31a5-45aa-97aa-d7ce8911f562", Nested),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Flat", "54d66209-a2c9-4b16-8569-68c75952e265", Flat)
             );
         }
 
@@ -131,6 +134,16 @@ namespace NeoCompose.Tests.P127TypesParity
             }
         }
 
+        public NeoList<NeoList<int>> Flat
+        {
+            get
+            {
+                var memberNode = writableNode.Get<NeoMemberListWritable>("Flat");
+                if (TryGetStoredView<NeoList<NeoList<int>>>("Flat", memberNode, out var cached)) return cached;
+                return CacheStoredView("Flat", memberNode, new NeoList<NeoList<int>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Flat"), (client, child) => new NeoList<int>(client, (NeoMemberList)child, () => (NeoMemberListWritable)child, (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item)), item => NeoGeneratedTypesSupport.Value(item)));
+            }
+        }
+
         public NeoList<NeoList<NeoList<int>>> Nested
         {
             get
@@ -150,6 +163,8 @@ namespace NeoCompose.Tests.P127TypesParity
             public static readonly NeoField<NeoList<NeoList<int>>> Assigned = new("Assigned");
 
             public static readonly NeoField<NeoList<NeoList<NeoList<int>>>> Nested = new("Nested");
+
+            public static readonly NeoField<NeoList<NeoList<int>>> Flat = new("Flat");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
@@ -159,6 +174,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 [Fields.Field] = () => null,
                 [Fields.Assigned] = () => null,
                 [Fields.Nested] = () => null,
+                [Fields.Flat] = () => null,
             };
         }
 
@@ -179,6 +195,7 @@ namespace NeoCompose.Tests.P127TypesParity
                 [Fields.Field] = () => Field,
                 [Fields.Assigned] = () => Assigned,
                 [Fields.Nested] = () => Nested,
+                [Fields.Flat] = () => Flat,
             };
         }
 
