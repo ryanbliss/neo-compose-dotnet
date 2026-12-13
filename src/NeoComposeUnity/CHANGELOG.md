@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.85.33] - 2026-12-13
+
+- Count, Any and Contains skip unnecessary ordering through Reverse and Concat. Ordered windows and custom comparers retain their evaluation rules.
+
 ## [0.85.32] - 2026-12-13
 
 - Newly compiled List and IEnumerable queries stream results, support ElementAt, and avoid full sorting for ordered endpoints and ranges. Repeated traversal runs callbacks again. Use ToList() to take a snapshot before indexing or reuse. Previously compiled queries keep their eager behavior.

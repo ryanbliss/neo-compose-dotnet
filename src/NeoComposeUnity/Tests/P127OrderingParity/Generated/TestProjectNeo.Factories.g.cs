@@ -390,7 +390,7 @@ namespace NeoCompose.Tests.P127OrderingParity
                 [typeof(NeoSmartTileOutput)] = "system_551025ad-e441-4d43-90b0-2821c6235786",
                 [typeof(NeoSmartTileTransform)] = "system_d97f73bc-656f-489f-86de-6cb874ca8181",
                 [typeof(NeoSpriteMaskInteraction)] = "system_4e6c4d6f-1d0b-402a-ad3a-be92242dceec",
-                [typeof(Rk)] = "24ee1852-2da2-4713-8922-4ba85de9eb9f",
+                [typeof(Rk)] = "a605ae75-0821-4f7f-a2f1-28fa4539ce3e",
             };
 
         internal static readonly IReadOnlyDictionary<Type, string> NeoTypeArgumentInterfaceIds =

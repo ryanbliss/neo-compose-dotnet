@@ -632,6 +632,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// </summary>
         public class Context
         {
+            internal int NestedQueryDepth;
             public NeoRandom Random
             {
                 get; set;
@@ -7877,7 +7878,10 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 return ContainsCore(cnf, scope, ctx);
             }
-            finally { ctx.client.ActiveSequenceOwners = previous; }
+            finally
+            {
+                ctx.client.ActiveSequenceOwners = previous;
+            }
         }
 
         private static object? ContainsCore(ContainsFunction cnf, NeoScriptScope scope, Context ctx)
@@ -7901,8 +7905,8 @@ namespace NeoCompose.Runtime.NeoScript
                 object? candidate = CollectionSearchTarget(EvalPointer(cnf.info.valuePointer, scope, ctx), cnf.info);
                 var equality = BindEquality(equalitySite, scope, ctx);
                 collection = RuntimeCollection(collection, ctx);
-                if (equalitySite.comparer is null)
-                    collection = UnorderedInput(collection, ctx);
+                if (equalitySite.comparer is null && collection is EnumerableQuery query)
+                    return Box(QueryContains(query, candidate, cnf.info, equality, ctx));
                 if (equalitySite.comparer is null && TryStoredSetContains(collection, candidate, equality, ctx, out bool storedContains))
                     return Box(storedContains);
                 if (equalitySite.comparer is null && collection is RuntimeSet set)
@@ -7917,7 +7921,8 @@ namespace NeoCompose.Runtime.NeoScript
                 c = EvalPointer(cnf.info.collectionPointer, scope, ctx);
             NeoWriteBatch? pendingBatch = pending is null ? null : ctx.client.PendingScriptWrites;
             object? target = CollectionSearchTarget(EvalPointer(cnf.info.valuePointer, scope, ctx), cnf.info);
-            c = UnorderedInput(c, ctx);
+            if (c is EnumerableQuery input)
+                return Box(QueryContains(input, target, cnf.info, null, ctx));
             // Evaluating the key may publish the receiver's pending writes.
             // Refresh the captured receiver without evaluating its expression twice.
             if (pending is not null && !ReferenceEquals(pendingBatch, ctx.client.PendingScriptWrites))
@@ -8013,20 +8018,28 @@ namespace NeoCompose.Runtime.NeoScript
                     listCursor.Dispose();
                 }
             }
+            return Box(ContainsEntry(c, target, targetReferenceId, cnf.info.@decimal, ctx));
+        }
+
+        private static bool ContainsEntry(object? c, object? target, string? targetReferenceId, bool decimalEntries, Context ctx)
+        {
             var cursor = new CollectionCursor(c, ctx);
             try
             {
                 while (cursor.MoveNextUnresolved())
                 {
                     if ((cursor.ValueId is { } valueId && valueId == targetReferenceId)
-                        || CollectionValueEqual(cursor.ResolveEntry(ctx), target, cnf.info.@decimal, ctx))
+                        || CollectionValueEqual(cursor.ResolveEntry(ctx), target, decimalEntries, ctx))
                     {
-                        return BoxedTrue;
+                        return true;
                     }
                 }
-                return BoxedFalse;
+                return false;
             }
-            catch (Exception error) when (cursor.CaptureFailure(error)) { throw; }
+            catch (Exception error) when (cursor.CaptureFailure(error))
+            {
+                throw;
+            }
             finally
             {
                 cursor.Dispose();
@@ -10116,7 +10129,8 @@ namespace NeoCompose.Runtime.NeoScript
                 if (collection is EnumerableQuery query)
                 {
                     sequenceContext = ctx;
-                    sequenceCursor = AcquireSequenceCursor(query.Source, query.ElementType, ctx);
+                    // Resolve a retained list at enumeration time, after any resize.
+                    sequenceCursor = OpenQuerySource(query, ctx);
                     values = sequenceCursor is not ScriptCollectionCursor stored || stored.Values;
                     return;
                 }
