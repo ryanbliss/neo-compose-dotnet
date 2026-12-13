@@ -6124,8 +6124,12 @@ namespace NeoCompose.Runtime
                     }
                     if (released)
                         bound = false;
+                    // A collection a literal holds becomes its entry's row, so
+                    // the caller's local and the entry stay one collection.
+                    string? replacing = bound ? existingId : null;
                     value = NeoGeneratedTypesSupport.MaterializeCollectionAssignment(client, member, value, ownership, ctx, plan, targetEnv,
-                        currentDestinationValueId: bound ? existingId : null);
+                        member is ListMember or DictionaryMember ? NeoGeneratedTypesSupport.CollectionInsertion.Assignment(plan, ctx, ownership, replacing) : null,
+                        currentDestinationValueId: replacing);
                     if (bound)
                     {
                         if (TryGetClassValueReferenceId(

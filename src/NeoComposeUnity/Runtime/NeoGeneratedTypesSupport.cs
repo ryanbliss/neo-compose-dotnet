@@ -6942,6 +6942,11 @@ namespace NeoCompose.Runtime
             private readonly HashSet<object> fresh = new(NeoScript.NSGetterEvaluator.ReferenceEqualityComparer.Instance);
             private readonly Dictionary<object, string> boxes = new(NeoScript.NSGetterEvaluator.ReferenceEqualityComparer.Instance);
             private readonly bool trackCollections;
+            // A whole collection assignment's: an entry of the collection it
+            // replaces in place stays its entry, and a local collection it
+            // holds twice is copied into each position.
+            private readonly bool assignment;
+            private readonly string? replacing;
             private readonly CollectionInsertion root;
             private HashSet<object>? copiedToMultipleRows;
             private string? firstClass;
@@ -6960,8 +6965,16 @@ namespace NeoCompose.Runtime
             }
 
             internal CollectionInsertion(NeoWritePlan? plan, NeoScript.NSGetterEvaluator.Context context, NeoValueOwnership ownership, string? boxedRefusal = null, bool trackCollections = true)
+                : this(plan, context, ownership, boxedRefusal, trackCollections, false, null)
+            {
+            }
+
+            private CollectionInsertion(NeoWritePlan? plan, NeoScript.NSGetterEvaluator.Context context, NeoValueOwnership ownership,
+                string? boxedRefusal, bool trackCollections, bool assignment, string? replacing)
             {
                 root = this;
+                this.assignment = assignment;
+                this.replacing = replacing;
                 this.trackCollections = trackCollections;
                 this.plan = plan;
                 this.context = context;
@@ -6981,6 +6994,11 @@ namespace NeoCompose.Runtime
                 pending = source.pending;
                 boxedRefusal = refusal;
             }
+
+            /// <summary>Tracks the collections a whole assignment to a List or Dictionary slot holds.</summary>
+            internal static CollectionInsertion Assignment(NeoWritePlan plan, NeoScript.NSGetterEvaluator.Context context,
+                NeoValueOwnership ownership, string? replacing) =>
+                new(plan, context, ownership, null, true, true, replacing);
 
             internal CollectionInsertion ForBox(string refusal) => boxedRefusal is not null ? this : new CollectionInsertion(this, refusal);
 
@@ -7010,6 +7028,8 @@ namespace NeoCompose.Runtime
                         return reference.valueId;
                     throw new NeoScript.NSGetterRuntimeError(boxedRefusal);
                 }
+                if (IsEntryOf(context.client, ownership, reference.ownership, reference.valueId, replacing))
+                    return reference.valueId;
                 return NeoScriptExecutor.ImportClassValueReference(plan!, context.client, ownership, reference.valueId, context);
             }
 
@@ -7022,7 +7042,7 @@ namespace NeoCompose.Runtime
                 object identity = NeoScript.NSGetterEvaluator.SequenceCollectionIdentity(value);
                 if (!fresh.Add(identity))
                 {
-                    if (boxedRefusal is not null)
+                    if (boxedRefusal is not null || root.assignment)
                     {
                         if ((root.copiedToMultipleRows ??= new(NeoScript.NSGetterEvaluator.ReferenceEqualityComparer.Instance)).Add(identity))
                             plan?.HeldBy?.DiscardCopiedCollectionAlias(identity);
@@ -7149,6 +7169,14 @@ namespace NeoCompose.Runtime
             }
         }
 
+        /// <summary>Whether row <paramref name="valueId"/> is an entry of collection row <paramref name="collectionId"/> in <paramref name="ownership"/>.</summary>
+        private static bool IsEntryOf(NeoClient client, NeoValueOwnership ownership, NeoValueOwnership? valueOwnership, string valueId, string? collectionId) =>
+            collectionId is not null
+            && valueOwnership == ownership
+            && client.TryFindOwnedParent(ownership, valueId, out string? parent, out NeoValueOwnership parentOwnership)
+            && parentOwnership == ownership
+            && parent == collectionId;
+
         /// <summary>
         /// The reference a collection entry stores for <paramref name="item"/>:
         /// a class value is imported as a field assignment imports it, adopted,
@@ -7182,11 +7210,7 @@ namespace NeoCompose.Runtime
             // A Class entry of the collection this assignment replaces
             // in place stays its entry, as when a constructor stores
             // its collection argument twice.
-            if (currentDestinationValueId is not null
-                && reference.Value.ownership == ownership
-                && client.TryFindOwnedParent(ownership, reference.Value.valueId, out string? entryParent, out NeoValueOwnership entryParentOwnership)
-                && entryParentOwnership == ownership
-                && entryParent == currentDestinationValueId)
+            if (IsEntryOf(client, ownership, reference.Value.ownership, reference.Value.valueId, currentDestinationValueId))
                 return reference;
             // A replayed class value returns to the slot the replay rebuilds (P75).
             string? destination = replayed ? reference.Value.valueId : null;

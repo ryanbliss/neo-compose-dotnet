@@ -101,7 +101,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Val");
                 if (TryGetStoredView<NeoList<NeoList<(int, int)>>>("Val", memberNode, out var cached)) return cached;
-                return CacheStoredView("Val", memberNode, new NeoList<NeoList<(int, int)>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Val"), (client, child) => throw new NotSupportedException(), item => NeoGeneratedTypesSupport.Value(item)));
+                return CacheStoredView("Val", memberNode, new NeoList<NeoList<(int, int)>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Val"), (client, child) => new NeoList<(int, int)>(client, (NeoMemberList)child, () => (NeoMemberListWritable)child, (client, child) => NeoGeneratedTypesSupport.ReadTuple<(int, int)>(NeoGeneratedTypesSupport.ReadTupleValue((NeoMemberTuple)child), 2, NeoGeneratedTypesSupportReadTupleValueNeoMemberTuplechildTuple => { int Element0() { return Convert.ToInt32(NeoGeneratedTypesSupport.TupleElement(NeoGeneratedTypesSupportReadTupleValueNeoMemberTuplechildTuple, 0)); } int Element1() { return Convert.ToInt32(NeoGeneratedTypesSupport.TupleElement(NeoGeneratedTypesSupportReadTupleValueNeoMemberTuplechildTuple, 1)); } return (Element0(), Element1()); }), item => NeoGeneratedTypesSupport.TupleValue(client, child, item)), item => NeoGeneratedTypesSupport.Value(item)));
             }
         }
 

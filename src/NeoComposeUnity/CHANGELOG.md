@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.85.34] - 2026-12-13
+
+- A List or Dictionary literal stored in a field outside a constructor now holds the caller's collection itself, as the TypeScript runtime and C# do (ryanbliss/neo-compose#2624). After `h.Val = [l]`, `l.Add(2)` and `h.Val[0].Add(3)` change one list, where they used to change separate copies. Assigning the same literal again (`h.Val = [l]` twice) keeps that list. A literal that holds one local collection twice (`[l, l]`) still copies it into each entry. Because `l` is now the stored entry, putting it in a second stored slot afterwards is refused as already owned, as `Add` already refuses. Call `Clone()` to store a separate copy. Storing a constructor's collection argument as a literal entry (`Val = [v]`) is unchanged.
+
 ## [0.85.33] - 2026-12-13
 
 - Count, Any and Contains skip unnecessary ordering through Reverse and Concat. Ordered windows and custom comparers retain their evaluation rules.

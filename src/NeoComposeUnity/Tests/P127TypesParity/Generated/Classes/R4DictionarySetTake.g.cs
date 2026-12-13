@@ -101,7 +101,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = writableNode.Get<NeoMemberDictionaryWritable>("Item");
                 if (TryGetStoredView<NeoDictionary<NeoSet<object>>>("Item", memberNode, out var cached)) return cached;
-                return CacheStoredView("Item", memberNode, new NeoDictionary<NeoSet<object>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberDictionaryWritable>("Item"), (client, child) => throw new NotSupportedException(), item => NeoGeneratedTypesSupport.Value(item)));
+                return CacheStoredView("Item", memberNode, new NeoDictionary<NeoSet<object>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberDictionaryWritable>("Item"), (client, child) => new NeoSet<object>(client, (NeoMemberList)child, () => (NeoMemberListWritable)child, (client, child) => NeoGeneratedTypesSupport.ReadObjectValue((NeoMemberObject)child) ?? throw new InvalidOperationException("Required object 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item)), item => NeoGeneratedTypesSupport.Value(item)));
             }
         }
 

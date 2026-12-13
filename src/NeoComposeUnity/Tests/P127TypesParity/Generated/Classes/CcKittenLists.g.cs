@@ -101,7 +101,7 @@ namespace NeoCompose.Tests.P127TypesParity
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Val");
                 if (TryGetStoredView<NeoList<NeoList<CcKitten>>>("Val", memberNode, out var cached)) return cached;
-                return CacheStoredView("Val", memberNode, new NeoList<NeoList<CcKitten>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Val"), (client, child) => throw new NotSupportedException(), item => NeoGeneratedTypesSupport.Value(item)));
+                return CacheStoredView("Val", memberNode, new NeoList<NeoList<CcKitten>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Val"), (client, child) => new NeoList<CcKitten>(client, (NeoMemberList)child, () => (NeoMemberListWritable)child, (client, child) => global::NeoCompose.Tests.P127TypesParity.CcKitten.CreateWritable(client, (NeoMemberClassWritable)child), item => NeoGeneratedTypesSupport.ValueReference(item)), item => NeoGeneratedTypesSupport.Value(item)));
             }
         }
 
