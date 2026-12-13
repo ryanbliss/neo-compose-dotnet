@@ -355,6 +355,9 @@ namespace NeoCompose.Tests
                     },
                 }, mutationScope, client.CreateGetterContext(NeoValueOwnership.Session));
                 // Reading a tuple element follows its existing live list handle.
+                // The list a memoized tuple holds is still shared, so this add
+                // reaches the getter's later answers. neo test gives each read
+                // its own list.
                 var readElement = new FunctionPointer
                 {
                     type = PointerKind.Function,
@@ -370,8 +373,14 @@ namespace NeoCompose.Tests
             Assert.AreEqual(1, evaluations, "Hits retain values, not merely dependencies.");
             string id = report.valueId!;
             report.Total = 19;
-            Assert.AreEqual(id, ReadReport(client, Read()).valueId);
-            Assert.AreEqual(19, ReadReport(client, Read()).Total);
+            // A caller's write is its own: the next read gets a new result.
+            TestReport rebuilt = ReadReport(client, Read());
+            Assert.AreNotEqual(id, rebuilt.valueId);
+            Assert.AreEqual(materialize ? 4 : 3, rebuilt.Total);
+            Assert.AreSame(rebuilt, ReadReport(client, Read()));
+            Assert.AreEqual(2, evaluations);
+            memo = client.FindMemoizedGetter(key)!;
+            Assert.IsNotNull(memo.list);
             Assert.AreNotEqual(id, client.ImportValueReference(NeoValueOwnership.Save, id));
             var heard = new List<TestReport>();
             using IDisposable watch = owner.WatchAnyChange((_, changed, _) =>
@@ -382,7 +391,7 @@ namespace NeoCompose.Tests
             Assert.IsTrue(client.TryGetValue(NeoValueOwnership.Session, receiverId, out ObjectMemberValue? row));
             client.SetWritableValue(NeoValueOwnership.Session, new NumberMemberValue { id = row!.value!["Score"], value = 8 });
             Assert.AreEqual(1, heard.Count);
-            Assert.AreEqual(2, evaluations, "Notification preparation, callback, and consumer share one rebuild.");
+            Assert.AreEqual(3, evaluations, "Notification preparation, callback, and consumer share one rebuild.");
             Assert.AreSame(heard[0], ReadReport(client, Read()));
             Assert.AreEqual(materialize ? 9 : 8, heard[0].Total);
             Assert.AreEqual(19, report.Total, "Existing holders retain the retired result.");
@@ -393,7 +402,7 @@ namespace NeoCompose.Tests
 
         [TestCase(false)]
         [TestCase(true)]
-        public void ConstructedListGetter_PreservesLiveFieldOriginsAndNestedLists(bool nested)
+        public void ConstructedListGetter_ACallerWriteToItsFieldListIsItsOwn(bool nested)
         {
             using NeoClient client = BuildClient();
             Assert.IsTrue(client.TryGetMember("member-line-summary", out NSPropertyMember? property));
@@ -428,10 +437,11 @@ namespace NeoCompose.Tests
             TestLine added = NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client,
                 Evaluate(client, LineType, Line()), true, TestLine.Create, TestLine.CreateWritable, TestLine.CreateDetached);
             owner.Lines.Add(added);
-            Assert.AreEqual(2, Read().Length, "The memo retains the live list slot, not its old array.");
+            Assert.AreEqual(1, Read().Length, "The next read gets a new list.");
+            Assert.AreSame(Read()[0], Read()[0]);
             _ = owner.valueId;
-            Assert.AreEqual(2, Read().Length, "The same slot remains live after materialization.");
-            Assert.AreEqual(added.valueId, NeoGeneratedTypesSupport.ValueId(Read()[1]));
+            Assert.AreEqual(2, owner.Lines.Count, "The caller keeps the list it wrote, materialized or not.");
+            Assert.AreEqual(1, Read().Length);
         }
 
         [TestCase(32)]
@@ -521,7 +531,7 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void ConstructedGetter_SharesItsMutableResultAcrossExecutions()
+        public void ConstructedGetter_SharesItsResultAcrossExecutionsUntilACallerWrites()
         {
             using NeoClient client = BuildClient();
             using var line = new NeoMemberClass(client, "member-report-line", "line-a", NeoValueOwnership.Asset);
@@ -538,11 +548,14 @@ namespace NeoCompose.Tests
             Assert.AreSame(first, Evaluate(client, ReportType, call, NeoValueOwnership.Asset), "Nested dispatch shares the C# memo.");
             Assert.AreSame(first, Evaluate(client, ReportType, call, NeoValueOwnership.Asset), "A later execution keeps the result alive.");
             report.Total = 19;
-            Assert.AreSame(report, ReadReport(client, getter.Compute("line-a").value));
-            Assert.AreEqual(19, ReadReport(client, Evaluate(client, ReportType, call, NeoValueOwnership.Asset)).Total);
+            TestReport next = ReadReport(client, getter.Compute("line-a").value);
+            Assert.AreNotSame(report, next, "A caller's write is its own.");
+            Assert.AreEqual(1, next.Total);
+            Assert.AreSame(next, ReadReport(client, Evaluate(client, ReportType, call, NeoValueOwnership.Asset)));
             string id = report.valueId!;
             Assert.IsTrue(client.TryGetValue(NeoValueOwnership.Session, id, out ObjectMemberValue? _));
-            Assert.AreEqual(id, ReadReport(client, getter.Compute("line-a").value).valueId);
+            Assert.AreEqual(19, report.Total);
+            Assert.AreNotEqual(id, ReadReport(client, getter.Compute("line-a").value).valueId);
         }
 
         [Test]
@@ -607,7 +620,7 @@ namespace NeoCompose.Tests
             report.Total = 33;
             Assert.IsTrue(client.TryGetValue(destination, copied.value["Total"], out NumberMemberValue? copiedTotal));
             Assert.AreEqual(25, copiedTotal!.value);
-            Assert.AreSame(report, ReadReport(client, getter.Compute("line-a").value));
+            Assert.AreEqual(1, ReadReport(client, getter.Compute("line-a").value).Total, "The caller's write is its own.");
             // Owned children of the shared result also copy when assigned.
             string child = report.Lines[0].valueId!;
             Assert.AreNotEqual(child, client.ImportValueReference(destination, child));
@@ -620,7 +633,7 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void ConstructedGetter_AnOuterGetterTracksWritesToTheSharedResult()
+        public void ConstructedGetter_AnOuterGetterKeepsItsAnswerAfterACallerWritesToTheSharedResult()
         {
             using NeoClient client = BuildClient();
             ConfigureSummaryTotalGetter(client);
@@ -630,8 +643,9 @@ namespace NeoCompose.Tests
             object? shared = summary.Compute("line-a").value;
             Assert.AreEqual(1, Convert.ToInt32(total.Compute("line-a").value));
             ReadReport(client, shared).Total = 29;
-            Assert.AreEqual(29, Convert.ToInt32(total.Compute("line-a").value));
-            Assert.AreSame(shared, summary.Compute("line-a").value, "The producer does not depend on its own output.");
+            Assert.AreEqual(1, Convert.ToInt32(total.Compute("line-a").value));
+            Assert.AreNotSame(shared, summary.Compute("line-a").value, "The caller keeps the result it wrote.");
+            Assert.AreEqual(29, ReadReport(client, shared).Total);
         }
 
         private static void ConfigureSummaryTotalGetter(NeoClient client, string field = "Total")
@@ -709,19 +723,24 @@ namespace NeoCompose.Tests
             TestReport report = ReadReport(client, first.value);
             Assert.AreEqual(2, report.Total);
             Assert.AreEqual(report.valueId, ReadReport(client, getter.Compute("line-a").value).valueId);
+            Assert.AreEqual(1, evaluations, "Reading and writing the newly constructed output never invalidates its own getter.");
             report.Total = 17;
-            Assert.AreEqual(17, Convert.ToInt32(outerGetter.Compute("line-a").value), "The enclosing getter must depend on the nested getter's shared output.");
-            Assert.AreEqual(17, ReadReport(client, getter.Compute("line-a").value).Total);
+            Assert.AreEqual(2, Convert.ToInt32(outerGetter.Compute("line-a").value), "A caller's write is its own, so the enclosing getter keeps its answer.");
+            TestReport rebuilt = ReadReport(client, getter.Compute("line-a").value);
+            Assert.AreNotEqual(report.valueId, rebuilt.valueId);
+            Assert.AreEqual(2, rebuilt.Total);
+            Assert.AreEqual(2, evaluations);
             if (importSharedChild)
             {
                 Assert.AreEqual(4, report.Lines[0].Score);
                 Assert.AreNotEqual(sharedChildId, report.Lines[0].valueId);
                 NeoGeneratedTypesSupport.SetValue((NeoMemberClassWritable)report.Lines[0].BackingNode,
                     "Score", NeoGeneratedTypesSupport.Value(41));
-                Assert.AreEqual(report.valueId, ReadReport(client, getter.Compute("line-a").value).valueId);
+                Assert.AreEqual(rebuilt.valueId, ReadReport(client, getter.Compute("line-a").value).valueId);
+                Assert.AreEqual(2, evaluations, "A write to the caller's old result leaves the new one alone.");
             }
-            Assert.AreEqual(1, evaluations, "Reading and writing the newly constructed output never invalidates its own getter.");
             Assert.AreNotEqual(report.valueId, client.ImportValueReference(NeoValueOwnership.Save, report.valueId!));
+            Assert.AreNotEqual(rebuilt.valueId, client.ImportValueReference(NeoValueOwnership.Save, rebuilt.valueId!));
         }
 
         [Test]
@@ -759,8 +778,9 @@ namespace NeoCompose.Tests
             string cloneId = clone.valueId!;
             Assert.AreEqual(3, clone.Score, "The memo retains the clone after the outer execution returns a scalar.");
             NeoGeneratedTypesSupport.SetValue((NeoMemberClassWritable)clone.BackingNode, "Score", NeoGeneratedTypesSupport.Value(17));
-            Assert.AreEqual(17, Convert.ToInt32(outer.Compute(id).value));
-            Assert.AreEqual(cloneId, ReadClone().valueId, "Writing the output does not rebuild its producer.");
+            Assert.AreEqual(3, Convert.ToInt32(outer.Compute(id).value), "A caller's write is its own.");
+            Assert.AreNotEqual(cloneId, ReadClone().valueId);
+            Assert.AreEqual(3, ReadClone().Score);
             Assert.AreNotEqual(cloneId, client.ImportValueReference(NeoValueOwnership.Save, cloneId));
             NeoGeneratedTypesSupport.SetValue((NeoMemberClassWritable)source.BackingNode, "Score", NeoGeneratedTypesSupport.Value(8));
             Assert.AreNotEqual(cloneId, ReadClone().valueId);

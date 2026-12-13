@@ -427,6 +427,21 @@ namespace NeoCompose.Runtime
             }
         }
 
+        /// <summary>
+        /// A memoized getter's result is shared by every read until a caller
+        /// writes to it. The entry reads the result, so that write forgets
+        /// the entry: the writer keeps the old result, and the next read
+        /// evaluates a new one. A read that only reads costs nothing more.
+        /// </summary>
+        internal static void ReadOwnResult(in GetterCaptureFrame capture, string id)
+        {
+            capture.reads?.Add(id);
+            capture.ownReads?.Add(id);
+        }
+
+        internal static void ReadOwnResult(in GetterCaptureFrame capture, NeoScript.NeoScriptObject result) =>
+            ReadOwnResult(capture, result.SharedReadKey());
+
         internal void ShareConstructedGetterRow(
             NeoScript.NSGetterEvaluator.RowReference row,
             object? result,
@@ -434,11 +449,16 @@ namespace NeoCompose.Runtime
             GetterCaptureFrame capture,
             bool markEscaped = true)
         {
-            if (row.ownership != NeoValueOwnership.Session
-                || capture.constructedRows?.Contains(row.valueId) != true)
+            if (row.ownership != NeoValueOwnership.Session)
                 return;
-            if (markEscaped)
-                ctx.allocationTracker.MarkEscaped(result, ctx);
+            if (capture.constructedRows?.Contains(row.valueId) == true)
+            {
+                if (markEscaped)
+                    ctx.allocationTracker.MarkEscaped(result, ctx);
+            }
+            // A nested getter's shared result is returned again.
+            else if (ExistingValueNode(row.valueId)?.sharedGetterResult != true)
+                return;
             // Protect the returned owned graph, including a returned child,
             // from adoption by an assignment into a stored member.
             var pending = new Stack<(string valueId, Member? member)>();
@@ -448,12 +468,35 @@ namespace NeoCompose.Runtime
             {
                 var next = pending.Pop();
                 NeoValueNode? node = ValueNode(next.valueId);
-                if (node is null || node.sharedGetterResult)
+                if (node is null)
                     continue;
                 node.sharedGetterResult = true;
+                ReadOwnResult(in capture, next.valueId);
                 if (TryGetValue(NeoValueOwnership.Session, next.valueId, out MemberValue? value))
                     foreach (var child in EnumerateOwnedChildLinks(value!, next.member))
                         pending.Push(child);
+            }
+        }
+
+        /// <summary>
+        /// The getters that read <paramref name="id"/> read <paramref name="rows"/>
+        /// instead, which now hold what it named.
+        /// </summary>
+        internal void MoveGetterReaders(string id, List<MemberValue> rows)
+        {
+            if (!getterMemoEntriesByRow.TryGetValue(id, out List<GetterMemoEntry>? entries))
+                return;
+            foreach (GetterMemoEntry entry in entries)
+            {
+                if (entry.abandoned)
+                    continue;
+                IdBuffer reads = entry.reads ??= RentReadList();
+                foreach (MemberValue row in rows)
+                {
+                    reads.Add(row.id);
+                    entry.replayReads?.Add(row.id);
+                    IndexRowReader(row.id, entry);
+                }
             }
         }
 
@@ -724,6 +767,8 @@ namespace NeoCompose.Runtime
             GetterCaptureFrame capture,
             NeoScript.NSGetterEvaluator.MemoizedCollection? list = null)
         {
+            if (scalar is NeoScript.NeoScriptObject { sharedGetterResult: true } result)
+                ReadOwnResult(in capture, result);
             GetterMemoEntry? entry = Memoize(key, capture, valueless: false, scalar, row, list);
             if (entry is null)
                 return null;

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.85.35] - 2026-12-13
+
+- A write to an unstored result that a memoized getter returned now belongs to the caller who wrote it, as in `neo test` (#616). After `NeedsResult n = P.Needs; n.Total = 99;`, `P.Needs.Total` gives the getter's answer again, and enclosing getters that read `P.Needs` keep their answers. This also covers adding to a list the result holds, writing one of its entries, and passing it to a function that writes it. The caller keeps the object it wrote, and the next read evaluates the getter again. Reads that don't write still share one memoized result and cost nothing extra. Two callers that read the same result before either writes still share that one object, and a list held in a memoized tuple is still shared. Call `Clone()` before writing to get a separate copy.
+
 ## [0.85.34] - 2026-12-13
 
 - A List or Dictionary literal stored in an instance field outside a constructor, or in a static field, now holds the caller's collection itself, as the TypeScript runtime and C# do (ryanbliss/neo-compose#2624). After `h.Val = [l]` or `Store.Vals = [l]`, `l.Add(2)` and `h.Val[0].Add(3)` change one list, where they used to change separate copies. Assigning the same literal again (`h.Val = [l]` twice) keeps that list. A literal that holds one local collection twice (`[l, l]`) still copies it into each entry. Because `l` is now the stored entry, putting it in a second stored slot afterwards is refused as already owned, as `Add` already refuses. Call `Clone()` to store a separate copy. Storing a constructor's collection argument as a literal entry (`Val = [v]`) is unchanged.

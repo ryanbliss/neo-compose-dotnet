@@ -38,6 +38,38 @@ namespace NeoCompose.Tests
             Assert.AreEqual(true, Invoke(client, probe), probe);
         }
 
+        // A reader's write to a getter's unstored result changes only the
+        // reader's value. The getter's next answer is unchanged.
+        [TestCase("WriteThenReadNeedsTotal", 5)]
+        [TestCase("AddThenReadNeedsCount", 2)]
+        [TestCase("CalleeAddThenReadNeedsCount", 32)]
+        [TestCase("CalleeAddToReadThenReadNeedsCount", 2)]
+        [TestCase("WriteEntryThenReadFreshLines", 1)]
+        [TestCase("AddThenReadNeedsScoresCount", 2)]
+        [TestCase("WriteThenReadNestedNeedsTotal", 505)]
+        public void ReaderWriteLeavesTheGetterUnchanged(string probe, double expected)
+        {
+            using NeoClient client = Client();
+            Assert.AreEqual(expected, Convert.ToDouble(Invoke(client, probe)), probe);
+        }
+
+        // A C# caller that needs an id makes Needs' result rows. The memo
+        // keeps the result, and a later write to its rows still leaves the
+        // getter's next answer unchanged.
+        [Test]
+        public void MaterializedResultStaysMemoizedUntilAReaderWrites()
+        {
+            using NeoClient client = Client();
+            var node = NeoGeneratedTypesSupport.StaticBinding(client, Member(client, "P").id, NeoValueOwnership.Session)
+                .GetRequiredNode<NeoMemberClassWritable>();
+            using var view = new WatchView(client, node, client.classes.Values.Single(type => type.name == "Plant").id);
+            var needs = (NeoScriptObject)view.Compute("Needs")!;
+
+            Assert.IsNotNull(needs.valueId);
+            Assert.AreSame(needs, view.Compute("Needs"));
+            Assert.AreEqual(5.0, Convert.ToDouble(Invoke(client, "WriteThenReadNeedsTotal")));
+        }
+
         // NeighborEvaluation builds a cell pattern after it stores Needs in its
         // result, so the pattern becomes temporary rows that its own read reclaims.
         [TestCase("Evaluation", "EvaluationTotal")]
@@ -110,28 +142,25 @@ namespace NeoCompose.Tests
             Assert.AreEqual(5.0, Invoke(client, "YieldedTotal"));
         }
 
-        // Needs stays in memory, so a getter that read its fields, or only
-        // copied it into its own result, hears a write to it through the
-        // shared result's read key. Once a store makes Needs rows, a getter
-        // that read it afterwards hears the row write.
-        [TestCase("Evaluation", "WriteNeedsTotal", "EvaluationTotal", 123)]
-        [TestCase("Wrap", "WriteNeedsTotal", "WrapTotal", 123)]
-        [TestCase("FirstPlus", "WriteNeedsEntry", "FirstPlusValue", 41)]
-        [TestCase("Wrap", "WriteNeedsEntry", "WrapFirstScore", 40)]
-        [TestCase("Evaluation", "StoreNeedsThenWrite", "EvaluationTotal", 123)]
-        [TestCase("Collected", "WriteNeedsTotal", "CollectedTotal", 123)]
-        public void GetterHearsAWriteToTheResultItRead(string getter, string write, string read, double expected)
+        // A caller's write to Needs' result is its own, so a watched getter
+        // that read Needs' fields, or copied Needs into its own result, keeps
+        // its answer. So does one read after a store made Needs rows.
+        [TestCase("Evaluation", "WriteNeedsTotal", "EvaluationTotal", 5)]
+        [TestCase("Wrap", "WriteNeedsTotal", "WrapTotal", 5)]
+        [TestCase("FirstPlus", "WriteNeedsEntry", "FirstPlusValue", 3)]
+        [TestCase("Wrap", "WriteNeedsEntry", "WrapFirstScore", 2)]
+        [TestCase("Evaluation", "StoreNeedsThenWrite", "EvaluationTotal", 5)]
+        [TestCase("Collected", "WriteNeedsTotal", "CollectedTotal", 5)]
+        public void WatchedGetterKeepsItsAnswerAfterACallerWritesToTheResultItRead(string getter, string write, string read, double expected)
         {
             using NeoClient client = Client();
             var node = NeoGeneratedTypesSupport.StaticBinding(client, Member(client, "P").id, NeoValueOwnership.Session)
                 .GetRequiredNode<NeoMemberClassWritable>();
             using var view = new WatchView(client, node, client.classes.Values.Single(type => type.name == "Plant").id);
-            int heard = 0;
-            using IDisposable watch = view.Watch(getter, () => heard++);
+            using IDisposable watch = view.Watch(getter, () => { });
 
             Invoke(client, write);
 
-            Assert.GreaterOrEqual(heard, 1);
             Assert.AreEqual(expected, Invoke(client, read));
         }
 
