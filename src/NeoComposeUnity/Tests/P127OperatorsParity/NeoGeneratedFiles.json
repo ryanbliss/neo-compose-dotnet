@@ -36,7 +36,7 @@
     {
       "id": "class:d185a6ab-b4ef-45ab-9f3c-9567afb8b763",
       "path": "Generated/Classes/Cash.g.cs",
-      "hash": "413798bca3c11c0fd24cd4cda7be51199c619979ef762e7a2dab4abcd2006dba"
+      "hash": "4f1b59cd05ba6951ee78029e8d5a4c41fc9c3e6d64e612a21d2eedb395f1a2e8"
     },
     {
       "id": "class:b1a6660e-9c5d-4717-9dd3-6154ce058070",
@@ -131,7 +131,7 @@
     {
       "id": "class:556ed628-ad86-4027-89af-3d913a313381",
       "path": "Generated/Classes/Hider.g.cs",
-      "hash": "8359fed3a3efff0ff82e48bdb99a72911c0e49281d9c14975a6ce92a4017c518"
+      "hash": "c4d8fcb3d311ff4c540b6ab707e6c25aa6ff032f4c731f4a9ab062d3c1d72160"
     },
     {
       "id": "class:881eb9e8-5031-434f-a4f5-02d076a05dc2",
@@ -471,12 +471,12 @@
     {
       "id": "class:4f4631a5-d7ea-4957-9697-72faf79f0988",
       "path": "Generated/Classes/Pt.g.cs",
-      "hash": "abce050edb48f834c73c7ede5d5d090a4e5207c8d386fd9d48a147a56245623b"
+      "hash": "f65bf4f1a90ddee4da0c0b843b63f6ca77df6432cc6a6a441c756f391618c122"
     },
     {
       "id": "class:5d684a7a-0a94-4e61-a88f-ddc2faae14b0",
       "path": "Generated/Classes/PtC.g.cs",
-      "hash": "d3ce11e48f0004826d233faf753899af82542bb05157af6bf23b7dd2ae81934d"
+      "hash": "7f2cd5c20a19455048a247c08d6c51739be494aa940e05ba91fb3ada815909d2"
     },
     {
       "id": "class:root-save-class-id",

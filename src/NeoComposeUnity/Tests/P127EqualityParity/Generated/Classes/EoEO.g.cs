@@ -90,7 +90,7 @@ namespace NeoCompose.Tests.P127EqualityParity
 
 
 
-        public virtual bool Equals(object x, object y)
+        public new virtual bool Equals(object x, object y)
         {
             var result = InvokeFunction("Equals", x, y);
             return (bool)result!;

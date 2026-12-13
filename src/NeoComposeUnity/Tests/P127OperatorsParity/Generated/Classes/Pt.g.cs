@@ -80,6 +80,9 @@ namespace NeoCompose.Tests.P127OperatorsParity
             return (bool)result!;
         }
 
+        public override bool Equals(object? obj) => base.Equals(obj);
+        public override int GetHashCode() => base.GetHashCode();
+
         public Pt(int x)
             : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "4f4631a5-d7ea-4957-9697-72faf79f0988", "75c62c7a-9df5-4dbb-bb9b-0e6d6f360476", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("x", x) }), false, NeoValueOwnership.Session)
         {
