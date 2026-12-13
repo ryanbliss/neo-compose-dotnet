@@ -121,6 +121,8 @@ namespace NeoCompose.Runtime.Json
     /// </summary>
     public class FunctionCollectionSelectInfo
     {
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public TypeInfo? lazyElementType;
         public Pointer collectionPointer = null!;
         public FunctionWithReturnType function = null!;
     }
@@ -131,6 +133,8 @@ namespace NeoCompose.Runtime.Json
     /// </summary>
     public class FunctionCollectionBoolInfo
     {
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public TypeInfo? lazyElementType;
         public Pointer collectionPointer = null!;
         public FunctionWithReturnType function = null!;
     }
@@ -491,6 +495,8 @@ namespace NeoCompose.Runtime.Json
 
     public sealed class FunctionCollectionQueryInfo
     {
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public TypeInfo? lazyElementType;
         public EqualitySite? equality;
         public OrderingSite? ordering;
         public Pointer? capacity;

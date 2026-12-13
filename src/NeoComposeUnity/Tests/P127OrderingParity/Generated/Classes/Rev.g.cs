@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127OrderingParity
     public partial class Rev : NeoGeneratedClassValue, IReadOnlyRev
     {
         internal Rev(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "478ba9c1-ac69-4e68-8205-866222a9f624", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "04175e07-276b-4565-a3a6-414cf0cd002a", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127OrderingParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "478ba9c1-ac69-4e68-8205-866222a9f624");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "04175e07-276b-4565-a3a6-414cf0cd002a");
         }
 
         internal static Rev Create(NeoClient client, NeoMemberClass node)

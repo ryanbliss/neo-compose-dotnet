@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class KeyProbe : NeoGeneratedClassValue, IReadOnlyKeyProbe
     {
         internal KeyProbe(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "190ea13c-9e85-486b-b664-72ad476ab819", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "58ed8b13-7254-4cab-85cb-2c89f5f82dd5", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static string SkAuth()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "92bcf4fd-4764-4dab-a829-ee46063ed905");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a1cb046f-c06d-4061-a3a6-71d8c66c9337");
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static int SkCreate()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "c582b7ac-d87a-48a6-a718-8fab4a935b75");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ee9a897d-f3fb-4264-94e0-55e528ec76f9");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -53,7 +53,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static int SkM()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "f69f5fdf-37ec-4ad0-abfb-99acc1a12e6d");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "93666835-e721-4ba4-8a0a-b054fc55fb71");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -61,7 +61,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static string SkMHas()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a742e0f8-7f53-4521-91b4-6469d0e62c58");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ad46b677-7ad7-40b0-a52d-b38d6b7164fb");
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -69,7 +69,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static int SkObj()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "79b532a6-52a6-483a-99a6-9497bd5b2f15");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "74832e50-704d-44bb-89b5-0a0217b7f906");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -77,7 +77,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static int SkRef()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "19832eb9-9e9e-4a14-99a2-4505312f22ae");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "c14188c9-a8aa-4388-9cfd-15c49612c125");
             var result = node.InvokeStatic();
             return Convert.ToInt32(result);
         }
@@ -90,7 +90,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "190ea13c-9e85-486b-b664-72ad476ab819");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "58ed8b13-7254-4cab-85cb-2c89f5f82dd5");
         }
 
         internal static KeyProbe Create(NeoClient client, NeoMemberClass node)

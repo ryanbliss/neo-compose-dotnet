@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127OrderingParity
     public partial class RvsBox : NeoGeneratedClassValue, IReadOnlyRvsBox
     {
         internal RvsBox(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "3be07eae-2651-4e10-b32c-001af867db2b", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "39b1b8ea-f338-48e1-9f56-cd3a2a3065cf", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127OrderingParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "3be07eae-2651-4e10-b32c-001af867db2b",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Xs", "70f4d46e-8dfe-4d72-adfd-957e2b86c68d", Xs)
+                "39b1b8ea-f338-48e1-9f56-cd3a2a3065cf",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Xs", "1c9e8cc0-e71f-4921-a592-0ca479d143b7", Xs)
             );
         }
 

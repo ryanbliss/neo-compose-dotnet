@@ -67,9 +67,7 @@ namespace NeoCompose.Runtime.NeoScript.Ordering
         /// <summary>
         /// <c>OrderBy(…).ThenBy(…)…ToList()</c>: <c>EnumerableSorter</c>'s
         /// stable sort over an index map, by every level in turn, then source
-        /// position. An eager <c>ThenBy</c> passes every level so far, so it
-        /// sorts again from source order and lands where .NET's single sort
-        /// does.
+        /// position. Skip/Take partitions only need the requested window.
         /// </summary>
         /// <param name="comparerText">
         /// The inconsistent-comparer message's <c>{comparer}</c>; .NET reports
@@ -79,9 +77,14 @@ namespace NeoCompose.Runtime.NeoScript.Ordering
             IReadOnlyList<T> source,
             IReadOnlyList<NeoOrderLevel<K>> levels,
             Func<string> comparerText,
-            Func<Exception, bool> isCatchable)
+            Func<Exception, bool> isCatchable,
+            (int Start, int Count)? window = null)
         {
             int n = source.Count;
+            int start = window?.Start ?? 0;
+            int count = window.HasValue ? Math.Min(window.Value.Count, n - start) : n;
+            if (count <= 0)
+                return Array.Empty<T>();
             var map = new int[n];
             for (int i = 0; i < n; i++)
                 map[i] = i;
@@ -124,11 +127,61 @@ namespace NeoCompose.Runtime.NeoScript.Ordering
                     }
                 };
             }
-            NeoIntroSort.SortComparer(map, compareIndexes, comparerText, isCatchable);
-            var result = new T[n];
-            for (int i = 0; i < n; i++)
-                result[i] = source[map[i]];
+            if (!window.HasValue)
+                NeoIntroSort.SortComparer(map, compareIndexes, comparerText, isCatchable);
+            else if (start == 0 && count == 1)
+            {
+                int best = 0;
+                for (int i = 1; i < n; i++)
+                    if (compareIndexes(i, best) < 0)
+                        best = i;
+                return new[] { source[best] };
+            }
+            else
+                Partition(map, compareIndexes, start, start + count - 1, 0, n - 1);
+            var result = new T[count];
+            for (int i = 0; i < count; i++)
+                result[i] = source[map[start + i]];
             return result;
+        }
+
+        // EnumerableSorter.QuickSelect and PartialQuickSort compare the pivot
+        // to each entry, never to itself. Unlike a full sort, errors escape
+        // directly. Recurse on the smaller partition to bound stack depth.
+        private static void Partition(int[] map, Comparison<int> compare, int first, int last, int left, int right)
+        {
+            while (left < right)
+            {
+                int i = left, j = right;
+                int pivot = map[left + ((right - left) >> 1)];
+                do
+                {
+                    while (i < right && pivot != map[i] && compare(pivot, map[i]) > 0)
+                        i++;
+                    while (j > left && pivot != map[j] && compare(pivot, map[j]) < 0)
+                        j--;
+                    if (i > j)
+                        break;
+                    (map[i], map[j]) = (map[j], map[i]);
+                    i++;
+                    j--;
+                } while (i <= j);
+
+                if (first >= i)
+                    left = i;
+                else if (last <= j || first == last)
+                    right = j;
+                else if (j - left <= right - i)
+                {
+                    Partition(map, compare, first, last, left, j);
+                    left = i;
+                }
+                else
+                {
+                    Partition(map, compare, first, last, i, right);
+                    right = j;
+                }
+            }
         }
 
         private static bool Better(NeoExtreme which, int c) => which == NeoExtreme.Min ? c < 0 : c > 0;

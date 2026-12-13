@@ -34,7 +34,7 @@ namespace NeoCompose.Tests.P127EqualityParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "95978c5f-f382-4975-9ad3-7575cc410587" => new GsHeir<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "c8b1dd91-7802-47d5-a0be-952e20396e56" => new GsHeir<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GsHeir' without a concrete client type id."),
                 };
             });
@@ -47,7 +47,7 @@ namespace NeoCompose.Tests.P127EqualityParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "95978c5f-f382-4975-9ad3-7575cc410587" => new GsHeir<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "c8b1dd91-7802-47d5-a0be-952e20396e56" => new GsHeir<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GsHeir' without a concrete client type id."),
                 };
             });

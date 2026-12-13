@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class CpyProbe : NeoGeneratedClassValue, IReadOnlyCpyProbe
     {
         internal CpyProbe(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "cbc11e8f-fb59-49cf-8084-1d0582167f77", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "abc7ee58-fd7b-4b0e-8b2b-e29f5003623d", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static string DCopyDefault()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "42cea650-3ddb-4d39-b0b9-9a1ef8e5cad3");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "59027c5f-e993-4a7a-904c-228d7170cfee");
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static string DCopyDiff()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "11d7f0b4-0901-45ac-99ef-63f839914e15");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "5449ab74-cef8-4183-bf9d-93ea7533159b");
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -53,7 +53,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static string DCopySame()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "d2628122-2239-43db-b36d-cabae20d2e56");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "f4dae11b-dce4-4314-b368-27fb45af9ee6");
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -61,7 +61,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static string DEnumCopyDup()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "395b35c9-a48f-44e7-9448-bb6ed60ad94f");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "3aa74652-7d13-45bb-83cb-4e39600da9b7");
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -69,7 +69,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static string SetCopy()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "342f628a-d267-4eec-ae30-4140304835c2");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "6277f404-0f15-4f43-b89d-4de1130e7626");
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -82,7 +82,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "cbc11e8f-fb59-49cf-8084-1d0582167f77");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "abc7ee58-fd7b-4b0e-8b2b-e29f5003623d");
         }
 
         internal static CpyProbe Create(NeoClient client, NeoMemberClass node)

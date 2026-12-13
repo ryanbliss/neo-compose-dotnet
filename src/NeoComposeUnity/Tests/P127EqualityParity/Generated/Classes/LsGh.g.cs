@@ -23,15 +23,15 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class LsGh<T> : NeoGeneratedClassValue, IReadOnlyLsGh<T>
     {
         internal LsGh(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "45b8cce7-12fa-431e-a586-228ca7bbf60a", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "4eb8b8b8-30eb-44b0-ac26-45ad33822b7b", isReadOnly, inheritedStorageOwnership)
         {
         }
 
-        [NeoMemberMethod("21915e6b-dd64-4d16-935f-e535fcf9a39b")]
+        [NeoMemberMethod("90b89813-1a79-401c-b502-e5be4a688cae")]
         public static void H(int x)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "21915e6b-dd64-4d16-935f-e535fcf9a39b", client.TypeArguments.Of<LsGh<T>>());
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "90b89813-1a79-401c-b502-e5be4a688cae", client.TypeArguments.Of<LsGh<T>>());
             node.InvokeStatic((object?)(x));
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127EqualityParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "45b8cce7-12fa-431e-a586-228ca7bbf60a" => new LsGh<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "4eb8b8b8-30eb-44b0-ac26-45ad33822b7b" => new LsGh<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'LsGh' without a concrete client type id."),
                 };
             });
@@ -55,7 +55,7 @@ namespace NeoCompose.Tests.P127EqualityParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "45b8cce7-12fa-431e-a586-228ca7bbf60a" => new LsGh<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "4eb8b8b8-30eb-44b0-ac26-45ad33822b7b" => new LsGh<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'LsGh' without a concrete client type id."),
                 };
             });

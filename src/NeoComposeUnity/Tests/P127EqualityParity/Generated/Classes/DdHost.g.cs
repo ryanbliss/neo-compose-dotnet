@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class DdHost : NeoGeneratedClassValue, IReadOnlyDdHost
     {
         internal DdHost(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "21bdb180-55a8-430c-9b82-f9ad5eefeea4", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "92f09ddf-d015-45d4-b040-ad4aef81ad5f", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,7 +39,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static NeoDelegateValue S<T>()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "80ffd48a-ab52-4b6c-ad22-ad6ec602280b");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "545e312d-bca5-4dd6-906b-840bd4862aee");
             var result = node.InvokeGenericStatic(new object?[] { }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return (NeoDelegateValue)result!;
         }
@@ -52,7 +52,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "21bdb180-55a8-430c-9b82-f9ad5eefeea4");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "92f09ddf-d015-45d4-b040-ad4aef81ad5f");
         }
 
         internal static DdHost Create(NeoClient client, NeoMemberClass node)

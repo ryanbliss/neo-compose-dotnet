@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class CpzProbe : NeoGeneratedClassValue, IReadOnlyCpzProbe
     {
         internal CpzProbe(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "96be2fcc-e286-4064-b6e1-c9850efa19f8", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "84939bf3-df6d-4de7-9f6f-bcaa59155d78", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static string SetCopyComparerProp()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a9aaeeb3-8fa8-4daa-bd1c-76fc0ee42485");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ab627a4e-0945-42b9-ac94-8f0e425faf93");
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static string SetCopyCreate()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "d48dcf40-4611-4268-8acf-fd29f6c9321c");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "88b269f7-fd1f-42e8-8dd7-9a7c4f5375e2");
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -58,7 +58,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "96be2fcc-e286-4064-b6e1-c9850efa19f8");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "84939bf3-df6d-4de7-9f6f-bcaa59155d78");
         }
 
         internal static CpzProbe Create(NeoClient client, NeoMemberClass node)

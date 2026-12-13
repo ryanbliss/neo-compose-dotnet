@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class SorCi : NeoGeneratedClassValue, IReadOnlySorCi
     {
         internal SorCi(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "3a2e3df7-0942-4fa0-8613-9e0d673a9fff", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "50663886-597d-4763-870d-e8d52a0a78fc", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -41,7 +41,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "3a2e3df7-0942-4fa0-8613-9e0d673a9fff");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "50663886-597d-4763-870d-e8d52a0a78fc");
         }
 
         internal static SorCi Create(NeoClient client, NeoMemberClass node)

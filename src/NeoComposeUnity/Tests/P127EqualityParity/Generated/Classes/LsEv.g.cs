@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class LsEv : NeoGeneratedClassValue, IReadOnlyLsEv
     {
         internal LsEv(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "de2202ea-8511-46b7-8b7e-b89b05507577", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "1a78557e-0bf0-4f51-aa83-d35f4ff40707", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -48,8 +48,8 @@ namespace NeoCompose.Tests.P127EqualityParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "de2202ea-8511-46b7-8b7e-b89b05507577",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("On", "d2913d32-f7c9-4b80-a5b2-d01f29905055", On)
+                "1a78557e-0bf0-4f51-aa83-d35f4ff40707",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("On", "47e11eca-852e-4521-bfe7-9c6f87cea640", On)
             );
         }
 
@@ -115,7 +115,7 @@ namespace NeoCompose.Tests.P127EqualityParity
             }
         }
 
-        [NeoMemberMethod("dcac10ef-7f32-4a1b-8e3a-ebfb49f988eb")]
+        [NeoMemberMethod("d66aeec5-1f50-4d98-9c99-d20bf372c7a5")]
         public void Fire(int v)
         {
             InvokeFunction("Fire", (object?)(v));

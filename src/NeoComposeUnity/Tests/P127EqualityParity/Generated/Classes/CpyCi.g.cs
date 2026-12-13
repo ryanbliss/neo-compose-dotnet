@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class CpyCi : NeoGeneratedClassValue, IReadOnlyCpyCi
     {
         internal CpyCi(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "2de35932-fbd9-453d-871a-849be217cc95", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "8d63de6f-79cc-4c96-b517-d5fcc3c1e802", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -41,7 +41,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "2de35932-fbd9-453d-871a-849be217cc95");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "8d63de6f-79cc-4c96-b517-d5fcc3c1e802");
         }
 
         internal static CpyCi Create(NeoClient client, NeoMemberClass node)

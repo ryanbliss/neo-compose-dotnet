@@ -29,10 +29,10 @@ namespace NeoCompose.Tests.P127EqualityParity
         {
             return optionId switch
             {
-                "389cbfa9-19e6-4fd8-951b-4ca757a08b80" => LixFl.None,
-                "48959ffc-f7a8-470e-987d-96b3a50aa548" => LixFl.A,
-                "4e8aec16-fea6-49b5-b98d-eda53f014c73" => LixFl.B,
-                "45ffa03f-2820-49db-9428-38178ec5acfb" => LixFl.C,
+                "328be6fa-4307-4c1c-9eaf-2cc945b7f764" => LixFl.None,
+                "ebebbc66-cbc7-4081-835b-e24202974bb5" => LixFl.A,
+                "7bb501ad-8ff9-4b78-a769-c2cdbdd5b6c3" => LixFl.B,
+                "2f31ec9f-e122-431d-a6e8-821ee008db7c" => LixFl.C,
                 _ => NeoUndeclaredEnumOptions<LixFl>.FromOptionId(optionId),
             };
         }
@@ -41,10 +41,10 @@ namespace NeoCompose.Tests.P127EqualityParity
         {
             return value switch
             {
-                LixFl.None => "389cbfa9-19e6-4fd8-951b-4ca757a08b80",
-                LixFl.A => "48959ffc-f7a8-470e-987d-96b3a50aa548",
-                LixFl.B => "4e8aec16-fea6-49b5-b98d-eda53f014c73",
-                LixFl.C => "45ffa03f-2820-49db-9428-38178ec5acfb",
+                LixFl.None => "328be6fa-4307-4c1c-9eaf-2cc945b7f764",
+                LixFl.A => "ebebbc66-cbc7-4081-835b-e24202974bb5",
+                LixFl.B => "7bb501ad-8ff9-4b78-a769-c2cdbdd5b6c3",
+                LixFl.C => "2f31ec9f-e122-431d-a6e8-821ee008db7c",
                 _ => NeoUndeclaredEnumOptions<LixFl>.OptionId(value),
             };
         }
@@ -61,10 +61,10 @@ namespace NeoCompose.Tests.P127EqualityParity
         {
             return optionId switch
             {
-                "389cbfa9-19e6-4fd8-951b-4ca757a08b80" => true,
-                "48959ffc-f7a8-470e-987d-96b3a50aa548" => true,
-                "4e8aec16-fea6-49b5-b98d-eda53f014c73" => true,
-                "45ffa03f-2820-49db-9428-38178ec5acfb" => true,
+                "328be6fa-4307-4c1c-9eaf-2cc945b7f764" => true,
+                "ebebbc66-cbc7-4081-835b-e24202974bb5" => true,
+                "7bb501ad-8ff9-4b78-a769-c2cdbdd5b6c3" => true,
+                "2f31ec9f-e122-431d-a6e8-821ee008db7c" => true,
                 _ => false,
             };
         }

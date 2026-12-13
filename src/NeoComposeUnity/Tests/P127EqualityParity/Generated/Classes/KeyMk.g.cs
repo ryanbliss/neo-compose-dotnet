@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class KeyMk : NeoGeneratedClassValue, IReadOnlyKeyMk
     {
         internal KeyMk(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "0d42f4a3-f358-4662-8387-56cc652bbd30", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "866bcb0c-2a91-49df-b954-c33ed50dcec5", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -41,7 +41,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "0d42f4a3-f358-4662-8387-56cc652bbd30");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "866bcb0c-2a91-49df-b954-c33ed50dcec5");
         }
 
         internal static KeyMk Create(NeoClient client, NeoMemberClass node)

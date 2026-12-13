@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class CpzP0 : NeoGeneratedClassValue, IReadOnlyCpzP0
     {
         internal CpzP0(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "97ad3a40-7112-4c7f-8256-27e4356865ad", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "3c237601-34e3-44ba-8e74-996cbd73a4b3", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,15 +37,15 @@ namespace NeoCompose.Tests.P127EqualityParity
         private static IReadOnlyList<IReadOnlyCpzM> Ms()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "bc613e39-4bbb-448f-8f73-14d3a3fb21bb");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "4e4da900-b90b-4918-bb34-6ce42524bbf1");
             var result = node.InvokeStatic();
-            return NeoGeneratedTypesSupport.ReadScriptList<IReadOnlyCpzM>(result, resultEntry => { return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultEntry, false, static (factoryClient, factoryNode) => CpzM.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => CpzM.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => CpzM.CreateDetached(factoryClient, factoryValue, factorySaved)); });
+            return NeoGeneratedTypesSupport.ReadScriptList<IReadOnlyCpzM>(result, resultEntry => { return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultEntry, false, static (factoryClient, factoryNode) => CpzM.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => CpzM.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => CpzM.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction"); });
         }
 
         private static string R(string r)
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "44d9cc8a-83aa-4c52-89d3-e36bfc20bf27");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "c93c8ad2-5c31-46d2-a7d1-661db0eed937");
             var result = node.InvokeStatic((object?)(r));
             return (string)result!;
         }
@@ -53,7 +53,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static string SetCopyComparerProp()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "e50d833d-43a9-4654-b3de-77ecf6a15aff");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "6ab25695-6bf2-443e-ac69-d904ec419e69");
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -61,16 +61,16 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static string SetCopyCreate()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "7874c0b8-715f-4865-ad91-c42ab73b1f36");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "e1c4490b-e866-48fd-8e24-63fd192d01c2");
             var result = node.InvokeStatic();
             return (string)result!;
         }
 
-        [NeoMemberMethod("ee0fea01-df31-41d9-bee4-0fd25367d411")]
+        [NeoMemberMethod("7d5fe9ca-f816-44e6-a12c-855620c0201d")]
         private static void Z()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ee0fea01-df31-41d9-bee4-0fd25367d411");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "7d5fe9ca-f816-44e6-a12c-855620c0201d");
             node.InvokeStatic();
         }
 
@@ -82,7 +82,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "97ad3a40-7112-4c7f-8256-27e4356865ad");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "3c237601-34e3-44ba-8e74-996cbd73a4b3");
         }
 
         internal static CpzP0 Create(NeoClient client, NeoMemberClass node)

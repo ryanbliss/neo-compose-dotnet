@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class AddProbe : NeoGeneratedClassValue, IReadOnlyAddProbe
     {
         internal AddProbe(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "c622c213-c9be-40b9-9d1c-97be0397dda1", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "367004cc-028c-4ab1-bccd-8e9d1c37ba79", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -37,7 +37,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static string AddClass()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "84a3c1ea-5732-4f35-8c3e-75cd1b55aae1");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "11bd2cbc-99cf-409b-9a9d-08988035711c");
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static string AddLog()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "bfc222cd-4555-426a-aea9-dc7e217a2230");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "186e1423-689b-4df6-8dd8-08bd669cacf3");
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -53,7 +53,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         public static string RemAdd()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "2283fc12-070c-47f0-aade-915bf12d1a8c");
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "7d9ec6b6-b1d3-4bbd-9437-055e0ee4d217");
             var result = node.InvokeStatic();
             return (string)result!;
         }
@@ -66,7 +66,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "c622c213-c9be-40b9-9d1c-97be0397dda1");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "367004cc-028c-4ab1-bccd-8e9d1c37ba79");
         }
 
         internal static AddProbe Create(NeoClient client, NeoMemberClass node)

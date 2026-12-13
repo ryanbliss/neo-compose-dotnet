@@ -31,7 +31,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class SwCm : NeoGeneratedClassValue, IReadOnlySwCm
     {
         internal SwCm(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "b82171cb-daac-425c-9e7b-c48115fdd6ae", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "b907d721-4f47-4daf-977f-a1c1d68a2731", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -45,8 +45,8 @@ namespace NeoCompose.Tests.P127EqualityParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "b82171cb-daac-425c-9e7b-c48115fdd6ae",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Fold", "55f77102-8fc8-497a-a533-f5f641f9e671", Fold)
+                "b907d721-4f47-4daf-977f-a1c1d68a2731",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Fold", "8e8b65c4-2a3d-48b9-8e93-98bf5786e382", Fold)
             );
         }
 

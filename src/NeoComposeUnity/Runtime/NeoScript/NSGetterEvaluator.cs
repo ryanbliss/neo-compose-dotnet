@@ -7780,21 +7780,9 @@ namespace NeoCompose.Runtime.NeoScript
                 c = EvalPointer(cf.info.collectionPointer, scope, ctx);
             if (inner is null)
             {
-                if (c is not EnumerableQuery)
+                if (c is not EnumerableQuery query)
                     return Box(CollectionLength(c));
-                int length = 0;
-                var sequence = new CollectionCursor(c, ctx);
-                try
-                {
-                    while (sequence.MoveNextUnresolved())
-                        length++;
-                    return Box(length);
-                }
-                catch (Exception error) when (sequence.CaptureFailure(error)) { throw; }
-                finally
-                {
-                    sequence.Dispose();
-                }
+                return Box(QuerySize(query, false, ctx)!.Value);
             }
 
             bool isList = CollectionIsList(c);
@@ -7884,6 +7872,16 @@ namespace NeoCompose.Runtime.NeoScript
             NeoScriptScope scope,
             Context ctx)
         {
+            var previous = ctx.client.ActiveSequenceOwners;
+            try
+            {
+                return ContainsCore(cnf, scope, ctx);
+            }
+            finally { ctx.client.ActiveSequenceOwners = previous; }
+        }
+
+        private static object? ContainsCore(ContainsFunction cnf, NeoScriptScope scope, Context ctx)
+        {
             if (cnf.info.keys == true)
             {
                 object? dictionary = RuntimeCollection(EvalPointer(cnf.info.collectionPointer, scope, ctx), ctx);
@@ -7903,6 +7901,8 @@ namespace NeoCompose.Runtime.NeoScript
                 object? candidate = CollectionSearchTarget(EvalPointer(cnf.info.valuePointer, scope, ctx), cnf.info);
                 var equality = BindEquality(equalitySite, scope, ctx);
                 collection = RuntimeCollection(collection, ctx);
+                if (equalitySite.comparer is null)
+                    collection = UnorderedInput(collection, ctx);
                 if (equalitySite.comparer is null && TryStoredSetContains(collection, candidate, equality, ctx, out bool storedContains))
                     return Box(storedContains);
                 if (equalitySite.comparer is null && collection is RuntimeSet set)
@@ -7917,6 +7917,7 @@ namespace NeoCompose.Runtime.NeoScript
                 c = EvalPointer(cnf.info.collectionPointer, scope, ctx);
             NeoWriteBatch? pendingBatch = pending is null ? null : ctx.client.PendingScriptWrites;
             object? target = CollectionSearchTarget(EvalPointer(cnf.info.valuePointer, scope, ctx), cnf.info);
+            c = UnorderedInput(c, ctx);
             // Evaluating the key may publish the receiver's pending writes.
             // Refresh the captured receiver without evaluating its expression twice.
             if (pending is not null && !ReferenceEquals(pendingBatch, ctx.client.PendingScriptWrites))
@@ -8273,6 +8274,8 @@ namespace NeoCompose.Runtime.NeoScript
         {
             var c = ListQueryReceiver(EvalPointer(wf.info.collectionPointer, scope, ctx), ctx);
             var inner = wf.info.function;
+            if (wf.info.lazyElementType is { } element)
+                return new QuerySequence("Where", c, element, inner, scope, ctx);
             bool isList = CollectionIsList(c);
             int capacity = CollectionEntryCount(c);
             // A grid query's own result has no other holder: its matches
@@ -8392,6 +8395,14 @@ namespace NeoCompose.Runtime.NeoScript
             var c = ListQueryReceiver(EvalPointer(info.collectionPointer, scope, ctx), ctx);
             var inner = info.function;
             bool isList = CollectionIsList(c);
+            if (inner is null && c is EnumerableQuery { Source: QuerySequence } query)
+            {
+                if (QueryEndpoint(query, false, ctx, out object? first))
+                    return first;
+                if (isFirst)
+                    throw Ordering.NeoOrderingErrors.NoElements();
+                return null;
+            }
             if (inner is null)
             {
                 var cursor = new CollectionCursor(c, ctx);
@@ -8457,6 +8468,8 @@ namespace NeoCompose.Runtime.NeoScript
         {
             var c = ListQueryReceiver(EvalPointer(sf.info.collectionPointer, scope, ctx), ctx);
             var inner = sf.info.function;
+            if (sf.info.lazyElementType is { } element)
+                return new QuerySequence("Select", c, element, inner, scope, ctx);
             bool isList = CollectionIsList(c);
             var results = new object?[CollectionEntryCount(c)];
             int count = 0;

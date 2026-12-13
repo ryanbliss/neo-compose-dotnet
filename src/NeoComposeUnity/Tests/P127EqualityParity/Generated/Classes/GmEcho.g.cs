@@ -31,7 +31,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class GmEcho : NeoGeneratedClassValue, IReadOnlyGmEcho
     {
         internal GmEcho(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "33abc698-407c-4ced-8366-79a4e262762d", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "2abc27ae-f1ca-4ae7-b53e-63d526df54a9", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -48,7 +48,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "33abc698-407c-4ced-8366-79a4e262762d");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "2abc27ae-f1ca-4ae7-b53e-63d526df54a9");
         }
 
         internal static GmEcho Create(NeoClient client, NeoMemberClass node)

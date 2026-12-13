@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class AllEk : NeoGeneratedClassValue, IReadOnlyAllEk
     {
         internal AllEk(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "3df6606d-1538-48bb-a5b6-816ba158093e", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "c48c7db5-5c3d-4d10-8c4e-cb00579a3122", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,7 +46,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "3df6606d-1538-48bb-a5b6-816ba158093e");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "c48c7db5-5c3d-4d10-8c4e-cb00579a3122");
         }
 
         internal static AllEk Create(NeoClient client, NeoMemberClass node)

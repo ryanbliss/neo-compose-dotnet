@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class CtvOC : NeoGeneratedClassValue, IReadOnlyCtvOC
     {
         internal CtvOC(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "950ffb27-1c6b-42ef-85ab-7148fb1c1146", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "70466aaf-4569-4c04-8713-6c9e6ce01125", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,7 +46,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "950ffb27-1c6b-42ef-85ab-7148fb1c1146");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "70466aaf-4569-4c04-8713-6c9e6ce01125");
         }
 
         internal static CtvOC Create(NeoClient client, NeoMemberClass node)

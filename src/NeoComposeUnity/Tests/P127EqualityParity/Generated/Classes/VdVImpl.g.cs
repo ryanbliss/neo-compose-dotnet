@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class VdVImpl : NeoGeneratedClassValue, IReadOnlyVdVImpl
     {
         internal VdVImpl(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "09b55c76-3629-4746-8675-f857a2da3843", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "c4d23da4-06cf-496a-98a1-316a116aa783", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,7 +46,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "09b55c76-3629-4746-8675-f857a2da3843");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "c4d23da4-06cf-496a-98a1-316a116aa783");
         }
 
         internal static VdVImpl Create(NeoClient client, NeoMemberClass node)

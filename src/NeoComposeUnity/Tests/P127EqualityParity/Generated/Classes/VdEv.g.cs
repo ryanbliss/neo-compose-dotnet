@@ -31,7 +31,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class VdEv : NeoGeneratedClassValue, IReadOnlyVdEv
     {
         internal VdEv(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "fd08e71f-c98b-4f29-9353-e1b496a7903b", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "0e2ecbab-fd72-44a9-bf4f-6bca9b7f102b", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -50,9 +50,9 @@ namespace NeoCompose.Tests.P127EqualityParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "fd08e71f-c98b-4f29-9353-e1b496a7903b",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("On", "36593013-b8c6-4576-a6a3-dabe63c378fa", On),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Hits", "a88041d8-8a02-46de-853d-26b554df311a", Hits)
+                "0e2ecbab-fd72-44a9-bf4f-6bca9b7f102b",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("On", "6c51a1ad-39a1-44f1-a115-2a802d13cbbe", On),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Hits", "4e79641c-ca5e-4b3d-b9fe-170e39e9c3d4", Hits)
             );
         }
 
@@ -135,7 +135,7 @@ namespace NeoCompose.Tests.P127EqualityParity
             }
         }
 
-        [NeoMemberMethod("c7020512-bd61-460d-87bf-805dfe2da5e2")]
+        [NeoMemberMethod("ceeb78f9-44cd-4b95-994c-c33d4d6728fb")]
         public void Fire(int v)
         {
             InvokeFunction("Fire", (object?)(v));

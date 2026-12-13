@@ -31,7 +31,7 @@ namespace NeoCompose.Tests.P127EqualityParity
     public partial class FdBag : NeoGeneratedClassValue, IReadOnlyFdBag
     {
         internal FdBag(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "74557b62-bb12-4210-b2ea-f6abf234a55d", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "48caac3e-35c2-43f6-9444-15a5bf9d70a8", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -50,10 +50,10 @@ namespace NeoCompose.Tests.P127EqualityParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "74557b62-bb12-4210-b2ea-f6abf234a55d",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("T", "fb2e989e-b778-4bdd-9abd-663b658cabe4", T),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("D", "82d3c7bb-3b78-470c-ac28-d33a8d223505", D),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("R", "2f91e79b-64f3-44d4-9e75-42b95a71ef4c", R)
+                "48caac3e-35c2-43f6-9444-15a5bf9d70a8",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("T", "88961b14-b3d9-4fa9-8a65-332357998c1a", T),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("D", "86d1efe8-beb2-4969-a517-cbddb58c9fc1", D),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("R", "7d18528b-2963-4d06-874f-95d830fc7afe", R)
             );
         }
 
