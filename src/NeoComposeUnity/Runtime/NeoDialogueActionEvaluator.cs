@@ -6601,18 +6601,7 @@ namespace NeoCompose.Runtime
             /// </summary>
             private float RequireColorChannel(object? value)
             {
-                double numeric = ToDouble(value, $"Colour channel '{field}'");
-                if (double.IsNaN(numeric) || double.IsInfinity(numeric))
-                {
-                    throw new NSGetterRuntimeError(
-                        $"Colour channel '{field}' must be a finite number.");
-                }
-                if (numeric < 0d || numeric > 1d)
-                {
-                    throw new NSGetterRuntimeError(
-                        $"Colour channel '{field}' must be within [0, 1]; found {numeric}.");
-                }
-                return (float)numeric;
+                return NSGetterEvaluator.ColorChannel(ToDouble(value, $"Colour channel '{field}'"), field);
             }
 
             private int RequireInteger(object? value)

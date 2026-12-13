@@ -8967,10 +8967,11 @@ namespace NeoCompose.Runtime.NeoScript
         {
             Pointer[] pointers = info.componentPointers;
             int arity = pointers.Length;
-            // Vectors have at most three components; they stay in locals.
+            // Vectors and colors have at most four components; they stay in locals.
             double x = 0;
             double y = 0;
             double z = 0;
+            double w = 0;
             for (int i = 0; i < arity; i++)
             {
                 double component = VectorComponent(info.vectorType, pointers[i], scope, ctx);
@@ -8980,6 +8981,8 @@ namespace NeoCompose.Runtime.NeoScript
                     y = component;
                 else if (i == 2)
                     z = component;
+                else if (i == 3)
+                    w = component;
             }
 
             switch (info.vectorType)
@@ -9001,9 +9004,38 @@ namespace NeoCompose.Runtime.NeoScript
                     RequireIntegerComponent(y, "y");
                     RequireIntegerComponent(z, "z");
                     return new NeoVector3Value { x = x + 0d, y = y + 0d, z = z + 0d };
+                case MemberKind.Color:
+                    EnsureVectorArity(arity, 4, info.vectorType);
+                    return new NeoColorValue
+                    {
+                        r = ColorChannel(x, "r"),
+                        g = ColorChannel(y, "g"),
+                        b = ColorChannel(z, "b"),
+                        a = ColorChannel(w, "a"),
+                    };
                 default:
                     throw new NSGetterRuntimeError($"Unsupported vector constructor '{info.vectorType}'.");
             }
+        }
+
+        /// <summary>
+        /// P42 decision D2: a colour channel outside <c>[0, 1]</c> is
+        /// rejected, never clamped, as <c>NeoColorValueConverter</c> refuses
+        /// one on deserialize.
+        /// </summary>
+        internal static float ColorChannel(double numeric, string channel)
+        {
+            if (double.IsNaN(numeric) || double.IsInfinity(numeric))
+            {
+                throw new NSGetterRuntimeError(
+                    $"Colour channel '{channel}' must be a finite number.");
+            }
+            if (numeric < 0d || numeric > 1d)
+            {
+                throw new NSGetterRuntimeError(
+                    $"Colour channel '{channel}' must be within [0, 1]; found {numeric}.");
+            }
+            return (float)numeric;
         }
 
         /// <summary>
