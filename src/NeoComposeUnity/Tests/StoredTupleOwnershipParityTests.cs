@@ -100,11 +100,13 @@ namespace NeoCompose.Tests
             {
                 (Fixture, Export, "StoredTuple_"),
                 (Root + "object-slot-ownership.json", Root + "object-slot-ownership-export.json", "ObjectSlot_"),
+                // SDK #556, #532 and #401: class values released or added after capture, as `neo test` stores them.
+                (Root + "class-value-release-parity-fixture.json", Root + "class-value-release-parity-export.json", "ClassValueRelease_"),
             })
             {
                 JObject fixture = JObject.Parse(File.ReadAllText(file));
                 foreach (string section in new[] { "returns", "refuses", "persists" })
-                    foreach (var test in fixture[section]!.Children<JProperty>())
+                    foreach (var test in fixture[section]?.Children<JProperty>() ?? Enumerable.Empty<JProperty>())
                         yield return new TestCaseData(export, test.Name, test.Value, section == "refuses", section == "persists")
                             .SetName(prefix + test.Name);
             }
