@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.85.31] - 2026-12-13
+
+- Cloning values with collection constructor inputs skips redundant member lookups for shared assets. This speeds up the first read of getters that clone many values.
+
 ## [0.85.30] - 2026-12-13
 
 - Removed `NeoGeneratedClassValue.ThrowReadOnlyMembership`. Generated classes stopped calling it in neo-compose #2800; re-export generated classes with a current CLI before updating.

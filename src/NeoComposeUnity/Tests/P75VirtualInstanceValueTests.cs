@@ -3301,6 +3301,8 @@ namespace NeoCompose.Tests
         [TestCase(false, false, MemberKind.List)]
         [TestCase(false, false, MemberKind.Dictionary)]
         [TestCase(false, false, MemberKind.Class, true)]
+        [TestCase(false, false, MemberKind.List, true)]
+        [TestCase(false, false, MemberKind.Dictionary, true)]
         [TestCase(false, false, MemberKind.Class, true, true)]
         public void SavingConstructorOnlyArgumentsPreservesSharedDependencies(
             bool clone, bool trackedPatch = false, MemberKind argumentKind = MemberKind.Class, bool detachClone = false,
