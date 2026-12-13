@@ -1,0 +1,18 @@
+{
+  "source": [
+    "interface IC<T> { int C(T? o); }",
+    "class B : IC<B> { public int C(B? o) => 1; }",
+    "class D : B, IC<D> { public int C(D? o) => 2; }",
+    "class Animal { } class Cat : Animal { }",
+    "class Probe {",
+    "  public static int DerivedOverloadImplements() { IC<D> d = new D(); IC<B> b = new D(); return d.C(null) * 10 + b.C(null); }",
+    "  public static NeoDelegate<int, Animal> Wide() => (Animal a) => a is Cat ? 4 : 0;",
+    "  public static NeoDelegate<int, Cat> Narrow = Wide();",
+    "  public static int StaticFieldContravariance() => Narrow(new Cat());",
+    "}"
+  ],
+  "returns": {
+    "DerivedOverloadImplements": 21,
+    "StaticFieldContravariance": 4
+  }
+}
