@@ -1436,11 +1436,31 @@ namespace NeoCompose.Runtime
             return null;
         }
 
+        /// <param name="beforeRemovals">Sees the rows removed outright before they go.</param>
         internal void StageOwnedRemoval(
             NeoWritePlan plan, NeoValueOwnership ownership, string valueId, Member? member,
-            bool tombstone = false)
+            bool tombstone = false, Action<IReadOnlyList<string>>? beforeRemovals = null)
         {
-            StageOwnedRemoval(plan, ownership, valueId, member, tombstone, new HashSet<string>(), null);
+            if (beforeRemovals is null)
+            {
+                StageOwnedRemoval(plan, ownership, valueId, member, tombstone, new HashSet<string>(), null);
+                return;
+            }
+            List<string> removals = RentIdList();
+            HashSet<string> visited = RentIdSet();
+            try
+            {
+                StageOwnedRemoval(plan, ownership, valueId, member, tombstone, visited, null, removals);
+                if (removals.Count != 0)
+                    beforeRemovals(removals);
+                foreach (string id in removals)
+                    RemoveOwnedRow(plan, ownership, id);
+            }
+            finally
+            {
+                ReturnIdList(removals);
+                ReturnIdSet(visited);
+            }
         }
 
         private void StageOwnedRemoval(

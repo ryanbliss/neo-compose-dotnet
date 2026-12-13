@@ -566,10 +566,10 @@ namespace NeoCompose.Runtime.NeoScript
         /// entry row. A class entry stays itself, for the write's ownership
         /// rule to decide.
         /// </summary>
-        internal static object CopiedCollectionContents(object collection, Context ctx)
+        internal static object CopiedCollectionContents(object collection, Context ctx, bool shallow = false)
         {
             JsonMember? entryMember = CollectionEntryMember(FindRowReference(collection, ctx), collection, ctx);
-            bool nested = entryMember is ListMember or DictionaryMember;
+            bool nested = !shallow && entryMember is ListMember or DictionaryMember;
             var cursor = new CollectionCursor(collection, ctx);
             try
             {

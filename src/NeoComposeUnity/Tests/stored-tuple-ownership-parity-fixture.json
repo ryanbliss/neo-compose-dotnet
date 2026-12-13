@@ -138,6 +138,7 @@
     "class HoldNN { public HoldN? Inner = new HoldN(); public Items? I = new Items(); }",
     "class DN { public Dictionary<string, Items?> D = {\"a\": new Items()}; public List<Items?> L = [new Items()]; public Items? I = new Items(); }",
     "class Hy { public static HoldNN NN = new HoldNN(); public static DN D = new DN(); }",
+    "class TN { public List<List<Item>> LL = []; public Dictionary<string, List<Item>> DL = {}; public List<(List<Item>, int)> L = []; public static TN S = new TN(); }",
     "class Probe {",
     "  public static void PairWrite() { St.B.Pair = (3, 4); }",
     "  public static bool Pair() => St.B.Pair.Item1 == 3 && St.B.Pair.Item2 == 4;",
@@ -818,6 +819,12 @@
     "  public static bool ReloadWrittenDictEntryKeepsOwned() { try { St.C.Values.Add(Hy.D.D[\"b\"]!.Values[0]); } catch (string m) { return m.Contains(\"already owned\"); } return false; }",
     "  public static void ReloadReplacedThenOwnedWrite() { Item x = new(); Hs.N.B = new Bag(); Hs.N.B!.IRows.Add((x, 1)); Hs.N.B = new Bag(); St.C.Values.Add(x); }",
     "  public static bool ReloadReplacedThenOwned() { Item x = St.C.Values[0]; Hs.N.B!.IRows.Add((new Item(), 2)); try { Hs.HH.I.Values.Add(x); } catch (string m) { return m.Contains(\"already owned\"); } return false; }",
+    "  public static bool TypedListRemovedReleases() { Items c = new(); TN b = new(); Item x = new(); b.LL.Add([x]); b.LL.RemoveAt(0); c.Values.Add(x); return c.Values.Count == 1; }",
+    "  public static bool TypedMapRemovedReleases() { Items c = new(); TN b = new(); Item x = new(); b.DL[\"a\"] = [x]; b.DL.Remove(\"a\"); c.Values.Add(x); return c.Values.Count == 1; }",
+    "  public static bool TypedTupleListRemovedReleases() { Items c = new(); TN b = new(); Item x = new(); b.L.Add(([x], 2)); b.L.RemoveAt(0); c.Values.Add(x); return c.Values.Count == 1; }",
+    "  public static bool StoredTypedListRemovedShares() { Item x = new(); x.V = 7; TN.S.LL.Add([x]); TN.S.LL.RemoveAt(0); St.C.Values.Add(x); return St.C.Values[St.C.Values.Count - 1].V == 7; }",
+    "  public static bool StoredTypedMapRemovedShares() { Item x = new(); x.V = 7; TN.S.DL[\"a\"] = [x]; TN.S.DL.Remove(\"a\"); St.C.Values.Add(x); return St.C.Values[St.C.Values.Count - 1].V == 7; }",
+    "  public static bool StoredTypedTupleListRemovedShares() { Item x = new(); x.V = 7; TN.S.L.Add(([x], 2)); TN.S.L.RemoveAt(0); St.C.Values.Add(x); return St.C.Values[St.C.Values.Count - 1].V == 7; }",
     "}"
   ],
   "returns": {
@@ -1091,7 +1098,13 @@
     "ReplacedOuterFieldTupleEntryShares": true,
     "ReplacedOuterFieldListShares": true,
     "ReplacedOuterFieldHeldBagShares": true,
-    "GwDictStatic": true
+    "GwDictStatic": true,
+    "TypedListRemovedReleases": true,
+    "StoredTypedListRemovedShares": true,
+    "TypedMapRemovedReleases": true,
+    "StoredTypedMapRemovedShares": true,
+    "TypedTupleListRemovedReleases": true,
+    "StoredTypedTupleListRemovedShares": true
   },
   "refuses": {
     "RefuseListThenTuple": "already owned",
