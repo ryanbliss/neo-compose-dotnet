@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.85.37] - 2026-12-13
+
+- NeoScript can build a `Color` from computed components with `new Color(r, g, b)` or `new Color(r, g, b, a)` (ryanbliss/neo-compose#2414). Alpha is 1 when left out. A channel outside 0 to 1, or one that is not a finite number, throws, as a stored Color write already does. A project that computes a `new Color(...)` needs this version; earlier versions throw `Unsupported vector constructor 'Color'`.
+
 ## [0.85.36] - 2026-12-13
 
 - A local list of lists assigned to a field stays that field's list, as in the TypeScript runtime (#374, ryanbliss/neo-compose#3237). After `h.Val = o`, `o.Add([9])` changes `h.Val` too, where it used to change a separate copy. Replacing the field (`h.Val = [[9]]`) lets `o` keep its entries, including the inner lists other variables hold.
