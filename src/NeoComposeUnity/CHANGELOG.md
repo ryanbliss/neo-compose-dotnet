@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.85.38] - 2026-12-14
+
+- A tuple literal can no longer store a collection that a placed slot already owns, as in `neo test` (ryanbliss/neo-compose#3257). After `Store.NL = [l]`, each of `Store.Pair = (l, 2)`, `Store.Pairs.Add((l, 2))` (ordered or unordered), `Store.Pairs[0] = (l, 2)` and `Store.ByKey["a"] = (l, 2)` now throws "already owned" where it used to store a copy. So does `B.Pair = (A.Pair.Item1, 2)`, and a Dictionary or Set element too. Write `(l.ToList(), 2)` to store a separate copy. A tuple read whole from a slot is still copied (`B.Pair = A.Pair`, `B.Pairs.Add(A.Pairs[0])`), and a tuple an unplaced holder stores still refers to the list.
+- A whole assignment of tuples keeps the lists it takes from the List it replaces, as in `neo test`. `A.Pairs = [(A.Pairs[0].Item1, 5)]` moves the list where it used to throw "already owned". A whole List or Dictionary of tuples read from another slot, as in `B.Pairs = A.Pairs` or `A.Pairs = A.Pairs.Where(...).ToList()`, is copied where it used to throw.
+- A local list or dictionary stays shared with an unstored holder in more cases, as in `neo test` (ryanbliss/neo-compose#3244). After `b.U2.Add(l)` on an unordered list, `l.Add(2)` changes the entry. A local list of dictionaries assigned to a field stays that field's list, so `o.Add({})` after `h.LD = o` changes `h.LD` too. Replacing a dictionary field (`h.Dict = {...}`) lets the local dictionary keep its inner lists, which other variables still share.
+- Adding an entry back to an unordered list after `Clear()` or `Remove()` keeps it the same list, as in `neo test` (#677). After `Nested.Clear(); Nested.Add(e);`, `e[0].Add(4)` changes the entry. It used to throw `List constructor field 'Item' requires a collection value`.
+- Adding the same local list to a second unordered entry in an unstored holder now copies the list. Each unordered entry has its own identity. Subsequent edits to the local affect the first entry.
+
 ## [0.85.37] - 2026-12-13
 
 - NeoScript can build a `Color` from computed components with `new Color(r, g, b)` or `new Color(r, g, b, a)` (ryanbliss/neo-compose#2414). Alpha is 1 when left out. A channel outside 0 to 1, or one that is not a finite number, throws, as a stored Color write already does. A project that computes a `new Color(...)` needs this version; earlier versions throw `Unsupported vector constructor 'Color'`.

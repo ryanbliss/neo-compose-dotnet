@@ -14208,6 +14208,150 @@ namespace NeoCompose.Tests.P127TypesParity
             return Convert.ToSingle(result);
         }
 
+        public static string W3ClearedEntryReAdded()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "96fd0263-9b3e-4f41-8bb9-92a57f38e293");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        public static string W3ClearedEntryReAddedSaved()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "47bbd1ef-6ace-4175-a7c2-09f37f590943");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        [NeoMemberMethod("e7cd23c6-7aa5-4672-9d42-a9611eeb1e92")]
+        public static void W3ClearedEntryReAddedSavedWrite()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "e7cd23c6-7aa5-4672-9d42-a9611eeb1e92");
+            node.InvokeStatic();
+        }
+
+        public static string W3IndexWriteOwnedListCopies()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "fe2564ca-8fb5-4960-8714-24a11a7b717b");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        public static string W3KeyWriteOwnedListCopies()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "496d2952-dac0-4f5a-be87-8f198913c918");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        public static string W3NewKeyOwnedListSecondOwner()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "72b2c939-81db-4e2d-8506-7bdd79108da0");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        public static string W3SharedDictValueReplaced()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "0a4172be-e7b2-4a3f-8f10-d42d156892b6");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        public static string W3SharedListOfDicts()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "560b2ffc-b4aa-4f5d-bd62-dfa7220094a7");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        public static string W3SharedNestedDictReplaced()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "f589c021-5ea3-4aac-832f-2857cc082ab9");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        public static string W3SharedUnorderedAdd()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "4966f9db-377d-4ab8-8fd6-fd5cd1512e01");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        public static string W3UnorderedClassAssignedTwice()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "ba175225-089c-47ba-8ce6-7a49f5a54747");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        public static string W3UnorderedClassOrderedOwner()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "00278d74-805e-4492-8cc6-bd7e75b88df9");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        public static string W3UnorderedClassOwnEntry()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "c9fc68fb-2903-4bcc-81d8-c4329c820f06");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        public static string W3UnorderedClassRemovedReleased()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "cbf6a332-2a95-490a-93f2-12b259b61d25");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        public static string W3UnorderedClassReplacedReleased()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "bd7e7525-120f-4cda-9f53-4f3ae937bf14");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        public static string W3UnorderedClassSecondOwner()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "815c23f3-967b-4fb0-8aca-1ba980dcc69d");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        public static string W3UnorderedClassToListSaved()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "eb7697fb-5014-47b7-8793-ad57f0b0f01b");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        [NeoMemberMethod("a626771d-36b1-485e-af84-ff3656305156")]
+        public static void W3UnorderedClassToListSavedWrite()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a626771d-36b1-485e-af84-ff3656305156");
+            node.InvokeStatic();
+        }
+
         public static bool WatchCoinSame()
         {
             var client = TestProjectNeo.RequireInstance().Client;

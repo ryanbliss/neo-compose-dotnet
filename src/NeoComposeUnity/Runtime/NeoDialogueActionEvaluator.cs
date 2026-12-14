@@ -6132,7 +6132,7 @@ namespace NeoCompose.Runtime
                     string? replacing = bound ? existingId : null;
                     value = NeoGeneratedTypesSupport.MaterializeCollectionAssignment(client, member, value, ownership, ctx, plan, targetEnv,
                         member is ListMember or DictionaryMember ? NeoGeneratedTypesSupport.CollectionInsertion.Assignment(plan, ctx, ownership, replacing) : null,
-                        currentDestinationValueId: replacing);
+                        currentDestinationValueId: replacing, holderId: parentRowId);
                     if (bound)
                     {
                         if (TryGetClassValueReferenceId(
@@ -6714,8 +6714,14 @@ namespace NeoCompose.Runtime
                 string? referenceId = TryGetClassValueReferenceId(value, typeInfo, ctx, out string? id) ? id : null;
                 if (referenceId is not null)
                     RequireInterfaceSlotAdmits(client, typeInfo, referenceId, parentRowId, null);
-                if (value is RuntimeTuple)
+                if (value is RuntimeTuple tuple)
+                {
+                    // P223. The entry's own tuple keeps its lists (neo-compose#3257).
+                    string? existingId = client.TryGetValue(parentRowId, out ArrayMemberValue? parent)
+                        && parent.value is { } ids && index >= 0 && index < ids.Length ? ids[index] : null;
+                    NeoGeneratedTypesSupport.RefuseOwnedTupleCollections(client, tuple, ctx, ownership, existingId, parentRowId);
                     value = NSGetterEvaluator.ResolveStoredCollection(value, ctx);
+                }
                 // A detached slot's list attaches before staging, so the entry can share its row.
                 else if (referenceId is null && IsCollectionWrite(typeInfo, ctx))
                     value = NSGetterEvaluator.AttachDetachedArray(value, ctx);
@@ -6842,10 +6848,21 @@ namespace NeoCompose.Runtime
                         PrepareWrite(client, plan =>
                         {
                             NeoValueWritePayload payload;
+                            object? local = null;
+                            NeoGeneratedTypesSupport.CollectionInsertion? insertion = null;
                             if (TryGetClassValueReferenceId(args[0], entryType, ctx, out string? referenceId))
                             {
                                 RequireInterfaceSlotAdmits(client, entryType, referenceId!, rowId, null);
                                 string importedId = ImportClassValueReference(plan, client, ownership, referenceId!, ctx,
+                                    destinationParentId: rowId);
+                                payload = NeoValueWritePayload.FromValueReference(importedId, null);
+                            }
+                            // A collection a Clear or Remove let go joins as itself (dn#677).
+                            else if (list.EntryMember is ListMember or DictionaryMember
+                                && NSGetterEvaluator.FindRowReference(args[0], ctx, observe: false) is { ownership: NeoValueOwnership.Session } released
+                                && !client.TryFindOwnedParent(NeoValueOwnership.Session, released.valueId, out _, out _))
+                            {
+                                string importedId = ImportClassValueReference(plan, client, ownership, released.valueId, ctx,
                                     destinationParentId: rowId);
                                 payload = NeoValueWritePayload.FromValueReference(importedId, null);
                             }
@@ -6858,18 +6875,30 @@ namespace NeoCompose.Runtime
                                     INeoValuePayloadProvider provider => provider.ToNeoValuePayload(),
                                     _ => args[0],
                                 };
+                                // An unordered entry has one List, so another entry an
+                                // unplaced graph holds is copied.
+                                if (list.EntryMember is ListMember or DictionaryMember
+                                    && NSGetterEvaluator.FindRowReference(value, ctx, observe: false) is { ownership: NeoValueOwnership.Session } held
+                                    && client.TryFindOwnedParent(NeoValueOwnership.Session, held.valueId, out string? holder, out NeoValueOwnership holderOwnership)
+                                    && !client.IsPlacedValue(holderOwnership, holder))
+                                    value = NSGetterEvaluator.CopiedCollectionContents(value!, ctx);
                                 // A literal's local collections become the entry's rows, and
                                 // a stored one inside it shares or refuses by ownership. A
                                 // stored collection added directly keeps its untracked path.
                                 bool literal = list.EntryMember is ListMember or DictionaryMember
                                     && !TryGetValueReferenceId(value, ctx, out _);
+                                insertion = literal ? new NeoGeneratedTypesSupport.CollectionInsertion(plan, ctx, ownership) : null;
+                                if (insertion?.Reserve(list.EntryMember, value) == true)
+                                    local = value;
                                 value = NeoGeneratedTypesSupport.MaterializeCollectionAssignment(
                                     client, list.EntryMember, value, ownership, ctx, plan,
-                                    NeoGenericResolution.RowEnv(client, list.value, list.member),
-                                    literal ? new NeoGeneratedTypesSupport.CollectionInsertion(plan, ctx, ownership) : null);
+                                    NeoGenericResolution.RowEnv(client, list.value, list.member), insertion, holderId: rowId);
                                 payload = NeoValueWritePayload.FromValue(value);
                             }
                             string addedId = list.PrepareAddSerialized(plan, payload);
+                            // The local follows its entry, as an ordered List's added local does (neo-compose#3244).
+                            if (local is not null && plan.TryGet(ownership, addedId, out MemberValue? added))
+                                insertion!.Publish(list.EntryMember, local, added);
                             plan.AfterCommit(() => ctx.allocationTracker.RegisterConstructedParent(addedId, rowId));
                         }, preparedPlan);
                         break;
@@ -7006,6 +7035,8 @@ namespace NeoCompose.Runtime
                                     throw NeoCollectionErrors.ListInsertRange();
                                 if (isSet && FindSetEntry(batch, list, args[0], referenceId, ctx) is not null)
                                     return;
+                                if (args[valueIndex] is RuntimeTuple tuple)
+                                    NeoGeneratedTypesSupport.RefuseOwnedTupleCollections(client, tuple, ctx, ownership, null, list.Row.id);
                                 string childId;
                                 if (referenceId is not null)
                                 {
@@ -7226,8 +7257,16 @@ namespace NeoCompose.Runtime
                 object? value,
                 NSGetterEvaluator.Context ctx, bool add = false)
             {
-                if (value is RuntimeTuple)
+                if (value is RuntimeTuple tuple)
+                {
+                    // P223. The entry's own tuple keeps its lists (neo-compose#3257).
+                    string? existingId = client.TryGetValue(ownership, rowId, out ObjectMemberValue? parent)
+                        && parent.value is { } entries
+                        && NSGetterEvaluator.StoredDictionaryKey(parent, ownership, key, ctx, out _) is { } canonicalKey
+                        && entries.TryGetValue(canonicalKey, out string entryId) ? entryId : null;
+                    NeoGeneratedTypesSupport.RefuseOwnedTupleCollections(client, tuple, ctx, ownership, existingId, rowId);
                     value = NSGetterEvaluator.ResolveStoredCollection(value, ctx);
+                }
                 string? candidateId = TryGetClassValueReferenceId(value, entryTypeInfo, ctx, out string? id) ? id : null;
                 // A detached slot's list attaches before staging, so the entry can share its row.
                 if (candidateId is null && IsCollectionWrite(entryTypeInfo, ctx))

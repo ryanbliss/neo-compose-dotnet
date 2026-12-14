@@ -341,6 +341,42 @@ namespace NeoCompose.Runtime
             }
         }
 
+        /// <summary>
+        /// The placed parent that owns <paramref name="valueId"/>, unless its
+        /// ancestry reaches a row the write releases; else null. The probe only reads.
+        /// </summary>
+        internal string? PlacedOwnerOf(NeoValueOwnership ownership, string valueId, string? released, string? alsoReleased)
+        {
+            commitsUnderScriptBatch++;
+            try
+            {
+                if (!TryFindOwnedParent(ownership, valueId, out string? parentId, out NeoValueOwnership parentOwnership)
+                    || !IsPlacedValue(ownership, valueId))
+                    return null;
+                // A placed row's ancestry ends at its root. A tuple or collection
+                // a Clear or Remove let go of is no root.
+                string id = parentId;
+                var seen = new HashSet<string>(System.StringComparer.Ordinal);
+                while (seen.Add(id))
+                {
+                    if (id == released || id == alsoReleased)
+                        return null;
+                    if (IsBindingOwner(id))
+                        return parentId;
+                    if (!TryGetValue(parentOwnership, id, out MemberValue? held) || held.IsRemoved)
+                        return null;
+                    if (!TryFindOwnedParent(parentOwnership, id, out string? next, out parentOwnership))
+                        return held is ArrayMemberValue ? null : parentId;
+                    id = next;
+                }
+                return null;
+            }
+            finally
+            {
+                commitsUnderScriptBatch--;
+            }
+        }
+
         private static bool IsBindingOwner(string id) =>
             id.StartsWith("member:", System.StringComparison.Ordinal)
             || id.StartsWith("static:", System.StringComparison.Ordinal);

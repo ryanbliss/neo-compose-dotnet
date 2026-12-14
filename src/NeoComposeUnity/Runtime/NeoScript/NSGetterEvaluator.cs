@@ -7847,7 +7847,7 @@ namespace NeoCompose.Runtime.NeoScript
                 var values = new object?[tuple.Count];
                 for (int i = 0; i < values.Length; i++)
                     values[i] = CoerceNumericBinding(tuple[i], tupleType.elements[i].typeInfo, context, ctx);
-                return new RuntimeTuple(values, tupleType);
+                return new RuntimeTuple(values, tupleType, literal: tuple.Literal);
             }
             if (type?.type == MemberKind.Float && TryAsDouble(value, out double number))
                 return Box((double)(float)number);
@@ -12995,7 +12995,13 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 var elements = new object?[tuple.Count];
                 for (int i = 0; i < elements.Length; i++)
-                    elements[i] = ResolveCollectionValues(RuntimeCollection(ReadNestedCollectionAlias(tuple[i], ctx), ctx), ctx, exportDictionaries);
+                {
+                    object? element = RuntimeCollection(ReadNestedCollectionAlias(tuple[i], ctx), ctx);
+                    // A local Set stays itself, so the element it is stored as becomes its row.
+                    elements[i] = !exportDictionaries && element is RuntimeSet && FindRowReference(element, ctx) is null
+                        ? element
+                        : ResolveCollectionValues(element, ctx, exportDictionaries);
+                }
                 return new RuntimeTuple(elements, tuple.TypeInfo);
             }
             if (value is RuntimeSet set)

@@ -63,7 +63,7 @@ namespace NeoCompose.Runtime.NeoScript
             var elements = new object?[info.elementPointers.Length];
             for (int i = 0; i < elements.Length; i++)
                 elements[i] = CoerceNumericBinding(EvalPointer(info.elementPointers[i], scope, ctx), type.elements[i].typeInfo, "tuple element", ctx);
-            return new RuntimeTuple(elements, type, ctx);
+            return new RuntimeTuple(elements, type, ctx, literal: true);
         }
 
         private static object? EvalTupleElement(FunctionTupleElementInfo info, NeoScriptScope scope, Context ctx, bool refreshCollection = true)
