@@ -139,7 +139,7 @@
     "class DN { public Dictionary<string, Items?> D = {\"a\": new Items()}; public List<Items?> L = [new Items()]; public Items? I = new Items(); }",
     "class Hy { public static HoldNN NN = new HoldNN(); public static DN D = new DN(); }",
     "class TN { public List<List<Item>> LL = []; public Dictionary<string, List<Item>> DL = {}; public List<(List<Item>, int)> L = []; public static TN S = new TN(); }",
-    "class Tw { public List<(List<int>, int)> OT = []; @settings(kind: .Unordered) public List<(List<int>, int)> UT = []; public List<List<int>> NL = []; public static Tw A = new Tw(); public static Tw B = new Tw(); }",
+    "class Tw { public List<(List<int>, int)> OT = []; @settings(kind: .Unordered) public List<(List<int>, int)> UT = []; public List<List<int>> NL = []; public Dictionary<string, (List<int>, int)> DT = {}; public static Tw A = new Tw(); public static Tw B = new Tw(); }",
     "class Probe {",
     "  public static void PairWrite() { St.B.Pair = (3, 4); }",
     "  public static bool Pair() => St.B.Pair.Item1 == 3 && St.B.Pair.Item2 == 4;",
@@ -834,6 +834,12 @@
     "  public static bool RefuseListThenUnorderedTupleAdd() { List<int> l = [1]; Tw.B.NL = [l]; Tw.A.UT.Add((l, 2)); return true; }",
     "  public static bool RefuseUnorderedTupleLiteralThenList() { List<int> l = [1]; Tw.A.UT = [(l, 2)]; Tw.B.NL = [l]; return true; }",
     "  public static bool RefuseListThenUnorderedTupleLiteral() { List<int> l = [1]; Tw.B.NL = [l]; Tw.A.UT = [(l, 2)]; return true; }",
+    "  public static bool RefuseListThenTupleIndex() { List<int> l = [1]; Tw.B.NL = [l]; Tw.A.OT = [([0], 0)]; Tw.A.OT[0] = (l, 2); return true; }",
+    "  public static bool RefuseListThenTupleKey() { List<int> l = [1]; Tw.B.NL = [l]; Tw.A.DT[\"a\"] = (l, 2); return true; }",
+    "  public static bool RefuseListThenTupleKeyReplace() { List<int> l = [1]; Tw.B.NL = [l]; Tw.A.DT = {\"a\": ([0], 0)}; Tw.A.DT[\"a\"] = (l, 2); return true; }",
+    "  public static bool RefuseTupleIndexListInSecondTuple() { Tw.A.OT = [([1], 0)]; Tw.B.OT = [([0], 0)]; Tw.B.OT[0] = (Tw.A.OT[0].Item1, 2); return true; }",
+    "  public static bool TupleIndexRewriteKeepsOwnList() { Tw.A.OT = [([1], 0)]; var t = Tw.A.OT[0]; Tw.A.OT[0] = (t.Item1, 5); return Tw.A.OT[0].Item2 == 5 && Tw.A.OT[0].Item1.Count == 1; }",
+    "  public static bool TupleKeyRewriteKeepsOwnList() { Tw.A.DT = {\"a\": ([1], 0)}; var t = Tw.A.DT[\"a\"]; Tw.A.DT[\"a\"] = (t.Item1, 5); return Tw.A.DT[\"a\"].Item2 == 5 && Tw.A.DT[\"a\"].Item1.Count == 1; }",
     "  public static bool RefuseTupleListInSecondTuple() { List<int> l = [1]; var t = (l, 2); Tw.A.OT.Add(t); Tw.B.OT.Add(t); return true; }",
     "  public static void UnorderedTupleAddSavedWrite() { List<int> l = [1]; Tw.A.UT.Add((l, 2)); Tw.A.UT.Add(([3], 4)); l.Add(5); }",
     "  public static bool UnorderedTupleAddSaved() { var n = 0; foreach (var x in Tw.A.UT) { n += x.Item1.Count * 10 + x.Item2; } return Tw.A.UT.Count == 2 && n == 36; }",
@@ -1116,7 +1122,9 @@
     "TypedMapRemovedReleases": true,
     "StoredTypedMapRemovedShares": true,
     "TypedTupleListRemovedReleases": true,
-    "StoredTypedTupleListRemovedShares": true
+    "StoredTypedTupleListRemovedShares": true,
+    "TupleIndexRewriteKeepsOwnList": true,
+    "TupleKeyRewriteKeepsOwnList": true
   },
   "refuses": {
     "RefuseListThenTuple": "already owned",
@@ -1225,7 +1233,11 @@
     "RefuseUnorderedTupleAddThenList": "is already owned by",
     "RefuseListThenUnorderedTupleAdd": "is already owned by",
     "RefuseUnorderedTupleLiteralThenList": "is already owned by",
-    "RefuseListThenUnorderedTupleLiteral": "is already owned by"
+    "RefuseListThenUnorderedTupleLiteral": "is already owned by",
+    "RefuseListThenTupleIndex": "is already owned by",
+    "RefuseListThenTupleKey": "is already owned by",
+    "RefuseListThenTupleKeyReplace": "is already owned by",
+    "RefuseTupleIndexListInSecondTuple": "is already owned by"
   },
   "persists": {
     "Pair": true,

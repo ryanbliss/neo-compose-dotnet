@@ -14208,6 +14208,30 @@ namespace NeoCompose.Tests.P127TypesParity
             return Convert.ToSingle(result);
         }
 
+        public static string W3ClearedEntryReAdded()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "96fd0263-9b3e-4f41-8bb9-92a57f38e293");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        public static string W3ClearedEntryReAddedSaved()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "47bbd1ef-6ace-4175-a7c2-09f37f590943");
+            var result = node.InvokeStatic();
+            return (string)result!;
+        }
+
+        [NeoMemberMethod("e7cd23c6-7aa5-4672-9d42-a9611eeb1e92")]
+        public static void W3ClearedEntryReAddedSavedWrite()
+        {
+            var client = TestProjectNeo.RequireInstance().Client;
+            var node = NeoMemberNSFunction.GetOrCreateStatic(client, "e7cd23c6-7aa5-4672-9d42-a9611eeb1e92");
+            node.InvokeStatic();
+        }
+
         public static string W3IndexWriteOwnedListCopies()
         {
             var client = TestProjectNeo.RequireInstance().Client;

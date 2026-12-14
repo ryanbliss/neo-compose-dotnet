@@ -6714,8 +6714,14 @@ namespace NeoCompose.Runtime
                 string? referenceId = TryGetClassValueReferenceId(value, typeInfo, ctx, out string? id) ? id : null;
                 if (referenceId is not null)
                     RequireInterfaceSlotAdmits(client, typeInfo, referenceId, parentRowId, null);
-                if (value is RuntimeTuple)
+                if (value is RuntimeTuple tuple)
+                {
+                    // P223. The entry's own tuple keeps its lists (neo-compose#3257).
+                    string? existingId = client.TryGetValue(parentRowId, out ArrayMemberValue? parent)
+                        && parent.value is { } ids && index >= 0 && index < ids.Length ? ids[index] : null;
+                    NeoGeneratedTypesSupport.RefuseOwnedTupleCollections(client, tuple, ctx, existingId);
                     value = NSGetterEvaluator.ResolveStoredCollection(value, ctx);
+                }
                 // A detached slot's list attaches before staging, so the entry can share its row.
                 else if (referenceId is null && IsCollectionWrite(typeInfo, ctx))
                     value = NSGetterEvaluator.AttachDetachedArray(value, ctx);
@@ -6848,6 +6854,15 @@ namespace NeoCompose.Runtime
                             {
                                 RequireInterfaceSlotAdmits(client, entryType, referenceId!, rowId, null);
                                 string importedId = ImportClassValueReference(plan, client, ownership, referenceId!, ctx,
+                                    destinationParentId: rowId);
+                                payload = NeoValueWritePayload.FromValueReference(importedId, null);
+                            }
+                            // A collection a Clear or Remove let go joins as itself (dn#677).
+                            else if (list.EntryMember is ListMember or DictionaryMember
+                                && NSGetterEvaluator.FindRowReference(args[0], ctx, observe: false) is { ownership: NeoValueOwnership.Session } released
+                                && !client.TryFindOwnedParent(NeoValueOwnership.Session, released.valueId, out _, out _))
+                            {
+                                string importedId = ImportClassValueReference(plan, client, ownership, released.valueId, ctx,
                                     destinationParentId: rowId);
                                 payload = NeoValueWritePayload.FromValueReference(importedId, null);
                             }
@@ -7235,8 +7250,16 @@ namespace NeoCompose.Runtime
                 object? value,
                 NSGetterEvaluator.Context ctx, bool add = false)
             {
-                if (value is RuntimeTuple)
+                if (value is RuntimeTuple tuple)
+                {
+                    // P223. The entry's own tuple keeps its lists (neo-compose#3257).
+                    string? existingId = client.TryGetValue(ownership, rowId, out ObjectMemberValue? parent)
+                        && parent.value is { } entries
+                        && NSGetterEvaluator.StoredDictionaryKey(parent, ownership, key, ctx, out _) is { } canonicalKey
+                        && entries.TryGetValue(canonicalKey, out string entryId) ? entryId : null;
+                    NeoGeneratedTypesSupport.RefuseOwnedTupleCollections(client, tuple, ctx, existingId);
                     value = NSGetterEvaluator.ResolveStoredCollection(value, ctx);
+                }
                 string? candidateId = TryGetClassValueReferenceId(value, entryTypeInfo, ctx, out string? id) ? id : null;
                 // A detached slot's list attaches before staging, so the entry can share its row.
                 if (candidateId is null && IsCollectionWrite(entryTypeInfo, ctx))

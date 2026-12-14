@@ -4,8 +4,9 @@
 
 ## [0.85.38] - 2026-12-14
 
-- A tuple can no longer store a list that a placed slot already owns, as in `neo test` (ryanbliss/neo-compose#3257). `Store.NL = [l]` followed by `Store.Pairs.Add((l, 2))`, on an ordered or unordered list, or adding one tuple to two stored lists, now throws "already owned" where it used to store a copy. A list the tuple already holds is unchanged, and a list no placed slot owns is still copied. Call `Clone()` to store a separate copy.
+- A tuple can no longer store a list that a placed slot already owns, as in `neo test` (ryanbliss/neo-compose#3257). After `Store.NL = [l]`, each of `Store.Pairs.Add((l, 2))` (ordered or unordered), `Store.Pairs[0] = (l, 2)` and `Store.ByKey["a"] = (l, 2)` now throws "already owned" where it used to store a copy, and so does adding one tuple to two stored lists. A list the tuple already holds is unchanged, and a list no placed slot owns is still copied. Call `Clone()` to store a separate copy.
 - A local list or dictionary stays shared with an unstored holder in more cases, as in `neo test` (ryanbliss/neo-compose#3244). After `b.U2.Add(l)` on an unordered list, `l.Add(2)` changes the entry. A local list of dictionaries assigned to a field stays that field's list, so `o.Add({})` after `h.LD = o` changes `h.LD` too. Replacing a dictionary field (`h.Dict = {...}`) lets the local dictionary keep its inner lists, which other variables still share.
+- Adding an entry back to an unordered list after `Clear()` or `Remove()` keeps it the same list, as in `neo test` (#677). After `Nested.Clear(); Nested.Add(e);`, `e[0].Add(4)` changes the entry. It used to throw `List constructor field 'Item' requires a collection value`.
 
 ## [0.85.37] - 2026-12-13
 
