@@ -341,6 +341,24 @@ namespace NeoCompose.Runtime
             }
         }
 
+        /// <summary>
+        /// The placed parent that owns <paramref name="valueId"/>, unless it is
+        /// <paramref name="exceptParentId"/>; else null. The probe only reads.
+        /// </summary>
+        internal string? PlacedOwnerOf(NeoValueOwnership ownership, string valueId, string? exceptParentId)
+        {
+            commitsUnderScriptBatch++;
+            try
+            {
+                return TryFindOwnedParent(ownership, valueId, out string? parentId, out _)
+                    && parentId != exceptParentId && IsPlacedValue(ownership, valueId) ? parentId : null;
+            }
+            finally
+            {
+                commitsUnderScriptBatch--;
+            }
+        }
+
         private static bool IsBindingOwner(string id) =>
             id.StartsWith("member:", System.StringComparison.Ordinal)
             || id.StartsWith("static:", System.StringComparison.Ordinal);

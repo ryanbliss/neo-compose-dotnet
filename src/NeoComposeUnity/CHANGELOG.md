@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.85.38] - 2026-12-14
+
+- A tuple can no longer store a list that a placed slot already owns, as in `neo test` (ryanbliss/neo-compose#3257). `Store.NL = [l]` followed by `Store.Pairs.Add((l, 2))`, on an ordered or unordered list, or adding one tuple to two stored lists, now throws "already owned" where it used to store a copy. A list the tuple already holds is unchanged, and a list no placed slot owns is still copied. Call `Clone()` to store a separate copy.
+- A local list or dictionary stays shared with an unstored holder in more cases, as in `neo test` (ryanbliss/neo-compose#3244). After `b.U2.Add(l)` on an unordered list, `l.Add(2)` changes the entry. A local list of dictionaries assigned to a field stays that field's list, so `o.Add({})` after `h.LD = o` changes `h.LD` too. Replacing a dictionary field (`h.Dict = {...}`) lets the local dictionary keep its inner lists, which other variables still share.
+
 ## [0.85.37] - 2026-12-13
 
 - NeoScript can build a `Color` from computed components with `new Color(r, g, b)` or `new Color(r, g, b, a)` (ryanbliss/neo-compose#2414). Alpha is 1 when left out. A channel outside 0 to 1, or one that is not a finite number, throws, as a stored Color write already does. A project that computes a `new Color(...)` needs this version; earlier versions throw `Unsupported vector constructor 'Color'`.

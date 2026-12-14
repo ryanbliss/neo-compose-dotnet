@@ -7238,8 +7238,11 @@ namespace NeoCompose.Runtime
                 || value is string[] || value is IDictionary<string, string>
                 || member is not (ListMember or DictionaryMember or TupleMember))
                 return value;
-            if (value is NeoScript.RuntimeTuple)
+            if (value is NeoScript.RuntimeTuple tuple)
+            {
+                RefuseOwnedTupleCollections(client, tuple, ctx, currentDestinationValueId);
                 value = NeoScript.NSGetterEvaluator.ResolveStoredCollection(value, ctx);
+            }
             // A tuple's local collection element becomes its row, as a tuple entry's does.
             insertion ??= new CollectionInsertion(plan, ctx, ownership, trackCollections: member is TupleMember && plan is not null);
             var rows = new List<MemberValue>();
@@ -7254,6 +7257,25 @@ namespace NeoCompose.Runtime
                     ? new TupleAssignment(plan, ctx, ownership, currentDestinationValueId) : null,
                 initializerDefault: initializerDefault);
             return CallSiteWritePayload(payload, rows);
+        }
+
+        /// <summary>
+        /// P223. A tuple can't store a collection another placed slot owns; the
+        /// tuple <paramref name="tupleId"/> rewrites keeps its own (neo-compose#3257).
+        /// </summary>
+        internal static void RefuseOwnedTupleCollections(NeoClient client, NeoScript.RuntimeTuple tuple,
+            NeoScript.NSGetterEvaluator.Context ctx, string? tupleId)
+        {
+            for (int index = 0; index < tuple.Count; index++)
+            {
+                object? element = tuple[index];
+                if (element is NeoScript.RuntimeTuple nested)
+                    RefuseOwnedTupleCollections(client, nested, ctx, tupleId);
+                else if (element is object?[] or NeoScript.RuntimeSet or NeoScript.RuntimeDictionary
+                    && NeoScript.NSGetterEvaluator.FindRowReference(element, ctx, observe: false) is { } row
+                    && client.PlacedOwnerOf(row.ownership, row.valueId, tupleId) is { } owner)
+                    throw new NeoScript.NSGetterRuntimeError(client.OwnershipError(row.valueId, owner, null));
+            }
         }
 
         private static void MaterializeDeclaredConstructorFieldPayloads(

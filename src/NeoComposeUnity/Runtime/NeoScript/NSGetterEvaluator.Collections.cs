@@ -93,7 +93,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         // Field handles copy into another field. Only an unowned local list
         // can bind its identity to the destination. Class aliases use the existing
-        // retained-class path; dictionary, tuple and generic entries still copy.
+        // retained-class path; tuple and generic entries still copy.
         internal static RuntimeListIdentity? AssignedListIdentity(object? value, ListMember member, Context ctx,
             IReadOnlyDictionary<string, NeoGenericEnvEntry>? targetEnv = null)
         {
@@ -108,7 +108,7 @@ namespace NeoCompose.Runtime.NeoScript
                     entry,
                     NeoGenericResolution.SlotRowEnv(ctx.client, member, targetEnv ?? member.ownerEnvironment, null));
             }
-            if (entry is DictionaryMember or TupleMember or GenericMember
+            if (entry is TupleMember or GenericMember
                 || value is not object?[] array
                 || (FindRowReference(array, ctx) is { } reference
                     && ctx.allocationTracker.LocalSelections?.IsPublicationLocal(array, reference) != true)
@@ -157,7 +157,8 @@ namespace NeoCompose.Runtime.NeoScript
             if (outgoing is not null && outgoingReference is { } previous
                 && ctx.client.ReadValue(ownership, valueId, ref previous.node) is { } previousRow)
             {
-                object snapshot = CopiedCollectionContents(UnwrapCached(previousRow, ctx, ownership, member, previous.node)!, ctx);
+                // The local keeps its entries, as a replaced list's local does (neo-compose#3244).
+                object snapshot = CopiedCollectionContents(UnwrapCached(previousRow, ctx, ownership, member, previous.node)!, ctx, shallow: true);
                 foreach (object alias in aliases)
                     plan.HeldBy?.TrackAttachment(alias);
                 plan.AfterCommit(() =>

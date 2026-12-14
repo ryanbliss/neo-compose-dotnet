@@ -139,6 +139,7 @@
     "class DN { public Dictionary<string, Items?> D = {\"a\": new Items()}; public List<Items?> L = [new Items()]; public Items? I = new Items(); }",
     "class Hy { public static HoldNN NN = new HoldNN(); public static DN D = new DN(); }",
     "class TN { public List<List<Item>> LL = []; public Dictionary<string, List<Item>> DL = {}; public List<(List<Item>, int)> L = []; public static TN S = new TN(); }",
+    "class Tw { public List<(List<int>, int)> OT = []; @settings(kind: .Unordered) public List<(List<int>, int)> UT = []; public List<List<int>> NL = []; public static Tw A = new Tw(); public static Tw B = new Tw(); }",
     "class Probe {",
     "  public static void PairWrite() { St.B.Pair = (3, 4); }",
     "  public static bool Pair() => St.B.Pair.Item1 == 3 && St.B.Pair.Item2 == 4;",
@@ -825,6 +826,17 @@
     "  public static bool StoredTypedListRemovedShares() { Item x = new(); x.V = 7; TN.S.LL.Add([x]); TN.S.LL.RemoveAt(0); St.C.Values.Add(x); return St.C.Values[St.C.Values.Count - 1].V == 7; }",
     "  public static bool StoredTypedMapRemovedShares() { Item x = new(); x.V = 7; TN.S.DL[\"a\"] = [x]; TN.S.DL.Remove(\"a\"); St.C.Values.Add(x); return St.C.Values[St.C.Values.Count - 1].V == 7; }",
     "  public static bool StoredTypedTupleListRemovedShares() { Item x = new(); x.V = 7; TN.S.L.Add(([x], 2)); TN.S.L.RemoveAt(0); St.C.Values.Add(x); return St.C.Values[St.C.Values.Count - 1].V == 7; }",
+    "  public static bool RefuseTupleAddThenList() { List<int> l = [1]; Tw.A.OT.Add((l, 2)); Tw.B.NL = [l]; return true; }",
+    "  public static bool RefuseListThenTupleAdd() { List<int> l = [1]; Tw.B.NL = [l]; Tw.A.OT.Add((l, 2)); return true; }",
+    "  public static bool RefuseTupleLiteralThenList() { List<int> l = [1]; Tw.A.OT = [(l, 2)]; Tw.B.NL = [l]; return true; }",
+    "  public static bool RefuseListThenTupleLiteral() { List<int> l = [1]; Tw.B.NL = [l]; Tw.A.OT = [(l, 2)]; return true; }",
+    "  public static bool RefuseUnorderedTupleAddThenList() { List<int> l = [1]; Tw.A.UT.Add((l, 2)); Tw.B.NL = [l]; return true; }",
+    "  public static bool RefuseListThenUnorderedTupleAdd() { List<int> l = [1]; Tw.B.NL = [l]; Tw.A.UT.Add((l, 2)); return true; }",
+    "  public static bool RefuseUnorderedTupleLiteralThenList() { List<int> l = [1]; Tw.A.UT = [(l, 2)]; Tw.B.NL = [l]; return true; }",
+    "  public static bool RefuseListThenUnorderedTupleLiteral() { List<int> l = [1]; Tw.B.NL = [l]; Tw.A.UT = [(l, 2)]; return true; }",
+    "  public static bool RefuseTupleListInSecondTuple() { List<int> l = [1]; var t = (l, 2); Tw.A.OT.Add(t); Tw.B.OT.Add(t); return true; }",
+    "  public static void UnorderedTupleAddSavedWrite() { List<int> l = [1]; Tw.A.UT.Add((l, 2)); Tw.A.UT.Add(([3], 4)); l.Add(5); }",
+    "  public static bool UnorderedTupleAddSaved() { var n = 0; foreach (var x in Tw.A.UT) { n += x.Item1.Count * 10 + x.Item2; } return Tw.A.UT.Count == 2 && n == 36; }",
     "}"
   ],
   "returns": {
@@ -1204,7 +1216,16 @@
     "RefuseFreeBoxLocalTuples": "is already owned by",
     "RefuseReplacedFieldRestored": "is already owned by",
     "RefuseReplacedFieldRestoredDictList": "is already owned by",
-    "RefuseReplacedFieldPlacedAgain": "is already owned by"
+    "RefuseReplacedFieldPlacedAgain": "is already owned by",
+    "RefuseTupleListInSecondTuple": "is already owned by",
+    "RefuseTupleAddThenList": "is already owned by",
+    "RefuseListThenTupleAdd": "is already owned by",
+    "RefuseTupleLiteralThenList": "is already owned by",
+    "RefuseListThenTupleLiteral": "is already owned by",
+    "RefuseUnorderedTupleAddThenList": "is already owned by",
+    "RefuseListThenUnorderedTupleAdd": "is already owned by",
+    "RefuseUnorderedTupleLiteralThenList": "is already owned by",
+    "RefuseListThenUnorderedTupleLiteral": "is already owned by"
   },
   "persists": {
     "Pair": true,
@@ -1361,6 +1382,7 @@
     "ReloadStoredEntryKeepsOwned": true,
     "ReloadWrittenDictEntryKeepsOwned": true,
     "ReloadReplacedThenOwned": true,
-    "GwDict": true
+    "GwDict": true,
+    "UnorderedTupleAddSaved": true
   }
 }

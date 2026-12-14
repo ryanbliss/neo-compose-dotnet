@@ -1401,7 +1401,7 @@
     {
       "id": "class:5bbe5e7e-9e82-4661-aac0-7959fdb89701",
       "path": "Generated/Classes/Probe.g.cs",
-      "hash": "0111fd470d5fc3a84aab636c528886701185c6690a5c5b038feecc5f57107ad2"
+      "hash": "3c6e2591ce8eb79745db092af31ffc52d05da1691aca2887e9f80392e8c64f61"
     },
     {
       "id": "class:cd610655-92ee-4994-b48e-4ef5c0507d51",
@@ -2109,6 +2109,21 @@
       "hash": "4f8070f802dd38280a0d035a27716068b33c1d59f2616ed712732020138e974a"
     },
     {
+      "id": "class:efbc9b43-6028-4d77-bfde-5b047df26538",
+      "path": "Generated/Classes/W3Bag.g.cs",
+      "hash": "cf86b6c0e18246de33f9bddc28cbc047715693c1feff2a0606295dcbcecea64e"
+    },
+    {
+      "id": "class:f6c13d14-4910-410f-95f6-b49c55086cde",
+      "path": "Generated/Classes/W3Pet.g.cs",
+      "hash": "09ba598d561b8b7b01574d344df76d58b8ec307123037b4cf5472dd54fe21b13"
+    },
+    {
+      "id": "class:982da274-da8a-46c7-99e6-0231bedb5ad5",
+      "path": "Generated/Classes/W3Store.g.cs",
+      "hash": "b60026233720393425b3dc95515ced2eb3b41e2090e8ac77504a301b9014d638"
+    },
+    {
       "id": "class:07380d64-9551-4ae9-8726-a88f831c64a2",
       "path": "Generated/Classes/Watch.g.cs",
       "hash": "e34e36dc5a034231d06326daa551660a31524e6fdfea6f268a43d2f7d81df9e5"
@@ -2321,7 +2336,7 @@
     {
       "id": "project:factories",
       "path": "Generated/TestProjectNeo.Factories.g.cs",
-      "hash": "fee2c29c14db9bdcae95cd1f17df218912f8193432924912bfd700af770d68b7"
+      "hash": "745c39c80d367e0c2648bf0779919f8ab8ba4382926a7799da1cf328f642eaff"
     },
     {
       "id": "project:functions",

@@ -6842,6 +6842,8 @@ namespace NeoCompose.Runtime
                         PrepareWrite(client, plan =>
                         {
                             NeoValueWritePayload payload;
+                            object? local = null;
+                            NeoGeneratedTypesSupport.CollectionInsertion? insertion = null;
                             if (TryGetClassValueReferenceId(args[0], entryType, ctx, out string? referenceId))
                             {
                                 RequireInterfaceSlotAdmits(client, entryType, referenceId!, rowId, null);
@@ -6863,13 +6865,18 @@ namespace NeoCompose.Runtime
                                 // stored collection added directly keeps its untracked path.
                                 bool literal = list.EntryMember is ListMember or DictionaryMember
                                     && !TryGetValueReferenceId(value, ctx, out _);
+                                insertion = literal ? new NeoGeneratedTypesSupport.CollectionInsertion(plan, ctx, ownership) : null;
+                                if (insertion?.Reserve(list.EntryMember, value) == true)
+                                    local = value;
                                 value = NeoGeneratedTypesSupport.MaterializeCollectionAssignment(
                                     client, list.EntryMember, value, ownership, ctx, plan,
-                                    NeoGenericResolution.RowEnv(client, list.value, list.member),
-                                    literal ? new NeoGeneratedTypesSupport.CollectionInsertion(plan, ctx, ownership) : null);
+                                    NeoGenericResolution.RowEnv(client, list.value, list.member), insertion);
                                 payload = NeoValueWritePayload.FromValue(value);
                             }
                             string addedId = list.PrepareAddSerialized(plan, payload);
+                            // The local follows its entry, as an ordered List's added local does (neo-compose#3244).
+                            if (local is not null && plan.TryGet(ownership, addedId, out MemberValue? added))
+                                insertion!.Publish(list.EntryMember, local, added);
                             plan.AfterCommit(() => ctx.allocationTracker.RegisterConstructedParent(addedId, rowId));
                         }, preparedPlan);
                         break;
@@ -7006,6 +7013,8 @@ namespace NeoCompose.Runtime
                                     throw NeoCollectionErrors.ListInsertRange();
                                 if (isSet && FindSetEntry(batch, list, args[0], referenceId, ctx) is not null)
                                     return;
+                                if (args[valueIndex] is RuntimeTuple tuple)
+                                    NeoGeneratedTypesSupport.RefuseOwnedTupleCollections(client, tuple, ctx, null);
                                 string childId;
                                 if (referenceId is not null)
                                 {
