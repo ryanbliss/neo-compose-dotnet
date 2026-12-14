@@ -17,8 +17,8 @@ namespace NeoCompose.Tests
         [TestCaseSource(nameof(Cases))]
         public void CapturedReadsMatchCli(string name) => NeoSourceParityFixture.AssertTrueCase(FixtureFile, name);
 
-        // A placed tuple's list has one owner, so it can't join a second
-        // tuple (neo-compose#3257); ClassListCopyClone and
+        // A placed class value has one owner, so one already in a placed
+        // tuple can't join a second one; ClassListCopyClone and
         // ClassPairWriteBackClone copy it instead. An unplaced bag shares it,
         // as C# does (ClassListCopyControl, ClassPairWriteBack). The CLI
         // refuses the placed one too.
@@ -27,7 +27,7 @@ namespace NeoCompose.Tests
         public void AnOwnedClassValueCantJoinASecondStoredTuple(string name)
         {
             Exception error = Assert.Catch(() => NeoSourceParityFixture.AssertTrueCase(FixtureFile, name));
-            StringAssert.Contains("A value is already owned by 'Bag.CRows[0].Item1'", error.ToString());
+            StringAssert.Contains("A value of type 'Item' is already owned by 'Bag.CRows[0].Item1[0]'", error.ToString());
         }
 
         [TestCase("Get")]

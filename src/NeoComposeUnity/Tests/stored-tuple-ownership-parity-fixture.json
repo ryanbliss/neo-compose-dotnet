@@ -139,7 +139,7 @@
     "class DN { public Dictionary<string, Items?> D = {\"a\": new Items()}; public List<Items?> L = [new Items()]; public Items? I = new Items(); }",
     "class Hy { public static HoldNN NN = new HoldNN(); public static DN D = new DN(); }",
     "class TN { public List<List<Item>> LL = []; public Dictionary<string, List<Item>> DL = {}; public List<(List<Item>, int)> L = []; public static TN S = new TN(); }",
-    "class Tw { public List<(List<int>, int)> OT = []; @settings(kind: .Unordered) public List<(List<int>, int)> UT = []; public List<List<int>> NL = []; public Dictionary<string, (List<int>, int)> DT = {}; public static Tw A = new Tw(); public static Tw B = new Tw(); }",
+    "class Tw { public ((List<int>, int), int) NT = (([], 0), 0); public (Dictionary<string, int>, int) DP = ({}, 0); public (Set<int>, int) SP = ([], 0); public List<(List<int>, int)> OT = []; @settings(kind: .Unordered) public List<(List<int>, int)> UT = []; public List<List<int>> NL = []; public Dictionary<string, (List<int>, int)> DT = {}; public static Tw A = new Tw(); public static Tw B = new Tw(); }",
     "class Probe {",
     "  public static void PairWrite() { St.B.Pair = (3, 4); }",
     "  public static bool Pair() => St.B.Pair.Item1 == 3 && St.B.Pair.Item2 == 4;",
@@ -843,6 +843,13 @@
     "  public static bool RefuseTupleListInSecondTuple() { List<int> l = [1]; var t = (l, 2); Tw.A.OT.Add(t); Tw.B.OT.Add(t); return true; }",
     "  public static void UnorderedTupleAddSavedWrite() { List<int> l = [1]; Tw.A.UT.Add((l, 2)); Tw.A.UT.Add(([3], 4)); l.Add(5); }",
     "  public static bool UnorderedTupleAddSaved() { var n = 0; foreach (var x in Tw.A.UT) { n += x.Item1.Count * 10 + x.Item2; } return Tw.A.UT.Count == 2 && n == 36; }",
+    "  public static bool SwapWholeTuples() { Tw.A.OT = [([1], 0), ([2, 3], 1)]; var a = Tw.A.OT[0]; var b = Tw.A.OT[1]; Tw.A.OT[0] = b; Tw.A.OT[1] = a; return Tw.A.OT[0].Item1.Count == 2 && Tw.A.OT[1].Item1.Count == 1; }",
+    "  public static bool NestedTupleRewrite() { Tw.A.NT = (([1], 0), 0); var t = Tw.A.NT; Tw.A.NT = ((t.Item1.Item1, 5), 6); return Tw.A.NT.Item1.Item1.Count == 1 && Tw.A.NT.Item1.Item2 == 5; }",
+    "  public static bool ClearedTupleList() { Tw.A.UT.Add(([1], 0)); (List<int>, int) e = ([], 0); foreach (var x in Tw.A.UT) { e = x; } Tw.A.UT.Clear(); Tw.B.OT.Add((e.Item1, 2)); return Tw.B.OT[0].Item1.Count == 1; }",
+    "  public static bool FilteredTupleCopy() { Tw.A.OT = [([1], 0), ([2, 3], 1)]; Tw.B.OT = Tw.A.OT.Where(x => x.Item2 == 1).ToList(); Tw.A.OT[1].Item1.Add(4); return Tw.B.OT[0].Item1.Count == 2; }",
+    "  public static bool RefuseDictionaryInTuple() { Tw.A.DP = ({\"a\": 1}, 1); Tw.B.DP = (Tw.A.DP.Item1, 2); return true; }",
+    "  public static bool RefuseSetInTuple() { Set<int> s = [1]; Tw.A.SP = (s, 1); Tw.B.SP = (s, 2); return true; }",
+    "  public static bool RefuseDefaultListInTuple() { Tw.A.OT.Add((St.B.Values, 1)); return true; }",
     "}"
   ],
   "returns": {
@@ -1124,7 +1131,11 @@
     "TypedTupleListRemovedReleases": true,
     "StoredTypedTupleListRemovedShares": true,
     "TupleIndexRewriteKeepsOwnList": true,
-    "TupleKeyRewriteKeepsOwnList": true
+    "TupleKeyRewriteKeepsOwnList": true,
+    "SwapWholeTuples": true,
+    "NestedTupleRewrite": true,
+    "ClearedTupleList": true,
+    "FilteredTupleCopy": true
   },
   "refuses": {
     "RefuseListThenTuple": "already owned",
@@ -1237,7 +1248,10 @@
     "RefuseListThenTupleIndex": "is already owned by",
     "RefuseListThenTupleKey": "is already owned by",
     "RefuseListThenTupleKeyReplace": "is already owned by",
-    "RefuseTupleIndexListInSecondTuple": "is already owned by"
+    "RefuseTupleIndexListInSecondTuple": "is already owned by",
+    "RefuseDictionaryInTuple": "is already owned by",
+    "RefuseSetInTuple": "is already owned by",
+    "RefuseDefaultListInTuple": "is already owned by"
   },
   "persists": {
     "Pair": true,

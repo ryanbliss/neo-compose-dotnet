@@ -14,8 +14,14 @@ namespace NeoCompose.Runtime.NeoScript
     {
         private readonly object?[] elements;
         internal readonly TupleTypeInfo TypeInfo;
+        /// <summary>
+        /// Built by a tuple literal. A stored write checks the owners of its
+        /// collections; a tuple read from a slot is copied (neo-compose#3257).
+        /// </summary>
+        internal readonly bool Literal;
 
-        internal RuntimeTuple(object?[] elements, TupleTypeInfo typeInfo, NSGetterEvaluator.Context? ctx = null, bool structuralRest = false)
+        internal RuntimeTuple(object?[] elements, TupleTypeInfo typeInfo, NSGetterEvaluator.Context? ctx = null, bool structuralRest = false,
+            bool literal = false)
         {
             if (elements.Length < (structuralRest ? 1 : 2))
                 throw new NSGetterRuntimeError("A tuple needs at least two elements.");
@@ -23,6 +29,7 @@ namespace NeoCompose.Runtime.NeoScript
                 throw new NSGetterRuntimeError("Tuple value and type arities differ.");
             this.elements = (object?[])elements.Clone();
             TypeInfo = typeInfo;
+            Literal = literal;
             // Tuple slots retain the shared identity of captured lists.
             for (int i = 0; i < elements.Length; i++)
                 if (typeInfo.elements[i].typeInfo.type == MemberKind.List && elements[i] is object?[] list)

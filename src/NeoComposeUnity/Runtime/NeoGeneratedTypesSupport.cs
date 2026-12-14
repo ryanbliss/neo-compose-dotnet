@@ -6995,6 +6995,10 @@ namespace NeoCompose.Runtime
                 boxedRefusal = refusal;
             }
 
+            /// <summary>Whether a whole assignment replaces the collection <see cref="Replacing"/>.</summary>
+            internal bool ReplacesCollection => root.assignment;
+            internal string? Replacing => root.replacing;
+
             /// <summary>Tracks the collections a whole assignment to a List or Dictionary slot holds.</summary>
             internal static CollectionInsertion Assignment(NeoWritePlan plan, NeoScript.NSGetterEvaluator.Context context,
                 NeoValueOwnership ownership, string? replacing) =>
@@ -7229,7 +7233,8 @@ namespace NeoCompose.Runtime
             IReadOnlyDictionary<string, NeoGenericEnvEntry>? targetEnv = null,
             CollectionInsertion? insertion = null,
             string? currentDestinationValueId = null,
-            bool initializerDefault = false)
+            bool initializerDefault = false,
+            string? holderId = null)
         {
             // An initializer's default is checked per element, where a type argument may hold null.
             if (!initializerDefault)
@@ -7240,7 +7245,7 @@ namespace NeoCompose.Runtime
                 return value;
             if (value is NeoScript.RuntimeTuple tuple)
             {
-                RefuseOwnedTupleCollections(client, tuple, ctx, currentDestinationValueId);
+                RefuseOwnedTupleCollections(client, tuple, ctx, ownership, currentDestinationValueId, holderId);
                 value = NeoScript.NSGetterEvaluator.ResolveStoredCollection(value, ctx);
             }
             // A tuple's local collection element becomes its row, as a tuple entry's does.
@@ -7260,20 +7265,55 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// P223. A tuple can't store a collection another placed slot owns; the
-        /// tuple <paramref name="tupleId"/> rewrites keeps its own (neo-compose#3257).
+        /// P223. A tuple literal can't store a collection another placed slot
+        /// owns (neo-compose#3257); a tuple read whole from a slot is copied.
+        /// The rows the write releases keep their collections: the tuple
+        /// <paramref name="tupleId"/> it rewrites and the collection
+        /// <paramref name="replacedId"/> it replaces. An unplaced
+        /// <paramref name="holderId"/> only refers to the collection.
         /// </summary>
         internal static void RefuseOwnedTupleCollections(NeoClient client, NeoScript.RuntimeTuple tuple,
-            NeoScript.NSGetterEvaluator.Context ctx, string? tupleId)
+            NeoScript.NSGetterEvaluator.Context ctx, NeoValueOwnership ownership, string? tupleId,
+            string? holderId, string? replacedId = null)
+        {
+            if (!tuple.Literal || ((tupleId ?? holderId) is { } destination && !IsPlacedDestination(client, ownership, destination, ctx)))
+                return;
+            RefuseOwnedCollections(client, tuple, ctx, tupleId, replacedId);
+        }
+
+        // The object a constructor builds is placed only once the constructor returns.
+        private static bool IsPlacedDestination(NeoClient client, NeoValueOwnership ownership, string destination,
+            NeoScript.NSGetterEvaluator.Context ctx)
+        {
+            if (!client.IsPlacedValue(ownership, destination))
+                return false;
+            if (ctx.thisValue is not { } self || !ctx.IsConstructing(self)
+                || NeoScript.NSGetterEvaluator.FindRowReference(self, ctx, observe: false) is not { } built)
+                return true;
+            string root = destination;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            while (client.TryFindOwnedParent(ownership, root, out string? parent, out ownership))
+            {
+                if (!seen.Add(root))
+                    return false;
+                root = parent;
+            }
+            return root != built.valueId;
+        }
+
+        private static void RefuseOwnedCollections(NeoClient client, NeoScript.RuntimeTuple tuple,
+            NeoScript.NSGetterEvaluator.Context ctx, string? tupleId, string? replacedId)
         {
             for (int index = 0; index < tuple.Count; index++)
             {
                 object? element = tuple[index];
-                if (element is NeoScript.RuntimeTuple nested)
-                    RefuseOwnedTupleCollections(client, nested, ctx, tupleId);
-                else if (element is object?[] or NeoScript.RuntimeSet or NeoScript.RuntimeDictionary
+                if (element is NeoScript.RuntimeTuple { Literal: true } nested)
+                    RefuseOwnedCollections(client, nested, ctx, tupleId, replacedId);
+                // A stored Dictionary reads as a record of its entries.
+                else if (element is object?[] or NeoScript.RuntimeSet or IDictionary<string, object?>
                     && NeoScript.NSGetterEvaluator.FindRowReference(element, ctx, observe: false) is { } row
-                    && client.PlacedOwnerOf(row.ownership, row.valueId, tupleId) is { } owner)
+                    && row.CollectionMember(client) is ListMember or DictionaryMember
+                    && client.PlacedOwnerOf(row.ownership, row.valueId, tupleId, replacedId) is { } owner)
                     throw new NeoScript.NSGetterRuntimeError(client.OwnershipError(row.valueId, owner, null));
             }
         }
@@ -8852,6 +8892,14 @@ namespace NeoCompose.Runtime
             }
             else if (member is TupleMember tupleMember)
             {
+                // A whole assignment copies the lists of a tuple read from a slot. A
+                // literal's lists move only out of the collection it replaces.
+                if (insertion is { ReplacesCollection: true } && suppliedValue is NeoScript.RuntimeTuple entry)
+                {
+                    RefuseOwnedTupleCollections(client, entry, insertion.context, insertion.ownership, null,
+                        insertion.Replacing, insertion.Replacing);
+                    suppliedValue = NeoScript.NSGetterEvaluator.ResolveStoredCollection(entry, insertion.context);
+                }
                 int count = suppliedValue switch
                 {
                     NeoScript.RuntimeTuple tuple => tuple.Count,

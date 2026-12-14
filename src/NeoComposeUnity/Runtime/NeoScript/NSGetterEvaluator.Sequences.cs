@@ -819,7 +819,7 @@ namespace NeoCompose.Runtime.NeoScript
                         replacements[index] = retained;
                     }
                 }
-                return replacements is null ? tuple : new RuntimeTuple(replacements, tuple.TypeInfo);
+                return replacements is null ? tuple : new RuntimeTuple(replacements, tuple.TypeInfo, literal: tuple.Literal);
             }
             if (value is NeoObjectRecord or NeoScriptObject)
                 return value;
