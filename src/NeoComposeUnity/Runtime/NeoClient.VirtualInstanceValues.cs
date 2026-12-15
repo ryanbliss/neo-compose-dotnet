@@ -134,6 +134,12 @@ namespace NeoCompose.Runtime
             return true;
         }
 
+        /// <summary>
+        /// Set by tests. A replay then also does the work each of its
+        /// shortcuts skips, and throws where the results differ.
+        /// </summary>
+        internal static bool VerifiesReplayShortcuts;
+
         private (string temporaryId, ObjectMemberValue durableRoot)? storedConstructorReplayRoot;
 
         internal StoredConstructorReplayRootScope BindStoredConstructorReplayRoot(ObjectMemberValue temporaryRoot)
@@ -1962,7 +1968,8 @@ namespace NeoCompose.Runtime
                 root.instanceConstructorId,
                 replayArguments.ToArray(),
                 classArguments,
-                root.genericBindings);
+                root.genericBindings,
+                constructor is null ? null : stored);
         }
 
         /// <summary>

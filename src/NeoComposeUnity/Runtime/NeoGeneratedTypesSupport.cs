@@ -5672,7 +5672,8 @@ namespace NeoCompose.Runtime
             IReadOnlyList<RuntimeConstructorField> fields,
             NeoScript.NSGetterEvaluator.Context ctx,
             Action<NeoScript.NSGetterEvaluator.Context, int>? evaluateFieldValues = null,
-            bool replayDefaultRoot = false)
+            bool replayDefaultRoot = false,
+            IReadOnlyDictionary<string, JToken?>? replayedArguments = null)
         {
             NeoClient client = resolved.client;
             var hostOut = NeoOutArgument.Bind(ref argumentValues, resolved.link.record?.argumentTypes ?? Array.Empty<FunctionArgumentTypeInfo>());
@@ -5774,7 +5775,8 @@ namespace NeoCompose.Runtime
                         argumentValues,
                         root.id,
                         ctx,
-                        scope);
+                        scope,
+                        replayedArguments);
                     ReplayImmutableMembers(client, root, ctx);
                 }
                 catch
@@ -5810,7 +5812,8 @@ namespace NeoCompose.Runtime
             object?[] argumentValues,
             string rootValueId,
             NeoScript.NSGetterEvaluator.Context ctx,
-            NeoConstructionScope scope)
+            NeoConstructionScope scope,
+            IReadOnlyDictionary<string, JToken?>? replayedArguments)
         {
             if (!client.TryGetValue(
                     NeoValueOwnership.Session,
@@ -5826,7 +5829,7 @@ namespace NeoCompose.Runtime
                 SerializeConstructionProvenanceArgs(
                     client,
                     resolved.link.record,
-                    CollectConstructionProvenanceArgs(client, resolved, argumentValues, ctx, deferLiterals: false, scope)));
+                    CollectConstructionProvenanceArgs(client, resolved, argumentValues, ctx, deferLiterals: false, scope, replayedArguments: replayedArguments)));
         }
 
         /// <summary>
@@ -5843,7 +5846,11 @@ namespace NeoCompose.Runtime
         /// or <see cref="OmittedArgument"/>. With
         /// <paramref name="deferLiterals"/>, a local array or tuple of literal
         /// leaves is recorded as a copy, so a construction that never attaches
-        /// never publishes argument rows or serializes its literals.
+        /// never publishes argument rows or serializes its literals. A stored
+        /// replay decoded its arguments from <paramref name="replayedArguments"/>,
+        /// the recipe it replays, so a structured value records as the token
+        /// it was decoded from. The two recipes share that token: a recipe
+        /// changes by replacing an entry, never by editing a token.
         /// </summary>
         private static object?[] CollectConstructionProvenanceArgs(
             NeoClient client,
@@ -5852,7 +5859,8 @@ namespace NeoCompose.Runtime
             NeoScript.NSGetterEvaluator.Context ctx,
             bool deferLiterals,
             NeoConstructionScope? construction = null,
-            NeoScript.NeoScriptObject? detached = null)
+            NeoScript.NeoScriptObject? detached = null,
+            IReadOnlyDictionary<string, JToken?>? replayedArguments = null)
         {
             ConstructorRecord? record = resolved.link.record;
             if (record is null || record.argumentTypes.Length == 0)
@@ -5962,6 +5970,21 @@ namespace NeoCompose.Runtime
                 else if (value is object?[] entries && IsLiteralLeafArray(entries))
                 {
                     recorded[index] = deferLiterals ? CloneLiteralLeafArray(entries) : entries;
+                }
+                else if (replayedArguments is not null
+                    && replayedArguments.TryGetValue(NeoClient.ConstructorParameterId(record, index), out JToken? replayed)
+                    && replayed is not null)
+                {
+                    if (NeoClient.VerifiesReplayShortcuts)
+                    {
+                        JToken? serialized = NeoClient.ConstructorArgumentToken(value, argumentType, argument.name);
+                        if (!JToken.DeepEquals(replayed, serialized))
+                        {
+                            throw new InvalidOperationException(
+                                $"Replayed argument '{argument.name}' of constructor '{record.id}' records as {serialized?.ToString(Newtonsoft.Json.Formatting.None)}, not as the token it replayed, {replayed.ToString(Newtonsoft.Json.Formatting.None)}.");
+                        }
+                    }
+                    recorded[index] = replayed;
                 }
                 else
                 {
@@ -6787,7 +6810,8 @@ namespace NeoCompose.Runtime
             string? constructorId,
             NeoDeclaredConstructorArgument[] arguments,
             IReadOnlyDictionary<string, TypeBinding>? classArguments,
-            IReadOnlyDictionary<string, TypeBinding>? storedGenericBindings)
+            IReadOnlyDictionary<string, TypeBinding>? storedGenericBindings,
+            IReadOnlyDictionary<string, JToken?>? replayedArguments = null)
         {
             return EvaluateDeclaredConstructorCore(
                 client,
@@ -6798,7 +6822,8 @@ namespace NeoCompose.Runtime
                 classArguments,
                 storedGenericBindings,
                 out _,
-                replayStoredInstance: true);
+                replayStoredInstance: true,
+                replayedArguments);
         }
 
         /// <summary>
@@ -6845,7 +6870,8 @@ namespace NeoCompose.Runtime
             IReadOnlyDictionary<string, TypeBinding>? classArguments,
             IReadOnlyDictionary<string, TypeBinding>? storedGenericBindings,
             out NeoScript.NSGetterEvaluator.Context ctx,
-            bool replayStoredInstance = false)
+            bool replayStoredInstance = false,
+            IReadOnlyDictionary<string, JToken?>? replayedArguments = null)
         {
             if (client is null)
                 throw new ArgumentNullException(nameof(client));
@@ -6918,7 +6944,8 @@ namespace NeoCompose.Runtime
                 argumentValues,
                 callSiteFields,
                 ctx,
-                replayDefaultRoot: replayStoredInstance);
+                replayDefaultRoot: replayStoredInstance,
+                replayedArguments: replayedArguments);
         }
 
         /// <summary>

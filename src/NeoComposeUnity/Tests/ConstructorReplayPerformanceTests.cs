@@ -68,29 +68,39 @@ namespace NeoCompose.Tests
             int constructions = 0;
             int repeatReplays = 0;
             int repeatConstructions = 0;
-            for (int trial = 0; trial < Trials; trial++)
+            // The passes time the replay a game runs, which verifies no shortcut.
+            bool verifies = NeoClient.VerifiesReplayShortcuts;
+            NeoClient.VerifiesReplayShortcuts = false;
+            try
             {
-                GC.Collect();
-                var client = (NeoClient)construct.Invoke(new object?[]
+                for (int trial = 0; trial < Trials; trial++)
                 {
-                    new Loader(data), null, null, null, null, true, NeoValueOwnership.Save,
-                });
-                try
-                {
-                    load.Measure(trial, allocated, () => replay.Invoke(client, failClosed));
-                    load.Digest(trial, client, authored);
-                    complete.Invoke(client, null);
-                    replays = client.VirtualReplayCount;
-                    constructions = client.VirtualConstructionCount;
-                    repeat.Measure(trial, allocated, () => replay.Invoke(client, failClosed));
-                    repeat.Digest(trial, client, authored);
-                    repeatReplays = client.VirtualReplayCount - replays;
-                    repeatConstructions = client.VirtualConstructionCount - constructions;
+                    GC.Collect();
+                    var client = (NeoClient)construct.Invoke(new object?[]
+                    {
+                        new Loader(data), null, null, null, null, true, NeoValueOwnership.Save,
+                    });
+                    try
+                    {
+                        load.Measure(trial, allocated, () => replay.Invoke(client, failClosed));
+                        load.Digest(trial, client, authored);
+                        complete.Invoke(client, null);
+                        replays = client.VirtualReplayCount;
+                        constructions = client.VirtualConstructionCount;
+                        repeat.Measure(trial, allocated, () => replay.Invoke(client, failClosed));
+                        repeat.Digest(trial, client, authored);
+                        repeatReplays = client.VirtualReplayCount - replays;
+                        repeatConstructions = client.VirtualConstructionCount - constructions;
+                    }
+                    finally
+                    {
+                        client.Dispose();
+                    }
                 }
-                finally
-                {
-                    client.Dispose();
-                }
+            }
+            finally
+            {
+                NeoClient.VerifiesReplayShortcuts = verifies;
             }
 
             TestContext.WriteLine(

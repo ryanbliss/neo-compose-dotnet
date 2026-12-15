@@ -349,9 +349,15 @@ namespace NeoCompose.Runtime
             Walk(client, graph, new[] { position }, visit, within);
         }
 
+        /// <param name="settled">
+        /// When given, the walk asks it of each class row that
+        /// <see cref="SettlesRows">settles its rows</see>, after visiting it,
+        /// and leaves the rows under one it accepts as they are.
+        /// </param>
         private static void Walk(
             NeoClient client, INeoTypeSourceGraph graph, IEnumerable<NeoTypeSourcePosition> positions,
-            Action<NeoTypeSourceRequirement> visit, Func<string, bool>? within = null)
+            Action<NeoTypeSourceRequirement> visit, Func<string, bool>? within = null,
+            Func<NeoTypeSourceRequirement, bool>? settled = null)
         {
             WalkScratch scratch = WalkScratch.Rent();
             try
@@ -378,7 +384,7 @@ namespace NeoCompose.Runtime
                     }
                     if ((read ?? rows(valueId)) is not MemberValueBase row)
                         continue;
-                    Place(client, row, next, visit, scratch.Push, unorderedEntryIds, rows, true, scratch.PushUntyped);
+                    Place(client, row, next, visit, scratch.Push, unorderedEntryIds, rows, true, scratch.PushUntyped, settled);
                 }
             }
             finally
@@ -463,7 +469,8 @@ namespace NeoCompose.Runtime
             Func<string, IEnumerable<string>> unorderedEntryIds,
             Func<string, MemberValueBase?> wants,
             bool constructorArguments,
-            Action<string, MemberValueBase>? untyped = null)
+            Action<string, MemberValueBase>? untyped = null,
+            Func<NeoTypeSourceRequirement, bool>? settled = null)
         {
             Member? declared = position.Placement;
             bool structured = row is ObjectMemberValue or ArrayMemberValue or ObjectMemberValueBase or ArrayMemberValueBase;
@@ -485,7 +492,7 @@ namespace NeoCompose.Runtime
             // A class row names its class, even in a template's open slot.
             if (row.classId is string rowClassId)
             {
-                PlaceClassRow(client, row, rowClassId, position, IsBindingNodePlacement(client, declared), visit, push, wants, constructorArguments, untyped: untyped);
+                PlaceClassRow(client, row, rowClassId, position, IsBindingNodePlacement(client, declared), visit, push, wants, constructorArguments, untyped: untyped, settled: settled);
                 return;
             }
             // A type-parameter slot reads through its bound type's view, whose
@@ -493,7 +500,7 @@ namespace NeoCompose.Runtime
             Member member = TypedMember(declared, position.Concrete);
             if (IsClassSlot(member))
             {
-                PlaceClassRow(client, row, SlotClassId(member), position, IsBindingNodePlacement(client, declared), visit, push, wants, constructorArguments, untyped: untyped);
+                PlaceClassRow(client, row, SlotClassId(member), position, IsBindingNodePlacement(client, declared), visit, push, wants, constructorArguments, untyped: untyped, settled: settled);
                 return;
             }
             bool container = member is ListMember or DictionaryMember or TupleMember;
@@ -594,12 +601,14 @@ namespace NeoCompose.Runtime
             bool constructorArguments,
             bool fields = true,
             Func<string, MemberValueBase?>? argumentRows = null,
-            Action<string, MemberValueBase>? untyped = null)
+            Action<string, MemberValueBase>? untyped = null,
+            Func<NeoTypeSourceRequirement, bool>? settled = null)
         {
             NeoClassNode node = client.ResolveClassNode(classId);
             string[] ownParams = node.OwnParamIds;
             Dictionary<string, TypeBinding>? stored = (row as MemberValue)?.genericBindings;
-            ClassRowEnv env = ReadsNoParam(node, row, stored, position, bindingPlacement)
+            bool readsNoParam = ReadsNoParam(node, row, stored, position, bindingPlacement);
+            ClassRowEnv env = readsNoParam
                 ? new ClassRowEnv(
                     NoEnv,
                     NoEnv,
@@ -611,13 +620,16 @@ namespace NeoCompose.Runtime
                     null)
                 : ReadClassRowEnv(client, node, row, stored, position, bindingPlacement, wants, visit is not null);
             // A class row in a declared generic slot stores its own type (§12.1).
-            visit?.Invoke(new NeoTypeSourceRequirement(
+            var requirement = new NeoTypeSourceRequirement(
                 row,
                 position,
                 env.BindingNode ? ownParams : null,
                 env.Spelled,
                 env.TypeSource,
-                env.BindingNode ? classId : null));
+                env.BindingNode ? classId : null);
+            visit?.Invoke(requirement);
+            if (settled is not null && readsNoParam && position.TemplateClassId is null && settled(requirement))
+                return;
             // A binding node with no stamp leaves its fields' types unknown.
             if (env.BindingNode && ownParams.Length > 0 && stored is null && env.Spelled is null)
                 return;
@@ -1042,6 +1054,23 @@ namespace NeoCompose.Runtime
                 && ClosedClassId(concrete) != node.Id;
             return !spellsArgument && !NamesSource(position.Sourced, position.TemplateClassId);
         }
+
+        /// <summary>
+        /// Whether the rows under a class row sit the same wherever it does:
+        /// it reads no param, so it gives them closed types, which read
+        /// nothing from its position. A template's rows stay open over its
+        /// class's params. Rows placed under such a row are still placed
+        /// once it moves.
+        /// </summary>
+        private static bool SettlesRows(NeoClient client, MemberValueBase row, NeoTypeSourcePosition position) =>
+            position.TemplateClassId is null
+            && row.classId is string classId
+            && ReadsNoParam(
+                client.ResolveClassNode(classId),
+                row,
+                (row as MemberValue)?.genericBindings,
+                position,
+                IsBindingNodePlacement(client, position.Placement));
 
         /// <summary>
         /// Pushes each row a class row's <c>constructorArgs</c> hold (§12.1):
@@ -2072,6 +2101,9 @@ namespace NeoCompose.Runtime
         /// by another replayed row or by a stored row the expansion overlaid,
         /// so no row outside the footprint leads to one. A nested root left
         /// outside it places its own rows when it replays.
+        /// The replay placed its rows under a root of the instance's class
+        /// that read no param, so an instance root that reads none here
+        /// leaves them as they are.
         /// </summary>
         internal static void PlaceVirtual(
             NeoClient client,
@@ -2083,6 +2115,15 @@ namespace NeoCompose.Runtime
             NeoValueOwnership ownership,
             HashSet<string> footprint)
         {
+            Func<string, MemberValueBase?> lookup = id =>
+                id == root.id ? root
+                : rows.TryGetValue(id, out MemberValue? row) ? row
+                : client.TryGetValue(id, out MemberValue? stored) ? stored
+                : null;
+            NeoTypeSourcePosition? position = PlacedRowPosition(client, root.id, root, member, lookup);
+            bool settled = position is not null && SettlesRows(client, root, position);
+            if (settled && !NeoClient.VerifiesReplayShortcuts)
+                return;
             // Every replayed row is in the footprint.
             Func<string, bool> within = id => id == root.id || footprint.Contains(id);
             Dictionary<string, List<string>>? unordered = null;
@@ -2095,11 +2136,6 @@ namespace NeoCompose.Runtime
                     unordered[containerId] = entries = new List<string>();
                 entries.Add(row.id);
             }
-            Func<string, MemberValueBase?> lookup = id =>
-                id == root.id ? root
-                : rows.TryGetValue(id, out MemberValue? row) ? row
-                : client.TryGetValue(id, out MemberValue? stored) ? stored
-                : null;
             var graph = new RowsGraph(
                 id => rows.TryGetValue(id, out MemberValue? row) ? row : Linked(lookup(id), id),
                 id => unordered is not null && unordered.TryGetValue(id, out List<string>? entries)
@@ -2112,10 +2148,13 @@ namespace NeoCompose.Runtime
                 if (!rows.ContainsKey(requirement.RowId))
                     return;
                 placed.Add(requirement.RowId);
-                if (requirement.RowId != root.id)
-                    Apply(requirement);
+                if (requirement.RowId == root.id)
+                    return;
+                if (settled && Changes(requirement))
+                    throw new InvalidOperationException($"Replayed value \"{requirement.RowId}\" sits differently under its settled root \"{root.id}\".");
+                Apply(requirement);
             };
-            Walk(client, graph, PlacedRowPosition(client, root.id, root, member, lookup), visit, within);
+            Walk(client, graph, position, visit, within);
             IReadOnlyDictionary<string, (string ParentId, Member ParentMember)>? replayParents = null;
             foreach (string rowId in rows.Keys)
                 PlaceDropped(rowId);
@@ -2180,7 +2219,9 @@ namespace NeoCompose.Runtime
         /// construction imported is already in Session, so one whose
         /// placement changes gets a placed copy, returned for the caller to
         /// commit once the construction publishes: its typeSource may name
-        /// a staged row.
+        /// a staged row. An imported class row that reads no param and
+        /// already sits as its placement requires is settled: its rows were
+        /// placed with it, so the walk leaves them.
         /// </summary>
         internal static List<MemberValue>? PlaceConstructed(NeoClient client, ObjectMemberValue root, IReadOnlyList<MemberValue> rows) =>
             PlaceConstructedRows(client, rows, new[] { OwnerlessPosition(root.id) });
@@ -2243,8 +2284,10 @@ namespace NeoCompose.Runtime
                 id => unordered is not null && unordered.TryGetValue(id, out List<string>? entries)
                     ? entries
                     : client.EnumerateContainerMemberValueIds(NeoValueOwnership.Session, id));
+            HashSet<string>? walked = NeoClient.VerifiesReplayShortcuts ? new HashSet<string>(StringComparer.Ordinal) : null;
             Walk(client, graph, positions, placed =>
             {
+                walked?.Add(placed.RowId);
                 if (staged.ContainsKey(placed.RowId) || !Changes(placed))
                 {
                     Apply(placed);
@@ -2253,7 +2296,15 @@ namespace NeoCompose.Runtime
                 MemberValue copy = client.CloneRowForWrite((MemberValue)placed.Row);
                 Apply(placed.Of(copy));
                 (imports ??= new Dictionary<string, MemberValue>(StringComparer.Ordinal))[copy.id] = copy;
-            });
+            }, settled: placed => !staged.ContainsKey(placed.RowId) && (imports is null || !imports.ContainsKey(placed.RowId)));
+            if (walked is not null)
+            {
+                Walk(client, graph, positions, placed =>
+                {
+                    if (!walked.Contains(placed.RowId) && Changes(placed))
+                        throw new InvalidOperationException($"Value \"{placed.RowId}\" sits differently under a settled row.");
+                });
+            }
             return imports is null ? null : new List<MemberValue>(imports.Values);
         }
 
