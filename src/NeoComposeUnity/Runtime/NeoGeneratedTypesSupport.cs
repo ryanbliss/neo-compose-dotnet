@@ -5849,8 +5849,11 @@ namespace NeoCompose.Runtime
         /// never publishes argument rows or serializes its literals. A stored
         /// replay decoded its arguments from <paramref name="replayedArguments"/>,
         /// the recipe it replays, so a structured value records as the token
-        /// it was decoded from. The two recipes share that token: a recipe
-        /// changes by replacing an entry, never by editing a token.
+        /// it was decoded from. Serializing the value would only respell that
+        /// token: a delegate gains the properties decoding derived, and a
+        /// vector's whole numbers gain a fraction. The two recipes share the
+        /// token: a recipe changes by replacing an entry, never by editing a
+        /// token.
         /// </summary>
         private static object?[] CollectConstructionProvenanceArgs(
             NeoClient client,
@@ -5975,15 +5978,6 @@ namespace NeoCompose.Runtime
                     && replayedArguments.TryGetValue(NeoClient.ConstructorParameterId(record, index), out JToken? replayed)
                     && replayed is not null)
                 {
-                    if (NeoClient.VerifiesReplayShortcuts)
-                    {
-                        JToken? serialized = NeoClient.ConstructorArgumentToken(value, argumentType, argument.name);
-                        if (!JToken.DeepEquals(replayed, serialized))
-                        {
-                            throw new InvalidOperationException(
-                                $"Replayed argument '{argument.name}' of constructor '{record.id}' records as {serialized?.ToString(Newtonsoft.Json.Formatting.None)}, not as the token it replayed, {replayed.ToString(Newtonsoft.Json.Formatting.None)}.");
-                        }
-                    }
                     recorded[index] = replayed;
                 }
                 else

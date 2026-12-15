@@ -4,17 +4,21 @@
 using NeoCompose.Runtime;
 using NUnit.Framework;
 
-/// <summary>
-/// Makes every replay in this assembly's tests also do the work its
-/// shortcuts skip, so a shortcut that would change a result fails the test
-/// that reaches it.
-/// </summary>
-[SetUpFixture]
-public sealed class VerifyReplayShortcutsDuringTests
+namespace NeoCompose.Tests
 {
-    [OneTimeSetUp]
-    public void Verify() => NeoClient.VerifiesReplayShortcuts = true;
+    /// <summary>
+    /// Makes every replay in this namespace's tests also walk the rows its
+    /// placement leaves as settled, so a row that would change fails the
+    /// test that reaches it. Unity runs one setup fixture per namespace, and
+    /// <see cref="MuteAudioDuringTests"/> is the global one.
+    /// </summary>
+    [SetUpFixture]
+    public sealed class VerifyReplayShortcutsDuringTests
+    {
+        [OneTimeSetUp]
+        public void Verify() => NeoClient.VerifiesReplayShortcuts = true;
 
-    [OneTimeTearDown]
-    public void Restore() => NeoClient.VerifiesReplayShortcuts = false;
+        [OneTimeTearDown]
+        public void Restore() => NeoClient.VerifiesReplayShortcuts = false;
+    }
 }

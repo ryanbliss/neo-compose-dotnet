@@ -2103,7 +2103,9 @@ namespace NeoCompose.Runtime
         /// outside it places its own rows when it replays.
         /// The replay placed its rows under a root of the instance's class
         /// that read no param, so an instance root that reads none here
-        /// leaves them as they are.
+        /// leaves them as they are. A row whose typeSource names a row still
+        /// names the replay's temporary one, so one such row has them all
+        /// placed.
         /// </summary>
         internal static void PlaceVirtual(
             NeoClient client,
@@ -2122,6 +2124,17 @@ namespace NeoCompose.Runtime
                 : null;
             NeoTypeSourcePosition? position = PlacedRowPosition(client, root.id, root, member, lookup);
             bool settled = position is not null && SettlesRows(client, root, position);
+            if (settled)
+            {
+                foreach (MemberValue row in rows.Values)
+                {
+                    if (row.typeSource?.ValueId is not null)
+                    {
+                        settled = false;
+                        break;
+                    }
+                }
+            }
             if (settled && !NeoClient.VerifiesReplayShortcuts)
                 return;
             // Every replayed row is in the footprint.
