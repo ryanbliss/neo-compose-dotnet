@@ -1044,21 +1044,51 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// Whether the rows under a class row sit the same wherever it does:
-        /// it reads no param, so it gives them closed types, which read
-        /// nothing from its position. A template's rows stay open over its
-        /// class's params. Rows placed under such a row are still placed
-        /// once it moves.
+        /// Whether a replay's <paramref name="rows"/> already sit as their
+        /// instance <paramref name="root"/> places them. The replay placed
+        /// them under a temporary root of the root's class that read no
+        /// param, so they do when all three hold. The root reads no param at
+        /// <paramref name="position"/>, so it types its rows as the temporary
+        /// root did. No row's typeSource names a row, which would be one of
+        /// the replay's temporary ones. No stored object or boxed row sits
+        /// among them at an id of its own, where its own stamp or type would
+        /// type the rows under it.
         /// </summary>
-        private static bool SettlesRows(NeoClient client, MemberValueBase row, NeoTypeSourcePosition position) =>
-            position.TemplateClassId is null
-            && row.classId is string classId
-            && ReadsNoParam(
-                client.ResolveClassNode(classId),
-                row,
-                (row as MemberValue)?.genericBindings,
-                position,
-                IsBindingNodePlacement(client, position.Placement));
+        private static bool SitsAsReplayed(
+            NeoClient client,
+            MemberValue root,
+            NeoTypeSourcePosition position,
+            IReadOnlyDictionary<string, MemberValue> rows,
+            HashSet<string> footprint)
+        {
+            if (position.TemplateClassId is not null
+                || root.classId is not string classId
+                || !ReadsNoParam(
+                    client.ResolveClassNode(classId),
+                    root,
+                    root.genericBindings,
+                    position,
+                    IsBindingNodePlacement(client, position.Placement)))
+            {
+                return false;
+            }
+            foreach (MemberValue row in rows.Values)
+            {
+                if (row.typeSource?.ValueId is not null)
+                    return false;
+            }
+            foreach (string id in footprint)
+            {
+                if (id != root.id
+                    && !rows.ContainsKey(id)
+                    && client.TryGetValue(id, out MemberValue? stored)
+                    && (stored is ObjectMemberValue || stored.valueType is not null))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
 
         /// <summary>
         /// Pushes each row a class row's <c>constructorArgs</c> hold (§12.1):
@@ -2089,11 +2119,8 @@ namespace NeoCompose.Runtime
         /// by another replayed row or by a stored row the expansion overlaid,
         /// so no row outside the footprint leads to one. A nested root left
         /// outside it places its own rows when it replays.
-        /// The replay placed its rows under a root of the instance's class
-        /// that read no param, so an instance root that reads none here
-        /// leaves them as they are. A row whose typeSource names a row still
-        /// names the replay's temporary one, so one such row has them all
-        /// placed.
+        /// Rows that already <see cref="SitsAsReplayed">sit as the replay
+        /// placed them</see> are left as they are.
         /// </summary>
         internal static void PlaceVirtual(
             NeoClient client,
@@ -2111,19 +2138,8 @@ namespace NeoCompose.Runtime
                 : client.TryGetValue(id, out MemberValue? stored) ? stored
                 : null;
             NeoTypeSourcePosition? position = PlacedRowPosition(client, root.id, root, member, lookup);
-            bool settled = position is not null && SettlesRows(client, root, position);
-            if (settled)
-            {
-                foreach (MemberValue row in rows.Values)
-                {
-                    if (row.typeSource?.ValueId is not null)
-                    {
-                        settled = false;
-                        break;
-                    }
-                }
-            }
-            if (settled && !NeoClient.VerifiesReplayShortcuts)
+            bool asReplayed = position is not null && SitsAsReplayed(client, root, position, rows, footprint);
+            if (asReplayed && !NeoClient.VerifiesReplayShortcuts)
                 return;
             // Every replayed row is in the footprint.
             Func<string, bool> within = id => id == root.id || footprint.Contains(id);
@@ -2151,8 +2167,8 @@ namespace NeoCompose.Runtime
                 placed.Add(requirement.RowId);
                 if (requirement.RowId == root.id)
                     return;
-                if (settled && Changes(requirement))
-                    throw new InvalidOperationException($"Replayed value \"{requirement.RowId}\" sits differently under its settled root \"{root.id}\".");
+                if (asReplayed && Changes(requirement))
+                    throw new InvalidOperationException($"Replayed value \"{requirement.RowId}\" sits differently under its root \"{root.id}\" than the replay placed it.");
                 Apply(requirement);
             };
             Walk(client, graph, position, visit, within);

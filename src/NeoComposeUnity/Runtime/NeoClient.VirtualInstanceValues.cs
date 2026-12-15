@@ -136,7 +136,8 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// Set by tests. A replay then also walks the rows its placement
-        /// leaves as settled, and throws where one would change.
+        /// leaves as the replay placed them, and throws where one would
+        /// change.
         /// </summary>
         internal static bool VerifiesReplayShortcuts;
 
