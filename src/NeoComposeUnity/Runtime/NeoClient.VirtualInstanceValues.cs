@@ -135,9 +135,8 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// Set by tests. A replay then also walks the rows its placement
-        /// leaves as the replay placed them, and throws where one would
-        /// change.
+        /// Tests run the placement walk even when a replay could skip it.
+        /// The walk throws if it would change a replayed row.
         /// </summary>
         internal static bool VerifiesReplayShortcuts;
 
