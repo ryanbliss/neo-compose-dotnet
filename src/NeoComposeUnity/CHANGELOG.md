@@ -4,7 +4,7 @@
 
 ## [0.85.41] - 2026-12-15
 
-- Constructor replay takes about 8% less time on a project load and 13% less on a later full replay. On our test export (15,038 stored rows), the replay pass of a load takes 1.49 s in the editor where it took 1.62 s, and a second full replay on the same client takes 1.30 s where it took 1.49 s. Replayed values, their ids and their order are unchanged.
+- Constructor replay takes about 5% less time on a project load and 13% less on a later full replay. On our test export (15,038 stored rows), the replay pass of a load takes 1.53 s in the editor where it took 1.61 s, and a second full replay on the same client takes 1.28 s where it took 1.48 s. Replayed values, their ids and their order are unchanged.
 
 ## [0.85.40] - 2026-12-15
 
