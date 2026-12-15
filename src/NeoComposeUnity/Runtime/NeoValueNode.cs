@@ -126,6 +126,13 @@ namespace NeoCompose.Runtime
             };
         }
 
+        /// <summary>Stores the authored row its creator already read at <paramref name="epoch"/>.</summary>
+        internal void SeedAsset(MemberValue? row, int epoch)
+        {
+            asset = row;
+            assetEpoch = epoch;
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal MemberValue? Asset(ProjectData data) =>
             assetEpoch == data.valuesEpoch ? asset : RefreshAsset(data);

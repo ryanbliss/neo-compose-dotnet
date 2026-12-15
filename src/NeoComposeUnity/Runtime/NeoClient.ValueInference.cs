@@ -113,12 +113,17 @@ namespace NeoCompose.Runtime
             try
             {
                 CollectInferredParentCandidates(childId, candidates);
-                foreach (var pair in IndexedWritableParents(childId, NeoValueOwnership.Session, sessionData.values, candidates))
-                    yield return pair;
-                foreach (var pair in IndexedWritableParents(childId, NeoValueOwnership.Save, saveData.values, candidates))
-                    yield return pair;
-                foreach (var pair in IndexedWritableParents(childId, NeoValueOwnership.User, userSource.userData.values, candidates))
-                    yield return pair;
+                // A committed read finds a writable parent only in the store
+                // itself, so a store holding no candidate yields none.
+                if (candidateReadPlan is not null || HoldsAny(sessionData.values, candidates))
+                    foreach (var pair in IndexedWritableParents(childId, NeoValueOwnership.Session, sessionData.values, candidates))
+                        yield return pair;
+                if (candidateReadPlan is not null || HoldsAny(saveData.values, candidates))
+                    foreach (var pair in IndexedWritableParents(childId, NeoValueOwnership.Save, saveData.values, candidates))
+                        yield return pair;
+                if (candidateReadPlan is not null || HoldsAny(userSource.userData.values, candidates))
+                    foreach (var pair in IndexedWritableParents(childId, NeoValueOwnership.User, userSource.userData.values, candidates))
+                        yield return pair;
                 if (ValueInferenceIndex.Parents.TryGetValue(childId, out var parents))
                     foreach (var pair in parents)
                         yield return pair;
@@ -137,6 +142,18 @@ namespace NeoCompose.Runtime
             {
                 ReturnIdSet(candidates);
             }
+        }
+
+        private static bool HoldsAny(Dictionary<string, MemberValue> rows, HashSet<string> ids)
+        {
+            if (rows.Count == 0)
+                return false;
+            foreach (string id in ids)
+            {
+                if (rows.ContainsKey(id))
+                    return true;
+            }
+            return false;
         }
 
         private IEnumerable<KeyValuePair<string, MemberValue>> IndexedWritableParents(

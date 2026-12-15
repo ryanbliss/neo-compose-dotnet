@@ -352,7 +352,7 @@ namespace NeoCompose.Runtime
             // must win. Caller-supplied durable rows must never be shadowed.
             row = null;
             for (var graph = replayDefaultGraph; graph is not null; graph = graph.Parent)
-                if (graph.TemporaryRows.TryGetValue(id, out row))
+                if (graph.TemporaryRows.Count != 0 && graph.TemporaryRows.TryGetValue(id, out row))
                 {
                     if (sessionValues.ContainsKey(id) || saveData.values.ContainsKey(id)
                         || userSource.userData.values.ContainsKey(id) || data.values.ContainsKey(id)

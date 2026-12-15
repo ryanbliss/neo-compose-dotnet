@@ -466,6 +466,41 @@ namespace NeoCompose.Tests
             Assert.That(stamp["T"], Is.EqualTo(Int));
         }
 
+        /// <summary>
+        /// Two slots whose types are equal can spell a type's arguments in a
+        /// different order, and each row's typeSource keeps its own slot's.
+        /// </summary>
+        [Test]
+        public void SpellsEachSlotsArgumentsInItsOwnOrder()
+        {
+            TypeBinding first = TestTypeBindings.Class("pair", true, ("A", Int), ("B", Int));
+            TypeBinding second = TestTypeBindings.Class("pair", true, ("B", Int), ("A", Int));
+            Assert.That(second, Is.EqualTo(first));
+            using NeoClient client = BuildClient(data =>
+            {
+                data.members["first"] = ClassSlot("first", "First", "holder", TestTypeBindings.Arguments(("T", first)));
+                data.members["second"] = ClassSlot("second", "Second", "holder", TestTypeBindings.Arguments(("T", second)));
+                data.classes["plain"] = Class("plain", "Plain", new()
+                {
+                    ["First"] = "first",
+                    ["Second"] = "second"
+                });
+            });
+            var placed = Place(
+                client,
+                new MemberValue[]
+                {
+                    Obj("r", new() { ["First"] = "f", ["Second"] = "s" }),
+                    Obj("f", new() { ["Items"] = "f.items" }),
+                    Arr("f.items"),
+                    Obj("s", new() { ["Items"] = "s.items" }),
+                    Arr("s.items"),
+                },
+                Root(client, "r", "root"));
+            Assert.That(placed["f.items"].TypeSource!.Type!.At(0).Bindings!.Keys, Is.EqualTo(new[] { "A", "B" }));
+            Assert.That(placed["s.items"].TypeSource!.Type!.At(0).Bindings!.Keys, Is.EqualTo(new[] { "B", "A" }));
+        }
+
         [Test]
         public void RefusesARowWhoseMemberNamesAParamAndStoresNoTypeSource()
         {

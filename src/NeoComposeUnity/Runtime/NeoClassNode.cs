@@ -17,9 +17,12 @@ namespace NeoCompose.Runtime
     /// </summary>
     internal sealed class NeoClassNode
     {
-        private readonly Dictionary<string, MergedSchemaEntry> surfaceByKey;
+        private readonly Dictionary<string, int> surfaceIndexByKey;
         private Dictionary<string, MergedSchemaEntry>? surfaceByKeyIgnoreCase;
         private HashSet<string>? ancestorIds;
+
+        // What the type-source walk has read of this class (NeoTypeSources).
+        internal NeoTypeSources.ClassPlacements? typeSourcePlacements;
 
         private bool checkedClosedEnvironment;
         private IReadOnlyDictionary<string, NeoGenericEnvEntry>? closedEnvironment;
@@ -78,9 +81,22 @@ namespace NeoCompose.Runtime
         {
             Id = id;
             Chain = chain;
+            var ownParamIds = new List<string>();
+            for (int level = 0; level < chain.Count; level++)
+            {
+                if (chain[level].genericParams is not { Count: > 0 } declared)
+                    continue;
+                DeclaresParam = true;
+                if (level == 0)
+                {
+                    foreach (GenericParamDeclaration param in declared)
+                        ownParamIds.Add(param.id);
+                }
+            }
+            OwnParamIds = ownParamIds.Count == 0 ? System.Array.Empty<string>() : ownParamIds.ToArray();
             IList<MergedSchemaEntry> merged = NeoSchemaClassInheritance.MergeSchemas(chain);
             var surface = new List<MergedSchemaEntry>(merged.Count);
-            surfaceByKey = new Dictionary<string, MergedSchemaEntry>(
+            surfaceIndexByKey = new Dictionary<string, int>(
                 merged.Count,
                 System.StringComparer.Ordinal);
             foreach (MergedSchemaEntry entry in merged)
@@ -89,8 +105,8 @@ namespace NeoCompose.Runtime
                 entry.member = member is null ? null : NeoInterfaceDispatch.Of(client).StoredMember(member);
                 if (!NeoSchemaClassInheritance.IsInstanceMember(member))
                     continue;
+                surfaceIndexByKey.TryAdd(entry.schemaKey, surface.Count);
                 surface.Add(entry);
-                surfaceByKey.TryAdd(entry.schemaKey, entry);
             }
             Surface = surface;
             Effects = CollectEffects(surface);
@@ -145,6 +161,18 @@ namespace NeoCompose.Runtime
             get;
         }
 
+        /// <summary>The class's own type params, in declaration order.</summary>
+        internal string[] OwnParamIds
+        {
+            get;
+        }
+
+        /// <summary>Whether the class or an ancestor declares a type param.</summary>
+        internal bool DeclaresParam
+        {
+            get;
+        }
+
         /// <summary>Whether <paramref name="classId"/> is this class or one of its ancestors.</summary>
         internal bool Extends(string classId)
         {
@@ -188,6 +216,31 @@ namespace NeoCompose.Runtime
         }
 
         internal MergedSchemaEntry? SurfaceMember(string schemaKey) =>
-            surfaceByKey.TryGetValue(schemaKey, out MergedSchemaEntry entry) ? entry : null;
+            surfaceIndexByKey.TryGetValue(schemaKey, out int index) ? Surface[index] : null;
+
+        /// <summary>
+        /// Writes the <see cref="Surface"/> index of each member
+        /// <paramref name="schemaKeys"/> names into <paramref name="indexes"/>,
+        /// ascending, and returns how many it wrote. A sparse row stores few
+        /// of its class's members, so a reader visits those it stores, in
+        /// surface order, without probing the row for every member.
+        /// </summary>
+        internal int SurfaceIndexes(Dictionary<string, string>.KeyCollection schemaKeys, System.Span<int> indexes)
+        {
+            int count = 0;
+            foreach (string schemaKey in schemaKeys)
+            {
+                if (!surfaceIndexByKey.TryGetValue(schemaKey, out int index))
+                    continue;
+                int at = count++;
+                while (at > 0 && indexes[at - 1] > index)
+                {
+                    indexes[at] = indexes[at - 1];
+                    at--;
+                }
+                indexes[at] = index;
+            }
+            return count;
+        }
     }
 }

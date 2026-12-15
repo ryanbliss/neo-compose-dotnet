@@ -65,6 +65,12 @@ namespace NeoCompose.Runtime
             get;
         }
 
+        /// <summary>This position for another row, such as a sibling entry.</summary>
+        internal NeoTypeSourcePosition At(string valueId) =>
+            ReferenceEquals(valueId, ValueId)
+                ? this
+                : new NeoTypeSourcePosition(valueId, Placement, Sourced, Concrete, Origin, Declared, TemplateClassId);
+
         internal Member? Placement
         {
             get;
@@ -102,7 +108,7 @@ namespace NeoCompose.Runtime
     }
 
     /// <summary>What P127 §12.1 requires of one placed row.</summary>
-    internal sealed class NeoTypeSourceRequirement
+    internal readonly struct NeoTypeSourceRequirement
     {
         internal NeoTypeSourceRequirement(
             MemberValueBase row,
@@ -113,6 +119,7 @@ namespace NeoCompose.Runtime
             string? bindingClassId)
         {
             Row = row;
+            RowId = position.ValueId;
             Position = position;
             StampParams = stampParams;
             SpelledStamp = spelledStamp;
@@ -120,14 +127,44 @@ namespace NeoCompose.Runtime
             BindingClassId = bindingClassId;
         }
 
+        /// <summary>A row whose kind takes no type from its position: it stores no stamp and no typeSource.</summary>
+        internal NeoTypeSourceRequirement(MemberValueBase row, string rowId)
+        {
+            Row = row;
+            RowId = rowId;
+            Position = null;
+            StampParams = null;
+            SpelledStamp = null;
+            TypeSource = null;
+            BindingClassId = null;
+        }
+
+        private NeoTypeSourceRequirement(MemberValueBase row, NeoTypeSourceRequirement placed)
+        {
+            Row = row;
+            RowId = placed.RowId;
+            Position = placed.Position;
+            StampParams = placed.StampParams;
+            SpelledStamp = placed.SpelledStamp;
+            TypeSource = placed.TypeSource;
+            BindingClassId = placed.BindingClassId;
+        }
+
+        /// <summary>This requirement of <paramref name="row"/>, such as a copy staged for the write.</summary>
+        internal NeoTypeSourceRequirement Of(MemberValueBase row) => new(row, this);
+
         internal MemberValueBase Row
         {
             get;
         }
 
-        internal string RowId => Position.ValueId;
+        internal string RowId
+        {
+            get;
+        }
 
-        internal NeoTypeSourcePosition Position
+        /// <summary>Where the row sits; null for a row whose kind takes no type from it.</summary>
+        internal NeoTypeSourcePosition? Position
         {
             get;
         }
@@ -296,34 +333,98 @@ namespace NeoCompose.Runtime
         /// Walks the rows under <paramref name="position"/>, parent first,
         /// and hands each placed row what the placement rule requires of it.
         /// </summary>
+        /// <param name="within">
+        /// When given, the walk skips a row this rejects, and with it the rows
+        /// only that row reaches.
+        /// </param>
         internal static void Walk(
             NeoClient client,
             INeoTypeSourceGraph graph,
             NeoTypeSourcePosition? position,
-            Action<NeoTypeSourceRequirement> visit)
+            Action<NeoTypeSourceRequirement> visit,
+            Func<string, bool>? within = null)
         {
             if (position is null)
                 return;
-            Walk(client, graph, new[] { position }, visit);
+            Walk(client, graph, new[] { position }, visit, within);
         }
 
         private static void Walk(
             NeoClient client, INeoTypeSourceGraph graph, IEnumerable<NeoTypeSourcePosition> positions,
-            Action<NeoTypeSourceRequirement> visit)
+            Action<NeoTypeSourceRequirement> visit, Func<string, bool>? within = null)
         {
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            var pending = new Stack<NeoTypeSourcePosition>(positions);
-            Action<NeoTypeSourcePosition> push = pending.Push;
-            Func<string, IEnumerable<string>> unorderedEntryIds = graph.UnorderedEntryIds;
-            Func<string, MemberValueBase?> rows = graph.Row;
-            while (pending.Count > 0)
+            WalkScratch scratch = WalkScratch.Rent();
+            try
             {
-                NeoTypeSourcePosition next = pending.Pop();
-                if (!seen.Add(next.ValueId))
-                    continue;
-                if (rows(next.ValueId) is not MemberValueBase row)
-                    continue;
-                Place(client, row, next, visit, push, unorderedEntryIds, rows, true);
+                HashSet<string> seen = scratch.Seen;
+                // Each child waits with the row its parent read at it.
+                Stack<(NeoTypeSourcePosition? Position, string ValueId, MemberValueBase? Row)> pending = scratch.Pending;
+                foreach (NeoTypeSourcePosition position in positions)
+                    pending.Push((position, position.ValueId, null));
+                Func<string, IEnumerable<string>> unorderedEntryIds = graph.UnorderedEntryIds;
+                Func<string, MemberValueBase?> rows = graph.Row;
+                while (pending.Count > 0)
+                {
+                    (NeoTypeSourcePosition? next, string valueId, MemberValueBase? read) = pending.Pop();
+                    if (!seen.Add(valueId))
+                        continue;
+                    if (within is not null && !within(valueId))
+                        continue;
+                    // Nothing is required of a row its parent pushed without a position.
+                    if (next is null)
+                    {
+                        visit(new NeoTypeSourceRequirement(read!, valueId));
+                        continue;
+                    }
+                    if ((read ?? rows(valueId)) is not MemberValueBase row)
+                        continue;
+                    Place(client, row, next, visit, scratch.Push, unorderedEntryIds, rows, true, scratch.PushUntyped);
+                }
+            }
+            finally
+            {
+                WalkScratch.Return(scratch);
+            }
+        }
+
+        /// <summary>
+        /// One walk's visited ids and waiting positions. Most walks place a
+        /// handful of rows, so a finished walk leaves its scratch for the next;
+        /// a walk that starts inside another takes its own.
+        /// </summary>
+        private sealed class WalkScratch
+        {
+            private const int RetainedRows = 1024;
+
+            [ThreadStatic]
+            private static WalkScratch? idle;
+
+            internal readonly HashSet<string> Seen = new(StringComparer.Ordinal);
+            internal readonly Stack<(NeoTypeSourcePosition? Position, string ValueId, MemberValueBase? Row)> Pending = new();
+            internal readonly Action<NeoTypeSourcePosition, MemberValueBase> Push;
+            internal readonly Action<string, MemberValueBase> PushUntyped;
+
+            private WalkScratch()
+            {
+                Push = (position, row) => Pending.Push((position, position.ValueId, row));
+                PushUntyped = (valueId, row) => Pending.Push((null, valueId, row));
+            }
+
+            internal static WalkScratch Rent()
+            {
+                WalkScratch scratch = idle ?? new WalkScratch();
+                idle = null;
+                return scratch;
+            }
+
+            internal static void Return(WalkScratch scratch)
+            {
+                // A large walk's tables would cost every later walk their clear.
+                if (scratch.Seen.Count > RetainedRows)
+                    return;
+                scratch.Seen.Clear();
+                scratch.Pending.Clear();
+                idle = scratch;
             }
         }
 
@@ -347,21 +448,24 @@ namespace NeoCompose.Runtime
         /// Places one row and hands each child it reaches to
         /// <paramref name="push"/>. <paramref name="wants"/> filters children
         /// before their position is built, so a caller following one path
-        /// allocates only that child's. A class row's constructor arguments
-        /// are children only when <paramref name="constructorArguments"/> is set.
+        /// allocates only that child's, and <paramref name="push"/> takes the
+        /// row it answered. A class row's constructor arguments are children
+        /// only when <paramref name="constructorArguments"/> is set. A walk
+        /// that only visits takes a child whose kind takes no type from its
+        /// position through <paramref name="untyped"/>, with no position.
         /// </summary>
         private static void Place(
             NeoClient client,
             MemberValueBase row,
             NeoTypeSourcePosition position,
             Action<NeoTypeSourceRequirement>? visit,
-            Action<NeoTypeSourcePosition> push,
+            Action<NeoTypeSourcePosition, MemberValueBase> push,
             Func<string, IEnumerable<string>> unorderedEntryIds,
             Func<string, MemberValueBase?> wants,
-            bool constructorArguments)
+            bool constructorArguments,
+            Action<string, MemberValueBase>? untyped = null)
         {
             Member? declared = position.Placement;
-            bool bindingPlacement = IsBindingNodePlacement(client, declared);
             bool structured = row is ObjectMemberValue or ArrayMemberValue or ObjectMemberValueBase or ArrayMemberValueBase;
             if (structured && ContainerValue(row) is null)
             {
@@ -370,7 +474,7 @@ namespace NeoCompose.Runtime
             }
             if (row.valueType is not null)
             {
-                PlaceBoxRow(client, row, position, visit, push, unorderedEntryIds, wants);
+                PlaceBoxRow(client, row, position, visit, push, unorderedEntryIds, wants, untyped);
                 return;
             }
             if (!structured)
@@ -381,7 +485,7 @@ namespace NeoCompose.Runtime
             // A class row names its class, even in a template's open slot.
             if (row.classId is string rowClassId)
             {
-                PlaceClassRow(client, row, rowClassId, position, bindingPlacement, visit, push, wants, constructorArguments);
+                PlaceClassRow(client, row, rowClassId, position, IsBindingNodePlacement(client, declared), visit, push, wants, constructorArguments, untyped: untyped);
                 return;
             }
             // A type-parameter slot reads through its bound type's view, whose
@@ -389,7 +493,7 @@ namespace NeoCompose.Runtime
             Member member = TypedMember(declared, position.Concrete);
             if (IsClassSlot(member))
             {
-                PlaceClassRow(client, row, SlotClassId(member), position, bindingPlacement, visit, push, wants, constructorArguments);
+                PlaceClassRow(client, row, SlotClassId(member), position, IsBindingNodePlacement(client, declared), visit, push, wants, constructorArguments, untyped: untyped);
                 return;
             }
             bool container = member is ListMember or DictionaryMember or TupleMember;
@@ -403,7 +507,7 @@ namespace NeoCompose.Runtime
                     : null,
                 null));
             if (container)
-                PushEntries(client, row, member, position, push, unorderedEntryIds, wants);
+                PushEntries(client, row, member, position, push, unorderedEntryIds, wants, untyped);
         }
 
         /// <summary>A kind whose value is a row of its own (§12.1).</summary>
@@ -450,9 +554,10 @@ namespace NeoCompose.Runtime
             MemberValueBase row,
             NeoTypeSourcePosition position,
             Action<NeoTypeSourceRequirement>? visit,
-            Action<NeoTypeSourcePosition> push,
+            Action<NeoTypeSourcePosition, MemberValueBase> push,
             Func<string, IEnumerable<string>> unorderedEntryIds,
-            Func<string, MemberValueBase?> wants)
+            Func<string, MemberValueBase?> wants,
+            Action<string, MemberValueBase>? untyped)
         {
             TypeBinding valueType = row.valueType!;
             visit?.Invoke(new NeoTypeSourceRequirement(row, position, null, null, null, null));
@@ -473,7 +578,8 @@ namespace NeoCompose.Runtime
                     null),
                 push,
                 unorderedEntryIds,
-                wants);
+                wants,
+                untyped);
         }
 
         private static void PlaceClassRow(
@@ -483,93 +589,458 @@ namespace NeoCompose.Runtime
             NeoTypeSourcePosition position,
             bool bindingPlacement,
             Action<NeoTypeSourceRequirement>? visit,
-            Action<NeoTypeSourcePosition> push,
+            Action<NeoTypeSourcePosition, MemberValueBase> push,
             Func<string, MemberValueBase?> wants,
             bool constructorArguments,
             bool fields = true,
-            Func<string, MemberValueBase?>? argumentRows = null)
+            Func<string, MemberValueBase?>? argumentRows = null,
+            Action<string, MemberValueBase>? untyped = null)
         {
-            IList<NeoSchemaClass> chain = client.ResolveClassInheritanceChain(classId);
-            string[] ownParams = chain.Count == 0 || chain[0].genericParams is null
-                ? Array.Empty<string>()
-                : chain[0].genericParams!.Select(param => param.id).ToArray();
-            Dictionary<string, TypeBinding>? slotEnv = bindingPlacement
-                ? null
-                : ConcreteClassEnv(client, classId, position.Concrete);
-            // A slot that can't spell the row's own arguments, such as a
-            // generic subclass in a base-class slot, makes the row a binding
-            // node too.
-            bool bindingNode = slotEnv is null || ownParams.Any(paramId => !slotEnv.ContainsKey(paramId));
-            Dictionary<string, TypeBinding> concreteEnv;
-            Dictionary<string, TypeBinding> sourcedEnv;
-            NeoTypeSourceOrigin? origin = position.Origin;
-            Dictionary<string, TypeBinding>? spelled = null;
+            NeoClassNode node = client.ResolveClassNode(classId);
+            string[] ownParams = node.OwnParamIds;
             Dictionary<string, TypeBinding>? stored = (row as MemberValue)?.genericBindings;
-            if (bindingNode || slotEnv is null)
-            {
-                spelled = SpelledStamp(position.Concrete, classId, ownParams)
-                    ?? (stored is null
-                        ? DeterminedStamp(client, classId, ownParams, position.Concrete)
-                            ?? PreviousPlacementStamp(position.ValueId, row, classId, ownParams, wants)
-                        : null);
-                Dictionary<string, TypeBinding> stamp = stored ?? spelled ?? NoEnv;
-                concreteEnv = ClassSourcedEnv(client, classId, id => stamp.TryGetValue(id, out TypeBinding? bound) ? bound : null);
-                sourcedEnv = ClassSourcedEnv(client, classId, paramId => SourcePathType(new[] { paramId }));
-                origin = new NeoTypeSourceOrigin(position.ValueId, classId);
-            }
-            else
-            {
-                concreteEnv = slotEnv;
-                sourcedEnv = RowSourcedEnv(
-                    client,
-                    classId,
-                    position.Sourced,
-                    ClosedClassId(position.Concrete),
-                    id => concreteEnv.TryGetValue(id, out TypeBinding? bound) ? bound : null,
-                    position.TemplateClassId);
-            }
+            ClassRowEnv env = ReadsNoParam(node, row, stored, position, bindingPlacement)
+                ? new ClassRowEnv(
+                    NoEnv,
+                    NoEnv,
+                    null,
+                    null,
+                    bindingPlacement,
+                    bindingPlacement ? new NeoTypeSourceOrigin(position.ValueId, classId) : position.Origin,
+                    null,
+                    null)
+                : ReadClassRowEnv(client, node, row, stored, position, bindingPlacement, wants, visit is not null);
             // A class row in a declared generic slot stores its own type (§12.1).
             visit?.Invoke(new NeoTypeSourceRequirement(
                 row,
                 position,
-                bindingNode ? ownParams : null,
-                spelled,
-                !bindingNode && ownParams.Length > 0
-                    ? TypeSourceOf(
-                        position.Origin,
-                        RowOwnType(position.ValueId, classId, ownParams, position.Concrete, sourcedEnv),
-                        RowOwnType(position.ValueId, classId, ownParams, position.Concrete, concreteEnv),
-                        position.TemplateClassId)
-                    : null,
-                bindingNode ? classId : null));
+                env.BindingNode ? ownParams : null,
+                env.Spelled,
+                env.TypeSource,
+                env.BindingNode ? classId : null));
             // A binding node with no stamp leaves its fields' types unknown.
-            if (bindingNode && ownParams.Length > 0 && stored is null && spelled is null)
+            if (env.BindingNode && ownParams.Length > 0 && stored is null && env.Spelled is null)
                 return;
             // Pushed first, so a field holding the same row places it.
             if (constructorArguments)
-                PushConstructorArguments(client, row, classId, sourcedEnv, concreteEnv, origin, position.TemplateClassId, push, argumentRows ?? wants);
+                PushConstructorArguments(client, node, row, classId, env.Sourced, env.Concrete, env.Origin, position.TemplateClassId, push, argumentRows ?? wants);
             if (!fields || ContainerValue(row) is not Dictionary<string, string> fieldValues)
                 return;
-            foreach (MergedSchemaEntry entry in client.ResolveInstanceSurfaceSchema(classId))
+            IList<MergedSchemaEntry> surface = node.Surface;
+            ClassPlacements placements = node.typeSourcePlacements ??= new ClassPlacements(surface.Count);
+            // A sparse row stores few of its class's members: visit those.
+            bool sparse = StoresFewOf(fieldValues, surface.Count);
+            Span<int> held = stackalloc int[sparse ? fieldValues.Count : 0];
+            int count = sparse ? node.SurfaceIndexes(fieldValues.Keys, held) : surface.Count;
+            for (int at = 0; at < count; at++)
             {
+                int index = sparse ? held[at] : at;
+                MergedSchemaEntry entry = surface[index];
                 if (!fieldValues.TryGetValue(entry.schemaKey, out string? childId) || childId is null)
                     continue;
-                if (wants(childId) is null)
+                if (wants(childId) is not MemberValueBase childRow)
                     continue;
-                if (!client.TryGetMember(entry.memberId, out Member? child))
-                    throw new InvalidOperationException($"Class \"{classId}\" names missing member \"{entry.memberId}\" at \"{entry.schemaKey}\".");
+                PlacedMember? placed = placements.Members[index];
+                if (placed is null)
+                {
+                    if (!client.TryGetMember(entry.memberId, out Member? found))
+                        throw new InvalidOperationException($"Class \"{classId}\" names missing member \"{entry.memberId}\" at \"{entry.schemaKey}\".");
+                    placements.Members[index] = placed = new PlacedMember(found, HasTypeBinding(client, found));
+                }
                 // No type spells it, so no row under it is typed by a param.
-                if (!HasTypeBinding(client, child))
+                if (!placed.Typed)
                     continue;
-                push(new NeoTypeSourcePosition(
-                    childId,
-                    child,
-                    SourcedMemberType(client, child, sourcedEnv),
-                    SourcedMemberType(client, child, concreteEnv),
-                    origin,
-                    DeclaredMemberType(client, child),
-                    position.TemplateClassId));
+                Member child = placed.Member;
+                DeclaredType declared = placed.Declared ??= Declared(client, child);
+                if (!declared.namesParam)
+                {
+                    // Nothing is required of such a row, wherever it sits.
+                    if (untyped is not null && IsUntyped(childRow))
+                    {
+                        untyped(childId, childRow);
+                        continue;
+                    }
+                    push(new NeoTypeSourcePosition(childId, child, declared.type, declared.type, env.Origin, declared.type, position.TemplateClassId), childRow);
+                    continue;
+                }
+                TypeBinding sourced = env.SharedSourced is { } sharedSourced
+                    ? sharedSourced.MemberType(index, surface.Count, child, declared)
+                    : InEnv(child, declared, env.Sourced);
+                TypeBinding concrete = env.SharedConcrete is { } sharedConcrete
+                    ? sharedConcrete.MemberType(index, surface.Count, child, declared)
+                    : InEnv(child, declared, env.Concrete);
+                push(new NeoTypeSourcePosition(childId, child, sourced, concrete, env.Origin, declared.type, position.TemplateClassId), childRow);
             }
+        }
+
+        // Ordering a row's stored members costs their count squared.
+        private const int SparseFieldLimit = 32;
+
+        /// <summary>
+        /// Whether a class row stores few enough of its class's
+        /// <paramref name="surfaceCount"/> members to visit by the keys it
+        /// stores. The class indexes its members by ordinal key, so a row
+        /// that compares keys any other way is read member by member.
+        /// </summary>
+        private static bool StoresFewOf(Dictionary<string, string> fields, int surfaceCount) =>
+            fields.Count <= SparseFieldLimit
+            && fields.Count * 2 < surfaceCount
+            && (ReferenceEquals(fields.Comparer, EqualityComparer<string>.Default)
+                || ReferenceEquals(fields.Comparer, StringComparer.Ordinal));
+
+        /// <summary>
+        /// Whether a row's kind takes no type from its position: a scalar
+        /// with no box, or a container row that holds no value.
+        /// </summary>
+        private static bool IsUntyped(MemberValueBase row) =>
+            row is ObjectMemberValue or ArrayMemberValue or ObjectMemberValueBase or ArrayMemberValueBase
+                ? ContainerValue(row) is null
+                : row.valueType is null;
+
+        /// <summary>The environments one class row reads its members in, and what its placement requires of it.</summary>
+        private readonly struct ClassRowEnv
+        {
+            internal ClassRowEnv(
+                Dictionary<string, TypeBinding> concrete,
+                Dictionary<string, TypeBinding> sourced,
+                SharedEnv? sharedConcrete,
+                SharedEnv? sharedSourced,
+                bool bindingNode,
+                NeoTypeSourceOrigin? origin,
+                Dictionary<string, TypeBinding>? spelled,
+                NeoTypeSource? typeSource)
+            {
+                Concrete = concrete;
+                Sourced = sourced;
+                SharedConcrete = sharedConcrete;
+                SharedSourced = sharedSourced;
+                BindingNode = bindingNode;
+                Origin = origin;
+                Spelled = spelled;
+                TypeSource = typeSource;
+            }
+
+            internal readonly Dictionary<string, TypeBinding> Concrete;
+            internal readonly Dictionary<string, TypeBinding> Sourced;
+
+            // Set where every row at this placement reads the same environment.
+            internal readonly SharedEnv? SharedConcrete;
+            internal readonly SharedEnv? SharedSourced;
+            internal readonly bool BindingNode;
+            internal readonly NeoTypeSourceOrigin? Origin;
+            internal readonly Dictionary<string, TypeBinding>? Spelled;
+            internal readonly NeoTypeSource? TypeSource;
+        }
+
+        /// <summary>
+        /// The environments of a class row whose chain declares a param, or
+        /// whose position spells or sources one. A declared slot's depend
+        /// only on the slot's types, so every row in that slot shares them.
+        /// </summary>
+        private static ClassRowEnv ReadClassRowEnv(
+            NeoClient client,
+            NeoClassNode node,
+            MemberValueBase row,
+            Dictionary<string, TypeBinding>? stored,
+            NeoTypeSourcePosition position,
+            bool bindingPlacement,
+            Func<string, MemberValueBase?> wants,
+            bool typeSource)
+        {
+            string classId = node.Id;
+            string[] ownParams = node.OwnParamIds;
+            ClassPlacements placements = node.typeSourcePlacements ??= new ClassPlacements(node.Surface.Count);
+            if (!bindingPlacement)
+            {
+                SlotEnv slot = placements.Slot(client, classId, ownParams, position);
+                // A slot that can't spell the row's own arguments, such as a
+                // generic subclass in a base-class slot, makes the row a binding
+                // node too.
+                if (slot.Sourced is { } slotSourced)
+                {
+                    return new ClassRowEnv(
+                        slot.Concrete.Bindings,
+                        slotSourced.Bindings,
+                        slot.Concrete,
+                        slotSourced,
+                        false,
+                        position.Origin,
+                        null,
+                        typeSource && ownParams.Length > 0 ? slot.TypeSource(position, classId, ownParams) : null);
+                }
+            }
+            Dictionary<string, TypeBinding>? spelled = SpelledStamp(position.Concrete, classId, ownParams)
+                ?? (stored is null
+                    ? DeterminedStamp(client, classId, ownParams, position.Concrete)
+                        ?? PreviousPlacementStamp(position.ValueId, row, classId, ownParams, wants)
+                    : null);
+            // Rows with no stamp all read the chain's own bindings.
+            SharedEnv? unstamped = stored is null && spelled is null
+                ? placements.Unstamped ??= new SharedEnv(ClassSourcedEnv(client, classId, NoArgument))
+                : null;
+            Dictionary<string, TypeBinding> concrete = unstamped?.Bindings ?? StampedEnv(client, classId, (stored ?? spelled)!);
+            SharedEnv sourced = placements.BindingSourced ??= new SharedEnv(ClassSourcedEnv(client, classId, OwnSourcePath));
+            return new ClassRowEnv(
+                concrete,
+                sourced.Bindings,
+                unstamped,
+                sourced,
+                true,
+                new NeoTypeSourceOrigin(position.ValueId, classId),
+                spelled,
+                null);
+        }
+
+        private static readonly Func<string, TypeBinding?> NoArgument = _ => null;
+        private static readonly Func<string, TypeBinding?> OwnSourcePath = paramId => SourcePathType(new[] { paramId });
+
+        private static Dictionary<string, TypeBinding> StampedEnv(NeoClient client, string classId, Dictionary<string, TypeBinding> stamp) =>
+            ClassSourcedEnv(client, classId, id => stamp.TryGetValue(id, out TypeBinding? bound) ? bound : null);
+
+        /// <summary>
+        /// What the walk reads of one class, kept on its node for the schema
+        /// resolution the node lasts: each surface member with whether a type
+        /// spells it, and the environments its rows read their members in.
+        /// </summary>
+        internal sealed class ClassPlacements
+        {
+            // A class whose rows each sit under their own type would keep a slot per row.
+            private const int RetainedSlots = 64;
+
+            internal readonly PlacedMember?[] Members;
+            internal SharedEnv? Unstamped;
+            internal SharedEnv? BindingSourced;
+            private Dictionary<SlotKey, SlotEnv>? slots;
+            private Dictionary<ConstructorRecord, PlacedParameter?[]>? parameters;
+
+            /// <summary>The parameters of one of this class's constructors, each filled in once a row is read under it.</summary>
+            internal PlacedParameter?[] Parameters(ConstructorRecord constructor)
+            {
+                parameters ??= new Dictionary<ConstructorRecord, PlacedParameter?[]>();
+                if (!parameters.TryGetValue(constructor, out PlacedParameter?[]? placed) || placed.Length != constructor.argumentTypes.Length)
+                    parameters[constructor] = placed = new PlacedParameter?[constructor.argumentTypes.Length];
+                return placed;
+            }
+
+            internal ClassPlacements(int surfaceCount)
+            {
+                Members = new PlacedMember?[surfaceCount];
+            }
+
+            /// <summary>The environments of a row of this class in the declared slot at <paramref name="position"/>.</summary>
+            internal SlotEnv Slot(NeoClient client, string classId, string[] ownParams, NeoTypeSourcePosition position)
+            {
+                var key = new SlotKey(position.Concrete, position.Sourced, position.TemplateClassId);
+                if (slots is not null && slots.TryGetValue(key, out SlotEnv? slot))
+                {
+                    return slot;
+                }
+                slot = SlotEnv.Read(client, classId, ownParams, position);
+                slots ??= new Dictionary<SlotKey, SlotEnv>();
+                if (slots.Count < RetainedSlots)
+                    slots.Add(key, slot);
+                return slot;
+            }
+        }
+
+        /// <summary>One surface member as the walk reads it.</summary>
+        internal sealed class PlacedMember
+        {
+            internal readonly Member Member;
+            internal readonly bool Typed;
+            internal DeclaredType? Declared;
+
+            internal PlacedMember(Member member, bool typed)
+            {
+                Member = member;
+                Typed = typed;
+            }
+        }
+
+        /// <summary>One constructor parameter as the walk reads a row's argument under it.</summary>
+        internal sealed class PlacedParameter
+        {
+            internal readonly string Id;
+            internal readonly FunctionArgumentTypeInfo Type;
+
+            // Scalar arguments are stored inline, so only aggregate types own rows.
+            internal readonly bool StoresRow;
+
+            // The parameter's member view, and whether a type spells it, once
+            // a row stores an argument under it.
+            internal Member? Member;
+            internal bool Typed;
+
+            internal PlacedParameter(string id, FunctionArgumentTypeInfo type)
+            {
+                Id = id;
+                Type = type;
+                StoresRow = type.type is MemberKind.Generic || ConstructorArgumentStoresRow(type);
+            }
+        }
+
+        /// <summary>A declared slot by its types as spelled, so slots built apart from equal types read one environment.</summary>
+        private readonly struct SlotKey : IEquatable<SlotKey>
+        {
+            private readonly TypeBinding concrete;
+            private readonly TypeBinding sourced;
+            private readonly string? templateClassId;
+
+            internal SlotKey(TypeBinding concrete, TypeBinding sourced, string? templateClassId)
+            {
+                this.concrete = concrete;
+                this.sourced = sourced;
+                this.templateClassId = templateClassId;
+            }
+
+            public bool Equals(SlotKey other) =>
+                SameSpelling(concrete, other.concrete)
+                && SameSpelling(sourced, other.sourced)
+                && templateClassId == other.templateClassId;
+
+            public override bool Equals(object? obj) => obj is SlotKey other && Equals(other);
+
+            public override int GetHashCode() => HashCode.Combine(concrete, sourced, templateClassId);
+        }
+
+        /// <summary>
+        /// Whether two bindings are equal and spelled alike: the same tuple
+        /// labels, and the same arguments in the same order.
+        /// <see cref="TypeBinding.Equals(TypeBinding)"/> reads neither, and a
+        /// slot's types keep both.
+        /// </summary>
+        private static bool SameSpelling(TypeBinding? left, TypeBinding? right)
+        {
+            if (ReferenceEquals(left, right))
+                return true;
+            return left is not null && right is not null && left.Equals(right) && SpelledAlike(left, right);
+        }
+
+        /// <summary>Whether two equal bindings spell their labels and arguments alike, at every depth.</summary>
+        private static bool SpelledAlike(TypeBinding left, TypeBinding right)
+        {
+            if (ReferenceEquals(left, right))
+                return true;
+            IReadOnlyList<string>? leftNames = left.Head?.Names;
+            IReadOnlyList<string>? rightNames = right.Head?.Names;
+            if (!ReferenceEquals(leftNames, rightNames))
+            {
+                if (leftNames is null || rightNames is null || leftNames.Count != rightNames.Count)
+                    return false;
+                for (int index = 0; index < leftNames.Count; index++)
+                {
+                    if (leftNames[index] != rightNames[index])
+                        return false;
+                }
+            }
+            IReadOnlyDictionary<string, TypeBinding>? leftArguments = left.Bindings;
+            IReadOnlyDictionary<string, TypeBinding>? rightArguments = right.Bindings;
+            if (ReferenceEquals(leftArguments, rightArguments))
+                return true;
+            // Equality reads a missing map as an empty one.
+            if (leftArguments is null || rightArguments is null)
+                return false;
+            using IEnumerator<KeyValuePair<string, TypeBinding>> others = rightArguments.GetEnumerator();
+            foreach (KeyValuePair<string, TypeBinding> pair in leftArguments)
+            {
+                if (!others.MoveNext() || others.Current.Key != pair.Key || !SpelledAlike(pair.Value, others.Current.Value))
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>An environment several rows read their members in, with each member's type in it once read.</summary>
+        internal sealed class SharedEnv
+        {
+            internal readonly Dictionary<string, TypeBinding> Bindings;
+            private TypeBinding?[]? memberTypes;
+
+            internal SharedEnv(Dictionary<string, TypeBinding> bindings)
+            {
+                Bindings = bindings;
+            }
+
+            /// <summary>The type the surface member at <paramref name="index"/> declares, read in this environment.</summary>
+            internal TypeBinding MemberType(int index, int surfaceCount, Member member, DeclaredType declared)
+            {
+                memberTypes ??= new TypeBinding?[surfaceCount];
+                return memberTypes[index] ??= InEnv(member, declared, Bindings);
+            }
+        }
+
+        /// <summary>A declared slot's environments for a row of one class.</summary>
+        internal sealed class SlotEnv
+        {
+            internal readonly SharedEnv Concrete;
+
+            // Null where the slot leaves one of the row's own params unbound.
+            internal readonly SharedEnv? Sourced;
+            private TypeBinding? ownSourced;
+            private TypeBinding? ownConcrete;
+            private NeoTypeSourceOrigin? typeSourceOrigin;
+            private NeoTypeSource? typeSource;
+
+            private SlotEnv(SharedEnv concrete, SharedEnv? sourced)
+            {
+                Concrete = concrete;
+                Sourced = sourced;
+            }
+
+            internal static SlotEnv Read(NeoClient client, string classId, string[] ownParams, NeoTypeSourcePosition position)
+            {
+                Dictionary<string, TypeBinding> concrete = ConcreteClassEnv(client, classId, position.Concrete);
+                foreach (string paramId in ownParams)
+                {
+                    if (!concrete.ContainsKey(paramId))
+                        return new SlotEnv(new SharedEnv(concrete), null);
+                }
+                Dictionary<string, TypeBinding> sourced = RowSourcedEnv(
+                    client,
+                    classId,
+                    position.Sourced,
+                    ClosedClassId(position.Concrete),
+                    id => concrete.TryGetValue(id, out TypeBinding? bound) ? bound : null,
+                    position.TemplateClassId);
+                return new SlotEnv(new SharedEnv(concrete), new SharedEnv(sourced));
+            }
+
+            /// <summary>The typeSource a row in this slot stores under <paramref name="position"/>'s origin.</summary>
+            internal NeoTypeSource TypeSource(NeoTypeSourcePosition position, string classId, string[] ownParams)
+            {
+                // Rows under one binding node share its origin.
+                if (typeSource is not null && ReferenceEquals(typeSourceOrigin, position.Origin))
+                    return typeSource;
+                ownSourced ??= RowOwnType(position.ValueId, classId, ownParams, position.Concrete, Sourced!.Bindings);
+                ownConcrete ??= RowOwnType(position.ValueId, classId, ownParams, position.Concrete, Concrete.Bindings);
+                typeSource = TypeSourceOf(position.Origin, ownSourced, ownConcrete, position.TemplateClassId);
+                typeSourceOrigin = position.Origin;
+                return typeSource;
+            }
+        }
+
+        /// <summary>
+        /// Whether a class row reads its members in an empty environment,
+        /// whatever its slot: no class on its chain declares a param, and its
+        /// position neither spells an argument nor names its source. Such a
+        /// row is a binding node only by its placement, and stores no stamp.
+        /// </summary>
+        private static bool ReadsNoParam(
+            NeoClassNode node,
+            MemberValueBase row,
+            Dictionary<string, TypeBinding>? stored,
+            NeoTypeSourcePosition position,
+            bool bindingPlacement)
+        {
+            if (node.DeclaresParam)
+                return false;
+            // A binding node with no stamp reads the type its previous placement left.
+            if (bindingPlacement)
+                return stored is not null || row.typeSource is null;
+            TypeBinding concrete = position.Concrete;
+            bool spellsArgument = concrete.Kind == TypeBindingKind.Closed
+                && concrete.Bindings is { Count: > 0 }
+                && ClosedClassId(concrete) != node.Id;
+            return !spellsArgument && !NamesSource(position.Sourced, position.TemplateClassId);
         }
 
         /// <summary>
@@ -580,13 +1051,14 @@ namespace NeoCompose.Runtime
         /// </summary>
         private static void PushConstructorArguments(
             NeoClient client,
+            NeoClassNode node,
             MemberValueBase row,
             string classId,
             Dictionary<string, TypeBinding> sourcedEnv,
             Dictionary<string, TypeBinding> concreteEnv,
             NeoTypeSourceOrigin? origin,
             string? templateClassId,
-            Action<NeoTypeSourcePosition> push,
+            Action<NeoTypeSourcePosition, MemberValueBase> push,
             Func<string, MemberValueBase?> wants)
         {
             if (row is not ObjectMemberValue { constructorArgs: { } arguments, instanceConstructorId: string constructorId } constructed)
@@ -598,19 +1070,30 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException(
                     $"Value \"{constructed.id}\" of class \"{classId}\" names constructor \"{constructorId}\" of class \"{constructor.classId}\".");
             }
+            ClassPlacements placements = node.typeSourcePlacements ??= new ClassPlacements(node.Surface.Count);
+            PlacedParameter?[] parameters = placements.Parameters(constructor);
             for (int index = 0; index < constructor.argumentTypes.Length; index++)
             {
-                string parameterId = NeoClient.ConstructorParameterId(constructor, index);
-                arguments.TryGetValue(parameterId, out JToken? token);
                 FunctionArgumentTypeInfo argument = constructor.argumentTypes[index];
+                PlacedParameter? placed = parameters[index];
+                if (placed is null || !ReferenceEquals(placed.Type, argument))
+                    parameters[index] = placed = new PlacedParameter(NeoClient.ConstructorParameterId(constructor, index), argument);
+                string parameterId = placed.Id;
+                arguments.TryGetValue(parameterId, out JToken? token);
                 if (NeoScript.NeoConstructorOut.Validate(argument, token, parameterId)
                     || token is null || token.Type is JTokenType.Null or JTokenType.Undefined)
                     continue;
-                if (argument.type is not MemberKind.Generic && !ConstructorArgumentStoresRow(argument))
+                if (!placed.StoresRow)
                     continue;
-                Member parameter = NeoTypeBindingViews.View(NeoTypeBindings.ArgumentOf(NeoTypeRules.Declared(argument)));
-                if (!HasTypeBinding(client, parameter))
+                if (placed.Member is null)
+                {
+                    Member view = NeoTypeBindingViews.View(NeoTypeBindings.ArgumentOf(NeoTypeRules.Declared(argument)));
+                    placed.Typed = HasTypeBinding(client, view);
+                    placed.Member = view;
+                }
+                if (!placed.Typed)
                     continue;
+                Member parameter = placed.Member;
                 TypeBinding concrete = SourcedMemberType(client, parameter, concreteEnv);
                 if (concrete.Kind != TypeBindingKind.Closed || !ConstructorArgumentStoresRow(concrete.Head!.Type))
                     continue;
@@ -625,16 +1108,18 @@ namespace NeoCompose.Runtime
                     }
                     throw new InvalidOperationException($"Value \"{constructed.id}\" stores constructor argument \"{parameterId}\" inline, but its type stores a row.");
                 }
-                if (wants(childId) is null)
+                if (wants(childId) is not MemberValueBase childRow)
                     continue;
-                push(new NeoTypeSourcePosition(
-                    childId,
-                    parameter,
-                    SourcedMemberType(client, parameter, sourcedEnv),
-                    concrete,
-                    origin,
-                    DeclaredMemberType(client, parameter),
-                    templateClassId));
+                push(
+                    new NeoTypeSourcePosition(
+                        childId,
+                        parameter,
+                        SourcedMemberType(client, parameter, sourcedEnv),
+                        concrete,
+                        origin,
+                        DeclaredMemberType(client, parameter),
+                        templateClassId),
+                    childRow);
             }
         }
 
@@ -768,20 +1253,31 @@ namespace NeoCompose.Runtime
             MemberValueBase row,
             Member member,
             NeoTypeSourcePosition position,
-            Action<NeoTypeSourcePosition> push,
+            Action<NeoTypeSourcePosition, MemberValueBase> push,
             Func<string, IEnumerable<string>> unorderedEntryIds,
-            Func<string, MemberValueBase?> wants)
+            Func<string, MemberValueBase?> wants,
+            Action<string, MemberValueBase>? untyped)
         {
             NeoTypeSourcePosition At(string valueId, string placementId, string key) =>
                 EntryPosition(client, position, valueId, placementId, key);
+            // Every entry of a list or dictionary shares one position.
+            NeoTypeSourcePosition? shared = null;
+            void Entry(string valueId, string placementId, string key, MemberValueBase entry)
+            {
+                shared ??= At(valueId, placementId, key);
+                if (untyped is not null && IsUntyped(entry))
+                    untyped(valueId, entry);
+                else
+                    push(shared.At(valueId), entry);
+            }
             object? value = ContainerValue(row);
             if (member is TupleMember tuple)
             {
                 if (value is not string[] elements)
                     return;
                 for (int index = 0; index < tuple.elementMemberIds.Length && index < elements.Length; index++)
-                    if (elements[index] is string valueId && wants(valueId) is not null)
-                        push(At(valueId, tuple.elementMemberIds[index], index.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                    if (elements[index] is string valueId && wants(valueId) is MemberValueBase element)
+                        push(At(valueId, tuple.elementMemberIds[index], index.ToString(System.Globalization.CultureInfo.InvariantCulture)), element);
                 return;
             }
             if (member is DictionaryMember dictionary)
@@ -789,8 +1285,8 @@ namespace NeoCompose.Runtime
                 if (value is not Dictionary<string, string> entries)
                     return;
                 foreach (string valueId in entries.Values)
-                    if (wants(valueId) is not null)
-                        push(At(valueId, dictionary.entryMemberId, "1"));
+                    if (wants(valueId) is MemberValueBase entry)
+                        Entry(valueId, dictionary.entryMemberId, "1", entry);
                 return;
             }
             if (member is not ListMember list)
@@ -799,8 +1295,8 @@ namespace NeoCompose.Runtime
                 ? unorderedEntryIds(position.ValueId)
                 : value as string[] ?? Array.Empty<string>();
             foreach (string valueId in ids)
-                if (valueId is not null && wants(valueId) is not null)
-                    push(At(valueId, list.entryMemberId, "0"));
+                if (valueId is not null && wants(valueId) is MemberValueBase entry)
+                    Entry(valueId, list.entryMemberId, "0", entry);
         }
 
         /// <summary>The position of entry <paramref name="valueId"/> at <paramref name="key"/> of the container at <paramref name="position"/>.</summary>
@@ -901,7 +1397,7 @@ namespace NeoCompose.Runtime
             if (stored.Type is not null && stored.ValueId is null && HasOpenArm(stored.Type))
             {
                 // Only a member default's descendants are templates.
-                if (placed.Position.TemplateClassId is not string template)
+                if (placed.Position?.TemplateClassId is not string template)
                     return $"{label} typeSource.type is open but names no valueId outside a member default.";
                 if (ForeignOpenParam(stored.Type, template) is string foreign)
                     return $"{label} typeSource.type names param \"{foreign}\" of another class, but its template default belongs to class \"{template}\".";
@@ -1450,7 +1946,7 @@ namespace NeoCompose.Runtime
                 parent,
                 position,
                 null,
-                child => found ??= child.ValueId == childId ? child : null,
+                (child, _) => found ??= child.ValueId == childId ? child : null,
                 _ => only,
                 id => id == childId ? parent : null,
                 false);
@@ -1473,7 +1969,7 @@ namespace NeoCompose.Runtime
                 entry,
                 position,
                 placed => typeSource = ReferenceEquals(placed.Row, entry) ? placed.TypeSource : typeSource,
-                _ => { },
+                (_, _) => { },
                 _ => Array.Empty<string>(),
                 _ => null,
                 false);
@@ -1571,6 +2067,11 @@ namespace NeoCompose.Runtime
         /// that removed a default entry, which a later write may restore:
         /// <paramref name="parents"/>, built only when one is, places it
         /// under its replayed parent.
+        /// <paramref name="footprint"/> holds every id the expansion indexed,
+        /// and the walk stays inside it. A replayed row is owned by the root,
+        /// by another replayed row or by a stored row the expansion overlaid,
+        /// so no row outside the footprint leads to one. A nested root left
+        /// outside it places its own rows when it replays.
         /// </summary>
         internal static void PlaceVirtual(
             NeoClient client,
@@ -1579,13 +2080,17 @@ namespace NeoCompose.Runtime
             IReadOnlyDictionary<string, MemberValue> rows,
             IReadOnlyDictionary<string, Dictionary<string, string>> links,
             Func<IReadOnlyDictionary<string, (string ParentId, Member ParentMember)>> parents,
-            NeoValueOwnership ownership)
+            NeoValueOwnership ownership,
+            HashSet<string> footprint)
         {
-            var unordered = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            // Every replayed row is in the footprint.
+            Func<string, bool> within = id => id == root.id || footprint.Contains(id);
+            Dictionary<string, List<string>>? unordered = null;
             foreach (MemberValue row in rows.Values)
             {
                 if (row.containerId is not string containerId)
                     continue;
+                unordered ??= new Dictionary<string, List<string>>(StringComparer.Ordinal);
                 if (!unordered.TryGetValue(containerId, out List<string>? entries))
                     unordered[containerId] = entries = new List<string>();
                 entries.Add(row.id);
@@ -1597,17 +2102,20 @@ namespace NeoCompose.Runtime
                 : null;
             var graph = new RowsGraph(
                 id => rows.TryGetValue(id, out MemberValue? row) ? row : Linked(lookup(id), id),
-                id => unordered.TryGetValue(id, out List<string>? entries)
+                id => unordered is not null && unordered.TryGetValue(id, out List<string>? entries)
                     ? entries
                     : client.EnumerateContainerMemberValueIds(ownership, id));
             var placed = new HashSet<string>(StringComparer.Ordinal);
             Action<NeoTypeSourceRequirement> visit = requirement =>
             {
+                // Only a replayed row is ever asked whether the walk placed it.
+                if (!rows.ContainsKey(requirement.RowId))
+                    return;
                 placed.Add(requirement.RowId);
-                if (requirement.RowId != root.id && rows.ContainsKey(requirement.RowId))
+                if (requirement.RowId != root.id)
                     Apply(requirement);
             };
-            Walk(client, graph, PlacedRowPosition(client, root.id, root, member, lookup), visit);
+            Walk(client, graph, PlacedRowPosition(client, root.id, root, member, lookup), visit, within);
             IReadOnlyDictionary<string, (string ParentId, Member ParentMember)>? replayParents = null;
             foreach (string rowId in rows.Keys)
                 PlaceDropped(rowId);
@@ -1621,7 +2129,7 @@ namespace NeoCompose.Runtime
                     PlaceDropped(parent.ParentId);
                 if (placed.Contains(rowId) || graph.Row(parent.ParentId) is not MemberValueBase parentRow)
                     return;
-                Walk(client, graph, ChildPosition(client, rowId, parent.ParentId, parentRow, parent.ParentMember, graph.Row), visit);
+                Walk(client, graph, ChildPosition(client, rowId, parent.ParentId, parentRow, parent.ParentMember, graph.Row), visit, within);
             }
 
             // The walk reads a stored row with its replayed fields linked in;
@@ -1630,12 +2138,11 @@ namespace NeoCompose.Runtime
             {
                 if (row is not ObjectMemberValue stored || !links.TryGetValue(id, out Dictionary<string, string>? fields))
                     return row;
-                var linked = (ObjectMemberValue)NeoClient.CloneValueRow(stored);
-                linked.value = new Dictionary<string, string>(fields, StringComparer.Ordinal);
+                var linkedFields = new Dictionary<string, string>(fields, StringComparer.Ordinal);
                 if (stored.value is not null)
                     foreach (var pair in stored.value)
-                        linked.value[pair.Key] = pair.Value;
-                return linked;
+                        linkedFields[pair.Key] = pair.Value;
+                return stored.ReadOnlyViewOver(linkedFields);
             }
         }
 
@@ -1709,7 +2216,7 @@ namespace NeoCompose.Runtime
                     NeoTypeBindingViews.View(TypeSourceType(root.id, root.typeSource,
                         root.typeSource.ValueId is string originId ? Lookup(originId) : null)), Lookup)!;
             PlaceClassRow(client, root, constructor.classId, position, root.typeSource is null,
-                null, positions.Add, Lookup, constructorArguments: true, fields: false, argumentRows: ArgumentRow);
+                null, (argument, _) => positions.Add(argument), Lookup, constructorArguments: true, fields: false, argumentRows: ArgumentRow);
             return positions.Count == 0 ? null : PlaceConstructedRows(client, Array.Empty<MemberValue>(), positions);
         }
 
@@ -1717,12 +2224,13 @@ namespace NeoCompose.Runtime
             NeoClient client, IReadOnlyList<MemberValue> rows, IEnumerable<NeoTypeSourcePosition> positions)
         {
             var staged = new Dictionary<string, MemberValue>(rows.Count, StringComparer.Ordinal);
-            var unordered = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            Dictionary<string, List<string>>? unordered = null;
             foreach (MemberValue row in rows)
             {
                 staged[row.id] = row;
                 if (row.containerId is not string containerId)
                     continue;
+                unordered ??= new Dictionary<string, List<string>>(StringComparer.Ordinal);
                 if (!unordered.TryGetValue(containerId, out List<string>? entries))
                     unordered[containerId] = entries = new List<string>();
                 entries.Add(row.id);
@@ -1732,7 +2240,7 @@ namespace NeoCompose.Runtime
                 id => staged.TryGetValue(id, out MemberValue? row) ? row
                     : imports is not null && imports.TryGetValue(id, out MemberValue? copy) ? copy
                     : client.TryGetValue(NeoValueOwnership.Session, id, out MemberValue? imported) ? imported : null,
-                id => unordered.TryGetValue(id, out List<string>? entries)
+                id => unordered is not null && unordered.TryGetValue(id, out List<string>? entries)
                     ? entries
                     : client.EnumerateContainerMemberValueIds(NeoValueOwnership.Session, id));
             Walk(client, graph, positions, placed =>
@@ -1743,14 +2251,7 @@ namespace NeoCompose.Runtime
                     return;
                 }
                 MemberValue copy = client.CloneRowForWrite((MemberValue)placed.Row);
-                Apply(
-                    new NeoTypeSourceRequirement(
-                        copy,
-                        placed.Position,
-                        placed.StampParams,
-                        placed.SpelledStamp,
-                        placed.TypeSource,
-                        placed.BindingClassId));
+                Apply(placed.Of(copy));
                 (imports ??= new Dictionary<string, MemberValue>(StringComparer.Ordinal))[copy.id] = copy;
             });
             return imports is null ? null : new List<MemberValue>(imports.Values);
@@ -1822,14 +2323,7 @@ namespace NeoCompose.Runtime
                     row = client.CloneRowForWrite(row);
                     plan.Set(ownership, row, silent: true);
                 }
-                NeoTypeSources.Apply(
-                    new NeoTypeSourceRequirement(
-                        row,
-                        placed.Position,
-                        placed.StampParams,
-                        placed.SpelledStamp,
-                        placed.TypeSource,
-                        placed.BindingClassId));
+                NeoTypeSources.Apply(placed.Of(row));
             }
         }
 
@@ -1940,14 +2434,17 @@ namespace NeoCompose.Runtime
         /// <summary>The type <paramref name="member"/> declares, read against the source.</summary>
         private static TypeBinding SourcedMemberType(NeoClient client, Member member, IReadOnlyDictionary<string, TypeBinding> env)
         {
+            DeclaredType declared = Declared(client, member);
             // A declared type that names no param reads the same in every env.
-            if (MemoizedDeclaredType(client, member) is { namesParam: false } declared)
-                return declared.type;
-            return ArgumentOfMember(client, member, paramId =>
-                env.TryGetValue(paramId, out TypeBinding? bound)
-                    ? bound
-                    : throw new InvalidOperationException($"Member '{member.id}' names param '{paramId}', which its placement leaves unbound."));
+            return declared.namesParam ? InEnv(member, declared, env) : declared.type;
         }
+
+        /// <summary>A declared type that names a param, read in <paramref name="env"/>: its open arms mark each param it names.</summary>
+        private static TypeBinding InEnv(Member member, DeclaredType declared, IReadOnlyDictionary<string, TypeBinding> env) =>
+            Substitute(declared.type, open =>
+                env.TryGetValue(open.Param!, out TypeBinding? bound)
+                    ? bound
+                    : throw new InvalidOperationException($"Member '{member.id}' names param '{open.Param}', which its placement leaves unbound."));
 
         /// <summary>
         /// The type <paramref name="member"/> declares, each param it names
@@ -1956,26 +2453,24 @@ namespace NeoCompose.Runtime
         /// Depends only on the schema, so it's memoized per member until the
         /// client's schema resolutions reset.
         /// </summary>
-        private static TypeBinding DeclaredMemberType(NeoClient client, Member member)
+        private static TypeBinding DeclaredMemberType(NeoClient client, Member member) =>
+            Declared(client, member).type;
+
+        private static DeclaredType Declared(NeoClient client, Member member)
         {
-            if (MemoizedDeclaredType(client, member) is { } declared)
-                return declared.type;
             object resolution = client.SchemaResolution;
+            if (Volatile.Read(ref member.declaredType) is { } memoized && ReferenceEquals(memoized.resolution, resolution))
+                return memoized;
             bool namesParam = false;
             TypeBinding type = ArgumentOfMember(client, member, paramId =>
             {
                 namesParam = true;
                 return TypeBinding.Open(DeclaredOwner, paramId);
             });
-            Volatile.Write(ref member.declaredType, new DeclaredType(resolution, type, namesParam));
-            return type;
+            var declared = new DeclaredType(resolution, type, namesParam);
+            Volatile.Write(ref member.declaredType, declared);
+            return declared;
         }
-
-        /// <summary><paramref name="member"/>'s memoized declared type, if the client's current schema resolution computed it.</summary>
-        private static DeclaredType? MemoizedDeclaredType(NeoClient client, Member member) =>
-            Volatile.Read(ref member.declaredType) is { } declared && ReferenceEquals(declared.resolution, client.SchemaResolution)
-                ? declared
-                : null;
 
         /// <summary>A member's <see cref="DeclaredMemberType"/> under one schema resolution.</summary>
         internal sealed class DeclaredType
@@ -2117,16 +2612,28 @@ namespace NeoCompose.Runtime
                 case MemberKind.Variant:
                     return false;
             }
-            bool Inner(string id) => client.TryGetMember(id, out Member? found) && HasTypeBinding(client, found);
-            return member switch
+            switch (member)
             {
                 // No type binding spells a Lookup of a Lookup selection.
-                LookupMember lookup => lookup.collectionMemberId is null && lookup.declaredTypeInfo is not LookupTypeInfo,
-                ListMember list => Inner(list.entryMemberId),
-                DictionaryMember dictionary => Inner(dictionary.entryMemberId),
-                TupleMember tuple => tuple.elementMemberIds.All(Inner),
-                _ => true,
-            };
+                case LookupMember lookup:
+                    return lookup.collectionMemberId is null && lookup.declaredTypeInfo is not LookupTypeInfo;
+                case ListMember list:
+                    return Inner(client, list.entryMemberId);
+                case DictionaryMember dictionary:
+                    return Inner(client, dictionary.entryMemberId);
+                case TupleMember tuple:
+                    foreach (string elementMemberId in tuple.elementMemberIds)
+                    {
+                        if (!Inner(client, elementMemberId))
+                            return false;
+                    }
+                    return true;
+                default:
+                    return true;
+            }
+
+            static bool Inner(NeoClient client, string id) =>
+                client.TryGetMember(id, out Member? found) && HasTypeBinding(client, found);
         }
 
         /// <summary>

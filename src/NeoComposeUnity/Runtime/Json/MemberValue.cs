@@ -2038,6 +2038,17 @@ namespace NeoCompose.Runtime.Json
     /// <summary>Stored value for a Dictionary / Class member.</summary>
     public sealed class ObjectMemberValue : MemberValue<Dictionary<string, string>?>
     {
+        /// <summary>
+        /// This row reading <paramref name="fields"/> in place of its own.
+        /// The view shares everything else the row carries, so it is read
+        /// only.
+        /// </summary>
+        internal ObjectMemberValue ReadOnlyViewOver(Dictionary<string, string> fields)
+        {
+            var view = (ObjectMemberValue)MemberwiseClone();
+            view.value = fields;
+            return view;
+        }
     }
 
     /// <summary>
