@@ -50,11 +50,20 @@ namespace NeoCompose.Runtime
         // Evaluation is single-threaded; a scope restores its outer one.
         private static NeoClient? localTaintClient;
 
-        private IDisposable BeginSavedValueScope(string rootId)
+        /// <param name="rootOwnership">The store <paramref name="rootId"/>'s expansion installs into.</param>
+        private IDisposable BeginSavedValueScope(string rootId, NeoValueOwnership rootOwnership)
         {
+            NeoClient? outerTaintClient = localTaintClient;
+            // Only a Save or User root keeps what a scope measures
+            // (CollectSavedValues). Any other root measures nothing unless a
+            // measured root encloses it, which its own scope shields.
+            if (savedValueScope is null && rootOwnership is not (NeoValueOwnership.Save or NeoValueOwnership.User))
+            {
+                localTaintClient = this;
+                return new NeoDisposableAction(() => localTaintClient = outerTaintClient);
+            }
             var scope = new SavedValueScope { Parent = savedValueScope, RootId = rootId };
             var frame = new ReadFrame { Parent = readFrame };
-            NeoClient? outerTaintClient = localTaintClient;
             savedValueScope = scope;
             readFrame = frame;
             localTaintClient = this;

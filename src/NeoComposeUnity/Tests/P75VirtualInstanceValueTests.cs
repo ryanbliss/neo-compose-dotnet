@@ -805,7 +805,7 @@ namespace NeoCompose.Tests
             var replay = typeof(NeoClient).GetMethod("ExpandVirtualInstanceRoot",
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
             Assert.Throws<System.Reflection.TargetInvocationException>(() =>
-                replay.Invoke(client, new object[] { data.values["thing-instance"] }));
+                replay.Invoke(client, new object?[] { data.values["thing-instance"], null }));
             action.instructions = new[] { subscribe };
             count.Set(13);
             CollectionAssert.AreEqual(new[] { 12d, 13d }, heard);
@@ -1229,14 +1229,14 @@ namespace NeoCompose.Tests
             for (int attempt = 0; attempt < 3; attempt++)
             {
                 var error = Assert.Throws<System.Reflection.TargetInvocationException>(() =>
-                    replay.Invoke(client, new object[] { data.values["thing-instance"] }));
+                    replay.Invoke(client, new object?[] { data.values["thing-instance"], null }));
                 StringAssert.Contains("123", error!.InnerException!.Message);
                 CollectionAssert.AreEquivalent(before.Keys, client.sessionValues.Keys);
                 foreach (var pair in before)
                     Assert.AreSame(pair.Value, client.sessionValues[pair.Key]);
             }
             action.instructions = original;
-            Assert.DoesNotThrow(() => replay.Invoke(client, new object[] { data.values["thing-instance"] }));
+            Assert.DoesNotThrow(() => replay.Invoke(client, new object?[] { data.values["thing-instance"], null }));
             CollectionAssert.AreEquivalent(before.Keys, client.sessionValues.Keys);
         }
 
@@ -1271,7 +1271,7 @@ namespace NeoCompose.Tests
             for (int attempt = 0; attempt < 3; attempt++)
             {
                 var error = Assert.Throws<System.Reflection.TargetInvocationException>(() =>
-                    replay.Invoke(client, new object[] { data.values["thing-instance"] }));
+                    replay.Invoke(client, new object?[] { data.values["thing-instance"], null }));
                 Assert.That(error!.InnerException!.Message, Does.Contain("nested failure"));
                 CollectionAssert.AreEquivalent(before.Keys, client.sessionValues.Keys);
                 foreach (var pair in before)
@@ -1279,7 +1279,7 @@ namespace NeoCompose.Tests
                 Assert.That(retainedCount.value!.value, Is.EqualTo(19));
             }
             count.defaultValue = original;
-            Assert.DoesNotThrow(() => replay.Invoke(client, new object[] { data.values["thing-instance"] }));
+            Assert.DoesNotThrow(() => replay.Invoke(client, new object?[] { data.values["thing-instance"], null }));
             CollectionAssert.AreEquivalent(before.Keys, client.sessionValues.Keys);
             Assert.That(retainedCount.value!.value, Is.EqualTo(19));
             // The normal replay caller refreshes wrappers after expanding roots.

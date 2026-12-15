@@ -86,14 +86,14 @@ namespace NeoCompose.Tests
             var before = client.sessionValues.ToDictionary(pair => pair.Key, pair => pair.Value);
             var replay = typeof(NeoClient).GetMethod("ExpandVirtualInstanceRoot", PrivateInstance)!;
             root.constructorArgs!["__arg_1__"] = mode;
-            var error = Assert.Throws<TargetInvocationException>(() => replay.Invoke(client, new object[] { root }));
+            var error = Assert.Throws<TargetInvocationException>(() => replay.Invoke(client, new object?[] { root, null }));
             StringAssert.Contains(message, error!.InnerException!.Message);
             Assert.IsNull(typeof(NeoClient).GetField("storedConstructorReplayRoot", PrivateInstance)!.GetValue(client));
             CollectionAssert.AreEquivalent(before.Keys, client.sessionValues.Keys);
             foreach (var pair in before)
                 Assert.AreSame(pair.Value, client.sessionValues[pair.Key]);
             root.constructorArgs["__arg_1__"] = 0;
-            Assert.DoesNotThrow(() => replay.Invoke(client, new object[] { root }));
+            Assert.DoesNotThrow(() => replay.Invoke(client, new object?[] { root, null }));
             Assert.AreEqual(6, Invoke(client, "ReadControlled"));
             StringAssert.Contains("already owned", Assert.Catch(() => Invoke(client, "OrdinarySecondAttachment")).ToString());
         }
@@ -206,6 +206,31 @@ namespace NeoCompose.Tests
                 SetReplayField(client, "replayingVirtualInstanceRootId", null);
                 SetReplayField(client, "replayingVirtualInstanceClassId", null);
             }
+        }
+
+        [Test]
+        public void RowsBuiltDuringReplayGetDistinctUuidShapedIds()
+        {
+            using NeoClient client = NeoTestSaveStack.ClientFromSchema(Data(), assumeCurrentSchema: false);
+            SetReplayField(client, "isReplayingVirtualInstance", true);
+            try
+            {
+                var ids = new HashSet<string>();
+                for (int count = 0; count < 4096; count++)
+                {
+                    string id = NeoGeneratedTypesSupport.NewRowId(client);
+                    Assert.IsTrue(Guid.TryParseExact(id, "D", out _), id);
+                    Assert.AreEqual(id.ToLowerInvariant(), id);
+                    Assert.AreEqual('4', id[14], id);
+                    StringAssert.Contains(id[19].ToString(), "89ab", id);
+                    Assert.IsTrue(ids.Add(id), id);
+                }
+            }
+            finally
+            {
+                SetReplayField(client, "isReplayingVirtualInstance", false);
+            }
+            Assert.IsTrue(Guid.TryParseExact(NeoGeneratedTypesSupport.NewRowId(client), "D", out _));
         }
 
         private static void SetReplayField(NeoClient client, string name, object? value) =>

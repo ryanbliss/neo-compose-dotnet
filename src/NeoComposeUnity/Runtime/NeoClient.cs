@@ -4296,7 +4296,7 @@ namespace NeoCompose.Runtime
                     // UUIDv4 rows cannot match that spine, so skip hashing them.
                     int versionIndex = row.id.StartsWith("system_", System.StringComparison.Ordinal) ? 21 : 14;
                     if (row.id.Length <= versionIndex || row.id[versionIndex] != '5')
-                        return System.Guid.NewGuid().ToString();
+                        return NeoGeneratedTypesSupport.NewRowId(this);
                     string identity = VirtualSourceIdentity(row, placement.member, placement.path);
                     if (VirtualValueId(root, identity, copies.Hash) == row.id)
                     {
@@ -4311,7 +4311,7 @@ namespace NeoCompose.Runtime
                     }
                 }
             }
-            return System.Guid.NewGuid().ToString();
+            return NeoGeneratedTypesSupport.NewRowId(this);
         }
 
         private string CloneOwnedValueGraphWithFreshIds(

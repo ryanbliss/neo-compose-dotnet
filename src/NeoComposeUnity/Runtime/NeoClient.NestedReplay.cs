@@ -177,7 +177,8 @@ namespace NeoCompose.Runtime
                 // Only independent leaf constructions can be replayed here.
                 // Compound call-site fields need their original evaluator and
                 // retain the enclosing replay instead.
-                Reads.RemoveWhere(id => Allocations.Contains(DependencyValueId(id)));
+                if (Allocations.Count > 0)
+                    Reads.RemoveWhere(id => Allocations.Contains(DependencyValueId(id)));
                 complete = Reads.Count > 0 && Parent is not null && !hasNestedConstructor && !HasExternalWrites
                     && root.value is not null
                     && root.value.Values.All(id => client.ResolveValueRow(id) is not ObjectMemberValue { classId: not null })
@@ -241,6 +242,7 @@ namespace NeoCompose.Runtime
                 }
                 // The constructor alone leaves a constant to its shared
                 // declaration value, so only the call site's write stores it.
+                graph.EnsureClassChildren(boundary.Fields.Count);
                 graph.classChildren[pair.Key] = new VirtualExpansionNode
                 {
                     row = field.Row,

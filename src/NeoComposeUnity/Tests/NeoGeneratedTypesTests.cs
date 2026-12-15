@@ -1682,8 +1682,8 @@ namespace NeoCompose.Tests
 
             var ex = Assert.Throws<System.InvalidOperationException>(
                 () => app.Session.Heroes.Add(hero))!;
-            StringAssert.Contains(sourceId, ex.Message);
-            StringAssert.Contains(".Clone()", ex.Message);
+            StringAssert.Contains("type 'Hero' is already owned by 'Root.Heroes[", ex.Message);
+            StringAssert.Contains("Call Clone()", ex.Message);
             Assert.AreEqual(sourceId, app.Session.Heroes[index]!.valueId);
         }
 
@@ -1700,9 +1700,8 @@ namespace NeoCompose.Tests
 
             var ex = Assert.Throws<System.InvalidOperationException>(
                 () => app.Save.Heroes.Add(hero))!;
-            StringAssert.Contains(sourceId, ex.Message);
-            StringAssert.Contains("already owned", ex.Message);
-            StringAssert.Contains(".Clone()", ex.Message);
+            StringAssert.Contains("type 'Hero' is already owned by 'Root.Heroes[", ex.Message);
+            StringAssert.Contains("Call Clone()", ex.Message);
         }
 
         [Test]
@@ -1727,8 +1726,8 @@ namespace NeoCompose.Tests
 
             var ex = Assert.Throws<System.InvalidOperationException>(
                 () => secondDestination.SaveChild = source)!;
-            StringAssert.Contains(sourceId, ex.Message);
-            StringAssert.Contains(".Clone()", ex.Message);
+            StringAssert.Contains("type 'StorageB' is already owned by another 'StorageA.SaveChild'", ex.Message);
+            StringAssert.Contains("Call Clone()", ex.Message);
         }
 
         [Test]

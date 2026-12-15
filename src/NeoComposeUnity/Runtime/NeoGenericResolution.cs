@@ -2733,14 +2733,17 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal static bool AdmitsNarrowedConstruction(NeoClient client, Member slot)
         {
-            var visited = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string>? visited = null;
             Member? current = slot;
             while (current is not null)
             {
                 if (current is ClassMember { DeclaredInterfaceId: null, classArguments: { } arguments })
                     return arguments.ContainsKey(AnimationChildOverrideEntryParamId);
-                if (string.IsNullOrEmpty(current.extendsMemberId) || !visited.Add(current.extendsMemberId!))
+                if (string.IsNullOrEmpty(current.extendsMemberId)
+                    || !(visited ??= new HashSet<string>(StringComparer.Ordinal)).Add(current.extendsMemberId!))
+                {
                     return false;
+                }
                 client.TryGetMember(current.extendsMemberId!, out current);
             }
             return false;

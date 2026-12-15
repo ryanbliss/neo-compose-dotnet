@@ -25,11 +25,24 @@ namespace NeoCompose.Runtime
         private NeoValueNode? CreateValueNode(string id)
         {
             // Removed and unwritten ids are read often; a miss makes no node.
-            if (!HoldsRow(id))
+            sessionData.values.TryGetValue(id, out MemberValue? session);
+            saveData.values.TryGetValue(id, out MemberValue? save);
+            userSource.userData.values.TryGetValue(id, out MemberValue? user);
+            TryGetVirtualRow(id, out MemberValue? virtualRow, out NeoValueOwnership virtualOwnership);
+            MemberValue? asset = null;
+            bool stored = session is not null || save is not null || user is not null || virtualRow is not null;
+            if (!stored && (!data.values.TryGetValue(id, out asset) || asset is null))
                 return null;
-            var node = new NeoValueNode(id);
-            if (!FillValueNode(node))
-                return null;
+            var node = new NeoValueNode(id)
+            {
+                session = session,
+                save = save,
+                user = user,
+                virtualRow = virtualRow,
+                virtualOwnership = virtualOwnership,
+            };
+            if (!stored)
+                node.SeedAsset(asset, data.valuesEpoch);
             writableValueSubscriptions.TryGetValue(id, out node.subscribers);
             valueNodes.Add(id, node);
             return node;

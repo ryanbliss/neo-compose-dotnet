@@ -166,6 +166,41 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void P130CaptureSavesWhenASessionDefaultReplaysItsRoot()
+        {
+            // Session.Mirror defaults to Save.Thing.Captured, so reading it
+            // first replays Thing inside the Session root's replay. A Session
+            // root measures no reads; the Save root inside it still does.
+            ProjectData data = P130CaptureProject();
+            data.classes["session-root-class"].schema["Mirror"] = "session-mirror";
+            data.members["session-mirror"] = new IntMember
+            {
+                id = "session-mirror",
+                name = "Mirror",
+                kind = MemberKind.Int,
+                defaultValue = new NumberMemberValueBase
+                {
+                    init = Init(IntTypeInfo(), PointerKeyOf(SavePointer("Thing"), "Captured")),
+                },
+            };
+            string saved;
+            using (var client = NeoTestSaveStack.ClientFromSchema(data))
+            {
+                Assert.AreEqual(3d, client.session.Get<NeoMemberIntWritable>("Mirror").value!.value);
+                var thing = client.save.Get<NeoMemberClassWritable>("Thing");
+                string capturedId = thing.Get<NeoMemberIntWritable>("Captured").value!.id;
+                string literalId = thing.Get<NeoMemberIntWritable>("Count").value!.id;
+                client.save.Get<NeoMemberIntWritable>("Input").Set(9);
+                saved = client.SerializeSaveData();
+                var values = (JObject)JObject.Parse(saved)["values"]!;
+                Assert.IsNotNull(values[capturedId]);
+                Assert.IsNull(values[literalId]);
+            }
+            using var reloaded = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: saved);
+            Assert.AreEqual(3d, reloaded.save.Get<NeoMemberClassWritable>("Thing").Get<NeoMemberIntWritable>("Captured").value!.value);
+        }
+
+        [Test]
         public void P130LiteralDefaultsSaveNothing()
         {
             using var client = NeoTestSaveStack.ClientFromSchema(BuildProjectData());

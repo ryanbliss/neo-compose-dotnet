@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.85.39] - 2026-12-15
+
+- Constructor replay takes about 33% less time and allocates 42% less memory. On our test export (15,038 stored rows, 4,082 replayed instances), the replay pass of a project load takes 1.60 s in the editor where it took 2.38 s, and a second full replay on the same client takes 1.51 s where it took 2.23 s. Replayed values, their ids and their order are unchanged.
+
 ## [0.85.38] - 2026-12-14
 
 - A tuple literal can no longer store a collection that a placed slot already owns, as in `neo test` (ryanbliss/neo-compose#3257). After `Store.NL = [l]`, each of `Store.Pair = (l, 2)`, `Store.Pairs.Add((l, 2))` (ordered or unordered), `Store.Pairs[0] = (l, 2)` and `Store.ByKey["a"] = (l, 2)` now throws "already owned" where it used to store a copy. So does `B.Pair = (A.Pair.Item1, 2)`, and a Dictionary or Set element too. Write `(l.ToList(), 2)` to store a separate copy. A tuple read whole from a slot is still copied (`B.Pair = A.Pair`, `B.Pairs.Add(A.Pairs[0])`), and a tuple an unplaced holder stores still refers to the list.
