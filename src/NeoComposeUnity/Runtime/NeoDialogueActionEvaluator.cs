@@ -3779,7 +3779,7 @@ namespace NeoCompose.Runtime
             {
                 // A suspended setter's continuation still holds the scope.
                 if (completed)
-                    layout.ReturnScope(scope);
+                    layout.ReturnScope(scope, client);
                 else
                     layout.AbandonScope(scope);
             }

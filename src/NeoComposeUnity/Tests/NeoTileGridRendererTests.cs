@@ -6304,6 +6304,14 @@ namespace NeoCompose.Tests
                 Assert.AreEqual(
                     Tile.ColliderType.Sprite,
                     ruleTile.m_TilingRules[0].m_ColliderType);
+
+                // A cached rule can still be called after its native tile is gone.
+                // DontCare matches even without a live neighbor while attached.
+                int rule = ruleTile.RegisterCustomNeighbor(
+                    new NeoRuleTileNeighbor(Vector3Int.right, NeoSmartTileNeighborKind.DontCare));
+                Assert.IsTrue(ruleTile.RuleMatch(rule, null!));
+                renderer.Clear();
+                Assert.IsFalse(ruleTile.RuleMatch(rule, null!));
             }
             finally
             {

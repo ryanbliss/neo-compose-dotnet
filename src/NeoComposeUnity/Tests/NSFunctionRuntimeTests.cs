@@ -1039,6 +1039,23 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void ScopeLayout_ReleasesKeptArgumentsWhenTheClientCloses()
+        {
+            var layout = new NeoScriptScopeLayout(Action(IntType(), new[] { Argument("amount", MemberKind.Int) }, Return(Number(0))));
+            var scope = layout.RentScope();
+            using (var client = BuildClient(Array.Empty<JsonMember>(), ReceiverClass()))
+            {
+                scope.SetParameter(0, new object());
+                scope.SetParameter(1, new object());
+                scope.SetParameter(2, new object());
+                layout.ReturnScope(scope, client, 3);
+                Assert.That(scope.LocalBindingCount, Is.EqualTo(3));
+            }
+            Assert.That(layout.RentScope(), Is.SameAs(scope));
+            Assert.That(scope.LocalBindingCount, Is.Zero);
+        }
+
+        [Test]
         public void ScopeLayout_AbandonedScopeLeavesThePoolOpen()
         {
             var layout = new NeoScriptScopeLayout(Action(IntType(), Array.Empty<FunctionArgumentTypeInfo>(), Return(Number(0))));

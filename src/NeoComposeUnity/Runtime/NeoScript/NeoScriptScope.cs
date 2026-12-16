@@ -22,7 +22,7 @@ namespace NeoCompose.Runtime.NeoScript
         }
     }
 
-    internal sealed class NeoScriptScopeLayout
+    internal sealed class NeoScriptScopeLayout : ISchemaResolutionSite
     {
         // Scopes whose dynamic bindings grew past this are dropped rather than retained.
         private const int MaxPooledBindings = 128;
@@ -68,6 +68,15 @@ namespace NeoCompose.Runtime.NeoScript
         // A plain flag, like the IR's other caches: evaluation is single-threaded.
         private NeoScriptScope? pooledScope;
         private bool pooledScopeInUse;
+        private object? pooledResolution;
+
+        void ISchemaResolutionSite.ForgetResolution()
+        {
+            // A running call owns its frame until it returns.
+            pooledResolution = null;
+            if (!pooledScopeInUse)
+                pooledScope?.ResetLocals();
+        }
 
         /// <summary>
         /// Whether a constructor body's parameters are the positional
@@ -311,12 +320,13 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         /// <summary>Releases a completed body's scope for the body's next call.</summary>
+        /// <param name="client">The client whose root and arguments may stay in this frame between calls.</param>
         /// <param name="boundParameters">
         /// How many leading parameter slots every call binds. Those keep their
         /// values, as a callback's do, so rebinding an unchanged argument
         /// skips its store's write barrier.
         /// </param>
-        internal void ReturnScope(NeoScriptScope scope, int boundParameters = 0)
+        internal void ReturnScope(NeoScriptScope scope, NeoClient? client = null, int boundParameters = 0)
         {
             if (temporaryListSlots is not null)
                 scope.ReturnTemporaryLists(temporaryListSlots);
@@ -329,9 +339,21 @@ namespace NeoCompose.Runtime.NeoScript
             }
             else
             {
-                // Release all local references but the root and the bound
-                // parameters before retaining the frame.
-                scope.ResetLocals(rootSlot, boundParameters);
+                // The layout lives on shared IR. Keep the write-barrier
+                // shortcut only while the owning client is alive.
+                if (client is null || client.IsDisposed)
+                {
+                    scope.ResetLocals();
+                }
+                else
+                {
+                    if (!ReferenceEquals(pooledResolution, client.SchemaResolution))
+                    {
+                        client.RememberSchemaResolutionSite(this);
+                        pooledResolution = client.SchemaResolution;
+                    }
+                    scope.ResetLocals(rootSlot, boundParameters);
+                }
                 scope.hasDynamicBindings = false;
                 scope.ReleaseParent();
             }
