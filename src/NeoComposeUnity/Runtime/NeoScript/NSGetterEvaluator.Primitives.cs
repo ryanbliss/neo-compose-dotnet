@@ -15,10 +15,12 @@ namespace NeoCompose.Runtime.NeoScript
 {
     public static partial class NSGetterEvaluator
     {
+        /// <param name="implementation">The call's resolved implementation, when the site is an interface call on a receiver.</param>
         internal static bool TryPrimitiveInterfaceCall(CallFunctionPointer pointer, object? receiver, NeoScriptScope scope,
-            Context ctx, out object? result)
+            Context ctx, out object? result, out NeoInterfaceDispatch.Implementation? implementation)
         {
             result = null;
+            implementation = null;
             if (pointer.interfaceMember is null || receiver is null)
                 return false;
             if (receiver is ClrFormatProvider provider
@@ -29,11 +31,10 @@ namespace NeoCompose.Runtime.NeoScript
                 result = CallClrFormatProvider(provider, EvalPointer(pointer.args[0], scope, ctx), ctx);
                 return true;
             }
-            TypeBinding type = InterfaceReceiverType(receiver, ctx);
-            if (NeoPrimitiveConformance.Kind(type) is null)
-                return false;
-            var target = ResolveInterfaceCall(pointer, receiver, ctx);
-            if (target.PrimitiveMember is null)
+            // The callee resolves here once, for a class receiver too: the
+            // caller dispatches on the same answer.
+            var target = implementation = ResolveInterfaceCall(pointer, receiver, ctx, out TypeBinding type);
+            if (NeoPrimitiveConformance.Kind(type) is null || target.PrimitiveMember is null)
                 return false;
             var args = new object?[pointer.args.Length];
             for (int i = 0; i < args.Length; i++)
@@ -80,7 +81,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return InvokePrimitiveMember(NeoTypeBindings.ToTypeInfo(type), member, null, args, ctx);
             }
             var selected = table.Resolve(ctx.client, target);
-            var typeArguments = target.TypeArguments?.Select(NeoTypeBindings.ToTypeInfo).ToArray();
+            var typeArguments = NeoTypeBindings.ToTypeInfos(target.TypeArguments);
             if (selected.PrimitiveMember is not null)
                 return InvokePrimitiveImplementation(selected, null, args, ctx, typeArguments);
             var call = selected.CallTarget ??= new CallSiteTarget(ctx.client, null, selected.MemberId, null);
@@ -482,8 +483,7 @@ namespace NeoCompose.Runtime.NeoScript
                 MemberKind.Decimal => NeoDecimalMembers.CompareTo((string)receiver, (string)other!),
                 MemberKind.Bool => NeoEnums.BoolCompareTo((bool)receiver, (bool)other!),
                 MemberKind.String => NeoStrings.Compare((string)receiver, (string?)other),
-                MemberKind.Tuple => NeoTuples.TupleCompareTo((RuntimeTuple)receiver, (RuntimeTuple)other!,
-                    (index, a, b) => DefaultTupleElementCompare(type.At(index), a, b, ctx)),
+                MemberKind.Tuple => TuplePayloadCompare(type, (RuntimeTuple)receiver, (RuntimeTuple)other!, ctx),
                 MemberKind.Enum => NeoEnums.CompareTo(EnumNumber(receiver, type.Head.EnumId!, ctx), EnumNumber(other!, type.Head.EnumId!, ctx)),
                 _ => throw new NSGetterRuntimeError($"CompareTo on '{TypeName(type, ctx)}' is not implemented."),
             };

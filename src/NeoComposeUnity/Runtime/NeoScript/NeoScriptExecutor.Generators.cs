@@ -150,7 +150,7 @@ namespace NeoCompose.Runtime
 
             internal void Track(object? value)
             {
-                if (value is not null && value is not string && !ReferenceEquals(value, NSGetterEvaluator.ArithmeticValue.BareNumber) && !value.GetType().IsValueType && !visited.TryGetValue(value, out _))
+                if (value is not null && value is not string && !NSGetterEvaluator.ArithmeticValue.IsBare(value) && !value.GetType().IsValueType && !visited.TryGetValue(value, out _))
                     pending.Add(value);
             }
 

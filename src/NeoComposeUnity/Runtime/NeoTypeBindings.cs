@@ -137,6 +137,17 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal static TypeInfo ToTypeInfo(TypeBinding binding) => TypeInfoOf(binding, open: false);
 
+        /// <summary><see cref="ToTypeInfo"/> of each binding, without a delegate or an iterator.</summary>
+        internal static TypeInfo[]? ToTypeInfos(IReadOnlyList<TypeBinding>? bindings)
+        {
+            if (bindings is null)
+                return null;
+            var types = new TypeInfo[bindings.Count];
+            for (int i = 0; i < types.Length; i++)
+                types[i] = ToTypeInfo(bindings[i]);
+            return types;
+        }
+
         /// <summary>
         /// A type argument as a type info: a closed binding whose arms may
         /// forward a class's or interface's parameter, which reads as a

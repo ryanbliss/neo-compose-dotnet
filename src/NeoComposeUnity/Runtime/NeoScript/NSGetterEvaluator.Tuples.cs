@@ -59,11 +59,107 @@ namespace NeoCompose.Runtime.NeoScript
 
         private static RuntimeTuple EvalTupleCreate(FunctionTupleCreateInfo info, NeoScriptScope scope, Context ctx)
         {
-            TupleTypeInfo type = RuntimeTupleType(info.typeInfo, ctx);
+            TupleTypeInfo type = TupleCreateType(info, ctx);
             var elements = new object?[info.elementPointers.Length];
             for (int i = 0; i < elements.Length; i++)
-                elements[i] = CoerceNumericBinding(EvalPointer(info.elementPointers[i], scope, ctx), type.elements[i].typeInfo, "tuple element", ctx);
+                elements[i] = TupleCreateElement(info, type, i, scope, ctx);
             return new RuntimeTuple(elements, type, ctx, literal: true);
+        }
+
+        // A literal's type names a type parameter or never does, so the
+        // answer is kept on the literal.
+        private static TupleTypeInfo TupleCreateType(FunctionTupleCreateInfo info, Context ctx)
+        {
+            if (info.closed == 0)
+            {
+                TypeInfo type = info.typeInfo;
+                info.closed = NeoFunctionTypeArguments.Contains(type) || NeoNSFunctionRuntime.ContainsGeneric(type) ? (sbyte)-1 : (sbyte)1;
+            }
+            return info.closed > 0 ? info.typeInfo : RuntimeTupleType(info.typeInfo, ctx);
+        }
+
+        private static object? TupleCreateElement(FunctionTupleCreateInfo info, TupleTypeInfo type, int index, NeoScriptScope scope, Context ctx) =>
+            CoerceNumericBinding(EvalPointer(info.elementPointers[index], scope, ctx), type.elements[index].typeInfo, "tuple element", ctx);
+
+        /// <summary>
+        /// Whether a local of <paramref name="declared"/> type keeps a tuple
+        /// literal's tuple as it is: the literal's type is closed and the
+        /// same type, and binding each item again changes nothing (a number,
+        /// bool, text or other primitive that is no list, decimal or type
+        /// parameter). Its literal may then fill a tuple the local owns.
+        /// </summary>
+        internal static bool IsPlainTupleLiteral(TypeInfo declared, FunctionTupleCreateInfo info)
+        {
+            if (declared is not TupleTypeInfo tuple || !TupleTypeInfo.Same(tuple, info.typeInfo))
+                return false;
+            if (NeoFunctionTypeArguments.Contains(tuple) || NeoNSFunctionRuntime.ContainsGeneric(tuple))
+                return false;
+            if (info.elementPointers.Length != tuple.elements.Length || tuple.elements.Length > 4)
+                return false;
+            foreach (TupleElementTypeInfo element in tuple.elements)
+            {
+                if (element.typeInfo is not PrimitiveTypeInfo { type: not (MemberKind.List or MemberKind.Decimal or MemberKind.Generic or MemberKind.Tuple) })
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// A plain tuple literal (<see cref="IsPlainTupleLiteral"/>) as
+        /// <see cref="EvalPointer"/> evaluates it, filling
+        /// <paramref name="buffer"/> when it is a literal tuple of this type,
+        /// else leaving a new tuple there. Every item is evaluated before
+        /// any is written, so a throw leaves the buffer as it was.
+        /// </summary>
+        internal static void EvalTupleInto(Pointer pointer, FunctionTupleCreateInfo info, NeoScriptScope scope, Context ctx, ref object? buffer)
+        {
+            if (pointer.source is null)
+            {
+                FillTuple(info, scope, ctx, ref buffer);
+                return;
+            }
+            // EvalPointerAtSource's trace handling.
+            long previous = ctx.trace.CurrentPosition;
+            ctx.trace.Position(pointer.source);
+            try
+            {
+                FillTuple(info, scope, ctx, ref buffer);
+            }
+            catch (Exception error) when (ctx.trace.Attach(error))
+            {
+                throw;
+            }
+            finally
+            {
+                ctx.trace.Position(previous);
+            }
+        }
+
+        private static void FillTuple(FunctionTupleCreateInfo info, NeoScriptScope scope, Context ctx, ref object? buffer)
+        {
+            TupleTypeInfo type = TupleCreateType(info, ctx);
+            int count = info.elementPointers.Length;
+            object? first = TupleCreateElement(info, type, 0, scope, ctx);
+            object? second = TupleCreateElement(info, type, 1, scope, ctx);
+            object? third = count > 2 ? TupleCreateElement(info, type, 2, scope, ctx) : null;
+            object? fourth = count > 3 ? TupleCreateElement(info, type, 3, scope, ctx) : null;
+            if (buffer is RuntimeTuple { Literal: true } owned && ReferenceEquals(owned.TypeInfo, type))
+            {
+                owned.Overwrite(0, first);
+                owned.Overwrite(1, second);
+                if (count > 2)
+                    owned.Overwrite(2, third);
+                if (count > 3)
+                    owned.Overwrite(3, fourth);
+                return;
+            }
+            object?[] elements = count switch
+            {
+                2 => new[] { first, second },
+                3 => new[] { first, second, third },
+                _ => new[] { first, second, third, fourth },
+            };
+            buffer = new RuntimeTuple(elements, type, ctx, literal: true);
         }
 
         private static object? EvalTupleElement(FunctionTupleElementInfo info, NeoScriptScope scope, Context ctx, bool refreshCollection = true)

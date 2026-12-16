@@ -105,6 +105,10 @@ namespace NeoCompose.Runtime.Json
         }
 
         public Variable variable = null!;
+        // Evaluator cache: whether this declares a vector local from a vector
+        // constructor or operation (1) or a tuple local from a tuple literal
+        // (2), 0 until resolved, -1 for neither.
+        internal sbyte vectorLane;
     }
 
     /// <summary>
@@ -190,6 +194,20 @@ namespace NeoCompose.Runtime.Json
         [JsonProperty("operator")]
         public string operatorValue = null!;
         public Pointer pointer = null!;
+        // Evaluator cache: whether this adds a whole literal to its own Int
+        // local, as i++ does. 0 until resolved, then 1 or -1.
+        internal sbyte step;
+        internal long stepBy;
+        // Evaluator cache: the text literal this appends to its own String
+        // local, as s += "a" does. Null for any other assignment.
+        internal string? appendText;
+        // Evaluator cache: whether this applies a number operation to its own
+        // number local and another local or a number literal, as s += n
+        // does. 0 until resolved, then 1 or -1.
+        internal sbyte compound;
+        // Evaluator cache: whether this assigns its vector local a vector
+        // constructor or operation. 0 until resolved, then 1 or -1.
+        internal sbyte vectorLane;
     }
 
     /// <summary>Mirror of <c>INSInstructionCollectionCall</c>.</summary>
@@ -247,6 +265,9 @@ namespace NeoCompose.Runtime.Json
 
         [JsonIgnore]
         internal NeoScript.NeoScriptScopeLayout? bodyLayout;
+        /// <summary>The executor's loop state from the last run that completed, reused by the next.</summary>
+        [JsonIgnore]
+        internal object? idleState;
         public BooleanExpression condition = null!;
         public Instruction[] instructions = null!;
     }

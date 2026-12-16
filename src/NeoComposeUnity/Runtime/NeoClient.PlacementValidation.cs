@@ -140,23 +140,27 @@ namespace NeoCompose.Runtime
                 if (next.Count == 0)
                     return;
                 writablePlacementChildren[key] = ids ?? scratch.ToArray();
-                AddPlacementParents(ownership, ids, scratch, 0, row.id);
+                AddPlacementParents(ownership, ids, scratch, 0, next.Count, row.id);
                 return;
             }
-            // Relink only past the unchanged leading children, so appending to
-            // or popping a long list row touches the entries that changed.
+            // Relink only between the unchanged leading and trailing children,
+            // so appending, popping or removing one entry of a long row touches
+            // the entries that changed. Every child in previous is linked to
+            // this row, so the shared ones need no relink.
             int prefix = SharedPrefix(previous, ids, scratch);
             if (prefix == previous.Length && prefix == next.Count)
                 return;
+            int suffix = SharedSuffix(previous, ids, scratch, prefix);
+            int previousEnd = previous.Length - suffix;
             HashSet<string>? nextSet = null;
-            bool few = previous.Length - prefix <= 4;
-            for (int i = prefix; i < previous.Length; i++)
+            bool few = previousEnd - prefix <= 4;
+            for (int i = prefix; i < previousEnd; i++)
             {
                 string child = previous[i];
                 if (!HoldsChild(next, child, few, ref nextSet))
                     RemovePlacementParent(ownership, child, row.id);
             }
-            AddPlacementParents(ownership, ids, scratch, prefix, row.id);
+            AddPlacementParents(ownership, ids, scratch, prefix, next.Count - suffix, row.id);
             // Committed id arrays are never written in place, so an array
             // row's own ids are already the snapshot the next relink diffs.
             if (next.Count == 0)
@@ -167,16 +171,35 @@ namespace NeoCompose.Runtime
 
         // Indexes an id array directly; Mono calls an array's IReadOnlyList
         // indexer through an interface thunk.
-        private void AddPlacementParents(NeoValueOwnership ownership, string[]? ids, List<string> collected, int from, string parentId)
+        private void AddPlacementParents(NeoValueOwnership ownership, string[]? ids, List<string> collected, int from, int to, string parentId)
         {
             if (ids is not null)
             {
-                for (int i = from; i < ids.Length; i++)
+                for (int i = from; i < to; i++)
                     AddPlacementParent(ownership, ids[i], parentId);
                 return;
             }
-            for (int i = from; i < collected.Count; i++)
+            for (int i = from; i < to; i++)
                 AddPlacementParent(ownership, collected[i], parentId);
+        }
+
+        /// <summary>
+        /// How many trailing children <paramref name="previous"/> shares with
+        /// a row's children, short of the <paramref name="prefix"/> both share:
+        /// its id array when it has one, else <paramref name="collected"/>.
+        /// </summary>
+        private static int SharedSuffix(string[] previous, string[]? ids, List<string> collected, int prefix)
+        {
+            int count = ids?.Length ?? collected.Count;
+            int limit = Math.Min(previous.Length, count) - prefix;
+            int suffix = 0;
+            while (suffix < limit
+                && string.Equals(
+                    previous[previous.Length - 1 - suffix],
+                    ids is not null ? ids[count - 1 - suffix] : collected[count - 1 - suffix],
+                    StringComparison.Ordinal))
+                suffix++;
+            return suffix;
         }
 
         /// <summary>

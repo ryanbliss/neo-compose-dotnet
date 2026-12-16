@@ -169,6 +169,34 @@ namespace NeoCompose.Tests
             Assert.That(set.TryWritable(out _), Is.False);
         }
 
+        [Test]
+        public void CollectionInterfaceCallsHoldNoSchemaSitesPerCall()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var project = new G.TestProjectNeo(client);
+            var probe = client.ProjectDataForRuntime.classes.Values.Single(type => type.name == "Probe");
+            NeoMemberNSFunction collectionEquality = NeoMemberNSFunction.GetOrCreateStatic(client, probe.schema["CollectionEquality"]);
+            void Exercise()
+            {
+                Assert.That(collectionEquality.InvokeStatic(Array.Empty<object?>()), Is.EqualTo(true));
+                Assert.That(G.Probe.UpdateDictionary(new Dictionary<string, int>()), Is.EqualTo(8));
+                G.Probe.AppendId(new List<int>());
+                Assert.That(G.Probe.FirstId(new[] { 5 }), Is.EqualTo(5));
+                Assert.That(G.Probe.CountIds(new[] { 1, 2 }), Is.EqualTo(2));
+                Assert.That(G.Probe.NestedValue(new IReadOnlyDictionary<string, int>[] { new Dictionary<string, int> { ["n"] = 42 } }), Is.EqualTo(42));
+                IReadOnlyDictionary<string, int> read = G.Probe.ReadDictionary();
+                Assert.That(read["A"], Is.EqualTo(9));
+                Assert.That(G.Probe.ReadSet().SetEquals(new[] { 1, 2 }), Is.True);
+            }
+            Exercise();
+            // Views build their pointers per call; none of them may register
+            // with the client, or the client would hold one per call.
+            int sites = client.SchemaResolutionSiteCount;
+            for (int i = 0; i < 3; i++)
+                Exercise();
+            Assert.That(client.SchemaResolutionSiteCount, Is.EqualTo(sites));
+        }
+
         public static IEnumerable<TestCaseData> Bridges()
         {
             foreach (var entry in JObject.Parse(File.ReadAllText(Fixture))["csharpBridges"]!)

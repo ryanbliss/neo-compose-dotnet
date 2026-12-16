@@ -13,6 +13,7 @@ namespace NeoCompose.Runtime.Json
         public Pointer[] argPointers = null!;
         [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public bool? optional;
+        [Newtonsoft.Json.JsonIgnore] internal NeoScript.NSGetterEvaluator.VectorOpPlan? plan;
 
         internal string? ValidationError()
         {

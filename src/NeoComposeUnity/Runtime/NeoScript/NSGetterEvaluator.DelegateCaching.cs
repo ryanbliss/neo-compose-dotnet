@@ -41,15 +41,18 @@ namespace NeoCompose.Runtime.NeoScript
             : delegateBindingKeys.GetValue(binding, value => new IdentityText(NeoTypeSources.Key(NeoInterfaceDispatch.Identity(value)))).Text;
         private static string DelegateArgumentKey(TypeBinding[]? arguments) => arguments is null ? ""
             : new JArray(arguments.Select(DelegateBindingKey)).ToString(Formatting.None);
-        private static string DelegateFrameKey(Context ctx) => DelegateArgumentKey(ctx.functionTypeArguments?.Select(RuntimeTypeOf).ToArray());
+        private static string DelegateFrameKey(Context ctx) => DelegateArgumentKey(RuntimeTypesOf(ctx.functionTypeArguments));
         private static RootDelegateCaches RootDelegates(Context ctx) =>
             ComparerCache(ctx).Delegates.Roots.GetValue(ctx.rootValue ?? NoDelegateReceiver, _ => new RootDelegateCaches());
 
-        private static (string Container, TypeInfo? Type) DelegateSite(string owner, Context ctx)
+        private static (string Container, TypeInfo? Type) DelegateSite(string owner, Context ctx) =>
+            ComparerCache(ctx).Delegates.Sites.TryGetValue(owner, out var site) ? site : ResolveDelegateSite(owner, ctx);
+
+        // Its own method: the type-argument lambdas' closure would otherwise
+        // be allocated on every cached lookup.
+        private static (string Container, TypeInfo? Type) ResolveDelegateSite(string owner, Context ctx)
         {
             var cache = ComparerCache(ctx).Delegates;
-            if (cache.Sites.TryGetValue(owner, out var site))
-                return site;
             string? classId = FindSchemaPlacementCached(owner, ctx)?.ownerClass.id;
             if (classId is null && ctx.client.TryGetConstructor(owner, out var constructor))
                 classId = constructor.classId;
@@ -113,8 +116,14 @@ namespace NeoCompose.Runtime.NeoScript
             if (site.Type is null)
                 return null;
             if (receiver is not null && site.Type is ClassTypeInfo)
-                return NeoInterfaceDispatch.Of(ctx.client).ClassChain(RuntimeTypeOfValue(receiver, null, ctx))
-                    .FirstOrDefault(type => type.Head!.ClassId == site.Container);
+            {
+                foreach (TypeBinding type in NeoInterfaceDispatch.Of(ctx.client).ClassChain(RuntimeTypeOfValue(receiver, null, ctx)))
+                {
+                    if (type.Head!.ClassId == site.Container)
+                        return type;
+                }
+                return null;
+            }
             TypeInfo closed = CloseContextType(site.Type, ctx);
             return NeoNSFunctionRuntime.ContainsGeneric(closed) ? null : RuntimeTypeOf(closed);
         }

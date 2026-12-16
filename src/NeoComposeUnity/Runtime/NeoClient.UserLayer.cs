@@ -65,6 +65,7 @@ namespace NeoCompose.Runtime
             // construction; refresh what did.
             foreach (NeoValueNode node in valueNodes.Values)
                 userClient.userData.values.TryGetValue(node.id, out node.user);
+            NodeRevision++;
             InvalidateSharedEvaluationContext();
             InvalidateGetterMemo();
             WriteRevision++;
@@ -240,6 +241,7 @@ namespace NeoCompose.Runtime
                 SyncValueNode(id);
             else if (node is not null)
                 node.user = row;
+            NodeRevision++;
             RefreshSharedEvaluationRow(NeoValueOwnership.User, id);
             InvalidateGetterMemoForRow(id);
             if (!string.IsNullOrEmpty(row?.containerId))

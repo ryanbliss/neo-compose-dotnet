@@ -229,8 +229,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (operation != TextOpKind.Parse && operation != TextOpKind.TryParse)
                 throw new NeoScriptPreExecutionValidationError($"Unknown numeric text operation '{operation}'.");
-            string member = $"{number}.{TextOpMemberName(operation)}";
-            string? text = TextNullableStringArgument(args, 0, member);
+            string? text = TextNullableStringArgument(args, 0, number, operation);
             if (operation == TextOpKind.Parse)
             {
                 return number switch

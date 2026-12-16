@@ -41,6 +41,10 @@ namespace NeoCompose.Runtime.Json
         [Newtonsoft.Json.JsonProperty("modifier", NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         private NeoClassModifierKind? modifier;
 
+        /// <summary>Evaluator cache: the runtime type of this class's rows when it declares no generic params.</summary>
+        [Newtonsoft.Json.JsonIgnore]
+        internal TypeBinding? rowType;
+
         [Newtonsoft.Json.JsonIgnore]
         public NeoClassVisibilityKind UiVisibility
         {

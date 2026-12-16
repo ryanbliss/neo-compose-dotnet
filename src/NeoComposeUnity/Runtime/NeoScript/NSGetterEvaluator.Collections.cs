@@ -14,7 +14,7 @@ namespace NeoCompose.Runtime.NeoScript
 {
     public static partial class NSGetterEvaluator
     {
-        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object?[], RuntimeSet> runtimeSets = new();
+        private static readonly NeoWeakTable<object?[], RuntimeSet> runtimeSets = new();
 
         internal sealed class RuntimeListIdentity
         {
@@ -33,22 +33,105 @@ namespace NeoCompose.Runtime.NeoScript
             }
         }
 
-        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object?[], RuntimeListIdentity> runtimeLists = new();
+        private static readonly NeoWeakTable<object?[], RuntimeListIdentity> runtimeLists = new();
 
         internal static bool IsDetachedCollectionAlias(object? value) =>
-            value is not null && detachedCollectionAliases.TryGetValue(value, out _);
+            value is not null && detachedCollectionAliases.Find(value) is not null;
 
-        internal static object? RuntimeCollection(object? value, Context ctx)
+        /// <summary>
+        /// Drops the weak tables' remembered answers when a client goes
+        /// away, so none keeps one of its collections alive.
+        /// </summary>
+        internal static void ForgetRecentCollections()
         {
-            if (value is RuntimeSet or object?[] or IDictionary<string, object?>)
+            runtimeSets.Forget();
+            runtimeLists.Forget();
+            detachedCollectionAliases.Forget();
+            enumValues.Forget();
+            orderedResults.Forget();
+            CollectionVersions.Forget();
+        }
+
+        /// <summary>Drops the weak tables' remembered answers for one evicted value.</summary>
+        internal static void ForgetRecentCollection(object value, NeoClient client)
+        {
+            if (value is object?[] array)
             {
-                if (detachedCollectionAliases.TryGetValue(value, out var original))
-                    value = original;
-                ctx.client.CommitRemovedScriptAlias(value, ctx);
-                ctx.client.CommitScriptAttachment(value);
+                runtimeSets.Forget(array);
+                runtimeLists.Forget(array);
+            }
+            detachedCollectionAliases.Forget(value);
+            enumValues.Forget(value);
+            orderedResults.Forget(value);
+            CollectionVersions.Forget(value);
+            client.SequenceCollectionTypes.Forget(value);
+        }
+
+        // Every expression's value passes through here, and most are not
+        // collections: a primitive leaves on the inlined test.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        internal static object? RuntimeCollection(object? value, Context ctx) =>
+            value is null or string or double or bool ? value : RuntimeCollectionOf(value, ctx);
+
+        /// <summary>
+        /// Whether a local set aliases no row and no other set, with no held
+        /// write to settle: it is then its own runtime collection, has no
+        /// value id, and reading it commits nothing.
+        /// </summary>
+        internal static bool IsPlainLocalSet(RuntimeSet set, Context ctx) =>
+            !ctx.client.HasPendingScriptWrites
+            && detachedCollectionAliases.Find(set) is null
+            && ctx.CollectionRowReference(set) is null;
+
+        private static object? RuntimeCollectionOf(object value, Context ctx)
+        {
+            // A list, the usual collection, is none of the types tested
+            // below, and its exact type is one compare.
+            if (value.GetType() == typeof(object[]))
+                return ResolveRuntimeCollection(value, (object?[])value, ctx);
+            // A class value aliases no collection: it only settles a held
+            // write. Its type is one compare, where an array test is a call.
+            if (value is NeoObjectRecord or NeoScriptObject)
+            {
+                NeoClient holder = ctx.client;
+                if (holder.HasPendingScriptWrites)
+                {
+                    holder.CommitRemovedScriptAlias(value, ctx);
+                    holder.CommitScriptAttachment(value);
+                }
+                return value;
+            }
+            if (value is RuntimeSet plainSet && IsPlainLocalSet(plainSet, ctx))
+                return plainSet;
+            // A tuple or a vector payload is no collection either.
+            if (value is RuntimeTuple || IsVectorPayload(value) || value is ValueType)
+                return value;
+            object?[]? array = AsList(value);
+            // The concrete types first: an interface test is the slow one.
+            if (array is null && value is not (NeoObjectRecord or NeoScriptObject or RuntimeSet or RuntimeDictionary or IDictionary<string, object?>))
+                return value;
+            return ResolveRuntimeCollection(value, array, ctx);
+        }
+
+        /// <summary>
+        /// <see cref="RuntimeCollectionOf"/> for a value that may be a
+        /// collection: <paramref name="array"/> is its <see cref="AsList"/>.
+        /// </summary>
+        private static object? ResolveRuntimeCollection(object value, object?[]? array, Context ctx)
+        {
+            if (detachedCollectionAliases.Find(value) is { } original)
+            {
+                value = original;
+                array = value as object?[];
+            }
+            NeoClient client = ctx.client;
+            if (client.HasPendingScriptWrites)
+            {
+                client.CommitRemovedScriptAlias(value, ctx);
+                client.CommitScriptAttachment(value);
             }
             if (value is RuntimeSet && FindRowReference(value, ctx) is { } setReference
-                && ctx.client.ReadValue(setReference.ownership, setReference.valueId, ref setReference.node) is ArrayMemberValue setRow
+                && client.ReadValue(setReference.ownership, setReference.valueId, ref setReference.node) is ArrayMemberValue setRow
                 && ReferenceEquals(FindRowReference(value, ctx), setReference))
             {
                 // Keep a local set's identity when another local captures it.
@@ -58,14 +141,14 @@ namespace NeoCompose.Runtime.NeoScript
                     return value;
                 return UnwrapCached(setRow, ctx, setReference.ownership, setReference.member, setReference.node);
             }
-            if (value is not object?[] array)
+            if (array is null)
                 return value;
-            if (runtimeSets.TryGetValue(array, out var set))
+            if (runtimeSets.Find(array) is { } set)
                 return set;
-            if (!runtimeLists.TryGetValue(array, out var list))
+            if (runtimeLists.Find(array) is not { } list)
                 return array;
             if (ReferenceEquals(list.referenceIndex, ctx.rowReverseIndex) && list.reference is { } reference
-                && ctx.client.ReadValue(reference.ownership, reference.valueId, ref reference.node) is ArrayMemberValue { value: not null } row
+                && client.ReadValue(reference.ownership, reference.valueId, ref reference.node) is ArrayMemberValue { value: not null } row
                 // Reading may commit a replacement that detaches this alias.
                 && ReferenceEquals(list.reference, reference)
                 && ReferenceEquals(list.referenceIndex, ctx.rowReverseIndex))
@@ -76,7 +159,7 @@ namespace NeoCompose.Runtime.NeoScript
         // Insertion traverses a local list's live snapshot without publishing its
         // pending row. Published identities are resolved by the normal import path.
         internal static object? CurrentInsertionList(object? value) =>
-            value is object?[] array && runtimeLists.TryGetValue(array, out RuntimeListIdentity identity)
+            value is object?[] array && runtimeLists.Find(array) is { } identity
                 ? identity.Snapshot()
                 : value;
 
@@ -114,11 +197,11 @@ namespace NeoCompose.Runtime.NeoScript
                     && ctx.allocationTracker.LocalSelections?.IsPublicationLocal(array, reference) != true)
                 || ctx.ArrayDetachedOrigin(array) is not null)
                 return null;
-            return runtimeLists.TryGetValue(array, out var identity) && identity.captured ? identity : null;
+            return runtimeLists.Find(array) is { } identity && identity.captured ? identity : null;
         }
 
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, object> assignedCollections = new();
-        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, object> detachedCollectionAliases = new();
+        private static readonly NeoWeakTable<object, object> detachedCollectionAliases = new();
 
         internal static bool IsUnboundMutableCollection(object? value, Context ctx) =>
             value is RuntimeSet or RuntimeDictionary or Dictionary<string, object?> && FindRowReference(value, ctx) is null;
@@ -235,7 +318,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 RuntimeListIdentity? previous = alias as RuntimeListIdentity;
                 if (previous is null && alias is object?[] array)
-                    runtimeLists.TryGetValue(array, out previous);
+                    previous = runtimeLists.Find(array);
                 if (previous is null || !previous.captured
                     || !ReferenceEquals(previous.referenceIndex, ctx.rowReverseIndex)
                     || previous.reference is not { } assignedReference
@@ -334,7 +417,7 @@ namespace NeoCompose.Runtime.NeoScript
         internal static void InstallLocalSelectionBinding(object value, object? snapshot, Member member,
             string id, NeoValueOwnership ownership, Context ctx)
         {
-            if (value is object?[] array && runtimeLists.TryGetValue(array, out var identity))
+            if (value is object?[] array && runtimeLists.Find(array) is { } identity)
             {
                 if (identity.reference is { } previous && ReferenceEquals(identity.referenceIndex, ctx.rowReverseIndex))
                     ctx.rowAliases.DetachRuntimeList(ctx, previous.ownership, previous.valueId, identity);
@@ -353,12 +436,22 @@ namespace NeoCompose.Runtime.NeoScript
             RuntimeListIdentity identity = runtimeLists.GetValue(list, array => new RuntimeListIdentity(array));
             identity.captured = true;
             if (ctx is not null && ctx.CollectionRowReference(list) is { } reference)
-                SetRowReference(ctx, identity, reference);
+            {
+                // Only RemoveRowReference and SetRowReference change an
+                // identity's entry, and both keep these fields in step, so an
+                // identity that names this reference in this index is indexed
+                // already. Re-adding it would only churn the weak table.
+                if (ReferenceEquals(identity.reference, reference)
+                    && ReferenceEquals(identity.referenceIndex, ctx.rowReverseIndex))
+                    PreserveIdentityHash(ctx, identity, reference.valueId);
+                else
+                    SetRowReference(ctx, identity, reference);
+            }
         }
 
         internal static void AdvanceRuntimeList(object?[] previous, LocalList growing)
         {
-            if (!runtimeLists.TryGetValue(previous, out RuntimeListIdentity identity))
+            if (runtimeLists.Find(previous) is not { } identity)
                 return;
             identity.growing = growing;
             growing.IdentityOrigin = identity.origin;
@@ -374,7 +467,7 @@ namespace NeoCompose.Runtime.NeoScript
         internal static bool TryGrowRuntimeList(object? value, object? entry, Context ctx)
         {
             if (value is not object?[] array
-                || !runtimeLists.TryGetValue(array, out RuntimeListIdentity identity)
+                || runtimeLists.Find(array) is not { } identity
                 || identity.growing is not { } growing)
                 return false;
             ctx.allocationTracker.ActiveGeneratorRetention?.Mutation(growing, entry);
@@ -386,7 +479,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal static void CommitRuntimeListSnapshot(object?[] snapshot)
         {
-            if (runtimeLists.TryGetValue(snapshot, out RuntimeListIdentity identity))
+            if (runtimeLists.Find(snapshot) is { } identity)
                 identity.growing?.AcceptSnapshot(snapshot);
         }
 
@@ -394,7 +487,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (previous is not object?[] before || next is not object?[] after)
                 return;
-            if (!runtimeLists.TryGetValue(before, out RuntimeListIdentity identity))
+            if (runtimeLists.Find(before) is not { } identity)
                 return;
             identity.growing = null;
             identity.current = after;
@@ -404,7 +497,7 @@ namespace NeoCompose.Runtime.NeoScript
         internal static RuntimeSet MakeRuntimeSet(object?[] source, bool reference, bool enumEntries, Context ctx, bool cache = true, bool decimalEntries = false)
         {
             var sets = runtimeSets;
-            if (cache && sets.TryGetValue(source, out var existing))
+            if (cache && sets.Find(source) is { } existing)
                 return existing;
             var set = new RuntimeSet(source, reference, enumEntries, decimalEntries,
                 reference ? EqualityComparer<object?>.Default : new JsValueComparer(ctx));
@@ -418,7 +511,7 @@ namespace NeoCompose.Runtime.NeoScript
                     set.Add(key, enumEntries ? key : entry);
                 }
                 KeepDerived(set, CollectionEntryMember(source, ctx), false);
-                if (orderedResults.TryGetValue(source, out var ordering))
+                if (orderedResults.Find(source) is { } ordering)
                     orderedResults.Add(set, ordering);
                 if (cache)
                     sets.Add(source, set);
@@ -483,7 +576,23 @@ namespace NeoCompose.Runtime.NeoScript
         }
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object?[], LookupKeys> lookupKeys = new();
 
-        private static bool? LookupContains(object? collection, object? target, Context ctx, bool reference)
+        private static bool? LookupContains(object? collection, object? target, Context ctx, bool reference) =>
+            LookupIndex(collection, ctx, reference) is { } set ? set.Contains(RuntimeSetKey(target, set, ctx)) : null;
+
+        /// <summary>
+        /// The option ids of an enum set that can be compared without reading
+        /// entries: a plain local set, or a stored selection with no write held.
+        /// </summary>
+        private static RuntimeSet? OptionIdSet(object? value, Context ctx)
+        {
+            if (value is RuntimeSet { EnumEntries: true, Equality: null, Reference: false, DecimalEntries: false } local)
+                return IsPlainLocalSet(local, ctx) ? local : null;
+            if (ctx.client.HasPendingScriptWrites)
+                return null;
+            return LookupIndex(value, ctx, reference: false) is { EnumEntries: true } stored ? stored : null;
+        }
+
+        private static RuntimeSet? LookupIndex(object? collection, Context ctx, bool reference)
         {
             if (collection is not object?[] array || FindRowReference(collection, ctx) is not { } row)
                 return null;
@@ -501,18 +610,25 @@ namespace NeoCompose.Runtime.NeoScript
                 index.scope = scope;
                 index.generation = generation;
             }
-            return index.set.Contains(RuntimeSetKey(target, index.set, ctx));
+            return index.set;
         }
 
         internal static void InvalidateCollectionOrdering(object? value)
         {
             if (value is null)
                 return;
-            orderedResults.Remove(value);
+            ForgetOrdering(value);
             if (value is RuntimeSet set)
-                orderedResults.Remove(set.Source);
-            else if (value is object?[] array && runtimeSets.TryGetValue(array, out var paired))
-                orderedResults.Remove(paired);
+                ForgetOrdering(set.Source);
+            else if (AsList(value) is { } array && runtimeSets.Find(array) is { } paired)
+                ForgetOrdering(paired);
+        }
+
+        // Most collections were never ordered, and a remembered miss skips the table's lock.
+        private static void ForgetOrdering(object value)
+        {
+            if (orderedResults.Find(value) is not null)
+                orderedResults.Remove(value);
         }
 
         private static object? QueryEntry(object? entry, bool? enumEntries) => enumEntries == true && entry is string ? MarkEnumValue(new object?[] { entry }) : entry;
@@ -546,7 +662,29 @@ namespace NeoCompose.Runtime.NeoScript
             NeoScriptScope scope,
             Context ctx)
         {
-            object? collection = ListQueryReceiver(EvalPointer(info.collectionPointer, scope, ctx), ctx);
+            // Any and All read their query and return a bool.
+            if (info.lazyElementType is null && info.op is "Any" or "All"
+                && IsLendableQuery(info.collectionPointer, out SequenceConversionPointer conversion))
+            {
+                EnumerableQuery lent = EvalLentQuery(conversion, scope, ctx);
+                try
+                {
+                    return CollectionQueryOf(info, lent, scope, ctx);
+                }
+                finally
+                {
+                    ReturnQuery(conversion, lent);
+                }
+            }
+            return CollectionQueryOf(info, ListQueryReceiver(EvalPointer(info.collectionPointer, scope, ctx), ctx), scope, ctx);
+        }
+
+        private static object? CollectionQueryOf(
+            FunctionCollectionQueryInfo info,
+            object? collection,
+            NeoScriptScope scope,
+            Context ctx)
+        {
             bool isList = CollectionIsList(collection);
             if (info.lazyElementType is { } element)
             {
@@ -570,8 +708,8 @@ namespace NeoCompose.Runtime.NeoScript
             if (info.op == "Any" && info.function is null && collection is EnumerableQuery input)
             {
                 if (QuerySize(input, true, ctx) is int length)
-                    return length != 0;
-                return QueryEndpoint(input, false, ctx, out _);
+                    return Box(length != 0);
+                return Box(QueryEndpoint(input, false, ctx, out _));
             }
             if (info.equality is not null && info.op is "Distinct")
                 return EqualitySetQuery(info, collection, scope, ctx);
@@ -658,7 +796,7 @@ namespace NeoCompose.Runtime.NeoScript
                 bool all = true;
                 object? selected = null;
                 HashSet<object?>? seenSetKeys = null;
-                var cursor = new CollectionCursor(collection, ctx);
+                var cursor = new CollectionCursor(collection, ctx, borrow: callback.ReadsOnly);
                 try
                 {
                     while (cursor.MoveNextUnresolved())
@@ -753,10 +891,10 @@ namespace NeoCompose.Runtime.NeoScript
                     switch (info.op)
                     {
                         case "Any":
-                            result = matches != 0;
+                            result = Box(matches != 0);
                             break;
                         case "All":
-                            result = all;
+                            result = Box(all);
                             break;
                         case "Last":
                         case "Single":
@@ -832,6 +970,9 @@ namespace NeoCompose.Runtime.NeoScript
 
             internal int Hash(object? value)
             {
+                // Numbers are the common key and match no case below.
+                if (value is double number)
+                    return number == 0 ? 0 : number.GetHashCode();
                 switch (value)
                 {
                     case RuntimeTuple tuple:
@@ -860,8 +1001,8 @@ namespace NeoCompose.Runtime.NeoScript
                     case NSSlotReference reference:
                         return StringComparer.Ordinal.GetHashCode(reference.TargetId);
                 }
-                if (TryAsDouble(value, out double number))
-                    return number == 0 ? 0 : number.GetHashCode();
+                if (TryAsDouble(value, out double other))
+                    return other == 0 ? 0 : other.GetHashCode();
                 return IdentityHash(value, context);
             }
         }
@@ -873,7 +1014,7 @@ namespace NeoCompose.Runtime.NeoScript
             internal object?[][] Keys = null!;
             internal List<(string? type, bool descending)> Levels = null!;
         }
-        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, OrderedResult> orderedResults = new();
+        private static readonly NeoWeakTable<object, OrderedResult> orderedResults = new();
 
         private static object?[] OrderCollection(object? collection, FunctionCollectionQueryInfo info, ref PreparedCollectionCallback callback, NeoScriptScope scope, Context ctx)
         {
@@ -897,7 +1038,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return OrderTypedCollection(collection, info, ref callback, scope, ctx);
             bool secondary = info.op is "ThenBy" or "ThenByDescending";
             OrderedResult? previous = null;
-            if (secondary && (collection is null || !orderedResults.TryGetValue(collection is EnumerableQuery query ? query.Source! : collection, out previous)))
+            if (secondary && (collection is null || (previous = orderedResults.Find(collection is EnumerableQuery query ? query.Source! : collection)) is null))
                 throw new NSGetterRuntimeError($"{info.op} requires an ordered result.");
             var levels = previous is null ? new List<(string? type, bool descending)>() : new(previous.Levels);
             levels.Add((info.keyType, info.op.EndsWith("Descending", StringComparison.Ordinal)));
@@ -948,7 +1089,7 @@ namespace NeoCompose.Runtime.NeoScript
             bool secondary = info.op is "ThenBy" or "ThenByDescending";
             OrderedResult? previous = null;
             object? source = collection is EnumerableQuery query ? query.Source : collection;
-            if (secondary && (source is null || !orderedResults.TryGetValue(source, out previous) || previous.TypedLevels is null))
+            if (secondary && (source is null || (previous = orderedResults.Find(source)) is null || previous.TypedLevels is null))
                 throw new NSGetterRuntimeError($"{info.op} requires an ordered result.");
             source = previous?.Source ?? collection;
             var entries = new List<object?>();

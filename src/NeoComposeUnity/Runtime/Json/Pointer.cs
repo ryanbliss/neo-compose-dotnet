@@ -88,6 +88,11 @@ namespace NeoCompose.Runtime.Json
         // Evaluator cache for a NeoDelegate or NSAction literal, parsed once
         // and copied per evaluation.
         internal object? valueTemplate;
+        // A NeoDelegate literal's runtime type, when it names no type parameter.
+        internal TypeBinding? closedDelegateType;
+        // The last member target this literal bound, reused while its receiver
+        // and type match (see NSGetterEvaluator.EvalMemberTargetLiteral).
+        internal NeoDelegateValue? boundMemberTarget;
     }
 
     /// <summary>Mirror of <c>INSPointerOperation</c>.</summary>
@@ -106,11 +111,23 @@ namespace NeoCompose.Runtime.Json
     /// Class-owned stored member pointer. The stable member id is resolved
     /// against authored/Save/Session binding state at evaluation time.
     /// </summary>
-    public sealed class StaticMemberPointer : Pointer
+    public sealed class StaticMemberPointer : Pointer, ISchemaResolutionSite
     {
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public TypeInfo? staticConstruction;
         public string memberId = null!;
+        /// <summary>The schema resolution <see cref="binding"/> was resolved under.</summary>
+        [JsonIgnore]
+        internal object? bindingResolution;
+        /// <summary>The runtime's binding of an unconstructed <see cref="memberId"/>.</summary>
+        [JsonIgnore]
+        internal NeoStaticBinding? binding;
+
+        void ISchemaResolutionSite.ForgetResolution()
+        {
+            bindingResolution = null;
+            binding = null;
+        }
     }
 
     /// <summary>
@@ -299,6 +316,9 @@ namespace NeoCompose.Runtime.Json
         public string interfaceId = null!;
         public string memberId = null!;
         public Dictionary<string, TypeInfo>? arguments;
+        /// <summary>The interface's runtime construction, when <see cref="arguments"/> names no type parameter.</summary>
+        [JsonIgnore]
+        internal TypeBinding? closedConstruction;
     }
 
     /// <summary>Evaluates ordered bindings and a result in a child expression scope.</summary>
@@ -347,11 +367,19 @@ namespace NeoCompose.Runtime.Json
         public Pointer[] args = null!;
     }
 
-    public sealed class TypeParameterStaticPointer : Pointer
+    public sealed class TypeParameterStaticPointer : Pointer, ISchemaResolutionSite
     {
         public TypeInfo typeParameter = null!;
         public InterfaceMemberRef interfaceMember = null!;
         public TypeParameterStaticOperation operation = null!;
+        /// <summary>The implementations this site resolved, one per frame type argument table.</summary>
+        [JsonIgnore]
+        internal NeoScript.NSGetterEvaluator.InterfaceSiteTarget? targets;
+
+        void ISchemaResolutionSite.ForgetResolution()
+        {
+            targets = null;
+        }
     }
 
     public sealed class TypeParameterStaticOperation
@@ -380,6 +408,9 @@ namespace NeoCompose.Runtime.Json
         public TypeInfo[]? typeArguments;
         public string memberId = null!;
         public CallReceiver receiver = null!;
+        /// <summary>The call site that resolves the bound member, built by the runtime.</summary>
+        [JsonIgnore]
+        internal CallFunctionPointer? callSite;
     }
 
     /// <summary>Mirror of <c>INSPointerCallGetter</c>.</summary>
@@ -389,6 +420,9 @@ namespace NeoCompose.Runtime.Json
         public InterfaceMemberRef? interfaceMember;
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public TypeInfo? staticConstruction;
+        /// <summary>The written static construction's runtime type, when it names no type parameter.</summary>
+        [JsonIgnore]
+        internal TypeBinding? closedStaticConstruction;
         [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
         public bool direct;
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
@@ -413,12 +447,23 @@ namespace NeoCompose.Runtime.Json
         /// <summary>The runtime's resolution of the <see cref="memberId"/> member.</summary>
         [JsonIgnore]
         internal NeoScript.NSGetterEvaluator.GetterMemberSite? getterMemberSite;
+        /// <summary>The implementations an interface read resolved, one per receiver type.</summary>
+        [JsonIgnore]
+        internal NeoScript.NSGetterEvaluator.InterfaceSiteTarget? interfaceTargets;
+        /// <summary>
+        /// This site's entry in the pure getter result table plus one; 0
+        /// before it stores one, -1 once it read a getter that is not pure.
+        /// </summary>
+        [JsonIgnore]
+        internal int pureResultSlot;
 
         void ISchemaResolutionSite.ForgetResolution()
         {
             placementSite = null;
             resolvedMembers = null;
             getterMemberSite = null;
+            interfaceTargets = null;
+            pureResultSlot = 0;
         }
     }
 
@@ -443,6 +488,9 @@ namespace NeoCompose.Runtime.Json
         public SwitchExpressionPattern pattern = null!;
         public Pointer? guard;
         public Pointer value = null!;
+        /// <summary>Whether the arm evaluates in its own block; null until its first match checks.</summary>
+        [JsonIgnore]
+        internal bool? bindsScope;
     }
 
     /// <summary>Mirror of <c>INSPointerSwitchExpression</c>.</summary>
@@ -471,6 +519,10 @@ namespace NeoCompose.Runtime.Json
         public TypeInfo? collectionType;
         public TypeInfo elementType = null!;
         public bool optional;
+        // A query wrapper a consumer that only reads it lends back after the
+        // call, and whether it is lent (see NSGetterEvaluator.ContainsInConversion).
+        internal object? scratchQuery;
+        internal bool scratchQueryInUse;
     }
 
     public sealed class ConditionalPointer : Pointer
@@ -559,6 +611,9 @@ namespace NeoCompose.Runtime.Json
         public InterfaceMemberRef? interfaceMember;
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public TypeInfo? staticConstruction;
+        /// <summary>The written static construction's runtime type, when it names no type parameter.</summary>
+        [JsonIgnore]
+        internal TypeBinding? closedStaticConstruction;
         [JsonIgnore] internal TypeBinding? interfaceConstruction;
         [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
         public bool direct;
@@ -603,11 +658,16 @@ namespace NeoCompose.Runtime.Json
         [JsonIgnore]
         internal object? staticCalleeResolution;
 
+        /// <summary>The implementations an interface call resolved, one per receiver type.</summary>
+        [JsonIgnore]
+        internal NeoScript.NSGetterEvaluator.InterfaceSiteTarget? interfaceTargets;
+
         void ISchemaResolutionSite.ForgetResolution()
         {
             resolvedTargets = null;
             uncachedTarget = null;
             BoundSignatures = null;
+            interfaceTargets = null;
         }
         // 0 until checked, then 1 for concrete type arguments, 2 for forwarded.
         [JsonIgnore]
@@ -803,6 +863,8 @@ namespace NeoCompose.Runtime.Json
         public int? alignment;
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public string? format;
+        // Evaluator cache: 0 unread, 1 interpolation, 2 concatenation, 3 another mode.
+        internal byte modeCode;
     }
 
     /// <summary>The <see cref="ObjectMemberPointer.member"/> values.</summary>

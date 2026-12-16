@@ -241,8 +241,15 @@ namespace NeoCompose.Runtime.NeoScript
             return (defaultReadSlots & bit) != 0 ? DefaultReadSlot : DefaultSlot;
         }
 
+        /// <summary>
+        /// Moves on every slot write and default read, so a getter result
+        /// cached against a stamp is known stale once any slot may differ.
+        /// </summary>
+        internal int stamp;
+
         internal void MarkWritten(int index)
         {
+            stamp++;
             if (wideStates is not null)
                 wideStates[index] = WrittenSlot;
             else
@@ -254,6 +261,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// <summary>Takes <paramref name="source"/>'s slot states, for a copy of its slots.</summary>
         internal void CopySlotStates(NeoScriptObject source)
         {
+            stamp++;
             writtenSlots = source.writtenSlots;
             defaultReadSlots = source.defaultReadSlots;
             if (wideStates is not null)
@@ -280,6 +288,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal void MarkDefaultRead(int index)
         {
+            stamp++;
             if (wideStates is not null)
                 wideStates[index] = DefaultReadSlot;
             else

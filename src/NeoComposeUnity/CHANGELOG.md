@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.86.1] - 2026-12-16
+
+- NeoScript runs at least twice as fast in Unity. Across 89 measured workloads in the Unity 7 editor, every one takes at most half the time it took in 0.86.0, and the typical one takes about a quarter. Calls, loops, branches, strings, vectors, tuples, queries, lists, sets, dictionaries and stored reads and writes are all covered. Some examples, each counted with its loop iteration: a method call on a local object takes 0.28 µs where it took 1.10 µs, constructing an object and reading its fields takes 0.9 µs where it took 99 µs, an interface call takes 0.49 µs where it took 6.0 µs, and a stored field write takes 2.8 µs where it took 9.2 µs. The same workloads allocate 97% less memory, so scripts that run every frame trigger far fewer collections. Results, side effects and errors are unchanged.
+- Enum sets no longer scan their selection on every lookup. On a set holding 40 of 48 options, `Contains` on a `NeoEnumSet` takes 23 ns for a hit where it took 74 ns and 19 ns for a miss where it took 154 ns. `Overlaps` and `IsSupersetOf` take about a quarter and 40% of the time they took. In NeoScript, comparing two enum sets (`Overlaps`, `IsSubsetOf`, `IsSupersetOf`) takes about 2% of the time it took, and a stored enum set write takes about 12%.
+- `d.Keys.Contains(.Option)` and the other key lookups on a dictionary keyed by an enum now accept an enum value at every entry point. `Keys.Contains` used to throw `InvalidCastException`.
+- A long session no longer grows memory with every interface field read, collection interface call or generic static call from NeoScript. Each such call used to register a temporary object that the client held until the schema changed.
+
 ## [0.86.0] - 2026-12-16
 
 - Use typed dictionary keys, positional records, read-only collection interfaces, live views and the expanded dictionary and set APIs with the matching Neo Compose CLI. Regenerate the project export and C# together.

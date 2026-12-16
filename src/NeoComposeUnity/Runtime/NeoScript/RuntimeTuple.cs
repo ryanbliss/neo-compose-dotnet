@@ -8,7 +8,10 @@ using NeoCompose.Runtime.Json;
 
 namespace NeoCompose.Runtime.NeoScript
 {
-    /// <summary>Immutable tuple slots. Referenced objects keep their own lifetimes.</summary>
+    /// <summary>
+    /// Immutable tuple slots. Referenced objects keep their own lifetimes.
+    /// The tuple owns the array it is built from, so its builder must not keep it.
+    /// </summary>
     [JsonConverter(typeof(RuntimeTupleConverter))]
     internal sealed class RuntimeTuple : IReadOnlyList<object?>
     {
@@ -27,7 +30,7 @@ namespace NeoCompose.Runtime.NeoScript
                 throw new NSGetterRuntimeError("A tuple needs at least two elements.");
             if (elements.Length != typeInfo.elements.Length)
                 throw new NSGetterRuntimeError("Tuple value and type arities differ.");
-            this.elements = (object?[])elements.Clone();
+            this.elements = elements;
             TypeInfo = typeInfo;
             Literal = literal;
             // Tuple slots retain the shared identity of captured lists.
@@ -35,6 +38,16 @@ namespace NeoCompose.Runtime.NeoScript
                 if (typeInfo.elements[i].typeInfo.type == MemberKind.List && elements[i] is object?[] list)
                     NSGetterEvaluator.CaptureRuntimeList(list, ctx);
         }
+
+        /// <summary>A copy of the slots, for building a changed tuple.</summary>
+        internal object?[] ToArray() => (object?[])elements.Clone();
+
+        /// <summary>
+        /// Replaces a slot. Only for a tuple a local slot owns and nothing
+        /// else holds (<see cref="NeoScriptScopeLayout.IsVectorPrivate"/>), which
+        /// then reads as a new tuple would.
+        /// </summary>
+        internal void Overwrite(int index, object? value) => elements[index] = value;
 
         public int Count => elements.Length;
         public object? this[int index] => elements[index];

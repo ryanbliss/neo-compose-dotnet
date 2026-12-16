@@ -367,8 +367,6 @@ namespace NeoCompose.Runtime
         private NeoClient.GetterMemoKey MemoKey(MemberValue thisRow) =>
             new(ownership, thisRow.id, member.id, ownership);
 
-        private CallGetterPointer? setterSite;
-
         private NSSetterResult SetInternal(
             object? value,
             object? thisValue,
@@ -387,7 +385,7 @@ namespace NeoCompose.Runtime
             Member? resolvedMember = member;
             if (!isStatic)
                 NSGetterEvaluator.ResolveSetterMember(
-                    setterSite ??= new CallGetterPointer { memberId = member.id },
+                    NSGetterEvaluator.SetterSite(member),
                     boundThis!, ctx, out resolvedMember);
             var resolvedProperty = resolvedMember as NSPropertyMember;
             FunctionWithReturnType? setter = resolvedProperty?.setter;

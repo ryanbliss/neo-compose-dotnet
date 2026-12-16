@@ -172,7 +172,7 @@ namespace NeoCompose.Runtime.NeoScript
         private static bool Optional(Pointer? pointer, Func<Pointer, bool> predicate) =>
             pointer is not null && AnyPointer(pointer, predicate);
 
-        private static bool AnyPointer(
+        internal static bool AnyPointer(
             Pointer pointer,
             Func<Pointer, bool> predicate)
         {

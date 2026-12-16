@@ -365,10 +365,15 @@ namespace NeoCompose.Runtime.NeoScript
                 contains = SetHoldsKey(collection, candidate, reference.EntryMember(ctx.client)!, ctx);
                 return true;
             }
-            var index = GetStoredEqualityIndex(row, requested.Default.Type, reference.ownership, ctx, row.value ?? Array.Empty<string>(),
-                id => ResolveValueIfId(id, ctx, preferredOwnership: reference.ownership, member: reference.EntryMember(ctx.client)));
-            contains = index.Find(candidate) is not null;
+            contains = StoredSetEqualityIndex(row, requested.Default.Type, reference, reference.EntryMember(ctx.client), ctx).Find(candidate) is not null;
             return true;
         }
+
+        // The resolver closes over its arguments, so it has its own method: a
+        // closure in a caller would allocate on every probe of any set.
+        private static StoredEqualityIndex StoredSetEqualityIndex(ArrayMemberValue row, TypeBinding entryType, RowReference reference,
+            Member? entryMember, Context ctx) =>
+            GetStoredEqualityIndex(row, entryType, reference.ownership, ctx, row.value ?? Array.Empty<string>(),
+                id => ResolveValueIfId(id, ctx, preferredOwnership: reference.ownership, member: entryMember));
     }
 }

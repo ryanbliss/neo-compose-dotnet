@@ -468,26 +468,35 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private static KeyOfPointer ListenerValuePointer(ListenerSlot slot)
+        // One read site per member and key. A site per slot would leave the
+        // client holding one for every row that ever had a listener.
+        private readonly Dictionary<(string memberId, string schemaKey), KeyOfPointer> listenerValuePointers = new();
+
+        private KeyOfPointer ListenerValuePointer(ListenerSlot slot)
         {
-            return new KeyOfPointer
+            var key = (slot.Member.id, slot.SchemaKey);
+            if (!listenerValuePointers.TryGetValue(key, out KeyOfPointer? pointer))
             {
-                type = PointerKind.KeyOf,
-                memberId = slot.Member.id,
-                keyOf = new KeyOf
+                listenerValuePointers[key] = pointer = new KeyOfPointer
                 {
-                    pointer = new VariablePointer { type = PointerKind.Variable, variableId = "listenerOwner" },
-                    key = new ValuePointer
+                    type = PointerKind.KeyOf,
+                    memberId = slot.Member.id,
+                    keyOf = new KeyOf
                     {
-                        type = PointerKind.Value,
-                        value = new Value
+                        pointer = new VariablePointer { type = PointerKind.Variable, variableId = "listenerOwner" },
+                        key = new ValuePointer
                         {
-                            typeInfo = new PrimitiveTypeInfo { type = MemberKind.String, required = true },
-                            value = new JValue(slot.SchemaKey),
+                            type = PointerKind.Value,
+                            value = new Value
+                            {
+                                typeInfo = new PrimitiveTypeInfo { type = MemberKind.String, required = true },
+                                value = new JValue(slot.SchemaKey),
+                            },
                         },
                     },
-                },
-            };
+                };
+            }
+            return pointer;
         }
 
         private sealed class ListenerDispatchScratch

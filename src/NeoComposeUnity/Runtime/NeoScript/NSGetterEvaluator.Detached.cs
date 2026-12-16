@@ -173,20 +173,40 @@ namespace NeoCompose.Runtime.NeoScript
             return record;
         }
 
+        /// <summary>Whether <paramref name="value"/> became rows that have since been collected.</summary>
+        internal static bool AttachedRowCollected(NeoScriptObject value, Context ctx)
+        {
+            if (value.attachedId is not string id)
+                return false;
+            ctx.client.NoteValueRead(id);
+            NeoValueOwnership ownership = ctx.client.TryGetValueOwnership(id, out NeoValueOwnership stored)
+                ? stored
+                : NeoValueOwnership.Session;
+            return !ctx.client.TryGetValue(ownership, id, out MemberValue? _);
+        }
+
         /// <summary>A <see cref="KeyOf"/>'s slot index for one object plan and key.</summary>
         internal sealed class DetachedSlotSite
         {
             internal readonly DetachedClassPlan plan;
             internal readonly string key;
             internal readonly int index;
+            /// <summary>The getter a class override reads the key through instead of its slot.</summary>
+            internal readonly NSPropertyMember? getterOverride;
             internal readonly DetachedSlotSite? next;
             internal readonly int count;
 
-            internal DetachedSlotSite(DetachedClassPlan plan, string key, int index, DetachedSlotSite? next)
+            internal DetachedSlotSite(
+                DetachedClassPlan plan,
+                string key,
+                int index,
+                NSPropertyMember? getterOverride,
+                DetachedSlotSite? next)
             {
                 this.plan = plan;
                 this.key = key;
                 this.index = index;
+                this.getterOverride = getterOverride;
                 this.next = next;
                 count = (next?.count ?? 0) + 1;
             }
@@ -218,10 +238,95 @@ namespace NeoCompose.Runtime.NeoScript
                 return false;
             if ((slots?.count ?? 0) < CallSiteTarget.MaxTargets)
             {
-                site.detachedSlots = new DetachedSlotSite(plan, key, index, slots);
+                site.detachedSlots = new DetachedSlotSite(plan, key, index, DetachedGetterOverride(plan, key, ctx), slots);
                 if (slots is null)
                     ctx.client.RememberSchemaResolutionSite(site);
             }
+            return true;
+        }
+
+        /// <summary>The slot a site already resolved for <paramref name="plan"/> and the constant <paramref name="key"/>.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        private static DetachedSlotSite? FindDetachedSlotSite(DetachedSlotSite? slots, DetachedClassPlan plan, object? key)
+        {
+            for (DetachedSlotSite? slot = slots; slot is not null; slot = slot.next)
+            {
+                if (ReferenceEquals(slot.plan, plan) && ReferenceEquals(slot.key, key))
+                    return slot;
+            }
+            return null;
+        }
+
+        /// <summary>The getter a class override reads <paramref name="key"/> through, when it has one.</summary>
+        private static NSPropertyMember? DetachedGetterOverride(DetachedClassPlan plan, string key, Context ctx)
+        {
+            var surface = plan.ClassNode(ctx.client).SurfaceMember(key);
+            return surface?.member is { } stored && stored.id != surface.memberId
+                ? NeoInterfaceDispatch.Of(ctx.client).ClassAccessor(plan.classId, surface.memberId, "get") as NSPropertyMember
+                : null;
+        }
+
+        /// <summary>
+        /// <see cref="TryReadDetachedMember"/> through a slot its site already
+        /// resolved, so a repeat read hashes nothing.
+        /// </summary>
+        private static bool TryReadDetachedSite(
+            NeoScriptObject value,
+            DetachedSlotSite site,
+            Context ctx,
+            out object? result)
+        {
+            if (value.sharedGetterResult && ctx.client.IsCapturingGetterReads)
+                value.NoteSharedRead();
+            if (site.getterOverride is { } getterOverride)
+            {
+                result = DispatchNSGetterById(getterOverride.id, value, ctx, getterOverride.getter);
+                return true;
+            }
+            int index = site.index;
+            if (value.State(index) != NeoScriptObject.DefaultSlot)
+            {
+                // A number, a boolean or an object is the slot's value as it stands.
+                object? held = value.Slot(index);
+                if (held is double or bool or NeoScriptObject)
+                {
+                    result = held;
+                    return true;
+                }
+            }
+            if (!TryReadDetachedSlot(value, index, ctx, out result))
+                return false;
+            // A lookup slot holds its selected ids, as its row does.
+            if (value.plan.slots[index].member is LookupMember lookup && result is object?[] ids)
+                result = ReadLookupSelection(ids, lookup, ctx);
+            return true;
+        }
+
+        /// <summary>
+        /// Reads the stored member a dispatch already chose off a detached
+        /// object, when <paramref name="key"/>'s slot holds that member.
+        /// False leaves the read to the object's row.
+        /// </summary>
+        private static bool TryReadDetachedAccessor(
+            NeoScriptObject value,
+            string key,
+            JsonMember accessor,
+            Context ctx,
+            out object? result)
+        {
+            result = null;
+            if (!value.plan.slotByKey.TryGetValue(key, out int index))
+                return false;
+            JsonMember stored = value.plan.slots[index].member;
+            if (!ReferenceEquals(stored, accessor) && !SameId(stored.id, accessor.id))
+                return false;
+            if (value.sharedGetterResult && ctx.client.IsCapturingGetterReads)
+                value.NoteSharedRead();
+            if (!TryReadDetachedSlot(value, index, ctx, out result))
+                return false;
+            // A lookup slot holds its selected ids, as its row does.
+            if (stored is LookupMember lookup && result is object?[] ids)
+                result = ReadLookupSelection(ids, lookup, ctx);
             return true;
         }
 
@@ -240,9 +345,7 @@ namespace NeoCompose.Runtime.NeoScript
             // write to them.
             if (value.sharedGetterResult && ctx.client.IsCapturingGetterReads)
                 value.NoteSharedRead();
-            var surface = value.plan.ClassNode(ctx.client).SurfaceMember(key);
-            if (surface?.member is { } stored && stored.id != surface.memberId
-                && NeoInterfaceDispatch.Of(ctx.client).ClassAccessor(value.plan.classId, surface.memberId, "get") is NSPropertyMember getterOverride)
+            if (DetachedGetterOverride(value.plan, key, ctx) is { } getterOverride)
             {
                 result = DispatchNSGetterById(getterOverride.id, value, ctx, getterOverride.getter);
                 return true;
@@ -535,7 +638,7 @@ namespace NeoCompose.Runtime.NeoScript
             string key,
             object? assigned,
             Context ctx,
-            KeyOf site) =>
+            KeyOf? site) =>
             TryFindDetachedSlot(value.plan, key, site, ctx, out int index)
             // Only the constructor body's own collection arguments are copied.
             // Helpers, callbacks and setters keep their caller's local list.

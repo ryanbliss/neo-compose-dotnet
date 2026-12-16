@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using NeoCompose.Runtime.Json;
 
 namespace NeoCompose.Runtime
@@ -40,7 +41,14 @@ namespace NeoCompose.Runtime
             NeoValueOwnership ownership, MemberValue next, Member member, string? changedField, NeoValueNode? node = null)
         {
             if (TracksLeafWrites)
-                return TryWriteLeafTracked(ownership, next, member, changedField, out _, node);
+            {
+                if (HeldLeafBatch(ownership, next, member, ref node) is { } pending)
+                {
+                    pending.HoldLeaf(ownership, next, changedField);
+                    return true;
+                }
+                return TryWriteLeafOutsideBatch(ownership, next, member, changedField, node);
+            }
             if (scriptWriteBatch?.Touches(next.id) == true)
                 ObserveScriptWrites(next.id);
             if (!CanWriteLeaf(ownership, next, member, ref node))
@@ -69,20 +77,33 @@ namespace NeoCompose.Runtime
             return true;
         }
 
+        /// <summary>
+        /// <see cref="TryWriteLeaf"/> for a caller that hooks the plan a held
+        /// execution commits the leaf with.
+        /// </summary>
         internal bool TryWriteLeafTracked(
             NeoValueOwnership ownership, MemberValue next, Member member, string? changedField,
             out NeoWritePlan? pendingPlan, NeoValueNode? node = null)
         {
             pendingPlan = null;
-            // A held execution must prepare its leaf and wiring writes together.
-            // Keep the direct leaf fast path for writes outside that batch.
-            if (scriptWriteDepth != 0 && CanWriteLeaf(ownership, next, member, ref node)
-                && ScriptWriteBatch(next.id) is { } pending)
+            if (HeldLeafBatch(ownership, next, member, ref node) is { } pending)
             {
-                pending.Plan.Set(ownership, next, changedField);
                 pendingPlan = pending.Plan;
+                pendingPlan.SetLeaf(ownership, next, changedField);
                 return true;
             }
+            return TryWriteLeafOutsideBatch(ownership, next, member, changedField, node);
+        }
+
+        // A held execution must prepare its leaf and wiring writes together.
+        // Keep the direct leaf fast path for writes outside that batch.
+        private NeoWriteBatch? HeldLeafBatch(
+            NeoValueOwnership ownership, MemberValue next, Member member, ref NeoValueNode? node) =>
+            scriptWriteDepth != 0 && CanWriteLeaf(ownership, next, member, ref node) ? ScriptWriteBatch(next.id) : null;
+
+        private bool TryWriteLeafOutsideBatch(
+            NeoValueOwnership ownership, MemberValue next, Member member, string? changedField, NeoValueNode? node)
+        {
             if (scriptWriteBatch?.Touches(next.id) == true)
                 ObserveScriptWrites(next.id);
             if (!CanWriteLeaf(ownership, next, member, ref node))
@@ -244,6 +265,330 @@ namespace NeoCompose.Runtime
                 else
                     ReleaseGetterChanges();
             }
+        }
+
+        /// <summary>
+        /// Whether leaves may commit without a plan's candidate replay and
+        /// validation walk: nothing replays, captures or reads a candidate
+        /// around the commit, and its pooled scratch is free.
+        /// </summary>
+        private bool CommitsLeavesDirectly =>
+            candidateReplay is null && candidateReadPlan is null && nestedConstructorCapture is null
+            && replayAllocationScope is null && replayDefaultGraph is null && !isReplayingVirtualInstance
+            && staticInitializationPlans.Count == 0 && !commitScratchInUse;
+
+        /// <summary>
+        /// Commits a plan that stages only replacements of leaves its stores
+        /// already hold. Such rows change no structure, so the commit skips
+        /// the candidate replay and the validation walk. Returns false,
+        /// having changed nothing, when the plan needs either.
+        /// </summary>
+        private bool TryCommitLeaves(NeoWritePlan plan)
+        {
+            if (!plan.StagesOnlyLeaves || !ReferenceEquals(plan.Client, this)
+                || plan.BaseRevision < foreignWriteRevision || !CommitsLeavesDirectly)
+                return false;
+            foreach (var pair in plan.Rows)
+            {
+                if (!ReplacesStoredLeaf(pair.Key.ownership, pair.Value))
+                    return false;
+            }
+            List<NeoWriteBatch.HeldLeaf> leaves = commitLeavesScratch;
+            foreach (var pair in plan.Rows)
+                leaves.Add(new NeoWriteBatch.HeldLeaf(pair.Key.ownership, pair.Value!, plan.ChangedField(pair.Key)));
+            try
+            {
+                CommitLeaves(leaves, plan, plan.HeldBy is not null);
+            }
+            finally
+            {
+                leaves.Clear();
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Commits <paramref name="next"/> over the leaf its store holds at
+        /// the same id, as a plan whose only staging is that row's
+        /// <see cref="StageInPlaceReplacement"/> commits it: now, even while
+        /// a script batch is held. Returns false, having stored nothing, when
+        /// the write needs the plan.
+        /// </summary>
+        /// <param name="member">The member <paramref name="next"/> is a value of, if the caller knows it.</param>
+        /// <param name="baseRevision">The <see cref="WriteRevision"/> the caller read before it prepared the write.</param>
+        /// <param name="committed">Runs where a plan's commit callbacks run: once the row is stored, before any notification.</param>
+        internal bool TryReplaceStoredLeaf(
+            NeoValueOwnership ownership, MemberValue next, Member? member, long baseRevision,
+            INeoPlanCallback? committed = null)
+        {
+            // The plan resolves the row it replaces, which notes the read.
+            NoteValueRead(next.id);
+            // A virtual root's replacement releases its footprint through the plan.
+            if (ownership == NeoValueOwnership.Asset || baseRevision < foreignWriteRevision || !CommitsLeavesDirectly
+                || virtualFootprintByRoot.ContainsKey(next.id) || nestedReplayRootsByOwner.ContainsKey(next.id)
+                || !ReplacesStoredLeaf(ownership, next, out MemberValue? previous))
+                return false;
+            // A leaf row owns nothing its replacement would release.
+            using (var owned = EnumerateOwnedChildLinks(previous, member).GetEnumerator())
+            {
+                if (owned.MoveNext())
+                    return false;
+            }
+            ThrowIfUserWrite(ownership);
+            CheckDelegateRow(ownership, next);
+            ThrowIfDepartedWrite(next.id);
+            ThrowIfConstantWrite(next.id);
+            if (next.genericBindings is null && next.typeSource is null)
+            {
+                next.genericBindings = previous.genericBindings;
+                next.typeSource = previous.typeSource;
+            }
+            NeoScript.NSGetterEvaluator.InvalidateStoredEquality(this, ownership, next.id, next);
+            bool held = scriptWriteBatch is not null;
+            if (held)
+                commitsUnderScriptBatch++;
+            List<NeoWriteBatch.HeldLeaf> leaves = commitLeavesScratch;
+            leaves.Add(new NeoWriteBatch.HeldLeaf(ownership, next, null));
+            try
+            {
+                CommitLeaves(leaves, null, heldByScript: false, replacement: true, committed);
+            }
+            finally
+            {
+                leaves.Clear();
+                if (held)
+                    commitsUnderScriptBatch--;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Whether a script mutation of an option id array can commit
+        /// <paramref name="next"/> through <see cref="CommitOptionArrayLeaf"/>
+        /// instead of the one-row plan it would otherwise prepare and commit
+        /// now: the row replaces <paramref name="current"/>, the row
+        /// <paramref name="ownership"/>'s store holds, with nothing but its
+        /// ids changed, and nothing replays, captures, reads a candidate or
+        /// holds a pending set removal around the write. False, having
+        /// changed nothing, when the write needs the plan.
+        /// </summary>
+        /// <param name="member">The array's member: an option id names no row, so the array is a leaf.</param>
+        internal bool CanCommitOptionArrayLeaf(
+            NeoValueOwnership ownership, ArrayMemberValue current, ArrayMemberValue next, Member member) =>
+            ownership != NeoValueOwnership.Asset
+            && member is EnumMember
+            && SetRemovals is null
+            && CommitsLeavesDirectly
+            && scriptWriteBatch?.Touches(next.id) != true
+            && !virtualFootprintByRoot.ContainsKey(next.id)
+            && !nestedReplayRootsByOwner.ContainsKey(next.id)
+            && ReplacesStoredLeaf(ownership, next, out MemberValue? previous, member)
+            && ReferenceEquals(previous, current);
+
+        /// <summary>
+        /// Commits a write <see cref="CanCommitOptionArrayLeaf"/> admitted,
+        /// with the checks and notifications of the plan it replaces. That
+        /// plan names no changed field, so neither does this.
+        /// </summary>
+        /// <param name="committed">Runs where the plan's commit callbacks run.</param>
+        internal void CommitOptionArrayLeaf(NeoValueOwnership ownership, ArrayMemberValue next, INeoPlanCallback committed)
+        {
+            ThrowIfUserWrite(ownership);
+            CheckDelegateRow(ownership, next);
+            ThrowIfDepartedWrite(next.id);
+            ThrowIfConstantWrite(next.id);
+            NeoScript.NSGetterEvaluator.InvalidateStoredEquality(this, ownership, next.id, next);
+            bool held = scriptWriteBatch is not null;
+            if (held)
+                commitsUnderScriptBatch++;
+            List<NeoWriteBatch.HeldLeaf> leaves = commitLeavesScratch;
+            leaves.Add(new NeoWriteBatch.HeldLeaf(ownership, next, null));
+            try
+            {
+                CommitLeaves(leaves, null, heldByScript: false, committed: committed);
+            }
+            finally
+            {
+                leaves.Clear();
+                if (held)
+                    commitsUnderScriptBatch--;
+            }
+        }
+
+        /// <summary>
+        /// Commits the leaves a held batch kept out of its plan, as that plan
+        /// would have. Returns false, having changed nothing, when they need
+        /// the plan: the batch then stages them into it.
+        /// </summary>
+        private bool TryCommitHeldLeaves(NeoWriteBatch batch)
+        {
+            if (batch.HeldLeaves is not { Count: > 0 } leaves || !CommitsLeavesDirectly)
+                return false;
+            for (int i = 0; i < leaves.Count; i++)
+            {
+                if (!ReplacesStoredLeaf(leaves[i].Ownership, leaves[i].Row))
+                    return false;
+            }
+            batch.TakeLeaves();
+            commitsUnderScriptBatch++;
+            try
+            {
+                CommitLeaves(leaves, null, heldByScript: true);
+            }
+            finally
+            {
+                commitsUnderScriptBatch--;
+                batch.ReturnLeaves(leaves);
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Stores and publishes leaves <see cref="ReplacesStoredLeaf"/>
+        /// admitted, in the order <see cref="CommitPreparedPlan"/> commits a
+        /// plan's rows.
+        /// </summary>
+        /// <param name="plan">The plan that staged them, whose callbacks run, if one did.</param>
+        /// <param name="heldByScript">Whether a held script batch staged them: its own commits are not foreign to it.</param>
+        /// <param name="replacement">Whether they are one in-place replacement no plan staged, which listeners hear as a plan's.</param>
+        /// <param name="committed">That replacement's commit callback, if it has one.</param>
+        private void CommitLeaves(
+            List<NeoWriteBatch.HeldLeaf> leaves, NeoWritePlan? plan, bool heldByScript,
+            bool replacement = false, INeoPlanCallback? committed = null)
+        {
+            commitScratchInUse = true;
+            var listenerRows = commitListenerRowsScratch;
+            HashSet<(NeoValueOwnership ownership, string valueId)> changed = commitChangedScratch;
+            bool batched = false;
+            bool held = false;
+            userFlushHolds++;
+            try
+            {
+                SavedValueScope? mutableScope = TakeMutableWriteScope();
+                bool recordListeners = hasListenerSources;
+                for (int i = 0; i < leaves.Count; i++)
+                {
+                    NeoValueOwnership ownership = leaves[i].Ownership;
+                    MemberValue next = leaves[i].Row;
+                    if (nestedConstructedRows is not null && nestedConstructedRows.TryGetValue(next.id, out var producer))
+                        producer.HasExternalWrites = true;
+                    if (mutableScope is not null && ownership == NeoValueOwnership.Session)
+                        mutableScope.MutableRows.Add(next.id);
+                    if (recordListeners)
+                    {
+                        TryGetValue(ownership, next.id, out MemberValue? previous);
+                        if (CurrentChangeSource != NeoChangeSource.External
+                            || !NeoSemanticJson.MemberRowsEqual(previous, next, ignoreChangeListeners: true))
+                            listenerRows.Add((ownership, previous, next));
+                    }
+                    changed.Add((ownership, next.id));
+                }
+                for (int i = 0; i < leaves.Count; i++)
+                {
+                    StoreWritableValue(leaves[i].Ownership, leaves[i].Row);
+                    TouchWritableStoreUpdatedAt(leaves[i].Ownership);
+                }
+                plan?.MarkInstalled();
+                WriteRevision++;
+                if (!heldByScript)
+                    foreignWriteRevision = WriteRevision;
+                BeginChangeBatch();
+                batched = true;
+                foreach (var row in listenerRows)
+                    RecordListenerRow(row.scope, row.before, row.after);
+                HoldGetterChanges();
+                held = true;
+                InvalidateGetterMemoForRows(changed);
+                // These leaves are what a plan would have committed, so they
+                // publish as one. Only a subscriber pays for the empty plan.
+                if (OnWritableValuesPublished is { } published)
+                    published(changed, plan ?? new NeoWritePlan(this));
+                plan?.NotifyCommitted();
+                // A plan's commit callbacks run here; a replacement's run below, as it always has.
+                if (!replacement)
+                    committed?.Run();
+                OnWritableValuesChanged?.Invoke(changed);
+                if (replacement)
+                {
+                    // As a plan's callbacks run: the replacement is recorded even when the callback fails.
+                    try
+                    {
+                        committed?.Run();
+                    }
+                    finally
+                    {
+                        RecordListenerReplacement(leaves[0].Ownership, leaves[0].Row.id);
+                    }
+                }
+                using (SuspendContainerNotifications())
+                {
+                    for (int i = 0; i < leaves.Count; i++)
+                        NotifyWritableValueChanged(leaves[i].Ownership, leaves[i].Row.id, leaves[i].ChangedField,
+                            membershipChanged: false, plan: plan);
+                }
+                plan?.NotifyCompleted();
+            }
+            finally
+            {
+                changed.Clear();
+                listenerRows.Clear();
+                commitScratchInUse = false;
+                try
+                {
+                    if (held)
+                        ReleaseGetterChanges();
+                }
+                finally
+                {
+                    if (batched)
+                        EndChangeBatch();
+                    if (--userFlushHolds == 0 && getterChangeHolds == 0)
+                        FlushUserChanges();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Whether <paramref name="next"/> replaces a leaf of the same shape
+        /// that <paramref name="ownership"/>'s store holds, which no placement
+        /// validation or grid index reads. A first write over an authored or
+        /// saved row joins the store's indexes through the plan.
+        /// </summary>
+        private bool ReplacesStoredLeaf(NeoValueOwnership ownership, MemberValue? next) =>
+            ReplacesStoredLeaf(ownership, next, out _);
+
+        /// <param name="previous">The stored row <paramref name="next"/> replaces.</param>
+        /// <param name="member">The member <paramref name="next"/> is a value of, which makes an option id array a leaf.</param>
+        private bool ReplacesStoredLeaf(
+            NeoValueOwnership ownership, MemberValue? next, [NotNullWhen(true)] out MemberValue? previous, Member? member = null)
+        {
+            previous = null;
+            if (next is null || !IsLeafRow(next, member) || next.IsRemoved || next.hasInstanceConstructorId
+                || next.constructorArgs is not null || next.instanceVariantId is not null
+                || next.instanceVariantRowValueId is not null || next.hasInstanceAppliedVariant
+                || next.copiedChangeListeners is not null)
+                return false;
+            previous = StoredRow(ValueNode(next.id), ownership);
+            if (previous is not { IsRemoved: false })
+                return false;
+            // The plan stamps an unset map key from the row it replaces.
+            string? mapKey = string.IsNullOrEmpty(next.mapKey) ? previous.mapKey : next.mapKey;
+            if (previous.GetType() != next.GetType() || previous.classId != next.classId
+                || previous.containerId != next.containerId || previous.mapKey != mapKey
+                || previous.sourceValueId != next.sourceValueId
+                || PlacementMayReadLeaf(next) || PlacementGraphReads(next.id))
+                return false;
+            next.mapKey = mapKey;
+            return true;
+        }
+
+        /// <summary>Whether a committed plan that writes row <paramref name="id"/> forgets a grid's placement graph.</summary>
+        private bool PlacementGraphReads(string id)
+        {
+            foreach (NeoTileGridLookupCache cache in gridLookupCacheList)
+                if (cache.PlacementGraphReads(id))
+                    return true;
+            return false;
         }
 
         /// <summary>

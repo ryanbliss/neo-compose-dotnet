@@ -65,74 +65,68 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (IsFunctionGeneric(typeInfo))
                 return true;
-            foreach (TypeInfo nested in Nested(typeInfo))
+            // Runs per evaluation of a typed expression, so it walks the
+            // type in place and allocates nothing.
+            switch (typeInfo)
             {
-                if (Contains(nested))
+                case TupleTypeInfo tuple:
+                    return Contains(tuple.elements);
+                case CollectionTypeInfo collection:
+                    return collection.keyTypeInfo is not null && Contains(collection.keyTypeInfo)
+                        || Contains(collection.entryTypeInfo);
+                case LookupTypeInfo lookup:
+                    return Contains(lookup.entryTypeInfo);
+                case ReferenceTypeInfo reference:
+                    return Contains(reference.targetTypeInfo);
+                case DelegateTypeInfo delegateType:
+                    return Contains(delegateType.returnTypeInfo) || Contains(delegateType.argumentTypes);
+                case ActionTypeInfo actionType:
+                    return Contains(actionType.argumentTypes);
+                case ClassTypeInfo { typeArguments: { } typeArguments }:
+                    return Contains(typeArguments);
+                case InterfaceTypeInfo { typeArguments: { } interfaceArguments }:
+                    return Contains(interfaceArguments);
+                case FunctionArgumentTypeInfo argument:
+                    return argument.elements is not null && Contains(argument.elements)
+                        || argument.keyTypeInfo is not null && Contains(argument.keyTypeInfo)
+                        || argument.entryTypeInfo is not null && Contains(argument.entryTypeInfo)
+                        || argument.returnTypeInfo is not null && Contains(argument.returnTypeInfo)
+                        || argument.argumentTypes is not null && Contains(argument.argumentTypes)
+                        || argument.typeArguments is not null && Contains(argument.typeArguments)
+                        || argument.targetTypeInfo is not null && Contains(argument.targetTypeInfo);
+                default:
+                    return false;
+            }
+        }
+
+        private static bool Contains(TupleElementTypeInfo[] elements)
+        {
+            foreach (TupleElementTypeInfo element in elements)
+            {
+                if (Contains(element.typeInfo))
                     return true;
             }
             return false;
         }
 
-        private static IEnumerable<TypeInfo> Nested(TypeInfo typeInfo)
+        private static bool Contains(TypeInfo[] types)
         {
-            switch (typeInfo)
+            foreach (TypeInfo type in types)
             {
-                case TupleTypeInfo tuple:
-                    foreach (TupleElementTypeInfo element in tuple.elements)
-                        yield return element.typeInfo;
-                    break;
-                case CollectionTypeInfo collection:
-                    if (collection.keyTypeInfo is not null)
-                        yield return collection.keyTypeInfo;
-                    yield return collection.entryTypeInfo;
-                    break;
-                case LookupTypeInfo lookup:
-                    yield return lookup.entryTypeInfo;
-                    break;
-                case ReferenceTypeInfo reference:
-                    yield return reference.targetTypeInfo;
-                    break;
-                case DelegateTypeInfo delegateType:
-                    yield return delegateType.returnTypeInfo;
-                    foreach (TypeInfo argument in delegateType.argumentTypes)
-                        yield return argument;
-                    break;
-                case ActionTypeInfo actionType:
-                    foreach (TypeInfo argument in actionType.argumentTypes)
-                        yield return argument;
-                    break;
-                case ClassTypeInfo { typeArguments: { } typeArguments }:
-                    foreach (TypeInfo argument in typeArguments.Values)
-                        yield return argument;
-                    break;
-                case InterfaceTypeInfo { typeArguments: { } interfaceArguments }:
-                    foreach (TypeInfo argument in interfaceArguments.Values)
-                        yield return argument;
-                    break;
-                case FunctionArgumentTypeInfo argument:
-                    if (argument.elements is not null)
-                        foreach (TupleElementTypeInfo element in argument.elements)
-                            yield return element.typeInfo;
-                    if (argument.keyTypeInfo is not null)
-                        yield return argument.keyTypeInfo;
-                    if (argument.entryTypeInfo is not null)
-                        yield return argument.entryTypeInfo;
-                    if (argument.returnTypeInfo is not null)
-                        yield return argument.returnTypeInfo;
-                    if (argument.argumentTypes is not null)
-                    {
-                        foreach (TypeInfo nested in argument.argumentTypes)
-                            yield return nested;
-                    }
-                    if (argument.typeArguments is not null)
-                    {
-                        foreach (TypeInfo nested in argument.typeArguments.Values)
-                            yield return nested;
-                    }
-                    if (argument.targetTypeInfo is not null)
-                        yield return argument.targetTypeInfo;
-                    break;
+                if (Contains(type))
+                    return true;
             }
+            return false;
+        }
+
+        private static bool Contains(Dictionary<string, TypeInfo> typeArguments)
+        {
+            foreach (KeyValuePair<string, TypeInfo> argument in typeArguments)
+            {
+                if (Contains(argument.Value))
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>

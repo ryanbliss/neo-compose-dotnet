@@ -602,7 +602,12 @@ namespace NeoCompose.Runtime.NeoScript
             };
             if (parameters is null)
                 return int.Parse(parameter.Param!, CultureInfo.InvariantCulture);
-            return parameters.FindIndex(declaration => declaration.id == parameter.Param);
+            for (int i = 0; i < parameters.Count; i++)
+            {
+                if (parameters[i].id == parameter.Param)
+                    return i;
+            }
+            return -1;
         }
 
         private static bool ContainsParameters(TypeBinding type)

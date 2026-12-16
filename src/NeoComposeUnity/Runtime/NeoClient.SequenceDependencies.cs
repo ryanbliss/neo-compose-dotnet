@@ -17,10 +17,13 @@ namespace NeoCompose.Runtime
         private readonly Dictionary<string, Dictionary<string, SequenceGeneration>> sequenceGenerations = new(StringComparer.Ordinal);
         internal IReadOnlyList<SequenceGeneration>? ActiveSequenceOwners;
 
-        internal bool IsSequenceType(TypeInfo type)
+        // Most types are no interface: that answer inlines at the caller.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        internal bool IsSequenceType(TypeInfo type) =>
+            type is InterfaceTypeInfo protocol && IsSequenceInterface(protocol);
+
+        private bool IsSequenceInterface(InterfaceTypeInfo protocol)
         {
-            if (type is not InterfaceTypeInfo protocol)
-                return false;
             if (!ReferenceEquals(sequenceSchema, SchemaResolution))
             {
                 sequenceSchema = SchemaResolution;
@@ -113,10 +116,16 @@ namespace NeoCompose.Runtime
             return false;
         }
 
+        // Every row read asks, nearly always outside a sequence.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         private void NoteSequenceRow(string id)
         {
-            if (ActiveSequenceOwners is not { } owners)
-                return;
+            if (ActiveSequenceOwners is { } owners)
+                NoteSequenceRow(id, owners);
+        }
+
+        private void NoteSequenceRow(string id, IReadOnlyList<SequenceGeneration> owners)
+        {
             for (int i = 0; i < owners.Count; i++)
             {
                 SequenceGeneration group = owners[i];

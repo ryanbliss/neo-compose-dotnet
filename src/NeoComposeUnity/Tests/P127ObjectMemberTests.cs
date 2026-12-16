@@ -1988,7 +1988,17 @@ namespace NeoCompose.Tests
                         classId = RootClass,
                         value = new Dictionary<string, string> { ["Point"] = "point-asset" },
                     },
-                    ["root-save-value"] = new ObjectMemberValue { id = "root-save-value", classId = RootClass, value = new Dictionary<string, string>() },
+                    // Optional collections read null when absent, so the save
+                    // root holds empty ones for the tests that fill them.
+                    ["root-save-value"] = new ObjectMemberValue
+                    {
+                        id = "root-save-value",
+                        classId = RootClass,
+                        value = new Dictionary<string, string> { ["Bag"] = "save-bag", ["Pool"] = "save-pool", ["Map"] = "save-map" },
+                    },
+                    ["save-bag"] = new ArrayMemberValue { id = "save-bag", value = Array.Empty<string>() },
+                    ["save-pool"] = new ArrayMemberValue { id = "save-pool", value = Array.Empty<string>() },
+                    ["save-map"] = new ObjectMemberValue { id = "save-map", value = new Dictionary<string, string>() },
                     ["root-session-value"] = new ObjectMemberValue { id = "root-session-value", classId = RootClass, value = new Dictionary<string, string>() },
                     ["point-asset"] = new ObjectMemberValue
                     {

@@ -61,7 +61,19 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal object ProjectKey(object key) => HasValueKeys ? key : StoredKeyText(key);
 
-        private object? Probe(object? key) => !HasValueKeys && key is string text ? Equality.DictionaryKey(text) : key;
+        // Every key goes through here, so all entry points agree on one form.
+        // An enum key dictionary bound with string equality stores option ids,
+        // so an enum value is unwrapped to its option id here.
+        private object? Probe(object? key)
+        {
+            if (HasValueKeys)
+                return key;
+            if (key is string text)
+                return Equality.DictionaryKey(text);
+            if (key is object?[] { Length: 1 } option && option[0] is string id && Equality.Default.Type.Head!.Type == MemberKind.String)
+                return id;
+            return key;
+        }
 
         internal RuntimeDictionary(NSGetterEvaluator.BoundEquality equality, int capacity = 0)
         {

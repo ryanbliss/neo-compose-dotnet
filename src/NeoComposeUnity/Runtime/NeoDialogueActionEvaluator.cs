@@ -13,6 +13,7 @@ using NeoCompose.Runtime.Json;
 using Unity.Collections.LowLevel.Unsafe;
 using NeoCompose.Runtime.NeoScript;
 using NeoCompose.Runtime.NeoScript.Hashing;
+using NeoCompose.Runtime.NeoScript.Numerics;
 using Newtonsoft.Json.Linq;
 using JsonMember = NeoCompose.Runtime.Json.Member;
 
@@ -91,21 +92,30 @@ namespace NeoCompose.Runtime
             client.EnterScriptWrites();
             bool exited = false;
             ctx.trace.Push(body);
+            // A nested call usually runs on its caller's context: an
+            // unchanged field skips its write barrier.
             NSGetterEvaluator.Context? previousContext = client.ActiveScriptContext;
-            client.ActiveScriptContext = ctx;
+            if (!ReferenceEquals(previousContext, ctx))
+                client.ActiveScriptContext = ctx;
             try
             {
-                NeoScriptExecutionResult result = ExecuteInstructions(
-                    client,
-                    body.instructions,
-                    body.typeInfo,
-                    scope,
-                    ctx,
-                    0,
-                    null,
-                    options);
+                // A nested call of an immediate frame finds that frame's
+                // handlers installed, so its body is one immediate block.
+                NeoScriptExecutionResult result = options is { AllowDeferredFunctionCalls: false, immediateHandlers: { } handlers }
+                    && ReferenceEquals(ctx.expressionHandlers, handlers)
+                    ? ExecuteImmediateBlock(client, body.instructions, body.typeInfo, scope, ctx, options, ctx)
+                    : ExecuteInstructions(
+                        client,
+                        body.instructions,
+                        body.typeInfo,
+                        scope,
+                        ctx,
+                        0,
+                        null,
+                        options);
                 if (result.IsPaused)
                 {
+                    scope.AttachDetachedBindings(ctx);
                     // Only a suspended body needs continuation state; the
                     // synchronous path completes without capturing anything.
                     return new SuspendedExecution(client, body, ctx, normalizeTerminal)
@@ -127,9 +137,141 @@ namespace NeoCompose.Runtime
             finally
             {
                 ctx.trace.Pop();
-                client.ActiveScriptContext = previousContext;
+                if (!ReferenceEquals(client.ActiveScriptContext, previousContext))
+                    client.ActiveScriptContext = previousContext;
                 client.ExitScriptWrites();
             }
+        }
+
+        /// <summary>
+        /// <see cref="Execute"/> for a body whose
+        /// <see cref="FunctionWithReturnType.returnExpression"/> is set, on a
+        /// context whose frame already holds the immediate handlers of
+        /// <paramref name="options"/>. The expression evaluates here instead
+        /// of in a statement block. Every step, and every error and
+        /// suspension path, is the one Execute takes for that body.
+        /// </summary>
+        /// <returns>
+        /// True with the returned value; false when the return suspended,
+        /// with the result Execute returns then.
+        /// </returns>
+        internal static bool TryExecuteReturnExpression(
+            NeoClient client,
+            FunctionWithReturnType body,
+            Pointer expression,
+            NeoScriptScope scope,
+            NSGetterEvaluator.Context ctx,
+            NeoScriptExecutionOptions options,
+            bool bareResult,
+            out object? value,
+            out NeoScriptExecutionResult suspendedResult)
+        {
+            ValidateBodyForExecution(body, client);
+            ctx.allocationTracker.EnterExecution();
+            client.EnterScriptWrites();
+            bool exited = false;
+            ctx.trace.Push(body);
+            NSGetterEvaluator.Context? previousContext = client.ActiveScriptContext;
+            if (!ReferenceEquals(previousContext, ctx))
+                client.ActiveScriptContext = ctx;
+            double number = 0;
+            try
+            {
+                try
+                {
+                    value = bareResult
+                        && expression is OperationPointer { operation: ArithmeticOperation arithmetic }
+                        && body.typeInfo is PrimitiveTypeInfo { type: MemberKind.Int or MemberKind.Float }
+                        ? ReturnArithmetic(expression, arithmetic.arithmetic, body.typeInfo, scope, ctx, out number)
+                        : CoerceReturnValue(Eval(expression, scope, ctx), body.typeInfo, ctx);
+                }
+                catch (NeoFunctionCallSuspended suspended)
+                {
+                    value = null;
+                    suspendedResult = CompleteSuspendedReturn(client, body, scope, ctx, options, suspended, ref exited);
+                    return false;
+                }
+                catch (Exception error) when (ctx.trace.Attach(error, body.instructions[0].source))
+                {
+                    throw;
+                }
+                // CompleteExecution for a returned value of a body with a
+                // return type, which its terminal checks always accept.
+                exited = true;
+                // Only the outermost execution reads its terminal value, so
+                // only there does a bare number need its box.
+                NeoScriptExecutionResult result = !NSGetterEvaluator.ArithmeticValue.IsBare(value)
+                    ? NeoScriptExecutionResult.Completed(true, value)
+                    : ctx.allocationTracker.ActiveExecutionCount > 1
+                        ? default
+                        : NeoScriptExecutionResult.Completed(true, NSGetterEvaluator.Box(number));
+                ctx.allocationTracker.ExitExecution(client, ctx, in result);
+                suspendedResult = default;
+            }
+            catch (Exception error)
+            {
+                Exception failure = NSGetterEvaluator.NormalizeError(error, ctx);
+                ctx.trace.Attach(failure);
+                if (failure is NSGetterRuntimeError scriptError)
+                    ctx.allocationTracker.MarkEscaped(scriptError.Payload.Value, ctx);
+                if (!exited)
+                    ctx.allocationTracker.ExitExecution(client, ctx, default);
+                throw failure;
+            }
+            finally
+            {
+                ctx.trace.Pop();
+                if (!ReferenceEquals(client.ActiveScriptContext, previousContext))
+                    client.ActiveScriptContext = previousContext;
+                client.ExitScriptWrites();
+            }
+            // Stored once nothing else of this frame runs: a commit or
+            // effect above may evaluate another getter on this context.
+            if (NSGetterEvaluator.ArithmeticValue.IsBare(value))
+                ctx.returnedNumber = number;
+            return true;
+        }
+
+        /// <summary>
+        /// The value an Int or Float body returns from an arithmetic
+        /// expression, as <see cref="CoerceReturnValue"/> leaves it: a number
+        /// stays bare, rounded to 32 bits for a Float.
+        /// </summary>
+        private static object? ReturnArithmetic(
+            Pointer expression,
+            ArithmeticOpInfo info,
+            TypeInfo returnType,
+            NeoScriptScope scope,
+            NSGetterEvaluator.Context ctx,
+            out double number)
+        {
+            object? value = NSGetterEvaluator.EvaluateArithmeticPointer(expression, info, scope, ctx, out number);
+            if (!NSGetterEvaluator.ArithmeticValue.IsBare(value))
+                return CoerceReturnValue(NSGetterEvaluator.RuntimeCollection(value, ctx), returnType, ctx);
+            if (returnType.type == MemberKind.Float)
+                number = (double)(float)number;
+            return value;
+        }
+
+        // What Execute does when its block's return statement suspends.
+        private static NeoScriptExecutionResult CompleteSuspendedReturn(
+            NeoClient client,
+            FunctionWithReturnType body,
+            NeoScriptScope scope,
+            NSGetterEvaluator.Context ctx,
+            NeoScriptExecutionOptions options,
+            NeoFunctionCallSuspended suspended,
+            ref bool exited)
+        {
+            NeoScriptExecutionResult result = PauseAtInstruction(
+                client, body.instructions, body.typeInfo, scope, ctx, 0, ExpressionResumeState.Immediate, suspended, options);
+            if (result.IsPaused)
+            {
+                scope.AttachDetachedBindings(ctx);
+                return new SuspendedExecution(client, body, ctx, null)
+                    .Continue(result).WithTrace(ctx.trace);
+            }
+            return CompleteExecution(client, body, ctx, null, result, ref exited);
         }
 
         private static NeoScriptExecutionResult CompleteExecution(
@@ -307,6 +449,10 @@ namespace NeoCompose.Runtime
 
         internal static object? CoerceReturnValue(object? returnValue, TypeInfo returnTypeInfo, NSGetterEvaluator.Context ctx)
         {
+            // These types are no tuple, list, generic, float or decimal, so
+            // the binding below returns every value unchanged.
+            if (returnTypeInfo is PrimitiveTypeInfo { type: MemberKind.Int or MemberKind.Bool or MemberKind.String })
+                return returnValue;
             if (returnTypeInfo.type == MemberKind.Decimal
                 && returnValue is double or float or int or long or short)
             {
@@ -338,13 +484,19 @@ namespace NeoCompose.Runtime
                 throw new NeoScriptPreExecutionValidationError(
                     $"NeoScript body is stamped compiler revision {body.compilerRevision.Value}; this SDK executes only revision {FunctionWithReturnType.CurrentCompilerRevision}. Run `neo pull` and `neo export` against a deployment at revision {FunctionWithReturnType.CurrentCompilerRevision}, or install the SDK release that matches the export.");
             }
-            if (body.validatedForExecution
+            // A body without instructions has nothing below to validate.
+            Instruction[] instructions = body.instructions;
+            if (ReferenceEquals(body.validatedInstructions, instructions)
                 && (body.generator is null || ReferenceEquals(body.validatedSequenceSchema, client.SchemaResolution)))
                 return;
             ValidateSequenceMetadata(body, client);
             body.validatedSequenceSchema = client.SchemaResolution;
-            ValidateControlFlowInstructionMetadata(body.instructions);
-            body.validatedForExecution = true;
+            ValidateControlFlowInstructionMetadata(instructions);
+            body.returnExpression = body.generator is null && body.typeInfo is not null
+                ? CallbackExpression(body)
+                : null;
+            body.pureGetterSchema = null;
+            body.validatedInstructions = instructions;
         }
 
         private static void ValidateControlFlowInstructionMetadata(
@@ -599,45 +751,16 @@ namespace NeoCompose.Runtime
                                 break;
                             }
                         case InstructionCode.Variable:
-                            {
-                                var variable = (VariableInstruction)instruction;
-                                var taint = NeoClient.BeginLocalTaint();
-                                object? value = NSGetterEvaluator.EvaluateValue(
-                                    variable.variable.pointer,
-                                    scope,
-                                    actionCtx,
-                                    out double number);
-                                NeoClient.EndLocalTaint(taint, variable.variable.id);
-                                CoerceLocalNumeric(ref value, ref number, variable.variable.typeInfo, actionCtx);
-                                value = NSGetterEvaluator.DeclaredRuntimeSet(value, variable.variable.typeInfo, actionCtx);
-                                scope.SetEvaluationValue(variable.variable, value, number);
-                                break;
-                            }
+                            DeclareLocal((VariableInstruction)instruction, scope, actionCtx);
+                            break;
                         case InstructionCode.If:
                             {
-                                var ifInstruction = (IfInstruction)instruction;
-                                bool matched = false;
-                                foreach (var branch in ifInstruction.branches)
-                                {
-                                    if (EvaluateBoolean(branch.expression, scope, actionCtx))
-                                    {
-                                        matched = true;
-                                        var branchResult = ExecuteInstructions(client, branch.instructions, returnTypeInfo, scope, ctx, 0, null, options, immediate ? actionCtx : null);
-                                        if (branchResult.IsPaused)
-                                            return ResumeInstructionsAfter(client, instructions, returnTypeInfo, scope, ctx, i + 1, options, branchResult, consumeTerminal: false);
-                                        if (!branchResult.IsFallthrough)
-                                            return branchResult;
-                                        break;
-                                    }
-                                }
-                                if (!matched && ifInstruction.elseInstructions != null)
-                                {
-                                    var elseResult = ExecuteInstructions(client, ifInstruction.elseInstructions, returnTypeInfo, scope, ctx, 0, null, options, immediate ? actionCtx : null);
-                                    if (elseResult.IsPaused)
-                                        return ResumeInstructionsAfter(client, instructions, returnTypeInfo, scope, ctx, i + 1, options, elseResult, consumeTerminal: false);
-                                    if (!elseResult.IsFallthrough)
-                                        return elseResult;
-                                }
+                                NeoScriptExecutionResult branchResult = ExecuteIf(client, (IfInstruction)instruction, returnTypeInfo,
+                                    scope, ctx, options, actionCtx, immediate ? actionCtx : null);
+                                if (branchResult.IsPaused)
+                                    return ResumeInstructionsAfter(client, instructions, returnTypeInfo, scope, ctx, i + 1, options, branchResult, consumeTerminal: false);
+                                if (!branchResult.IsFallthrough)
+                                    return branchResult;
                                 break;
                             }
                         case InstructionCode.Return:
@@ -721,12 +844,14 @@ namespace NeoCompose.Runtime
                             break;
                         case InstructionCode.While:
                             {
-                                var loop = (WhileInstruction)instruction;
-                                ValidateWhileInstructionMetadata(loop);
-                                var state = new WhileExecutionState(loop, scope, options);
-                                state.ImmediateContext = immediate ? actionCtx : null;
-                                NeoScriptExecutionResult loopResult = RunWhile(
-                                    client, returnTypeInfo, scope, ctx, options, state);
+                                NeoScriptExecutionResult loopResult = ExecuteWhile(
+                                    client,
+                                    (WhileInstruction)instruction,
+                                    returnTypeInfo,
+                                    scope,
+                                    ctx,
+                                    options,
+                                    immediate ? actionCtx : null);
                                 if (loopResult.IsPaused)
                                     return ResumeInstructionsAfter(client, instructions, returnTypeInfo, scope, ctx, i + 1, options, loopResult, consumeTerminal: false);
                                 if (!loopResult.IsFallthrough)
@@ -821,6 +946,292 @@ namespace NeoCompose.Runtime
             return NeoScriptExecutionResult.Completed(returned: false, returnValue: null);
         }
 
+        private static void DeclareLocal(VariableInstruction variable, NeoScriptScope scope, NSGetterEvaluator.Context ctx)
+        {
+            if (variable.vectorLane >= 0 && TryDeclareVector(variable, scope, ctx))
+                return;
+            double number = 0;
+            // A delegate local the body only calls may take the site's last
+            // method group copy: no one can compare it by reference.
+            if (variable.variable.pointer is not ValuePointer { valueTemplate: NeoDelegateValue }
+                || scope.VectorDeclarationSlot(variable.variable) < 0
+                || !NSGetterEvaluator.TryEvalReusedMemberTarget(variable.variable.pointer, ctx, out object? value))
+            {
+                value = EvaluateLocal(
+                    variable.variable.pointer,
+                    variable.variable.id,
+                    scope,
+                    ctx,
+                    out number);
+            }
+            // The usual local: a number, which no binding coerces but to its width.
+            if (NSGetterEvaluator.ArithmeticValue.IsBare(value))
+            {
+                MemberKind kind = variable.variable.typeInfo.type;
+                if (kind != MemberKind.Decimal)
+                {
+                    scope.SetNumber(variable.variable, kind == MemberKind.Float ? (float)number : number, value!);
+                    return;
+                }
+            }
+            CoerceLocalNumeric(ref value, ref number, variable.variable.typeInfo, ctx);
+            value = NSGetterEvaluator.DeclaredRuntimeSet(value, variable.variable.typeInfo, ctx);
+            scope.SetEvaluationValue(variable.variable, value, number);
+        }
+
+        /// <summary>
+        /// Declares a vector local from a vector constructor or operation by
+        /// writing the result into the buffer the local's slot owns, which
+        /// only that slot can hold (<see cref="NeoScriptScope.VectorDeclarationSlot"/>).
+        /// A vector or color binding is not coerced, so this stores what the
+        /// general path would. A tuple local from a plain tuple literal
+        /// (<see cref="NSGetterEvaluator.IsPlainTupleLiteral"/>) fills its
+        /// owned tuple the same way. False, having evaluated nothing, when
+        /// the general path must run.
+        /// </summary>
+        private static bool TryDeclareVector(VariableInstruction instruction, NeoScriptScope scope, NSGetterEvaluator.Context ctx)
+        {
+            Variable variable = instruction.variable;
+            if (instruction.vectorLane == 0)
+                instruction.vectorLane = DeclarationLane(variable);
+            if (instruction.vectorLane < 0)
+                return false;
+            int slot = scope.VectorDeclarationSlot(variable);
+            if (slot < 0)
+                return false;
+            if (instruction.vectorLane == 2)
+            {
+                // A tuple binds as it is built (IsPlainTupleLiteral).
+                var literal = (FunctionPointer)variable.pointer;
+                NSGetterEvaluator.EvalTupleInto(literal, ((TupleCreateFunction)literal.function).info, scope, ctx, ref scope.OwnedVector(slot));
+                scope.StoreOwnedVector(slot);
+                return true;
+            }
+            if (!NSGetterEvaluator.TryEvalVectorInto(variable.pointer, scope, ctx, ref scope.OwnedVector(slot), out bool buffered, out object? value))
+                return false;
+            if (buffered)
+            {
+                scope.StoreOwnedVector(slot);
+                return true;
+            }
+            double number = 0;
+            CoerceLocalNumeric(ref value, ref number, variable.typeInfo, ctx);
+            value = NSGetterEvaluator.DeclaredRuntimeSet(value, variable.typeInfo, ctx);
+            scope.SetEvaluationValue(variable, value, number);
+            return true;
+        }
+
+        private static sbyte DeclarationLane(Variable variable)
+        {
+            if (IsVectorLane(variable.typeInfo, variable.pointer))
+                return 1;
+            if (variable.pointer is FunctionPointer { function: TupleCreateFunction tuple }
+                && NSGetterEvaluator.IsPlainTupleLiteral(variable.typeInfo, tuple.info))
+            {
+                return 2;
+            }
+            return -1;
+        }
+
+        /// <summary>
+        /// Assigns a vector local a vector constructor or operation as
+        /// <see cref="TryDeclareVector"/> declares one, into the slot
+        /// <see cref="NeoScriptScope.Assign"/> would store into. False,
+        /// having evaluated nothing, when the general path must run.
+        /// </summary>
+        private static bool TryAssignVector(
+            AssignInstruction instruction,
+            VariablePointer variablePointer,
+            NeoScriptScope scope,
+            NSGetterEvaluator.Context ctx)
+        {
+            if (instruction.vectorLane == 0)
+            {
+                instruction.vectorLane = instruction.bindings is null
+                    && !IsReadOnly(instruction.target)
+                    && IsVectorLane(instruction.target.typeInfo, instruction.pointer)
+                        ? (sbyte)1
+                        : (sbyte)-1;
+            }
+            if (instruction.vectorLane < 0)
+                return false;
+            NeoScriptScope? holder = scope.VectorAssignmentHolder(variablePointer);
+            if (holder is null)
+                return false;
+            int slot = variablePointer.runtimeBinding!.Slot;
+            if (!NSGetterEvaluator.TryEvalVectorInto(instruction.pointer, scope, ctx, ref holder.OwnedVector(slot), out bool buffered, out object? value))
+                return false;
+            if (buffered)
+            {
+                holder.StoreOwnedVector(slot);
+                return true;
+            }
+            double number = 0;
+            CoerceLocalNumeric(ref value, ref number, instruction.target.typeInfo, ctx);
+            scope.Assign(variablePointer, value, number);
+            return true;
+        }
+
+        /// <summary>
+        /// Whether a binding of <paramref name="type"/> keeps a vector or
+        /// color as it is (no coercion applies to it) and
+        /// <paramref name="pointer"/> evaluates one to components: a vector
+        /// constructor, or an operation that cannot yield null.
+        /// </summary>
+        private static bool IsVectorLane(TypeInfo type, Pointer pointer) =>
+            type.type is MemberKind.Vector2 or MemberKind.Vector3 or MemberKind.Vector2Int or MemberKind.Vector3Int or MemberKind.Color
+            && pointer is FunctionPointer { function: VectorConstructorFunction or VectorOpFunction { info: { optional: not true } } };
+
+        /// <summary>The first branch whose test holds, else the else block; a fallthrough when neither runs.</summary>
+        /// <param name="immediateContext">The frame's expression context when it is immediate.</param>
+        private static NeoScriptExecutionResult ExecuteIf(
+            NeoClient client,
+            IfInstruction instruction,
+            TypeInfo returnTypeInfo,
+            NeoScriptScope scope,
+            NSGetterEvaluator.Context ctx,
+            NeoScriptExecutionOptions? options,
+            NSGetterEvaluator.Context actionCtx,
+            NSGetterEvaluator.Context? immediateContext)
+        {
+            foreach (var branch in instruction.branches)
+            {
+                if (EvaluateBoolean(branch.expression, scope, actionCtx))
+                    return ExecuteBlock(client, branch.instructions, returnTypeInfo, scope, ctx, options, immediateContext);
+            }
+            return instruction.elseInstructions is null
+                ? NeoScriptExecutionResult.Completed(returned: false, returnValue: null)
+                : ExecuteBlock(client, instruction.elseInstructions, returnTypeInfo, scope, ctx, options, immediateContext);
+        }
+
+        /// <summary>A nested block of a frame, from its first instruction.</summary>
+        /// <param name="immediateContext">The frame's expression context when it is immediate.</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static NeoScriptExecutionResult ExecuteBlock(
+            NeoClient client,
+            Instruction[] instructions,
+            TypeInfo returnTypeInfo,
+            NeoScriptScope scope,
+            NSGetterEvaluator.Context ctx,
+            NeoScriptExecutionOptions? options,
+            NSGetterEvaluator.Context? immediateContext) =>
+            immediateContext is null
+                ? ExecuteInstructions(client, instructions, returnTypeInfo, scope, ctx, 0, null, options)
+                : ExecuteImmediateBlock(client, instructions, returnTypeInfo, scope, ctx, options, immediateContext);
+
+        /// <summary>
+        /// <see cref="ExecuteInstructions"/> for a whole block of an immediate
+        /// frame, which records nothing and shares one expression context. It
+        /// dispatches the commonest instructions on a small frame and hands
+        /// each other one to <see cref="ExecuteInstructions"/> as a block of
+        /// its own. That frame holds every instruction's locals, and Mono
+        /// zeroes them on each entry.
+        /// </summary>
+        private static NeoScriptExecutionResult ExecuteImmediateBlock(
+            NeoClient client,
+            Instruction[] instructions,
+            TypeInfo returnTypeInfo,
+            NeoScriptScope scope,
+            NSGetterEvaluator.Context ctx,
+            NeoScriptExecutionOptions? options,
+            NSGetterEvaluator.Context actionCtx)
+        {
+            int i = 0;
+            try
+            {
+                for (; i < instructions.Length; i++)
+                {
+                    Instruction instruction = instructions[i];
+                    NeoScriptExecutionResult result;
+                    switch (instruction.code)
+                    {
+                        case InstructionCode.Variable:
+                            DeclareLocal((VariableInstruction)instruction, scope, actionCtx);
+                            continue;
+                        case InstructionCode.Assign:
+                            {
+                                var assign = (AssignInstruction)instruction;
+                                if (assign.bindings is null && assign.target.pointer is VariablePointer local)
+                                {
+                                    // A counter's step, as in a for loop's iterator.
+                                    if (assign.step <= 0
+                                        || NSGetterEvaluator.HasActiveSort(actionCtx)
+                                        || !scope.TryStepOwnNumber(local, assign.stepBy))
+                                    {
+                                        AssignLocal(assign, local, scope, actionCtx);
+                                    }
+                                    continue;
+                                }
+                                goto default;
+                            }
+                        case InstructionCode.If:
+                            result = ExecuteIf(client, (IfInstruction)instruction, returnTypeInfo, scope, ctx, options, actionCtx, actionCtx);
+                            if (result.IsPaused)
+                                return ResumeInstructionsAfter(client, instructions, returnTypeInfo, scope, ctx, i + 1, options, result, consumeTerminal: false);
+                            break;
+                        case InstructionCode.Return:
+                            {
+                                Pointer? returned = ((ReturnInstruction)instruction).pointer;
+                                return ReturnResult(returned is null ? null : Eval(returned, scope, actionCtx), returnTypeInfo, actionCtx);
+                            }
+                        case InstructionCode.FunctionCall:
+                            Eval(((FunctionCallInstruction)instruction).call, scope, actionCtx);
+                            continue;
+                        case InstructionCode.Break:
+                            return NeoScriptExecutionResult.Control(NeoScriptControlTransfer.Break);
+                        case InstructionCode.Continue:
+                            return NeoScriptExecutionResult.Control(NeoScriptControlTransfer.Continue);
+                        default:
+                            // A pause in it already continues into the rest of this block.
+                            result = ExecuteInstructions(client, instructions, returnTypeInfo, scope, ctx, i, null, options, actionCtx, i + 1);
+                            break;
+                    }
+                    if (!result.IsFallthrough)
+                        return result;
+                }
+            }
+            catch (NeoFunctionCallSuspended suspended) when (PausesAtInstruction(instructions[i]))
+            {
+                return PauseAtInstruction(client, instructions, returnTypeInfo, scope, ctx, i, ExpressionResumeState.Immediate, suspended, options);
+            }
+            catch (Exception error) when (ctx.trace.Attach(error, instructions[i].source))
+            {
+                throw;
+            }
+            return NeoScriptExecutionResult.Completed(returned: false, returnValue: null);
+        }
+
+        private static NeoScriptExecutionResult ExecuteWhile(
+            NeoClient client,
+            WhileInstruction instruction,
+            TypeInfo returnTypeInfo,
+            NeoScriptScope scope,
+            NSGetterEvaluator.Context ctx,
+            NeoScriptExecutionOptions? options,
+            NSGetterEvaluator.Context? immediateContext)
+        {
+            ValidateWhileInstructionMetadata(instruction);
+            // Reused as a for loop's is: see ExecuteFor.
+            var state = instruction.idleState as WhileExecutionState;
+            if (state is null)
+            {
+                state = new WhileExecutionState(instruction, scope, options);
+            }
+            else
+            {
+                instruction.idleState = null;
+                state.Begin(scope, options);
+            }
+            state.ImmediateContext = immediateContext;
+            NeoScriptExecutionResult result = RunWhile(client, returnTypeInfo, scope, ctx, options, state);
+            if (!result.IsPaused)
+            {
+                state.Park();
+                instruction.idleState = state;
+            }
+            return result;
+        }
+
         private static NeoScriptExecutionResult RunWhile(
             NeoClient client,
             TypeInfo returnTypeInfo,
@@ -829,63 +1240,17 @@ namespace NeoCompose.Runtime
             NeoScriptExecutionOptions? options,
             WhileExecutionState state)
         {
+            // The handlers live here so the loop's frame has no exception
+            // region and keeps its locals in registers.
+            state.InCondition = false;
             try
             {
-                while (true)
-                {
-                    if (state.CheckCondition)
-                    {
-                        var expressionContext = state.ImmediateContext
-                            ?? ExpressionContextFor(client, ctx, state.ExpressionState, options);
-                        state.ExpressionState.BeginInstructionAttempt();
-                        bool shouldEnter;
-                        try
-                        {
-                            shouldEnter = EvaluateBoolean(
-                                state.Instruction.condition, scope, expressionContext);
-                        }
-                        catch (NeoFunctionCallSuspended suspended)
-                        {
-                            state.DetachBodyScope();
-                            return PauseLoopExpression(
-                                suspended, state.ExpressionState, options,
-                                () => RunWhile(client, returnTypeInfo, scope, ctx, options, state))
-                                .ObserveFailure(_ => state.RestoreBinding(scope));
-                        }
-                        if (!shouldEnter)
-                        {
-                            state.RestoreBinding(scope);
-                            return NeoScriptExecutionResult.Completed(returned: false, returnValue: null);
-                        }
-                    }
-                    NeoScriptExecutionResult result = ExecuteInstructions(
-                        client, state.Instruction.instructions, returnTypeInfo,
-                        state.EnsureBodyScope(scope, state.Instruction.instructions, ref state.Instruction.bodyLayout), ctx, 0, null, options, state.ImmediateContext);
-                    if (result.IsPaused)
-                    {
-                        state.DetachBodyScope();
-                        return ThenWhenCompleted(result, completed =>
-                        {
-                            state.ResetBodyScope();
-                            var terminal = ApplyWhileBodyTransfer(completed);
-                            if (terminal is not null)
-                            {
-                                state.RestoreBinding(scope);
-                                return terminal.Value;
-                            }
-                            state.NextCondition();
-                            return RunWhile(client, returnTypeInfo, scope, ctx, options, state);
-                        }).ObserveFailure(_ => state.RestoreBinding(scope));
-                    }
-                    state.ResetBodyScope();
-                    var transfer = ApplyWhileBodyTransfer(result);
-                    if (transfer is not null)
-                    {
-                        state.RestoreBinding(scope);
-                        return transfer.Value;
-                    }
-                    state.NextCondition();
-                }
+                return RunWhileCore(client, returnTypeInfo, scope, ctx, options, state);
+            }
+            catch (NeoFunctionCallSuspended suspended) when (state.InCondition)
+            {
+                state.DetachBodyScope();
+                return PauseWhile(client, returnTypeInfo, scope, ctx, options, state, suspended);
             }
             catch
             {
@@ -894,19 +1259,95 @@ namespace NeoCompose.Runtime
             }
         }
 
+        private static NeoScriptExecutionResult RunWhileCore(
+            NeoClient client,
+            TypeInfo returnTypeInfo,
+            NeoScriptScope scope,
+            NSGetterEvaluator.Context ctx,
+            NeoScriptExecutionOptions? options,
+            WhileExecutionState state)
+        {
+            WhileInstruction instruction = state.Instruction;
+            NSGetterEvaluator.Context? immediateContext = state.ImmediateContext;
+            Instruction[] body = instruction.instructions;
+            NeoScriptScope? bodyScope = null;
+            while (true)
+            {
+                if (state.CheckCondition)
+                {
+                    state.InCondition = true;
+                    bool shouldEnter = EvaluateBoolean(
+                        instruction.condition,
+                        scope,
+                        immediateContext ?? DeferredLoopContext(client, ctx, state.ExpressionState, options));
+                    state.InCondition = false;
+                    if (!shouldEnter)
+                    {
+                        state.RestoreBinding(scope);
+                        return default;
+                    }
+                }
+                bodyScope ??= state.EnsureBodyScope(scope, body, ref instruction.bodyLayout);
+                NeoScriptExecutionResult result = ExecuteBlock(
+                    client, body, returnTypeInfo, bodyScope, ctx, options, immediateContext);
+                if (result.IsPaused)
+                {
+                    state.DetachBodyScope();
+                    return ResumeWhileWhenCompleted(client, returnTypeInfo, scope, ctx, options, state, result);
+                }
+                state.ResetBodyScope();
+                if (result.EndsLoop)
+                {
+                    state.RestoreBinding(scope);
+                    return LoopTerminal(result);
+                }
+                state.NextCondition();
+            }
+        }
+
+        // The pause paths live outside RunWhile for the reason a for loop's do.
+        private static NeoScriptExecutionResult PauseWhile(
+            NeoClient client,
+            TypeInfo returnTypeInfo,
+            NeoScriptScope scope,
+            NSGetterEvaluator.Context ctx,
+            NeoScriptExecutionOptions? options,
+            WhileExecutionState state,
+            NeoFunctionCallSuspended suspended) =>
+            RestoreBindingOnFailure(
+                PauseLoopExpression(
+                    suspended,
+                    state.ExpressionState,
+                    options,
+                    () => RunWhile(client, returnTypeInfo, scope, ctx, options, state)),
+                state,
+                scope);
+
+        private static NeoScriptExecutionResult ResumeWhileWhenCompleted(
+            NeoClient client,
+            TypeInfo returnTypeInfo,
+            NeoScriptScope scope,
+            NSGetterEvaluator.Context ctx,
+            NeoScriptExecutionOptions? options,
+            WhileExecutionState state,
+            NeoScriptExecutionResult result) =>
+            RestoreBindingOnFailure(
+                ThenWhenCompleted(result, completed =>
+                {
+                    state.ResetBodyScope();
+                    if (completed.EndsLoop)
+                    {
+                        state.RestoreBinding(scope);
+                        return LoopTerminal(completed);
+                    }
+                    state.NextCondition();
+                    return RunWhile(client, returnTypeInfo, scope, ctx, options, state);
+                }),
+                state,
+                scope);
+
         private static bool PausesAtInstruction(Instruction instruction) =>
             instruction.code is not (InstructionCode.While or InstructionCode.For or InstructionCode.ForEach or InstructionCode.Switch or InstructionCode.Try);
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static NeoScriptExecutionResult? ApplyWhileBodyTransfer(
-            NeoScriptExecutionResult result)
-        {
-            if (!result.EndsLoop)
-                return null;
-            if (result.IsBreak)
-                return NeoScriptExecutionResult.Completed(returned: false, returnValue: null);
-            return result;
-        }
 
         private static void ValidateWhileInstructionMetadata(WhileInstruction instruction)
         {
@@ -963,13 +1404,24 @@ namespace NeoCompose.Runtime
         {
             try
             {
-                NeoScriptExecutionResult result = RunForCore(
-                    client,
-                    returnTypeInfo,
-                    scope,
-                    ctx,
-                    options,
-                    state);
+                NeoScriptExecutionResult result;
+                // The handler lives here so the loop's frame has no exception
+                // region and keeps its locals in registers. The state's phase
+                // is the one the loop was in when the expression suspended.
+                try
+                {
+                    result = RunForCore(
+                        client,
+                        returnTypeInfo,
+                        scope,
+                        ctx,
+                        options,
+                        state);
+                }
+                catch (NeoFunctionCallSuspended suspended) when (state.Phase != ForPhase.Body)
+                {
+                    result = PauseFor(client, returnTypeInfo, scope, ctx, options, state, suspended);
+                }
                 return result.IsPaused
                     ? RestoreBindingOnFailure(result, state, scope)
                     : result;
@@ -991,6 +1443,10 @@ namespace NeoCompose.Runtime
             NSGetterEvaluator.RangeBound(end, "end");
         }
 
+        /// <summary>
+        /// Runs the loop from the state's phase, which is the first one for
+        /// a new run and the one a paused run stopped in for a resumed one.
+        /// </summary>
         private static NeoScriptExecutionResult RunForCore(
             NeoClient client,
             TypeInfo returnTypeInfo,
@@ -999,166 +1455,103 @@ namespace NeoCompose.Runtime
             NeoScriptExecutionOptions? options,
             ForExecutionState state)
         {
+            ForInstruction instruction = state.Instruction;
+            NSGetterEvaluator.Context? immediateContext = state.ImmediateContext;
+            Instruction[] body = instruction.instructions;
+            // The usual iterator: an assignment to a local.
+            var assignment = instruction.iterator as AssignInstruction;
+            VariablePointer? iteratorLocal = assignment is { bindings: null }
+                ? assignment.target.pointer as VariablePointer
+                : null;
+            NeoScriptScope? bodyScope = null;
+            // Each change of phase moves the state to it too, which RunFor's
+            // handler reads when an expression suspends.
+            ForPhase phase = state.Phase;
+            if (phase == ForPhase.Initializer)
+            {
+                scope[instruction.initializer.id] = Eval(
+                    instruction.initializer.pointer,
+                    scope,
+                    immediateContext ?? DeferredLoopContext(client, ctx, state.ExpressionState, options));
+                ValidateRangeLoop(instruction, scope);
+                phase = ForPhase.Condition;
+                state.MoveTo(phase);
+            }
             while (true)
             {
-                switch (state.Phase)
+                if (phase == ForPhase.Condition)
                 {
-                    case ForPhase.Initializer:
-                        {
-                            NSGetterEvaluator.Context expressionContext =
-                                state.ImmediateContext
-                                ?? ExpressionContextFor(
-                                    client,
-                                    ctx,
-                                    state.ExpressionState,
-                                    options);
-                            state.ExpressionState.BeginInstructionAttempt();
-                            try
-                            {
-                                scope[state.Instruction.initializer.id] = Eval(
-                                    state.Instruction.initializer.pointer,
-                                    scope,
-                                    expressionContext);
-                            }
-                            catch (NeoFunctionCallSuspended suspended)
-                            {
-                                return PauseFor(
-                                    client,
-                                    returnTypeInfo,
-                                    scope,
-                                    ctx,
-                                    options,
-                                    state,
-                                    suspended);
-                            }
-                            ValidateRangeLoop(state.Instruction, scope);
-                            state.MoveTo(ForPhase.Condition);
-                            continue;
-                        }
-                    case ForPhase.Condition:
-                        {
-                            NSGetterEvaluator.Context expressionContext =
-                                state.ImmediateContext
-                                ?? ExpressionContextFor(
-                                    client,
-                                    ctx,
-                                    state.ExpressionState,
-                                    options);
-                            state.ExpressionState.BeginInstructionAttempt();
-                            bool shouldEnter;
-                            try
-                            {
-                                shouldEnter = EvaluateBoolean(
-                                    state.Instruction.condition,
-                                    scope,
-                                    expressionContext);
-                            }
-                            catch (NeoFunctionCallSuspended suspended)
-                            {
-                                return PauseFor(
-                                    client,
-                                    returnTypeInfo,
-                                    scope,
-                                    ctx,
-                                    options,
-                                    state,
-                                    suspended);
-                            }
-                            if (!shouldEnter)
-                            {
-                                state.RestoreBinding(scope);
-                                return NeoScriptExecutionResult.Completed(
-                                    returned: false,
-                                    returnValue: null);
-                            }
-                            state.MoveTo(ForPhase.Body);
-                            continue;
-                        }
-                    case ForPhase.Body:
-                        {
-                            NeoScriptScope bodyScope = state.EnsureBodyScope(
-                                scope,
-                                state.Instruction.instructions,
-                                ref state.Instruction.bodyLayout);
-                            NeoScriptExecutionResult bodyResult = ExecuteInstructions(
-                                client,
-                                state.Instruction.instructions,
-                                returnTypeInfo,
-                                bodyScope,
-                                ctx,
-                                0,
-                                null,
-                                options,
-                                state.ImmediateContext);
-                            if (bodyResult.IsPaused)
-                            {
-                                return ResumeForWhenCompleted(
-                                    client,
-                                    returnTypeInfo,
-                                    scope,
-                                    ctx,
-                                    options,
-                                    state,
-                                    bodyResult,
-                                    afterIterator: false);
-                            }
-                            state.ResetBodyScope();
-                            if (EndsForBody(scope, state, bodyResult))
-                                return LoopTerminal(bodyResult);
-                            continue;
-                        }
-                    case ForPhase.Iterator:
-                        {
-                            NSGetterEvaluator.Context expressionContext =
-                                state.ImmediateContext
-                                ?? ExpressionContextFor(
-                                    client,
-                                    ctx,
-                                    state.ExpressionState,
-                                    options);
-                            state.ExpressionState.BeginInstructionAttempt();
-                            NeoScriptExecutionResult nestedSetter;
-                            try
-                            {
-                                if (state.Instruction.iterator is AssignInstruction assignment)
-                                    nestedSetter = ExecuteAssign(client, assignment, scope, expressionContext, options);
-                                else
-                                {
-                                    Eval(((FunctionCallInstruction)state.Instruction.iterator).call, scope, expressionContext);
-                                    nestedSetter = default;
-                                }
-                            }
-                            catch (NeoFunctionCallSuspended suspended)
-                            {
-                                return PauseFor(
-                                    client,
-                                    returnTypeInfo,
-                                    scope,
-                                    ctx,
-                                    options,
-                                    state,
-                                    suspended);
-                            }
-                            if (nestedSetter.IsPaused)
-                            {
-                                return ResumeForWhenCompleted(
-                                    client,
-                                    returnTypeInfo,
-                                    scope,
-                                    ctx,
-                                    options,
-                                    state,
-                                    nestedSetter,
-                                    afterIterator: true);
-                            }
-                            state.MoveTo(ForPhase.Condition);
-                            continue;
-                        }
-                    default:
-                        throw new NSGetterRuntimeError(
-                            "Unknown NeoScript for-loop execution phase.");
+                    bool shouldEnter = EvaluateBoolean(
+                        instruction.condition,
+                        scope,
+                        immediateContext ?? DeferredLoopContext(client, ctx, state.ExpressionState, options));
+                    if (!shouldEnter)
+                    {
+                        state.RestoreBinding(scope);
+                        return default;
+                    }
+                    phase = ForPhase.Body;
+                    state.MoveTo(phase);
                 }
+                if (phase == ForPhase.Body)
+                {
+                    bodyScope ??= state.EnsureBodyScope(scope, body, ref instruction.bodyLayout);
+                    NeoScriptExecutionResult bodyResult = ExecuteBlock(
+                        client, body, returnTypeInfo, bodyScope, ctx, options, immediateContext);
+                    if (bodyResult.IsPaused)
+                    {
+                        return ResumeForWhenCompleted(
+                            client, returnTypeInfo, scope, ctx, options, state, bodyResult, afterIterator: false);
+                    }
+                    state.ResetBodyScope();
+                    if (EndsForBody(scope, state, bodyResult))
+                        return LoopTerminal(bodyResult);
+                    phase = ForPhase.Iterator;
+                }
+                NSGetterEvaluator.Context iteratorContext =
+                    immediateContext ?? DeferredLoopContext(client, ctx, state.ExpressionState, options);
+                if (iteratorLocal is not null)
+                {
+                    // The usual counter steps in place, as AssignLocal's
+                    // first lane would, without its frame.
+                    if (assignment!.step <= 0
+                        || NSGetterEvaluator.HasActiveSort(iteratorContext)
+                        || !scope.TryStepOwnNumber(iteratorLocal, assignment.stepBy))
+                    {
+                        AssignLocal(assignment, iteratorLocal, scope, iteratorContext);
+                    }
+                }
+                else if (assignment is not null)
+                {
+                    NeoScriptExecutionResult nestedSetter = ExecuteAssign(client, assignment, scope, iteratorContext, options);
+                    if (nestedSetter.IsPaused)
+                    {
+                        return ResumeForWhenCompleted(
+                            client, returnTypeInfo, scope, ctx, options, state, nestedSetter, afterIterator: true);
+                    }
+                }
+                else
+                {
+                    Eval(((FunctionCallInstruction)instruction.iterator).call, scope, iteratorContext);
+                }
+                phase = ForPhase.Condition;
+                state.MoveTo(phase);
             }
+        }
+
+        /// <summary>
+        /// A deferred frame's context for the loop expression it is about
+        /// to evaluate, which starts a new attempt. An immediate frame's
+        /// state counts nothing, so it has no attempt to start.
+        /// </summary>
+        private static NSGetterEvaluator.Context DeferredLoopContext(
+            NeoClient client,
+            NSGetterEvaluator.Context ctx,
+            ExpressionResumeState expressionState,
+            NeoScriptExecutionOptions? options)
+        {
+            expressionState.BeginInstructionAttempt();
+            return ExpressionContextFor(client, ctx, expressionState, options);
         }
 
         // The pause paths below live outside RunForCore so its hot frame
@@ -1361,6 +1754,8 @@ namespace NeoCompose.Runtime
             NeoScriptExecutionOptions? options,
             ForEachExecutionState state)
         {
+            // The body scope lasts the run, as RunWhileCore's does.
+            NeoScriptScope? bodyScope = null;
             while (true)
             {
                 if (state.Snapshot.Count < 0 && !state.CursorAcquired)
@@ -1411,23 +1806,21 @@ namespace NeoCompose.Runtime
                         returnValue: null);
                 }
 
-                scope.SetLocal(
+                BindForEachEntry(
+                    scope,
                     state.Instruction.binding,
-                    CoerceSetterValue(
-                        state.CursorAcquired ? NSGetterEvaluator.ReadSequenceCurrent(state.Cursor, ctx) : state.Snapshot.Resolve(state.Index, ctx),
-                        state.Instruction.binding.typeInfo, ctx));
-                NeoScriptScope bodyScope = state.EnsureBodyScope(
+                    state.CursorAcquired ? NSGetterEvaluator.ReadSequenceCurrent(state.Cursor, ctx) : state.Snapshot.Resolve(state.Index, ctx),
+                    ctx);
+                bodyScope ??= state.EnsureBodyScope(
                     scope,
                     state.Instruction.instructions,
                     ref state.Instruction.bodyLayout);
-                NeoScriptExecutionResult bodyResult = ExecuteInstructions(
+                NeoScriptExecutionResult bodyResult = ExecuteBlock(
                     client,
                     state.Instruction.instructions,
                     returnTypeInfo,
                     bodyScope,
                     ctx,
-                    0,
-                    null,
                     options,
                     state.ImmediateContext);
                 if (bodyResult.IsPaused)
@@ -1509,6 +1902,35 @@ namespace NeoCompose.Runtime
             }
             state.Index++;
             return false;
+        }
+
+        /// <summary>
+        /// Binds a foreach variable to its next entry. An Int or Float
+        /// binding of a double entry is a number slot, as a for counter is:
+        /// coercion leaves an Int as it is and rounds a Float through float,
+        /// and a number slot reads back as the same boxed double.
+        /// </summary>
+        private static void BindForEachEntry(
+            NeoScriptScope scope,
+            LoopBinding binding,
+            object? entry,
+            NSGetterEvaluator.Context ctx)
+        {
+            if (entry is double number)
+            {
+                MemberKind kind = binding.typeInfo.type;
+                if (kind == MemberKind.Int)
+                {
+                    scope.SetLocalNumber(binding, number, ctx.bareNumber);
+                    return;
+                }
+                if (kind == MemberKind.Float)
+                {
+                    scope.SetLocalNumber(binding, (double)(float)number, ctx.bareNumber);
+                    return;
+                }
+            }
+            scope.SetLocal(binding, CoerceSetterValue(entry, binding.typeInfo, ctx));
         }
 
         private static void ValidateForInstructionMetadata(
@@ -2303,9 +2725,7 @@ namespace NeoCompose.Runtime
             {
                 foreach (Variable binding in instruction.bindings)
                 {
-                    var taint = NeoClient.BeginLocalTaint();
-                    object? value = NSGetterEvaluator.EvaluateValue(binding.pointer, scope, ctx, out double number);
-                    NeoClient.EndLocalTaint(taint, binding.id);
+                    object? value = EvaluateLocal(binding.pointer, binding.id, scope, ctx, out double number);
                     CoerceLocalNumeric(ref value, ref number, binding.typeInfo, ctx);
                     value = NSGetterEvaluator.DeclaredRuntimeSet(value, binding.typeInfo, ctx);
                     scope.SetEvaluationValue(binding, value, number);
@@ -2411,7 +2831,16 @@ namespace NeoCompose.Runtime
             if (copiesConstructorArgument)
                 assigned = NSGetterEvaluator.OwnedConstructorArgument(assigned, writeTarget, ctx);
             if (writeTarget.pointer is StaticMemberPointer staticPointer)
+            {
                 PrepareStaticReferenceAssignment(client, staticPointer, ref assigned, scope, ctx);
+                // A scalar static writes through its binding, with no target to allocate.
+                NeoStaticBinding binding = NSGetterEvaluator.ResolveStaticBinding(staticPointer.memberId, staticPointer.staticConstruction, ctx);
+                if (NeoStaticMemberWriteTarget.IsScalar(binding, writeTarget.typeInfo))
+                    NeoStaticMemberWriteTarget.WriteScalar(binding, client, assigned, ctx);
+                else
+                    new NeoStaticMemberWriteTarget(binding, writeTarget.typeInfo).Write(client, assigned, ctx);
+                return;
+            }
             ResolveTarget(client, writeTarget, scope, ctx).Write(client, assigned, ctx);
         }
 
@@ -2458,7 +2887,15 @@ namespace NeoCompose.Runtime
             receiver = NSGetterEvaluator.RuntimeCollection(receiver, ctx);
             NSGetterEvaluator.InvalidateCollectionOrdering(receiver);
             ctx.allocationTracker.ActiveGeneratorRetention?.Mutation(receiver, assigned);
-            if (receiver is object?[] local && FindValueId(receiver, ctx) is null)
+            // An object entry that cannot join its detached slot is written
+            // through the owner's rows instead, before the index evaluates.
+            if (NSGetterEvaluator.AsList(receiver) is { } slotEntries
+                && NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(slotEntries, out var entryOrigin)
+                && !NeoGeneratedTypesSupport.TryPrepareDetachedListEntry(entryOrigin!, slotEntries, ref assigned))
+            {
+                receiver = NSGetterEvaluator.AttachDetachedArray(slotEntries, ctx);
+            }
+            if (NSGetterEvaluator.AsList(receiver) is { } local && FindValueId(receiver, ctx) is null)
             {
                 if (writeTarget.writability is WritabilityKind.ReadOnly or WritabilityKind.Immutable)
                     throw new NSGetterRuntimeError("Cannot assign an entry of a read-only collection.");
@@ -2475,7 +2912,10 @@ namespace NeoCompose.Runtime
                 }
                 if (writeTarget.typeInfo.type == MemberKind.List && assigned is object?[] list)
                     NSGetterEvaluator.CaptureRuntimeList(list);
-                local[index] = assigned;
+                if (origin is not null)
+                    NeoGeneratedTypesSupport.ReplaceDetachedListEntry(origin, local, index, assigned);
+                else
+                    local[index] = assigned;
                 NSGetterEvaluator.InvalidateCollectionEnumeration(local, ctx);
                 // A getter that read the list hears the write, as it hears an Add.
                 origin?.owner.MarkWritten(origin.index);
@@ -2489,7 +2929,7 @@ namespace NeoCompose.Runtime
                 return;
             }
             if (writeTarget.writability == WritabilityKind.Local
-                && receiver is object?[] array
+                && NSGetterEvaluator.AsList(receiver) is { } array
                 && FindValueId(receiver, ctx) is null)
             {
                 object? indexKey = Eval(keyOfPointer.keyOf.key, scope, ctx);
@@ -2545,7 +2985,7 @@ namespace NeoCompose.Runtime
 
         private static void CoerceLocalNumeric(ref object? value, ref double number, TypeInfo type, NSGetterEvaluator.Context ctx)
         {
-            if (ReferenceEquals(value, NSGetterEvaluator.ArithmeticValue.BareNumber))
+            if (NSGetterEvaluator.ArithmeticValue.IsBare(value))
             {
                 if (type.type == MemberKind.Float)
                     number = (float)number;
@@ -2556,6 +2996,34 @@ namespace NeoCompose.Runtime
             value = NSGetterEvaluator.CoerceNumericBinding(value, type, "local binding", ctx);
         }
 
+        /// <summary>
+        /// The value a local is about to hold. Only a materializing root
+        /// measures which reads it came from.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static object? EvaluateLocal(
+            Pointer pointer,
+            string localId,
+            NeoScriptScope scope,
+            NSGetterEvaluator.Context ctx,
+            out double number) =>
+            scope.MaterializesRoot
+                ? EvaluateTaintedLocal(pointer, localId, scope, ctx, out number)
+                : NSGetterEvaluator.EvaluateValue(pointer, scope, ctx, out number);
+
+        private static object? EvaluateTaintedLocal(
+            Pointer pointer,
+            string localId,
+            NeoScriptScope scope,
+            NSGetterEvaluator.Context ctx,
+            out double number)
+        {
+            var taint = NeoClient.BeginLocalTaint();
+            object? value = NSGetterEvaluator.EvaluateValue(pointer, scope, ctx, out number);
+            NeoClient.EndLocalTaint(taint, localId);
+            return value;
+        }
+
         private static void AssignLocal(
             AssignInstruction instruction,
             VariablePointer variablePointer,
@@ -2564,14 +3032,48 @@ namespace NeoCompose.Runtime
         {
             if (NSGetterEvaluator.HasActiveSort(ctx))
                 NSGetterEvaluator.AssertNotSorting(Eval(variablePointer, scope, ctx), ctx);
+            // A counter's step needs no operand or result evaluation.
+            else if ((instruction.step > 0 || instruction.step == 0 && ResolveStep(instruction, variablePointer))
+                && scope.TryStepOwnNumber(variablePointer, instruction.stepBy))
+                return;
+            // An accumulation such as s += n reads its two number slots
+            // directly, as the operation's own operand reads would.
+            else if (instruction.compound >= 0 && TryCompoundLocal(instruction, variablePointer, scope))
+                return;
+            // Text built a literal at a time. Its own text reads as is when
+            // no held release waits on the read, as ReadLocalValue's does.
+            else if (instruction.appendText is string suffix
+                && !ctx.client.HoldsScriptReleases
+                && scope.TryAppendOwnText(variablePointer, suffix))
+                return;
+            // A vector rewrites the buffer its local's slot owns.
+            else if (instruction.vectorLane >= 0 && TryAssignVector(instruction, variablePointer, scope, ctx))
+                return;
             // A number stays unboxed into the local, as a declaration's does.
-            var taint = NeoClient.BeginLocalTaint();
-            object? local = NSGetterEvaluator.EvaluateValue(instruction.pointer, scope, ctx, out double number);
-            NeoClient.EndLocalTaint(taint, variablePointer.variableId);
+            object? local;
+            double number;
+            if (instruction.compound == 2 && scope.TryReadCompoundTarget(variablePointer, out double left))
+                local = EvaluateCompound(instruction, left, scope, ctx, out number);
+            else
+                local = EvaluateLocal(instruction.pointer, variablePointer.variableId, scope, ctx, out number);
             if (IsReadOnly(instruction.target))
             {
                 throw new NSGetterRuntimeError(
                     "Cannot assign to a read-only NeoScript binding.");
+            }
+            // The usual assignment: a number into a local that holds one.
+            if (NSGetterEvaluator.ArithmeticValue.IsBare(local))
+            {
+                MemberKind kind = instruction.target.typeInfo.type;
+                if (kind != MemberKind.Decimal && scope.TryAssignNumber(variablePointer, kind == MemberKind.Float ? (float)number : number))
+                    return;
+            }
+            // Text into a String local: coercion leaves it as it is.
+            else if (local is string text
+                && instruction.target.typeInfo.type == MemberKind.String
+                && scope.TryAssignText(variablePointer, text))
+            {
+                return;
             }
             if (scope.TryGetReadOnlyError(variablePointer.variableId, out string? readOnlyError))
             {
@@ -2579,6 +3081,155 @@ namespace NeoCompose.Runtime
             }
             CoerceLocalNumeric(ref local, ref number, instruction.target.typeInfo, ctx);
             scope.Assign(variablePointer, local, number);
+        }
+
+        /// <summary>
+        /// Whether <paramref name="instruction"/> adds a whole literal to, or
+        /// subtracts one from, the Int local it assigns, wrapping as
+        /// unchecked int arithmetic does. Undecided until the literal's
+        /// first evaluation has resolved its number.
+        /// </summary>
+        private static bool ResolveStep(AssignInstruction instruction, VariablePointer variablePointer)
+        {
+            if (instruction.target.typeInfo.type == MemberKind.String)
+            {
+                ResolveAppend(instruction, variablePointer);
+                return false;
+            }
+            if (instruction.target.typeInfo.type != MemberKind.Int
+                || IsReadOnly(instruction.target)
+                || instruction.pointer is not OperationPointer { operation: ArithmeticOperation { arithmetic: { } info } }
+                || info.pointers.Length != 2
+                || info.numeric != ArithmeticNumeric.Int
+                || info.isDecimal == true
+                || info.isChecked == true
+                || info.type != ArithmeticOpKind.Addition && info.type != ArithmeticOpKind.Subtraction
+                || info.pointers[0] is not VariablePointer operand
+                || operand.variableId != variablePointer.variableId
+                || info.pointers[1] is not ValuePointer literal)
+            {
+                instruction.step = -1;
+                return false;
+            }
+            if (!literal.primitiveResolved)
+                return false;
+            if (!literal.primitiveIsNumber)
+            {
+                instruction.step = -1;
+                return false;
+            }
+            long by = NeoInt32.Wrap(literal.primitiveNumber);
+            instruction.stepBy = info.type == ArithmeticOpKind.Addition ? by : -by;
+            instruction.step = 1;
+            return true;
+        }
+
+        /// <summary>
+        /// Runs <c>s = s op x</c> for a resolved compound shape whose two
+        /// operands are number slots or a number literal, as EvalArithmetic
+        /// and TryAssignNumber would. Reading a number slot has no effects,
+        /// so false, having stored nothing, leaves the general path to run.
+        /// </summary>
+        private static bool TryCompoundLocal(AssignInstruction instruction, VariablePointer target, NeoScriptScope scope)
+        {
+            if (instruction.compound == 0 && !ResolveCompound(instruction, target) || instruction.compound != 1)
+                return false;
+            ArithmeticOpInfo info = ((ArithmeticOperation)((OperationPointer)instruction.pointer).operation).arithmetic;
+            return scope.TryCompoundNumber(target, info.pointers[1], info);
+        }
+
+        /// <summary>
+        /// The value of <c>s op x</c> for a compound shape whose operand x is
+        /// any expression, given s as read before x: EvalArithmetic's result,
+        /// as reading s and then evaluating x as its operand would. EvaluateValue
+        /// runs EvalArithmetic itself, with no trace position of its own.
+        /// </summary>
+        /// <returns><see cref="NSGetterEvaluator.ArithmeticValue.BareNumber"/> when <paramref name="number"/> holds the value.</returns>
+        private static object? EvaluateCompound(
+            AssignInstruction instruction,
+            double left,
+            NeoScriptScope scope,
+            NSGetterEvaluator.Context ctx,
+            out double number)
+        {
+            ArithmeticOpInfo info = ((ArithmeticOperation)((OperationPointer)instruction.pointer).operation).arithmetic;
+            object? right = NSGetterEvaluator.EvaluateOperand(info.pointers[1], scope, ctx, out double rightNumber);
+            if (NSGetterEvaluator.ArithmeticValue.IsBare(right) && NSGetterEvaluator.TryApplyNumberStep(info, left, rightNumber, out number))
+                return ctx.bareNumber;
+            return NSGetterEvaluator.ArithmeticOfValues(info, ctx.bareNumber, left, right, rightNumber, ctx, out number);
+        }
+
+        /// <summary>
+        /// Whether <paramref name="instruction"/> assigns its Int or Float
+        /// local an unchecked add, subtract or multiply of that local and
+        /// another local or a number literal, of the local's own numeric
+        /// type. Its result then needs no coercion. Undecided until a
+        /// literal's first evaluation has resolved its number. Any other
+        /// operand takes <see cref="EvaluateCompound"/> (compound 2).
+        /// </summary>
+        private static bool ResolveCompound(AssignInstruction instruction, VariablePointer variablePointer)
+        {
+            MemberKind kind = instruction.target.typeInfo.type;
+            ArithmeticNumeric numeric = kind == MemberKind.Int ? ArithmeticNumeric.Int : ArithmeticNumeric.Float;
+            if (kind != MemberKind.Int && kind != MemberKind.Float
+                || IsReadOnly(instruction.target)
+                || instruction.pointer is not OperationPointer { operation: ArithmeticOperation { arithmetic: { } info } }
+                || info.pointers.Length != 2
+                || info.numeric != numeric
+                || info.isDecimal == true
+                || info.isChecked == true
+                || info.type != ArithmeticOpKind.Addition
+                    && info.type != ArithmeticOpKind.Subtraction
+                    && info.type != ArithmeticOpKind.Multiplication
+                || info.pointers[0] is not VariablePointer operand
+                || operand.variableId != variablePointer.variableId)
+            {
+                instruction.compound = -1;
+                return false;
+            }
+            if (info.pointers[1] is not (VariablePointer or ValuePointer))
+            {
+                instruction.compound = 2;
+                return false;
+            }
+            if (info.pointers[1] is ValuePointer literal)
+            {
+                if (!literal.primitiveResolved)
+                    return false;
+                if (!literal.primitiveIsNumber)
+                {
+                    instruction.compound = -1;
+                    return false;
+                }
+            }
+            instruction.compound = 1;
+            return true;
+        }
+
+        /// <summary>
+        /// Records the text literal <paramref name="instruction"/> appends to
+        /// the String local it assigns, untyped, as <c>s = s + "a"</c> does.
+        /// Undecided until the literal's first evaluation has resolved it.
+        /// </summary>
+        private static void ResolveAppend(AssignInstruction instruction, VariablePointer variablePointer)
+        {
+            if (IsReadOnly(instruction.target)
+                || instruction.pointer is not OperationPointer { operation: ArithmeticOperation { arithmetic: { } info } }
+                || info.pointers.Length != 2
+                || info.numeric is not null
+                || info.isDecimal == true
+                || info.type != ArithmeticOpKind.Addition
+                || info.pointers[0] is not VariablePointer operand
+                || operand.variableId != variablePointer.variableId
+                || info.pointers[1] is not ValuePointer literal)
+            {
+                instruction.step = -1;
+                return;
+            }
+            if (!literal.primitiveResolved)
+                return;
+            instruction.step = -1;
+            instruction.appendText = literal.primitive as string;
         }
 
         /// <summary>
@@ -2781,6 +3432,8 @@ namespace NeoCompose.Runtime
             ExpressionResumeState expressionState,
             int instructionIndex)
         {
+            if (TryAddToUnreadList(instruction, scope, ctx, expressionState))
+                return;
             if (instruction.mutation is CollectionMutationKind.Sort or CollectionMutationKind.Reverse)
             {
                 object? receiver = instruction.target.pointer is KeyOfPointer key ? Eval(key.keyOf.pointer, scope, ctx) : null;
@@ -2876,6 +3529,51 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
+        /// A List Add to a slot local's list that no read holds, in the
+        /// general path's order without its argument array or dispatch:
+        /// resolve the list, evaluate and coerce the entry, notify generator
+        /// retention, add, store. False, having done nothing, otherwise.
+        /// </summary>
+        private static bool TryAddToUnreadList(
+            CollectionCallInstruction instruction,
+            NeoScriptScope scope,
+            NSGetterEvaluator.Context ctx,
+            ExpressionResumeState expressionState)
+        {
+            if (instruction.mutation != CollectionMutationKind.Add
+                || instruction.target.typeInfo.type != MemberKind.List
+                || instruction.args.Length != 1
+                || expressionState.Recording
+                || CollectionVariable(instruction.target.pointer) is not { } variable
+                || NSGetterEvaluator.HasActiveSort(ctx))
+                return false;
+            LocalList? own = scope.ReadOwnLocalList(variable);
+            if ((own ?? scope.ReadLocalList(variable)) is not { Read: false } list)
+                return false;
+            TypeInfo entryType = EntryTypeInfo(instruction.target.typeInfo);
+            object? entry;
+            // A number local reads as EvalVariable boxes it, and runs no code
+            // that could rebind the list's slot.
+            bool rebinds = true;
+            if (instruction.args[0] is VariablePointer argument
+                && !ctx.client.HasPendingScriptWrites
+                && scope.TryReadOwnNumber(argument, out double number))
+            {
+                entry = NSGetterEvaluator.Box(number);
+                rebinds = false;
+            }
+            else
+                entry = NSGetterEvaluator.EvaluateCollectionInsertionArgument(instruction.args[0], entryType, scope, ctx);
+            entry = NSGetterEvaluator.CoerceNumericBinding(entry, entryType, "collection mutation entry", ctx);
+            ctx.allocationTracker.ActiveGeneratorRetention?.Mutation(list, entry);
+            list.Add(entry);
+            // The frame's own slot still holds the list, so storing it again changes nothing.
+            if (own is null || rebinds)
+                StoreLocalList(scope, variable, list);
+            return true;
+        }
+
+        /// <summary>
         /// A collection call's receiver, resolved before its arguments
         /// evaluate. A struct: an immediate frame applies it in place, and
         /// only a frame that may suspend boxes it into its resume state.
@@ -2945,6 +3643,16 @@ namespace NeoCompose.Runtime
                         {
                             var variable = CollectionVariable(instruction.target.pointer);
                             NSGetterEvaluator.InvalidateCollectionOrdering(subject);
+                            // A plain set reads back as itself, so the second
+                            // resolution and ordering reset below are no-ops.
+                            if (subject is RuntimeSet plainSet && NSGetterEvaluator.IsPlainLocalSet(plainSet, ctx))
+                            {
+                                object? mutatedSet = MutateLocalCollection(
+                                    plainSet, instruction.target.typeInfo, instruction.mutation, args, instruction.reference, ctx);
+                                if (variable is not null)
+                                    scope.Assign(variable, mutatedSet);
+                                return;
+                            }
                             if (variable is null && IsLocalListAdd(instruction)
                                 && NSGetterEvaluator.TryGrowRuntimeList(subject, args[0], ctx))
                                 return;
@@ -3024,6 +3732,9 @@ namespace NeoCompose.Runtime
                     return CollectionMutation.Target(PendingTarget(client, aliasBatch, pendingAlias, instruction.target.typeInfo));
                 if (!scope.TryGetValue(variablePointer.variableId, out var local))
                     throw new NSGetterRuntimeError($"Variable '{variablePointer.variableId}' is not in scope");
+                // A plain local set is its own collection and has no value id.
+                if (local is RuntimeSet plainSet && NSGetterEvaluator.IsPlainLocalSet(plainSet, ctx))
+                    return CollectionMutation.Local(plainSet);
                 if (local is null && instruction.target.pointer is ForceUnwrapPointer)
                     Eval(instruction.target.pointer, scope, ctx); // Preserve the typed null error before arguments.
                 local = NSGetterEvaluator.RuntimeCollection(local, ctx);
@@ -3115,6 +3826,16 @@ namespace NeoCompose.Runtime
                 && NeoGeneratedTypesSupport.StaticBinding(client, staticMember.memberId,
                     TargetOwnership(client, instruction.target, scope, ctx)).ValueId is null)
                 return CollectionMutation.UnboundStatic();
+            if (instruction.target.pointer is CallGetterPointer)
+            {
+                // A getter can answer with a detached object's slot list,
+                // which has no row to resolve until its owner attaches.
+                object? value = Eval(instruction.target.pointer, scope, ctx);
+                if (value is object?[] array && NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(array, out _))
+                    return ResolveCollectionValueMutation(client, instruction, scope, ctx, value);
+                return CollectionMutation.Target(ResolveCollectionTarget(client, instruction.target, scope, ctx,
+                    evaluatedTarget: value, targetEvaluated: true));
+            }
             return CollectionMutation.Target(ResolveCollectionTarget(client, instruction.target, scope, ctx));
         }
 
@@ -3577,14 +4298,15 @@ namespace NeoCompose.Runtime
                 return collectionResult;
             if (NSGetterEvaluator.TrySequenceCall(pointer, receiver, ctx, out object? sequenceResult))
                 return sequenceResult;
-            if (NSGetterEvaluator.TryPrimitiveInterfaceCall(pointer, receiver, scope, ctx, out object? primitiveResult))
+            if (NSGetterEvaluator.TryPrimitiveInterfaceCall(pointer, receiver, scope, ctx, out object? primitiveResult, out var implementation))
                 return primitiveResult;
             // The target depends only on the receiver, so an NSFunction's
             // arguments can evaluate straight into its parameter slots.
             NSGetterEvaluator.CallSiteTarget? target = NSGetterEvaluator.ResolveCallTarget(
                 pointer,
                 receiver,
-                ctx);
+                ctx,
+                implementation: implementation);
             if (target?.function is { } resolved)
             {
                 bool deferred = resolved.Deferred;
@@ -3603,7 +4325,8 @@ namespace NeoCompose.Runtime
                     ctx,
                     options ?? NeoScriptExecutionOptions.ForImmediate(client),
                     site: pointer,
-                    siteScope: scope);
+                    siteScope: scope,
+                    interfaceImplementation: implementation);
                 if (nested.IsPaused)
                 {
                     if (!deferred)
@@ -3682,7 +4405,7 @@ namespace NeoCompose.Runtime
             NeoScriptScope scope,
             NSGetterEvaluator.Context ctx)
         {
-            return NSGetterEvaluator.EvalBooleanExpression(expression, scope, ctx);
+            return NSGetterEvaluator.EvalStatementCondition(expression, scope, ctx);
         }
 
         internal static NeoScriptExecutionResult ExecuteSetterAssignment(
@@ -3698,12 +4421,24 @@ namespace NeoCompose.Runtime
                 throw new NSGetterRuntimeError(
                     "Setter write target must be a callGetter pointer.");
             }
-
-            bool isStatic = callGetter.receiver.IsStatic;
             object? receiver = NSGetterEvaluator.EvalCallReceiver(
                 callGetter.receiver,
                 scope,
                 ctx);
+            return ExecuteSetterWrite(client, callGetter, receiver, instruction.target.typeInfo, rhs, ctx, options);
+        }
+
+        /// <summary>A setter write through <paramref name="callGetter"/> on its evaluated receiver.</summary>
+        internal static NeoScriptExecutionResult ExecuteSetterWrite(
+            NeoClient client,
+            CallGetterPointer callGetter,
+            object? receiver,
+            TypeInfo typeInfo,
+            object? rhs,
+            NSGetterEvaluator.Context ctx,
+            NeoScriptExecutionOptions? options)
+        {
+            bool isStatic = callGetter.receiver.IsStatic;
             string effectiveMemberId = NSGetterEvaluator.ResolveSetterMember(
                 callGetter,
                 isStatic ? null : receiver,
@@ -3740,7 +4475,7 @@ namespace NeoCompose.Runtime
             {
                 string schemaKey = client.FindSchemaPlacement(effectiveMemberId)!.schemaKey;
                 if (receiver is NeoScriptObject { attachedId: null } detached
-                    && NSGetterEvaluator.TryWriteDetachedMember(detached, schemaKey, rhs, ctx, new KeyOf()))
+                    && NSGetterEvaluator.TryWriteDetachedMember(detached, schemaKey, rhs, ctx, null))
                     return default;
                 string rowId = NSGetterEvaluator.FindRowIdByReference(receiver, ctx)!;
                 WriteConstructedClassMember(client, rowId, schemaKey, effectiveMember,
@@ -3760,7 +4495,7 @@ namespace NeoCompose.Runtime
             // includes the callGetter read). `operatorValue` is descriptive
             // metadata here, exactly as it is for storage-backed writes; do
             // not apply the operator a second time.
-            object? value = CoerceSetterValue(rhs, instruction.target.typeInfo, ctx);
+            object? value = CoerceSetterValue(rhs, typeInfo, ctx);
 
             var nestedCtx = ctx
                 .WithSetterPushed(effectiveMemberId, isStatic ? null : receiver);
@@ -3912,6 +4647,8 @@ namespace NeoCompose.Runtime
         {
             if (receiver is NeoScriptObject detached)
                 receiver = NSGetterEvaluator.ForwardDetached(detached, ctx);
+            else
+                receiver = NSGetterEvaluator.AttachDetachedArray(receiver, ctx);
             NeoValueOwnership ownership = TargetOwnership(client, target, scope, ctx, receiver);
             return ResolveKeyOfTarget(client, keyOfPointer.keyOf, target.typeInfo, ownership, receiver, scope, ctx, rent);
         }
@@ -4048,7 +4785,7 @@ namespace NeoCompose.Runtime
                 // stored member picks the semantics, not the static type.
                 if (target.typeInfo is LookupTypeInfo lookupTypeInfo && member is not SetMember)
                 {
-                    return new NeoLookupSetWriteTarget(rowId, lookupTypeInfo, ownership, preparedPlan);
+                    return new NeoLookupSetWriteTarget(rowId, lookupTypeInfo, ownership, preparedPlan, member as EnumMember);
                 }
                 return new NeoListWriteTarget(
                     rowId,
@@ -4608,7 +5345,7 @@ namespace NeoCompose.Runtime
         {
             if (entryMember is ListMember or DictionaryMember && TryGetValueReferenceId(value, ctx, out _))
                 value = NSGetterEvaluator.CopiedCollectionContents(value, ctx);
-            string id = Guid.NewGuid().ToString();
+            string id = NeoGeneratedTypesSupport.NewRowId();
             NeoTimestamp now = NeoTimestamp.Now();
             plan.Set(ownership, CreateValueRow(
                 plan, client,
@@ -5730,136 +6467,176 @@ namespace NeoCompose.Runtime
                 object? value,
                 NSGetterEvaluator.Context ctx)
             {
+                if (IsScalar(binding, typeInfo))
+                {
+                    WriteScalar(binding, client, value, ctx);
+                    return;
+                }
                 try
                 {
-                    SlotWrite slotWrite = SlotWrite.Keep;
-                    string? sharedId = null;
-                    if (typeInfo.type == MemberKind.Class || binding.Member is ObjectMember && TakesObjectByReference(value, ctx))
-                    {
-                        string? valueId = FindValueId(value, ctx);
-                        NeoValueOwnership sourceOwnership = default;
-                        bool hadSourceOwnership = valueId is not null
-                            && client.TryGetValueOwnership(
-                                valueId,
-                                out sourceOwnership);
-                        NeoValueWritePayload? payload = valueId is null
-                            ? NeoValueWritePayload.FromValue(null)
-                            : NeoValueWritePayload.FromValueReference(
-                                valueId,
-                                value as INeoValueReference);
-                        string? previousId = binding.ValueId;
-                        binding.SetValue(payload, out HashSet<string>? movedIds);
-                        if (hadSourceOwnership && movedIds is not null)
-                        {
-                            NSGetterEvaluator.RetargetCachedRowsAfterMove(
-                                ctx,
-                                sourceOwnership,
-                                binding.Ownership,
-                                movedIds);
-                        }
-                        // P127 §8.1. The static let go of its row, which stays
-                        // as the member's authored value and so still reads as
-                        // placed. Its aliases keep its contents as a released
-                        // row, as a field's do.
-                        if (previousId is not null && previousId != binding.ValueId
-                            && client.IsPlacedValue(binding.Ownership, previousId))
-                            PrepareWrite(client, plan => NSGetterEvaluator.RetainClassAliases(
-                                plan, ctx, binding.Ownership, previousId, binding.Member));
-                    }
-                    else if (binding.Member is ListMember or DictionaryMember or TupleMember
-                        && (slotWrite = ResolveSlotWrite(client, binding.Member, value, binding.Ownership, $"static:{binding.MemberId}",
-                            binding.ValueId, ctx, out sharedId)) == SlotWrite.Share)
-                    {
-                        binding.SetValue(NeoValueWritePayload.FromValueReference(sharedId!, value as INeoValueReference), out _);
-                    }
-                    else if (binding.Member is ListMember or DictionaryMember or TupleMember
-                        && (value is not null || binding.ValueId is not null))
-                    {
-                        bool released = slotWrite == SlotWrite.Release;
-                        PrepareWrite(client, plan =>
-                        {
-                            string valueId = binding.ValueId ?? NSGetterEvaluator.StaticSlotId(binding.MemberId);
-                            if (TryGetValueReferenceId(value, ctx, out string? sourceId) && sourceId == valueId)
-                                return;
-                            var member = binding.Member;
-                            // A row the static lets go of keeps its contents for its other holder.
-                            if (!released)
-                                NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, binding.Ownership, valueId, member, value);
-                            // A collection a literal holds becomes its entry's row, as a field's does.
-                            string? replacing = released ? null : valueId;
-                            object? payload = NeoGeneratedTypesSupport.MaterializeCollectionAssignment(
-                                client, member, value, binding.Ownership, ctx, plan, binding.GenericEnvironment,
-                                member is ListMember or DictionaryMember ? NeoGeneratedTypesSupport.CollectionInsertion.Assignment(plan, ctx, binding.Ownership, replacing) : null,
-                                currentDestinationValueId: replacing);
-                            string updatedId = binding.PreparePayload(plan, payload,
-                                removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, ctx, binding.Ownership, removed),
-                                freshRow: released);
-                            plan.AfterCommit(() =>
-                            {
-                                if (client.TryGetOverlaidValue(binding.Ownership, updatedId, out MemberValue? updatedRow))
-                                    NSGetterEvaluator.RefreshCachedRowAfterWrite(updatedRow, ctx, binding.Ownership);
-                            });
-                        });
-                        return;
-                    }
-                    else
-                    {
-                        // P127 §1.3. A box stores its payload beside its held type.
-                        if ((binding.Member is ObjectMember && value is NeoBox or NeoTypeValue or CultureInfo or NumberFormatInfo or NSGetterEvaluator.NeoBuiltInComparer)
-                            || (binding.Member is ClassMember { DeclaredInterfaceId: not null } && value is NeoBox or string or NeoTypeValue or CultureInfo or NumberFormatInfo or NSGetterEvaluator.NeoBuiltInComparer))
-                        {
-                            if (binding.Member is ClassMember)
-                                RequireStoredInterfaceValue(NeoNSFunctionRuntime.TypeInfoFromBindingMember(
-                                    client, binding.Member, binding.GenericEnvironment ?? NeoGenericResolution.EmptyEnv, new HashSet<string>()), value, ctx, binding.Member.name);
-                            var objectSlot = binding.Member as ObjectMember ?? new ObjectMember { id = binding.MemberId, name = binding.Member.name, kind = MemberKind.Object };
-                            PrepareWrite(client, plan =>
-                            {
-                                string id = binding.PayloadValueId ?? NSGetterEvaluator.StaticSlotId(binding.MemberId);
-                                NeoValuePayload boxed = NeoGeneratedTypesSupport.EvaluatorObjectPayload(client, objectSlot, binding.Ownership, value!, ctx, id, plan);
-                                binding.PreparePayload(plan, boxed,
-                                    removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, ctx, binding.Ownership, removed));
-                            });
-                            return;
-                        }
-                        object? payload = value is INeoValuePayloadProvider provider
-                            ? provider.ToNeoValuePayload()
-                            : value;
-                        // A scalar over a boxed collection lets the class values it held go,
-                        // as the same write to a field does.
-                        if (binding.Member is ObjectMember && payload is not null && binding.ValueId is not null)
-                        {
-                            var written = NeoValueWritePayload.FromValue(payload);
-                            client.RequireStoredValue(binding.Member, written);
-                            client.RequireNoGenericStaticTargets(binding.Member, null, binding.Member.name, written);
-                            PrepareWrite(client, plan => binding.PreparePayload(plan, payload,
-                                removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, ctx, binding.Ownership, removed)));
-                        }
-                        else
-                            binding.SetValue(NeoValueWritePayload.FromValue(payload));
-                    }
-                    if (binding.ValueId is string updatedId
-                        && client.TryGetOverlaidValue(
-                            binding.Ownership,
-                            updatedId,
-                            out MemberValue? updatedRow))
-                    {
-                        NSGetterEvaluator.RefreshCachedRowAfterWrite(
-                            updatedRow,
-                            ctx,
-                            binding.Ownership);
-                    }
+                    if (WriteStructured(client, value, ctx))
+                        RefreshWritten(binding, client, ctx);
                 }
                 catch (InvalidOperationException error)
                 {
                     throw new NSGetterRuntimeError(error.Message);
                 }
             }
+
+            /// <summary>
+            /// A scalar static takes none of WriteStructured's reference,
+            /// collection or box paths, nor its closures, so it needs no target.
+            /// </summary>
+            internal static bool IsScalar(NeoStaticBinding binding, TypeInfo typeInfo) =>
+                typeInfo.type != MemberKind.Class
+                && binding.Member is not (ClassMember or ObjectMember or ListMember or DictionaryMember or TupleMember);
+
+            /// <summary>Writes a static <see cref="IsScalar"/> admitted.</summary>
+            internal static void WriteScalar(NeoStaticBinding binding, NeoClient client, object? value, NSGetterEvaluator.Context ctx)
+            {
+                try
+                {
+                    binding.SetValue(NeoValueWritePayload.FromValue(
+                        value is INeoValuePayloadProvider provider ? provider.ToNeoValuePayload() : value));
+                    RefreshWritten(binding, client, ctx);
+                }
+                catch (InvalidOperationException error)
+                {
+                    throw new NSGetterRuntimeError(error.Message);
+                }
+            }
+
+            private static void RefreshWritten(NeoStaticBinding binding, NeoClient client, NSGetterEvaluator.Context ctx)
+            {
+                if (binding.ValueId is string updatedId
+                    && client.TryGetOverlaidValue(
+                        binding.Ownership,
+                        updatedId,
+                        out MemberValue? updatedRow))
+                {
+                    NSGetterEvaluator.RefreshCachedRowAfterWrite(
+                        updatedRow,
+                        ctx,
+                        binding.Ownership);
+                }
+            }
+
+            /// <summary>Returns false when the write refreshed its own cached rows.</summary>
+            private bool WriteStructured(NeoClient client, object? value, NSGetterEvaluator.Context ctx)
+            {
+                SlotWrite slotWrite = SlotWrite.Keep;
+                string? sharedId = null;
+                if (typeInfo.type == MemberKind.Class || binding.Member is ObjectMember && TakesObjectByReference(value, ctx))
+                {
+                    string? valueId = FindValueId(value, ctx);
+                    NeoValueOwnership sourceOwnership = default;
+                    bool hadSourceOwnership = valueId is not null
+                        && client.TryGetValueOwnership(
+                            valueId,
+                            out sourceOwnership);
+                    NeoValueWritePayload? payload = valueId is null
+                        ? NeoValueWritePayload.FromValue(null)
+                        : NeoValueWritePayload.FromValueReference(
+                            valueId,
+                            value as INeoValueReference);
+                    string? previousId = binding.ValueId;
+                    binding.SetValue(payload, out HashSet<string>? movedIds);
+                    if (hadSourceOwnership && movedIds is not null)
+                    {
+                        NSGetterEvaluator.RetargetCachedRowsAfterMove(
+                            ctx,
+                            sourceOwnership,
+                            binding.Ownership,
+                            movedIds);
+                    }
+                    // P127 §8.1. The static let go of its row, which stays
+                    // as the member's authored value and so still reads as
+                    // placed. Its aliases keep its contents as a released
+                    // row, as a field's do.
+                    if (previousId is not null && previousId != binding.ValueId
+                        && client.IsPlacedValue(binding.Ownership, previousId))
+                        PrepareWrite(client, plan => NSGetterEvaluator.RetainClassAliases(
+                            plan, ctx, binding.Ownership, previousId, binding.Member));
+                }
+                else if (binding.Member is ListMember or DictionaryMember or TupleMember
+                    && (slotWrite = ResolveSlotWrite(client, binding.Member, value, binding.Ownership, $"static:{binding.MemberId}",
+                        binding.ValueId, ctx, out sharedId)) == SlotWrite.Share)
+                {
+                    binding.SetValue(NeoValueWritePayload.FromValueReference(sharedId!, value as INeoValueReference), out _);
+                }
+                else if (binding.Member is ListMember or DictionaryMember or TupleMember
+                    && (value is not null || binding.ValueId is not null))
+                {
+                    bool released = slotWrite == SlotWrite.Release;
+                    PrepareWrite(client, plan =>
+                    {
+                        string valueId = binding.ValueId ?? NSGetterEvaluator.StaticSlotId(binding.MemberId);
+                        if (TryGetValueReferenceId(value, ctx, out string? sourceId) && sourceId == valueId)
+                            return;
+                        var member = binding.Member;
+                        // A row the static lets go of keeps its contents for its other holder.
+                        if (!released)
+                            NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, binding.Ownership, valueId, member, value);
+                        // A collection a literal holds becomes its entry's row, as a field's does.
+                        string? replacing = released ? null : valueId;
+                        object? payload = NeoGeneratedTypesSupport.MaterializeCollectionAssignment(
+                            client, member, value, binding.Ownership, ctx, plan, binding.GenericEnvironment,
+                            member is ListMember or DictionaryMember ? NeoGeneratedTypesSupport.CollectionInsertion.Assignment(plan, ctx, binding.Ownership, replacing) : null,
+                            currentDestinationValueId: replacing);
+                        string updatedId = binding.PreparePayload(plan, payload,
+                            removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, ctx, binding.Ownership, removed),
+                            freshRow: released);
+                        plan.AfterCommit(() =>
+                        {
+                            if (client.TryGetOverlaidValue(binding.Ownership, updatedId, out MemberValue? updatedRow))
+                                NSGetterEvaluator.RefreshCachedRowAfterWrite(updatedRow, ctx, binding.Ownership);
+                        });
+                    });
+                    return false;
+                }
+                else
+                {
+                    // P127 §1.3. A box stores its payload beside its held type.
+                    if ((binding.Member is ObjectMember && value is NeoBox or NeoTypeValue or CultureInfo or NumberFormatInfo or NSGetterEvaluator.NeoBuiltInComparer)
+                        || (binding.Member is ClassMember { DeclaredInterfaceId: not null } && value is NeoBox or string or NeoTypeValue or CultureInfo or NumberFormatInfo or NSGetterEvaluator.NeoBuiltInComparer))
+                    {
+                        if (binding.Member is ClassMember)
+                            RequireStoredInterfaceValue(NeoNSFunctionRuntime.TypeInfoFromBindingMember(
+                                client, binding.Member, binding.GenericEnvironment ?? NeoGenericResolution.EmptyEnv, new HashSet<string>()), value, ctx, binding.Member.name);
+                        var objectSlot = binding.Member as ObjectMember ?? new ObjectMember { id = binding.MemberId, name = binding.Member.name, kind = MemberKind.Object };
+                        PrepareWrite(client, plan =>
+                        {
+                            string id = binding.PayloadValueId ?? NSGetterEvaluator.StaticSlotId(binding.MemberId);
+                            NeoValuePayload boxed = NeoGeneratedTypesSupport.EvaluatorObjectPayload(client, objectSlot, binding.Ownership, value!, ctx, id, plan);
+                            binding.PreparePayload(plan, boxed,
+                                removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, ctx, binding.Ownership, removed));
+                        });
+                        return false;
+                    }
+                    object? payload = value is INeoValuePayloadProvider provider
+                        ? provider.ToNeoValuePayload()
+                        : value;
+                    // A scalar over a boxed collection lets the class values it held go,
+                    // as the same write to a field does.
+                    if (binding.Member is ObjectMember && payload is not null && binding.ValueId is not null)
+                    {
+                        var written = NeoValueWritePayload.FromValue(payload);
+                        client.RequireStoredValue(binding.Member, written);
+                        client.RequireNoGenericStaticTargets(binding.Member, null, binding.Member.name, written);
+                        PrepareWrite(client, plan => binding.PreparePayload(plan, payload,
+                            removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, ctx, binding.Ownership, removed)));
+                    }
+                    else
+                        binding.SetValue(NeoValueWritePayload.FromValue(payload));
+                }
+                return true;
+            }
         }
 
         /// <summary>Lets a disposed client's schema go from the pooled write target.</summary>
         internal static void DropPooledWriteTarget() => NeoClassMemberWriteTarget.DropPooled();
 
-        private sealed class NeoClassMemberWriteTarget : NeoResolvedWriteTarget
+        private sealed class NeoClassMemberWriteTarget : NeoResolvedWriteTarget, INeoPlanCallback
         {
             // An assignment writes through its target before it continues,
             // so one target serves every assignment but one that re-enters
@@ -5882,6 +6659,9 @@ namespace NeoCompose.Runtime
             private NeoValueNode? childNode;
             // The id an unbound slot's row is created at, set for one write.
             internal string? unboundChildId;
+            // The row and context of a plan-free replacement, while it commits.
+            private MemberValue? committedRow;
+            private NSGetterEvaluator.Context? committedContext;
 
             public NeoClassMemberWriteTarget(
                 string parentRowId,
@@ -6099,10 +6879,57 @@ namespace NeoCompose.Runtime
                 object? value,
                 NSGetterEvaluator.Context ctx)
             {
-                if (TryWriteLeaf(client, value, ctx))
+                if (TryWriteLeaf(client, value, ctx) || TryReplaceStoredLeaf(client, value, ctx))
                     return;
                 WriteThroughPlan(client, value, ctx);
             }
+
+            // A number, bool or string over a bound child its store holds,
+            // under a parent that store does not hold (a virtual or authored
+            // one), is the only row WriteThroughPlan would stage. This
+            // commits it as that plan would, without building the plan.
+            private bool TryReplaceStoredLeaf(NeoClient client, object? value, NSGetterEvaluator.Context ctx)
+            {
+                if (member is not (BoolMember or IntMember or FloatMember or StringMember)
+                    || value is null or NeoValuePayload or INeoValuePayloadProvider
+                    || parentOwnership == NeoValueOwnership.Asset)
+                    return false;
+                long baseRevision = client.WriteRevision;
+                // The plan reports a parent of another store, a missing
+                // parent and a shared row it lets go of.
+                if (!client.TryGetValueOwnership(parentRowId, out NeoValueOwnership parentStore)
+                    || parentStore != parentOwnership
+                    || !client.TryGetValue(parentOwnership, parentRowId, out ObjectMemberValue? parent)
+                    || !TryResolveBoundChild(client, parentRowId, parent, out string existingId, out MemberValue? existing, out MemberValue? stored)
+                    || existing is null
+                    // A stored type source places the replacement through the plan.
+                    || stored is not { typeSource: null }
+                    || client.IsSharedValue(existingId)
+                    || SharesStringRoot(client, existingId))
+                    return false;
+                client.RequireStoredValue(member, value, script: true);
+                client.RequireStoredValue(member, value, script: true, environment: targetEnv);
+                MemberValue replaced = MemberValueFactory.Create(
+                    member, value, existingId, existing.createdAt, NeoTimestamp.Now());
+                replaced.classId = replaced.valueType is null ? existing.classId : null;
+                if (IsScalarRow(existing) && IsScalarRow(replaced))
+                    return client.TryReplaceStoredLeaf(ownership, replaced, member, baseRevision);
+                committedRow = replaced;
+                committedContext = ctx;
+                try
+                {
+                    return client.TryReplaceStoredLeaf(ownership, replaced, member, baseRevision, this);
+                }
+                finally
+                {
+                    committedRow = null;
+                    committedContext = null;
+                }
+            }
+
+            // The commit callback of TryReplaceStoredLeaf, as the plan's is.
+            void INeoPlanCallback.Run() =>
+                NSGetterEvaluator.RefreshCachedRowAfterWrite(committedRow!, committedContext!, ownership);
 
             // Separate from Write so a leaf write never pays for this
             // method's plan closure.
@@ -6281,7 +7108,7 @@ namespace NeoCompose.Runtime
                     }
                     else
                     {
-                        var childId = (released ? null : unboundChildId) ?? Guid.NewGuid().ToString();
+                        var childId = (released ? null : unboundChildId) ?? NeoGeneratedTypesSupport.NewRowId();
                         NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, childId, member, assignedCollection, targetEnv);
                         var next = CreateValueRow(plan, client, ownership, member, value, childId, now, now, ctx, targetEnv);
                         StoreWritableRow(plan, ownership, next, ctx);
@@ -7133,7 +7960,7 @@ namespace NeoCompose.Runtime
                                 }
                                 else
                                 {
-                                    childId = Guid.NewGuid().ToString();
+                                    childId = NeoGeneratedTypesSupport.NewRowId();
                                     batch.Plan.Set(ownership, CreateValueRow(
                                         batch.Plan, client,
                                         ownership,
@@ -7237,19 +8064,26 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private sealed class NeoLookupSetWriteTarget : NeoResolvedCollectionTarget
+        private sealed class NeoLookupSetWriteTarget : NeoResolvedCollectionTarget, INeoPlanCallback
         {
             private readonly NeoWritePlan? preparedPlan;
             private readonly string rowId;
             private readonly LookupTypeInfo typeInfo;
             private readonly NeoValueOwnership ownership;
+            // The stored member when it is an Enum: its array holds option ids, no rows.
+            private readonly EnumMember? optionMember;
+            // The row a leaf commit stored and the context that wrote it, for Run.
+            private ArrayMemberValue? committedRow;
+            private NSGetterEvaluator.Context? committedContext;
 
-            public NeoLookupSetWriteTarget(string rowId, LookupTypeInfo typeInfo, NeoValueOwnership ownership, NeoWritePlan? preparedPlan = null)
+            public NeoLookupSetWriteTarget(string rowId, LookupTypeInfo typeInfo, NeoValueOwnership ownership, NeoWritePlan? preparedPlan = null,
+                EnumMember? optionMember = null)
             {
                 this.preparedPlan = preparedPlan;
                 this.rowId = rowId;
                 this.typeInfo = typeInfo;
                 this.ownership = ownership;
+                this.optionMember = optionMember;
             }
 
             public override void Mutate(
@@ -7261,6 +8095,14 @@ namespace NeoCompose.Runtime
             {
                 if (mutation == CollectionMutationKind.Add && args[0] is NSSlotReference added)
                     args[0] = AddedReferenceId(client, rowId, typeInfo, ownership, added, ctx);
+                if (optionMember is not null && preparedPlan is null && TryMutateOptionLeaf(client, mutation, args, ctx))
+                    return;
+                MutateThroughPlan(client, mutation, args, ctx);
+            }
+
+            // Apart from Mutate so a leaf write does not allocate this closure.
+            private void MutateThroughPlan(NeoClient client, string mutation, object?[] args, NSGetterEvaluator.Context ctx)
+            {
                 WriteCollection(client, rowId, preparedPlan, batch =>
                 {
                     EnsureWritableRow(client, rowId, ownership);
@@ -7293,6 +8135,83 @@ namespace NeoCompose.Runtime
                     }
                 });
             }
+
+            /// <summary>
+            /// Commits a mutation of a stored Enum set as a leaf when the plan
+            /// it replaces would commit at once, outside any held batch. Its
+            /// ids name options, not rows, so no placement or entry changes.
+            /// False, having written nothing, when the write needs the plan.
+            /// </summary>
+            private bool TryMutateOptionLeaf(NeoClient client, string mutation, object?[] args, NSGetterEvaluator.Context ctx)
+            {
+                if (mutation is not (CollectionMutationKind.Add or CollectionMutationKind.Remove or CollectionMutationKind.Clear)
+                    || typeInfo.collectionMemberId is not null
+                    || typeInfo.entryTypeInfo.type != MemberKind.Enum
+                    || client.ScriptWriteBatch(rowId) is not null
+                    || client.PendingScriptWrites?.HasCollection(rowId) == true)
+                    return false;
+                EnsureWritableRow(client, rowId, ownership);
+                if (!client.TryGetCommittedOverlaidValue(ownership, rowId, out ArrayMemberValue? current))
+                    return false;
+                string[] ids = current.value ?? Array.Empty<string>();
+                string? selectionId = null;
+                string[] nextIds;
+                switch (mutation)
+                {
+                    case CollectionMutationKind.Add:
+                        {
+                            selectionId = ResolveLookupSelectionId(client, typeInfo, args[0], ctx);
+                            // A present option writes nothing, as the plan does.
+                            if (Array.IndexOf(ids, selectionId) >= 0)
+                                return true;
+                            nextIds = new string[ids.Length + 1];
+                            Array.Copy(ids, nextIds, ids.Length);
+                            nextIds[ids.Length] = selectionId;
+                            break;
+                        }
+                    case CollectionMutationKind.Remove:
+                        {
+                            selectionId = ResolveLookupSelectionId(client, typeInfo, args[0], ctx);
+                            int index = Array.IndexOf(ids, selectionId);
+                            // An absent option writes nothing, as the plan does.
+                            if (index < 0)
+                                return true;
+                            nextIds = new string[ids.Length - 1];
+                            Array.Copy(ids, nextIds, index);
+                            Array.Copy(ids, index + 1, nextIds, index, ids.Length - index - 1);
+                            break;
+                        }
+                    default:
+                        // Clear writes even an empty set, as the plan does.
+                        nextIds = Array.Empty<string>();
+                        break;
+                }
+                var next = (ArrayMemberValue)client.CloneRowForWrite(current, sharesArrayEntries: true);
+                next.value = nextIds;
+                next.updatedAt = NeoTimestamp.Now();
+                if (!client.CanCommitOptionArrayLeaf(ownership, current, next, optionMember!))
+                    return false;
+                if (mutation == CollectionMutationKind.Add)
+                    NSGetterEvaluator.InvalidateStoredEnumeration(rowId, ctx);
+                else
+                    NSGetterEvaluator.StoredSetRemoval(rowId, ctx, selectionId);
+                committedRow = next;
+                committedContext = ctx;
+                try
+                {
+                    client.CommitOptionArrayLeaf(ownership, next, this);
+                }
+                finally
+                {
+                    committedRow = null;
+                    committedContext = null;
+                }
+                return true;
+            }
+
+            // The plan's commit callback: refresh the writer's cached row.
+            void INeoPlanCallback.Run() =>
+                NSGetterEvaluator.RefreshCachedRowAfterWrite(committedRow!, committedContext!, ownership);
         }
 
         private sealed class NeoDictionaryWriteTarget : NeoResolvedCollectionTarget
@@ -7491,7 +8410,7 @@ namespace NeoCompose.Runtime
                     }
                     else
                     {
-                        childId = Guid.NewGuid().ToString();
+                        childId = NeoGeneratedTypesSupport.NewRowId();
                         plan.Set(ownership, CreateValueRow(
                             plan, client,
                             ownership,
@@ -7608,25 +8527,34 @@ namespace NeoCompose.Runtime
             /// </summary>
             internal NSGetterEvaluator.Context? ImmediateContext;
 
+            // A foreach binding, whose cached slot finds the binding
+            // without hashing its id.
+            private LoopBinding? loopBinding;
+
             protected LoopExecutionState(
                 string? bindingId,
                 NeoScriptScope scope,
-                bool readOnly = false) =>
-                Begin(bindingId, scope, readOnly);
+                bool readOnly = false,
+                LoopBinding? loopBinding = null) =>
+                Begin(bindingId, scope, readOnly, loopBinding);
 
             /// <summary>
             /// Starts a run. A reused state keeps what describes its
             /// instruction's body, which never changes.
             /// </summary>
+            /// <param name="loopBinding">The declaration <paramref name="bindingId"/> names, if any.</param>
             protected void Begin(
                 string? bindingId,
                 NeoScriptScope scope,
-                bool readOnly = false)
+                bool readOnly = false,
+                LoopBinding? loopBinding = null)
             {
                 this.bindingId = bindingId;
-                hadPreviousBinding = bindingId is not null && scope.TryGetValue(
-                    bindingId,
-                    out previousBinding);
+                this.loopBinding = loopBinding;
+                if (loopBinding is not null)
+                    hadPreviousBinding = scope.TryGetValue(loopBinding, out previousBinding);
+                else
+                    hadPreviousBinding = bindingId is not null && scope.TryGetValue(bindingId, out previousBinding);
                 this.readOnly = readOnly;
                 bindingRestored = false;
                 if (readOnly)
@@ -7704,6 +8632,10 @@ namespace NeoCompose.Runtime
                     // A reused state must not keep the value alive.
                     previousBinding = null;
                 }
+                else if (loopBinding is not null)
+                {
+                    scope.Remove(loopBinding);
+                }
                 else
                 {
                     scope.Remove(bindingId);
@@ -7714,6 +8646,9 @@ namespace NeoCompose.Runtime
         private sealed class WhileExecutionState : LoopExecutionState
         {
             private NeoScriptExecutionOptions? options;
+            // Only an instruction that cannot suspend gets the shared
+            // state, which it keeps: it records nothing.
+            private bool renewsExpressionState;
 
             internal WhileExecutionState(
                 WhileInstruction instruction,
@@ -7722,17 +8657,22 @@ namespace NeoCompose.Runtime
                 : base(null, scope)
             {
                 Instruction = instruction;
-                this.options = options;
-                CheckCondition = instruction is not DoWhileInstruction;
-                ExpressionState = ExpressionResumeState.ForInstruction(Instruction, options);
+                Start(options);
             }
 
+            /// <summary>Starts another run of the same instruction.</summary>
             internal void Begin(NeoScriptScope scope, NeoScriptExecutionOptions? options)
             {
                 Begin(null, scope);
+                Start(options);
+            }
+
+            private void Start(NeoScriptExecutionOptions? options)
+            {
                 this.options = options;
                 CheckCondition = Instruction is not DoWhileInstruction;
                 ExpressionState = ExpressionResumeState.ForInstruction(Instruction, options);
+                renewsExpressionState = !ReferenceEquals(ExpressionState, ExpressionResumeState.Immediate);
             }
 
             internal WhileInstruction Instruction
@@ -7743,6 +8683,9 @@ namespace NeoCompose.Runtime
             {
                 get; private set;
             }
+            // Set while the condition runs, so RunWhile's handler knows
+            // a suspension came from it rather than the body.
+            internal bool InCondition;
             internal ExpressionResumeState ExpressionState
             {
                 get; private set;
@@ -7752,16 +8695,27 @@ namespace NeoCompose.Runtime
             internal void NextCondition()
             {
                 CheckCondition = true;
-                // Only an instruction that cannot suspend gets the shared
-                // state, which it keeps: it records nothing.
-                if (!ReferenceEquals(ExpressionState, ExpressionResumeState.Immediate))
+                if (renewsExpressionState)
                     ExpressionState = ExpressionResumeState.ForInstruction(Instruction, options);
+            }
+
+            /// <summary>
+            /// Drops the finished run's options and resume state: the
+            /// instruction outlives the client they belong to.
+            /// </summary>
+            internal void Park()
+            {
+                options = null;
+                ExpressionState = ExpressionResumeState.Immediate;
             }
         }
 
         private sealed class ForExecutionState : LoopExecutionState
         {
             private NeoScriptExecutionOptions? options;
+            // Only an instruction that cannot suspend gets the shared
+            // state, which it keeps: it records nothing.
+            private bool renewsExpressionState;
 
             internal ForExecutionState(
                 ForInstruction instruction,
@@ -7790,6 +8744,7 @@ namespace NeoCompose.Runtime
                 this.options = options;
                 Phase = ForPhase.Initializer;
                 ExpressionState = ExpressionResumeState.ForInstruction(Instruction, options);
+                renewsExpressionState = !ReferenceEquals(ExpressionState, ExpressionResumeState.Immediate);
             }
             internal ForPhase Phase
             {
@@ -7800,12 +8755,11 @@ namespace NeoCompose.Runtime
                 get; private set;
             }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             internal void MoveTo(ForPhase phase)
             {
                 Phase = phase;
-                // Only an instruction that cannot suspend gets the shared
-                // state, which it keeps: it records nothing.
-                if (!ReferenceEquals(ExpressionState, ExpressionResumeState.Immediate))
+                if (renewsExpressionState)
                     ExpressionState = ExpressionResumeState.ForInstruction(Instruction, options);
             }
 
@@ -7826,7 +8780,7 @@ namespace NeoCompose.Runtime
                 ForEachInstruction instruction,
                 NeoScriptScope scope,
                 NeoScriptExecutionOptions? options)
-                : base(instruction.binding.id, scope, readOnly: true)
+                : base(instruction.binding.id, scope, readOnly: true, instruction.binding)
             {
                 Instruction = instruction;
                 ExpressionState = ExpressionResumeState.ForInstruction(Instruction, options);
@@ -7844,7 +8798,7 @@ namespace NeoCompose.Runtime
             /// <summary>Starts another run of the same instruction.</summary>
             internal void Begin(NeoScriptScope scope, NeoScriptExecutionOptions? options)
             {
-                Begin(Instruction.binding.id, scope, readOnly: true);
+                Begin(Instruction.binding.id, scope, readOnly: true, Instruction.binding);
                 ExpressionState = ExpressionResumeState.ForInstruction(Instruction, options);
                 Index = 0;
             }
@@ -7855,12 +8809,13 @@ namespace NeoCompose.Runtime
             internal readonly NSGetterEvaluator.CollectionSnapshot Snapshot = new();
 
             /// <summary>
-            /// Drops what the finished run held: its entries and resume
-            /// state must not outlive it.
+            /// Drops what the finished run held: its resume state must not
+            /// outlive it. A stored list's entries stay for the next run of
+            /// this site, which takes them again only while no row changed.
             /// </summary>
             internal void Park()
             {
-                Snapshot.Clear();
+                Snapshot.Clear(keep: true);
                 ExpressionState = ExpressionResumeState.Immediate;
             }
             internal int Index;

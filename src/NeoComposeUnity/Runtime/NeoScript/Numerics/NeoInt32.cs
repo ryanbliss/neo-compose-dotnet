@@ -4,6 +4,7 @@
 #nullable enable
 
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace NeoCompose.Runtime.NeoScript.Numerics
 {
@@ -105,10 +106,12 @@ namespace NeoCompose.Runtime.NeoScript.Numerics
         /// as the compose runtime's <c>| 0</c> reads it. NaN and the
         /// infinities read as 0.
         /// </summary>
-        internal static int Wrap(double value)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static int Wrap(double value) =>
+            value is >= int.MinValue and <= int.MaxValue ? (int)value : WrapOutOfRange(value);
+
+        private static int WrapOutOfRange(double value)
         {
-            if (value is >= int.MinValue and <= int.MaxValue)
-                return (int)value;
             if (double.IsNaN(value) || double.IsInfinity(value))
                 return 0;
             double remainder = System.Math.Truncate(value) % TwoPow32;

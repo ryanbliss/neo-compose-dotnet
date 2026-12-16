@@ -376,7 +376,8 @@ namespace NeoCompose.Runtime
                     : Grid!.LookupCache.ObjectRecord(LayerId, id)?.SourceLayerLinkId;
                 if (sourceLink is null)
                     throw new NSGetterRuntimeError("Layer entry has no owning link.");
-                var owner = NeoLayerLinkRuntime.View(NSGetterEvaluator.EvaluatePointer(new ReferencePointer { type = PointerKind.Reference, valueId = sourceLink }, new NeoScriptScope(0), context), context);
+                NeoValueNode? linkNode = null;
+                var owner = NeoLayerLinkRuntime.View(NSGetterEvaluator.ReadReference(sourceLink, false, ref linkNode, context), context);
                 var list = NeoGeneratedTypesSupport.AsWritable(owner.BackingNode, owner.StorageOwnership).Get<NeoMemberList>(tile ? "Tiles" : "Objects");
                 if (tile && list.ownership == NeoValueOwnership.Asset)
                 {

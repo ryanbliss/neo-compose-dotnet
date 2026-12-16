@@ -78,6 +78,8 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 return Box(removed);
             }
+            if (entry.type == MemberKind.Enum && OptionIdComparison(op, collection, argument, ctx) is { } compared)
+                return compared;
 
             // Probe directly when a single item can decide the result. Otherwise
             // snapshot under the receiver's equality before changing either input.
@@ -167,6 +169,47 @@ namespace NeoCompose.Runtime.NeoScript
                 "IsProperSupersetOf" => Box(!subset && shared == other.Count),
                 "SetEquals" => Box(subset && shared == other.Count),
                 _ => throw new NSGetterRuntimeError($"Unknown Set operation '{op}'."),
+            };
+        }
+
+        // Two enum sets keyed by option id compare by membership alone, so no
+        // entry becomes an enum value and no argument table is built.
+        private static object? OptionIdComparison(string op, object collection, object argument, Context ctx)
+        {
+            if (op is not ("Overlaps" or "IsSupersetOf" or "IsSubsetOf" or "IsProperSubsetOf" or "IsProperSupersetOf" or "SetEquals"))
+                return null;
+            if (OptionIdSet(collection, ctx) is not { } held || OptionIdSet(argument, ctx) is not { } given)
+                return null;
+            if (op == "Overlaps")
+            {
+                foreach (object? option in given)
+                {
+                    if (held.Contains(RuntimeSetKey(option, held, ctx)))
+                        return BoxedTrue;
+                }
+                return BoxedFalse;
+            }
+            // Both sets hold distinct ids, so one containment and the counts decide the rest.
+            bool subsetOf = op is "IsSubsetOf" or "IsProperSubsetOf" or "SetEquals";
+            RuntimeSet smaller = subsetOf ? held : given;
+            RuntimeSet larger = subsetOf ? given : held;
+            bool contained = smaller.Count <= larger.Count;
+            if (contained)
+            {
+                foreach (object? option in smaller)
+                {
+                    if (!larger.Contains(RuntimeSetKey(option, larger, ctx)))
+                    {
+                        contained = false;
+                        break;
+                    }
+                }
+            }
+            return op switch
+            {
+                "IsSubsetOf" or "IsSupersetOf" => Box(contained),
+                "SetEquals" => Box(contained && held.Count == given.Count),
+                _ => Box(contained && smaller.Count < larger.Count),
             };
         }
 

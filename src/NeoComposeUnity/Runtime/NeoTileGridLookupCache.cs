@@ -353,6 +353,16 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>Whether a built layer index read row <paramref name="valueId"/>.</summary>
+        /// <summary>
+        /// Whether a committed plan that writes row <paramref name="valueId"/>
+        /// forgets the placement graph or what was resolved from it. With no
+        /// graph built, every plan drops the layer ids and object layers.
+        /// </summary>
+        internal bool PlacementGraphReads(string valueId) =>
+            primitive.CachedPlacementGraph is { } graph
+                ? graph.Dependencies.Contains(valueId)
+                : objectLayerIds is not null || tileLayerIds is not null || objectLayers.Count != 0;
+
         internal bool DependsOn(string valueId)
         {
             foreach (TileLayerIndex layer in tileLayers.Values)

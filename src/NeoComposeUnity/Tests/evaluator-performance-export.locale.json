@@ -1,0 +1,11 @@
+{
+    "schemaVersion": 1,
+    "projectId": "project-id",
+    "versionId": "version-id",
+    "locale": "en-US",
+    "sourceLocale": null,
+    "formattingSyntax": "smart-format",
+    "values": {
+        "9e557bc0-3f96-5630-ab83-5648d1d6ebb9": "vec"
+    }
+}

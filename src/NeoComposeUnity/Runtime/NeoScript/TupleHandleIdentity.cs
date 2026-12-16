@@ -44,7 +44,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return pending;
             if (value is RuntimeSet set)
                 return set.Source;
-            if (value is object?[] array && runtimeLists.TryGetValue(array, out var list))
+            if (value is object?[] array && runtimeLists.Find(array) is { } list)
                 return list.origin;
             return value;
         }

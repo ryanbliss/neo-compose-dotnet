@@ -65,11 +65,13 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// The detached plan for <paramref name="classId"/>, or null when an
-        /// instance must be built as rows from the start. Only closed,
-        /// non-generic classes whose stored members are scalars, single-selection
-        /// enums and lookups, full Class values, or ordered lists of those
-        /// except lookups qualify; everything else keeps the eager
-        /// construction path.
+        /// instance must be built as rows from the start. A closed,
+        /// non-generic class qualifies. Its scalars, single-selection enums
+        /// and lookups, full Class values and ordered lists of those except
+        /// lookups live in slots. Any other member keeps its default until a
+        /// read or write of it makes the instance rows, so a class that
+        /// computes such a member, or requires one with no default, keeps
+        /// the eager construction path.
         /// </summary>
         internal static DetachedClassPlan? ResolveDetachedClassPlan(
             NeoClient client,
@@ -112,6 +114,7 @@ namespace NeoCompose.Runtime
             if (runtimePlan.genericEnv.Count != 0)
                 return null;
             var slots = new List<DetachedSlot>(runtimePlan.schema.Count);
+            bool unslotted = false;
             foreach (MergedSchemaEntry entry in runtimePlan.schema)
             {
                 Member member = runtimePlan.membersBySchemaKey[entry.schemaKey];
@@ -129,36 +132,37 @@ namespace NeoCompose.Runtime
                     initializer = initializer,
                     hasLiteralDefault = initializer is null && HasExplicitDefaultValue(member),
                 };
-                if (!TryClassifyDetachedMember(client, member, out slot.kind)
-                    || initializer is not null && slot.kind != DetachedSlotKind.Leaf)
+                if (!TryClassifyDetachedSlot(client, slot))
                 {
-                    // A computed Class or List default would build rows of its
-                    // own; only leaf initializers evaluate into a slot.
-                    return null;
-                }
-                switch (member)
-                {
-                    case ClassMember classMember
-                        when slot.hasLiteralDefault && classMember.defaultValue!.value is not null:
-                        // An authored default graph would have to be built as
-                        // rows anyway; a null default reads as null.
+                    // A member no slot holds keeps its class default, and the
+                    // first read or write of it makes the object rows. An
+                    // initializer would run at construction, and a required
+                    // member with no default must be assigned. A default graph
+                    // that holds an initializer row runs it at construction
+                    // too, where constructor parameters are in scope. A
+                    // multi-selection is built as rows from the start.
+                    if (initializer is not null
+                        || !slot.hasLiteralDefault && member.Requirement == NeoMemberRequirementKind.Required
+                        || slot.hasLiteralDefault && DefaultGraphHasInitializer(client, member)
+                        || member is EnumMember { Selection: NeoMemberSelectionKind.Multi }
+                        || member is LookupMember { Selection: NeoMemberSelectionKind.Multi })
+                    {
                         return null;
-                    case ListMember listMember:
-                        if (slot.hasLiteralDefault && listMember.defaultValue!.value is { Length: > 0 })
-                            return null;
-                        // A list entry's lookup read resolves through the
-                        // list's row, which a slot's entries don't have.
-                        if (!client.TryGetMember(listMember.entryMemberId, out Member? entryMember)
-                            || entryMember is ListMember or LookupMember
-                            || !TryClassifyDetachedMember(client, entryMember, out slot.entryKind))
-                        {
-                            return null;
-                        }
-                        slot.entryMember = entryMember;
-                        break;
+                    }
+                    unslotted = true;
+                    continue;
                 }
+                // A computed Class or List default would build rows of its
+                // own; only leaf initializers evaluate into a slot.
+                if (initializer is not null && slot.kind != DetachedSlotKind.Leaf)
+                    return null;
                 slots.Add(slot);
             }
+            // A class with a member no slot holds stays rows when it also has
+            // a List slot. An alias of a List slot reads the slot's current
+            // list, so it would follow a replacement of the field.
+            if (unslotted && slots.Exists(slot => slot.kind == DetachedSlotKind.List))
+                return null;
             var slotByKey = new Dictionary<string, int>(slots.Count, StringComparer.Ordinal);
             for (int index = 0; index < slots.Count; index++)
                 slotByKey.Add(slots[index].schemaKey, index);
@@ -176,6 +180,67 @@ namespace NeoCompose.Runtime
                 slotByKey = slotByKey,
                 requiresConstructor = !string.IsNullOrEmpty(schemaClass.requiredConstructorId),
             };
+        }
+
+        /// <summary>Whether any row reachable from <paramref name="member"/>'s literal default is computed.</summary>
+        private static bool DefaultGraphHasInitializer(NeoClient client, Member member)
+        {
+            MemberValue? root = MemberValueFactory.CreateFromDefault(member, "detached-plan", default, default);
+            if (root is null)
+                return false;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var pending = new Stack<MemberValue>();
+            pending.Push(root);
+            while (pending.Count > 0)
+            {
+                MemberValue row = pending.Pop();
+                if (row.init is not null)
+                    return true;
+                IEnumerable<string>? children = row switch
+                {
+                    ObjectMemberValue obj => obj.value?.Values,
+                    ArrayMemberValue array => array.value,
+                    _ => null,
+                };
+                if (children is null)
+                    continue;
+                foreach (string id in children)
+                {
+                    // Ids only; a literal string that names no row is skipped.
+                    if (id is not null && seen.Add(id) && client.values.TryGetValue(id, out MemberValue? child))
+                        pending.Push(child);
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Whether a slot can hold <paramref name="slot"/>'s member and its default; sets the slot's kinds.</summary>
+        private static bool TryClassifyDetachedSlot(NeoClient client, DetachedSlot slot)
+        {
+            if (!TryClassifyDetachedMember(client, slot.member, out slot.kind))
+                return false;
+            switch (slot.member)
+            {
+                // An authored default graph is rows; a null default reads as null.
+                case ClassMember classMember:
+                    return !slot.hasLiteralDefault || classMember.defaultValue!.value is null;
+                case ListMember listMember:
+                    // A slot's default is an empty list, not entries or null.
+                    if (slot.hasLiteralDefault && listMember.defaultValue!.value is not { Length: 0 })
+                        return false;
+                    // A list entry's lookup read resolves through the
+                    // list's row, which a slot's entries don't have.
+                    if (!client.TryGetMember(listMember.entryMemberId, out Member? entryMember)
+                        || entryMember is ListMember or LookupMember
+                        || !TryClassifyDetachedMember(client, entryMember, out slot.entryKind))
+                    {
+                        return false;
+                    }
+                    slot.entryMember = entryMember;
+                    return true;
+                default:
+                    return true;
+            }
         }
 
         private static bool TryClassifyDetachedMember(
@@ -552,6 +617,56 @@ namespace NeoCompose.Runtime
             buffer.Add(stored);
             target.MarkWritten(index);
             return true;
+        }
+
+        /// <summary>
+        /// Whether an index write of <paramref name="value"/> into
+        /// <paramref name="entries"/> can stay in its slot. Object entries
+        /// change owners, so the array must be the slot's current one and the
+        /// value must be able to join it; <paramref name="value"/> becomes the
+        /// entry the slot stores.
+        /// </summary>
+        internal static bool TryPrepareDetachedListEntry(DetachedArrayOrigin origin, object?[] entries, ref object? value)
+        {
+            NeoScriptObject target = origin.owner;
+            DetachedSlot slot = target.plan.slots[origin.index];
+            if (slot.kind != DetachedSlotKind.List || slot.entryKind != DetachedSlotKind.Class)
+                return true;
+            if (!ReferenceEquals(target.Slot(origin.index), entries)
+                || !TryNormalizeDetachedValue(target, slot.entryMember!, slot.entryKind, value, bareId: false, out object? stored))
+            {
+                return false;
+            }
+            if (stored is NeoScriptObject child)
+            {
+                // An adoption that would close a cycle is the row path's to report.
+                for (NeoScriptObject? cursor = target; cursor is not null; cursor = cursor.owner)
+                {
+                    if (cursor == child)
+                        return false;
+                }
+            }
+            value = stored;
+            return true;
+        }
+
+        /// <summary>
+        /// Stores a prepared entry at <paramref name="entry"/>: the entry it
+        /// replaces leaves the slot's graph and the new one joins it.
+        /// </summary>
+        internal static void ReplaceDetachedListEntry(DetachedArrayOrigin origin, object?[] entries, int entry, object? value)
+        {
+            NeoScriptObject target = origin.owner;
+            if (target.plan.slots[origin.index].entryKind != DetachedSlotKind.Class)
+            {
+                entries[entry] = value;
+                return;
+            }
+            if (entries[entry] is NeoScriptObject previous)
+                previous.owner = null;
+            if (value is NeoScriptObject child)
+                TryAdoptDetachedChild(target, child);
+            entries[entry] = value;
         }
 
         /// <summary>Seals every List slot of <paramref name="target"/> still holding a buffer.</summary>

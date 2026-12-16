@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using NeoCompose.Runtime.Json;
+using NeoCompose.Runtime.NeoScript.Numerics;
 using EvaluationValue = NeoCompose.Runtime.NeoScript.NSGetterEvaluator.ArithmeticValue;
 
 namespace NeoCompose.Runtime.NeoScript
@@ -33,32 +34,60 @@ namespace NeoCompose.Runtime.NeoScript
         // bindings it reads. If a new instruction is unknown to the walker,
         // keep the complete frame as we do for a generator.
         private string[]? queryReads;
+
+        /// <summary>
+        /// Whether a deferred callback's body may read <c>__root__</c> or
+        /// <c>__context__</c> by name, so each call has to bind them. True
+        /// until <see cref="CaptureQuery"/> has walked the body, and for a
+        /// body the walker does not know.
+        /// </summary>
+        internal bool QueryReadsFrame { get; private set; } = true;
+
+        private NeoScriptScope? sharedQueryScope;
+
+        /// <summary>
+        /// The capture of a body known to name no outer variable and neither
+        /// frame parameter: an empty scope that nothing reads or writes by
+        /// name, so every query over the body shares one. Null until
+        /// <see cref="CaptureQuery"/> has walked the body, or when it captures.
+        /// </summary>
+        internal NeoScriptScope? SharedQueryScope => queryReads is { Length: 0 } && !QueryReadsFrame
+            ? sharedQueryScope ??= new NeoScriptScope(new Dictionary<string, object?>(StringComparer.Ordinal))
+            : null;
+
         internal Dictionary<string, object?> CaptureQuery(Instruction[] instructions, NeoScriptScope parent)
         {
-            if (queryReads is null)
-            {
-                var ids = new HashSet<string>(StringComparer.Ordinal);
-                try
-                {
-                    NeoScriptIrWalker.AnyPointer(instructions, pointer =>
-                    {
-                        if (pointer is VariablePointer variable && !Slots.ContainsKey(variable.variableId))
-                            ids.Add(variable.variableId);
-                        return false;
-                    });
-                }
-                catch (NotSupportedException)
-                {
-                    return parent.Materialize();
-                }
-                queryReads = new string[ids.Count];
-                ids.CopyTo(queryReads);
-            }
+            if (queryReads is null && !FindQueryReads(instructions))
+                return parent.Materialize();
             var capture = new Dictionary<string, object?>(queryReads.Length, StringComparer.Ordinal);
             foreach (string id in queryReads)
                 if (parent.TryGetValue(id, out object? value))
                     capture.Add(id, value);
             return capture;
+        }
+
+        // Its own method: the walker's closure would otherwise be allocated
+        // on every capture. False when the walker does not know the IR.
+        private bool FindQueryReads(Instruction[] instructions)
+        {
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            try
+            {
+                NeoScriptIrWalker.AnyPointer(instructions, pointer =>
+                {
+                    if (pointer is VariablePointer variable && !Slots.ContainsKey(variable.variableId))
+                        ids.Add(variable.variableId);
+                    return false;
+                });
+            }
+            catch (NotSupportedException)
+            {
+                return false;
+            }
+            queryReads = new string[ids.Count];
+            ids.CopyTo(queryReads);
+            QueryReadsFrame = ids.Contains(RootParameterId) || ids.Contains(ContextParameterId);
+            return true;
         }
 
         // A synchronous body's scope is idle again before the body's next
@@ -69,6 +98,11 @@ namespace NeoCompose.Runtime.NeoScript
         private NeoScriptScope? pooledScope;
         private bool pooledScopeInUse;
         private object? pooledResolution;
+        // Idle scopes of calls that ran while the pooled one was in use, as
+        // each level of a recursion does.
+        private NeoScriptScope?[]? spareScopes;
+        private int spareCount;
+        private const int MaxSpareScopes = 32;
 
         void ISchemaResolutionSite.ForgetResolution()
         {
@@ -76,6 +110,8 @@ namespace NeoCompose.Runtime.NeoScript
             pooledResolution = null;
             if (!pooledScopeInUse)
                 pooledScope?.ResetLocals();
+            spareScopes = null;
+            spareCount = 0;
         }
 
         /// <summary>
@@ -110,6 +146,183 @@ namespace NeoCompose.Runtime.NeoScript
             }
             AddDeclarations(instructions);
             temporaryListSlots = FindTemporaryListSlots(instructions);
+            body = instructions;
+        }
+
+        // The instructions whose reads decide vectorPrivateSlots.
+        private readonly Instruction[] body;
+
+        // Per slot, whether the body reads its binding only for components.
+        // Null until a vector assignment first asks.
+        private bool[]? vectorPrivateSlots;
+
+        /// <summary>
+        /// Whether every read of <paramref name="slot"/>'s binding in the
+        /// body copies components out of it: a vector operation's operand,
+        /// a component key's receiver, or a tuple item read's tuple, or calls
+        /// it as a delegate. A vector, tuple or delegate only that slot holds
+        /// is then seen by no one else, so a write may reuse it. False
+        /// for a binding a nested body (a closure or query callback) reads,
+        /// which may keep what it read, and for any body the walker does not know.
+        /// </summary>
+        internal bool IsVectorPrivate(int slot) =>
+            (vectorPrivateSlots ??= FindVectorPrivateSlots())[slot];
+
+        private bool[] FindVectorPrivateSlots()
+        {
+            var slots = new bool[Slots.Count];
+            var exposed = new HashSet<string>(StringComparer.Ordinal);
+            var componentReads = new HashSet<Pointer>();
+            try
+            {
+                CollectAssignedLocals(body, componentReads, exposed);
+                // Pre-order: a component reader marks its local before the walk reaches it.
+                NeoScriptIrWalker.AnyPointer(body, pointer => ClassifyVectorRead(pointer, componentReads, exposed));
+            }
+            catch (NotSupportedException)
+            {
+                return slots;
+            }
+            foreach (KeyValuePair<string, int> pair in Slots)
+                slots[pair.Value] = !exposed.Contains(pair.Key);
+            return slots;
+        }
+
+        // Assignment targets are writes, not reads. Loop and deconstruction
+        // bindings save and restore by name, so they count as exposed.
+        private static void CollectAssignedLocals(Instruction[]? instructions, HashSet<Pointer> written, HashSet<string> exposed)
+        {
+            foreach (Instruction instruction in instructions ?? Array.Empty<Instruction>())
+            {
+                switch (instruction)
+                {
+                    case AssignInstruction assign:
+                        if (assign.target.pointer is VariablePointer target)
+                            written.Add(target);
+                        foreach (Variable binding in assign.bindings ?? Array.Empty<Variable>())
+                            exposed.Add(binding.id);
+                        break;
+                    case IfInstruction conditional:
+                        foreach (ConditionalBranch branch in conditional.branches ?? Array.Empty<ConditionalBranch>())
+                            CollectAssignedLocals(branch.instructions, written, exposed);
+                        CollectAssignedLocals(conditional.elseInstructions, written, exposed);
+                        break;
+                    case WhileInstruction loop:
+                        CollectAssignedLocals(loop.instructions, written, exposed);
+                        break;
+                    case ForInstruction loop:
+                        exposed.Add(loop.initializer.id);
+                        if (loop.iterator is AssignInstruction { target: { pointer: VariablePointer iterated } })
+                            written.Add(iterated);
+                        CollectAssignedLocals(loop.instructions, written, exposed);
+                        break;
+                    case ForEachInstruction loop:
+                        exposed.Add(loop.binding.id);
+                        CollectAssignedLocals(loop.instructions, written, exposed);
+                        break;
+                    case SwitchInstruction selection:
+                        foreach (SwitchSection section in selection.sections ?? Array.Empty<SwitchSection>())
+                            CollectAssignedLocals(section.instructions, written, exposed);
+                        CollectAssignedLocals(selection.defaultInstructions, written, exposed);
+                        break;
+                    case TryInstruction guarded:
+                        CollectAssignedLocals(guarded.instructions, written, exposed);
+                        foreach (CatchClause clause in guarded.catches ?? Array.Empty<CatchClause>())
+                            CollectAssignedLocals(clause.instructions, written, exposed);
+                        CollectAssignedLocals(guarded.finallyInstructions, written, exposed);
+                        break;
+                    case CollectionCallInstruction { comparison: { } comparison }:
+                        ExposeReads(comparison.instructions, exposed);
+                        break;
+                }
+            }
+        }
+
+        private static bool ClassifyVectorRead(Pointer pointer, HashSet<Pointer> componentReads, HashSet<string> exposed)
+        {
+            switch (pointer)
+            {
+                case VariablePointer variable:
+                    if (!componentReads.Contains(variable))
+                        exposed.Add(variable.variableId);
+                    break;
+                case FunctionPointer { function: VectorOpFunction operation }:
+                    // Each operand's components are copied out (ReadVectorOperand).
+                    foreach (Pointer argument in operation.info.argPointers ?? Array.Empty<Pointer>())
+                    {
+                        if (argument is VariablePointer operand)
+                            componentReads.Add(operand);
+                    }
+                    break;
+                case KeyOfPointer { keyOf: { pointer: VariablePointer receiver, key: ValuePointer key } }
+                    when key.value?.value is Newtonsoft.Json.Linq.JValue { Value: string name }
+                        && name.Length == 1
+                        && "xyzrgba".IndexOf(name[0]) >= 0:
+                    componentReads.Add(receiver);
+                    break;
+                // A tuple item read hands back the item, never the tuple.
+                case FunctionPointer { function: TupleElementFunction { info: { tuplePointer: VariablePointer tuple } } }:
+                    componentReads.Add(tuple);
+                    break;
+                // A call reads the delegate's target, never hands it on.
+                case CallDelegatePointer { @delegate: VariablePointer callee }:
+                    componentReads.Add(callee);
+                    break;
+                case FunctionPointer { function: var function }:
+                    ExposeCallbackReads(function, exposed);
+                    break;
+                case DelegateClosurePointer closure:
+                    ExposeReads(closure.action.instructions, exposed);
+                    break;
+                case LetPointer let:
+                    foreach (Variable binding in let.bindings)
+                        exposed.Add(binding.id);
+                    break;
+                case OutPointer output:
+                    foreach (Variable binding in output.bindings ?? Array.Empty<Variable>())
+                        exposed.Add(binding.id);
+                    break;
+            }
+            return false;
+        }
+
+        // A callback body may run later from a capture of what it read.
+        private static void ExposeCallbackReads(Function function, HashSet<string> exposed)
+        {
+            switch (function)
+            {
+                case SelectFunction select:
+                    ExposeReads(select.info.function.instructions, exposed);
+                    break;
+                case WhereFunction where:
+                    ExposeReads(where.info.function.instructions, exposed);
+                    break;
+                case FirstFunction first:
+                    ExposeReads(first.info.function?.instructions, exposed);
+                    break;
+                case FirstOrDefaultFunction first:
+                    ExposeReads(first.info.function?.instructions, exposed);
+                    break;
+                case CountFunction count:
+                    ExposeReads(count.info.function?.instructions, exposed);
+                    break;
+                case CollectionQueryFunction query:
+                    ExposeReads(query.info.valueFunction?.instructions, exposed);
+                    ExposeReads(query.info.function?.instructions, exposed);
+                    break;
+            }
+        }
+
+        private static void ExposeReads(Instruction[]? instructions, HashSet<string> exposed)
+        {
+            if (instructions is null)
+                return;
+            NeoScriptIrWalker.AnyPointer(instructions, pointer =>
+            {
+                if (pointer is VariablePointer variable)
+                    exposed.Add(variable.variableId);
+                return false;
+            });
         }
 
         /// <summary>
@@ -314,9 +527,25 @@ namespace NeoCompose.Runtime.NeoScript
         internal NeoScriptScope RentScope()
         {
             if (pooledScopeInUse)
-                return new NeoScriptScope(this);
+                return RentSpareScope();
             pooledScopeInUse = true;
             return pooledScope ??= new NeoScriptScope(this);
+        }
+
+        private NeoScriptScope RentSpareScope()
+        {
+            NeoScriptScope scope;
+            if (spareCount == 0)
+            {
+                scope = new NeoScriptScope(this);
+            }
+            else
+            {
+                scope = spareScopes![--spareCount]!;
+                spareScopes[spareCount] = null;
+            }
+            scope.rentedSpare = true;
+            return scope;
         }
 
         /// <summary>Releases a completed body's scope for the body's next call.</summary>
@@ -330,12 +559,15 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (temporaryListSlots is not null)
                 scope.ReturnTemporaryLists(temporaryListSlots);
-            if (!ReferenceEquals(scope, pooledScope))
+            bool pooled = ReferenceEquals(scope, pooledScope);
+            // An abandoned scope, or one already returned, is not a spare.
+            if (!pooled && (!scope.rentedSpare || spareCount == MaxSpareScopes))
                 return;
             // Only a dynamic binding grows the dictionary.
             if (scope.hasDynamicBindings && scope.BindingCapacity > MaxPooledBindings)
             {
-                pooledScope = null;
+                if (pooled)
+                    pooledScope = null;
             }
             else
             {
@@ -356,8 +588,14 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 scope.hasDynamicBindings = false;
                 scope.ReleaseParent();
+                if (!pooled)
+                {
+                    scope.rentedSpare = false;
+                    (spareScopes ??= new NeoScriptScope?[MaxSpareScopes])[spareCount++] = scope;
+                }
             }
-            pooledScopeInUse = false;
+            if (pooled)
+                pooledScopeInUse = false;
         }
 
         /// <summary>
@@ -367,7 +605,10 @@ namespace NeoCompose.Runtime.NeoScript
         internal void AbandonScope(NeoScriptScope scope)
         {
             if (!ReferenceEquals(scope, pooledScope))
+            {
+                scope.rentedSpare = false;
                 return;
+            }
             pooledScope = null;
             pooledScopeInUse = false;
         }
@@ -406,6 +647,14 @@ namespace NeoCompose.Runtime.NeoScript
         internal bool Read => snapshot is not null;
 
         internal bool IsSnapshot(object?[] list) => ReferenceEquals(snapshot, list);
+
+        internal int Count => count;
+
+        /// <summary>Whether its entries are values, as its snapshot records.</summary>
+        internal bool HoldsValues => values;
+
+        /// <summary>The entry at <paramref name="index"/>, which the caller range-checked against <see cref="Count"/>.</summary>
+        internal object? EntryAt(int index) => entries[index];
 
         // An in-place Sort rewrote this snapshot. Adopt its contents; the full
         // buffer makes the next Add allocate instead of changing the shared array.
@@ -461,7 +710,20 @@ namespace NeoCompose.Runtime.NeoScript
         // the scope, which checks the dictionary's growth first. A frame that
         // binds only slots skips the dictionary's Clear and capacity calls.
         internal bool hasDynamicBindings;
+        // Whether the scope is one its layout rented while its pooled scope
+        // was in use, and takes back as a spare.
+        internal bool rentedSpare;
         private readonly Dictionary<string, object?>? externalBindings;
+        // NeoClient.Materializing, kept so a local read tests it without
+        // the static field's helper call.
+        private readonly NeoClient.MaterializingClient materializing = NeoClient.Materializing;
+
+        /// <summary><see cref="NeoClient.MaterializesRoot"/>.</summary>
+        internal bool MaterializesRoot
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get => materializing.client is not null;
+        }
         /// <summary>
         /// Read-only marks, one per enclosing foreach or catch binding, so a
         /// scan beats hashing every assignment's id. A nested mark of one id
@@ -504,6 +766,9 @@ namespace NeoCompose.Runtime.NeoScript
         private readonly double[] slotNumbers = Array.Empty<double>();
         private readonly byte[] slotKinds = Array.Empty<byte>();
         private int occupiedCount;
+        // Whether a slot may be a list slot: set when one becomes one, and
+        // cleared only when every slot is.
+        private bool mayHoldLists;
 
         internal NeoScriptScope(int capacity = 0)
         {
@@ -611,6 +876,292 @@ namespace NeoCompose.Runtime.NeoScript
                 target.SetEvaluationValue(variable.variableId, value, number);
         }
 
+        /// <summary>
+        /// <see cref="Assign"/> for a number into a slot that holds one,
+        /// under no read-only binding. False, having stored nothing, when
+        /// the general path must decide.
+        /// </summary>
+        internal bool TryAssignNumber(VariablePointer variable, double number)
+        {
+            NeoScriptScope? target = NumberSlotHolder(variable);
+            if (target is null)
+                return false;
+            // Only a mark of this name refuses, as the general path's check does.
+            // A foreach iterator marks the scope a body assigns through.
+            if (IsMarkedReadOnly(variable))
+                return false;
+            target.slotNumbers[variable.runtimeBinding!.Slot] = number;
+            return true;
+        }
+
+        /// <summary>
+        /// Assigns <paramref name="variable"/> <paramref name="info"/>'s
+        /// result for its own number and <paramref name="operand"/>'s, a
+        /// local or a number literal, as reading both operands and then
+        /// <see cref="TryAssignNumber"/> would. Slots are found as
+        /// TryAssignNumber finds them: a read through blocks that hold no
+        /// binding of the name finds the same slot, and outside a
+        /// materializing root it notes nothing. False, having read and
+        /// stored nothing, when the general path must decide.
+        /// </summary>
+        internal bool TryCompoundNumber(VariablePointer variable, Pointer operand, ArithmeticOpInfo info)
+        {
+            if (materializing.client is not null)
+                return false;
+            NeoScriptScope? target = NumberSlotHolder(variable);
+            if (target is null)
+                return false;
+            double right;
+            if (operand is VariablePointer other)
+            {
+                NeoScriptScope? holder = NumberSlotHolder(other);
+                if (holder is null)
+                    return false;
+                right = holder.slotNumbers[other.runtimeBinding!.Slot];
+            }
+            else
+            {
+                right = ((ValuePointer)operand).primitiveNumber;
+            }
+            ref double slot = ref target.slotNumbers[variable.runtimeBinding!.Slot];
+            if (!NSGetterEvaluator.TryApplyNumberStep(info, slot, right, out double number) || IsMarkedReadOnly(variable))
+                return false;
+            slot = number;
+            return true;
+        }
+
+        /// <summary>
+        /// The number <paramref name="variable"/>'s slot holds, as reading it
+        /// as an operand would, when <see cref="TryAssignNumber"/> could then
+        /// store into that slot: outside a materializing root, which notes
+        /// reads, and under no read-only mark of the name. False, having
+        /// read nothing, when the general path must decide.
+        /// </summary>
+        internal bool TryReadCompoundTarget(VariablePointer variable, out double number)
+        {
+            NeoScriptScope? target = materializing.client is null ? NumberSlotHolder(variable) : null;
+            if (target is null || IsMarkedReadOnly(variable))
+            {
+                number = 0;
+                return false;
+            }
+            number = target.slotNumbers[variable.runtimeBinding!.Slot];
+            return true;
+        }
+
+        // The scope whose number slot holds the variable, through blocks
+        // that hold no binding of its name; else null.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private NeoScriptScope? NumberSlotHolder(VariablePointer variable)
+        {
+            NeoScriptVariableBinding? binding = variable.runtimeBinding;
+            if (binding is null)
+                return null;
+            NeoScriptScope target = this;
+            while (!ReferenceEquals(binding.Layout, target.layout))
+            {
+                // Assign passes a block that holds no binding of the name.
+                if (!target.block
+                    || target.hasDynamicBindings
+                    || target.externalBindings is not null
+                    || !LacksSlot(variable, target.layout))
+                {
+                    return null;
+                }
+                target = target.parentScope!;
+            }
+            return target.slotKinds[binding.Slot] == NumberSlot ? target : null;
+        }
+
+        /// <summary>
+        /// <see cref="Assign"/> for text into a slot that holds a value
+        /// other than an out reference, under no read-only binding of the
+        /// name. False, having stored nothing, when the general path must decide.
+        /// </summary>
+        internal bool TryAssignText(VariablePointer variable, string text)
+        {
+            NeoScriptVariableBinding? binding = variable.runtimeBinding;
+            if (binding is null)
+                return false;
+            NeoScriptScope target = this;
+            while (!ReferenceEquals(binding.Layout, target.layout))
+            {
+                // Assign passes a block that holds no binding of the name.
+                if (!target.block
+                    || target.hasDynamicBindings
+                    || target.externalBindings is not null
+                    || !LacksSlot(variable, target.layout))
+                {
+                    return false;
+                }
+                target = target.parentScope!;
+            }
+            int slot = binding.Slot;
+            if (target.slotKinds[slot] != ValueSlot || target.slotValues[slot].value is NeoOutReference)
+                return false;
+            if (IsMarkedReadOnly(variable))
+                return false;
+            target.SetSlotValue(slot, text);
+            return true;
+        }
+
+        /// <summary>
+        /// Appends <paramref name="suffix"/> to the text this frame's own
+        /// slot holds for <paramref name="variable"/>, under no read-only
+        /// mark of the name. False, having stored nothing, when the general
+        /// read and <see cref="TryAssignText"/> must decide.
+        /// </summary>
+        internal bool TryAppendOwnText(VariablePointer variable, string suffix)
+        {
+            NeoScriptVariableBinding? binding = variable.runtimeBinding;
+            if (binding is null || !ReferenceEquals(binding.Layout, layout) || materializing.client is not null)
+                return false;
+            int slot = binding.Slot;
+            if (slotKinds[slot] != ValueSlot || slotValues[slot].value is not string text)
+                return false;
+            if (IsMarkedReadOnly(variable))
+                return false;
+            SetSlotValue(slot, string.Concat(text, suffix));
+            return true;
+        }
+
+        /// <summary>
+        /// Adds <paramref name="by"/> to the Int this frame's own number slot
+        /// holds for <paramref name="variable"/>, wrapping as unchecked int
+        /// arithmetic does. False, having stored nothing, when the general
+        /// read and <see cref="TryAssignNumber"/> must decide.
+        /// </summary>
+        internal bool TryStepOwnNumber(VariablePointer variable, long by)
+        {
+            NeoScriptVariableBinding? binding = variable.runtimeBinding;
+            if (binding is null || !ReferenceEquals(binding.Layout, layout) || materializing.client is not null)
+                return false;
+            int slot = binding.Slot;
+            if (slotKinds[slot] != NumberSlot)
+                return false;
+            if (IsMarkedReadOnly(variable))
+                return false;
+            slotNumbers[slot] = unchecked((int)(NeoInt32.Wrap(slotNumbers[slot]) + by));
+            return true;
+        }
+
+        // Per slot, a vector or color payload that nothing but this frame
+        // holds: the slot itself, while it holds it. Kept across resets, so a
+        // re-entered declaration fills it again rather than allocating.
+        private object?[]? ownedVectors;
+
+        /// <summary>
+        /// The slot this frame's declaration of <paramref name="variable"/>
+        /// stores into, when a vector may be written into that slot's own
+        /// buffer (<see cref="IsVectorBufferSlot"/>); else -1.
+        /// </summary>
+        internal int VectorDeclarationSlot(Variable variable)
+        {
+            NeoScriptVariableBinding? binding = variable.runtimeBinding;
+            if (binding is null || !ReferenceEquals(binding.Layout, layout))
+                return -1;
+            return IsVectorBufferSlot(binding.Slot) ? binding.Slot : -1;
+        }
+
+        /// <summary>
+        /// The frame whose value slot <paramref name="variable"/> assigns, as
+        /// <see cref="Assign"/> finds it, when a vector may be written into
+        /// that slot's own buffer: the slot holds no out reference and no
+        /// read-only mark names the binding. Else null.
+        /// </summary>
+        internal NeoScriptScope? VectorAssignmentHolder(VariablePointer variable)
+        {
+            NeoScriptVariableBinding? binding = variable.runtimeBinding;
+            if (binding is null)
+                return null;
+            NeoScriptScope target = this;
+            while (!ReferenceEquals(binding.Layout, target.layout))
+            {
+                // Assign passes a block that holds no binding of the name.
+                if (!target.block
+                    || target.hasDynamicBindings
+                    || target.externalBindings is not null
+                    || !LacksSlot(variable, target.layout))
+                {
+                    return null;
+                }
+                target = target.parentScope!;
+            }
+            int slot = binding.Slot;
+            if (target.slotKinds[slot] != ValueSlot
+                || target.slotValues[slot].value is NeoOutReference
+                || !target.IsVectorBufferSlot(slot)
+                || IsMarkedReadOnly(variable))
+            {
+                return null;
+            }
+            return target;
+        }
+
+        // Whether a vector may be written into the slot's own buffer: the body
+        // reads the binding only for components, and nothing records what this
+        // frame stores (a materializing root notes reads, a generator retains).
+        private bool IsVectorBufferSlot(int slot) =>
+            materializing.client is null
+            && retention is null
+            && layout!.IsVectorPrivate(slot);
+
+        /// <summary>The buffer <paramref name="slot"/> owns, or null, for the caller to fill.</summary>
+        internal ref object? OwnedVector(int slot) =>
+            ref (ownedVectors ??= new object?[slotKinds.Length])[slot];
+
+        /// <summary>Stores the buffer <paramref name="slot"/> owns as the slot's value.</summary>
+        internal void StoreOwnedVector(int slot) => SetSlotValue(slot, ownedVectors![slot]);
+
+        /// <summary>
+        /// What the value slot <paramref name="variable"/> names holds, as
+        /// stored (an out reference is not read through), found as
+        /// <see cref="ReadVariable"/> finds it: through blocks that hold no
+        /// binding of the name. Outside a materializing root, which notes
+        /// reads. False, having read nothing, when the general read must decide.
+        /// </summary>
+        internal bool TryReadSlotValue(VariablePointer variable, out object? value)
+        {
+            value = null;
+            NeoScriptVariableBinding? binding = variable.runtimeBinding;
+            if (binding is null || materializing.client is not null)
+                return false;
+            NeoScriptScope target = this;
+            while (!ReferenceEquals(binding.Layout, target.layout))
+            {
+                if (!target.block
+                    || target.hasDynamicBindings
+                    || target.externalBindings is not null
+                    || !LacksSlot(variable, target.layout))
+                {
+                    return false;
+                }
+                target = target.parentScope!;
+            }
+            int slot = binding.Slot;
+            if (target.slotKinds[slot] != ValueSlot)
+                return false;
+            value = target.slotValues[slot].value;
+            return true;
+        }
+
+        // Whether BindSlot already found that the layout declares no slot for the variable.
+        private static bool LacksSlot(VariablePointer variable, NeoScriptScopeLayout? layout)
+        {
+            if (layout is null)
+                return true;
+            var absent = variable.absentLayouts;
+            if (absent is not null)
+            {
+                foreach (var known in absent)
+                {
+                    if (ReferenceEquals(known, layout))
+                        return true;
+                }
+            }
+            return false;
+        }
+
         private bool ContainsDynamicLocal(string bindingId) =>
             externalBindings?.ContainsKey(bindingId) ?? (bindings!.Count != 0 && bindings.ContainsKey(bindingId));
 
@@ -657,13 +1208,21 @@ namespace NeoCompose.Runtime.NeoScript
             SetSlotValue(index, value);
         }
 
+        /// <summary><see cref="SetParameter(int, object)"/> for an unboxed number.</summary>
+        internal void SetParameter(int index, double number) => SetSlotNumber(index, number);
+
         private void SetSlot(int slot, object? value, double number)
         {
-            if (!ReferenceEquals(value, EvaluationValue.BareNumber))
+            if (!EvaluationValue.IsBare(value))
             {
                 SetSlotValue(slot, value);
                 return;
             }
+            SetSlotNumber(slot, number);
+        }
+
+        private void SetSlotNumber(int slot, double number)
+        {
             byte kind = slotKinds[slot];
             if (kind != NumberSlot)
             {
@@ -707,8 +1266,18 @@ namespace NeoCompose.Runtime.NeoScript
         /// </summary>
         internal LocalList? ReadLocalList(VariablePointer variable)
         {
+            // Only a list slot holds one, so a chain without any finds none
+            // whatever binds the name, without hashing a dynamic binding.
+            NeoScriptScope? holder = this;
+            while (holder is not null && !holder.mayHoldLists)
+                holder = holder.parentScope;
+            if (holder is null)
+                return null;
             for (NeoScriptScope? scope = this; scope is not null; scope = scope.Parent)
             {
+                var binding = variable.runtimeBinding;
+                if (binding is not null && !ReferenceEquals(binding.Layout, scope.layout) && scope.KnownAbsent(variable))
+                    continue;
                 int slot = scope.OccupiedSlot(variable);
                 if (slot >= 0)
                     return scope.slotKinds[slot] == ListSlot ? (LocalList)scope.slotValues[slot].value! : null;
@@ -716,6 +1285,33 @@ namespace NeoCompose.Runtime.NeoScript
                     return null;
             }
             return null;
+        }
+
+        /// <summary>
+        /// <see cref="ReadLocalList"/> when this frame's own slot holds the
+        /// list, where <see cref="AssignLocalList"/> would store it too; else null.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal LocalList? ReadOwnLocalList(VariablePointer variable)
+        {
+            var binding = variable.runtimeBinding;
+            if (binding is null || !ReferenceEquals(binding.Layout, layout) || slotKinds[binding.Slot] != ListSlot)
+                return null;
+            return (LocalList)slotValues[binding.Slot].value!;
+        }
+
+        /// <summary>
+        /// Whether this frame's own slot holds the variable as a value or a
+        /// number, where <see cref="ReadLocalList"/> stops and finds no list.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool HoldsOwnNonList(VariablePointer variable)
+        {
+            var binding = variable.runtimeBinding;
+            if (binding is null || !ReferenceEquals(binding.Layout, layout))
+                return false;
+            byte kind = slotKinds[binding.Slot];
+            return kind != EmptySlot && kind != ListSlot;
         }
 
         /// <summary>
@@ -735,6 +1331,7 @@ namespace NeoCompose.Runtime.NeoScript
                     {
                         target.SetSlotValue(slot, list);
                         target.slotKinds[slot] = ListSlot;
+                        target.mayHoldLists = true;
                     }
                     return true;
                 }
@@ -748,9 +1345,33 @@ namespace NeoCompose.Runtime.NeoScript
         internal void SetEvaluationValue(Variable variable, object? value, double number) =>
             SetEvaluationValue(variable.id, ref variable.runtimeBinding, value, number);
 
+        /// <summary><see cref="SetEvaluationValue(Variable, object, double)"/> for a bare number.</summary>
+        internal void SetNumber(Variable variable, double number, object bareNumber)
+        {
+            NeoScriptVariableBinding? binding = variable.runtimeBinding;
+            if (binding is not null && ReferenceEquals(binding.Layout, layout))
+                SetSlotNumber(binding.Slot, number);
+            else
+                SetEvaluationValue(variable.id, ref variable.runtimeBinding, bareNumber, number);
+        }
+
         /// <summary>Binds a <c>foreach</c> variable to its next entry.</summary>
         internal void SetLocal(LoopBinding loopBinding, object? value) =>
             SetEvaluationValue(loopBinding.id, ref loopBinding.runtimeBinding, value, 0);
+
+        /// <summary>
+        /// <see cref="SetLocal(LoopBinding, object)"/> for a number no box
+        /// holds, so the body's arithmetic reads it unboxed.
+        /// </summary>
+        /// <param name="bareNumber">The context's <see cref="NSGetterEvaluator.ArithmeticValue.BareNumber"/>.</param>
+        internal void SetLocalNumber(LoopBinding loopBinding, double number, object bareNumber)
+        {
+            NeoScriptVariableBinding? binding = loopBinding.runtimeBinding;
+            if (binding is not null && ReferenceEquals(binding.Layout, layout))
+                SetSlotNumber(binding.Slot, number);
+            else
+                SetEvaluationValue(loopBinding.id, ref loopBinding.runtimeBinding, bareNumber, number);
+        }
 
         // The declaration's slot is cached on it, so a rebinding hashes nothing.
         private void SetEvaluationValue(string bindingId, ref NeoScriptVariableBinding? cachedBinding, object? value, double number)
@@ -792,7 +1413,7 @@ namespace NeoCompose.Runtime.NeoScript
             out bool remembered,
             ref NSGetterEvaluator.RowReference? rowAlias)
         {
-            if (NeoClient.TracksLocalTaint)
+            if (materializing.client is not null && NeoClient.TracksLocalTaint)
                 NeoClient.NoteLocalRead(variable.variableId);
             for (NeoScriptScope? scope = this; scope is not null; scope = scope.Parent)
             {
@@ -827,6 +1448,47 @@ namespace NeoCompose.Runtime.NeoScript
             found = false;
             remembered = false;
             return null;
+        }
+
+        /// <summary>
+        /// The list a slot local holds as a plain value, when
+        /// <see cref="RememberListAlias"/> recorded that it aliases no row in
+        /// <paramref name="aliasIndex"/> since no list became an alias: what
+        /// <see cref="ReadVariable"/> finds, remembered, with no row alias.
+        /// The slot is found as <see cref="NumberSlotHolder"/> finds it, and
+        /// outside a materializing root a read notes nothing. Else null.
+        /// </summary>
+        internal object?[]? ReadRememberedList(VariablePointer variable, object aliasIndex)
+        {
+            NeoScriptVariableBinding? binding = variable.runtimeBinding;
+            if (binding is null || materializing.client is not null)
+                return null;
+            NeoScriptScope target = this;
+            while (!ReferenceEquals(binding.Layout, target.layout))
+            {
+                if (!target.block
+                    || target.hasDynamicBindings
+                    || target.externalBindings is not null
+                    || !LacksSlot(variable, target.layout))
+                {
+                    return null;
+                }
+                target = target.parentScope!;
+            }
+            int slot = binding.Slot;
+            if (target.slotKinds[slot] != ValueSlot)
+                return null;
+            ref Slot stored = ref target.slotValues[slot];
+            // An exact list type is one compare; any other value is left to the general read.
+            if (stored.value is not { } value
+                || value.GetType() != typeof(object[])
+                || stored.aliasEpoch != NSGetterEvaluator.CollectionAliasEpoch
+                || !ReferenceEquals(stored.aliasIndex, aliasIndex)
+                || stored.rowAlias is not null)
+            {
+                return null;
+            }
+            return (object?[])value;
         }
 
         /// <summary>
@@ -869,14 +1531,60 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         /// <summary><see cref="ReadVariable"/> for arithmetic: false unless the variable holds a number.</summary>
-        internal bool TryReadNumber(VariablePointer variable, out double number)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool TryReadNumber(VariablePointer variable, out double number) =>
+            TryReadOwnNumber(variable, out number) || TryReadChainedNumber(variable, out number);
+
+        /// <summary>The usual number read: this frame's own number slot.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool TryReadOwnNumber(VariablePointer variable, out double number)
         {
-            if (NeoClient.TracksLocalTaint)
+            var binding = variable.runtimeBinding;
+            if (binding is not null && ReferenceEquals(binding.Layout, layout) && materializing.client is null)
+            {
+                int slot = binding.Slot;
+                if (slotKinds[slot] == NumberSlot)
+                {
+                    number = slotNumbers[slot];
+                    return true;
+                }
+            }
+            number = 0;
+            return false;
+        }
+
+        /// <summary>
+        /// What this frame's own slot holds when that is a plain value, as
+        /// stored: an out reference is not read through.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool TryReadOwnValue(VariablePointer variable, out object? value)
+        {
+            var binding = variable.runtimeBinding;
+            if (binding is not null && ReferenceEquals(binding.Layout, layout) && materializing.client is null)
+            {
+                int slot = binding.Slot;
+                if (slotKinds[slot] == ValueSlot)
+                {
+                    value = slotValues[slot].value;
+                    return true;
+                }
+            }
+            value = null;
+            return false;
+        }
+
+        /// <summary><see cref="TryReadNumber"/> through the scope chain.</summary>
+        internal bool TryReadChainedNumber(VariablePointer variable, out double number)
+        {
+            if (materializing.client is not null && NeoClient.TracksLocalTaint)
                 NeoClient.NoteLocalRead(variable.variableId);
             for (NeoScriptScope? scope = this; scope is not null; scope = scope.Parent)
             {
                 // OccupiedSlot, reading the slot's kind once.
                 var binding = variable.runtimeBinding;
+                if (binding is not null && !ReferenceEquals(binding.Layout, scope.layout) && scope.KnownAbsent(variable))
+                    continue;
                 int slot = binding is not null && ReferenceEquals(binding.Layout, scope.layout)
                     ? binding.Slot
                     : scope.BindSlot(variable);
@@ -919,6 +1627,22 @@ namespace NeoCompose.Runtime.NeoScript
         // A read's scope chain is lexical, so the layouts a pointer walks
         // through without a slot are few and are remembered, not rehashed.
         private const int MaxAbsentLayouts = 4;
+
+        // Whether this frame neither declares the variable nor binds it
+        // dynamically, the miss BindSlot and TryGetDynamicValue would find.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private bool KnownAbsent(VariablePointer variable)
+        {
+            var absent = variable.absentLayouts;
+            if (absent is null || externalBindings is not null || layout is null || bindings!.Count > 0)
+                return false;
+            foreach (var known in absent)
+            {
+                if (ReferenceEquals(known, layout))
+                    return true;
+            }
+            return false;
+        }
 
         private int BindSlot(VariablePointer variable)
         {
@@ -989,6 +1713,8 @@ namespace NeoCompose.Runtime.NeoScript
                     slotValues[i].rowAlias = null;
                     occupiedCount--;
                 }
+                if (keptSlot < 0 && keptParameters == 0)
+                    mayHoldLists = false;
             }
             externalBindings?.Clear();
             ClearReadOnlyMarks();
@@ -1025,6 +1751,51 @@ namespace NeoCompose.Runtime.NeoScript
                 return true;
             }
             return bindings!.Remove(bindingId);
+        }
+
+        /// <summary>
+        /// <see cref="Remove(string)"/> through the slot the binding cached
+        /// for this scope's layout, which is the one hashing its id finds.
+        /// </summary>
+        internal bool Remove(LoopBinding loopBinding)
+        {
+            var binding = loopBinding.runtimeBinding;
+            if (binding is null || externalBindings is not null || !ReferenceEquals(binding.Layout, layout))
+                return Remove(loopBinding.id);
+            int slot = binding.Slot;
+            if (slotKinds[slot] != EmptySlot)
+            {
+                slotKinds[slot] = EmptySlot;
+                slotValues[slot].value = null;
+                slotValues[slot].aliasIndex = null;
+                slotValues[slot].rowAlias = null;
+                occupiedCount--;
+                return true;
+            }
+            return bindings!.Count != 0 && bindings.Remove(loopBinding.id);
+        }
+
+        /// <summary><see cref="TryGetValue(string, out object)"/> through the binding's cached slot.</summary>
+        internal bool TryGetValue(LoopBinding loopBinding, out object? value)
+        {
+            var binding = loopBinding.runtimeBinding;
+            if (binding is null || externalBindings is not null || !ReferenceEquals(binding.Layout, layout))
+                return TryGetValue(loopBinding.id, out value);
+            int slot = binding.Slot;
+            if (slotKinds[slot] != EmptySlot)
+            {
+                value = NeoOutReference.Value(SlotValue(slot));
+                return true;
+            }
+            if (bindings!.Count > 0 && bindings.TryGetValue(loopBinding.id, out var stored))
+            {
+                value = NeoOutReference.Value(stored.Box());
+                return true;
+            }
+            if (Parent is not null)
+                return Parent.TryGetValue(loopBinding.id, out value);
+            value = null;
+            return false;
         }
 
         internal bool TryGetValue(string bindingId, out object? value)
@@ -1085,10 +1856,37 @@ namespace NeoCompose.Runtime.NeoScript
         {
             for (int index = readOnlyMarkCount - 1; index >= 0; index--)
             {
-                if (string.Equals(readOnlyMarks[index].bindingId, bindingId))
+                string? marked = readOnlyMarks[index].bindingId;
+                if (ReferenceEquals(marked, bindingId))
+                    return index;
+                // Short names of one length are common: a differing first
+                // character rejects without the full comparison's call.
+                if (marked is not null
+                    && bindingId is not null
+                    && (marked.Length != bindingId.Length || marked.Length != 0 && marked[0] != bindingId[0]))
+                {
+                    continue;
+                }
+                if (string.Equals(marked, bindingId))
                     return index;
             }
             return -1;
+        }
+
+        /// <summary>
+        /// <see cref="TryGetReadOnlyError"/> without its error. Marks are
+        /// rare, so the usual chain answers from its counts without a call.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private bool IsMarkedReadOnly(VariablePointer variable)
+        {
+            // One walk: TryGetReadOnlyError's, which skips unmarked scopes.
+            for (NeoScriptScope? scope = this; scope is not null; scope = scope.parentScope)
+            {
+                if (scope.readOnlyMarkCount != 0 && scope.ReadOnlyMarkIndex(variable.variableId) >= 0)
+                    return true;
+            }
+            return false;
         }
 
         internal bool TryGetReadOnlyError(string bindingId, out string? error)
@@ -1121,6 +1919,41 @@ namespace NeoCompose.Runtime.NeoScript
             for (int slot = 0; slot < slotKinds.Length; slot++)
                 if (slotKinds[slot] != EmptySlot)
                     owner.Track(SlotValue(slot));
+        }
+
+        /// <summary>
+        /// Makes rows for the detached objects this frame's own bindings hold.
+        /// A suspended frame keeps them past this turn, as it keeps the rows
+        /// an object built as rows has, so its cleanup collects them alike.
+        /// </summary>
+        internal void AttachDetachedBindings(NSGetterEvaluator.Context ctx)
+        {
+            List<NeoScriptObject>? detached = null;
+            if (externalBindings is not null)
+            {
+                foreach (object? value in externalBindings.Values)
+                {
+                    if (value is NeoScriptObject { attachedId: null } local)
+                        (detached ??= new()).Add(local);
+                }
+            }
+            else
+            {
+                foreach (EvaluationValue binding in bindings!.Values)
+                {
+                    if (binding.Box() is NeoScriptObject { attachedId: null } local)
+                        (detached ??= new()).Add(local);
+                }
+            }
+            for (int slot = 0; slot < slotKinds.Length; slot++)
+            {
+                if (slotKinds[slot] == ValueSlot && slotValues[slot].value is NeoScriptObject { attachedId: null } local)
+                    (detached ??= new()).Add(local);
+            }
+            if (detached is null)
+                return;
+            foreach (NeoScriptObject local in detached)
+                NSGetterEvaluator.AttachDetached(local, ctx);
         }
 
         internal Dictionary<string, object?> Materialize()

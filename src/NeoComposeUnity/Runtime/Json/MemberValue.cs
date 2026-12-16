@@ -327,8 +327,7 @@ namespace NeoCompose.Runtime.Json
         /// <summary>
         /// Why a closed identity binding can't be a box's held type, or null
         /// (§1.3): no top-level nullable, no interface, <c>ValueType</c> or
-        /// <c>Enum</c>, no action at any depth, and Dictionary keys of
-        /// <c>string</c> or an enum.
+        /// <c>Enum</c>, and no action at any depth.
         /// </summary>
         private static string? BoxViolation(TypeBinding binding)
         {

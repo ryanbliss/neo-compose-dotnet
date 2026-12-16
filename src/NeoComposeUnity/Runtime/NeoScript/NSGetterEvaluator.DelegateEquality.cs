@@ -100,12 +100,13 @@ namespace NeoCompose.Runtime.NeoScript
             if (value.valueId is { } id)
             {
                 object? receiver = ResolveValueIfId(id, ctx);
+                // Resolved once for this delegate, so no site keeps the answer.
                 var pointer = new CallFunctionPointer
                 {
                     memberId = member,
-                    receiver = new CallReceiver { kind = CallReceiverKind.Instance, pointer = Constant(receiver) },
+                    receiver = new CallReceiver { kind = CallReceiverKind.Instance },
                 };
-                member = ResolveCallTarget(pointer, receiver, ctx)?.memberId ?? member;
+                member = ResolveFunctionMemberId(pointer, receiver, ctx, out _, out _) ?? member;
             }
             var result = new DelegateImplementation(ctx.client.SchemaResolution, member, construction);
             value.identityResolution = result;
