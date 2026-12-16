@@ -3652,29 +3652,36 @@ namespace NeoCompose.Runtime
             const string systemPrefix = "system_";
             bool isSystemRecord = rootId.StartsWith(systemPrefix, StringComparison.Ordinal);
             int rootStart = isSystemRecord ? systemPrefix.Length : 0;
-            int rootLength = rootId.Length - rootStart;
-            int rootBytes = Encoding.UTF8.GetByteCount(rootId.AsSpan(rootStart));
-            int sourceBytes = sourceIdentity is null ? 0 : 1 + Encoding.UTF8.GetByteCount(sourceIdentity);
-            int inputLength = namespaceBytes.Length + rootBytes + sourceBytes;
-            Span<byte> input = inputLength <= 512 ? stackalloc byte[inputLength] : new byte[inputLength];
+            // A char encodes to at most three bytes. Sizing for that, not
+            // for a count of each string, encodes every string once.
+            int capacity = namespaceBytes.Length + 3 * (rootId.Length - rootStart)
+                + (sourceIdentity is null ? 0 : 1 + 3 * sourceIdentity.Length);
+            Span<byte> input = capacity <= 2048 ? stackalloc byte[capacity] : new byte[capacity];
             namespaceBytes.AsSpan().CopyTo(input);
-            Encoding.UTF8.GetBytes(rootId.AsSpan(rootStart, rootLength), input.Slice(namespaceBytes.Length));
+            int length = namespaceBytes.Length;
+            length += Encoding.UTF8.GetBytes(rootId.AsSpan(rootStart), input.Slice(length));
             if (sourceIdentity is not null)
             {
-                int separator = namespaceBytes.Length + rootBytes;
-                input[separator] = (byte)':';
-                Encoding.UTF8.GetBytes(sourceIdentity.AsSpan(), input.Slice(separator + 1));
+                input[length++] = (byte)':';
+                length += Encoding.UTF8.GetBytes(sourceIdentity.AsSpan(), input.Slice(length));
             }
             Span<byte> hash = stackalloc byte[20];
-            if (!sha1.TryComputeHash(input, hash, out _))
+            if (!sha1.TryComputeHash(input.Slice(0, length), hash, out _))
                 throw new InvalidOperationException("Could not derive a value identity.");
             hash[6] = (byte)((hash[6] & 0x0f) | 0x50);
             hash[8] = (byte)((hash[8] & 0x3f) | 0x80);
-            string valueId = new Guid(
-                (hash[0] << 24) | (hash[1] << 16) | (hash[2] << 8) | hash[3],
-                (short)((hash[4] << 8) | hash[5]),
-                (short)((hash[6] << 8) | hash[7]),
-                hash[8], hash[9], hash[10], hash[11], hash[12], hash[13], hash[14], hash[15]).ToString();
+            // The UUID's text is its first sixteen bytes in order.
+            const string hex = "0123456789abcdef";
+            Span<char> text = stackalloc char[36];
+            int at = 0;
+            for (int index = 0; index < 16; index++)
+            {
+                if (index is 4 or 6 or 8 or 10)
+                    text[at++] = '-';
+                text[at++] = hex[hash[index] >> 4];
+                text[at++] = hex[hash[index] & 0x0f];
+            }
+            string valueId = new string(text);
             return isSystemRecord ? systemPrefix + valueId : valueId;
         }
     }
