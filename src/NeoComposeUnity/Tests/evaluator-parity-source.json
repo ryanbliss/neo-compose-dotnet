@@ -751,6 +751,10 @@
   "public static int EsLongClearRefill() { ElTagged t = ElHold.T; t.A.Clear(); int r = 0; for (int i = 0; i < 16; i++) { t.A.Add((ElTag)(i * 3 % 20)); r = (r * 7 + t.A.Count + (t.A.Contains(.E9) ? 50 : 0)) % 1000003; } t.A.Clear(); r = (r * 7 + t.A.Count + (t.A.Contains(.E9) ? 50 : 0)) % 1000003; for (int i = 0; i < 14; i++) { t.A.Add((ElTag)(19 - i * 3 % 20)); r = (r * 7 + t.A.Count + (t.A.Contains(.E10) ? 50 : 0)) % 1000003; } int h = 0; foreach (ElTag g in t.A) { h = (h * 31 + (int)g + 1) % 1000003; } int c = t.A.Count; t.A.Clear(); return (r * 31 + h) % 1000003 * 100 + c; }",
   "public static int DisposeMidRunLoop(int k) { List<int> l = [1, 2, 3]; int s = 0; foreach (int x in l) { Debug.Log(x); s += x * k; } return s; }",
   "public static int DisposeMidRunCount(int k) { return DmHold.L.Where(x => { Debug.Log(x); return x * k > 0; }).Count(); }",
+  "public static int DisposeOtherLoop(int k) { List<int> l = [1, 2, 3]; if (k > 0) { l = DmHold.L; } int s = 0; foreach (int x in l) { Debug.Log(x); s += x; } return s; }",
+  "public static int rvopus3FourSetChurn() { EsHold.S.Clear(); EsHold.T.Clear(); WrHold.T.Scratch.Clear(); ElHold.T.A.Clear(); int r = 0; for (int i = 0; i < 200; i++) { int k = i * 13 % 70; if (EsHold.S.Add((EsTag)k)) { r += 1; } if (EsHold.T.Add((EsTag)((k + 3) % 70))) { r += 3; } if (WrHold.T.Scratch.Add((EsTag)((k * 5) % 70))) { r += 7; } if (ElHold.T.A.Add((ElTag)(i % 20))) { r += 11; } if (i % 4 == 1) { if (EsHold.S.Remove((EsTag)((k + 11) % 70))) { r += 100; } if (EsHold.T.Remove((EsTag)((k + 2) % 70))) { r += 300; } if (WrHold.T.Scratch.Remove((EsTag)(k % 70))) { r += 700; } if (ElHold.T.A.Remove((ElTag)((i * 3) % 20))) { r += 1100; } } r = r % 1000003; } int h = 0; foreach (EsTag g in EsHold.S) { h = (h * 31 + (int)g + 1) % 1000003; } foreach (EsTag g in EsHold.T) { h = (h * 37 + (int)g + 1) % 1000003; } foreach (EsTag g in WrHold.T.Scratch) { h = (h * 41 + (int)g + 1) % 1000003; } foreach (ElTag g in ElHold.T.A) { h = (h * 43 + (int)g + 1) % 1000003; } int c = EsHold.S.Count + EsHold.T.Count * 3 + WrHold.T.Scratch.Count * 7 + ElHold.T.A.Count * 11; EsHold.S.Clear(); EsHold.T.Clear(); WrHold.T.Scratch.Clear(); ElHold.T.A.Clear(); return (h * 7 + r) % 1000003 * 1000 + c; }",
+  "public static int rvopus3AliasLongSet() { EsHold.S.Clear(); for (int i = 0; i < 30; i++) { EsHold.S.Add((EsTag)i); } Set<EsTag> a = EsHold.S; int r = 0; r += a.Remove(.T5) ? 1 : 0; r += EsHold.S.Contains(.T5) ? 2 : 0; r += EsHold.S.Add(.T5) ? 4 : 0; r += a.Contains(.T5) ? 8 : 0; r += a.Add(.T5) ? 16 : 0; r += EsHold.S.Remove(.T40) ? 32 : 0; a.Clear(); r += EsHold.S.Add(.T5) ? 64 : 0; for (int i = 0; i < 20; i++) { a.Add((EsTag)(i + 10)); } r += EsHold.S.Contains(.T5) ? 128 : 0; r += EsHold.S.Remove(.T5) ? 256 : 0; r += a.Contains(.T5) ? 512 : 0; int c = EsHold.S.Count; EsHold.S.Clear(); return r * 100 + c; }",
+  "public static int rvopus3ShrinkAcrossMin() { EsHold.T.Clear(); for (int i = 0; i < 13; i++) { EsHold.T.Add((EsTag)i); } int r = 0; r += EsHold.T.Remove(.T0) ? 1 : 0; r += EsHold.T.Remove(.T0) ? 2 : 0; r += EsHold.T.Add(.T0) ? 4 : 0; r += EsHold.T.Remove(.T1) ? 8 : 0; r += EsHold.T.Remove(.T2) ? 16 : 0; r += EsHold.T.Add(.T2) ? 32 : 0; r += EsHold.T.Add(.T1) ? 64 : 0; r += EsHold.T.Add(.T1) ? 128 : 0; r += EsHold.T.Remove(.T12) ? 256 : 0; r += EsHold.T.Contains(.T12) ? 512 : 0; int h = 0; foreach (EsTag g in EsHold.T) { h = (h * 31 + (int)g + 1) % 1000003; } int c = EsHold.T.Count; EsHold.T.Clear(); return h % 10000 * 100000 + r * 100 + c; }",
   "}"
  ],
  "returns": {
@@ -1381,6 +1385,9 @@
   "EsLongRemoveReAdd": 868671829,
   "EsLongTwoSets": 864106396,
   "EsLongShrinkGrow": 970264810,
-  "EsLongClearRefill": 63575814
+  "EsLongClearRefill": 63575814,
+  "rvopus3FourSetChurn": 965254539,
+  "rvopus3AliasLongSet": 46120,
+  "rvopus3ShrinkAcrossMin": 119038112
  }
 }

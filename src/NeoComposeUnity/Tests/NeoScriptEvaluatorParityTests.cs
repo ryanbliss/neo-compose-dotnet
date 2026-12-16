@@ -6,11 +6,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Text.RegularExpressions;
 using System.Threading;
 using NeoCompose.Runtime;
+using NeoCompose.Runtime.Json;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using UnityEngine;
@@ -112,15 +114,34 @@ namespace NeoCompose.Tests
         {
             if (runFails)
                 LogAssert.Expect(LogType.Exception, new Regex("ObjectDisposedException"));
-            Assert.That(HeldAfterDisposedMidRun(name), Is.False);
+            Assert.That(HeldAfterDisposedMidRun(() => RunAndDisposeMidRun(name)), Is.False);
+        }
+
+        // Two clients share the IR. The first parks a loop state over a
+        // stored list, which keeps that client. The second runs the same
+        // loop over a local list and disposes the first at its last element.
+        // The state the second parks must not keep the first.
+        [Test]
+        public void ClientDisposedDuringAnotherClientsRunIsCollected()
+        {
+            var survivor = new StrongBox<NeoClient?>();
+            try
+            {
+                Assert.That(HeldAfterDisposedMidRun(() => RunAndDisposeOtherMidRun("DisposeOtherLoop", survivor)), Is.False);
+                Assert.IsFalse(survivor.Value!.IsDisposed);
+            }
+            finally
+            {
+                survivor.Value?.Dispose();
+            }
         }
 
         /// <summary>
-        /// Runs <paramref name="name"/> on a worker thread and checks the client
-        /// while that thread still lives: a thread-static slot dies with its
-        /// thread, so a temporary stack alone would hide a parked count.
+        /// Runs <paramref name="run"/> on a worker thread and checks the client
+        /// it returns while that thread still lives: a thread-static slot dies
+        /// with its thread, so a temporary stack alone would hide a parked count.
         /// </summary>
-        private static bool HeldAfterDisposedMidRun(string name)
+        private static bool HeldAfterDisposedMidRun(Func<WeakReference> run)
         {
             WeakReference? closed = null;
             ExceptionDispatchInfo? failure = null;
@@ -130,7 +151,7 @@ namespace NeoCompose.Tests
             {
                 try
                 {
-                    closed = RunAndDisposeMidRun(name);
+                    closed = run();
                 }
                 catch (Exception error)
                 {
@@ -182,6 +203,44 @@ namespace NeoCompose.Tests
             }
             Assert.IsTrue(client.IsDisposed, $"{name} never logged its last element");
             return new WeakReference(client);
+        }
+
+        /// <summary>
+        /// Runs <paramref name="name"/> twice on one client with a positive
+        /// argument, then once on a second client with zero, whose debug sink
+        /// disposes the first at the last element. Returns the first client
+        /// and leaves the second in <paramref name="survivor"/>.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference RunAndDisposeOtherMidRun(string name, StrongBox<NeoClient?> survivor)
+        {
+            NeoClient? first = NeoScriptProbeFixture.Client(
+                Path.Combine(PackageRoot, "evaluator-parity-export.json"),
+                Path.Combine(PackageRoot, "evaluator-parity-export.locale.json"));
+            NeoClient second = NeoScriptProbeFixture.Client(
+                Path.Combine(PackageRoot, "evaluator-parity-export.json"),
+                Path.Combine(PackageRoot, "evaluator-parity-export.locale.json"));
+            survivor.Value = second;
+            NeoMemberNSFunction stored = NeoScriptProbeFixture.Function(first, name);
+            NeoMemberNSFunction local = NeoScriptProbeFixture.Function(second, name);
+            Member function = first.members.Values.Single(member => member is NSFunctionMember && member.name == name);
+            Assert.AreSame(function, second.members[function.id], $"{name} is not one parsed function shared by both clients");
+            // The second run reads the list from committed rows and parks it.
+            stored.InvokeStatic(1);
+            stored.InvokeStatic(1);
+            var closed = new WeakReference(first);
+            // The sink reads the captured variable, so clearing it below
+            // drops the sink's reference to the first client.
+            second.ScriptDebugSink = debug =>
+            {
+                if (debug.Message == "3")
+                    first?.Dispose();
+            };
+            local.InvokeStatic(0);
+            Assert.IsTrue(first.IsDisposed, $"{name} never logged its last element");
+            second.ScriptDebugSink = null;
+            first = null;
+            return closed;
         }
 
         [TestCaseSource(nameof(Cases))]

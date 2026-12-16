@@ -1651,8 +1651,11 @@ namespace NeoCompose.Runtime
             NSGetterEvaluator.Context? immediateContext)
         {
             ValidateForEachInstructionMetadata(instruction);
-            // Reused as ExecuteFor reuses its state.
-            var state = instruction.idleState as ForEachExecutionState;
+            // Reused as ExecuteFor reuses its state, but only by the client
+            // that parked it: its snapshot keeps that client and its rows.
+            var state = ReferenceEquals(instruction.idleStateClient, client)
+                ? instruction.idleState as ForEachExecutionState
+                : null;
             if (state is null)
             {
                 state = new ForEachExecutionState(instruction, scope, options);
