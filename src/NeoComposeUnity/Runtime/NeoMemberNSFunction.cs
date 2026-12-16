@@ -904,7 +904,7 @@ namespace NeoCompose.Runtime
                 if (poolScope)
                 {
                     if (completed || !started)
-                        layout.ReturnScope(scope, BoundParameterCount(function));
+                        layout.ReturnScope(scope, client, BoundParameterCount(function));
                     else
                         layout.AbandonScope(scope);
                 }

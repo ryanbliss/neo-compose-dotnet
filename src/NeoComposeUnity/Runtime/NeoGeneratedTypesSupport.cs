@@ -6544,7 +6544,7 @@ namespace NeoCompose.Runtime
             {
                 ctx.ExitFunction(frame);
                 if (completed)
-                    layout.ReturnScope(scope);
+                    layout.ReturnScope(scope, client);
                 else
                     layout.AbandonScope(scope);
             }

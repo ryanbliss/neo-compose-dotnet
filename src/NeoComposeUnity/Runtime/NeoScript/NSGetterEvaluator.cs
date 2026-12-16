@@ -2258,7 +2258,7 @@ namespace NeoCompose.Runtime.NeoScript
             finally
             {
                 if (completed)
-                    layout.ReturnScope(scope);
+                    layout.ReturnScope(scope, ctx.client);
                 else
                     layout.AbandonScope(scope);
             }
@@ -3846,7 +3846,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (frame >= 0)
                     ctx.ExitFunction(frame);
                 if (completed)
-                    layout.ReturnScope(scope);
+                    layout.ReturnScope(scope, ctx.client);
                 else
                     layout.AbandonScope(scope);
             }

@@ -2963,6 +2963,10 @@ namespace NeoCompose.Runtime
 
         private void ClearTileBaseCache()
         {
+            // Both persistent assets and Unity's RuleTile cache can outlive
+            // the tilemap. Release only this renderer's matcher.
+            smartTileMatcher?.Detach();
+            smartTileMatcher = null;
             foreach (var tileBase in transientTileBases)
             {
                 if (tileBase == null)
@@ -3240,7 +3244,7 @@ namespace NeoCompose.Runtime
         private sealed class RendererSmartTileNeighborMatcher
             : INeoSmartTileNeighborMatcher
         {
-            private readonly NeoTileGridRenderer owner;
+            private NeoTileGridRenderer? owner;
 
             public RendererSmartTileNeighborMatcher(NeoTileGridRenderer owner)
             {
@@ -3248,7 +3252,9 @@ namespace NeoCompose.Runtime
             }
 
             public bool Matches(NeoRuleTileNeighbor neighbor, TileBase? other) =>
-                owner.MatchesSmartTileNeighbor(neighbor, other);
+                owner?.MatchesSmartTileNeighbor(neighbor, other) ?? false;
+
+            public void Detach() => owner = null;
         }
     }
 
