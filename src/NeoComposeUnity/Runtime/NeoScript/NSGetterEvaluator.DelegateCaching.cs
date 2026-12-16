@@ -19,6 +19,10 @@ namespace NeoCompose.Runtime.NeoScript
             internal readonly Dictionary<string, (string Container, TypeInfo? Type)> Sites = new(StringComparer.Ordinal);
             internal Dictionary<string, string>? InterfaceOwners;
             internal readonly ConditionalWeakTable<object, RootDelegateCaches> Roots = new();
+            // The key of a run with no root. A cached closure can hold the
+            // client, so the key is this cache's own: a static one would
+            // keep every client that cached under it.
+            internal readonly object NoRoot = new();
         }
 
         // Values can refer back to their root or receiver through lexical
@@ -28,9 +32,10 @@ namespace NeoCompose.Runtime.NeoScript
             internal readonly Dictionary<string, NeoDelegateValue> Closures = new(StringComparer.Ordinal);
             internal readonly ConditionalWeakTable<object, Dictionary<(object Literal, string Frame), NeoDelegateValue>> Literals = new();
             internal readonly Dictionary<(string Container, TypeBinding? Construction, TypeBinding Type, string Target), NeoDelegateValue> Groups = new();
+            /// <summary>The key of a run with no receiver, owned as <see cref="DelegateCaches.NoRoot"/> is.</summary>
+            internal readonly object NoReceiver = new();
         }
 
-        private static readonly object NoDelegateReceiver = new();
         private static readonly ConditionalWeakTable<TypeBinding, IdentityText> delegateBindingKeys = new();
         private sealed class IdentityText
         {
@@ -41,15 +46,21 @@ namespace NeoCompose.Runtime.NeoScript
             : delegateBindingKeys.GetValue(binding, value => new IdentityText(NeoTypeSources.Key(NeoInterfaceDispatch.Identity(value)))).Text;
         private static string DelegateArgumentKey(TypeBinding[]? arguments) => arguments is null ? ""
             : new JArray(arguments.Select(DelegateBindingKey)).ToString(Formatting.None);
-        private static string DelegateFrameKey(Context ctx) => DelegateArgumentKey(ctx.functionTypeArguments?.Select(RuntimeTypeOf).ToArray());
-        private static RootDelegateCaches RootDelegates(Context ctx) =>
-            ComparerCache(ctx).Delegates.Roots.GetValue(ctx.rootValue ?? NoDelegateReceiver, _ => new RootDelegateCaches());
+        private static string DelegateFrameKey(Context ctx) => DelegateArgumentKey(RuntimeTypesOf(ctx.functionTypeArguments));
+        private static RootDelegateCaches RootDelegates(Context ctx)
+        {
+            DelegateCaches caches = ComparerCache(ctx).Delegates;
+            return caches.Roots.GetValue(ctx.rootValue ?? caches.NoRoot, _ => new RootDelegateCaches());
+        }
 
-        private static (string Container, TypeInfo? Type) DelegateSite(string owner, Context ctx)
+        private static (string Container, TypeInfo? Type) DelegateSite(string owner, Context ctx) =>
+            ComparerCache(ctx).Delegates.Sites.TryGetValue(owner, out var site) ? site : ResolveDelegateSite(owner, ctx);
+
+        // Its own method: the type-argument lambdas' closure would otherwise
+        // be allocated on every cached lookup.
+        private static (string Container, TypeInfo? Type) ResolveDelegateSite(string owner, Context ctx)
         {
             var cache = ComparerCache(ctx).Delegates;
-            if (cache.Sites.TryGetValue(owner, out var site))
-                return site;
             string? classId = FindSchemaPlacementCached(owner, ctx)?.ownerClass.id;
             if (classId is null && ctx.client.TryGetConstructor(owner, out var constructor))
                 classId = constructor.classId;
@@ -113,8 +124,14 @@ namespace NeoCompose.Runtime.NeoScript
             if (site.Type is null)
                 return null;
             if (receiver is not null && site.Type is ClassTypeInfo)
-                return NeoInterfaceDispatch.Of(ctx.client).ClassChain(RuntimeTypeOfValue(receiver, null, ctx))
-                    .FirstOrDefault(type => type.Head!.ClassId == site.Container);
+            {
+                foreach (TypeBinding type in NeoInterfaceDispatch.Of(ctx.client).ClassChain(RuntimeTypeOfValue(receiver, null, ctx)))
+                {
+                    if (type.Head!.ClassId == site.Container)
+                        return type;
+                }
+                return null;
+            }
             TypeInfo closed = CloseContextType(site.Type, ctx);
             return NeoNSFunctionRuntime.ContainsGeneric(closed) ? null : RuntimeTypeOf(closed);
         }
@@ -146,7 +163,8 @@ namespace NeoCompose.Runtime.NeoScript
                 return value;
             string frame = DelegateFrameKey(ctx) + "|" + DelegateBindingKey(value.declaringConstruction);
             var key = (literal, frame);
-            var cache = RootDelegates(ctx).Literals.GetValue(ctx.thisValue ?? NoDelegateReceiver, _ => new());
+            RootDelegateCaches root = RootDelegates(ctx);
+            var cache = root.Literals.GetValue(ctx.thisValue ?? root.NoReceiver, _ => new());
             if (cache.TryGetValue(key, out var stored))
                 return stored;
             return cache[key] = CacheClosure(value, ctx);

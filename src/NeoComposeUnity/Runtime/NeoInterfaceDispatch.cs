@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
 
@@ -13,7 +12,6 @@ namespace NeoCompose.Runtime
     /// <summary>Interface graphs and accessor mappings, scoped to the client's schema.</summary>
     internal sealed class NeoInterfaceDispatch
     {
-        private static readonly ConditionalWeakTable<NeoClient, NeoInterfaceDispatch> Caches = new();
         private readonly NeoClient client;
         private readonly object schema;
         private readonly bool schemaValidation;
@@ -53,6 +51,15 @@ namespace NeoCompose.Runtime
             internal readonly string? PrimitiveMember;
             internal readonly TypeBinding? PrimitiveType;
             internal NSGetterEvaluator.CallSiteTarget? CallTarget;
+            // The sites that read a field implementation and call a static one.
+            // A site built per call would never hit its cache, and the client
+            // would hold every one of them until its schema changed.
+            internal CallGetterPointer? FieldSite;
+            // The implementing member, read once: a dispatch and its answers
+            // live for one schema resolution.
+            private Member? member;
+            private bool memberRead;
+            internal Dictionary<TypeParameterStaticOperation, CallFunctionPointer>? StaticCalls;
             internal Implementation(string memberId, TypeBinding? interfaceConstruction = null, TypeBinding? staticConstruction = null, string? primitiveMember = null, TypeBinding? primitiveType = null, string? implicitMemberId = null)
             {
                 MemberId = memberId;
@@ -61,6 +68,17 @@ namespace NeoCompose.Runtime
                 StaticConstruction = staticConstruction;
                 PrimitiveMember = primitiveMember;
                 PrimitiveType = primitiveType;
+            }
+
+            /// <summary>The member <see cref="MemberId"/> names, or null when the schema has none.</summary>
+            internal Member? Member(NeoClient client)
+            {
+                if (!memberRead)
+                {
+                    client.TryGetMember(MemberId, out member);
+                    memberRead = true;
+                }
+                return member;
             }
         }
 
@@ -103,12 +121,10 @@ namespace NeoCompose.Runtime
 
         internal static NeoInterfaceDispatch Of(NeoClient client)
         {
-            var cache = Caches.GetValue(client, owner => new NeoInterfaceDispatch(owner, readsScriptTypes: true));
-            if (!ReferenceEquals(cache.schema, client.SchemaResolution))
-            {
-                Caches.Remove(client);
-                cache = Caches.GetValue(client, owner => new NeoInterfaceDispatch(owner, readsScriptTypes: true));
-            }
+            // The client holds its own: every getter, call and cast reads it.
+            NeoInterfaceDispatch? cache = client.interfaceDispatch;
+            if (cache is null || !ReferenceEquals(cache.schema, client.SchemaResolution))
+                client.interfaceDispatch = cache = new NeoInterfaceDispatch(client, readsScriptTypes: true);
             return cache;
         }
 
@@ -116,10 +132,32 @@ namespace NeoCompose.Runtime
         {
             if (binding.Kind != TypeBindingKind.Closed)
                 throw new NSGetterRuntimeError("An interface dispatch construction must be closed.");
+            // A binding is immutable, so its identity computes once. An identity is its own answer.
+            return binding.identity ??= IdentityOfClosed(binding);
+        }
+
+        private static TypeBinding IdentityOfClosed(TypeBinding binding)
+        {
             var head = binding.Head!.WithoutNames();
             if (!TypeBindings.IsValueType(head))
                 head = head.WithRequired(true);
-            return TypeBinding.Closed(head, binding.Bindings?.ToDictionary(pair => pair.Key, pair => Identity(pair.Value)));
+            bool same = ReferenceEquals(head, binding.Head);
+            Dictionary<string, TypeBinding>? arguments = null;
+            if (binding.BindingMap is { } bindings)
+            {
+                arguments = new Dictionary<string, TypeBinding>(bindings.Count);
+                foreach (var pair in bindings)
+                {
+                    TypeBinding argument = Identity(pair.Value);
+                    same &= ReferenceEquals(argument, pair.Value);
+                    arguments.Add(pair.Key, argument);
+                }
+            }
+            if (same)
+                return binding;
+            TypeBinding result = TypeBinding.Closed(head, arguments);
+            result.identity = result;
+            return result;
         }
 
         internal static TypeBinding Substitute(TypeBinding binding, TypeBinding owner)
@@ -133,7 +171,12 @@ namespace NeoCompose.Runtime
                     return argument;
                 throw new NSGetterRuntimeError($"Type parameter '{binding.Param}' has no binding in '{NeoTypeNames.Of(owner)}'.");
             }
-            return TypeBinding.Closed(binding.Head!, binding.Bindings?.ToDictionary(pair => pair.Key, pair => Substitute(pair.Value, owner)));
+            if (binding.Bindings is null)
+                return TypeBinding.Closed(binding.Head!, null);
+            var bindings = new Dictionary<string, TypeBinding>(binding.Bindings.Count);
+            foreach (var pair in binding.Bindings)
+                bindings.Add(pair.Key, Substitute(pair.Value, owner));
+            return TypeBinding.Closed(binding.Head!, bindings);
         }
 
         private TypeBinding Construct(InterfaceConstruction declared, TypeBinding owner) =>

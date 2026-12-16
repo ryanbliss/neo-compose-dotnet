@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using NeoCompose.Runtime.Json;
 
 namespace NeoCompose.Runtime
@@ -59,15 +60,23 @@ namespace NeoCompose.Runtime
         private SavedValueScope? spareSavedValueScope;
         private ReadFrame? readFrame;
 
-        // Script scopes hold no client, so the materializing one is static.
+        // Script scopes hold no client, so the materializing one is shared.
         // Evaluation is single-threaded; a scope restores its outer one.
-        private static NeoClient? localTaintClient;
+        // The field sits on one object that every script scope keeps: a
+        // static field read calls a runtime helper once Unity loads the
+        // assembly as collectible, and a local read tests this field.
+        internal sealed class MaterializingClient
+        {
+            internal NeoClient? client;
+        }
+
+        internal static readonly MaterializingClient Materializing = new();
 
         /// <param name="rootOwnership">The store <paramref name="rootId"/>'s expansion installs into.</param>
         private SavedValueCapture BeginSavedValueScope(string rootId, NeoValueOwnership rootOwnership)
         {
             var capture = new SavedValueCapture(this);
-            localTaintClient = this;
+            Materializing.client = this;
             // An unmeasured root still shields any measured outer replay.
             if (savedValueScope is null && rootOwnership is not (NeoValueOwnership.Save or NeoValueOwnership.User))
                 return capture;
@@ -89,13 +98,13 @@ namespace NeoCompose.Runtime
             internal SavedValueCapture(NeoClient client)
             {
                 this.client = client;
-                outerTaintClient = localTaintClient;
+                outerTaintClient = Materializing.client;
                 outerFrame = client.readFrame;
             }
 
             public void Dispose()
             {
-                localTaintClient = outerTaintClient;
+                Materializing.client = outerTaintClient;
                 if (client.savedValueScope is not { } scope)
                     return;
                 client.savedValueScope = scope.Parent;
@@ -112,14 +121,32 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>Whether reads are being attributed: a root is materializing.</summary>
-        internal static bool MeasuresReads => localTaintClient?.readFrame is not null;
+        internal static bool MeasuresReads => Materializing.client?.readFrame is not null;
+
+        /// <summary>
+        /// Whether a root is materializing. Nothing measures or taints a
+        /// read otherwise, so a script statement tests this one field
+        /// before it calls the taint methods.
+        /// </summary>
+        internal static bool MaterializesRoot
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get => Materializing.client is not null;
+        }
 
         /// <summary>Whether a script local read can carry taint: some local holds a mutable read.</summary>
-        internal static bool TracksLocalTaint => localTaintClient?.savedValueScope is { TaintedLocals: { Count: > 0 } };
+        internal static bool TracksLocalTaint
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get => Materializing.client is not null && HoldsTaintedLocals();
+        }
+
+        private static bool HoldsTaintedLocals() =>
+            Materializing.client?.savedValueScope is { TaintedLocals: { Count: > 0 } };
 
         internal static void NoteLocalRead(string variableId)
         {
-            if (localTaintClient is { readFrame: { Mutable: false } frame, savedValueScope: { } scope }
+            if (Materializing.client is { readFrame: { Mutable: false } frame, savedValueScope: { } scope }
                 && scope.TaintedLocals.Contains(variableId))
                 frame.Mutable = true;
         }
@@ -138,7 +165,7 @@ namespace NeoCompose.Runtime
         /// <summary>Starts measuring the reads behind one value.</summary>
         internal static LocalTaint BeginLocalTaint()
         {
-            if (localTaintClient?.readFrame is not { } frame)
+            if (Materializing.client?.readFrame is not { } frame)
                 return default;
             bool prior = frame.Mutable;
             frame.Mutable = false;
@@ -162,7 +189,7 @@ namespace NeoCompose.Runtime
         internal static void EndLocalTaint(LocalTaint taint, string variableId)
         {
             bool mutable = EndValueTaint(taint);
-            if (taint.Frame is null || localTaintClient?.savedValueScope is not { } scope)
+            if (taint.Frame is null || Materializing.client?.savedValueScope is not { } scope)
                 return;
             if (mutable)
                 scope.TaintedLocals.Add(variableId);
@@ -173,7 +200,7 @@ namespace NeoCompose.Runtime
         /// <summary>Records which of <paramref name="arguments"/> were read from mutable state.</summary>
         internal static void NoteArgumentTaint(object?[] arguments, bool[]? taint)
         {
-            if (localTaintClient?.savedValueScope is not { } scope)
+            if (Materializing.client?.savedValueScope is not { } scope)
                 return;
             if (taint is null || Array.IndexOf(taint, true) < 0)
                 scope.ArgumentTaint.Remove(arguments);
@@ -185,7 +212,7 @@ namespace NeoCompose.Runtime
         internal static void CopyArgumentTaint(object?[] source, object?[] copy)
         {
             if (!ReferenceEquals(source, copy)
-                && localTaintClient?.savedValueScope is { } scope
+                && Materializing.client?.savedValueScope is { } scope
                 && scope.ArgumentTaint.TryGetValue(source, out bool[]? taint))
                 scope.ArgumentTaint[copy] = taint;
         }
@@ -197,7 +224,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal static ParameterTaint BindParameterTaint(object?[] arguments, Func<int, string?> parameterId)
         {
-            if (localTaintClient?.savedValueScope is not { } scope)
+            if (Materializing.client?.savedValueScope is not { } scope)
                 return default;
             scope.ArgumentTaint.TryGetValue(arguments, out bool[]? taint);
             List<(string id, bool tainted)>? prior = null;
@@ -246,7 +273,7 @@ namespace NeoCompose.Runtime
         /// <summary>Charges the next write to a value measured as <paramref name="mutable"/>.</summary>
         internal static void ChargeNextWrite(bool mutable)
         {
-            if (localTaintClient?.readFrame is { } frame)
+            if (Materializing.client?.readFrame is { } frame)
                 frame.Mutable = mutable;
         }
 
@@ -281,14 +308,20 @@ namespace NeoCompose.Runtime
         /// </summary>
         private void AttributeMutableWrites(NeoWritePlan plan)
         {
-            if (readFrame is not { } frame || savedValueScope is not { } scope)
-                return;
-            if (!frame.Mutable)
+            if (TakeMutableWriteScope() is not { } scope)
                 return;
             foreach (var key in plan.Rows.Keys)
                 if (key.ownership == NeoValueOwnership.Session)
                     scope.MutableRows.Add(key.id);
+        }
+
+        /// <summary>The scope a mutable frame's first write attributes its Session rows to, once.</summary>
+        private SavedValueScope? TakeMutableWriteScope()
+        {
+            if (readFrame is not { Mutable: true } frame || savedValueScope is not { } scope)
+                return null;
             frame.Mutable = false;
+            return scope;
         }
 
         private void NoteOwnSessionRow(string id)

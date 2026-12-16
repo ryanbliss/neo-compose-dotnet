@@ -191,11 +191,7 @@ namespace NeoCompose.Runtime
             }
             if (payload is NeoValuePayload wrapped)
             {
-                var rows = new Dictionary<string, MemberValue>(StringComparer.Ordinal);
-                foreach (MemberValue row in wrapped.valueRows)
-                    rows[row.id] = row;
-                Func<string, MemberValue?>? fallback = readRow;
-                readRow = id => rows.TryGetValue(id, out MemberValue row) ? row : fallback is null ? client.ResolveValueRow(id) : fallback(id);
+                readRow = PayloadRowReader(wrapped, client, readRow);
                 // A box keeps its envelope: its held type decides its key (P127 §9.5).
                 if (entryMember is not ObjectMember)
                     payload = wrapped.value;
@@ -204,6 +200,16 @@ namespace NeoCompose.Runtime
             if (entryMember is TupleMember && contextRow is { } context)
                 temporaryRow.typeSource = NeoTypeSources.EntryTypeSource(client, context.Row, context.Member, temporaryRow);
             return Of(entryMember, temporaryRow, client, readRow);
+        }
+
+        // Its own method so the reader's closure is allocated only for a
+        // wrapped payload, not on every key.
+        private static Func<string, MemberValue?> PayloadRowReader(NeoValuePayload wrapped, NeoClient client, Func<string, MemberValue?>? fallback)
+        {
+            var rows = new Dictionary<string, MemberValue>(StringComparer.Ordinal);
+            foreach (MemberValue row in wrapped.valueRows)
+                rows[row.id] = row;
+            return id => rows.TryGetValue(id, out MemberValue row) ? row : fallback is null ? client.ResolveValueRow(id) : fallback(id);
         }
 
         /// <summary>Row ids and box keys (which hold <c>|</c>) never take this form.</summary>

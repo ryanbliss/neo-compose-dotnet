@@ -239,6 +239,12 @@ namespace NeoCompose.Runtime.Json
     {
         private int hash;
 
+        /// <summary>This closed binding's held type, once <see cref="NeoGeneratedTypesSupport.Erased"/> computes it.</summary>
+        internal TypeBinding? erased;
+
+        /// <summary>This closed binding's dispatch identity, once <see cref="NeoInterfaceDispatch.Identity"/> computes it.</summary>
+        internal TypeBinding? identity;
+
         private TypeBinding(
             TypeBindingKind kind,
             TypeHead? head,
@@ -383,6 +389,16 @@ namespace NeoCompose.Runtime.Json
                 return false;
             if (left is null || right is null)
                 return true;
+            if (left is Dictionary<string, TypeBinding> map)
+            {
+                // The runtime's own maps enumerate without boxing an enumerator.
+                foreach (KeyValuePair<string, TypeBinding> pair in map)
+                {
+                    if (!right.TryGetValue(pair.Key, out TypeBinding? other) || !pair.Value.Equals(other))
+                        return false;
+                }
+                return true;
+            }
             foreach (KeyValuePair<string, TypeBinding> pair in left)
             {
                 if (!right.TryGetValue(pair.Key, out TypeBinding? other) || !pair.Value.Equals(other))

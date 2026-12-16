@@ -1324,6 +1324,9 @@ namespace NeoCompose.Runtime.Json
         public FunctionWithReturnType getter = null!;
         public string? setterCode;
         public FunctionWithReturnType? setter;
+        /// <summary>The site a write the runtime makes to this property resolves through.</summary>
+        [JsonIgnore]
+        internal CallGetterPointer? setterSite;
 
         /// <summary>
         /// P127 §5. Absent reads as GetSet with a setter body, otherwise Get.
@@ -1861,6 +1864,9 @@ namespace NeoCompose.Runtime.Json
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public ExtensionMemberDescriptor? extension;
         public string code = null!;
+        /// <summary>The call site a direct invocation from C# dispatches through.</summary>
+        [JsonIgnore]
+        internal CallFunctionPointer? directCallSite;
 
         /// <summary>
         /// Optional authored body mode. Absent means custom NeoScript;

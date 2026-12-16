@@ -24,16 +24,24 @@ namespace NeoCompose.Runtime.NeoScript
     {
         private const string NullReferenceMessage = "Object reference not set to an instance of an object.";
 
+        private static readonly TypeBinding StringType = TypeBinding.Closed(new TypeHead(MemberKind.String, true));
+
+        // By MemberKind: the held type of a raw value whose static type is that primitive.
+        private static readonly TypeBinding?[] PrimitiveHeldTypes = new TypeBinding?[(int)MemberKind.Decimal + 1];
+
         private static readonly TypeBinding TypeType =
             TypeBinding.Closed(new TypeHead(MemberKind.Object, true, objectType: NeoObjectTypeKind.Type));
 
         // Each enum's options in authored order, indexed once for their numeric values.
-        private static readonly ConditionalWeakTable<JsonEnum, EnumShape> enumShapes = new();
+        private static readonly NeoWeakTable<JsonEnum, EnumShape> enumShapes = new();
 
         private sealed class EnumShape
         {
             internal readonly List<string> Order;
             internal readonly NeoEnumOptions Options;
+            // One shared value per option. Nothing writes an enum value in
+            // place (see EvalValueLiteral), so conversions can share them.
+            private readonly object?[]?[] values;
 
             internal EnumShape(JsonEnum enumType)
             {
@@ -42,7 +50,11 @@ namespace NeoCompose.Runtime.NeoScript
                 foreach (string optionId in Order)
                     options.Add(new NeoEnumOption(optionId, enumType.options[optionId].text));
                 Options = new NeoEnumOptions(options);
+                values = new object?[]?[Order.Count];
             }
+
+            internal object?[] ValueAt(int number) =>
+                values[number] ??= MarkEnumValue(new object?[] { Order[number] });
         }
 
         /// <summary>
@@ -296,10 +308,10 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (enumId == NeoPrimitiveConformance.NumberStylesEnumId)
                 return number;
-            List<string> order = EnumShapeOf(enumId, ctx.client).Order;
-            if (number < 0 || number >= order.Count)
+            EnumShape shape = EnumShapeOf(enumId, ctx.client);
+            if (number < 0 || number >= shape.Order.Count)
                 throw InvalidCast("System.Int32", ClrTypeName(TypeBinding.Closed(new TypeHead(MemberKind.Enum, true, enumId: enumId)), ctx));
-            return MarkEnumValue(new object?[] { order[number] });
+            return shape.ValueAt(number);
         }
 
         private static string EnumOptionId(object value) =>
@@ -524,9 +536,10 @@ namespace NeoCompose.Runtime.NeoScript
 
         // Projected pairs and newly constructed rows share the same closed
         // type and field equality. Other rows dispatch their authored override.
-        private static TypeBinding? EqualityType(object value, TypeInfo? staticType, Context ctx, out object payload, out string? classId)
+        private static TypeBinding? EqualityType(
+            object value, TypeInfo? staticType, Context ctx, out object payload, out string? classId, TypeBinding? rawHeld = null)
         {
-            TypeBinding? held = HeldType(value, staticType, ctx, out payload);
+            TypeBinding? held = HeldType(value, staticType, ctx, out payload, rawHeld);
             classId = held is null ? ObjectClassId(value, ctx) : null;
             return classId == NeoCollectionContract.KeyValuePair ? RuntimeTypeOfValue(value, staticType, ctx) : held;
         }
@@ -599,8 +612,7 @@ namespace NeoCompose.Runtime.NeoScript
                         return left.r.Equals(right.r) && left.g.Equals(right.g) && left.b.Equals(right.b) && left.a.Equals(right.a);
                     }
                 case MemberKind.Tuple:
-                    return NeoTuples.TupleEquals((RuntimeTuple)payload, (RuntimeTuple)otherPayload,
-                        (index, a, b) => DefaultTupleElementEquals(held.At(index), a, b, ctx));
+                    return TuplePayloadEquals(held, (RuntimeTuple)payload, (RuntimeTuple)otherPayload, ctx);
                 case MemberKind.Class when held.Head.ClassId == NeoCollectionContract.KeyValuePair:
                     {
                         var left = PairFields(payload, ctx);
@@ -617,6 +629,18 @@ namespace NeoCompose.Runtime.NeoScript
             }
         }
 
+        // The tuple callbacks close over their arguments, so each lives in its
+        // own method: a closure in PayloadEquals, ObjectHash or
+        // PrimitiveCompare itself would allocate on every call of any kind.
+        private static bool TuplePayloadEquals(TypeBinding held, RuntimeTuple left, RuntimeTuple right, Context ctx) =>
+            NeoTuples.TupleEquals(left, right, (index, a, b) => DefaultTupleElementEquals(held.At(index), a, b, ctx));
+
+        private static int TuplePayloadHash(TypeBinding held, RuntimeTuple tuple, Context ctx) =>
+            NeoTuples.TupleHash(tuple, (index, value) => SelectEquality(held.At(index), ctx).Hash(value, ctx));
+
+        private static int TuplePayloadCompare(TypeBinding type, RuntimeTuple left, RuntimeTuple right, Context ctx) =>
+            NeoTuples.TupleCompareTo(left, right, (index, a, b) => DefaultTupleElementCompare(type.At(index), a, b, ctx));
+
         /// <summary><c>float.Equals</c>: NaN equals NaN.</summary>
         private static bool SingleEquals(double left, double right) => ((float)left).Equals((float)right);
 
@@ -629,11 +653,12 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         /// <summary>The virtual <c>GetHashCode()</c>: a row's override or the identity hash of its id, else the payload type's.</summary>
-        private static int ObjectHash(object receiver, TypeInfo? receiverType, Context ctx, bool direct = false)
+        /// <param name="rawHeld">What a raw value of <paramref name="receiverType"/> holds, when the caller closed it already.</param>
+        private static int ObjectHash(object receiver, TypeInfo? receiverType, Context ctx, bool direct = false, TypeBinding? rawHeld = null)
         {
             if (UnwrapComparer(receiver) is { } comparer)
                 return ComparerHash(comparer, ctx);
-            TypeBinding? held = EqualityType(receiver, receiverType, ctx, out object payload, out string? classId);
+            TypeBinding? held = EqualityType(receiver, receiverType, ctx, out object payload, out string? classId, rawHeld);
             if (held is null)
             {
                 if (!direct && RowOverride(classId, "GetHashCode", ctx) is { } overrideId)
@@ -679,7 +704,7 @@ namespace NeoCompose.Runtime.NeoScript
                 case MemberKind.NSDelegate:
                     return DelegateHash((NeoDelegateValue)payload, ctx);
                 case MemberKind.Tuple:
-                    return NeoTuples.TupleHash((RuntimeTuple)payload, (index, value) => SelectEquality(held.At(index), ctx).Hash(value, ctx));
+                    return TuplePayloadHash(held, (RuntimeTuple)payload, ctx);
                 case MemberKind.Class when held.Head.ClassId == NeoCollectionContract.KeyValuePair:
                     return PairHash(held, payload, ctx);
                 case MemberKind.Color:
@@ -712,9 +737,38 @@ namespace NeoCompose.Runtime.NeoScript
         /// <summary>§4.6 <c>format</c>: an interpolation hole or a concatenation operand as text.</summary>
         private static string EvalFormat(FormatPointer pointer, NeoScriptScope scope, Context ctx)
         {
-            object? value = EvalPointer(pointer.pointer, scope, ctx);
-            string text = value is null ? "" : FormatText(value, pointer, ctx);
+            string text;
+            if (pointer.sourceType is PrimitiveTypeInfo { type: MemberKind.Int })
+            {
+                // An int formats from its unboxed number, as FormatText's
+                // held Int type would format it in either mode.
+                object? held = EvaluateValue(pointer.pointer, scope, ctx, out double number);
+                if (ArithmeticValue.IsBare(held) && IntFormatOf(pointer, out string? format))
+                    text = NeoNumberFormatting.FormatInt32(NeoInt32.Wrap(number), format, null);
+                else
+                    text = held is null ? "" : FormatText(ArithmeticValue.Box(held, number)!, pointer, ctx);
+            }
+            else
+            {
+                object? value = EvalPointer(pointer.pointer, scope, ctx);
+                text = value is null ? "" : FormatText(value, pointer, ctx);
+            }
             return pointer.alignment is int alignment ? NeoStrings.Align(text, alignment) : text;
+        }
+
+        /// <summary>The format string a known mode hands an int: a hole's own, none for concatenation.</summary>
+        private static bool IntFormatOf(FormatPointer pointer, out string? format)
+        {
+            byte mode = pointer.modeCode;
+            if (mode == 0)
+            {
+                mode = pointer.mode == FormatModeKind.Interpolation ? (byte)1
+                    : pointer.mode == FormatModeKind.Concatenation ? (byte)2
+                    : (byte)3;
+                pointer.modeCode = mode;
+            }
+            format = mode == 1 ? pointer.format : null;
+            return mode != 3;
         }
 
         /// <summary>A hole formats a built-in <c>IFormattable</c> with <c>ToString(format, null)</c>; anything else calls <c>ToString()</c>.</summary>
@@ -908,7 +962,8 @@ namespace NeoCompose.Runtime.NeoScript
         /// raw value. Null for a row, or another raw value whose static type
         /// is a class, an interface or <c>object</c>.
         /// </summary>
-        private static TypeBinding? HeldType(object value, TypeInfo? staticType, Context ctx, out object payload)
+        /// <param name="rawHeld">What a raw value of <paramref name="staticType"/> holds, when the caller closed it already.</param>
+        private static TypeBinding? HeldType(object value, TypeInfo? staticType, Context ctx, out object payload, TypeBinding? rawHeld = null)
         {
             switch (value)
             {
@@ -936,10 +991,15 @@ namespace NeoCompose.Runtime.NeoScript
             }
             payload = value;
             if (staticType is null)
-                return value is string ? TypeBinding.Closed(new TypeHead(MemberKind.String, true)) : RecordedCollectionType(value, ctx);
+                return value is string ? StringType : RecordedCollectionType(value, ctx);
+            if (rawHeld is not null)
+                return rawHeld;
+            // A primitive closes to itself and every value of it holds one type.
+            if (staticType is PrimitiveTypeInfo { type: > MemberKind.Null and <= MemberKind.Decimal } primitive && !IsReferenceStatic(primitive))
+                return PrimitiveHeldTypes[(int)primitive.type] ??= HeldTypeOf(primitive);
             TypeInfo closed = CloseContextType(staticType, ctx);
             if (value is string && IsReferenceStatic(closed))
-                return TypeBinding.Closed(new TypeHead(MemberKind.String, true));
+                return StringType;
             // A widened collection holds the type it recorded.
             return IsReferenceStatic(closed) && value is not NeoVariantReference ? RecordedCollectionType(value, ctx) : HeldTypeOf(closed);
         }
@@ -948,13 +1008,16 @@ namespace NeoCompose.Runtime.NeoScript
         private static TypeBinding RuntimeTypeOfValue(object value, TypeInfo? staticType, Context ctx)
         {
             if (staticType is null && value is string)
-                return TypeBinding.Closed(new TypeHead(MemberKind.String, true));
+                return StringType;
             if (HeldType(value, staticType, ctx, out _) is { } held)
                 return held;
             if (FindRowClassIdByReference(value, ctx) is not { } classId)
                 throw new NSGetterRuntimeError("GetType() on a value read through an interface isn't supported yet (P127 B3).");
-            if (!ctx.client.TryGetClass(classId, out NeoSchemaClass? schemaClass) || schemaClass.genericParams is not { Count: > 0 } parameters)
+            if (!ctx.client.TryGetClass(classId, out NeoSchemaClass? schemaClass))
                 return TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: classId));
+            // One binding serves every row of a class without generic params.
+            if (schemaClass.genericParams is not { Count: > 0 } parameters)
+                return schemaClass.rowType ??= TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: classId));
             IReadOnlyDictionary<string, NeoGenericEnvEntry> env =
                 NeoNSFunctionRuntime.ResolveReceiverGenericEnv(ctx.client, value, ctx, "GetType()");
             var bindings = new Dictionary<string, TypeBinding>(parameters.Count, System.StringComparer.Ordinal);
@@ -995,12 +1058,42 @@ namespace NeoCompose.Runtime.NeoScript
         /// A closed type's runtime type (§2): nullable references and tuple
         /// labels erased, a nullable value type's <c>?</c> kept.
         /// </summary>
+        /// <summary><see cref="RuntimeTypeOf"/> of each closed type, without a delegate or an iterator.</summary>
+        private static TypeBinding[]? RuntimeTypesOf(TypeInfo[]? closed)
+        {
+            if (closed is null)
+                return null;
+            var types = new TypeBinding[closed.Length];
+            for (int i = 0; i < closed.Length; i++)
+                types[i] = RuntimeTypeOf(closed[i]);
+            return types;
+        }
+
         internal static TypeBinding RuntimeTypeOf(TypeInfo closed)
         {
             if (NeoNSFunctionRuntime.ContainsGeneric(closed))
                 throw new NSGetterRuntimeError("A runtime type over a class's type parameter outside its instance isn't supported yet (P127 B3).");
             return NeoGeneratedTypesSupport.Erased(NeoTypeBindings.FromTypeInfo(NeoTypeRules.Declared(closed)));
         }
+
+        /// <summary>
+        /// The runtime type an IR site's <paramref name="written"/> type closes
+        /// to in this frame. A type that names no type parameter closes the
+        /// same in every frame, so the site's <paramref name="kept"/> field
+        /// holds it.
+        /// </summary>
+        internal static TypeBinding RuntimeTypeAtSite(TypeInfo written, ref TypeBinding? kept, Context ctx)
+        {
+            if (kept is { } known)
+                return known;
+            TypeBinding closed = RuntimeTypeOf(CloseContextType(written, ctx));
+            if (NamesNoTypeParameter(written))
+                kept = closed;
+            return closed;
+        }
+
+        private static bool NamesNoTypeParameter(TypeInfo type) =>
+            !NeoNSFunctionRuntime.ContainsGeneric(type) && !NeoFunctionTypeArguments.Contains(type);
 
         private static string TypeName(TypeBinding type, Context ctx) => NeoTypeNames.Of(type, ctx.client.ProjectDataForRuntime);
 

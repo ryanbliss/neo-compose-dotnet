@@ -1009,7 +1009,7 @@ namespace NeoCompose.Runtime
             StopScriptRuntime();
             isDisposed = true;
             activeClients.Remove(this);
-            NeoScriptExecutor.DropPooledWriteTarget();
+            ForgetParkedEvaluation();
             DisposeGridLookupCaches();
             if (liveContentSource != null)
             {
@@ -1039,7 +1039,6 @@ namespace NeoCompose.Runtime
                 callableSignatures.Clear();
             }
             ClearDirectFunctionContexts();
-            ForgetSchemaResolutionSites();
             animationCoordinator.Dispose();
             animationClips.Clear();
             // A variant handle is minted against this client's records, so it
@@ -1178,6 +1177,9 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal object SchemaResolution { get; private set; } = new();
 
+        /// <summary><see cref="NeoInterfaceDispatch.Of"/>'s graph for <see cref="SchemaResolution"/>.</summary>
+        internal NeoInterfaceDispatch? interfaceDispatch;
+
         // IR sites holding this client's resolutions. Clients share a
         // project's IR, so Dispose and invalidation clear them rather than
         // leave the IR holding this client's objects.
@@ -1192,6 +1194,32 @@ namespace NeoCompose.Runtime
         {
             lock (schemaResolutionSites)
                 schemaResolutionSites.Add(site);
+        }
+
+        /// <summary>
+        /// How many sites cache this client's resolutions. A site is IR or
+        /// lives as long as it, so repeating a script leaves this unchanged.
+        /// </summary>
+        internal int SchemaResolutionSiteCount
+        {
+            get
+            {
+                lock (schemaResolutionSites)
+                    return schemaResolutionSites.Count;
+            }
+        }
+
+        /// <summary>
+        /// Drops what evaluation parks outside this client for its next
+        /// run: the pooled write target, the remembered collections and the
+        /// IR sites. Each reaches this client, and shared IR and static
+        /// slots outlive it.
+        /// </summary>
+        private void ForgetParkedEvaluation()
+        {
+            NeoScriptExecutor.DropPooledWriteTarget();
+            NeoScript.NSGetterEvaluator.ForgetRecentCollections();
+            ForgetSchemaResolutionSites();
         }
 
         private void ForgetSchemaResolutionSites()
@@ -1666,7 +1694,8 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal MemberValue? ReadValue(NeoValueOwnership ownership, string id, ref NeoValueNode? node)
         {
-            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
+            // Only a replay stages default rows: skip the call otherwise.
+            if (replayDefaultGraph is not null && TryGetReplayDefaultRow(id, out MemberValue? staged))
                 return staged;
             if (candidateReplay is not null || candidateReadPlan is not null)
             {
@@ -2036,6 +2065,11 @@ namespace NeoCompose.Runtime
             return NormalizeMapKey(declaration);
         }
 
+        // Its own method: a closure in the callers would allocate on every
+        // static read and write.
+        private bool ImplementsStaticInterfaceMember(string memberId) =>
+            data.interfaces.Values.Any(owner => owner.members.Values.Any(declaration => declaration.IsStatic && declaration.implementationMemberId == memberId));
+
         internal string? ResolveStaticMapKey(Member member)
         {
             if (member.Modifier != NeoMemberModifierKind.Static)
@@ -2046,7 +2080,7 @@ namespace NeoCompose.Runtime
             SchemaPlacement? placement = FindSchemaPlacement(member.id);
             if (placement is null)
             {
-                if (data.interfaces.Values.Any(owner => owner.members.Values.Any(declaration => declaration.IsStatic && declaration.implementationMemberId == member.id)))
+                if (ImplementsStaticInterfaceMember(member.id))
                     return null;
                 throw new System.InvalidOperationException(
                     $"Static member '{member.id}' has no declaring Class.");
@@ -2100,7 +2134,7 @@ namespace NeoCompose.Runtime
             SchemaPlacement? placement = FindSchemaPlacement(member.id);
             if (placement is null)
             {
-                if (data.interfaces.Values.Any(owner => owner.members.Values.Any(declaration => declaration.IsStatic && declaration.implementationMemberId == member.id)))
+                if (ImplementsStaticInterfaceMember(member.id))
                     return NeoValueOwnership.Session;
                 throw new System.InvalidOperationException(
                     $"Static member '{member.id}' has no declaring Class.");
@@ -2141,7 +2175,7 @@ namespace NeoCompose.Runtime
             return binding;
         }
 
-        private string StaticReadKey(string memberId, NeoValueOwnership ownership)
+        internal string StaticReadKey(string memberId, NeoValueOwnership ownership)
         {
             if (!staticReadKeys.TryGetValue(memberId, out string? key))
                 staticReadKeys[memberId] = key = $"static:{ownership}:{memberId}";
@@ -2173,9 +2207,16 @@ namespace NeoCompose.Runtime
         internal bool TryResolveStaticBinding(
             Member member,
             NeoValueOwnership ownership,
+            [NotNullWhen(true)] out string? valueId) =>
+            TryResolveStaticBinding(member, ownership, StaticReadKey(member.id, ownership), out valueId);
+
+        /// <param name="readKey">The member's <see cref="StaticReadKey"/>.</param>
+        internal bool TryResolveStaticBinding(
+            Member member,
+            NeoValueOwnership ownership,
+            string readKey,
             [NotNullWhen(true)] out string? valueId)
         {
-            string readKey = StaticReadKey(member.id, ownership);
             NoteValueRead(readKey);
             // A rebind forgets every getter, so only an effect hears this key.
             if (instancesTracked)
@@ -4373,7 +4414,7 @@ namespace NeoCompose.Runtime
                     // UUIDv4 rows cannot match that spine, so skip hashing them.
                     int versionIndex = row.id.StartsWith("system_", System.StringComparison.Ordinal) ? 21 : 14;
                     if (row.id.Length <= versionIndex || row.id[versionIndex] != '5')
-                        return NeoGeneratedTypesSupport.NewRowId(this);
+                        return NeoGeneratedTypesSupport.NewRowId();
                     string identity = VirtualSourceIdentity(row, placement.member, placement.path);
                     if (VirtualValueId(root, identity, copies.Hash) == row.id)
                     {
@@ -4388,7 +4429,7 @@ namespace NeoCompose.Runtime
                     }
                 }
             }
-            return NeoGeneratedTypesSupport.NewRowId(this);
+            return NeoGeneratedTypesSupport.NewRowId();
         }
 
         private string CloneOwnedValueGraphWithFreshIds(

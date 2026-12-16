@@ -487,6 +487,37 @@ namespace NeoCompose.Runtime.Json
         /// </summary>
         [JsonProperty("checked")]
         public bool? isChecked;
+        // Evaluator cache for the fields above, resolved once.
+        internal ArithmeticCode code;
+        // Evaluator cache: the two-operand step an Operands code folds with.
+        internal ArithmeticCode foldCode;
+        // Evaluator scratch: the operand array a mixed fold reuses, absent while in use.
+        internal object?[]? operandBuffer;
+    }
+
+    /// <summary>How the evaluator runs an <see cref="ArithmeticOpInfo"/>.</summary>
+    internal enum ArithmeticCode : byte
+    {
+        Unresolved,
+        /// <summary>Decimal, or not two operands.</summary>
+        Operands,
+        /// <summary>Two operands of an untyped or unknown operator.</summary>
+        Binary,
+        /// <summary>Two operands of a + with no numeric stamp: text joins here.</summary>
+        UntypedAdd,
+        IntAdd,
+        IntSubtract,
+        IntMultiply,
+        IntDivide,
+        IntRemainder,
+        IntAddChecked,
+        IntSubtractChecked,
+        IntMultiplyChecked,
+        FloatAdd,
+        FloatSubtract,
+        FloatMultiply,
+        FloatDivide,
+        FloatRemainder,
     }
 
     /// <summary>
@@ -518,6 +549,13 @@ namespace NeoCompose.Runtime.Json
         public bool reference;
         // Evaluator cache for type, parsed once.
         internal ComparisonOp comparison;
+        // Evaluator cache: the expression a compiled `(expression) == true` tests.
+        internal BooleanExpression? tested;
+        // Evaluator cache: a comparison that reads both operands as they are,
+        // with no typed, delegate, decimal or array-literal handling.
+        internal bool plain;
+        // Evaluator cache: the operand of an equality that is an enum literal.
+        internal Pointer? enumOption;
     }
 
     /// <summary>A parsed <see cref="OperatorKind"/>.</summary>
@@ -598,15 +636,51 @@ namespace NeoCompose.Runtime.Json
         public NeoScriptSourceInfo? source;
         [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public GeneratorBody? generator;
-        /// <summary>Set once the runtime has validated this body's instruction metadata; instructions are immutable after load. The compiler revision stamp is still checked on every execution.</summary>
+        /// <summary>The instructions the runtime has validated for execution, so a body whose instructions were replaced validates again. The compiler revision stamp is still checked on every execution.</summary>
         [Newtonsoft.Json.JsonIgnore]
-        internal bool validatedForExecution;
+        internal Instruction[]? validatedInstructions;
         [Newtonsoft.Json.JsonIgnore]
         internal object? validatedSequenceSchema;
+
+        /// <summary>
+        /// The expression <see cref="validatedInstructions"/> only return,
+        /// for a non-generator body with a return type; null for any other
+        /// body. Read it through <see cref="ReturnExpression"/>.
+        /// </summary>
+        [Newtonsoft.Json.JsonIgnore]
+        internal Pointer? returnExpression;
+
+        /// <summary>
+        /// The expression this body only returns, so an immediate call
+        /// evaluates it without a statement block; null until the body is
+        /// validated, and for any other body.
+        /// </summary>
+        [Newtonsoft.Json.JsonIgnore]
+        internal Pointer? ReturnExpression =>
+            ReferenceEquals(validatedInstructions, instructions) ? returnExpression : null;
+
+        /// <summary>
+        /// The schema resolution <see cref="pureGetter"/> was found under:
+        /// it names field members whose kinds the schema decides.
+        /// </summary>
+        [Newtonsoft.Json.JsonIgnore]
+        internal object? pureGetterSchema;
+
+        /// <summary>
+        /// Whether this getter body only combines its receiver's own
+        /// primitive fields and getters, so its result may be cached against
+        /// the receiver's write stamp.
+        /// </summary>
+        [Newtonsoft.Json.JsonIgnore]
+        internal bool pureGetter;
 
         /// <summary>This body's parameter and local slots, built on its first pooled-scope execution.</summary>
         [Newtonsoft.Json.JsonIgnore]
         internal NeoScript.NeoScriptScopeLayout? scopeLayout;
+
+        /// <summary>What this body fixes as a collection callback; built on first use.</summary>
+        [Newtonsoft.Json.JsonIgnore]
+        internal NeoScript.NSGetterEvaluator.CollectionCallbackShape? collectionCallbackShape;
 
         /// <summary>Whether the body reads <c>this</c> or a constructor argument, as an initializer; built on first use.</summary>
         [Newtonsoft.Json.JsonIgnore]

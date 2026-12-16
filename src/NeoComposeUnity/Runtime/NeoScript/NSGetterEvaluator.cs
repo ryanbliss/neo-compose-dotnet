@@ -96,6 +96,8 @@ namespace NeoCompose.Runtime.NeoScript
         private HashSet<string> parentlessAllocatedRootIds => _parentlessAllocatedRootIds ??= new();
         private int activeExecutions;
         internal LocalCollectionSelections? LocalSelections;
+        /// <summary>The lists and stored list ids whose Sort comparison is running.</summary>
+        internal HashSet<object>? ActiveSorts;
         private DeferredCompletion? deferredCompletion;
         internal bool HasDeferredCompletion => deferredCompletion is not null;
 
@@ -150,6 +152,30 @@ namespace NeoCompose.Runtime.NeoScript
         private NeoTimestamp? constructionTimestamp;
 
         internal int ActiveExecutionCount => activeExecutions;
+
+        /// <summary>
+        /// A pure getter's result on a detached receiver, valid while the
+        /// receiver's <see cref="NeoScriptObject.stamp"/> holds.
+        /// </summary>
+        internal struct PureGetterResult
+        {
+            internal NSGetterEvaluator.GetterMemberSite? site;
+            internal NeoScriptObject? receiver;
+            internal object? value;
+            internal double number;
+            internal int stamp;
+            internal bool bareCaller;
+        }
+
+        internal const int PureGetterResultSlots = 8;
+        /// <summary>Direct-mapped by call site; cleared when the outermost execution exits.</summary>
+        internal PureGetterResult[]? pureGetterResults;
+        /// <summary>
+        /// Counts getter evaluations a cached result could not stand for. It
+        /// only grows, so an evaluation that left it unchanged ran only pure
+        /// getters on detached receivers.
+        /// </summary>
+        internal int impureGetterReads;
         internal NeoScriptExecutor.GeneratorRetention? ActiveGeneratorRetention;
         /// <summary>
         /// Counts outermost executions, so a detached temporary created by an
@@ -465,6 +491,10 @@ namespace NeoCompose.Runtime.NeoScript
             activeExecutions--;
             if (activeExecutions != 0)
                 return;
+            // Cached getter results hold their receivers only while the
+            // execution that read them runs.
+            if (pureGetterResults is not null)
+                Array.Clear(pureGetterResults, 0, pureGetterResults.Length);
             SealListBuffers();
             if (client.DeferScriptAllocationCompletion(this, ctx, in terminalResult))
                 return;
@@ -661,6 +691,14 @@ namespace NeoCompose.Runtime.NeoScript
         /// </summary>
         public class Context
         {
+            /// <summary><see cref="ArithmeticValue.BareNumber"/>, read without its static field's helper call.</summary>
+            internal readonly object bareNumber = ArithmeticValue.BareNumber;
+            /// <summary>
+            /// The number a getter returned as <see cref="bareNumber"/> to a
+            /// caller that asked for it. Set as the body returns, and read
+            /// by that caller before anything else evaluates.
+            /// </summary>
+            internal double returnedNumber;
             internal int NestedQueryDepth;
             public NeoRandom Random
             {
@@ -679,6 +717,36 @@ namespace NeoCompose.Runtime.NeoScript
                 private CallFrameStack?[]? children;
                 private Dictionary<string, CallFrameStack>? wideChildren;
                 private const int ScannedChildren = 32;
+                // Whether value is also a frame of parent: 0 not yet known,
+                // 1 no, 2 yes. Both are immutable, so it is found once.
+                private byte repeats;
+
+                /// <summary>
+                /// Whether this frame's value is already one of its parent's
+                /// frames: the cycle a getter call checks for before it
+                /// pushes this frame.
+                /// </summary>
+                internal bool RepeatsParent
+                {
+                    get
+                    {
+                        if (repeats == 0)
+                            repeats = ParentContains() ? (byte)2 : (byte)1;
+                        return repeats == 2;
+                    }
+                }
+
+                private bool ParentContains()
+                {
+                    if (parent is CallFrameStack frame)
+                        return frame.Contains(value);
+                    for (int i = 0; i < parent.Count; i++)
+                    {
+                        if (parent[i] == value)
+                            return true;
+                    }
+                    return false;
+                }
 
                 private CallFrameStack(
                     IReadOnlyList<string> parent,
@@ -990,7 +1058,7 @@ namespace NeoCompose.Runtime.NeoScript
             // Shared with the context's family, like its frames.
             private CollectionRowCache? collectionRows;
 
-            /// <summary>The row a list or dictionary aliases, or null.</summary>
+            /// <summary>The row a list, set or dictionary aliases, or null.</summary>
             internal RowReference? CollectionRowReference(object collection) =>
                 (collectionRows ??= new CollectionRowCache()).Find(collection, rowReverseIndex);
 
@@ -1531,14 +1599,23 @@ namespace NeoCompose.Runtime.NeoScript
                     saved.initializerGenericEnv = initializerGenericEnv;
                 if (functionTypeArguments is not null)
                     saved.functionTypeArguments = functionTypeArguments;
-                saved.staticConstruction = staticConstruction;
-                saved.interfaceConstruction = interfaceConstruction;
-                staticConstruction = null;
-                interfaceConstruction = null;
+                if (staticConstruction is not null)
+                {
+                    saved.staticConstruction = staticConstruction;
+                    staticConstruction = null;
+                }
+                if (interfaceConstruction is not null)
+                {
+                    saved.interfaceConstruction = interfaceConstruction;
+                    interfaceConstruction = null;
+                }
                 saved.constructorBody = constructorBody;
                 constructorBody = false;
-                saved.constructorArguments = constructorArguments;
-                constructorArguments = null;
+                if (constructorArguments is not null)
+                {
+                    saved.constructorArguments = constructorArguments;
+                    constructorArguments = null;
+                }
                 if (!ReferenceEquals(thisValue, receiver))
                 {
                     if (!ReferenceEquals(saved.thisValue, thisValue))
@@ -1634,12 +1711,15 @@ namespace NeoCompose.Runtime.NeoScript
                 if (!ReferenceEquals(functionTypeArguments, saved.functionTypeArguments))
                     functionTypeArguments = saved.functionTypeArguments;
                 saved.functionTypeArguments = null;
-                staticConstruction = saved.staticConstruction;
-                interfaceConstruction = saved.interfaceConstruction;
+                if (!ReferenceEquals(staticConstruction, saved.staticConstruction))
+                    staticConstruction = saved.staticConstruction;
+                if (!ReferenceEquals(interfaceConstruction, saved.interfaceConstruction))
+                    interfaceConstruction = saved.interfaceConstruction;
                 saved.staticConstruction = null;
                 saved.interfaceConstruction = null;
                 constructorBody = saved.constructorBody;
-                constructorArguments = saved.constructorArguments;
+                if (!ReferenceEquals(constructorArguments, saved.constructorArguments))
+                    constructorArguments = saved.constructorArguments;
                 saved.constructorArguments = null;
             }
 
@@ -1648,10 +1728,22 @@ namespace NeoCompose.Runtime.NeoScript
             /// getter completes before its caller continues, so nothing
             /// retains the frame.
             /// </summary>
-            internal int EnterGetter(string memberId, object? receiver)
+            internal int EnterGetter(string memberId, object? receiver) =>
+                EnterGetter(PushGetter(memberId), receiver);
+
+            /// <summary>The getter call stack with <paramref name="memberId"/> pushed on it.</summary>
+            internal IReadOnlyList<string> PushGetter(string memberId)
             {
-                IReadOnlyCollection<string> stack = CallFrameStack.Push(
-                    getterCallStack as IReadOnlyList<string> ?? getterCallStack.ToArray(), memberId);
+                // The usual stack is a pushed frame: a class test is cheaper
+                // than the interface test.
+                IReadOnlyCollection<string> current = getterCallStack;
+                return CallFrameStack.Push(
+                    current as CallFrameStack ?? current as IReadOnlyList<string> ?? current.ToArray(), memberId);
+            }
+
+            /// <summary><see cref="EnterGetter(string, object)"/> with the stack <see cref="PushGetter"/> built.</summary>
+            internal int EnterGetter(IReadOnlyList<string> stack, object? receiver)
+            {
                 int frame = EnterThis(receiver);
                 ref FunctionFrame entered = ref frameStack!.frames[frame];
                 if (!ReferenceEquals(entered.getterCallStack, stack))
@@ -1776,7 +1868,7 @@ namespace NeoCompose.Runtime.NeoScript
                 {
                     index.TryGetValue(collection, out RowReference? row);
                     if (row is null && collection is object?[] array
-                        && runtimeLists.TryGetValue(array, out var identity))
+                        && runtimeLists.Find(array) is { } identity)
                         row = ReferenceEquals(identity.referenceIndex, index) ? identity.reference : null;
                     entry.collection = collection;
                     entry.row = row;
@@ -1809,6 +1901,10 @@ namespace NeoCompose.Runtime.NeoScript
         internal sealed class RowAliasIndex
         {
             private readonly Dictionary<RowKey, List<WeakReference<object>>> rows = new();
+            // Evicted fixed-size unwraps: their reads and writes go through
+            // their row, so a write skips them, but a move, shadow or removal
+            // still finds them. A key here always has a (maybe empty) list in rows.
+            private readonly Dictionary<RowKey, List<WeakReference<object>>> settled = new();
             internal Dictionary<RowKey, List<WeakReference<object>>>.KeyCollection Keys => rows.Keys;
 
             internal void Add(object alias, RowReference row)
@@ -1819,16 +1915,30 @@ namespace NeoCompose.Runtime.NeoScript
                 aliases.Add(new WeakReference<object>(alias));
             }
 
+            /// <summary>
+            /// Moves an evicted unwrap out of the aliases a write patches. A
+            /// fixed-size array the row outgrew is never the canonical view
+            /// again, so patching it on each write only costs time.
+            /// </summary>
+            internal void Settle(object alias, RowReference row)
+            {
+                RowKey key = RowCacheRowKey(row.ownership, row.valueId);
+                if (!rows.TryGetValue(key, out var aliases) || !RemoveAlias(aliases, alias))
+                    return;
+                if (!settled.TryGetValue(key, out var kept))
+                    settled[key] = kept = new();
+                kept.Add(new WeakReference<object>(alias));
+            }
+
             internal void Remove(object alias, RowReference row)
             {
                 RowKey key = RowCacheRowKey(row.ownership, row.valueId);
                 if (!rows.TryGetValue(key, out var aliases))
                     return;
-                for (int i = aliases.Count - 1; i >= 0; i--)
-                    if (!aliases[i].TryGetTarget(out var target) || ReferenceEquals(target, alias))
-                        aliases.RemoveAt(i);
-                if (aliases.Count == 0)
-                    rows.Remove(key);
+                RemoveAlias(aliases, alias);
+                if (settled.TryGetValue(key, out var kept))
+                    RemoveAlias(kept, alias);
+                DropIfEmpty(key, aliases);
             }
 
             internal IEnumerable<object> Get(NeoValueOwnership ownership, string id)
@@ -1841,23 +1951,37 @@ namespace NeoCompose.Runtime.NeoScript
                         yield return target;
                     else
                         aliases.RemoveAt(i);
-                if (aliases.Count == 0)
-                    rows.Remove(key);
+                if (settled.TryGetValue(key, out var kept))
+                {
+                    for (int i = kept.Count - 1; i >= 0; i--)
+                        if (kept[i].TryGetTarget(out var target))
+                            yield return target;
+                        else
+                            kept.RemoveAt(i);
+                }
+                DropIfEmpty(key, aliases);
             }
 
-            /// <summary><see cref="Get"/> without its enumerator, for the per-commit refresh.</summary>
+            /// <summary><see cref="Get"/> without its enumerator.</summary>
             internal void GetInto(NeoValueOwnership ownership, string id, List<object> into)
             {
                 RowKey key = RowCacheRowKey(ownership, id);
                 if (!rows.TryGetValue(key, out var aliases))
                     return;
-                for (int i = aliases.Count - 1; i >= 0; i--)
-                    if (aliases[i].TryGetTarget(out var target))
-                        into.Add(target);
-                    else
-                        aliases.RemoveAt(i);
-                if (aliases.Count == 0)
-                    rows.Remove(key);
+                Collect(aliases, into);
+                if (settled.TryGetValue(key, out var kept))
+                    Collect(kept, into);
+                DropIfEmpty(key, aliases);
+            }
+
+            /// <summary>The aliases a write patches: <see cref="GetInto"/> without the settled ones.</summary>
+            internal void GetPatchableInto(NeoValueOwnership ownership, string id, List<object> into)
+            {
+                RowKey key = RowCacheRowKey(ownership, id);
+                if (!rows.TryGetValue(key, out var aliases))
+                    return;
+                Collect(aliases, into);
+                DropIfEmpty(key, aliases);
             }
 
             internal void DetachRuntimeList(Context ctx, NeoValueOwnership ownership, string id, RuntimeListIdentity identity)
@@ -1865,24 +1989,71 @@ namespace NeoCompose.Runtime.NeoScript
                 RowKey key = RowCacheRowKey(ownership, id);
                 if (!rows.TryGetValue(key, out var aliases))
                     return;
-                aliases.RemoveAll(weak =>
+                bool Detaches(WeakReference<object> weak)
                 {
                     if (!weak.TryGetTarget(out object alias))
                         return true;
                     if (!ReferenceEquals(alias, identity)
-                        && !(alias is object?[] array && runtimeLists.TryGetValue(array, out var held)
+                        && !(alias is object?[] array && runtimeLists.Find(array) is { } held
                             && ReferenceEquals(held, identity)))
                         return false;
                     RemoveRowReference(ctx, alias);
                     return true;
-                });
-                if (aliases.Count == 0)
-                    rows.Remove(key);
+                }
+                aliases.RemoveAll(Detaches);
+                if (settled.TryGetValue(key, out var kept))
+                    kept.RemoveAll(Detaches);
+                DropIfEmpty(key, aliases);
             }
 
-            internal void Remove(NeoValueOwnership ownership, string id) => rows.Remove(RowCacheRowKey(ownership, id));
+            internal void Remove(NeoValueOwnership ownership, string id)
+            {
+                RowKey key = RowCacheRowKey(ownership, id);
+                rows.Remove(key);
+                settled.Remove(key);
+            }
 
             internal bool Contains(RowKey key) => rows.ContainsKey(key);
+
+            private static bool RemoveAlias(List<WeakReference<object>> aliases, object alias)
+            {
+                bool found = false;
+                for (int i = aliases.Count - 1; i >= 0; i--)
+                {
+                    if (!aliases[i].TryGetTarget(out var target))
+                    {
+                        aliases.RemoveAt(i);
+                    }
+                    else if (ReferenceEquals(target, alias))
+                    {
+                        aliases.RemoveAt(i);
+                        found = true;
+                    }
+                }
+                return found;
+            }
+
+            private static void Collect(List<WeakReference<object>> aliases, List<object> into)
+            {
+                for (int i = aliases.Count - 1; i >= 0; i--)
+                    if (aliases[i].TryGetTarget(out var target))
+                        into.Add(target);
+                    else
+                        aliases.RemoveAt(i);
+            }
+
+            private void DropIfEmpty(RowKey key, List<WeakReference<object>> aliases)
+            {
+                if (aliases.Count != 0)
+                    return;
+                if (settled.TryGetValue(key, out var kept))
+                {
+                    if (kept.Count != 0)
+                        return;
+                    settled.Remove(key);
+                }
+                rows.Remove(key);
+            }
 
             private static readonly Predicate<WeakReference<object>> Collected = alias => !alias.TryGetTarget(out _);
             private readonly List<RowKey> emptied = new();
@@ -1896,11 +2067,16 @@ namespace NeoCompose.Runtime.NeoScript
             /// </summary>
             internal void Prune()
             {
+                foreach (var entry in settled)
+                    entry.Value.RemoveAll(Collected);
                 foreach (var entry in rows)
-                    if (entry.Value.RemoveAll(Collected) != 0 && entry.Value.Count == 0)
+                {
+                    entry.Value.RemoveAll(Collected);
+                    if (entry.Value.Count == 0)
                         emptied.Add(entry.Key);
+                }
                 foreach (RowKey key in emptied)
-                    rows.Remove(key);
+                    DropIfEmpty(key, rows[key]);
                 emptied.Clear();
             }
         }
@@ -1925,7 +2101,7 @@ namespace NeoCompose.Runtime.NeoScript
             ctx.rowReverseIndex.Remove(alias);
             AttachTupleHandle(ctx.client, alias, row.valueId);
             ctx.rowReverseIndex.Add(alias, row);
-            if (alias is object?[] or IDictionary<string, object?>)
+            if (alias is object?[] or RuntimeSet or IDictionary<string, object?>)
                 NoteCollectionAlias();
             aliases?.Add(alias, row);
             if (alias is RuntimeListIdentity list)
@@ -1962,7 +2138,7 @@ namespace NeoCompose.Runtime.NeoScript
                 list.reference = null;
                 list.referenceIndex = null;
             }
-            if (alias is object?[] or IDictionary<string, object?>)
+            if (alias is object?[] or RuntimeSet or IDictionary<string, object?>)
                 NoteCollectionAlias();
             if (alias is NeoObjectRecord record && ReferenceEquals(record.referenceIndex, ctx.rowReverseIndex))
             {
@@ -2042,6 +2218,11 @@ namespace NeoCompose.Runtime.NeoScript
             // row compare by reference instead of by content.
             private string? classNodeKey;
 
+            /// <summary>The class node <see cref="ClassNode"/> kept for this exact <paramref name="classId"/> string, or null.</summary>
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            internal NeoClassNode? CachedClassNode(string classId) =>
+                classNode is { live: true } cached && ReferenceEquals(classNodeKey, classId) ? cached : null;
+
             /// <summary>The class node of <paramref name="classId"/>, kept across reads of this row.</summary>
             internal NeoClassNode ClassNode(NeoClient client, string classId)
             {
@@ -2069,6 +2250,11 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 internal string id;
                 internal NeoValueNode node;
+                // A number or bool the entry read as, while valuesClient's
+                // node revision is at - 1 and its partition epoch is epoch.
+                internal object? value;
+                internal long at;
+                internal int epoch;
             }
 
             private struct GetterSlot
@@ -2146,6 +2332,82 @@ namespace NeoCompose.Runtime.NeoScript
                     return;
                 slot.id = entryId;
                 slot.node = node;
+                slot.at = 0;
+            }
+
+            private NeoClient? valuesClient;
+            private object? valuesSchema;
+
+            /// <summary>
+            /// The number or bool the entry at <paramref name="index"/> last
+            /// read as, or null. It holds while the position stores that exact
+            /// id string and no node of the client changed since, so the
+            /// entry's read would find the same row.
+            /// </summary>
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            internal object? EntryValue(int index, string id, NeoClient client)
+            {
+                if (entryNodes is not { } slots || index >= slots.Length)
+                    return null;
+                ref EntrySlot slot = ref slots[index];
+                if (slot.at != client.NodeRevision + 1
+                    || !ReferenceEquals(slot.id, id)
+                    || !ReferenceEquals(valuesClient, client)
+                    || slot.epoch != client.ValuePartitionEpoch
+                    || !ReferenceEquals(valuesSchema, client.SchemaResolution)
+                    || !client.ReadsUnobserved)
+                {
+                    return null;
+                }
+                return slot.value;
+            }
+
+            /// <summary>
+            /// Keeps what the entry at <paramref name="index"/> read as, after
+            /// <see cref="RememberEntryNode"/>, when the read at
+            /// <paramref name="revision"/> found a number or bool and wrote
+            /// and recorded nothing.
+            /// </summary>
+            internal void RememberEntryValue(int index, string id, object? value, long revision, NeoClient client)
+            {
+                if (value is not (double or bool)
+                    || entryNodes is not { } slots
+                    || index >= slots.Length
+                    || !ReferenceEquals(slots[index].id, id)
+                    || client.NodeRevision != revision
+                    || !client.ReadsUnobserved)
+                {
+                    return;
+                }
+                if (!ReferenceEquals(valuesClient, client) || !ReferenceEquals(valuesSchema, client.SchemaResolution))
+                {
+                    for (int i = 0; i < slots.Length; i++)
+                        slots[i].at = 0;
+                    valuesClient = client;
+                    valuesSchema = client.SchemaResolution;
+                }
+                ref EntrySlot slot = ref slots[index];
+                slot.value = value;
+                slot.at = revision + 1;
+                slot.epoch = client.ValuePartitionEpoch;
+            }
+
+            // A dictionary row's last read entry node, so a repeated key
+            // read skips the entry's id lookup. It holds while the entry
+            // is that exact id string and its node lives.
+            private EntrySlot keyedEntry;
+
+            internal NeoValueNode? KeyedEntryNode(string id) =>
+                ReferenceEquals(keyedEntry.id, id) ? keyedEntry.node : null;
+
+            internal void RememberKeyedEntryNode(string id, NeoValueNode? node)
+            {
+                if (node is not { live: true })
+                    return;
+                if (ReferenceEquals(keyedEntry.node, node) && ReferenceEquals(keyedEntry.id, id))
+                    return;
+                keyedEntry.id = id;
+                keyedEntry.node = node;
             }
 
             /// <summary>The row's member, inferred once when the read carried none.</summary>
@@ -2218,11 +2480,13 @@ namespace NeoCompose.Runtime.NeoScript
         /// call installs them, instead of on a fork of the context per
         /// evaluation. Null leaves the context's handlers alone.
         /// </param>
+        /// <param name="bareResult">Whether the caller takes a number as <see cref="Context.returnedNumber"/>.</param>
         internal static object? Evaluate(
             FunctionWithReturnType getter,
             Context ctx,
             object?[] argumentValues,
-            int? handlerFrame = null)
+            int? handlerFrame = null,
+            bool bareResult = false)
         {
             NeoScriptScopeLayout layout = getter.scopeLayout ??= new NeoScriptScopeLayout(getter);
             var scope = layout.RentScope();
@@ -2263,12 +2527,30 @@ namespace NeoCompose.Runtime.NeoScript
                 NeoScriptExecutionOptions options = NeoScriptExecutionOptions.ForImmediate(ctx.client);
                 if (handlerFrame is int frame)
                     NeoScriptExecutor.PrepareFunctionContext(ctx, options, frame);
-                NeoScriptExecutionResult result = NeoScriptExecutor.Execute(
-                    ctx.client,
-                    getter,
-                    scope,
-                    ctx,
-                    options);
+                // A body that only returns an expression, in a frame holding
+                // the immediate handlers, skips the statement block and its
+                // result unless its return suspends.
+                NeoScriptExecutionResult result;
+                if (getter.ReturnExpression is { } expression
+                    && options is { AllowDeferredFunctionCalls: false, immediateHandlers: { } handlers }
+                    && ReferenceEquals(ctx.expressionHandlers, handlers))
+                {
+                    if (NeoScriptExecutor.TryExecuteReturnExpression(
+                        ctx.client, getter, expression, scope, ctx, options, bareResult, out object? returned, out result))
+                    {
+                        completed = true;
+                        return returned;
+                    }
+                }
+                else
+                {
+                    result = NeoScriptExecutor.Execute(
+                        ctx.client,
+                        getter,
+                        scope,
+                        ctx,
+                        options);
+                }
                 if (result.IsPaused)
                 {
                     throw new NSGetterRuntimeError(
@@ -2429,12 +2711,17 @@ namespace NeoCompose.Runtime.NeoScript
                         kop.memberId is not null);
                 case OperationPointer op:
                     return EvalOperation(op.operation, scope, ctx);
+                case CallGetterPointer cgp:
+                    return EvalCallGetter(cgp, scope, ctx);
                 case FunctionPointer fp:
                     return EvalFunction(fp.function, scope, ctx);
+                // Every interpolation hole and string concatenation operand.
+                case FormatPointer format:
+                    return EvalFormat(format, scope, ctx);
                 case VariantPointer variantPointer:
                     return EvalVariant(variantPointer);
                 case StaticMemberPointer staticPointer:
-                    return ReadStaticMember(staticPointer.memberId, ctx, staticPointer.staticConstruction);
+                    return ReadStaticMember(staticPointer, ctx);
                 case RowOfPointer rowOf:
                     return EvalRowOf(rowOf, scope, ctx);
                 case DerefPointer deref:
@@ -2460,8 +2747,6 @@ namespace NeoCompose.Runtime.NeoScript
                     }
                 case TypeParameterStaticPointer staticParameter:
                     return EvalTypeParameterStatic(staticParameter, scope, ctx);
-                case CallGetterPointer cgp:
-                    return EvalCallGetter(cgp, scope, ctx);
                 case MemberTargetPointer target:
                     return CacheMethodGroup(BindMemberTarget(target, scope, ctx), target.cache, ctx);
                 case CoalescePointer cp:
@@ -2531,8 +2816,6 @@ namespace NeoCompose.Runtime.NeoScript
                     return EvalObjectMember(objectMember, scope, ctx);
                 case TypeMemberPointer typeMember:
                     return EvalTypeMember(typeMember, scope, ctx);
-                case FormatPointer format:
-                    return EvalFormat(format, scope, ctx);
                 case OutPointer output:
                     return NeoScriptExecutor.EvaluateOut(output, scope, ctx);
                 case LetPointer let:
@@ -2568,15 +2851,45 @@ namespace NeoCompose.Runtime.NeoScript
                     matches = selected is not null && RuntimeTypeCheck(selected, pattern.checkType!, ctx);
                 if (!matches)
                     continue;
-                NeoScriptScope child = scope.CreateBlock();
-                child.SetLocal(selection.selectorId, selected);
-                if (pattern.kind == "type" && pattern.bindingId is { } binding)
-                    child.SetLocal(binding, IsCheckBinding(selected, pattern.checkType!));
+                NeoScriptScope child = scope;
+                if (arm.bindsScope ??= SwitchArmBindsScope(selection, arm))
+                {
+                    child = scope.CreateBlock();
+                    child.SetLocal(selection.selectorId, selected);
+                    if (pattern.kind == "type" && pattern.bindingId is { } binding)
+                        child.SetLocal(binding, IsCheckBinding(selected, pattern.checkType!));
+                }
                 if (arm.guard is not null && !Equals(EvalPointer(arm.guard, child, ctx), true))
                     continue;
                 return EvalPointer(arm.value, child, ctx);
             }
             throw new NSGetterRuntimeError("Switch expression is not exhaustive for the runtime value.");
+        }
+
+        // An arm needs its own block only when it reads the selector or its
+        // pattern binding, declares a binding of its own, or builds a value
+        // that may capture the scope. IR the walker does not know keeps it.
+        private static bool SwitchArmBindsScope(SwitchExpressionPointer selection, SwitchExpressionArm arm)
+        {
+            string selectorId = selection.selectorId;
+            string? bindingId = arm.pattern.bindingId;
+            Func<Pointer, bool> binds = pointer => pointer switch
+            {
+                VariablePointer variable => variable.variableId == selectorId || variable.variableId == bindingId,
+                ValuePointer literal => literal.valueTemplate is not null || literal.value.value is Newtonsoft.Json.Linq.JContainer,
+                IsCheckPointer check => check.bindingId is not null,
+                OutPointer => true,
+                _ => false,
+            };
+            try
+            {
+                return arm.guard is not null && NeoScriptIrWalker.AnyPointer(arm.guard, binds)
+                    || NeoScriptIrWalker.AnyPointer(arm.value, binds);
+            }
+            catch (NotSupportedException)
+            {
+                return true;
+            }
         }
 
         /// <summary>A literal that isn't a converted primitive.</summary>
@@ -2611,9 +2924,20 @@ namespace NeoCompose.Runtime.NeoScript
             switch (vp.valueTemplate)
             {
                 case NeoDelegateValue delegateTemplate:
+                    if (vp.cache is null && !delegateTemplate.IsClosure && delegateTemplate.memberId is not null)
+                        return EvalMemberTargetLiteral(vp, delegateTemplate, ctx);
                     var callable = delegateTemplate.PersistedCopy();
-                    if (vp.value.typeInfo.type == MemberKind.NSDelegate)
-                        callable.delegateType ??= RuntimeDelegateType(vp.value.typeInfo, ctx);
+                    if (vp.value.typeInfo.type == MemberKind.NSDelegate && callable.delegateType is null)
+                    {
+                        TypeBinding? delegateType = vp.closedDelegateType;
+                        if (delegateType is null)
+                        {
+                            delegateType = RuntimeDelegateType(vp.value.typeInfo, ctx);
+                            if (NamesNoTypeParameter(vp.value.typeInfo))
+                                vp.closedDelegateType = delegateType;
+                        }
+                        callable.delegateType = delegateType;
+                    }
                     callable = BindDelegateLiteral(callable, ctx);
                     return callable.IsClosure ? CacheLiteralClosure(delegateTemplate, callable, ctx) : CacheMethodGroup(callable, vp.cache, ctx);
                 case NeoActionValue actionTemplate:
@@ -2681,7 +3005,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 ctx.allocationTracker.ReusableContext = false;
                 value.declaringConstruction = ClosureConstruction(value.action!, ctx, value.site);
-                value.typeArguments = ctx.functionTypeArguments?.Select(RuntimeTypeOf).ToArray();
+                value.typeArguments = RuntimeTypesOf(ctx.functionTypeArguments);
                 return value.Capture(ClosureThis(ctx), ctx.rootValue, ctx.functionTypeArguments);
             }
 
@@ -2696,9 +3020,114 @@ namespace NeoCompose.Runtime.NeoScript
             return value;
         }
 
+        /// <summary>
+        /// Declares a local from a member target literal, reusing the site's
+        /// last copy (<see cref="EvalMemberTargetLiteral"/>). Only for a slot
+        /// the body reads solely to call (<see cref="NeoScriptScopeLayout.IsVectorPrivate"/>),
+        /// so no one can compare that copy by reference. False, having
+        /// evaluated nothing, when the general path must run.
+        /// </summary>
+        internal static bool TryEvalReusedMemberTarget(Pointer pointer, Context ctx, out object? value)
+        {
+            if (pointer is ValuePointer { cache: null, valueTemplate: NeoDelegateValue { IsClosure: false, memberId: not null } template } vp)
+            {
+                value = EvalMemberTargetLiteral(vp, template, ctx, reuse: true);
+                return true;
+            }
+            value = null;
+            return false;
+        }
+
+        /// <summary>
+        /// A member target literal with no method group cache, bound as
+        /// <see cref="EvalValueLiteral"/> and <see cref="BindDelegateLiteral"/>
+        /// do. A copy differs from the template only in its type and receiver
+        /// id, and delegates compare by those fields (<see cref="DelegateEquals"/>).
+        /// Each conversion is a new delegate, as reference equality sees it, so
+        /// the site returns its last copy, while both still match, only when
+        /// <paramref name="reuse"/> says no one else can hold that copy.
+        /// </summary>
+        private static NeoDelegateValue EvalMemberTargetLiteral(ValuePointer vp, NeoDelegateValue template, Context ctx, bool reuse = false)
+        {
+            TypeBinding? delegateType = template.delegateType;
+            if (vp.value.typeInfo.type == MemberKind.NSDelegate && delegateType is null)
+            {
+                delegateType = vp.closedDelegateType;
+                if (delegateType is null)
+                {
+                    delegateType = RuntimeDelegateType(vp.value.typeInfo, ctx);
+                    if (NamesNoTypeParameter(vp.value.typeInfo))
+                        vp.closedDelegateType = delegateType;
+                }
+            }
+            string? valueId = template.valueId;
+            if (valueId is null
+                && ctx.client.TryGetMember(template.memberId!, out JsonMember? member)
+                && member.Modifier != NeoMemberModifierKind.Static)
+            {
+                valueId = FindRowIdByReference(ClosureThis(ctx), ctx);
+            }
+            // Compare the held copy's own fields: a row that stores it may
+            // have rebound them since.
+            BoundMemberTarget? bound = reuse ? vp.boundMemberTarget : null;
+            object resolution = ctx.client.SchemaResolution;
+            if (bound is { target: { } last }
+                && ReferenceEquals(bound.resolution, resolution)
+                && delegateType is not null
+                && ReferenceEquals(last.delegateType, delegateType)
+                && last.valueId == valueId
+                && last.memberId == template.memberId
+                && ReferenceEquals(last.staticConstruction, template.staticConstruction)
+                && ReferenceEquals(last.interfaceConstruction, template.interfaceConstruction))
+            {
+                return last;
+            }
+            var callable = template.PersistedCopy();
+            callable.delegateType = delegateType;
+            callable.valueId = valueId;
+            if (reuse)
+            {
+                bound ??= vp.boundMemberTarget = new BoundMemberTarget();
+                if (!ReferenceEquals(bound.resolution, resolution))
+                {
+                    bound.resolution = resolution;
+                    ctx.client.RememberSchemaResolutionSite(bound);
+                }
+                bound.target = callable;
+            }
+            return callable;
+        }
+
+        /// <summary>
+        /// The copy <see cref="EvalMemberTargetLiteral"/> last bound at a
+        /// site. A call caches the function it resolved on the copy, which
+        /// holds the client, so the client forgets it as it does any site.
+        /// </summary>
+        internal sealed class BoundMemberTarget : ISchemaResolutionSite
+        {
+            /// <summary>The schema resolution <see cref="target"/> was bound under.</summary>
+            internal object? resolution;
+            internal NeoDelegateValue? target;
+
+            void ISchemaResolutionSite.ForgetResolution()
+            {
+                resolution = null;
+                target = null;
+            }
+        }
+
         /// <summary>A variable read, following a row-backed or attached alias.</summary>
         private static object? EvalVariable(VariablePointer vrp, NeoScriptScope scope, Context ctx)
         {
+            if (scope.TryReadOwnValue(vrp, out object? own) && IsSettled(own, ctx))
+                return own;
+            // A number has no held write to settle: the read below boxes it the same way.
+            if (scope.TryReadOwnNumber(vrp, out double ownNumber) && !ctx.client.HasPendingScriptWrites)
+                return Box(ownNumber);
+            // A list already known to alias no row is all the read below
+            // yields for it when no held write could commit.
+            if (!ctx.client.HasPendingScriptWrites && scope.ReadRememberedList(vrp, ctx.rowReverseIndex) is { } rememberedList)
+                return rememberedList;
             RowReference? listRef = null;
             var v = scope.ReadVariable(vrp, ctx.rowReverseIndex, out bool found, out bool remembered, ref listRef);
             if (!found)
@@ -2710,7 +3139,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return EvalVariable(vrp, scope, ctx);
             // Row-backed list aliases retain provenance even when a
             // mutation replaces their fixed-size CLR array.
-            if (v is object?[] entries)
+            if (AsList(v) is { } entries)
             {
                 if (remembered && listRef is null)
                     return v;
@@ -2724,7 +3153,7 @@ namespace NeoCompose.Runtime.NeoScript
                     && ctx.client.ReadValue(listRef.ownership, listRef.valueId, ref listRef.node) is ArrayMemberValue { value: not null } listRow)
                 {
                     if (ctx.allocationTracker.LocalSelections?.Find(entries) is not null
-                        && runtimeLists.TryGetValue(entries, out RuntimeListIdentity identity))
+                        && runtimeLists.Find(entries) is { } identity)
                         return ReadAssignedList(identity, listRow, listRef, ctx);
                     return UnwrapCached(listRow, ctx, listRef.ownership, listRef.member, listRef.node);
                 }
@@ -2749,10 +3178,17 @@ namespace NeoCompose.Runtime.NeoScript
                 rp.valueNode = site = new NeoValueNodeSite(ctx.client.SchemaResolution);
                 ctx.client.RememberSchemaResolutionSite(rp);
             }
-            var ownership = ResolveOwnershipForValueId(ctx, rp.valueId, ref site.node);
-            NeoValueNode? node = site.node;
+            return ReadReference(rp.valueId, rp.withProvenance == true, ref site.node, ctx);
+        }
+
+        /// <summary>The row a reference to <paramref name="valueId"/> reads.</summary>
+        /// <param name="held">The id's value node, where the caller keeps one.</param>
+        internal static object? ReadReference(string valueId, bool withProvenance, ref NeoValueNode? held, Context ctx)
+        {
+            var ownership = ResolveOwnershipForValueId(ctx, valueId, ref held);
+            NeoValueNode? node = held;
             MemberValue? row = null;
-            if (rp.withProvenance == true
+            if (withProvenance
                 && FindRowIdByReference(ctx.thisValue, ctx) is string receiverId)
             {
                 NeoValueOwnership receiverOwnership =
@@ -2763,7 +3199,7 @@ namespace NeoCompose.Runtime.NeoScript
                     if (ctx.client.TryResolveProvenanceReference(
                             receiverOwnership,
                             receiverId,
-                            rp.valueId,
+                            valueId,
                             out MemberValue? provenanceRow,
                             out NeoValueOwnership provenanceOwnership))
                     {
@@ -2777,11 +3213,11 @@ namespace NeoCompose.Runtime.NeoScript
                     throw new NSGetterRuntimeError(error.Message);
                 }
             }
-            row ??= ctx.client.ReadReplayReference(rp.valueId, ref node, ownership);
+            row ??= ctx.client.ReadReplayReference(valueId, ref node, ownership);
             if (row is null)
             {
                 throw new NSGetterRuntimeError(
-                    $"Missing value reference: {rp.valueId}");
+                    $"Missing value reference: {valueId}");
             }
             return UnwrapCached(row, ctx, ownership, node: node);
         }
@@ -2803,8 +3239,31 @@ namespace NeoCompose.Runtime.NeoScript
                 variantPointer.rowValueId);
         }
 
+        /// <summary>
+        /// A static member site's bound value. An unconstructed site keeps
+        /// its binding for the schema resolution it resolved under.
+        /// </summary>
+        private static object? ReadStaticMember(StaticMemberPointer site, Context ctx)
+        {
+            if (site.staticConstruction is not null)
+                return ReadStaticMember(site.memberId, ctx, site.staticConstruction);
+            NeoClient client = ctx.client;
+            NeoStaticBinding? binding = site.binding;
+            if (binding is null || !ReferenceEquals(site.bindingResolution, client.SchemaResolution))
+            {
+                binding = StaticBindingOf(site.memberId, null, ctx);
+                site.binding = binding;
+                site.bindingResolution = client.SchemaResolution;
+                client.RememberSchemaResolutionSite(site);
+            }
+            return ReadStaticBinding(binding, null, ctx);
+        }
+
         /// <summary>A static member's bound value.</summary>
-        private static object? ReadStaticMember(string memberId, Context ctx, TypeInfo? construction = null)
+        private static object? ReadStaticMember(string memberId, Context ctx, TypeInfo? construction = null) =>
+            ReadStaticBinding(StaticBindingOf(memberId, construction, ctx), construction, ctx);
+
+        private static NeoStaticBinding StaticBindingOf(string memberId, TypeInfo? construction, Context ctx)
         {
             if (!ctx.client.TryGetMember(
                     memberId,
@@ -2814,17 +3273,19 @@ namespace NeoCompose.Runtime.NeoScript
                 throw new NSGetterRuntimeError(
                     $"Static member '{memberId}' was not found.");
             }
-            var binding = ResolveStaticBinding(memberId, construction, ctx);
-            staticMember = binding.Member;
+            return ResolveStaticBinding(memberId, construction, ctx);
+        }
+
+        private static object? ReadStaticBinding(NeoStaticBinding binding, TypeInfo? construction, Context ctx)
+        {
+            JsonMember staticMember = binding.Member;
             NeoValueOwnership ownership = binding.Ownership;
             string? staticValueId = binding.ValueId;
             if (staticValueId is null)
                 return construction is not null && ctx.client.IsInitializingStaticConstruction(RuntimeTypeOf(CloseContextType(construction, ctx)))
                     ? DefaultOf(NeoTypeRules.BindingTypeInfo(ctx.client, staticMember)!, ctx.client) : null;
-            if (!ctx.client.TryGetOverlaidValue(
-                    ownership,
-                    staticValueId,
-                    out MemberValue? staticRow))
+            MemberValue? staticRow = binding.ReadRow(staticValueId);
+            if (staticRow is null)
             {
                 throw new NSGetterRuntimeError(
                     $"Static member '{staticMember.name}' is bound to missing value '{staticValueId}'.");
@@ -2833,7 +3294,8 @@ namespace NeoCompose.Runtime.NeoScript
                 staticRow,
                 ctx,
                 ownership,
-                staticMember);
+                staticMember,
+                binding.RowNode);
             return staticMember is LookupMember lookup && value is object?[] ids
                 ? ReadLookupSelection(ids, lookup, ctx)
                 : value;
@@ -2935,7 +3397,8 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         /// <summary>A getter call, dispatched on the receiver's runtime Class.</summary>
-        private static object? EvalCallGetter(CallGetterPointer cgp, NeoScriptScope scope, Context ctx)
+        /// <param name="bareResult">Whether the caller takes a number as <see cref="Context.returnedNumber"/>.</param>
+        private static object? EvalCallGetter(CallGetterPointer cgp, NeoScriptScope scope, Context ctx, bool bareResult = false)
         {
             if (cgp.interfaceMember is not null)
                 return ReadInterfaceProperty(cgp, scope, ctx);
@@ -2970,7 +3433,9 @@ namespace NeoCompose.Runtime.NeoScript
                     receiver: null,
                     ctx,
                     (member as NSPropertyMember)?.getter,
-                    staticConstruction: (cgp.receiver.staticConstruction ?? cgp.staticConstruction) is not { } construction ? null : RuntimeTypeOf(CloseContextType(construction, ctx)));
+                    staticConstruction: (cgp.receiver.staticConstruction ?? cgp.staticConstruction) is not { } construction
+                        ? null
+                        : RuntimeTypeAtSite(construction, ref cgp.closedStaticConstruction, ctx));
             }
             var innerThis = EvalCallReceiver(cgp.receiver, scope, ctx);
             if (innerThis is null)
@@ -2980,16 +3445,190 @@ namespace NeoCompose.Runtime.NeoScript
                 throw new NSGetterRuntimeError(NullReferenceMessage, NeoErrorContract.NeoNullReferenceError);
             }
             if (cgp.memberId == NeoSequenceContract.Current)
+            {
+                ctx.allocationTracker.impureGetterReads++;
                 return ReadSequenceCurrent(innerThis, ctx);
-            JsonMember accessor = NeoInterfaceDispatch.Of(ctx.client).ClassAccessor(
-                FindRowClassIdByReference(innerThis, ctx), cgp.memberId, "get", baseDispatch || cgp.direct);
+            }
+            // A local object's pure getter may answer from the result its
+            // fields last produced; a negative slot marks a site that read
+            // a getter that is not pure.
+            if (innerThis is NeoScriptObject { sharedGetterResult: false } local
+                && local.attachedId is null
+                && cgp.pureResultSlot >= 0)
+            {
+                return EvalPureGetterCandidate(cgp, local, ctx, baseDispatch, bareResult);
+            }
+            JsonMember accessor = GetterAccessor(cgp, FindRowClassIdByReference(innerThis, ctx), baseDispatch || cgp.direct, ctx);
             if (accessor is NSPropertyMember property)
-                return DispatchNSGetterById(accessor.id, innerThis, ctx, property.getter);
+                return DispatchNSGetterById(accessor.id, innerThis, ctx, property.getter, bareResult: bareResult);
+            return ReadPlacedGetter(cgp, accessor, innerThis, ctx);
+        }
+
+        /// <summary>A getter call whose accessor is a stored member placed in the schema.</summary>
+        private static object? ReadPlacedGetter(CallGetterPointer cgp, JsonMember accessor, object innerThis, Context ctx)
+        {
+            ctx.allocationTracker.impureGetterReads++;
             SchemaPlacement? placement = FindSchemaPlacementCached(accessor.id, ctx);
             if (placement is not null)
                 return ReadDispatchedGetterValue(DispatchSchemaMember(innerThis, placement.schemaKey, ctx, cgp, accessorMember: accessor), cgp, innerThis, ctx);
             throw new NSGetterRuntimeError($"Getter '{accessor.name}' has no implementation.");
         }
+
+        private static int pureResultSlots;
+
+        /// <summary>
+        /// <see cref="EvalCallGetter"/> on a detached receiver that is no
+        /// shared getter result. A pure getter's result is reused while the
+        /// receiver's stamp shows no slot changed: the body reads only those
+        /// slots, and getters that do the same, so evaluating it again
+        /// returns the same value and leaves nothing behind.
+        /// </summary>
+        private static object? EvalPureGetterCandidate(
+            CallGetterPointer cgp,
+            NeoScriptObject local,
+            Context ctx,
+            bool baseDispatch,
+            bool bareResult)
+        {
+            NeoScriptAllocationTracker tracker = ctx.allocationTracker;
+            // Only inside an execution, whose exit clears the table, so the
+            // getter's own execution would be a nested one, and with no held
+            // write that a read could settle.
+            bool cacheable = tracker.ActiveExecutionCount != 0 && ctx.client.PendingScriptWrites is null;
+            int slot = cgp.pureResultSlot;
+            if (cacheable && slot > 0 && tracker.pureGetterResults is { } results)
+            {
+                ref NeoScriptAllocationTracker.PureGetterResult cached = ref results[slot - 1];
+                // The site's member resolution names the schema the result
+                // was dispatched under.
+                if (ReferenceEquals(cached.receiver, local)
+                    && cached.stamp == local.stamp
+                    && ReferenceEquals(cached.site, cgp.getterMemberSite)
+                    && cached.bareCaller == bareResult)
+                {
+                    if (ArithmeticValue.IsBare(cached.value))
+                        ctx.returnedNumber = cached.number;
+                    return cached.value;
+                }
+            }
+            JsonMember accessor = GetterAccessor(cgp, local.plan.classId, baseDispatch || cgp.direct, ctx);
+            if (accessor is not NSPropertyMember property)
+                return ReadPlacedGetter(cgp, accessor, local, ctx);
+            FunctionWithReturnType? getter = property.getter;
+            if (getter is null || !IsPureGetter(getter, ctx.client))
+            {
+                // Settled under this schema: the site stops looking.
+                if (getter is not null && ReferenceEquals(getter.pureGetterSchema, ctx.client.SchemaResolution))
+                    cgp.pureResultSlot = -1;
+                return DispatchNSGetterById(accessor.id, local, ctx, getter, bareResult: bareResult);
+            }
+            int stamp = local.stamp;
+            int impure = tracker.impureGetterReads;
+            object? value = DispatchNSGetterById(accessor.id, local, ctx, getter, bareResult: bareResult, pureRead: true);
+            if (cacheable
+                && tracker.impureGetterReads == impure
+                && local.stamp == stamp
+                && local.attachedId is null
+                && !local.sharedGetterResult
+                && ctx.client.PendingScriptWrites is null
+                && (ArithmeticValue.IsBare(value) || value is null or string or bool or double or float or int or long))
+            {
+                if (slot == 0)
+                    cgp.pureResultSlot = slot = (pureResultSlots++ & (NeoScriptAllocationTracker.PureGetterResultSlots - 1)) + 1;
+                NeoScriptAllocationTracker.PureGetterResult[] table = tracker.pureGetterResults
+                    ??= new NeoScriptAllocationTracker.PureGetterResult[NeoScriptAllocationTracker.PureGetterResultSlots];
+                ref NeoScriptAllocationTracker.PureGetterResult entry = ref table[slot - 1];
+                entry.site = cgp.getterMemberSite;
+                entry.receiver = local;
+                entry.value = value;
+                entry.number = ArithmeticValue.IsBare(value) ? ctx.returnedNumber : 0;
+                entry.stamp = stamp;
+                entry.bareCaller = bareResult;
+            }
+            return value;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="getter"/> is pure over its receiver: a
+        /// single returned expression of a Bool, Int, Float or String type
+        /// built only from literals, operators, and reads of the receiver's
+        /// own Bool, Int, Float, String or enum fields and plain getters.
+        /// A getter one of those calls dispatches at run time, so callers
+        /// also count what <see cref="DispatchNSGetterById"/> evaluates.
+        /// </summary>
+        internal static bool IsPureGetter(FunctionWithReturnType getter, NeoClient client)
+        {
+            // An unvalidated body has no return expression yet; its first
+            // evaluation sets it.
+            if (getter.ReturnExpression is not { } expression)
+                return false;
+            object resolution = client.SchemaResolution;
+            if (ReferenceEquals(getter.pureGetterSchema, resolution))
+                return getter.pureGetter;
+            getter.pureGetter = getter.typeInfo is PrimitiveTypeInfo { type: MemberKind.Bool or MemberKind.Int or MemberKind.Float or MemberKind.String }
+                && IsPureGetterExpression(expression, client);
+            getter.pureGetterSchema = resolution;
+            return getter.pureGetter;
+        }
+
+        private static bool IsPureGetterExpression(Pointer expression, NeoClient client)
+        {
+            // `this` may only be the receiver of a field read or getter call.
+            int receivers = 0;
+            int thisReads = 0;
+            try
+            {
+                bool impure = NeoScriptIrWalker.AnyPointer(expression, pointer =>
+                {
+                    switch (pointer)
+                    {
+                        case VariablePointer variable:
+                            if (variable.variableId != "__this__")
+                                return true;
+                            thisReads++;
+                            return false;
+                        case KeyOfPointer keyOf:
+                            if (!IsOwnPrimitiveField(keyOf, client))
+                                return true;
+                            receivers++;
+                            return false;
+                        case CallGetterPointer call:
+                            if (!IsOwnPlainGetter(call, client))
+                                return true;
+                            receivers++;
+                            return false;
+                        default:
+                            return CollectionCallbackShape.MayRunScript(pointer);
+                    }
+                });
+                return !impure && receivers == thisReads;
+            }
+            catch (NotSupportedException)
+            {
+                return false;
+            }
+        }
+
+        private static bool IsThis(Pointer? pointer) => pointer is VariablePointer { variableId: "__this__" };
+
+        private static bool IsOwnPrimitiveField(KeyOfPointer keyOf, NeoClient client) =>
+            IsThis(keyOf.keyOf.pointer)
+            && keyOf.keyOf.key is ValuePointer
+            && !keyOf.keyOf.storedKey
+            && keyOf.memberId is { } memberId
+            && client.TryGetMember(memberId, out JsonMember? member)
+            && member is BoolMember or Json.IntMember or FloatMember or StringMember or EnumMember
+            && member.Modifier != NeoMemberModifierKind.Static;
+
+        private static bool IsOwnPlainGetter(CallGetterPointer call, NeoClient client) =>
+            call.interfaceMember is null
+            && call.typeArguments is null
+            && call.staticConstruction is null
+            && !call.receiver.IsStatic
+            && IsThis(call.receiver.pointer)
+            && client.TryGetMember(call.memberId, out JsonMember? member)
+            && member is NSPropertyMember { extension: null }
+            && member.Modifier != NeoMemberModifierKind.Static;
 
         /// <summary>A stored override reads as the getter contract at this call site.</summary>
         private static object? ReadDispatchedGetterValue(
@@ -3021,6 +3660,30 @@ namespace NeoCompose.Runtime.NeoScript
             while (readLayers-- > 0 && value is NSSlotReference)
                 value = ReadThroughReference(value, ctx);
             return value;
+        }
+
+        /// <summary>
+        /// The accessor a read through <paramref name="site"/> runs on a
+        /// receiver of <paramref name="classId"/>. A site usually reads one
+        /// Class, so it keeps the last answer beside its member.
+        /// </summary>
+        private static JsonMember GetterAccessor(CallGetterPointer site, string? classId, bool direct, Context ctx)
+        {
+            // The caller resolved the site's member under this schema resolution.
+            GetterMemberSite cached = site.getterMemberSite!;
+            if (classId is not null
+                && cached.accessor is { } known
+                && (ReferenceEquals(cached.accessorClassId, classId) || cached.accessorClassId == classId))
+            {
+                return known;
+            }
+            JsonMember accessor = NeoInterfaceDispatch.Of(ctx.client).ClassAccessor(classId, site.memberId, "get", direct);
+            if (classId is not null)
+            {
+                cached.accessorClassId = classId;
+                cached.accessor = accessor;
+            }
+            return accessor;
         }
 
         /// <summary>
@@ -3076,6 +3739,9 @@ namespace NeoCompose.Runtime.NeoScript
             internal readonly object schemaResolution;
             internal readonly JsonMember? member;
             internal readonly TypeInfo? returnTypeInfo;
+            // The receiver Class the site last read, and its "get" accessor.
+            internal string? accessorClassId;
+            internal JsonMember? accessor;
 
             internal GetterMemberSite(object schemaResolution, JsonMember? member, TypeInfo? returnTypeInfo)
             {
@@ -3140,7 +3806,7 @@ namespace NeoCompose.Runtime.NeoScript
                 action = closurePointer.action,
                 captures = captures,
                 captureTypes = captureTypes,
-                typeArguments = ctx.functionTypeArguments?.Select(RuntimeTypeOf).ToArray(),
+                typeArguments = RuntimeTypesOf(ctx.functionTypeArguments),
                 declaringConstruction = ClosureConstruction(closurePointer.action, ctx, closurePointer.site),
                 site = closurePointer.site,
                 placement = closurePointer.placement,
@@ -3158,8 +3824,13 @@ namespace NeoCompose.Runtime.NeoScript
                 return construction;
             if (ctx.thisValue is not null && action.parameters.FirstOrDefault()?.typeInfo is ClassTypeInfo declaring
                 && ctx.client.TryGetClass(declaring.classId, out var owner) && owner.genericParams is { Count: > 0 })
-                return NeoInterfaceDispatch.Of(ctx.client).ClassChain(RuntimeTypeOfValue(ctx.thisValue, null, ctx))
-                    .FirstOrDefault(owner => owner.Head!.ClassId == declaring.classId && owner.Bindings is { Count: > 0 });
+            {
+                foreach (TypeBinding ancestor in NeoInterfaceDispatch.Of(ctx.client).ClassChain(RuntimeTypeOfValue(ctx.thisValue, null, ctx)))
+                {
+                    if (ancestor.Head!.ClassId == declaring.classId && ancestor.Bindings is { Count: > 0 })
+                        return ancestor;
+                }
+            }
             return null;
         }
 
@@ -3205,12 +3876,55 @@ namespace NeoCompose.Runtime.NeoScript
                     return null;
                 throw new NSGetterRuntimeError("Cannot invoke a null NeoDelegate value.", NeoErrorContract.NeoNullReferenceError);
             }
+            // A closure copies its arguments into its own scope. Any other
+            // target hands the array on, so it gets one of its own.
+            if (callable is NeoDelegateValue { IsClosure: true } closure)
+                return CallClosure(closure, delegateCall.args, scope, ctx);
+            // A member target already resolved to an NSFunction binds its
+            // arguments into the callee's scope, as a closure does.
+            if (callable is NeoDelegateValue { builtIn: null, resolvedTarget: NeoResolvedNSFunction resolved } functionTarget
+                && ReferenceEquals(resolved.SchemaResolution, ctx.client.SchemaResolution))
+                return CallFunctionTarget(functionTarget, delegateCall.args, scope, ctx);
             var args = new object?[delegateCall.args.Length];
             for (int i = 0; i < args.Length; i++)
             {
                 args[i] = EvalPointer(delegateCall.args[i], scope, ctx);
             }
             return InvokeDelegate(callable, args, ctx);
+        }
+
+        private static object? CallClosure(NeoDelegateValue closure, Pointer[] arguments, NeoScriptScope scope, Context ctx)
+        {
+            object?[] args = NeoArgumentArrays.Rent(arguments.Length);
+            try
+            {
+                for (int i = 0; i < args.Length; i++)
+                {
+                    args[i] = EvalPointer(arguments[i], scope, ctx);
+                }
+                return InvokeDelegateClosure(closure, args, ctx);
+            }
+            finally
+            {
+                NeoArgumentArrays.Return(args);
+            }
+        }
+
+        private static object? CallFunctionTarget(NeoDelegateValue target, Pointer[] arguments, NeoScriptScope scope, Context ctx)
+        {
+            object?[] args = NeoArgumentArrays.Rent(arguments.Length);
+            try
+            {
+                for (int i = 0; i < args.Length; i++)
+                {
+                    args[i] = EvalPointer(arguments[i], scope, ctx);
+                }
+                return InvokeDelegateMemberTarget(target, args, ctx);
+            }
+            finally
+            {
+                NeoArgumentArrays.Return(args);
+            }
         }
 
         /// <summary>
@@ -3268,7 +3982,9 @@ namespace NeoCompose.Runtime.NeoScript
             if (function is null || function.intrinsic)
             {
                 TypeInfo? writtenConstruction = site?.receiver.staticConstruction ?? site?.staticConstruction;
-                TypeBinding? staticConstruction = writtenConstruction is null ? delegateConstruction ?? ctx.staticConstruction : RuntimeTypeOf(CloseContextType(writtenConstruction, ctx));
+                TypeBinding? staticConstruction = writtenConstruction is null
+                    ? delegateConstruction ?? ctx.staticConstruction
+                    : RuntimeTypeAtSite(writtenConstruction, ref site!.closedStaticConstruction, ctx);
                 if (TryComparerCall(memberId, receiver, args, ctx, staticConstruction, out object? comparerResult))
                     return comparerResult;
                 if (TryInvokeRandom(memberId, site?.receiver.kind ?? receiverKind, receiver, args, ctx, out object? result))
@@ -3329,9 +4045,9 @@ namespace NeoCompose.Runtime.NeoScript
                 return collectionResult;
             if (TrySequenceCall(pointer, receiver, ctx, out object? sequenceResult))
                 return sequenceResult;
-            if (TryPrimitiveInterfaceCall(pointer, receiver, scope, ctx, out object? primitiveResult))
+            if (TryPrimitiveInterfaceCall(pointer, receiver, scope, ctx, out object? primitiveResult, out var implementation))
                 return primitiveResult;
-            CallSiteTarget? target = ResolveCallTarget(pointer, receiver, ctx);
+            CallSiteTarget? target = ResolveCallTarget(pointer, receiver, ctx, implementation: implementation);
             if (target?.function is { } resolved)
             {
                 return NeoNSFunctionRuntime.InvokeImmediate(
@@ -3341,7 +4057,8 @@ namespace NeoCompose.Runtime.NeoScript
                     Array.Empty<object?>(),
                     ctx,
                     site: pointer,
-                    siteScope: scope);
+                    siteScope: scope,
+                    interfaceImplementation: implementation);
             }
             object?[] args = RentArguments(pointer);
             try
@@ -3835,7 +4552,7 @@ namespace NeoCompose.Runtime.NeoScript
                 nestedCtx.BindRoot(lexicalRoot);
             }
             // The body reads the type arguments of the frame that made it.
-            nestedCtx.BindFunctionTypeArguments(value.lexicalTypeArguments ?? value.typeArguments?.Select(NeoTypeBindings.ToTypeInfo).ToArray());
+            nestedCtx.BindFunctionTypeArguments(value.lexicalTypeArguments ?? NeoTypeBindings.ToTypeInfos(value.typeArguments));
             nestedCtx.staticConstruction = lexicalThis is null ? value.declaringConstruction : null;
             nestedCtx.interfaceConstruction = lexicalThis is not null && value.declaringConstruction?.Head?.Type == MemberKind.Interface ? value.declaringConstruction : null;
             NeoScriptScopeLayout layout = action.scopeLayout ??= new NeoScriptScopeLayout(action);
@@ -4060,7 +4777,7 @@ namespace NeoCompose.Runtime.NeoScript
                     return InvokeNativeFunction(memberId, nativeFunction, receiver, args, ctx,
                         receiverKind: native.Modifier == NeoMemberModifierKind.Static ? CallReceiverKind.Static : CallReceiverKind.Instance,
                         delegateConstruction: target.staticConstruction,
-                        delegateTypeArguments: target.typeArguments?.Select(NeoTypeBindings.ToTypeInfo).ToArray());
+                        delegateTypeArguments: NeoTypeBindings.ToTypeInfos(target.typeArguments));
                 }
                 if (member is NSFunctionMember)
                 {
@@ -4078,7 +4795,7 @@ namespace NeoCompose.Runtime.NeoScript
                         receiver,
                         args,
                         ctx,
-                        typeArguments: target.typeArguments?.Select(NeoTypeBindings.ToTypeInfo).ToArray(),
+                        typeArguments: NeoTypeBindings.ToTypeInfos(target.typeArguments),
                         boundStaticConstruction: target.staticConstruction,
                         boundInterfaceConstruction: target.interfaceConstruction);
                 }
@@ -4545,15 +5262,17 @@ namespace NeoCompose.Runtime.NeoScript
         /// on a runtime Class the site has seen costs class-id comparisons.
         /// </summary>
         /// <param name="receiverRow">The receiver's row, when the caller just read it.</param>
+        /// <param name="implementation">An interface call's implementation, when the caller just resolved it.</param>
         internal static CallSiteTarget? ResolveCallTarget(
             CallFunctionPointer pointer,
             object? receiver,
             Context ctx,
-            MemberValue? receiverRow = null)
+            MemberValue? receiverRow = null,
+            NeoInterfaceDispatch.Implementation? implementation = null)
         {
             if (pointer.interfaceMember is not null)
             {
-                var implementation = ResolveInterfaceCall(pointer, receiver, ctx);
+                implementation ??= ResolveInterfaceCall(pointer, receiver, ctx);
                 return implementation.CallTarget ??= new CallSiteTarget(ctx.client, null, implementation.MemberId, null);
             }
             // Targets are immutable and published with one reference write,
@@ -4801,6 +5520,23 @@ namespace NeoCompose.Runtime.NeoScript
             return EvalPointer(receiver.pointer, scope, ctx);
         }
 
+        /// <summary>
+        /// What the frame's own value slot holds for a local, as stored,
+        /// when no held write waits to settle.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool TryReadOwnLocal(Pointer pointer, NeoScriptScope scope, Context ctx, out object? value)
+        {
+            if (pointer is VariablePointer variable
+                && ctx.client.PendingScriptWrites is null
+                && scope.TryReadOwnValue(variable, out value))
+            {
+                return true;
+            }
+            value = null;
+            return false;
+        }
+
         private static void ValidateStaticCallableReceiver(
             CallReceiver receiver,
             string targetMemberId,
@@ -4945,7 +5681,15 @@ namespace NeoCompose.Runtime.NeoScript
             bool declaredMember)
         {
             object? receiver;
-            if (ctx.client.PendingScriptWrites is { HasCollections: true } batch
+            if (TryReadOwnLocal(keyOf.pointer, scope, ctx, out receiver))
+            {
+                // A local's object in slots, with no held write to settle,
+                // is the receiver the general path reads. No other value
+                // there is an unread list: a list slot holds that.
+                if (receiver is not NeoScriptObject { attachedId: null })
+                    receiver = EvalPointer(keyOf.pointer, scope, ctx);
+            }
+            else if (ctx.client.PendingScriptWrites is { HasCollections: true } batch
                 && keyOf.pendingUnreachedShape != batch.Shape
                 && MayReachPending(keyOf, batch, scope, ctx))
             {
@@ -4953,7 +5697,12 @@ namespace NeoCompose.Runtime.NeoScript
                     return ReadPendingEntry(pending, keyOf.key, scope, ctx);
             }
             else
+            {
+                if (UnreadLocalList(keyOf.pointer, scope, ctx) is { } unread
+                    && TryReadUnreadListEntry(unread, keyOf.key, scope, ctx, out object? entry))
+                    return entry;
                 receiver = EvalPointer(keyOf.pointer, scope, ctx);
+            }
             object? unused = null;
             return EvalKeyOfReceiver(
                 receiver,
@@ -5011,52 +5760,91 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (optional && receiver is null)
                 return null;
-            if (receiver is NeoSequences.IHostCollection host)
-                return host.Invoke("GetItem", new[] { EvalPointer(keyOf.key, scope, ctx) }, ctx);
-            if (receiver is CollectionView view)
-                receiver = view.Source(ctx);
-            if (receiver is RuntimePair pair)
-            {
-                return EvalPointer(keyOf.key, scope, ctx) switch
-                {
-                    "Key" => pair.Key,
-                    "Value" => pair.Value,
-                    _ => throw new NSGetterRuntimeError("Unknown KeyValuePair member.")
-                };
-            }
-            // A list unwraps to itself.
-            if (receiver is object?[] list)
-            {
-                if (reportReceiver)
-                    reportedReceiver = receiver;
-                return ReadListEntry(list, keyOf.key, scope, ctx);
-            }
             // A record this context unwrapped reads its row here rather than
             // in UnwrapGeneratedValue, so dispatch on a constant key takes
             // the receiver's Class from that row instead of reading it again.
+            // The sealed receivers are tested first: each is one compare,
+            // where an array test is a call.
             MemberValue? receiverRow = null;
-            if (receiver is NeoObjectRecord { reference: { } unwrappedRef } unwrappedRecord
-                && ReferenceEquals(unwrappedRecord.referenceIndex, ctx.rowReverseIndex)
-                && SameId(unwrappedRef.valueId, unwrappedRecord.valueId)
-                && unwrappedRef.ownership == unwrappedRecord.valueOwnership)
+            var constantKey = keyOf.key as ValuePointer;
+            if (receiver is NeoObjectRecord unwrappedRecord)
             {
-                receiverRow = ctx.client.ReadReplayReference(unwrappedRef.valueId, ref unwrappedRef.node, unwrappedRef.ownership);
-                if (receiverRow is not null)
+                if (unwrappedRecord.reference is { } unwrappedRef
+                    && ReferenceEquals(unwrappedRecord.referenceIndex, ctx.rowReverseIndex)
+                    && SameId(unwrappedRef.valueId, unwrappedRecord.valueId)
+                    && unwrappedRef.ownership == unwrappedRecord.valueOwnership)
                 {
-                    receiver = UnwrapCached(receiverRow, ctx, unwrappedRef.ownership, unwrappedRef.member, unwrappedRef.node);
-                    if (!ReferenceEquals(receiver, unwrappedRecord) || keyOf.key is not ValuePointer)
-                        receiverRow = null;
+                    receiverRow = ctx.client.ReadReplayReference(unwrappedRef.valueId, ref unwrappedRef.node, unwrappedRef.ownership);
+                    if (receiverRow is not null)
+                    {
+                        receiver = UnwrapCached(receiverRow, ctx, unwrappedRef.ownership, unwrappedRef.member, unwrappedRef.node);
+                        if (!ReferenceEquals(receiver, unwrappedRecord) || constantKey is null)
+                        {
+                            receiverRow = null;
+                        }
+                        else if (TryReadStoredField(unwrappedRecord, unwrappedRef, receiverRow, keyOf, constantKey.primitive, ctx, out object? stored))
+                        {
+                            if (reportReceiver)
+                                reportedReceiver = receiver;
+                            return stored;
+                        }
+                    }
+                }
+                else
+                {
+                    receiver = UnwrapGeneratedValue(receiver, ctx);
+                }
+            }
+            else if (receiver is NeoScriptObject local)
+            {
+                if (local.attachedId is not null)
+                {
+                    receiver = ForwardDetached(local, ctx);
+                }
+                else if (constantKey is { primitiveResolved: true }
+                    && FindDetachedSlotSite(keyOf.detachedSlots, local.plan, constantKey.primitive) is { } slotSite
+                    && TryReadDetachedSite(local, slotSite, ctx, out object? slotValue))
+                {
+                    if (reportReceiver)
+                        reportedReceiver = receiver;
+                    return slotValue;
                 }
             }
             else
             {
+                // A list unwraps to itself.
+                if (AsList(receiver) is { } list)
+                {
+                    if (reportReceiver)
+                        reportedReceiver = receiver;
+                    return ReadListEntry(list, keyOf.key, scope, ctx);
+                }
+                if (receiver is CollectionView view)
+                {
+                    return EvalKeyOfReceiver(
+                        view.Source(ctx), keyOf, scope, ctx, optional, ref reportedReceiver, reportReceiver, missingAsNull, declaredMember);
+                }
+                if (receiver is RuntimePair pair)
+                {
+                    return EvalPointer(keyOf.key, scope, ctx) switch
+                    {
+                        "Key" => pair.Key,
+                        "Value" => pair.Value,
+                        _ => throw new NSGetterRuntimeError("Unknown KeyValuePair member.")
+                    };
+                }
+                if (receiver is NeoSequences.IHostCollection host)
+                    return host.Invoke("GetItem", new[] { EvalPointer(keyOf.key, scope, ctx) }, ctx);
                 receiver = UnwrapGeneratedValue(receiver, ctx);
             }
             if (reportReceiver)
                 reportedReceiver = receiver;
-            if (receiver is object?[] arr)
+            var storedReceiver = receiver as NeoObjectRecord;
+            if (storedReceiver is null && AsList(receiver) is { } arr)
                 return ReadListEntry(arr, keyOf.key, scope, ctx);
-            var key = EvalPointer(keyOf.key, scope, ctx);
+            object? key = constantKey is { primitiveResolved: true }
+                ? constantKey.primitive
+                : EvalPointer(keyOf.key, scope, ctx);
             if (receiver is null)
             {
                 throw new NSGetterRuntimeError(
@@ -5064,34 +5852,45 @@ namespace NeoCompose.Runtime.NeoScript
             }
 
             string k = key as string ?? key?.ToString() ?? "null";
-            if (receiver is NeoGeneratedClassValue { valueId: null } defaultView
-                && defaultView.BackingNode.TryGet<NeoMember>(k, out var defaultMember))
+            if (storedReceiver is null)
             {
-                if (defaultMember.member is NSPropertyMember { getter: { } defaultGetter })
-                    return DispatchNSGetterById(defaultMember.member.id, defaultView, ctx, defaultGetter, null);
-                if (defaultMember.value is { } defaultRow)
-                    return UnwrapRow(defaultRow, ctx);
-                return null;
+                if (receiver is NeoGeneratedClassValue { valueId: null } defaultView
+                    && defaultView.BackingNode.TryGet<NeoMember>(k, out var defaultMember))
+                {
+                    if (defaultMember.member is NSPropertyMember { getter: { } defaultGetter })
+                        return DispatchNSGetterById(defaultMember.member.id, defaultView, ctx, defaultGetter, null);
+                    if (defaultMember.value is { } defaultRow)
+                        return UnwrapRow(defaultRow, ctx);
+                    return null;
+                }
+                if (receiver is NeoScriptObject detached)
+                {
+                    if (TryReadDetachedMember(detached, k, ctx, out object? detachedValue, keyOf))
+                        return detachedValue;
+                    receiver = ForwardDetached(detached, ctx);
+                }
             }
-            if (receiver is NeoScriptObject detached)
-            {
-                if (TryReadDetachedMember(detached, k, ctx, out object? detachedValue, keyOf))
-                    return detachedValue;
-                receiver = ForwardDetached(detached, ctx);
-            }
-            // Components and channels are the only single-character keys.
+            // Components and channels are the only single-character keys
+            // a vector or colour answers.
             if (k.Length == 1)
             {
-                if (TryReadVectorComponent(receiver, k, out double component))
+                char single = k[0];
+                if (single is 'x' or 'y' or 'z')
                 {
-                    return Box(component);
+                    if (TryReadVectorComponent(receiver, k, out double component))
+                    {
+                        return Box(component);
+                    }
                 }
                 // P42 §3. Colour channels read exactly like vector components.
                 // Before P42 a `ColorMemberValue` unwrapped to a bare
                 // `NeoColorValue`, which is neither a vector nor an
                 // `IDictionary`, so `Tint.a` fell through to the "cannot index
                 // into" throw below while the TS evaluator read it happily.
-                if (TryReadColorComponent(receiver, k, out float channel))
+                // A stored record is a colour only with exactly four entries.
+                else if (single is 'r' or 'g' or 'b' or 'a'
+                    && receiver is not NeoObjectRecord { Count: not 4 }
+                    && TryReadColorComponent(receiver, k, out float channel))
                 {
                     return Box(channel);
                 }
@@ -5113,9 +5912,19 @@ namespace NeoCompose.Runtime.NeoScript
             // Dict / Class record: receiver is Dictionary<string, ...>.
             if (AsObjectRecord(receiver) is { } record)
             {
+                // A Dictionary record this read just unwrapped, with no held
+                // write for a row lookup to commit, finds its own reference at
+                // each lookup below, and schema dispatch finds no Class there.
+                RowReference? storedDictionary = receiverRow is not null
+                    && receiver is NeoObjectRecord { reference: { classId: null, member: DictionaryMember } heldReference } heldRecord
+                    && ReferenceEquals(heldRecord.referenceIndex, ctx.rowReverseIndex)
+                    && string.IsNullOrEmpty(receiverRow.classId)
+                    && !ctx.client.HasPendingScriptWrites
+                        ? heldReference
+                        : null;
                 // A deconstructed value already has the stored key. An explicit
                 // dictionary index, even inside the same loop, still resolves equality.
-                if (FindRowReference(receiver, ctx) is { } dictionaryReference
+                if ((storedDictionary ?? FindRowReference(receiver, ctx)) is { } dictionaryReference
                     && dictionaryReference.CollectionMember(ctx.client) is DictionaryMember declaration
                     && (!keyOf.storedKey || declaration.keyMemberId is not null)
                     && ctx.client.ReadValue(dictionaryReference.ownership, dictionaryReference.valueId, ref dictionaryReference.node) is ObjectMemberValue dictionaryRow
@@ -5129,16 +5938,21 @@ namespace NeoCompose.Runtime.NeoScript
                         throw NeoCollectionErrors.KeyNotFound(PayloadText(key, DictionaryKeyType(declaration, ctx.client, dictionaryRow), ctx));
                     }
                     k = matched ?? k;
+                    // A scripted comparer may have run.
+                    storedDictionary = null;
                 }
-                // Schema-dispatch if the receiver is a tracked Class row.
-                object? dispatched = DispatchSchemaMember(
-                    receiver,
-                    k,
-                    ctx,
-                    keyOf,
-                    receiverRow);
-                if (Dispatched(dispatched))
-                    return dispatched;
+                if (storedDictionary is null)
+                {
+                    // Schema-dispatch if the receiver is a tracked Class row.
+                    object? dispatched = DispatchSchemaMember(
+                        receiver,
+                        k,
+                        ctx,
+                        keyOf,
+                        receiverRow);
+                    if (Dispatched(dispatched))
+                        return dispatched;
+                }
                 object? at;
                 bool found = record is RuntimeDictionary runtime
                     ? keyOf.storedKey && !runtime.HasValueKeys
@@ -5149,12 +5963,26 @@ namespace NeoCompose.Runtime.NeoScript
                 {
                     // A local dictionary holds the original array even after its
                     // list grows. A pending read can bypass EvalPointer's refresh.
-                    if (at is object?[] array && runtimeLists.TryGetValue(array, out var local) && local.reference is null)
+                    if (AsList(at) is { } array && runtimeLists.Find(array) is { } local && local.reference is null)
                         return local.Snapshot();
                     // A primitive is its own value: only a value id
                     // resolves through the record's row.
-                    if (at is not string)
+                    if (at is not string entryId)
                         return ReadNestedCollectionAlias(at, ctx);
+                    if (storedDictionary is not null)
+                    {
+                        // The row keeps the entry's node, so a repeat read of
+                        // the key looks no id up.
+                        NeoValueNode? entryNode = storedDictionary.KeyedEntryNode(entryId);
+                        object? entry = ResolveValueIfId(
+                            entryId,
+                            ctx,
+                            RowOwnership(storedDictionary, receiver),
+                            CollectionEntryMember(storedDictionary, receiver, ctx),
+                            ref entryNode);
+                        storedDictionary.RememberKeyedEntryNode(entryId, entryNode);
+                        return entry;
+                    }
                     RowReference? recordRef = FindRowReference(receiver, ctx);
                     if (recordRef is null && HoldsValues(receiver))
                         return at;
@@ -5186,19 +6014,117 @@ namespace NeoCompose.Runtime.NeoScript
                 return ReadListEntry(current, keyPointer, scope, ctx);
             // A primitive entry is its own value: only a value id
             // resolves through the list's row.
-            object? entry = RawListEntry(list, keyPointer, scope, ctx);
+            object? entry = RawListEntry(list, keyPointer, scope, ctx, out int index);
             if (entry is not string)
                 return ReadNestedCollectionAlias(entry, ctx);
             RowReference? listRef = FindRowReference(list, ctx);
-            if (listRef is null && HoldsValues(list))
-                return entry;
-            return ResolveValueIfId(entry, ctx, listRef?.ownership, CollectionEntryMember(listRef, list, ctx));
+            if (listRef is null)
+                return HoldsValues(list) ? entry : ResolveValueIfId(entry, ctx, null, CollectionEntryMember(null, list, ctx));
+            string id = (string)entry;
+            NeoClient client = ctx.client;
+            if (listRef.EntryValue(index, id, client) is { } known)
+                return known;
+            // The row keeps each entry's node by position, as a snapshot's
+            // does, so a repeat read looks no id up.
+            long revision = client.NodeRevision;
+            NeoValueNode? node = listRef.EntryNode(index, entry);
+            object? value = ResolveValueIfId(entry, ctx, listRef.ownership, CollectionEntryMember(listRef, list, ctx), ref node);
+            listRef.RememberEntryNode(index, list.Length, entry, node);
+            listRef.RememberEntryValue(index, id, value, revision, client);
+            return value;
+        }
+
+        /// <summary>
+        /// The list a slot local holds when no read has taken it, or null.
+        /// Its snapshot would be a fresh array that aliases no row or
+        /// detached slot and resolves to itself, so a read can answer from
+        /// the list without taking one.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static LocalList? UnreadLocalList(Pointer pointer, NeoScriptScope scope, Context ctx)
+        {
+            // The usual local, a value in the frame's own slot, is no list
+            // without the call that would walk the chain.
+            if (pointer is not VariablePointer variable || scope.HoldsOwnNonList(variable))
+                return null;
+            return UnreadLocalListOf(variable, scope, ctx);
+        }
+
+        private static LocalList? UnreadLocalListOf(VariablePointer variable, NeoScriptScope scope, Context ctx)
+        {
+            if (ctx.client.HasPendingScriptWrites || scope.MaterializesRoot)
+                return null;
+            if (scope.ReadLocalList(variable) is not { Read: false } list)
+                return null;
+            if (list.IdentityOrigin is not { } origin)
+                return list;
+            // A linked snapshot reads as its identity: the same list only
+            // while this one still grows it and no row of this index backs it.
+            return runtimeLists.Find(origin) is { } identity
+                && ReferenceEquals(identity.growing, list)
+                && (identity.reference is null || !ReferenceEquals(identity.referenceIndex, ctx.rowReverseIndex))
+                ? list
+                : null;
+        }
+
+        /// <summary>
+        /// <see cref="ReadListEntry"/> on an unread local list, for a key that
+        /// reads a number without running code. False, having changed
+        /// nothing, when the general read must decide.
+        /// </summary>
+        private static bool TryReadUnreadListEntry(LocalList list, Pointer keyPointer, NeoScriptScope scope, Context ctx, out object? entry)
+        {
+            double position;
+            if (keyPointer is VariablePointer indexVariable)
+            {
+                if (!scope.TryReadNumber(indexVariable, out position))
+                {
+                    entry = null;
+                    return false;
+                }
+            }
+            else if (keyPointer is ValuePointer literalKey && ResolvedNumberLiteral(literalKey, ctx) is double literal)
+                position = literal;
+            else
+            {
+                entry = null;
+                return false;
+            }
+            entry = list.EntryAt(ListPosition(list.Count, position));
+            if (entry is not string)
+            {
+                entry = ReadNestedCollectionAlias(entry, ctx);
+                return true;
+            }
+            // A value id resolves through the snapshot's entry member.
+            return list.HoldsValues;
+        }
+
+        /// <summary>
+        /// A literal's converted primitive, converting an Int or Float
+        /// number as its first evaluation would. Otherwise null until that
+        /// evaluation. Without this, a first read through a literal key
+        /// would take the general path, which marks the list read for good.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static object? ResolvedNumberLiteral(ValuePointer literal, Context ctx)
+        {
+            if (literal.primitiveResolved)
+                return literal.primitive;
+            if (literal.value.typeInfo.type is MemberKind.Int or MemberKind.Float
+                && literal.value.value is JValue { Type: JTokenType.Integer or JTokenType.Float })
+            {
+                return EvalValueLiteral(literal, ctx);
+            }
+            return null;
         }
 
         // A selection mutation needs the row id before the read resolves the selection.
-        internal static object? RawListEntry(object?[] list, Pointer keyPointer, NeoScriptScope scope, Context ctx)
+        internal static object? RawListEntry(object?[] list, Pointer keyPointer, NeoScriptScope scope, Context ctx) =>
+            RawListEntry(list, keyPointer, scope, ctx, out _);
+
+        private static object? RawListEntry(object?[] list, Pointer keyPointer, NeoScriptScope scope, Context ctx, out int idx)
         {
-            int idx;
             // A number variable indexes without boxing its value.
             if (keyPointer is VariablePointer indexVariable && scope.TryReadNumber(indexVariable, out double position))
             {
@@ -5234,6 +6160,9 @@ namespace NeoCompose.Runtime.NeoScript
         // a variable alias does, even when a write replaces the owner's array.
         private static object? ReadNestedCollectionAlias(object? value, Context ctx)
         {
+            // An exact type is one compare, where an array test is a call.
+            if (value is null or double or string or bool or NeoObjectRecord)
+                return value;
             if (value is object?[] array)
             {
                 if (ctx.CollectionRowReference(array) is { member: ListMember or LookupMember } row
@@ -5677,7 +6606,12 @@ namespace NeoCompose.Runtime.NeoScript
             MemberValue? receiverRow = null, JsonMember? accessorMember = null)
         {
             if (accessorMember is not null && receiver is NeoScriptObject { attachedId: null } accessorReceiver)
+            {
+                // The accessor's own slot answers without making the object rows.
+                if (TryReadDetachedAccessor(accessorReceiver, schemaKey, accessorMember, ctx, out object? slotValue))
+                    return slotValue;
                 receiver = ForwardDetached(accessorReceiver, ctx);
+            }
             if (receiver is NeoScriptObject { attachedId: null } detached)
             {
                 return TryReadDetachedMember(detached, schemaKey, ctx, out object? detachedValue)
@@ -5840,6 +6774,13 @@ namespace NeoCompose.Runtime.NeoScript
             internal readonly NeoClassNode classNode;
             internal readonly string schemaKey;
             internal readonly MergedSchemaEntry? entry;
+            /// <summary>
+            /// The entry is a member a row stores under its own key, which
+            /// <see cref="TryReadStoredField"/> reads without dispatching:
+            /// no accessor, generic slot, lookup or getter, and no key a
+            /// vector, a colour or the row id answers first.
+            /// </summary>
+            internal readonly bool plain;
             internal readonly MemberSiteTarget? next;
             internal readonly int count;
 
@@ -5856,7 +6797,87 @@ namespace NeoCompose.Runtime.NeoScript
                 this.entry = entry;
                 this.next = next;
                 count = (next?.count ?? 0) + 1;
+                plain = entry?.member is { } member
+                    && member.id == entry.memberId
+                    && member is not (GenericMember or LookupMember)
+                    && member.kind != MemberKind.NSProperty
+                    && !(schemaKey.Length == 1 && schemaKey[0] is 'x' or 'y' or 'z' or 'r' or 'g' or 'b' or 'a')
+                    && schemaKey != "Id";
             }
+        }
+
+        /// <summary>
+        /// <see cref="DispatchSchemaMember"/> for the read a site repeats: a
+        /// member the record's row stores, found through what the site, the
+        /// record and its row reference already resolved. False, having
+        /// changed nothing, leaves the read to the general path.
+        /// </summary>
+        /// <param name="row">The row <paramref name="rowRef"/> names, just read.</param>
+        /// <param name="key">The site's constant key.</param>
+        private static bool TryReadStoredField(
+            NeoObjectRecord record,
+            RowReference rowRef,
+            MemberValue row,
+            KeyOf site,
+            object? key,
+            Context ctx,
+            out object? value)
+        {
+            value = null;
+            NeoClient client = ctx.client;
+            string? classId = row.classId;
+            MemberSiteTarget? target = site.resolvedMembers;
+            if (target is null
+                || string.IsNullOrEmpty(classId)
+                || rowRef.CachedClassNode(classId!) is not { } classNode
+                || !ReferenceEquals(target.schemaResolution, client.SchemaResolution)
+                || !ReferenceEquals(record.reference, rowRef)
+                // A held write may release or attach the receiver, which the general read commits.
+                || client.HoldsScriptAliases)
+            {
+                return false;
+            }
+            while (!ReferenceEquals(target.classNode, classNode) || !ReferenceEquals(target.schemaKey, key))
+            {
+                target = target.next;
+                if (target is null)
+                    return false;
+            }
+            if (!target.plain || !site.storedKey && rowRef.CollectionMember(client) is DictionaryMember)
+                return false;
+            MergedSchemaEntry entry = target.entry!;
+            int slot = record.StoredSlot(entry);
+            int virtualEpoch = -1;
+            if (slot < 0)
+            {
+                // An absent member's virtual child, which the general read
+                // answers from the same slot while the epoch holds. A partial
+                // row or a present key takes the general read.
+                if (rowRef.member is ClassMember { Payload: NeoMemberPayloadKind.Partial })
+                    return false;
+                virtualEpoch = client.VirtualClassChildrenEpoch;
+                slot = record.VirtualSlot(entry, virtualEpoch);
+                if (slot < 0 || record.ContainsKey(target.schemaKey))
+                    return false;
+            }
+            string rowId = rowRef.valueId;
+            client.ReadReplayField(rowId, target.schemaKey);
+            client.NoteRowRead(rowId, ref rowRef.capturedIn);
+            string childId = record.StoredId(slot);
+            NeoValueNode? childNode = record.StoredNode(slot);
+            object? child = ResolveValueId(childId, ctx, rowRef.ownership, null, entry.member, ref childNode);
+            if (virtualEpoch >= 0)
+            {
+                record.RememberChildNode(entry, childId, childNode, virtualEpoch);
+                value = child;
+                return true;
+            }
+            // An unresolved id comes back as itself, which the general read settles.
+            if (ReferenceEquals(child, childId) && client.IsUnresolvedConstantKey(entry.member!, childId))
+                return false;
+            record.RememberStoredNode(slot, childNode);
+            value = child;
+            return true;
         }
 
         /// <summary>
@@ -6020,6 +7041,16 @@ namespace NeoCompose.Runtime.NeoScript
         /// </summary>
         /// <param name="getter">The member's compiled getter when the caller already resolved it.</param>
         /// <param name="receiverRef">The receiver's row reference when the caller already found it.</param>
+        /// <param name="bareResult">
+        /// Whether the caller takes a number as <see cref="Context.bareNumber"/>
+        /// with <see cref="Context.returnedNumber"/>. A memoized read still
+        /// returns its value.
+        /// </param>
+        /// <param name="pureRead">
+        /// Whether the caller found <paramref name="getter"/> pure on a
+        /// detached receiver; any other evaluation counts against the pure
+        /// getter results being computed around it.
+        /// </param>
         internal static object? DispatchNSGetterById(
             string memberId,
             object? receiver,
@@ -6028,9 +7059,16 @@ namespace NeoCompose.Runtime.NeoScript
             RowReference? receiverRef = null,
             TypeInfo[]? typeArguments = null,
             bool receiverGeneric = false,
-            TypeBinding? staticConstruction = null, TypeBinding? interfaceConstruction = null)
+            TypeBinding? staticConstruction = null, TypeBinding? interfaceConstruction = null,
+            bool bareResult = false,
+            bool pureRead = false)
         {
-            if (ContainsFrame(ctx.getterCallStack, memberId))
+            if (!pureRead)
+                ctx.allocationTracker.impureGetterReads++;
+            // The pushed frame remembers whether it repeats a caller's, so a
+            // repeat read of a call path skips walking the stack.
+            IReadOnlyList<string> pushed = ctx.PushGetter(memberId);
+            if (pushed is Context.CallFrameStack frame ? frame.RepeatsParent : ContainsFrame(ctx.getterCallStack, memberId))
             {
                 throw new NSGetterRuntimeError(
                     $"Circular getter call: member '{memberId}' is already being evaluated");
@@ -6052,64 +7090,102 @@ namespace NeoCompose.Runtime.NeoScript
             bool memoize = staticConstruction is null && interfaceConstruction is null && !receiverGeneric && client.CanMemoizeGetters
                 && receiver is not NeoScriptObject { attachedId: null }
                 && (receiverRef ??= FindRowReference(receiver, ctx)) is not null;
-            bool holdsValuelessReads = false;
-            if (memoize)
-            {
-                // The row reference's own slot usually answers, so the
-                // memo's key, whose two strings each cost a write barrier
-                // to store, is only built where the memo itself is read.
-                NeoClient.GetterMemoEntry? hit = receiverRef!.MemoizedGetter(memberId, ctx.valueOwnership);
-                if (hit is not null && !client.HoldsCurrentReads(hit))
-                    hit = null;
-                if (hit is null && (hit = client.FindMemoizedGetter(GetterMemoKeyOf(receiverRef, memberId, ctx), out holdsValuelessReads)) is not null)
-                    receiverRef.RememberGetter(memberId, ctx.valueOwnership, hit);
-                if (hit is not null)
-                {
-                    if (hit.list is not null)
-                    {
-                        if (ResolveMemoizedCollection(hit.list, ctx, lendingMemberId: memberId) is { } hitList)
-                        {
-                            client.ReplayGetterReads(hit);
-                            return hitList;
-                        }
-                        client.ForgetMemoizedGetter(GetterMemoKeyOf(receiverRef, memberId, ctx));
-                    }
-                    else if (hit.row is null)
-                    {
-                        client.ReplayGetterReads(hit);
-                        return hit.scalar;
-                    }
-                    else
-                    {
-                        RowReference hitRef = hit.row;
-                        if (client.ReadReplayReference(hitRef.valueId, ref hitRef.node, hitRef.ownership) is { } hitRow)
-                        {
-                            client.ReplayGetterReads(hit);
-                            return UnwrapCached(hitRow, ctx, hitRef.ownership, hitRef.member, hitRef.node);
-                        }
-                        client.ForgetMemoizedGetter(GetterMemoKeyOf(receiverRef, memberId, ctx));
-                    }
-                }
-            }
-            // A live valueless entry already holds what this evaluation reads.
-            if (holdsValuelessReads)
-                memoize = false;
-            int frame = ctx.EnterGetter(memberId, receiver);
+            // The memo's locals and exception regions stay off the frame of
+            // a read that cannot use it.
+            // A static construction ran code since the push; its stack is
+            // built again.
+            if (!memoize)
+                return EvaluateGetterFrame(memberId, receiver, ctx, getter, typeArguments, staticConstruction, interfaceConstruction, bareResult,
+                    staticConstruction is null ? pushed : null);
+            return DispatchMemoizedGetter(memberId, receiver, ctx, getter, receiverRef!, typeArguments);
+        }
+
+        /// <summary>A getter body's evaluation in a frame of its own, outside the memo.</summary>
+        /// <param name="stack">The getter call stack with this getter pushed, when the caller built it.</param>
+        private static object? EvaluateGetterFrame(
+            string memberId,
+            object? receiver,
+            Context ctx,
+            FunctionWithReturnType getter,
+            TypeInfo[]? typeArguments,
+            TypeBinding? staticConstruction,
+            TypeBinding? interfaceConstruction,
+            bool bareResult = false,
+            IReadOnlyList<string>? stack = null)
+        {
+            int frame = ctx.EnterGetter(stack ?? ctx.PushGetter(memberId), receiver);
             ctx.staticConstruction = staticConstruction;
             ctx.interfaceConstruction = interfaceConstruction;
             if (typeArguments is not null)
                 ctx.BindFunctionTypeArguments(typeArguments);
-            if (!memoize)
+            try
             {
-                try
+                return Evaluate(getter, ctx, Array.Empty<object?>(), frame, bareResult);
+            }
+            finally
+            {
+                ctx.ExitFunction(frame);
+            }
+        }
+
+        /// <summary>
+        /// <see cref="DispatchNSGetterById"/> for a stored receiver whose
+        /// getter results the client memoizes, with no static or interface
+        /// construction.
+        /// </summary>
+        private static object? DispatchMemoizedGetter(
+            string memberId,
+            object? receiver,
+            Context ctx,
+            FunctionWithReturnType getter,
+            RowReference receiverRef,
+            TypeInfo[]? typeArguments)
+        {
+            NeoClient client = ctx.client;
+            bool holdsValuelessReads = false;
+            // The row reference's own slot usually answers, so the
+            // memo's key, whose two strings each cost a write barrier
+            // to store, is only built where the memo itself is read.
+            NeoClient.GetterMemoEntry? hit = receiverRef.MemoizedGetter(memberId, ctx.valueOwnership);
+            if (hit is not null && !client.HoldsCurrentReads(hit))
+                hit = null;
+            if (hit is null && (hit = client.FindMemoizedGetter(GetterMemoKeyOf(receiverRef, memberId, ctx), out holdsValuelessReads)) is not null)
+                receiverRef.RememberGetter(memberId, ctx.valueOwnership, hit);
+            if (hit is not null)
+            {
+                if (hit.list is not null)
                 {
-                    return Evaluate(getter, ctx, Array.Empty<object?>(), frame);
+                    if (ResolveMemoizedCollection(hit.list, ctx, lendingMemberId: memberId) is { } hitList)
+                    {
+                        client.ReplayGetterReads(hit);
+                        return hitList;
+                    }
+                    client.ForgetMemoizedGetter(GetterMemoKeyOf(receiverRef, memberId, ctx));
                 }
-                finally
+                else if (hit.row is null)
                 {
-                    ctx.ExitFunction(frame);
+                    client.ReplayGetterReads(hit);
+                    return hit.scalar;
+                }
+                else
+                {
+                    RowReference hitRef = hit.row;
+                    if (client.ReadReplayReference(hitRef.valueId, ref hitRef.node, hitRef.ownership) is { } hitRow)
+                    {
+                        client.ReplayGetterReads(hit);
+                        return UnwrapCached(hitRow, ctx, hitRef.ownership, hitRef.member, hitRef.node);
+                    }
+                    client.ForgetMemoizedGetter(GetterMemoKeyOf(receiverRef, memberId, ctx));
                 }
             }
+            // A live valueless entry already holds what this evaluation reads.
+            if (holdsValuelessReads)
+                return EvaluateGetterFrame(memberId, receiver, ctx, getter, typeArguments, null, null);
+            int frame = ctx.EnterGetter(memberId, receiver);
+            ctx.staticConstruction = null;
+            ctx.interfaceConstruction = null;
+            if (typeArguments is not null)
+                ctx.BindFunctionTypeArguments(typeArguments);
             NeoClient.GetterCaptureFrame enclosingCapture = client.BeginGetterReadCapture();
             object? result;
             NeoClient.GetterCaptureFrame capture;
@@ -6231,8 +7307,19 @@ namespace NeoCompose.Runtime.NeoScript
         // a struct's reference field is write-barriered even on the stack.
         internal readonly struct ArithmeticValue
         {
-            // The reference a bare number carries.
-            internal static readonly object BareNumber = new();
+            // The reference a bare number carries: the one instance of a
+            // sealed type. A type test compares an address the code holds,
+            // where reading a static field calls a runtime helper once
+            // Unity loads the assembly as collectible. Evaluation takes the
+            // instance from its context for the same reason.
+            internal sealed class BareNumberMarker
+            {
+            }
+
+            internal static readonly BareNumberMarker BareNumber = new();
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            internal static bool IsBare(object? reference) => reference is BareNumberMarker;
 
             private readonly double number;
             private readonly object? reference;
@@ -6255,7 +7342,7 @@ namespace NeoCompose.Runtime.NeoScript
             /// <summary>The value as a number; 0 when <see cref="IsNumeric"/> is false.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             internal static double NumberOf(object? reference, double number) =>
-                ReferenceEquals(reference, BareNumber) ? number : BoxedNumber(reference);
+                IsBare(reference) ? number : BoxedNumber(reference);
             private static double BoxedNumber(object? value)
             {
                 TryAsDouble(value, out double converted);
@@ -6264,11 +7351,11 @@ namespace NeoCompose.Runtime.NeoScript
             /// <summary>Whether <see cref="NumberOf"/> holds the value: <see cref="TryAsDouble"/>'s types.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             internal static bool IsNumeric(object? reference) =>
-                ReferenceEquals(reference, BareNumber)
+                IsBare(reference)
                 || reference is ValueType and (double or float or int or long or short or decimal);
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             internal static object? Box(object? reference, double number) =>
-                ReferenceEquals(reference, BareNumber) ? NSGetterEvaluator.Box(number) : reference;
+                IsBare(reference) ? NSGetterEvaluator.Box(number) : reference;
         }
 
         /// <returns><see cref="ArithmeticValue.BareNumber"/> when <paramref name="number"/> holds the value.</returns>
@@ -6276,23 +7363,88 @@ namespace NeoCompose.Runtime.NeoScript
         {
             // A local is the commonest operand.
             if (pointer is VariablePointer variable)
+                return ReadLocal(variable, scope, ctx, out number);
+            if (pointer is ValuePointer { primitiveResolved: true } literal)
             {
-                if (scope.TryReadNumber(variable, out number))
-                    return ArithmeticValue.BareNumber;
+                // A number literal stays unboxed, so the local it lands in
+                // keeps its number slot.
+                number = literal.primitiveNumber;
+                return literal.primitiveIsNumber ? ctx.bareNumber : literal.primitive;
             }
-            else if (pointer is ValuePointer { primitiveResolved: true } literal)
-            {
-                number = 0;
-                return literal.primitive;
-            }
-            else if (pointer is OperationPointer { operation: ArithmeticOperation arithmetic })
+            if (pointer is OperationPointer { operation: ArithmeticOperation arithmetic })
                 return EvalArithmetic(arithmetic.arithmetic, scope, ctx, out number);
-            else if (pointer is FunctionPointer { function: MathOpFunction math })
+            if (pointer is FunctionPointer { function: MathOpFunction math })
                 return pointer.source is null ? EvalMathOp(math.info, scope, ctx, out number) : EvalMathAtSource(pointer, math.info, scope, ctx, out number);
+            if (pointer is CallGetterPointer getterCall)
+                return EvalCallGetterValue(getterCall, scope, ctx, out number);
             // Non-numeric reads retain row-alias refresh and all ordinary
             // interpreter semantics at the shared pointer boundary.
             number = 0;
             return EvalPointer(pointer, scope, ctx);
+        }
+
+        /// <summary>
+        /// <see cref="EvalPointer"/> for a getter call whose body may hand
+        /// back a number unboxed, as <see cref="Context.returnedNumber"/>.
+        /// </summary>
+        private static object? EvalCallGetterValue(CallGetterPointer pointer, NeoScriptScope scope, Context ctx, out double number)
+        {
+            object? value;
+            if (pointer.source is null)
+            {
+                value = EvalCallGetter(pointer, scope, ctx, bareResult: true);
+            }
+            else
+            {
+                // EvalPointerAtSource's trace handling.
+                long previous = ctx.trace.CurrentPosition;
+                ctx.trace.Position(pointer.source);
+                try
+                {
+                    value = EvalCallGetter(pointer, scope, ctx, bareResult: true);
+                }
+                catch (Exception error) when (ctx.trace.Attach(error))
+                {
+                    throw;
+                }
+                finally
+                {
+                    ctx.trace.Position(previous);
+                }
+            }
+            if (ArithmeticValue.IsBare(value))
+            {
+                number = ctx.returnedNumber;
+                return value;
+            }
+            number = 0;
+            return RuntimeCollection(value, ctx);
+        }
+
+        /// <summary>
+        /// An arithmetic pointer's value, with <see cref="EvalPointerAtSource"/>'s
+        /// trace handling and without the box <see cref="EvalOperation"/> adds.
+        /// </summary>
+        /// <returns><see cref="ArithmeticValue.BareNumber"/> when <paramref name="number"/> holds the value.</returns>
+        internal static object? EvaluateArithmeticPointer(
+            Pointer pointer, ArithmeticOpInfo info, NeoScriptScope scope, Context ctx, out double number)
+        {
+            if (pointer.source is null)
+                return EvalArithmetic(info, scope, ctx, out number);
+            long previous = ctx.trace.CurrentPosition;
+            ctx.trace.Position(pointer.source);
+            try
+            {
+                return EvalArithmetic(info, scope, ctx, out number);
+            }
+            catch (Exception error) when (ctx.trace.Attach(error))
+            {
+                throw;
+            }
+            finally
+            {
+                ctx.trace.Position(previous);
+            }
         }
 
         /// <summary>
@@ -6301,95 +7453,391 @@ namespace NeoCompose.Runtime.NeoScript
         /// frame.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static object? EvaluateOperand(Pointer pointer, NeoScriptScope scope, Context ctx, out double number)
+        internal static object? EvaluateOperand(Pointer pointer, NeoScriptScope scope, Context ctx, out double number)
         {
             if (pointer is VariablePointer variable)
-            {
-                if (scope.TryReadNumber(variable, out number))
-                    return ArithmeticValue.BareNumber;
-                return EvalPointer(pointer, scope, ctx);
-            }
-            if (pointer is ValuePointer { primitiveIsNumber: true } literal)
+                return ReadLocal(variable, scope, ctx, out number);
+            if (pointer is ValuePointer { primitiveResolved: true } literal)
             {
                 number = literal.primitiveNumber;
-                return ArithmeticValue.BareNumber;
+                return literal.primitiveIsNumber ? ctx.bareNumber : literal.primitive;
+            }
+            // Text length and search results, and a collection's count, are
+            // numbers only an operand takes unboxed: elsewhere they keep
+            // their int box.
+            if (pointer is FunctionPointer { function: var function })
+            {
+                if (function is TextOpFunction text)
+                    return EvalTextOpOperand(pointer, text.info, scope, ctx, out number);
+                if (function is CountFunction { info: { function: null } } count)
+                    return EvalCountOperand(pointer, count, scope, ctx, out number);
             }
             return EvaluateValue(pointer, scope, ctx, out number);
         }
 
-        private static object? EvalArithmetic(ArithmeticOpInfo info, NeoScriptScope scope, Context ctx, out double number)
+        /// <summary>
+        /// A plain count as an operand: <see cref="EvalPointer"/>'s int box
+        /// of <see cref="CountOf"/>, unboxed, with its trace handling. A box
+        /// is no collection, so RuntimeCollection returned it as it was.
+        /// </summary>
+        private static object? EvalCountOperand(Pointer pointer, CountFunction count, NeoScriptScope scope, Context ctx, out double number)
         {
-            number = 0;
-            if (info.pointers.Length == 2 && info.isDecimal != true)
+            if (pointer.source is null)
             {
-                object? left = EvaluateOperand(info.pointers[0], scope, ctx, out double leftNumber);
-                object? right = EvaluateOperand(info.pointers[1], scope, ctx, out double rightNumber);
-                if (ArithmeticValue.IsNumeric(left) && ArithmeticValue.IsNumeric(right))
-                {
-                    number = ApplyNumericArithmetic(
-                        info.type,
-                        ArithmeticValue.NumberOf(left, leftNumber),
-                        ArithmeticValue.NumberOf(right, rightNumber),
-                        info.numeric,
-                        info.isChecked == true);
-                    return ArithmeticValue.BareNumber;
-                }
-                // The usual non-numeric +: a string joins its two parts
-                // without an operand array or a builder.
-                if (info.type == ArithmeticOpKind.Addition && (left is string || right is string))
-                {
-                    return string.Concat(
-                        StringifyOperand(left, leftNumber),
-                        StringifyOperand(right, rightNumber));
-                }
-                return ApplyArithmetic(
-                    info.type,
-                    new[] { ArithmeticValue.Box(left, leftNumber), ArithmeticValue.Box(right, rightNumber) },
-                    false,
-                    info.numeric,
-                    info.isChecked == true,
-                    ctx);
+                number = CountOf(count, scope, ctx);
+                return ctx.bareNumber;
             }
-            return EvalArithmeticOperands(info, scope, ctx, out number);
-        }
-
-        // Its own method so the pool's exception region stays off the
-        // two-operand path's frame.
-        private static object? EvalArithmeticOperands(ArithmeticOpInfo info, NeoScriptScope scope, Context ctx, out double number)
-        {
-            number = 0;
-            // Preserve evaluation order: evaluate every operand before folding,
-            // including when an earlier division will subsequently fail.
-            var operands = System.Buffers.ArrayPool<ArithmeticValue>.Shared.Rent(info.pointers.Length);
+            long previous = ctx.trace.CurrentPosition;
+            ctx.trace.Position(pointer.source);
             try
             {
-                bool numeric = info.isDecimal != true && info.pointers.Length > 0;
-                for (int i = 0; i < info.pointers.Length; i++)
-                {
-                    object? operand = EvaluateValue(info.pointers[i], scope, ctx, out double operandNumber);
-                    operands[i] = new ArithmeticValue(operand, operandNumber);
-                    numeric &= ArithmeticValue.IsNumeric(operand);
-                }
-                if (numeric)
-                {
-                    double result = RoundArithmetic(operands[0].Number, info.numeric);
-                    if (info.pointers.Length == 1 && !IsArithmeticOp(info.type))
-                        throw new NSGetterRuntimeError($"Unknown arithmetic op '{info.type}'");
-                    for (int i = 1; i < info.pointers.Length; i++)
-                        result = ApplyNumericArithmetic(info.type, result, operands[i].Number, info.numeric, info.isChecked == true);
-                    number = result;
-                    return ArithmeticValue.BareNumber;
-                }
-                var boxed = new object?[info.pointers.Length];
-                for (int i = 0; i < boxed.Length; i++)
-                    boxed[i] = operands[i].Box();
-                return ApplyArithmetic(info.type, boxed, info.isDecimal == true, info.numeric, info.isChecked == true, ctx);
+                number = CountOf(count, scope, ctx);
+                return ctx.bareNumber;
+            }
+            catch (Exception error) when (ctx.trace.Attach(error))
+            {
+                throw;
             }
             finally
             {
-                System.Array.Clear(operands, 0, info.pointers.Length);
-                System.Buffers.ArrayPool<ArithmeticValue>.Shared.Return(operands);
+                ctx.trace.Position(previous);
             }
+        }
+
+        /// <summary><see cref="EvaluateValue"/> for a local.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static object? ReadLocal(VariablePointer variable, NeoScriptScope scope, Context ctx, out double number)
+        {
+            if (scope.TryReadOwnNumber(variable, out number))
+                return ctx.bareNumber;
+            return ReadLocalValue(variable, scope, ctx, out number);
+        }
+
+        private static object? ReadLocalValue(VariablePointer variable, NeoScriptScope scope, Context ctx, out double number)
+        {
+            if (scope.TryReadOwnValue(variable, out object? own))
+            {
+                // A boxed number, like a callback's entry parameter, is all
+                // EvalVariable yields when no held write waits on the read.
+                // It is never settled, so it is tested first.
+                if (own is double held)
+                {
+                    if (!ctx.client.HasPendingScriptWrites)
+                    {
+                        number = held;
+                        return ctx.bareNumber;
+                    }
+                }
+                else if (IsSettled(own, ctx))
+                {
+                    number = 0;
+                    return RuntimeCollection(own, ctx);
+                }
+            }
+            if (scope.TryReadChainedNumber(variable, out number))
+                return ctx.bareNumber;
+            return EvalPointer(variable, scope, ctx);
+        }
+
+        /// <summary>
+        /// Whether a local's value is all <see cref="EvalVariable"/> yields
+        /// for it: nothing, a record, text, a boolean, a tuple, a vector or
+        /// color payload, or an object still in slots, none of which is a
+        /// list alias. All but nothing and a record still commit a held
+        /// write that releases what they name.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool IsSettled(object? value, Context ctx) =>
+            value is null or NeoObjectRecord
+            || (value is string or bool or RuntimeTuple or NeoScriptObject { attachedId: null } || IsVectorPayload(value))
+                && !ctx.client.HoldsScriptReleases;
+
+        /// <summary>
+        /// <see cref="EvalArithmetic"/>'s result for two unboxed numbers under
+        /// an unchecked Int or a Float add, subtract or multiply, which never
+        /// throws. False for any other operation.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static bool TryApplyNumberStep(ArithmeticOpInfo info, double left, double right, out double number)
+        {
+            ArithmeticCode code = info.code;
+            if (code == ArithmeticCode.Unresolved)
+                info.code = code = ArithmeticCodeOf(info);
+            switch (code)
+            {
+                case ArithmeticCode.IntAdd:
+                    number = unchecked((int)((long)NeoInt32.Wrap(left) + NeoInt32.Wrap(right)));
+                    return true;
+                case ArithmeticCode.IntSubtract:
+                    number = unchecked((int)((long)NeoInt32.Wrap(left) - NeoInt32.Wrap(right)));
+                    return true;
+                case ArithmeticCode.IntMultiply:
+                    number = unchecked((int)((long)NeoInt32.Wrap(left) * NeoInt32.Wrap(right)));
+                    return true;
+                case ArithmeticCode.FloatAdd:
+                    number = (float)((double)(float)left + (float)right);
+                    return true;
+                case ArithmeticCode.FloatSubtract:
+                    number = (float)((double)(float)left - (float)right);
+                    return true;
+                case ArithmeticCode.FloatMultiply:
+                    number = (float)((double)(float)left * (float)right);
+                    return true;
+            }
+            number = 0;
+            return false;
+        }
+
+        private static object? EvalArithmetic(ArithmeticOpInfo info, NeoScriptScope scope, Context ctx, out double number)
+        {
+            ArithmeticCode code = info.code;
+            if (code == ArithmeticCode.Unresolved)
+                info.code = code = ArithmeticCodeOf(info);
+            if (code == ArithmeticCode.Operands)
+                return EvalArithmeticOperands(info, scope, ctx, out number);
+            Pointer[] pointers = info.pointers;
+            object? left = EvaluateOperand(pointers[0], scope, ctx, out double leftNumber);
+            object? right = EvaluateOperand(pointers[1], scope, ctx, out double rightNumber);
+            // An untyped + with text joins, as the end of this method would:
+            // a string operand is never numeric.
+            if (code == ArithmeticCode.UntypedAdd && (left is string || right is string))
+            {
+                number = 0;
+                return string.Concat(
+                    left as string ?? StringifyOperand(left, leftNumber),
+                    right as string ?? StringifyOperand(right, rightNumber));
+            }
+            if (ArithmeticValue.IsBare(left) && ArithmeticValue.IsBare(right))
+            {
+                // The usual operation: two unboxed numbers of a stamped type.
+                // Each case is its ApplyNumericArithmetic step, inline.
+                switch (code)
+                {
+                    case ArithmeticCode.IntAdd:
+                        number = unchecked((int)((long)NeoInt32.Wrap(leftNumber) + NeoInt32.Wrap(rightNumber)));
+                        return left;
+                    case ArithmeticCode.IntSubtract:
+                        number = unchecked((int)((long)NeoInt32.Wrap(leftNumber) - NeoInt32.Wrap(rightNumber)));
+                        return left;
+                    case ArithmeticCode.IntMultiply:
+                        number = unchecked((int)((long)NeoInt32.Wrap(leftNumber) * NeoInt32.Wrap(rightNumber)));
+                        return left;
+                    case ArithmeticCode.IntDivide:
+                        {
+                            // A positive divisor neither divides by zero nor overflows.
+                            int divisor = NeoInt32.Wrap(rightNumber);
+                            number = divisor > 0
+                                ? NeoInt32.Wrap(leftNumber) / divisor
+                                : NeoInt32.Divide(NeoInt32.Wrap(leftNumber), divisor);
+                            return left;
+                        }
+                    case ArithmeticCode.IntRemainder:
+                        {
+                            int divisor = NeoInt32.Wrap(rightNumber);
+                            int dividend = NeoInt32.Wrap(leftNumber);
+                            if (divisor <= 0)
+                                number = NeoInt32.Remainder(dividend, divisor);
+                            // A parity or bucket test: a power of two masks a
+                            // non-negative dividend, with no hardware divide.
+                            else if (dividend >= 0 && (divisor & (divisor - 1)) == 0)
+                                number = dividend & (divisor - 1);
+                            else
+                                number = dividend % divisor;
+                            return left;
+                        }
+                    case ArithmeticCode.FloatAdd:
+                        number = (float)((double)(float)leftNumber + (float)rightNumber);
+                        return left;
+                    case ArithmeticCode.FloatSubtract:
+                        number = (float)((double)(float)leftNumber - (float)rightNumber);
+                        return left;
+                    case ArithmeticCode.FloatMultiply:
+                        number = (float)((double)(float)leftNumber * (float)rightNumber);
+                        return left;
+                    case ArithmeticCode.FloatDivide:
+                        number = (float)((double)(float)leftNumber / (float)rightNumber);
+                        return left;
+                }
+            }
+            return ArithmeticOfValues(info, left, leftNumber, right, rightNumber, ctx, out number);
+        }
+
+        /// <summary>
+        /// <see cref="EvalArithmetic"/>'s result for two evaluated operands
+        /// that its unboxed number steps did not take. An UntypedAdd with
+        /// text has already joined.
+        /// </summary>
+        internal static object? ArithmeticOfValues(
+            ArithmeticOpInfo info, object? left, double leftNumber, object? right, double rightNumber, Context ctx, out double number)
+        {
+            number = 0;
+            if (ArithmeticValue.IsNumeric(left) && ArithmeticValue.IsNumeric(right))
+            {
+                number = ApplyNumericArithmetic(
+                    info.type,
+                    ArithmeticValue.NumberOf(left, leftNumber),
+                    ArithmeticValue.NumberOf(right, rightNumber),
+                    info.numeric,
+                    info.isChecked == true);
+                return ctx.bareNumber;
+            }
+            // The usual non-numeric +: a string joins its two parts
+            // without an operand array or a builder.
+            if (info.type == ArithmeticOpKind.Addition && (left is string || right is string))
+            {
+                return string.Concat(
+                    StringifyOperand(left, leftNumber),
+                    StringifyOperand(right, rightNumber));
+            }
+            return ApplyArithmetic(
+                info.type,
+                new[] { ArithmeticValue.Box(left, leftNumber), ArithmeticValue.Box(right, rightNumber) },
+                false,
+                info.numeric,
+                info.isChecked == true,
+                ctx);
+        }
+
+        private static ArithmeticCode ArithmeticCodeOf(ArithmeticOpInfo info)
+        {
+            if (info.isDecimal == true)
+                return ArithmeticCode.Operands;
+            ArithmeticCode step = StepCodeOf(info);
+            if (info.pointers.Length != 2)
+            {
+                // Each fold of more operands takes the two-operand step.
+                info.foldCode = step;
+                return ArithmeticCode.Operands;
+            }
+            return step;
+        }
+
+        private static ArithmeticCode StepCodeOf(ArithmeticOpInfo info)
+        {
+            bool isChecked = info.isChecked == true;
+            switch (info.numeric)
+            {
+                case ArithmeticNumeric.Int:
+                    switch (info.type)
+                    {
+                        case ArithmeticOpKind.Addition:
+                            return isChecked ? ArithmeticCode.IntAddChecked : ArithmeticCode.IntAdd;
+                        case ArithmeticOpKind.Subtraction:
+                            return isChecked ? ArithmeticCode.IntSubtractChecked : ArithmeticCode.IntSubtract;
+                        case ArithmeticOpKind.Multiplication:
+                            return isChecked ? ArithmeticCode.IntMultiplyChecked : ArithmeticCode.IntMultiply;
+                        case ArithmeticOpKind.Division:
+                            return ArithmeticCode.IntDivide;
+                        case ArithmeticOpKind.Remainder:
+                            return ArithmeticCode.IntRemainder;
+                    }
+                    break;
+                case ArithmeticNumeric.Float:
+                    switch (info.type)
+                    {
+                        case ArithmeticOpKind.Addition:
+                            return ArithmeticCode.FloatAdd;
+                        case ArithmeticOpKind.Subtraction:
+                            return ArithmeticCode.FloatSubtract;
+                        case ArithmeticOpKind.Multiplication:
+                            return ArithmeticCode.FloatMultiply;
+                        case ArithmeticOpKind.Division:
+                            return ArithmeticCode.FloatDivide;
+                        case ArithmeticOpKind.Remainder:
+                            return ArithmeticCode.FloatRemainder;
+                    }
+                    break;
+                case null when info.type == ArithmeticOpKind.Addition:
+                    return ArithmeticCode.UntypedAdd;
+            }
+            return ArithmeticCode.Binary;
+        }
+
+        // An operation of more operands than this boxes them.
+        private const int MaxUnboxedOperands = 8;
+
+        // Every operand evaluates before any folds, so a fold that fails
+        // never hides a later operand's effects. Numbers wait on the stack;
+        // the first other operand moves them all into an array.
+        private static object? EvalArithmeticOperands(ArithmeticOpInfo info, NeoScriptScope scope, Context ctx, out double number)
+        {
+            Pointer[] pointers = info.pointers;
+            int count = pointers.Length;
+            Span<double> numbers = stackalloc double[MaxUnboxedOperands];
+            object?[]? boxed = info.isDecimal == true || count == 0 || count > MaxUnboxedOperands
+                ? new object?[count]
+                : null;
+            bool pooled = false;
+            for (int i = 0; i < count; i++)
+            {
+                object? operand = EvaluateOperand(pointers[i], scope, ctx, out double operandNumber);
+                if (boxed is null)
+                {
+                    if (ArithmeticValue.IsBare(operand))
+                    {
+                        numbers[i] = operandNumber;
+                        continue;
+                    }
+                    if (operand is double unboxed)
+                    {
+                        numbers[i] = unboxed;
+                        continue;
+                    }
+                    // The site's array, taken while in use: a nested
+                    // evaluation of the same site allocates its own.
+                    boxed = info.operandBuffer ?? new object?[count];
+                    info.operandBuffer = null;
+                    pooled = true;
+                    for (int j = 0; j < i; j++)
+                        boxed[j] = Box(numbers[j]);
+                }
+                boxed[i] = ArithmeticValue.Box(operand, operandNumber);
+            }
+            if (boxed is not null)
+            {
+                number = 0;
+                object? folded = ApplyArithmetic(info.type, boxed, info.isDecimal == true, info.numeric, info.isChecked == true, ctx);
+                if (pooled)
+                {
+                    // Concatenation and numeric folds keep no operand.
+                    NeoArgumentArrays.Clear(boxed);
+                    info.operandBuffer = boxed;
+                }
+                return folded;
+            }
+            double result = RoundArithmetic(numbers[0], info.numeric);
+            if (count == 1 && !IsArithmeticOp(info.type))
+                throw new NSGetterRuntimeError($"Unknown arithmetic op '{info.type}'");
+            ArithmeticCode step = info.foldCode;
+            for (int i = 1; i < count; i++)
+            {
+                double next = numbers[i];
+                // EvalArithmetic's inline steps; any other one folds below.
+                switch (step)
+                {
+                    case ArithmeticCode.IntAdd:
+                        result = unchecked((int)((long)NeoInt32.Wrap(result) + NeoInt32.Wrap(next)));
+                        continue;
+                    case ArithmeticCode.IntSubtract:
+                        result = unchecked((int)((long)NeoInt32.Wrap(result) - NeoInt32.Wrap(next)));
+                        continue;
+                    case ArithmeticCode.IntMultiply:
+                        result = unchecked((int)((long)NeoInt32.Wrap(result) * NeoInt32.Wrap(next)));
+                        continue;
+                    case ArithmeticCode.FloatAdd:
+                        result = (float)((double)(float)result + (float)next);
+                        continue;
+                    case ArithmeticCode.FloatSubtract:
+                        result = (float)((double)(float)result - (float)next);
+                        continue;
+                    case ArithmeticCode.FloatMultiply:
+                        result = (float)((double)(float)result * (float)next);
+                        continue;
+                }
+                result = ApplyNumericArithmetic(info.type, result, next, info.numeric, info.isChecked == true);
+            }
+            number = result;
+            return ctx.bareNumber;
         }
 
         private static object? ApplyArithmetic(
@@ -6631,6 +8079,16 @@ namespace NeoCompose.Runtime.NeoScript
             }
         }
 
+        /// <summary>
+        /// <see cref="EvalBooleanExpression"/> for a statement's test. The
+        /// usual one, a lone comparison, skips the connective's frame.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static bool EvalStatementCondition(BooleanExpression expression, NeoScriptScope scope, Context ctx) =>
+            expression.connective is null
+                ? EvalCondition(expression.condition, scope, ctx)
+                : EvalBooleanExpression(expression, scope, ctx);
+
         internal static bool EvalBooleanExpression(
             BooleanExpression expression,
             NeoScriptScope scope,
@@ -6684,8 +8142,83 @@ namespace NeoCompose.Runtime.NeoScript
             Context ctx)
         {
             ComparisonOp op = ComparisonOf(condition);
-            object? left = EvaluateComparand(condition.operand1, scope, ctx, out double leftNumber);
-            object? right = EvaluateComparand(condition.operand2, scope, ctx, out double rightNumber);
+            // A nested boolean compiles to `(expression) == true`: its own value.
+            if (condition.tested is { } tested)
+                return EvalBooleanExpression(tested, scope, ctx);
+            if (!condition.plain)
+            {
+                if (condition.enumOption is not null)
+                    return EvalEnumCondition(condition, op, scope, ctx);
+                object? first = EvaluateComparand(condition.operand1, scope, ctx, out double firstNumber);
+                object? second = EvaluateComparand(condition.operand2, scope, ctx, out double secondNumber);
+                return CompareOperands(condition, op, first, firstNumber, second, secondNumber, ctx);
+            }
+            object? left = EvaluateOperand(condition.operand1, scope, ctx, out double leftNumber);
+            object? right = EvaluateOperand(condition.operand2, scope, ctx, out double rightNumber);
+            if (!ArithmeticValue.IsBare(left) || !ArithmeticValue.IsBare(right))
+            {
+                // Text is the usual operand that is not a number.
+                if (left is string leftText && right is string rightText && !condition.reference)
+                {
+                    if (op == ComparisonOp.EqualTo)
+                        return leftText == rightText;
+                    if (op == ComparisonOp.DoesNotEqual)
+                        return leftText != rightText;
+                }
+                return CompareOperands(condition, op, left, leftNumber, right, rightNumber, ctx);
+            }
+            // The usual comparison: two unboxed numbers. IEEE comparisons
+            // preserve NaN and equal infinities.
+            switch (op)
+            {
+                case ComparisonOp.EqualTo:
+                    return leftNumber == rightNumber;
+                case ComparisonOp.DoesNotEqual:
+                    return leftNumber != rightNumber;
+                case ComparisonOp.GreaterThan:
+                    return leftNumber > rightNumber;
+                case ComparisonOp.GreaterThanOrEqualTo:
+                    return leftNumber >= rightNumber;
+                case ComparisonOp.LessThan:
+                    return leftNumber < rightNumber;
+                case ComparisonOp.LessThanOrEqualTo:
+                    return leftNumber <= rightNumber;
+                default:
+                    return CompareOperands(condition, op, left, leftNumber, right, rightNumber, ctx);
+            }
+        }
+
+        /// <summary>
+        /// A value compared to an enum literal for equality. The compiler
+        /// typed the other operand as the enum, so its value aliases no
+        /// collection: a local reads as its slot holds it, and the literal
+        /// settles which equality applies.
+        /// </summary>
+        private static bool EvalEnumCondition(Condition condition, ComparisonOp op, NeoScriptScope scope, Context ctx)
+        {
+            Pointer other = ReferenceEquals(condition.enumOption, condition.operand1)
+                ? condition.operand2
+                : condition.operand1;
+            object? option = EvaluateComparand(condition.enumOption!, scope, ctx, out _);
+            object? value = other is VariablePointer local && scope.TryReadOwnValue(local, out object? own)
+                ? NeoOutReference.Value(own)
+                : EvaluateComparand(other, scope, ctx, out _);
+            bool equal = value is object?[] selected
+                ? EnumValueEquals(selected, option!)
+                : JsEqual(value, option, ctx);
+            return op == ComparisonOp.EqualTo ? equal : !equal;
+        }
+
+        /// <summary><see cref="EvalCondition"/> over its evaluated operands.</summary>
+        private static bool CompareOperands(
+            Condition condition,
+            ComparisonOp op,
+            object? left,
+            double leftNumber,
+            object? right,
+            double rightNumber,
+            Context ctx)
+        {
             if (condition.operandType is { } operandType && op is ComparisonOp.EqualTo or ComparisonOp.DoesNotEqual)
             {
                 bool equal = PredefinedEquality(EqualityOperandBinding(operandType, ctx),
@@ -6768,9 +8301,9 @@ namespace NeoCompose.Runtime.NeoScript
             switch (op)
             {
                 case ComparisonOp.EqualTo:
-                    return condition.reference ? ReferenceEqual(a, b, ctx) : ValueOperatorEqual(a, b, ctx);
+                    return condition.reference ? ReferenceEqual(a, b, ctx) : PrimitiveOperatorEqual(a, b, ctx);
                 case ComparisonOp.DoesNotEqual:
-                    return condition.reference ? !ReferenceEqual(a, b, ctx) : !ValueOperatorEqual(a, b, ctx);
+                    return condition.reference ? !ReferenceEqual(a, b, ctx) : !PrimitiveOperatorEqual(a, b, ctx);
                 case ComparisonOp.GreaterThan:
                     return NumericCompare(a, b) > 0;
                 case ComparisonOp.GreaterThanOrEqualTo:
@@ -6785,6 +8318,18 @@ namespace NeoCompose.Runtime.NeoScript
             }
         }
 
+        // <see cref="ValueOperatorEqual"/>, which compares two strings or two
+        // booleans, the usual operands, only after its other kinds.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool PrimitiveOperatorEqual(object? a, object? b, Context ctx)
+        {
+            if (a is string left && b is string right)
+                return left == right;
+            if (a is bool first && b is bool second)
+                return first == second;
+            return ValueOperatorEqual(a, b, ctx);
+        }
+
         // The operator parsed once per condition: a string switch compares
         // it to each case in turn on every evaluation.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -6792,7 +8337,12 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (condition.comparison != ComparisonOp.Unresolved)
                 return condition.comparison;
-            return condition.comparison = condition.type switch
+            return ResolveComparison(condition);
+        }
+
+        private static ComparisonOp ResolveComparison(Condition condition)
+        {
+            ComparisonOp op = condition.type switch
             {
                 OperatorKind.EqualTo => ComparisonOp.EqualTo,
                 OperatorKind.DoesNotEqual => ComparisonOp.DoesNotEqual,
@@ -6802,7 +8352,37 @@ namespace NeoCompose.Runtime.NeoScript
                 OperatorKind.LessThanOrEqualTo => ComparisonOp.LessThanOrEqualTo,
                 _ => ComparisonOp.Unknown,
             };
+            // Comparing a boolean to the literal true through the general
+            // path boxes it and yields the same boolean.
+            if (op == ComparisonOp.EqualTo
+                && condition is { operandType: null, @delegate: false, reference: false }
+                && condition.isDecimal != true
+                && condition.operand1 is OperationPointer { source: null, operation: BooleanOperation nested }
+                && condition.operand2 is ValuePointer { value: { typeInfo: { type: MemberKind.Bool }, value: JValue { Type: JTokenType.Boolean } literal } }
+                && (bool)literal)
+            {
+                condition.tested = nested.expression;
+            }
+            // An array literal operand unwraps once (EvaluateComparand), and
+            // typed, delegate and decimal comparisons box their operands.
+            condition.plain = condition is { operandType: null, @delegate: false }
+                && condition.isDecimal != true
+                && condition.operand1 is not ValuePointer { value: { value: JArray } }
+                && condition.operand2 is not ValuePointer { value: { value: JArray } };
+            if (op is ComparisonOp.EqualTo or ComparisonOp.DoesNotEqual
+                && condition is { operandType: null, @delegate: false, reference: false }
+                && condition.isDecimal != true)
+            {
+                condition.enumOption = IsEnumLiteral(condition.operand2) ? condition.operand2
+                    : IsEnumLiteral(condition.operand1) ? condition.operand1
+                    : null;
+            }
+            return condition.comparison = op;
         }
+
+        // The literals EvaluateComparand unwraps once and marks as enum values.
+        private static bool IsEnumLiteral(Pointer pointer) =>
+            pointer is ValuePointer { value: { value: JArray, typeInfo: EnumTypeInfo { enumId: not NeoPrimitiveConformance.NumberStylesEnumId } } };
 
         // ---------------------------------------------------------------
         // Functions — 6 kinds
@@ -7440,6 +9020,10 @@ namespace NeoCompose.Runtime.NeoScript
                         object? value = EvalMathOp(mof.info, scope, ctx, out double number);
                         return ArithmeticValue.Box(value, number);
                     }
+                case TextOpFunction tof:
+                    return EvalTextOp(tof.info, scope, ctx);
+                case StringOpFunction sof:
+                    return EvalStringOp(sof.info, scope, ctx);
                 case ClassConstructorFunction constructor:
                     return EvalClassConstructor(constructor, scope, ctx);
                 case DeclaredConstructorFunction declared:
@@ -7483,12 +9067,8 @@ namespace NeoCompose.Runtime.NeoScript
                     return EvalImageSlice(isf.info, scope, ctx);
                 case DecimalOpFunction dof:
                     return EvalDecimalOp(dof.info, scope, ctx);
-                case StringOpFunction sof:
-                    return EvalStringOp(sof.info, scope, ctx);
                 case ListRepeatFunction lrf:
                     return EvalListRepeat(lrf.info, scope, ctx);
-                case TextOpFunction tof:
-                    return EvalTextOp(tof.info, scope, ctx);
                 default:
                     throw new NSGetterRuntimeError(
                         $"Unknown function kind {fn.GetType().Name}");
@@ -7847,34 +9427,47 @@ namespace NeoCompose.Runtime.NeoScript
             }
         }
 
+        /// <summary>The count of a count without a predicate.</summary>
+        private static int CountOf(CountFunction cf, NeoScriptScope scope, Context ctx)
+        {
+            // An unread local list counts without taking its snapshot.
+            if (UnreadLocalList(cf.info.collectionPointer, scope, ctx) is { } unread)
+                return unread.Count;
+            object? c;
+            if (ctx.client.PendingScriptWrites is { HasCollections: true })
+            {
+                if (EvalPendingCollection(cf.info.collectionPointer, PendingRead.Count, scope, ctx, out c) is { } pending)
+                {
+                    ctx.client.NotePendingRead(pending.Row.id);
+                    if (pending.CollectionMember is DictionaryMember { keyMemberId: not null } typed)
+                        return DictionaryIndex((ObjectMemberValue)pending.Row, pending.Ownership, typed, ctx).VisibleKeys!.Count;
+                    return pending is NeoWriteBatch.PendingList list
+                        ? list.Count
+                        : ((ObjectMemberValue)pending.Row).value!.Count;
+                }
+            }
+            else
+            {
+                c = EvalPointer(cf.info.collectionPointer, scope, ctx);
+            }
+            // A list, the usual collection, is no dictionary: its length
+            // skips VisibleCollectionLength's interface test.
+            if (AsList(c) is { } array)
+                return array.Length;
+            if (c is not EnumerableQuery query)
+                return VisibleCollectionLength(c, ctx);
+            return QuerySize(query, false, ctx)!.Value;
+        }
+
         private static object? EvalCount(
             CountFunction cf,
             NeoScriptScope scope,
             Context ctx)
         {
             var inner = cf.info.function;
-            object? c;
-            if (inner is null && ctx.client.PendingScriptWrites is { HasCollections: true })
-            {
-                if (EvalPendingCollection(cf.info.collectionPointer, PendingRead.Count, scope, ctx, out c) is { } pending)
-                {
-                    ctx.client.NotePendingRead(pending.Row.id);
-                    if (pending.CollectionMember is DictionaryMember { keyMemberId: not null } typed)
-                        return Box(DictionaryIndex((ObjectMemberValue)pending.Row, pending.Ownership, typed, ctx).VisibleKeys!.Count);
-                    return Box(pending is NeoWriteBatch.PendingList list
-                        ? list.Count
-                        : ((ObjectMemberValue)pending.Row).value!.Count);
-                }
-            }
-            else
-                c = EvalPointer(cf.info.collectionPointer, scope, ctx);
             if (inner is null)
-            {
-                if (c is not EnumerableQuery query)
-                    return Box(VisibleCollectionLength(c, ctx));
-                return Box(QuerySize(query, false, ctx)!.Value);
-            }
-
+                return Box(CountOf(cf, scope, ctx));
+            object? c = EvalPointer(cf.info.collectionPointer, scope, ctx);
             bool isList = CollectionIsList(c);
             int count = 0;
             var callback = new PreparedCollectionCallback(
@@ -7933,10 +9526,21 @@ namespace NeoCompose.Runtime.NeoScript
                     throw new NSGetterRuntimeError($"{context} requires a tuple.");
                 if (tuple.Count != tupleType.elements.Length)
                     throw new NSGetterRuntimeError($"{context} has the wrong tuple arity.");
-                var values = new object?[tuple.Count];
-                for (int i = 0; i < values.Length; i++)
-                    values[i] = CoerceNumericBinding(tuple[i], tupleType.elements[i].typeInfo, context, ctx);
-                return new RuntimeTuple(values, tupleType, literal: tuple.Literal);
+                // A tuple already of this type whose elements all bind as
+                // they are is the binding: tuples are immutable.
+                object?[]? values = TupleTypeInfo.Same(tupleType, tuple.TypeInfo) ? null : tuple.ToArray();
+                for (int i = 0; i < tuple.Count; i++)
+                {
+                    object? element = CoerceNumericBinding(tuple[i], tupleType.elements[i].typeInfo, context, ctx);
+                    if (values is null && !ReferenceEquals(element, tuple[i])
+                        && !(element is double bound && tuple[i] is double held && bound.Equals(held)))
+                    {
+                        values = tuple.ToArray();
+                    }
+                    if (values is not null)
+                        values[i] = element;
+                }
+                return values is null ? tuple : new RuntimeTuple(values, tupleType, literal: tuple.Literal);
             }
             if (type?.type == MemberKind.Float && TryAsDouble(value, out double number))
                 return Box((double)(float)number);
@@ -8004,6 +9608,9 @@ namespace NeoCompose.Runtime.NeoScript
                     return Box(set.Contains(RuntimeSetKey(candidate, set, ctx)));
                 return Box(EqualityIndexOf(collection, candidate, equality, false, ctx) >= 0);
             }
+            if (cnf.info.collectionPointer is SequenceConversionPointer { operation: "queryEnumerable", optional: false, source: null } conversion
+                && ctx.client.PendingScriptWrites is not { HasCollections: true })
+                return Box(ContainsInConversion(conversion, cnf.info, scope, ctx));
             object? c;
             NeoWriteBatch.PendingCollection? pending = null;
             if (ctx.client.PendingScriptWrites is { HasCollections: true })
@@ -8114,7 +9721,8 @@ namespace NeoCompose.Runtime.NeoScript
 
         private static bool ContainsEntry(object? c, object? target, string? targetReferenceId, bool decimalEntries, Context ctx)
         {
-            var cursor = new CollectionCursor(c, ctx);
+            // Value equality calls no script.
+            var cursor = new CollectionCursor(c, ctx, borrow: true);
             try
             {
                 while (cursor.MoveNextUnresolved())
@@ -8208,9 +9816,7 @@ namespace NeoCompose.Runtime.NeoScript
                     ctx.client, entryMember, NeoScriptExecutor.CollectionRowEnv(ctx.client, row), new HashSet<string>()));
                 if (SetDecidesByEquality(row, entryType, ctx))
                 {
-                    var index = GetStoredEqualityIndex(row, entryType, reference.ownership, ctx, row.value ?? Array.Empty<string>(),
-                        id => ResolveValueIfId(id, ctx, preferredOwnership: reference.ownership, member: entryMember));
-                    return index.Find(value) is not null;
+                    return StoredSetEqualityIndex(row, entryType, reference, entryMember, ctx).Find(value) is not null;
                 }
             }
             if (value is null)
@@ -8494,7 +10100,24 @@ namespace NeoCompose.Runtime.NeoScript
             FunctionCollectionOptionalBoolInfo info = isFirst
                 ? ((FirstFunction)fn).info
                 : ((FirstOrDefaultFunction)fn).info;
-            var c = ListQueryReceiver(EvalPointer(info.collectionPointer, scope, ctx), ctx);
+            // First reads its query and returns an entry, never the query.
+            if (IsLendableQuery(info.collectionPointer, out SequenceConversionPointer conversion))
+            {
+                EnumerableQuery lent = EvalLentQuery(conversion, scope, ctx);
+                try
+                {
+                    return FirstOf(isFirst, info, lent, scope, ctx);
+                }
+                finally
+                {
+                    ReturnQuery(conversion, lent);
+                }
+            }
+            return FirstOf(isFirst, info, ListQueryReceiver(EvalPointer(info.collectionPointer, scope, ctx), ctx), scope, ctx);
+        }
+
+        private static object? FirstOf(bool isFirst, FunctionCollectionOptionalBoolInfo info, object? c, NeoScriptScope scope, Context ctx)
+        {
             var inner = info.function;
             bool isList = CollectionIsList(c);
             if (inner is null && c is EnumerableQuery { Source: QuerySequence } query)
@@ -8529,7 +10152,7 @@ namespace NeoCompose.Runtime.NeoScript
                     CollectionCallbackReturnContract.Predicate);
                 try
                 {
-                    var cursor = new CollectionCursor(c, ctx);
+                    var cursor = new CollectionCursor(c, ctx, borrow: callback.ReadsOnly);
                     try
                     {
                         while (cursor.MoveNextUnresolved())
@@ -8621,6 +10244,95 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         /// <summary>
+        /// What a collection callback's body fixes about every entry it runs
+        /// for, read once per body: its instructions are immutable after load.
+        /// </summary>
+        internal sealed class CollectionCallbackShape
+        {
+            internal readonly int parameterCount;
+            internal readonly TypeInfo returnType;
+            internal readonly TypeInfo? entryTypeCheck;
+            internal readonly bool returnsConstructedVector;
+            internal readonly Pointer? expression;
+            // The condition a predicate body returns, tested without a box.
+            internal readonly BooleanExpression? condition;
+            // Whether the body only reads locals and literals, so it runs no
+            // script that could change the collection it walks.
+            internal readonly bool readsOnly;
+
+            private CollectionCallbackShape(FunctionWithReturnType callback, Variable[] parameters, TypeInfo returnType)
+            {
+                parameterCount = parameters.Length;
+                this.returnType = returnType;
+                Instruction[]? statements = callback.instructions;
+                if (statements is { Length: 1 }
+                    && statements[0] is ReturnInstruction { pointer: IsCheckPointer { pointer: VariablePointer tested } check }
+                    && tested.variableId == parameters[parameterCount - 1].id)
+                {
+                    entryTypeCheck = check.checkType;
+                    readsOnly = true;
+                    return;
+                }
+                // A body that only returns a vector it constructs hands back
+                // a value nothing else holds, which needs no defensive copy.
+                returnsConstructedVector = statements is { Length: 1 }
+                    && statements[0] is ReturnInstruction { pointer: FunctionPointer { function: VectorConstructorFunction constructor } }
+                    && constructor.info.vectorType == returnType.type;
+                expression = NeoScriptExecutor.CallbackExpression(callback);
+                condition = expression is OperationPointer { operation: BooleanOperation booleanOperation }
+                    ? booleanOperation.expression
+                    : null;
+                readsOnly = expression is not null && ReadsOnly(expression);
+            }
+
+            private static bool ReadsOnly(Pointer expression)
+            {
+                try
+                {
+                    return !NeoScriptIrWalker.AnyPointer(expression, MayRunScript);
+                }
+                catch (NotSupportedException)
+                {
+                    return false;
+                }
+            }
+
+            // Anything but a local read, a literal, numeric arithmetic, a
+            // comparison or a plain branch may run script. Untyped + may
+            // format an object as text.
+            internal static readonly Func<Pointer, bool> MayRunScript = pointer => pointer switch
+            {
+                VariablePointer or ValuePointer or ToBoolPointer or ForceUnwrapPointer
+                    or CoalescePointer or ConditionalPointer => false,
+                OperationPointer { operation: BooleanOperation } => false,
+                OperationPointer { operation: ArithmeticOperation { arithmetic: { numeric: not null } } } => false,
+                _ => true,
+            };
+
+            /// <summary>The body's shape, or the error its metadata raises on every entry.</summary>
+            internal static CollectionCallbackShape Of(FunctionWithReturnType callback)
+            {
+                Variable[] parameters = callback.parameters
+                    ?? throw new NSGetterRuntimeError(
+                        "Collection callback is missing its parameter metadata.");
+                if (parameters.Length < 1)
+                {
+                    throw new NSGetterRuntimeError(
+                        "Collection callback requires at least one parameter.");
+                }
+                if (parameters.Length > 2)
+                {
+                    throw new NSGetterRuntimeError(
+                        $"Collection callback supports at most two parameters, but received {parameters.Length}.");
+                }
+                TypeInfo returnType = callback.typeInfo
+                    ?? throw new NSGetterRuntimeError(
+                        "Collection callback is missing its compiled return type.");
+                return callback.collectionCallbackShape = new CollectionCallbackShape(callback, parameters, returnType);
+            }
+        }
+
+        /// <summary>
         /// A struct, so an operator call allocates nothing for its callback:
         /// the operator owns it as a local and disposes it in a
         /// <c>finally</c>, since a <c>using</c> local is read-only and
@@ -8651,6 +10363,12 @@ namespace NeoCompose.Runtime.NeoScript
             // capture before unwind. Dispose restores depth in the operator's finally.
             private readonly int traceDepth;
 
+            /// <summary>
+            /// Whether the body runs no script, so the operator may walk a
+            /// local list in place: nothing can change it between reads.
+            /// </summary>
+            internal readonly bool ReadsOnly => body?.collectionCallbackShape?.readsOnly == true;
+
             internal PreparedCollectionCallback(
                 FunctionWithReturnType callback,
                 NeoScriptScope parentScope,
@@ -8658,22 +10376,8 @@ namespace NeoCompose.Runtime.NeoScript
                 bool isList,
                 CollectionCallbackReturnContract returnContract)
             {
-                Variable[] parameters = callback.parameters
-                    ?? throw new NSGetterRuntimeError(
-                        "Collection callback is missing its parameter metadata.");
-                if (parameters.Length < 1)
-                {
-                    throw new NSGetterRuntimeError(
-                        "Collection callback requires at least one parameter.");
-                }
-                if (parameters.Length > 2)
-                {
-                    throw new NSGetterRuntimeError(
-                        $"Collection callback supports at most two parameters, but received {parameters.Length}.");
-                }
-                TypeInfo callbackReturnType = callback.typeInfo
-                    ?? throw new NSGetterRuntimeError(
-                        "Collection callback is missing its compiled return type.");
+                CollectionCallbackShape shape = callback.collectionCallbackShape ?? CollectionCallbackShape.Of(callback);
+                TypeInfo callbackReturnType = shape.returnType;
                 if (returnContract == CollectionCallbackReturnContract.Predicate
                     && callbackReturnType.type != MemberKind.Bool)
                 {
@@ -8698,40 +10402,32 @@ namespace NeoCompose.Runtime.NeoScript
                 this.ctx = ctx;
                 traceDepth = ctx.trace.Depth;
                 body = callback;
-                parameterCount = parameters.Length;
+                parameterCount = shape.parameterCount;
                 if (ctx.collectionCallbackPreparationMetrics is not null)
                 {
                     ctx.collectionCallbackPreparationMetrics
                         .BindingPlanCreations++;
                     ctx.collectionCallbackPreparationMetrics.BodyValidations++;
                 }
-                Instruction[]? statements = callback.instructions;
-                if (statements is { Length: 1 }
-                    && statements[0] is ReturnInstruction { pointer: IsCheckPointer { pointer: VariablePointer tested } check }
-                    && tested.variableId == parameters[parameterCount - 1].id)
+                if (shape.entryTypeCheck is { } typeCheck)
                 {
                     // The type test runs on the entry alone, in no scope.
-                    entryTypeCheck = check.checkType;
+                    entryTypeCheck = typeCheck;
                     return;
                 }
-                // A body that only returns a vector it constructs hands back
-                // a value nothing else holds, which needs no defensive copy.
-                returnsConstructedVector = statements is { Length: 1 }
-                    && statements[0] is ReturnInstruction { pointer: FunctionPointer { function: VectorConstructorFunction constructor } }
-                    && constructor.info.vectorType == callbackReturnType.type;
+                returnsConstructedVector = shape.returnsConstructedVector;
                 scope = layout.RentScope();
                 scope.BindParent(parentScope);
                 this.isList = isList;
                 body = callback;
                 options = NeoScriptExecutionOptions.ForImmediate(ctx.client);
-                expression = NeoScriptExecutor.CallbackExpression(callback);
+                expression = shape.expression;
                 expressionContext = expression is null
                     ? ctx
                     : NeoScriptExecutor.ImmediateExpressionContext(ctx.client, ctx, options);
                 condition = returnContract == CollectionCallbackReturnContract.Predicate
-                    && expression is OperationPointer { operation: BooleanOperation booleanOperation }
-                        ? booleanOperation.expression
-                        : null;
+                    ? shape.condition
+                    : null;
                 // A callback runs on its caller's context but is not a
                 // constructor body's own statement.
                 enclosingConstructorBody = ctx.constructorBody;
@@ -8780,7 +10476,7 @@ namespace NeoCompose.Runtime.NeoScript
                 else
                 {
                     value = EvaluateValue(expression, scope, expressionContext, out double number);
-                    if (ReferenceEquals(value, ArithmeticValue.BareNumber))
+                    if (ArithmeticValue.IsBare(value))
                     {
                         value = Box(returnType.type == MemberKind.Float ? (double)(float)number : number);
                         // Every number is a Float, including non-finite ordering keys.
@@ -8819,7 +10515,7 @@ namespace NeoCompose.Runtime.NeoScript
                 ctx.trace.Push(body);
                 if (entryTypeCheck is not null)
                     return ctx.trace.Complete(RuntimeTypeCheck(entry, entryTypeCheck, ctx));
-                BindEntry(in cursor, entry);
+                BindEntry(in cursor, entry, condition is not null);
                 if (condition is not null)
                     return ctx.trace.Complete(EvalBooleanExpression(condition, scope, expressionContext));
                 object? returned = expression is null
@@ -8849,13 +10545,20 @@ namespace NeoCompose.Runtime.NeoScript
                 return result;
             }
 
-            private void BindEntry(in CollectionCursor cursor, object? entry)
+            /// <param name="numberSlot">
+            /// Whether a number entry binds unboxed, which skips a barriered
+            /// store: a slot read yields an equal number either way.
+            /// </param>
+            private void BindEntry(in CollectionCursor cursor, object? entry, bool numberSlot = false)
             {
                 scope.ResetInvocationLocals(parameterCount);
                 // Parameter i is layout slot i: (key, entry) or (entry).
                 if (parameterCount == 2)
                     scope.SetParameter(0, isList ? Box(cursor.Index) : cursor.Key);
-                scope.SetParameter(parameterCount - 1, entry);
+                if (numberSlot && entry is double number)
+                    scope.SetParameter(parameterCount - 1, number);
+                else
+                    scope.SetParameter(parameterCount - 1, entry);
             }
 
             internal void CompleteOperator(object? returnValue)
@@ -8875,6 +10578,11 @@ namespace NeoCompose.Runtime.NeoScript
                 body.scopeLayout!.ReturnScope(scope);
             }
         }
+
+        // Its own method so the factory's closure is allocated only when a
+        // node is created, not on every index read.
+        private static NeoMember CreateCommittedListNode(NeoClient client, ListMember listMember, string valueId) =>
+            client.CreateCommittedNode(() => NeoMember.Create(client, listMember, valueId));
 
         private static object? EvalListIndex(
             FunctionListIndexInfo info,
@@ -8927,8 +10635,7 @@ namespace NeoCompose.Runtime.NeoScript
             else
             {
                 NeoMember created = committedAssetList
-                    ? ctx.client.CreateCommittedNode(
-                        () => NeoMember.Create(ctx.client, listMember, row.valueId))
+                    ? CreateCommittedListNode(ctx.client, listMember, row.valueId)
                     : NeoMember.CreateWritable(
                         ctx.client,
                         listMember,
@@ -9063,6 +10770,17 @@ namespace NeoCompose.Runtime.NeoScript
             NeoScriptScope scope,
             Context ctx)
         {
+            VectorShape shape = EvalVectorConstructorComponents(info, scope, ctx, out VectorComponents components);
+            return BoxVector(components, shape);
+        }
+
+        private static VectorShape BuildVectorConstructorComponents(
+            FunctionVectorConstructorInfo info,
+            NeoScriptScope scope,
+            Context ctx,
+            out VectorComponents components)
+        {
+            components = default;
             Pointer[] pointers = info.componentPointers;
             int arity = pointers.Length;
             // Vectors and colors have at most four components; they stay in locals.
@@ -9087,30 +10805,38 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 case MemberKind.Vector2:
                     EnsureVectorArity(arity, 2, info.vectorType);
-                    return new NeoVector2Value { x = x, y = y };
+                    components.x = x;
+                    components.y = y;
+                    return VectorShape.Vector2;
                 case MemberKind.Vector2Int:
                     EnsureVectorArity(arity, 2, info.vectorType);
                     RequireIntegerComponent(x, "x");
                     RequireIntegerComponent(y, "y");
-                    return new NeoVector2Value { x = x + 0d, y = y + 0d };
+                    components.x = x + 0d;
+                    components.y = y + 0d;
+                    return VectorShape.Vector2;
                 case MemberKind.Vector3:
                     EnsureVectorArity(arity, 3, info.vectorType);
-                    return new NeoVector3Value { x = x, y = y, z = z };
+                    components.x = x;
+                    components.y = y;
+                    components.z = z;
+                    return VectorShape.Vector3;
                 case MemberKind.Vector3Int:
                     EnsureVectorArity(arity, 3, info.vectorType);
                     RequireIntegerComponent(x, "x");
                     RequireIntegerComponent(y, "y");
                     RequireIntegerComponent(z, "z");
-                    return new NeoVector3Value { x = x + 0d, y = y + 0d, z = z + 0d };
+                    components.x = x + 0d;
+                    components.y = y + 0d;
+                    components.z = z + 0d;
+                    return VectorShape.Vector3;
                 case MemberKind.Color:
                     EnsureVectorArity(arity, 4, info.vectorType);
-                    return new NeoColorValue
-                    {
-                        r = ColorChannel(x, "r"),
-                        g = ColorChannel(y, "g"),
-                        b = ColorChannel(z, "b"),
-                        a = ColorChannel(w, "a"),
-                    };
+                    components.x = ColorChannel(x, "r");
+                    components.y = ColorChannel(y, "g");
+                    components.z = ColorChannel(z, "b");
+                    components.w = ColorChannel(w, "a");
+                    return VectorShape.Color;
                 default:
                     throw new NSGetterRuntimeError($"Unsupported vector constructor '{info.vectorType}'.");
             }
@@ -9349,9 +11075,10 @@ namespace NeoCompose.Runtime.NeoScript
                         {
                             throw new NSGetterRuntimeError($"string.{info.op} argument must be a string", NeoErrorContract.NeoArgumentError);
                         }
-                        return info.op == StringOpKind.StartsWith
+                        // A shared box: a bool result allocates nothing.
+                        return Box(info.op == StringOpKind.StartsWith
                             ? receiverText.StartsWith(argText, StringComparison.Ordinal)
-                            : receiverText.EndsWith(argText, StringComparison.Ordinal);
+                            : receiverText.EndsWith(argText, StringComparison.Ordinal));
                     }
                 default:
                     throw new NSGetterRuntimeError($"Unknown string op {info.op}");
@@ -9369,56 +11096,224 @@ namespace NeoCompose.Runtime.NeoScript
             NeoScriptScope scope,
             Context ctx)
         {
-            var args = new object?[info.argPointers.Length];
-            for (int i = 0; i < args.Length; i++)
+            TextOpCode code = TextOpCodeOf(info);
+            if (code == TextOpCode.Substring)
+                return EvalSubstring(info, scope, ctx);
+            if (code != TextOpCode.General)
             {
-                args[i] = EvalPointer(info.argPointers[i], scope, ctx);
+                object? value = EvalTextNumber(info, code, scope, ctx, out double number);
+                // ApplyTextOp boxes an int result as an int.
+                return ArithmeticValue.IsBare(value) ? Box((int)number) : value;
             }
-            if (info.number is string number)
-                return LegacyNumberText(number, info.op, args);
-            string stringMember = $"string.{TextOpMemberName(info.op)}";
-            switch (info.op)
+            // Every op only reads its arguments.
+            object?[] args = NeoArgumentArrays.Rent(info.argPointers.Length);
+            try
+            {
+                for (int i = 0; i < args.Length; i++)
+                {
+                    args[i] = EvalPointer(info.argPointers[i], scope, ctx);
+                }
+                if (info.number is string number)
+                    return LegacyNumberText(number, info.op, args);
+                return ApplyTextOp(info.op, args, ctx);
+            }
+            finally
+            {
+                NeoArgumentArrays.Return(args);
+            }
+        }
+
+        /// <summary>
+        /// The ops that read their arguments without an array, at the arity
+        /// <see cref="ApplyTextOp"/> reads in full. Anything else is General.
+        /// </summary>
+        private static TextOpCode TextOpCodeOf(FunctionTextOpInfo info)
+        {
+            TextOpCode code = info.code;
+            if (code != TextOpCode.Unresolved)
+                return code;
+            int arity = info.argPointers.Length;
+            code = TextOpCode.General;
+            if (info.number is null)
+            {
+                switch (info.op)
+                {
+                    case TextOpKind.Length when arity == 1:
+                        code = TextOpCode.Length;
+                        break;
+                    case TextOpKind.IndexOf when arity == 2:
+                        code = TextOpCode.IndexOf;
+                        break;
+                    case TextOpKind.Substring when arity is 2 or 3:
+                        code = TextOpCode.Substring;
+                        break;
+                }
+            }
+            info.code = code;
+            return code;
+        }
+
+        /// <summary>
+        /// <c>Length</c> or <c>IndexOf</c> as an unboxed number. Arguments
+        /// read as <see cref="EvalTextOp"/> reads them; any it would reject go
+        /// to <see cref="ApplyTextOp"/> for the same error.
+        /// </summary>
+        private static object? EvalTextNumber(FunctionTextOpInfo info, TextOpCode code, NeoScriptScope scope, Context ctx, out double number)
+        {
+            Pointer[] pointers = info.argPointers;
+            object? text = EvalPointer(pointers[0], scope, ctx);
+            if (code == TextOpCode.Length)
+            {
+                if (text is string value)
+                {
+                    number = value.Length;
+                    return ctx.bareNumber;
+                }
+                number = 0;
+                return ApplyTextOpTo(info, text, null, null, ctx);
+            }
+            object? search = EvalPointer(pointers[1], scope, ctx);
+            if (text is string source && search is string sought)
+            {
+                number = NeoText.IndexOf(source, sought);
+                return ctx.bareNumber;
+            }
+            number = 0;
+            return ApplyTextOpTo(info, text, search, null, ctx);
+        }
+
+        /// <summary><c>Substring</c> with its int arguments read unboxed.</summary>
+        private static object? EvalSubstring(FunctionTextOpInfo info, NeoScriptScope scope, Context ctx)
+        {
+            Pointer[] pointers = info.argPointers;
+            object? text = EvalPointer(pointers[0], scope, ctx);
+            object? start = EvaluateValue(pointers[1], scope, ctx, out double startNumber);
+            bool hasLength = pointers.Length > 2;
+            object? length = null;
+            double lengthNumber = 0;
+            if (hasLength)
+                length = EvaluateValue(pointers[2], scope, ctx, out lengthNumber);
+            int count = 0;
+            if (text is string value
+                && TextIntOperand(start, startNumber, out int startIndex)
+                && (!hasLength || TextIntOperand(length, lengthNumber, out count)))
+            {
+                return NeoText.Substring(value, startIndex, hasLength ? count : (int?)null);
+            }
+            return ApplyTextOpTo(
+                info,
+                text,
+                ArithmeticValue.Box(start, startNumber),
+                hasLength ? ArithmeticValue.Box(length, lengthNumber) : null,
+                ctx);
+        }
+
+        /// <summary><see cref="TextIntArgument"/>'s test on an <see cref="EvaluateValue"/> result.</summary>
+        private static bool TextIntOperand(object? value, double number, out int result)
+        {
+            if (!ArithmeticValue.IsBare(value) && !TryAsDouble(value, out number)
+                || !NeoNumbers.IsWhole(number)
+                || number < int.MinValue
+                || number > int.MaxValue)
+            {
+                result = 0;
+                return false;
+            }
+            result = (int)number;
+            return true;
+        }
+
+        /// <summary><see cref="ApplyTextOp"/> on arguments already read, for its errors.</summary>
+        private static object? ApplyTextOpTo(FunctionTextOpInfo info, object? first, object? second, object? third, Context ctx)
+        {
+            object?[] args = NeoArgumentArrays.Rent(info.argPointers.Length);
+            try
+            {
+                args[0] = first;
+                if (args.Length > 1)
+                    args[1] = second;
+                if (args.Length > 2)
+                    args[2] = third;
+                return ApplyTextOp(info.op, args, ctx);
+            }
+            finally
+            {
+                NeoArgumentArrays.Return(args);
+            }
+        }
+
+        /// <summary>
+        /// A text op as an arithmetic or comparison operand: <c>Length</c>
+        /// and <c>IndexOf</c> stay unboxed, at their pointer's trace position.
+        /// </summary>
+        private static object? EvalTextOpOperand(Pointer pointer, FunctionTextOpInfo info, NeoScriptScope scope, Context ctx, out double number)
+        {
+            TextOpCode code = TextOpCodeOf(info);
+            if (code is not (TextOpCode.Length or TextOpCode.IndexOf))
+                return EvaluateValue(pointer, scope, ctx, out number);
+            if (pointer.source is null)
+                return EvalTextNumber(info, code, scope, ctx, out number);
+            long previous = ctx.trace.CurrentPosition;
+            ctx.trace.Position(pointer.source);
+            try
+            {
+                return EvalTextNumber(info, code, scope, ctx, out number);
+            }
+            catch (Exception error) when (ctx.trace.Attach(error))
+            {
+                throw;
+            }
+            finally
+            {
+                ctx.trace.Position(previous);
+            }
+        }
+
+        private static object? ApplyTextOp(string op, object?[] args, Context ctx)
+        {
+            const string type = "string";
+            switch (op)
             {
                 case TextOpKind.Length:
-                    return Box(TextStringArgument(args, 0, stringMember).Length);
+                    return Box(TextStringArgument(args, 0, type, op).Length);
                 case TextOpKind.Substring:
                     return NeoText.Substring(
-                        TextStringArgument(args, 0, stringMember),
-                        TextIntArgument(args, 1, stringMember),
-                        args.Length > 2 ? TextIntArgument(args, 2, stringMember) : null);
+                        TextStringArgument(args, 0, type, op),
+                        TextIntArgument(args, 1, type, op),
+                        args.Length > 2 ? TextIntArgument(args, 2, type, op) : null);
                 case TextOpKind.IndexOf:
                     return Box(NeoText.IndexOf(
-                        TextStringArgument(args, 0, stringMember),
-                        TextStringArgument(args, 1, stringMember)));
+                        TextStringArgument(args, 0, type, op),
+                        TextStringArgument(args, 1, type, op)));
                 case TextOpKind.LastIndexOf:
                     return Box(NeoText.LastIndexOf(
-                        TextStringArgument(args, 0, stringMember),
-                        TextStringArgument(args, 1, stringMember)));
+                        TextStringArgument(args, 0, type, op),
+                        TextStringArgument(args, 1, type, op)));
                 case TextOpKind.Split:
                     return NeoText.Split(
-                        TextStringArgument(args, 0, stringMember),
-                        TextStringArgument(args, 1, stringMember));
+                        TextStringArgument(args, 0, type, op),
+                        TextStringArgument(args, 1, type, op));
                 case TextOpKind.PadLeft:
                 case TextOpKind.PadRight:
                     return NeoText.Pad(
-                        info.op == TextOpKind.PadLeft ? "PadLeft" : "PadRight",
-                        TextStringArgument(args, 0, stringMember),
-                        TextIntArgument(args, 1, stringMember),
-                        args.Length > 2 ? TextStringArgument(args, 2, stringMember) : " ");
+                        op == TextOpKind.PadLeft ? "PadLeft" : "PadRight",
+                        TextStringArgument(args, 0, type, op),
+                        TextIntArgument(args, 1, type, op),
+                        args.Length > 2 ? TextStringArgument(args, 2, type, op) : " ");
                 case TextOpKind.TrimStart:
-                    return NeoText.TrimStart(TextStringArgument(args, 0, stringMember));
+                    return NeoText.TrimStart(TextStringArgument(args, 0, type, op));
                 case TextOpKind.TrimEnd:
-                    return NeoText.TrimEnd(TextStringArgument(args, 0, stringMember));
+                    return NeoText.TrimEnd(TextStringArgument(args, 0, type, op));
                 case TextOpKind.Join:
                     return NeoText.Join(
-                        TextStringArgument(args, 0, stringMember),
-                        JoinEntries(TextArgument(args, 1, stringMember), ctx));
+                        TextStringArgument(args, 0, type, op),
+                        JoinEntries(TextArgument(args, 1, type, op), ctx));
                 case TextOpKind.IsNullOrEmpty:
-                    return Box(TextNullableStringArgument(args, 0, stringMember) is not { Length: > 0 });
+                    return Box(TextNullableStringArgument(args, 0, type, op) is not { Length: > 0 });
                 case TextOpKind.IsNullOrWhiteSpace:
-                    return Box(NeoText.IsNullOrWhiteSpace(TextNullableStringArgument(args, 0, stringMember)));
+                    return Box(NeoText.IsNullOrWhiteSpace(TextNullableStringArgument(args, 0, type, op)));
                 default:
-                    throw new NSGetterRuntimeError($"Unknown text op '{info.op}'.");
+                    throw new NSGetterRuntimeError($"Unknown text op '{op}'.");
             }
         }
 
@@ -9438,36 +11333,37 @@ namespace NeoCompose.Runtime.NeoScript
             return entries;
         }
 
-        private static object? TextArgument(object?[] args, int index, string member)
+        // The member an error names is only built when one is thrown.
+        private static object? TextArgument(object?[] args, int index, string type, string op)
         {
             if (index >= args.Length)
-                throw new NSGetterRuntimeError($"{member} is missing argument {index + 1}.");
+                throw new NSGetterRuntimeError($"{type}.{TextOpMemberName(op)} is missing argument {index + 1}.");
             return args[index];
         }
 
-        private static string TextStringArgument(object?[] args, int index, string member)
+        private static string TextStringArgument(object?[] args, int index, string type, string op)
         {
-            if (TextArgument(args, index, member) is not string text)
-                throw new NSGetterRuntimeError($"{member} argument {index + 1} must be a string.", NeoErrorContract.NeoArgumentError);
+            if (TextArgument(args, index, type, op) is not string text)
+                throw new NSGetterRuntimeError($"{type}.{TextOpMemberName(op)} argument {index + 1} must be a string.", NeoErrorContract.NeoArgumentError);
             return text;
         }
 
-        private static string? TextNullableStringArgument(object?[] args, int index, string member)
+        private static string? TextNullableStringArgument(object?[] args, int index, string type, string op)
         {
-            if (TextArgument(args, index, member) is null)
+            if (TextArgument(args, index, type, op) is null)
                 return null;
-            return TextStringArgument(args, index, member);
+            return TextStringArgument(args, index, type, op);
         }
 
-        private static int TextIntArgument(object?[] args, int index, string member)
+        private static int TextIntArgument(object?[] args, int index, string type, string op)
         {
-            object? value = TextArgument(args, index, member);
+            object? value = TextArgument(args, index, type, op);
             if (!TryAsDouble(value, out double number)
                 || !NeoNumbers.IsWhole(number)
                 || number < int.MinValue
                 || number > int.MaxValue)
             {
-                throw new NSGetterRuntimeError($"{member} argument {index + 1} must be an int.", NeoErrorContract.NeoArgumentError);
+                throw new NSGetterRuntimeError($"{type}.{TextOpMemberName(op)} argument {index + 1} must be an int.", NeoErrorContract.NeoArgumentError);
             }
             return (int)number;
         }
@@ -9553,6 +11449,43 @@ namespace NeoCompose.Runtime.NeoScript
             Context ctx,
             out double number)
         {
+            // A float site whose arity checked once; unboxed numbers need no
+            // per-argument test.
+            int arity = info.floatArity;
+            if (arity == 0)
+                return EvalMathOpChecked(info, scope, ctx, out number);
+            Pointer[] pointers = info.argPointers;
+            object? r0 = EvaluateValue(pointers[0], scope, ctx, out double v0);
+            object? r1 = null;
+            object? r2 = null;
+            double v1 = 0;
+            double v2 = 0;
+            if (arity > 1)
+                r1 = EvaluateValue(pointers[1], scope, ctx, out v1);
+            if (arity > 2)
+                r2 = EvaluateValue(pointers[2], scope, ctx, out v2);
+            if (!ArithmeticValue.IsBare(r0)
+                || arity > 1 && !ArithmeticValue.IsBare(r1)
+                || arity > 2 && !ArithmeticValue.IsBare(r2))
+            {
+                return ApplyMathOp(info, info.parsedOp, arity, r0, v0, r1, v1, r2, v2, ctx, out number);
+            }
+            MathOp op = info.parsedOp;
+            if (op == MathOp.Abs && info.numeric == ArithmeticNumeric.Int)
+            {
+                number = NeoInt32.Abs(NeoInt32.Wrap(v0));
+                return ctx.bareNumber;
+            }
+            number = EvalFloatMathOp(op, info.op, v0, v1, v2);
+            return ctx.bareNumber;
+        }
+
+        private static object? EvalMathOpChecked(
+            FunctionMathOpInfo info,
+            NeoScriptScope scope,
+            Context ctx,
+            out double number)
+        {
             MathOp op = MathOf(info);
             int arity = MathOpArity(op);
             if (info.argPointers.Length != arity)
@@ -9560,6 +11493,8 @@ namespace NeoCompose.Runtime.NeoScript
                 throw new NSGetterRuntimeError(
                     $"Math.{MathOpFunctionName(info.op)} takes {arity} arguments; got {info.argPointers.Length}.");
             }
+            if (info.isDecimal != true)
+                info.floatArity = (byte)arity;
             // Math intrinsics take at most three operands. Plain locals, not a
             // span or a capturing helper: either moves them to memory, where
             // every reference store pays a write barrier.
@@ -9573,6 +11508,23 @@ namespace NeoCompose.Runtime.NeoScript
                 r1 = EvaluateValue(pointers[1], scope, ctx, out v1);
             if (arity > 2)
                 r2 = EvaluateValue(pointers[2], scope, ctx, out v2);
+            return ApplyMathOp(info, op, arity, r0, v0, r1, v1, r2, v2, ctx, out number);
+        }
+
+        /// <summary>A math op on its evaluated arguments, validating each.</summary>
+        private static object? ApplyMathOp(
+            FunctionMathOpInfo info,
+            MathOp op,
+            int arity,
+            object? r0,
+            double v0,
+            object? r1,
+            double v1,
+            object? r2,
+            double v2,
+            Context ctx,
+            out double number)
+        {
             // Evaluate all arguments before validating any of them.
             if (r0 is null || (arity > 1 && r1 is null) || (arity > 2 && r2 is null))
                 throw new NSGetterRuntimeError($"Math.{MathOpFunctionName(info.op)} argument is null.", NeoErrorContract.NeoArgumentError);
@@ -9597,10 +11549,10 @@ namespace NeoCompose.Runtime.NeoScript
             if (op == MathOp.Abs && info.numeric == ArithmeticNumeric.Int)
             {
                 number = NeoInt32.Abs(NeoInt32.Wrap(v0));
-                return ArithmeticValue.BareNumber;
+                return ctx.bareNumber;
             }
             number = EvalFloatMathOp(op, info.op, v0, v1, v2);
-            return ArithmeticValue.BareNumber;
+            return ctx.bareNumber;
         }
 
         private static double FloatMathArgument(string wireOp, object? value, double number)
@@ -10025,7 +11977,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             object? raw = EvaluateValue(pointer, scope, ctx, out double numeric);
             bool integer = vectorType is MemberKind.Vector2Int or MemberKind.Vector3Int;
-            if ((!ReferenceEquals(raw, ArithmeticValue.BareNumber) && !TryAsDouble(raw, out numeric))
+            if ((!ArithmeticValue.IsBare(raw) && !TryAsDouble(raw, out numeric))
                 || (integer && (double.IsNaN(numeric) || double.IsInfinity(numeric))))
             {
                 throw new NSGetterRuntimeError(
@@ -10068,7 +12020,9 @@ namespace NeoCompose.Runtime.NeoScript
 
         // Only observed collections need a stamp. A stored collection's node
         // survives replacement of its CLR array and is shared by its aliases.
-        private static readonly ConditionalWeakTable<object, CollectionVersion> CollectionVersions = new();
+        // A loop enumerates the same few collections over and over, so the
+        // table remembers its latest answers.
+        private static readonly NeoWeakTable<object, CollectionVersion> CollectionVersions = new();
 
         private sealed class CollectionVersion
         {
@@ -10091,13 +12045,22 @@ namespace NeoCompose.Runtime.NeoScript
 
         private static CollectionVersion ObserveEnumeration(object collection, RowReference? row, Context ctx)
         {
-            object identity = row is null ? collection : ctx.client.ValueNode(row.valueId) ?? collection;
-            return CollectionVersions.GetOrCreateValue(identity);
+            if (row is null)
+                return CollectionVersions.GetValue(collection, NewCollectionVersion);
+            // A live node is the one the client maps the id to, as ReadValue
+            // assumes. The reference keeps it, so a repeat enumeration of
+            // the same list finds its version without the id lookup.
+            NeoValueNode? node = row.node is { live: true } kept ? kept : ctx.client.ValueNode(row.valueId);
+            if (node is not null && !ReferenceEquals(row.node, node))
+                row.node = node;
+            return CollectionVersions.GetValue((object?)node ?? collection, NewCollectionVersion);
         }
+
+        private static readonly ConditionalWeakTable<object, CollectionVersion>.CreateValueCallback NewCollectionVersion = _ => new CollectionVersion();
 
         internal static void InvalidateEnumeration(object? identity)
         {
-            if (identity is not null && CollectionVersions.TryGetValue(identity, out var version))
+            if (identity is not null && CollectionVersions.Find(identity) is { } version)
             {
                 version.Invalid = true;
                 CollectionVersions.Remove(identity);
@@ -10116,7 +12079,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal static void StoredSetRemoval(string rowId, Context ctx, string? removedId)
         {
-            if (ctx.client.ExistingValueNode(rowId) is not { } node || !CollectionVersions.TryGetValue(node, out var version))
+            if (ctx.client.ExistingValueNode(rowId) is not { } node || CollectionVersions.Find(node) is not { } version)
                 return;
             if (removedId is null)
             {
@@ -10129,7 +12092,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal static void StoredDictionaryChanged(string rowId, Context ctx)
         {
-            if (ctx.client.ExistingValueNode(rowId) is { } node && CollectionVersions.TryGetValue(node, out var version))
+            if (ctx.client.ExistingValueNode(rowId) is { } node && CollectionVersions.Find(node) is { } version)
                 version.DictionaryChanged = true;
         }
 
@@ -10141,22 +12104,39 @@ namespace NeoCompose.Runtime.NeoScript
         internal sealed class CollectionSnapshot
         {
             // The raw entries, copied in one block. Only a row id entry has a
-            // retained row and ownership, at its index of the parallel arrays.
+            // retained row and ownership, at its index of the parallel array.
             private object?[] raws = Array.Empty<object?>();
-            private MemberValue?[]? rows;
-            // Each row's value node, so a resolve looks no id up.
-            private NeoValueNode?[]? nodes;
-            private NeoValueOwnership[]? ownerships;
+            private RowEntry[]? rows;
             private JsonMember? entryMember;
             private bool values;
             private bool enumEntries;
             private LookupMember? slotLookup;
             private TypeInfo? slotTarget;
 
+            // A struct, so a store skips the covariant array check that a
+            // MemberValue[] store of a derived row pays.
+            private struct RowEntry
+            {
+                internal MemberValue? row;
+                // The row's value node, so a resolve looks no id up.
+                internal NeoValueNode? node;
+                internal NeoValueOwnership ownership;
+                // A number or bool a resolve read, while the client's node
+                // revision is resolvedAt - 1 and its partition epoch resolvedEpoch.
+                internal object? resolved;
+                internal long resolvedAt;
+                internal int resolvedEpoch;
+            }
+
             /// <summary>The entries in use; -1 when no snapshot is taken.</summary>
             internal int Count { get; private set; } = -1;
             internal bool Values => values;
             private CollectionVersion? version;
+            // The last stored list's node and version, kept across runs so a
+            // repeat Take skips the weak table. Clear keeps them: a node is
+            // the client's while it lives.
+            private NeoValueNode? keptNode;
+            private CollectionVersion? keptVersion;
             private CollectionCursor live;
             private bool useLive;
 
@@ -10166,7 +12146,8 @@ namespace NeoCompose.Runtime.NeoScript
             // recycle temporary arrays. Dictionary and set removals need a live cursor.
             internal void Begin(object? collection, Context ctx)
             {
-                if (collection is RuntimeSet or IDictionary<string, object?>)
+                // A list, the usual receiver, skips the interface test.
+                if (collection is not object?[] && collection is RuntimeSet or IDictionary<string, object?>)
                 {
                     live = new CollectionCursor(collection, ctx);
                     useLive = true;
@@ -10205,7 +12186,28 @@ namespace NeoCompose.Runtime.NeoScript
                 }
 
                 RowReference? collectionRef = FindRowReference(collection, ctx);
-                version = ObserveEnumeration(collection, collectionRef, ctx);
+                if (keptCount >= 0)
+                {
+                    if (!values && collection is object?[] list && Reuses(list, collectionRef, ctx))
+                        return;
+                    keptCount = -1;
+                }
+                long takenAt = ctx.client.NodeRevision;
+                // A stored list's live node is the version's key. Only an
+                // invalidation removes a key's version, so a valid version
+                // kept for the same node is the one the table holds.
+                if (collectionRef?.node is { live: true } collectionNode
+                    && ReferenceEquals(collectionNode, keptNode)
+                    && keptVersion is { Invalid: false } kept)
+                {
+                    version = kept;
+                }
+                else
+                {
+                    version = ObserveEnumeration(collection, collectionRef, ctx);
+                    keptNode = collectionRef?.node is { live: true } observed ? observed : null;
+                    keptVersion = version;
+                }
                 values |= collectionRef is null && HoldsValues(collection);
                 JsonMember? collectionMember = collectionRef?.CollectionMember(ctx.client);
                 enumEntries |= collectionMember is EnumMember;
@@ -10214,9 +12216,13 @@ namespace NeoCompose.Runtime.NeoScript
                 slotLookup = collectionMember as LookupMember;
                 slotTarget = slotLookup is { Selection: NeoMemberSelectionKind.Multi }
                     ? LookupSlotTarget(slotLookup, ctx, collectionRef?.valueId) : null;
+                // With no held write to commit, a second lookup finds the
+                // reference the first one did.
                 NeoValueOwnership? collectionOwnership = collectionMember is LookupMember
                     ? null
-                    : FindRowOwnershipByReference(collection, ctx);
+                    : ctx.client.HasPendingScriptWrites || collection is NeoScriptObject
+                        ? FindRowOwnershipByReference(collection, ctx)
+                        : RowOwnership(collectionRef, collection);
                 int count = 0;
                 if (collection is object?[] array)
                 {
@@ -10234,21 +12240,123 @@ namespace NeoCompose.Runtime.NeoScript
                     if (raws[index] is not string id)
                         continue;
                     if (rows is null || rows.Length < raws.Length)
-                    {
                         Array.Resize(ref rows, raws.Length);
-                        Array.Resize(ref nodes, raws.Length);
-                        Array.Resize(ref ownerships, raws.Length);
-                    }
                     // The collection's row keeps each entry's node, as a
                     // cursor's does, so a repeat run looks no id up.
-                    NeoValueNode? node = collectionRef?.EntryNode(index, id);
+                    ref RowEntry entry = ref rows[index];
+                    NeoValueNode? cachedNode = collectionRef?.EntryNode(index, id);
+                    NeoValueNode? node = cachedNode;
                     NeoValueOwnership ownership = collectionOwnership ?? ResolveOwnershipForValueId(ctx, id, ref node);
-                    rows[index] = ctx.client.ReadValue(ownership, id, ref node);
-                    nodes![index] = node;
-                    collectionRef?.RememberEntryNode(index, count, id, node);
-                    ownerships![index] = ownership;
+                    entry.row = ctx.client.ReadValue(ownership, id, ref node);
+                    entry.node = node;
+                    // A cached node the read kept is already remembered.
+                    if (node is null || !ReferenceEquals(node, cachedNode))
+                        collectionRef?.RememberEntryNode(index, count, id, node);
+                    entry.ownership = ownership;
+                    entry.resolvedAt = 0;
                 }
                 Count = count;
+                // A stored list read whole from committed rows, with nothing
+                // written meanwhile, is what a later Take reads while no node
+                // changes. Each entry's ownership is the list's, so the
+                // context's default never decided one.
+                NeoClient client = ctx.client;
+                bool keepable = collection is object?[]
+                    && collectionRef?.node is { live: true }
+                    && collectionOwnership is not null
+                    && slotTarget is null
+                    && count <= MaxKeptEntries
+                    && client.NodeRevision == takenAt
+                    && client.ReadsUnobserved;
+                takenAtRevision = keepable ? takenAt + 1 : 0;
+                if (keepable)
+                {
+                    keptRef = collectionRef;
+                    keptClient = client;
+                    keptSchema = client.SchemaResolution;
+                    keptEpoch = client.ValuePartitionEpoch;
+                }
+                // A list of no ids resolves each entry to itself, so the same
+                // entries in the same array take as they did.
+                keptList = collection is object?[] local
+                    && collectionRef is null
+                    && count <= MaxKeptEntries
+                    && !HasString(local)
+                    ? local
+                    : null;
+            }
+
+            // A finished run's stored list, kept for the next run of this
+            // site (see Clear). Bounded so a site holds at most this many
+            // rows past its run.
+            private const int MaxKeptEntries = 256;
+            private int keptCount = -1;
+            private long takenAtRevision;
+            private RowReference? keptRef;
+            private NeoClient? keptClient;
+            private object? keptSchema;
+            private int keptEpoch;
+            private bool keptValues;
+            private bool keptEnumEntries;
+            // A local list with no ids that the kept run took.
+            private object?[]? keptList;
+
+            /// <summary>
+            /// Takes the kept run's entries again when no node changed since
+            /// that run's Take, so every row it read reads the same, and the
+            /// list holds the same ids through the same reference. A local
+            /// list of no ids takes again while its array is the one taken,
+            /// with its version current and the same entries.
+            /// </summary>
+            private bool Reuses(object?[] list, RowReference? collectionRef, Context ctx)
+            {
+                if (keptList is not null)
+                {
+                    if (collectionRef is not null
+                        || !ReferenceEquals(list, keptList)
+                        || list.Length != keptCount
+                        || keptVersion is not { Invalid: false } current
+                        || keptNode is not null)
+                    {
+                        return false;
+                    }
+                    for (int index = 0; index < list.Length; index++)
+                    {
+                        if (!ReferenceEquals(list[index], raws[index]))
+                            return false;
+                    }
+                    version = current;
+                    values = keptValues;
+                    enumEntries = keptEnumEntries;
+                    Count = keptCount;
+                    keptCount = -1;
+                    return true;
+                }
+                NeoClient client = ctx.client;
+                if (list.Length != keptCount
+                    || takenAtRevision != client.NodeRevision + 1
+                    || !ReferenceEquals(collectionRef, keptRef)
+                    || !ReferenceEquals(client, keptClient)
+                    || collectionRef!.node is not { live: true } node
+                    || !ReferenceEquals(node, keptNode)
+                    || keptVersion is not { Invalid: false } kept
+                    || keptEpoch != client.ValuePartitionEpoch
+                    || !ReferenceEquals(keptSchema, client.SchemaResolution)
+                    || !client.ReadsUnobserved)
+                {
+                    return false;
+                }
+                for (int index = 0; index < list.Length; index++)
+                {
+                    if (!ReferenceEquals(list[index], raws[index]))
+                        return false;
+                }
+                version = kept;
+                values = keptValues;
+                enumEntries = keptEnumEntries;
+                Count = keptCount;
+                keptCount = -1;
+                return true;
             }
 
             // A dictionary enumerates in insertion order, as .NET's does.
@@ -10267,39 +12375,112 @@ namespace NeoCompose.Runtime.NeoScript
                 return count;
             }
 
+            // One enum value per option id, kept across runs. Nothing writes
+            // an enum value in place (see EvalValueLiteral), and an option id
+            // never goes stale, so every pass can share it.
+            private Dictionary<string, object?[]>? optionValues;
+            private const int MaxOptionValues = 256;
+
+            private object? EnumEntry(object? entry)
+            {
+                if (!enumEntries || entry is not string option)
+                    return entry;
+                optionValues ??= new Dictionary<string, object?[]>(StringComparer.Ordinal);
+                if (optionValues.TryGetValue(option, out object?[] shared))
+                    return shared;
+                object?[] value = MarkEnumValue(new object?[] { option });
+                if (optionValues.Count < MaxOptionValues)
+                    optionValues.Add(option, value);
+                return value;
+            }
+
             internal object? Resolve(int index, Context ctx)
             {
                 if (useLive)
-                    return QueryEntry(live.ResolveEntry(ctx), enumEntries);
+                    return EnumEntry(live.ResolveEntry(ctx));
                 if (raws[index] is not string id)
                     return raws[index];
                 if (values)
-                    return QueryEntry(id, enumEntries);
+                    return EnumEntry(id);
                 // A lookup of scalar slots snapshots references, never their
                 // values. Dereferencing still validates the live target's owner.
                 if (slotTarget is not null)
                     return SlotReferenceOf(id, slotLookup!, slotTarget);
-                NeoValueOwnership resolvedOwnership = ownerships![index];
-                ref NeoValueNode? node = ref nodes![index];
+                ref RowEntry entry = ref rows![index];
+                // With no node changed since this entry's last read, and no
+                // read observed or overlaid, the read finds the same row,
+                // and a number or bool row reads as the same box.
+                NeoClient client = ctx.client;
+                if (entry.resolvedAt == client.NodeRevision + 1
+                    && entry.resolvedEpoch == client.ValuePartitionEpoch
+                    && client.ReadsUnobserved)
+                {
+                    return entry.resolved;
+                }
+                return ResolveRow(ref entry, id, ctx);
+            }
+
+            private object? ResolveRow(ref RowEntry entry, string id, Context ctx)
+            {
+                NeoClient client = ctx.client;
+                long revision = client.NodeRevision;
+                object? value = ReadRow(ref entry, id, ctx);
+                if (value is double or bool
+                    && client.NodeRevision == revision
+                    && client.ReadsUnobserved)
+                {
+                    entry.resolved = value;
+                    entry.resolvedAt = revision + 1;
+                    entry.resolvedEpoch = client.ValuePartitionEpoch;
+                }
+                return value;
+            }
+
+            private object? ReadRow(ref RowEntry entry, string id, Context ctx)
+            {
+                NeoValueOwnership resolvedOwnership = entry.ownership;
+                ref NeoValueNode? node = ref entry.node;
                 if (ctx.client.ReadOwnRow(resolvedOwnership, id, ref node) is { } currentRow)
                     return EntryValue(UnwrapCached(currentRow, ctx, resolvedOwnership, entryMember, node), entryMember, ctx, node);
-                MemberValue? retainedRow = rows![index];
-                return retainedRow is null
-                    ? id
-                    : EntryValue(UnwrapCached(retainedRow, ctx, resolvedOwnership, entryMember), entryMember, ctx);
+                MemberValue? retainedRow = entry.row;
+                if (retainedRow is null)
+                    return id;
+                // An asset or virtual row has no own-store row. Its node
+                // keeps the memo when the row is the node's own, as the
+                // memo mirrors the cache entry for that id.
+                NeoValueNode? retainedNode = node is not null && retainedRow.id == node.id ? node : null;
+                return EntryValue(UnwrapCached(retainedRow, ctx, resolvedOwnership, entryMember, retainedNode), entryMember, ctx);
             }
 
             /// <summary>Drops what a finished run held.</summary>
-            internal void Clear()
+            /// <param name="keep">
+            /// Whether a stored list's entries stay for the next run's
+            /// <see cref="Reuses"/>. They hold at most <see cref="MaxKeptEntries"/>
+            /// rows, until that run replaces them.
+            /// </param>
+            internal void Clear(bool keep = false)
             {
-                if (Count > 0)
+                if (keep && (takenAtRevision != 0 || keptList is not null) && !useLive && Count >= 0)
                 {
-                    Array.Clear(raws, 0, Count);
+                    keptCount = Count;
+                    keptValues = values;
+                    keptEnumEntries = enumEntries;
+                    version = null;
+                    Count = -1;
+                    return;
+                }
+                // A kept run's entries are still held when its count is the only one left.
+                int held = Math.Max(Count, keptCount);
+                keptCount = -1;
+                keptRef = null;
+                keptClient = null;
+                keptSchema = null;
+                keptList = null;
+                if (held > 0)
+                {
+                    Array.Clear(raws, 0, held);
                     if (rows is not null)
-                    {
-                        Array.Clear(rows, 0, Math.Min(Count, rows.Length));
-                        Array.Clear(nodes!, 0, Math.Min(Count, nodes!.Length));
-                    }
+                        Array.Clear(rows, 0, Math.Min(held, rows.Length));
                 }
                 entryMember = null;
                 slotLookup = null;
@@ -10354,7 +12535,11 @@ namespace NeoCompose.Runtime.NeoScript
             private readonly LookupMember? slotLookup;
             private readonly TypeInfo? slotTarget;
 
-            internal CollectionCursor(object? collection, Context ctx)
+            /// <param name="borrow">
+            /// Whether the caller runs no script between reads, so a local
+            /// list walks in place instead of as a copy.
+            /// </param>
+            internal CollectionCursor(object? collection, Context ctx, bool borrow = false)
             {
                 // Starting from default leaves the usually-null references
                 // unstored: a store through the cursor's byref costs a GC
@@ -10364,9 +12549,24 @@ namespace NeoCompose.Runtime.NeoScript
                 Index = -1;
                 if (collection is EnumerableQuery query)
                 {
-                    sequenceContext = ctx;
                     // Resolve a retained list at enumeration time, after any resize.
-                    sequenceCursor = OpenQuerySource(query, ctx);
+                    object? source = RuntimeCollection(query.Source, ctx);
+                    // A local list with no ids to resolve walks as a copy of
+                    // itself, which a script cursor would take as well.
+                    if (source is object?[] local
+                        && FindRowReference(local, ctx) is null
+                        && ((values = HoldsValues(local)) || !HasString(local)))
+                    {
+                        this.array = borrow || local.Length == 0 ? local : (object?[])local.Clone();
+                        count = local.Length;
+                        // A callback can mutate the list between reads, which
+                        // must fail the next advance as a script cursor does.
+                        if (!borrow)
+                            version = ObserveEnumeration(local, null, ctx);
+                        return;
+                    }
+                    sequenceContext = ctx;
+                    sequenceCursor = AcquireSequenceCursor(source, query.ElementType, ctx);
                     values = sequenceCursor is not ScriptCollectionCursor stored || stored.Values;
                     return;
                 }
@@ -10585,6 +12785,11 @@ namespace NeoCompose.Runtime.NeoScript
         // values use their exported address, including an absent slice on older files.
         private static bool ValueOperatorEqual(object? a, object? b, Context ctx)
         {
+            // Two numbers or two strings, the usual operands, are neither.
+            if (a is double x && b is double y)
+                return x == y;
+            if (a is string s && b is string t)
+                return s == t;
             if (TryGetAssetAddress(a, out var left) && TryGetAssetAddress(b, out var right))
                 return left == right;
             return JsEqual(a, b, ctx);
@@ -10620,6 +12825,8 @@ namespace NeoCompose.Runtime.NeoScript
 
         private static bool JsEqual(object? a, object? b, Context ctx)
         {
+            if (a is double x && b is double y)
+                return x == y;
             if (a is null || b is null)
                 return a is null && b is null;
             // P127 §1.2. Boxes and Type values compare by identity, as object == does.
@@ -10694,7 +12901,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (value is string id)
                 return id;
             // A list bound to a stored row is that row, whichever array reads it.
-            if (value is object?[] array && runtimeLists.TryGetValue(array, out var list))
+            if (value is object?[] array && runtimeLists.Find(array) is { } list)
                 return list.reference is { } bound && ReferenceEquals(list.referenceIndex, ctx.rowReverseIndex)
                     ? bound.valueId : list.origin;
             if (value is NSSlotReference slot)
@@ -11499,7 +13706,11 @@ namespace NeoCompose.Runtime.NeoScript
             if (!ctx.rowCacheKeysByRow.TryGetValue(rowKey, out HashSet<RowCacheKey>? keys))
                 return;
             foreach (RowCacheKey key in keys)
-                ctx.rowUnwrapCache.Remove(key);
+            {
+                // A weak table's recent slot must not keep the evicted view alive.
+                if (ctx.rowUnwrapCache.Remove(key, out object? evicted) && evicted is not null)
+                    ForgetRecentCollection(evicted, ctx.client);
+            }
             ctx.rowCacheKeysByRow.Remove(rowKey);
             UnwrapMemo.Forget(ctx, rowId);
             // Existing aliases keep their reverse provenance and resolve the
@@ -11541,7 +13752,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 if (indexedKeys is not null)
                     matchingKeys.AddRange(indexedKeys);
-                ctx.rowAliases.GetInto(ownership, row.id, aliases);
+                ctx.rowAliases.GetPatchableInto(ownership, row.id, aliases);
                 if (matchingKeys.Count == 0 && aliases.Count == 0)
                     return;
 
@@ -11563,6 +13774,16 @@ namespace NeoCompose.Runtime.NeoScript
                     ctx.rowUnwrapCache.Remove(key);
                     indexedKeys!.Remove(key);
                     UnwrapMemo.Forget(ctx, row.id);
+                    // An evicted array resolves through its row from now on, so
+                    // later writes need not patch it (see RowAliasIndex.Settle).
+                    if (cached is object?[] array && runtimeLists.Find(array) is null
+                        && ctx.rowReverseIndex.TryGetValue(array, out RowReference evicted))
+                        ctx.BuiltRowAliases?.Settle(array, evicted);
+                    // As in InvalidateCachedCollection: a weak table's recent
+                    // slot must not keep the evicted view alive, or every later
+                    // write to this row patches it again as a live alias.
+                    if (cached is not null)
+                        ForgetRecentCollection(cached, ctx.client);
                     // Keep reverse provenance for existing locals/arguments even
                     // when a fixed-size CLR shape (notably object[]) cannot be
                     // patched in place. A future row read materializes a fresh
@@ -12408,6 +14629,20 @@ namespace NeoCompose.Runtime.NeoScript
                 return null;
             }
 
+            /// <summary>The slot <see cref="VirtualChildId"/> answers from, or -1.</summary>
+            internal int VirtualSlot(MergedSchemaEntry entry, int virtualEpoch)
+            {
+                if (virtualEpoch < 0)
+                    return -1;
+                for (int i = 0; i < childCount; i++)
+                {
+                    ref ChildSlot slot = ref children![i];
+                    if (ReferenceEquals(slot.entry, entry))
+                        return slot.virtualEpoch == virtualEpoch && slot.node.live ? i : -1;
+                }
+                return -1;
+            }
+
             /// <param name="virtualEpoch">For an absent member's virtual child, the epoch it was resolved at.</param>
             internal void RememberChildNode(MergedSchemaEntry entry, object? id, NeoValueNode? node, int virtualEpoch = -1)
             {
@@ -12848,7 +15083,9 @@ namespace NeoCompose.Runtime.NeoScript
         /// <param name="row">The row <paramref name="value"/> was unwrapped from, when the caller just read it.</param>
         internal static string? FindRowClassIdByReference(object? value, Context ctx, MemberValue? row = null)
         {
-            if (value is NeoWorldLayerRuntime.LayerView or NeoGeneratedTileLayerValue or NeoGeneratedObjectLayerValue)
+            // A record or an object in slots is no layer view, and is one compare to rule out.
+            if (value is not (NeoObjectRecord or NeoScriptObject)
+                && value is NeoWorldLayerRuntime.LayerView or NeoGeneratedTileLayerValue or NeoGeneratedObjectLayerValue)
                 return ((NeoGeneratedClassValue)value).classId;
             // The row the value came from names its class, as its reverse
             // index entry would.
@@ -12928,7 +15165,10 @@ namespace NeoCompose.Runtime.NeoScript
                 {
                     return indexedRow.classId;
                 }
-                return rowRef.classId ?? (ctx.client.TryInferMemberForValueId(
+                // A row read through a List or Dictionary member is that
+                // collection, never a Class row.
+                return rowRef.classId ?? (rowRef.member is not (ListMember or DictionaryMember)
+                    && ctx.client.TryInferMemberForValueId(
                         rowRef.valueId,
                         out JsonMember? indexedMember)
                     && indexedMember is ClassMember indexedClassMember
@@ -13760,7 +16000,8 @@ namespace NeoCompose.Runtime.NeoScript
         /// detached objects never are, and skip the table's locked lookup.
         /// </summary>
         private static bool MayBeRowAlias(object? value) =>
-            value is RuntimeSet or object?[] or IDictionary<string, object?> or NeoVector2Value or NeoColorValue or NeoDelegateValue or NeoActionValue or NeoBox;
+            value is RuntimeSet or IDictionary<string, object?> or NeoVector2Value or NeoColorValue or NeoDelegateValue or NeoActionValue or NeoBox
+            || AsList(value) is not null;
 
         // Placement can receive a record created by another evaluator. Enroll
         // that argument so commit-time ownership changes also reach its alias.
@@ -13791,13 +16032,19 @@ namespace NeoCompose.Runtime.NeoScript
                     : null;
             }
             // A detached object finds its row through the record it forwards to.
-            if (value is object?[] or IDictionary<string, object?> and not NeoScriptObject)
+            if (value is RuntimeDictionary or RuntimeSet
+                || AsList(value) is not null
+                || value is IDictionary<string, object?> and not NeoScriptObject)
+            {
                 return ctx.CollectionRowReference(value);
+            }
             RowReference rowRef;
             if (MayBeRowAlias(value) && ctx.rowReverseIndex.TryGetValue(value!, out rowRef))
                 return rowRef;
-            // Anything that needs a detached object's row gets it.
+            // Anything that needs a detached object's row gets it. Rows
+            // collected since have no reference, as a collected record has none.
             if (value is NeoScriptObject detached
+                && !AttachedRowCollected(detached, ctx)
                 && ForwardDetached(detached, ctx) is { } record
                 && ctx.rowReverseIndex.TryGetValue(record, out rowRef))
                 return rowRef;
@@ -13826,7 +16073,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         /// <param name="value">An <see cref="EvaluateValue"/> result.</param>
         private static string StringifyOperand(object? value, double number) =>
-            ReferenceEquals(value, ArithmeticValue.BareNumber)
+            ArithmeticValue.IsBare(value)
                 ? NeoNumbers.Format(number)
                 : StringifyForInterp(value);
 

@@ -1469,6 +1469,15 @@ namespace NeoCompose.Runtime
             return substituted ?? arguments;
         }
 
+        // Its own method: a closure in a substitution would allocate on every
+        // call, tuple or not, and the substitutions recurse.
+        private static TupleElementTypeInfo[] SubstituteTupleElements(
+            NeoClient client,
+            TupleElementTypeInfo[] elements,
+            IReadOnlyDictionary<string, NeoGenericEnvEntry> env,
+            bool read) =>
+            TupleTypeInfo.MapElements(elements, type => SubstituteNestedTypeInfo(client, type, env, read));
+
         private static FunctionArgumentTypeInfo SubstituteFunctionArgument(
             NeoClient client,
             FunctionArgumentTypeInfo argument,
@@ -1500,7 +1509,7 @@ namespace NeoCompose.Runtime
             }
             if (argument.type == MemberKind.Tuple)
             {
-                TupleElementTypeInfo[] elements = TupleTypeInfo.MapElements(argument.elements!, type => SubstituteNestedTypeInfo(client, type, env, read));
+                TupleElementTypeInfo[] elements = SubstituteTupleElements(client, argument.elements!, env, read);
                 if (ReferenceEquals(elements, argument.elements))
                     return argument;
                 var substituted = (FunctionArgumentTypeInfo)argument.ShallowClone();
@@ -1642,7 +1651,7 @@ namespace NeoCompose.Runtime
             }
             if (typeInfo is TupleTypeInfo tuple)
             {
-                TupleElementTypeInfo[] elements = TupleTypeInfo.MapElements(tuple.elements, type => SubstituteNestedTypeInfo(client, type, env, read));
+                TupleElementTypeInfo[] elements = SubstituteTupleElements(client, tuple.elements, env, read);
                 if (ReferenceEquals(elements, tuple.elements))
                     return tuple;
                 var substituted = (TupleTypeInfo)tuple.ShallowClone();

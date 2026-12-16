@@ -82,6 +82,23 @@ namespace NeoCompose.Runtime.NeoScript
             }
         }
 
+        // The visitor closes over its arguments, so it has its own method: a
+        // closure in QuerySize or QueryContains would allocate on every call.
+        private static int NestedQuerySize(QuerySequence query, Context ctx)
+        {
+            int total = 0;
+            VisitNestedQueries(query, ctx, part =>
+            {
+                total = NeoInt32.Add(total, QuerySize(part, false, ctx)!.Value, true);
+                return false;
+            });
+            return total;
+        }
+
+        private static bool NestedQueryContains(QuerySequence query, object? target, FunctionCollectionContainsInfo info,
+            BoundEquality? equality, Context ctx) =>
+            VisitNestedQueries(query, ctx, part => QueryContains(part, target, info, equality, ctx));
+
         // Count evaluates projections, Any may use a cheap length. Neither
         // requires a sort to compute the size of an ordered window.
         private static int? QuerySize(EnumerableQuery input, bool cheap, Context ctx)
@@ -102,15 +119,7 @@ namespace NeoCompose.Runtime.NeoScript
                     if (q.Window?.Count == 0)
                         return 0;
                     if (!cheap && q.Op == "SelectMany")
-                    {
-                        int total = 0;
-                        VisitNestedQueries(q, ctx, part =>
-                        {
-                            total = NeoInt32.Add(total, QuerySize(part, false, ctx)!.Value, true);
-                            return false;
-                        });
-                        return total;
-                    }
+                        return NestedQuerySize(q, ctx);
                     if (q.Op == "Concat")
                     {
                         // Count appended iterators newest first, then use cheap sizes on the original pair.
@@ -121,11 +130,11 @@ namespace NeoCompose.Runtime.NeoScript
                             return NeoInt32.Add(QuerySize(q.Other!, false, ctx)!.Value, QuerySize(q.Source, false, ctx)!.Value, true);
                         }
                         // Concat asks each child for a non-enumerating count first.
-                        int? Size(EnumerableQuery part) =>
-                            QuerySize(part, true, ctx) ?? (cheap ? null : QuerySize(part, false, ctx));
-                        if (Size(q.Source) is not int left)
+                        if ((QuerySize(q.Source, true, ctx) ?? (cheap ? null : QuerySize(q.Source, false, ctx))) is not int left)
                             return null;
-                        return Size(q.Other!) is int right ? NeoInt32.Add(left, right, true) : null;
+                        return (QuerySize(q.Other!, true, ctx) ?? (cheap ? null : QuerySize(q.Other!, false, ctx))) is int right
+                            ? NeoInt32.Add(left, right, true)
+                            : null;
                     }
                     if (q.Order is not null || q.Op == "Reverse"
                         || (q.Window is { } slice && (q.Source.Source is object?[] || (!cheap && slice.Start + slice.Count == int.MaxValue)))
@@ -137,6 +146,15 @@ namespace NeoCompose.Runtime.NeoScript
                             return Math.Max(0, Math.Min(size - window.Start, window.Count));
                         return size;
                     }
+                    // A filter over a list counts off the snapshot its source
+                    // cursor would take. AcquireSequenceCursor reads the class
+                    // id first and hands a class row to its own enumerator.
+                    if (!cheap
+                        && q is { Op: "Where", Window: null, Order: null, Dependencies: null }
+                        && q.Source.Source is object?[] source
+                        && RuntimeCollection(source, ctx) is object?[] entries
+                        && FindRowClassIdByReference(entries, ctx) is null)
+                        return CountListMatches(q, entries, ctx);
                 }
                 if (cheap)
                     return null;
@@ -163,6 +181,132 @@ namespace NeoCompose.Runtime.NeoScript
             }
         }
 
+        // A spare snapshot for CountListMatches. A nested count takes a new one.
+        // It keeps its last list's node, so a disposed client drops it.
+        [ThreadStatic]
+        private static CollectionSnapshot? spareCountSnapshot;
+
+        /// <summary>
+        /// What a QueryCursor over <paramref name="where"/> does when counted,
+        /// without its two cursors: the ScriptCollectionCursor's snapshot and
+        /// slot selection, each entry read, and the predicate, in that order.
+        /// The query has no dependencies, so the cursors would enter none.
+        /// </summary>
+        private static int CountListMatches(QuerySequence where, object?[] list, Context ctx)
+        {
+            CollectionSnapshot snapshot = spareCountSnapshot ?? new CollectionSnapshot();
+            spareCountSnapshot = null;
+            try
+            {
+                snapshot.Take(list, ctx);
+                TypeInfo? slotTarget = SlotSelection(FindRowReference(list, ctx), ctx, out LookupMember? slotLookup);
+                int count = 0;
+                for (int index = 0; ; index++)
+                {
+                    // Each advance checks the query's client, as MoveNext does.
+                    RequireSequenceClient(where.Owner, ctx);
+                    // As the cursor does: a predicate that changed the list fails the count.
+                    if (!snapshot.MoveNext(ref index))
+                        return count;
+                    object? entry = slotTarget is not null && snapshot.Raw(index) is string id
+                        ? SlotReferenceOf(id, slotLookup!, slotTarget)
+                        : snapshot.Resolve(index, ctx);
+                    if (where.Callback!.Test(ctx, entry))
+                        count++;
+                }
+            }
+            finally
+            {
+                snapshot.Clear();
+                // It keeps its last list's node and rows, which a disposed client leaves nowhere.
+                if (!ctx.client.IsDisposed)
+                    spareCountSnapshot = snapshot;
+            }
+        }
+
+        /// <summary>
+        /// Contains over a <c>queryEnumerable</c> conversion, evaluated as
+        /// <see cref="EvalSequenceConversion"/> and <see cref="ContainsCore"/>
+        /// would. QueryContains only reads the wrapper and never hands it to
+        /// a script value, so the site lends its own; a reentrant call through
+        /// the same site finds it lent and makes a new one.
+        /// </summary>
+        private static bool ContainsInConversion(SequenceConversionPointer conversion, FunctionCollectionContainsInfo info,
+            NeoScriptScope scope, Context ctx)
+        {
+            object? source = EvalPointer(conversion.pointer, scope, ctx);
+            TypeInfo elementType = CloseContextType(conversion.elementType, ctx);
+            object? target = CollectionSearchTarget(EvalPointer(info.valuePointer, scope, ctx), info);
+            EnumerableQuery input = LendQuery(conversion, source, elementType);
+            try
+            {
+                return QueryContains(input, target, info, null, ctx);
+            }
+            finally
+            {
+                ReturnQuery(conversion, input);
+            }
+        }
+
+        /// <summary>
+        /// Whether <paramref name="pointer"/> is a <c>queryEnumerable</c>
+        /// conversion whose wrapper an operator may borrow: one that reads it
+        /// before returning and passes it to no script value.
+        /// </summary>
+        private static bool IsLendableQuery(Pointer pointer, out SequenceConversionPointer conversion)
+        {
+            if (pointer is SequenceConversionPointer { operation: "queryEnumerable", optional: false, source: null } found)
+            {
+                conversion = found;
+                return true;
+            }
+            conversion = null!;
+            return false;
+        }
+
+        /// <summary>
+        /// The receiver an operator that borrows its query evaluates, as
+        /// <see cref="EvalSequenceConversion"/> and <see cref="ListQueryReceiver"/>
+        /// would build it. The caller hands it to <see cref="ReturnQuery"/> in a finally.
+        /// </summary>
+        private static EnumerableQuery EvalLentQuery(SequenceConversionPointer conversion, NeoScriptScope scope, Context ctx)
+        {
+            object? source = EvalPointer(conversion.pointer, scope, ctx);
+            return LendQuery(conversion, source, CloseContextType(conversion.elementType, ctx));
+        }
+
+        /// <summary>
+        /// The site's wrapper, filled, or a new one while a reentrant call
+        /// through the same site holds it.
+        /// </summary>
+        private static EnumerableQuery LendQuery(SequenceConversionPointer conversion, object? source, TypeInfo elementType)
+        {
+            if (conversion.scratchQueryInUse)
+                return new EnumerableQuery(source, elementType);
+            var input = conversion.scratchQuery as EnumerableQuery;
+            if (input is null)
+            {
+                input = new EnumerableQuery(source, elementType);
+                conversion.scratchQuery = input;
+            }
+            else
+            {
+                input.Source = source;
+                input.ElementType = elementType;
+            }
+            conversion.scratchQueryInUse = true;
+            return input;
+        }
+
+        private static void ReturnQuery(SequenceConversionPointer conversion, EnumerableQuery input)
+        {
+            if (!ReferenceEquals(input, conversion.scratchQuery))
+                return;
+            // Keep no collection alive through the site.
+            input.Source = null;
+            conversion.scratchQueryInUse = false;
+        }
+
         // Default membership ignores order and duplicate occurrences. Do
         // not bypass an ordered window or a user-defined equality comparer.
         private static bool QueryContains(EnumerableQuery input, object? target, FunctionCollectionContainsInfo info,
@@ -177,14 +321,13 @@ namespace NeoCompose.Runtime.NeoScript
                     using var depthScope = new QueryDepthScope(ctx, q);
                     q.Dependencies?.Enter(ctx.client);
                     if (q.Op == "SelectMany")
-                        return VisitNestedQueries(q, ctx, part => QueryContains(part, target, info, equality, ctx));
+                        return NestedQueryContains(q, target, info, equality, ctx);
                     if (q.Op == "Concat")
                     {
                         // Probe appended parts newest first, then the original pair in order.
-                        bool Contains(EnumerableQuery part) => QueryContains(part, target, info, equality, ctx);
                         if (q.Source.Source is QuerySequence { Op: "Concat" })
-                            return Contains(q.Other!) || Contains(q.Source);
-                        return Contains(q.Source) || Contains(q.Other!);
+                            return QueryContains(q.Other!, target, info, equality, ctx) || QueryContains(q.Source, target, info, equality, ctx);
+                        return QueryContains(q.Source, target, info, equality, ctx) || QueryContains(q.Other!, target, info, equality, ctx);
                     }
                     if (q.Order is not null || q.Op == "Reverse" || (q.Op == "Distinct" && q.Comparer is null))
                         return QueryContains(q.Order?.Source ?? q.Source, target, info, equality, ctx);
@@ -455,6 +598,8 @@ namespace NeoCompose.Runtime.NeoScript
             private readonly object? root;
             private readonly bool dynamicRoot;
             private readonly TypeInfo[]? typeArguments;
+            // Whether the body may read __root__ or __context__ by name.
+            private readonly bool bindsFrame;
 
             internal QueryCallback(FunctionWithReturnType body, NeoScriptScope parent, Context ctx)
             {
@@ -464,11 +609,19 @@ namespace NeoCompose.Runtime.NeoScript
                 root = dynamicRoot ? null : ctx.rootValue;
                 typeArguments = ctx.functionTypeArguments is { } args ? (TypeInfo[])args.Clone() : null;
                 var layout = body.scopeLayout ??= new NeoScriptScopeLayout(body);
+                // A body that captures nothing would get an empty scope of its own.
+                if (layout.SharedQueryScope is { } shared)
+                {
+                    scope = shared;
+                    return;
+                }
                 var bindings = layout.CaptureQuery(body.instructions, parent);
+                bindsFrame = layout.QueryReadsFrame;
                 bindings.Remove("__context__");
                 bindings.Remove("__root__");
-                foreach (object? value in bindings.Values)
-                    if (value is object?[] list)
+                // The pairs, not Values: the value view is its own allocation.
+                foreach (KeyValuePair<string, object?> pair in bindings)
+                    if (pair.Value is object?[] list)
                         CaptureRuntimeList(list, ctx);
                 if (bindings.Count != 0)
                     ctx.allocationTracker.MarkCaptured(bindings, ctx);
@@ -483,8 +636,11 @@ namespace NeoCompose.Runtime.NeoScript
                 {
                     ctx.BindRoot(dynamicRoot ? NeoScriptValueMarshaller.ResolveRoot(ctx.client, ctx) : root);
                     ctx.BindFunctionTypeArguments(typeArguments);
-                    scope["__context__"] = ctx.contextValue;
-                    scope["__root__"] = ctx.rootValue;
+                    if (bindsFrame)
+                    {
+                        scope["__context__"] = ctx.contextValue;
+                        scope["__root__"] = ctx.rootValue;
+                    }
                     var callback = new PreparedCollectionCallback(body, scope, ctx, true, CollectionCallbackReturnContract.Projection);
                     try
                     {
@@ -503,8 +659,11 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 finally
                 {
-                    scope.Remove("__context__");
-                    scope.Remove("__root__");
+                    if (bindsFrame)
+                    {
+                        scope.Remove("__context__");
+                        scope.Remove("__root__");
+                    }
                     ctx.BindRoot(previousRoot);
                     ctx.ExitFunction(frame);
                 }

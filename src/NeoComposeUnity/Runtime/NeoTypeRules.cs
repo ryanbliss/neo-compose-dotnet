@@ -1376,6 +1376,12 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary><paramref name="typeInfo"/> with each of <paramref name="ownerClassId"/>'s params in <paramref name="arguments"/> replaced.</summary>
+        // Its own method: a closure in SubstituteParams would allocate on
+        // every call, tuple or not, and it recurses.
+        private static TupleElementTypeInfo[] SubstituteTupleParams(
+            TupleElementTypeInfo[] elements, string ownerClassId, IReadOnlyDictionary<string, TypeInfo> arguments) =>
+            TupleTypeInfo.MapElements(elements, element => SubstituteParams(element, ownerClassId, arguments));
+
         internal static TypeInfo SubstituteParams(TypeInfo typeInfo, string ownerClassId, IReadOnlyDictionary<string, TypeInfo> arguments)
         {
             switch (typeInfo)
@@ -1407,7 +1413,7 @@ namespace NeoCompose.Runtime
                 case TupleTypeInfo tuple:
                     {
                         var substituted = (TupleTypeInfo)tuple.ShallowClone();
-                        substituted.elements = TupleTypeInfo.MapElements(tuple.elements, element => SubstituteParams(element, ownerClassId, arguments));
+                        substituted.elements = SubstituteTupleParams(tuple.elements, ownerClassId, arguments);
                         return substituted;
                     }
                 case ClassTypeInfo { typeArguments: { } classArguments } classType:

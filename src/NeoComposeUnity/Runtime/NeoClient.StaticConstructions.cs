@@ -126,6 +126,13 @@ namespace NeoCompose.Runtime
                 if (existing.Initialized || existing.Initializing)
                     return;
             }
+            InitializeStaticConstruction(construction, existing);
+        }
+
+        // Its own method: the lambdas below capture the construction, and C#
+        // would allocate their closure on every EnsureStaticConstruction call.
+        private void InitializeStaticConstruction(TypeBinding construction, StaticConstructionState? existing)
+        {
             var state = existing ?? new StaticConstructionState();
             staticConstructionStates[construction] = state;
             state.Initializing = true;
@@ -197,7 +204,7 @@ namespace NeoCompose.Runtime
                                     else
                                     {
                                         object? payload = binding.Member is ObjectMember objectMember && value is NeoBox or NeoTypeValue
-                                            ? NeoGeneratedTypesSupport.EvaluatorObjectPayload(this, objectMember, binding.Ownership, value!, context, Guid.NewGuid().ToString(), plan)
+                                            ? NeoGeneratedTypesSupport.EvaluatorObjectPayload(this, objectMember, binding.Ownership, value!, context, NeoGeneratedTypesSupport.NewRowId(), plan)
                                             : value is null ? null : NeoGeneratedTypesSupport.MaterializeCollectionAssignment(this, binding.Member, value, binding.Ownership, context, plan, environment,
                                                 initializerDefault: true);
                                         binding.PrepareInitialValue(plan, payload);

@@ -218,7 +218,7 @@ namespace NeoCompose.Tests
                 var ids = new HashSet<string>();
                 for (int count = 0; count < 4096; count++)
                 {
-                    string id = NeoGeneratedTypesSupport.NewRowId(client);
+                    string id = NeoGeneratedTypesSupport.NewRowId();
                     Assert.IsTrue(Guid.TryParseExact(id, "D", out _), id);
                     Assert.AreEqual(id.ToLowerInvariant(), id);
                     Assert.AreEqual('4', id[14], id);
@@ -230,7 +230,7 @@ namespace NeoCompose.Tests
             {
                 SetReplayField(client, "isReplayingVirtualInstance", false);
             }
-            Assert.IsTrue(Guid.TryParseExact(NeoGeneratedTypesSupport.NewRowId(client), "D", out _));
+            Assert.IsTrue(Guid.TryParseExact(NeoGeneratedTypesSupport.NewRowId(), "D", out _));
         }
 
         private static void SetReplayField(NeoClient client, string name, object? value) =>

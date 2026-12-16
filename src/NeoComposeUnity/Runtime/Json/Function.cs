@@ -260,6 +260,12 @@ namespace NeoCompose.Runtime.Json
     {
         public MemberKind vectorType;
         public Pointer[] componentPointers = null!;
+        // Evaluator cache: the components a constructor of number literals
+        // built, so later evaluations reuse them. 0 until its first
+        // evaluation, then 1 when cached or -1 for a constructor that reads anything else.
+        internal sbyte constant;
+        internal byte constantShape;
+        internal double constantX, constantY, constantZ, constantW;
     }
 
     /// <summary>
@@ -356,6 +362,8 @@ namespace NeoCompose.Runtime.Json
         public ArithmeticNumeric? numeric;
         // Evaluator cache for op, parsed once.
         internal MathOp parsedOp;
+        // Evaluator cache: the arity a float op checked once, or 0.
+        internal byte floatArity;
     }
 
     /// <summary>A parsed <see cref="MathOpKind"/>.</summary>
@@ -436,6 +444,19 @@ namespace NeoCompose.Runtime.Json
         /// order. Omitted trailing optional arguments are absent.
         /// </summary>
         public Pointer[] argPointers = null!;
+        // Evaluator cache: which direct path op and arity take, resolved once.
+        internal TextOpCode code;
+    }
+
+    /// <summary>How the evaluator runs a <see cref="FunctionTextOpInfo"/>.</summary>
+    internal enum TextOpCode : byte
+    {
+        Unresolved,
+        /// <summary>Any other op or arity: the argument array path.</summary>
+        General,
+        Length,
+        IndexOf,
+        Substring,
     }
 
     // ---------- Per-function variants ----------
@@ -586,6 +607,9 @@ namespace NeoCompose.Runtime.Json
     {
         public Pointer[] elementPointers = null!;
         public TupleTypeInfo typeInfo = null!;
+        // Evaluator cache: whether typeInfo names no type parameter, so it
+        // is its own runtime type. 0 until resolved, then 1 or -1.
+        internal sbyte closed;
     }
 
     public sealed class FunctionTupleElementInfo

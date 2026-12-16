@@ -593,7 +593,7 @@ namespace NeoCompose.Runtime.NeoScript
         };
 
         internal static object SequenceCollectionIdentity(object value) =>
-            value is object?[] array && runtimeLists.TryGetValue(array, out RuntimeListIdentity identity)
+            value is object?[] array && runtimeLists.Find(array) is { } identity
                 ? identity.origin : value;
 
         /// <summary>
@@ -601,12 +601,12 @@ namespace NeoCompose.Runtime.NeoScript
         /// which a pooled array gives up when it returns.
         /// </summary>
         internal static object CollectionTypeKey(object value) =>
-            value is object?[] array && runtimeLists.TryGetValue(array, out RuntimeListIdentity identity)
+            value is object?[] array && runtimeLists.Find(array) is { } identity
                 ? identity : value;
 
         private static T TagSequenceCollectionType<T>(T value, TypeInfo type, Context ctx) where T : class
         {
-            if (ctx.client.SequenceCollectionTypes.TryGetValue(CollectionTypeKey(value), out _))
+            if (ctx.client.SequenceCollectionTypes.Find(CollectionTypeKey(value)) is not null)
                 return value;
             if (value is object?[] { Length: 0 } empty && ReferenceEquals(empty, Array.Empty<object?>()))
                 value = (T)(object)new object?[0];
@@ -660,7 +660,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// </summary>
         private static TypeInfo? HeldCollectionType(object value, Context ctx)
         {
-            if (ctx.client.SequenceCollectionTypes.TryGetValue(CollectionTypeKey(value), out TypeInfo recorded))
+            if (ctx.client.SequenceCollectionTypes.Find(CollectionTypeKey(value)) is { } recorded)
                 return recorded;
             // A stored dictionary and a class row are both records; the row's member tells them apart.
             if (value is not (object?[] or LocalList or RuntimeSet or IDictionary<string, object?>) || value is NeoScriptObject)
@@ -836,8 +836,10 @@ namespace NeoCompose.Runtime.NeoScript
 
         private sealed class EnumerableQuery
         {
-            internal readonly object? Source;
-            internal readonly TypeInfo ElementType;
+            // Settable only for a call site's scratch query, which no script
+            // value ever holds (see ContainsInConversion).
+            internal object? Source;
+            internal TypeInfo ElementType;
             internal EnumerableQuery(object? source, TypeInfo elementType)
             {
                 Source = source;

@@ -48,7 +48,7 @@ namespace NeoCompose.Runtime.NeoScript
         // Enum selections share the wire array representation with lists,
         // but retain value equality. Keep their type evidence weakly with the
         // array so legacy conditions need no structural collection fallback.
-        private static readonly ConditionalWeakTable<object, object> enumValues = new();
+        private static readonly NeoWeakTable<object, object> enumValues = new();
         private static readonly object enumValueMarker = new();
         internal static object?[] MarkEnumValue(object?[] value)
         {
@@ -56,7 +56,15 @@ namespace NeoCompose.Runtime.NeoScript
             return value;
         }
 
-        private static bool IsEnumValue(object value) => value is object?[] && enumValues.TryGetValue(value, out _);
+        private static bool IsEnumValue(object value) => AsList(value) is not null && enumValues.Find(value) is not null;
+
+        /// <summary>
+        /// <c>value as object?[]</c>. Array covariance sends that cast of any
+        /// other type through the runtime's cast cache; every such array is
+        /// an <see cref="Array"/>, and that class test rejects the rest first.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static object?[]? AsList(object? value) => value is Array ? value as object?[] : null;
 
         // Whether two getter values select the same enum option, or null
         // when either is not an option.
@@ -146,6 +154,8 @@ namespace NeoCompose.Runtime.NeoScript
                 kind is MemberKind.Int or MemberKind.Float or MemberKind.Decimal or MemberKind.String or MemberKind.Bool or MemberKind.Enum;
             private readonly (TypeBinding Construction, string Member)? equatable;
             private readonly bool payloadEquality;
+            // What a raw value of StaticType holds, closed on the first hash.
+            private TypeBinding? rawHeld;
 
             internal RuntimeEquality(TypeBinding type, Context ctx)
             {
@@ -179,9 +189,17 @@ namespace NeoCompose.Runtime.NeoScript
                 return ObjectEquals(entry, StaticType, candidate, ctx);
             }
 
-            internal int Hash(object? value, Context ctx) => value is null ? 0
-                : Type.Head!.ClassId == NeoCollectionContract.KeyValuePair ? PairHash(Type, value, ctx)
-                : ObjectHash(Type.Head.Type == MemberKind.Decimal ? CoerceDecimalOperand(value, "GetHashCode") : value, StaticType, ctx);
+            internal int Hash(object? value, Context ctx)
+            {
+                if (value is null)
+                    return 0;
+                if (Type.Head!.ClassId == NeoCollectionContract.KeyValuePair)
+                    return PairHash(Type, value, ctx);
+                // A leaf type that isn't a row closes to itself in every context.
+                if (rawHeld is null && Type.Bindings is null && !IsReferenceStatic(StaticType))
+                    rawHeld = HeldTypeOf(StaticType);
+                return ObjectHash(Type.Head.Type == MemberKind.Decimal ? CoerceDecimalOperand(value, "GetHashCode") : value, StaticType, ctx, rawHeld: rawHeld);
+            }
         }
 
         internal sealed class RuntimeComparison

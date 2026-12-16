@@ -1,0 +1,12 @@
+{
+    "schemaVersion": 1,
+    "projectId": "project-id",
+    "versionId": "version-id",
+    "locale": "en-US",
+    "sourceLocale": null,
+    "formattingSyntax": "smart-format",
+    "values": {
+        "34150cc5-5680-5110-8b30-67454f6756c5": "s",
+        "f07021b8-3cd0-517f-b0e2-fff0ca2c112d": "box"
+    }
+}

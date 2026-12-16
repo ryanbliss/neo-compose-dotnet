@@ -209,6 +209,38 @@ namespace NeoCompose.Runtime.Json
             _ => null,
         };
 
+        /// <summary>
+        /// Whether two tuple types are one type: the same labels over the
+        /// same element types. Element types it cannot compare cheaply
+        /// count as different.
+        /// </summary>
+        internal static bool Same(TupleTypeInfo a, TupleTypeInfo b)
+        {
+            if (ReferenceEquals(a, b))
+                return true;
+            if (a.required != b.required || a.elements.Length != b.elements.Length)
+                return false;
+            for (int i = 0; i < a.elements.Length; i++)
+            {
+                TupleElementTypeInfo x = a.elements[i];
+                TupleElementTypeInfo y = b.elements[i];
+                if (!string.Equals(x.name, y.name, StringComparison.Ordinal))
+                    return false;
+                if (ReferenceEquals(x.typeInfo, y.typeInfo))
+                    continue;
+                bool same = x.typeInfo switch
+                {
+                    PrimitiveTypeInfo primitive => y.typeInfo is PrimitiveTypeInfo other
+                        && primitive.type == other.type && primitive.required == other.required,
+                    TupleTypeInfo nested => y.typeInfo is TupleTypeInfo other && Same(nested, other),
+                    _ => false,
+                };
+                if (!same)
+                    return false;
+            }
+            return true;
+        }
+
         internal static TupleElementTypeInfo[] MapElements(
             TupleElementTypeInfo[] elements, Func<TypeInfo, TypeInfo> map)
         {

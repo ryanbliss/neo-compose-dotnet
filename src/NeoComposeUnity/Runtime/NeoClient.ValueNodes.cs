@@ -14,6 +14,36 @@ namespace NeoCompose.Runtime
         // refreshes the node it touches, so a read costs one lookup.
         private readonly Dictionary<string, NeoValueNode> valueNodes = new(System.StringComparer.Ordinal);
 
+        /// <summary>
+        /// Moves whenever a node's writable, user or virtual rows change or a
+        /// node is dropped. With it and <see cref="ValuePartitionEpoch"/>
+        /// unchanged, every node reads the rows it read before.
+        /// </summary>
+        internal long NodeRevision
+        {
+            get; private set;
+        }
+
+        /// <summary>
+        /// Whether a committed read records and commits nothing: no overlay,
+        /// held script batch, set removal scope or read capture is active.
+        /// Such a read can repeat an earlier one's answer while
+        /// <see cref="NodeRevision"/> stays.
+        /// </summary>
+        internal bool ReadsUnobserved =>
+            candidateReplay is null
+            && candidateReadPlan is null
+            && replayDefaultGraph is null
+            && scriptWriteBatch is null
+            && SetRemovals is null
+            && ActiveSequenceOwners is null
+            && capturedValueReads is null
+            && getterValueReadCapture is null
+            && getterReadCapture is null
+            && getterOwnReadCapture is null
+            && readFrame is null
+            && departedNodes.Count == 0;
+
         /// <summary>The node for <paramref name="id"/>, or null when no store holds it.</summary>
         internal NeoValueNode? ValueNode(string id)
         {
@@ -62,6 +92,7 @@ namespace NeoCompose.Runtime
         /// <summary>Re-reads a node's rows after a store changed <paramref name="id"/>.</summary>
         private void SyncValueNode(string id)
         {
+            NodeRevision++;
             if (valueNodes.TryGetValue(id, out NeoValueNode node) && !FillValueNode(node))
                 DropValueNode(node);
         }
@@ -73,6 +104,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         private void SyncRemovedSessionValueNode(string id)
         {
+            NodeRevision++;
             if (!valueNodes.TryGetValue(id, out NeoValueNode node))
                 return;
             node.session = null;
@@ -88,6 +120,7 @@ namespace NeoCompose.Runtime
         /// <param name="node">The live node of <paramref name="value"/>'s id, when the caller holds it.</param>
         private void SyncStoredValueNode(NeoValueOwnership ownership, MemberValue value, NeoValueNode? node)
         {
+            NodeRevision++;
             if (node is null && !valueNodes.TryGetValue(value.id, out node))
                 return;
             switch (ownership)
@@ -153,6 +186,7 @@ namespace NeoCompose.Runtime
 
         private void ClearVirtualValueNodes()
         {
+            NodeRevision++;
             List<NeoValueNode>? empty = null;
             foreach (NeoValueNode node in valueNodes.Values)
             {
@@ -238,6 +272,7 @@ namespace NeoCompose.Runtime
 
         private void DropValueNode(NeoValueNode node)
         {
+            NodeRevision++;
             node.live = false;
             node.retainedRoot = null;
             valueNodes.Remove(node.id);

@@ -91,6 +91,93 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void EnumKeyedDictionaryAcceptsEnumValuesAtEveryEntryPoint()
+        {
+            // An enum key dictionary stores option ids. Every entry point,
+            // given the enum value itself, must find the same entry.
+            var type = Collection(false);
+            type.keyEnumId = "mood";
+            var dictionary = (RuntimeDictionary)Eval(new DictLiteralPointer
+            {
+                type = PointerKind.DictLiteral,
+                typeInfo = type,
+                entries = new[] { new DictLiteralPair { key = Value("sad"), value = Value(4d) } },
+            })!;
+            static object Option(string id) => new object?[] { id };
+            bool KeysContain(string id) => (bool)Eval(new FunctionPointer
+            {
+                type = PointerKind.Function,
+                function = new ContainsFunction
+                {
+                    type = FunctionKind.Contains,
+                    info = new FunctionCollectionContainsInfo { collectionPointer = Value(dictionary), valuePointer = Value(Option(id)), keys = true }
+                }
+            })!;
+            Assert.That(KeysContain("sad"), Is.True);
+            Assert.That(KeysContain("calm"), Is.False);
+            Assert.That(dictionary.ContainsRuntimeKey(Option("sad")), Is.True);
+            Assert.That(dictionary.TryGetKeyValue(Option("sad"), out var found), Is.True);
+            Assert.That(found, Is.EqualTo(4d));
+            Assert.That(dictionary.TryAddKey(Option("sad"), 1d), Is.False);
+            dictionary.SetKey(Option("calm"), 5d);
+            Assert.That(dictionary.ContainsKey("calm"), Is.True);
+            Assert.That(dictionary.Count, Is.EqualTo(2));
+            Assert.That(dictionary.TryRemoveKey(Option("calm"), out var removed), Is.True);
+            Assert.That(removed, Is.EqualTo(5d));
+
+            var view = new NSGetterEvaluator.CollectionView(client, dictionary, type, false);
+            Assert.That(NSGetterEvaluator.CollectionMember(view, "ContainsKey", new[] { Option("sad") }, scope, ctx), Is.True);
+            Assert.That(NSGetterEvaluator.CollectionMember(view, "GetItem", new[] { Option("sad") }, scope, ctx), Is.EqualTo(4d));
+            NSGetterEvaluator.CollectionMember(view, "SetItem", new[] { Option("happy"), 6d }, scope, ctx);
+            Assert.That(dictionary.ContainsKey("happy"), Is.True);
+            Assert.That(dictionary.Count, Is.EqualTo(2));
+            var keys = new NSGetterEvaluator.CollectionView(client, dictionary, type, true, "Keys");
+            Assert.That(NSGetterEvaluator.CollectionMember(keys, "Contains", new[] { Option("happy") }, scope, ctx), Is.True);
+            Assert.That(NSGetterEvaluator.CollectionMember(view, "Remove", new[] { Option("happy") }, scope, ctx), Is.True);
+            Assert.That(dictionary.Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CollectionViewCallsHoldNoSchemaSitesPerCall()
+        {
+            var dictionaryType = Collection(false);
+            var setType = Collection(true);
+            object stored = Eval(Ref("b6-dict-D"))!;
+            object storedSet = Eval(Ref("b6-dict-S"))!;
+            object local = Eval(new DictLiteralPointer
+            {
+                type = PointerKind.DictLiteral,
+                typeInfo = dictionaryType,
+                entries = new[] { new DictLiteralPair { key = Value("a"), value = Value(1d) } },
+            })!;
+            object? Call(object source, CollectionTypeInfo type, string name, params object?[] args) =>
+                NSGetterEvaluator.CollectionMember(new NSGetterEvaluator.CollectionView(client, source, type, false), name, args, scope, ctx);
+            void Exercise()
+            {
+                foreach (object source in new[] { stored, local })
+                {
+                    Call(source, dictionaryType, "SetItem", "k", 2d);
+                    Assert.That(Call(source, dictionaryType, "GetItem", "k"), Is.EqualTo(2d));
+                    Assert.That(Call(source, dictionaryType, "ContainsKey", "k"), Is.True);
+                    Assert.That(Call(source, dictionaryType, "Remove", "k"), Is.True);
+                    Call(source, dictionaryType, "Add", "k", 3d);
+                    Assert.That(Call(source, dictionaryType, "Remove", "k"), Is.True);
+                }
+                Call(storedSet, setType, "Add", "x");
+                Assert.That(Call(storedSet, setType, "Contains", "x"), Is.True);
+                Call(storedSet, setType, "CopyTo", new object?[1], 0d);
+                Assert.That(Call(storedSet, setType, "Remove", "x"), Is.True);
+            }
+            Exercise();
+            // A view builds its pointers per call; none of them may register
+            // with the client, or the client would hold one per call.
+            int sites = client.SchemaResolutionSiteCount;
+            for (int i = 0; i < 3; i++)
+                Exercise();
+            Assert.That(client.SchemaResolutionSiteCount, Is.EqualTo(sites));
+        }
+
+        [Test]
         public void InterfaceCountOnlyIncludesVisibleDictionarySlots()
         {
             client.Dispose();

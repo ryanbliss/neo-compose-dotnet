@@ -402,7 +402,7 @@ namespace NeoCompose.Runtime
 
         internal NeoWriteBatch(NeoWritePlan plan, bool held)
         {
-            Plan = plan;
+            this.plan = plan;
             this.held = held;
             if (held)
             {
@@ -417,13 +417,104 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal NeoWritePlan Plan
         {
-            get; private set;
+            get
+            {
+                planRead = true;
+                if (leaves is { Count: > 0 })
+                    StageHeldLeaves();
+                return plan;
+            }
+        }
+
+        private NeoWritePlan plan;
+        // Whether anything has read the plan since the batch began staging
+        // into it. Until then it holds nothing, and leaf writes stay out of
+        // it (HoldLeaf), oldest first: a script loop that writes a field and
+        // reads it back commits each one, and a plan costs more than the leaf.
+        private bool planRead;
+        private List<HeldLeaf>? leaves;
+        // A longer run stages into the plan, which finds a row by its id.
+        private const int MaxHeldLeaves = 8;
+
+        internal readonly struct HeldLeaf
+        {
+            internal readonly NeoValueOwnership Ownership;
+            internal readonly MemberValue Row;
+            internal readonly string? ChangedField;
+
+            internal HeldLeaf(NeoValueOwnership ownership, MemberValue row, string? changedField)
+            {
+                Ownership = ownership;
+                Row = row;
+                ChangedField = changedField;
+            }
+        }
+
+        /// <summary>The leaves held outside the plan, which commit without it (<see cref="NeoClient.TryCommitHeldLeaves"/>).</summary>
+        internal List<HeldLeaf>? HeldLeaves => leaves;
+
+        /// <summary>
+        /// Stages a leaf <see cref="NeoClient.CanWriteLeaf"/> admitted, as
+        /// <see cref="NeoWritePlan.SetLeaf"/> does. It joins the plan, in
+        /// order, the first time anything reads the plan.
+        /// </summary>
+        internal void HoldLeaf(NeoValueOwnership ownership, MemberValue row, string? changedField)
+        {
+            // A pending set removal is the plan's to observe.
+            if (planRead || leaves is { Count: MaxHeldLeaves } || plan.Client.SetRemovals is not null)
+            {
+                Plan.SetLeaf(ownership, row, changedField);
+                return;
+            }
+            NSGetterEvaluator.InvalidateStoredEquality(plan.Client, ownership, row.id, row);
+            leaves ??= new List<HeldLeaf>();
+            bool restaged = staged!.Contains(row.id);
+            Touch(row.id);
+            if (restaged)
+            {
+                for (int i = 0; i < leaves.Count; i++)
+                {
+                    if (leaves[i].Ownership == ownership && leaves[i].Row.id == row.id)
+                    {
+                        leaves[i] = new HeldLeaf(ownership, row, changedField);
+                        return;
+                    }
+                }
+            }
+            leaves.Add(new HeldLeaf(ownership, row, changedField));
+        }
+
+        private void StageHeldLeaves()
+        {
+            // Detached first: staging a row must not ask for this again.
+            List<HeldLeaf> held = leaves!;
+            leaves = null;
+            foreach (HeldLeaf leaf in held)
+                plan.StageHeldLeaf(leaf.Ownership, leaf.Row, leaf.ChangedField);
+            held.Clear();
+            leaves = held;
+        }
+
+        /// <summary>Hands off <see cref="HeldLeaves"/> as <see cref="TakeRows"/> hands off the plan.</summary>
+        internal void TakeLeaves()
+        {
+            leaves = null;
+            staged!.Clear();
+            touchedBits = collectionBits;
+        }
+
+        /// <summary>Keeps a committed <see cref="TakeLeaves"/> list for the next leaves.</summary>
+        internal void ReturnLeaves(List<HeldLeaf> committed)
+        {
+            committed.Clear();
+            leaves ??= committed;
         }
 
         internal bool IsStaging => staging != 0;
 
         internal bool HasCollections => collections.Count != 0;
         internal bool HasReleases => releases is { Count: > 0 };
+        internal bool HasAttachments => pendingAttachments is { Count: > 0 };
 
         /// <summary>
         /// Bumped whenever a read may newly reach a pending collection.
@@ -501,7 +592,7 @@ namespace NeoCompose.Runtime
         {
             staged!.Add(id);
             touchedBits |= Bit(id);
-            Plan.Client.InvalidateGetterMemoForRow(id);
+            plan.Client.InvalidateGetterMemoForRow(id);
         }
 
         /// <summary>Whether a read of <paramref name="id"/> must commit first.</summary>
@@ -707,14 +798,15 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal NeoWritePlan? TakeRows()
         {
-            Plan.LocalSelections?.Prepare();
-            NeoWritePlan plan = Plan;
-            if (plan.Rows.Count == 0 && plan.Bindings.Count == 0 && plan.ListenerEntries?.Count is not > 0)
+            NeoWritePlan taken = Plan;
+            taken.LocalSelections?.Prepare();
+            if (taken.Rows.Count == 0 && taken.Bindings.Count == 0 && taken.ListenerEntries?.Count is not > 0)
                 return null;
-            Plan = new NeoWritePlan(plan.Client) { HeldBy = this };
+            plan = new NeoWritePlan(taken.Client) { HeldBy = this };
+            planRead = false;
             staged = new HashSet<string>(StringComparer.Ordinal);
             touchedBits = collectionBits;
-            return plan;
+            return taken;
         }
 
         internal PendingList List(NeoValueOwnership ownership, string id, NSGetterEvaluator.Context ctx, object? target)
@@ -1109,10 +1201,31 @@ namespace NeoCompose.Runtime
                 return ordered;
             }
 
+            // A short set searches its array instead: most batches make one
+            // change, and the ordered map would first copy every entry.
+            private const int ArraySetEntries = 64;
+
+            private bool SearchesArray => ordered is null && Count <= ArraySetEntries;
+
             internal void AddSetEntry(string id, NeoTimestamp now)
             {
-                if (!Ordered().Add(id, id))
+                if (SearchesArray)
+                {
+                    if (Array.IndexOf(ids, id, 0, Count) >= 0)
+                        return;
+                    if (!owned || Count == ids.Length)
+                    {
+                        var grown = new string[owned ? Math.Max(4, Count * 2) : Count + 1];
+                        Array.Copy(ids, grown, Count);
+                        ids = grown;
+                        owned = true;
+                    }
+                    ids[Count] = id;
+                }
+                else if (!Ordered().Add(id, id))
+                {
                     return;
+                }
                 Count++;
                 members?.Add(id);
                 setEntries?.Add(SetEntryKey(id), id);
@@ -1128,8 +1241,19 @@ namespace NeoCompose.Runtime
 
             internal bool RemoveSetEntry(string id, NeoTimestamp now)
             {
-                if (!Ordered().Remove(id))
+                if (SearchesArray)
+                {
+                    int index = Array.IndexOf(ids, id, 0, Count);
+                    if (index < 0)
+                        return false;
+                    Own();
+                    Array.Copy(ids, index + 1, ids, index, Count - index - 1);
+                    ids[Count - 1] = null!;
+                }
+                else if (!Ordered().Remove(id))
+                {
                     return false;
+                }
                 ForgetSetEntry(id);
                 equalityIndex?.Remove(id);
                 NSGetterEvaluator.PreserveStoredEquality(equalityIndex, Row, equalityPlan!);
@@ -1367,6 +1491,10 @@ namespace NeoCompose.Runtime
             finally
             {
                 scriptGlobalizationValues = null;
+                // A callback that disposed this client left the execution
+                // running, and what it parked since then holds the client.
+                if (isDisposed)
+                    ForgetParkedEvaluation();
                 // Released into the execution's change batch, when it has
                 // one. Closed first: an effect the release runs is an
                 // execution of its own, with its own batch.
@@ -1481,7 +1609,9 @@ namespace NeoCompose.Runtime
         /// <summary>Commits the rows the held batch staged, leaving its collections pending.</summary>
         internal void CommitScriptRows()
         {
-            if (CommittableScriptWrites?.TakeRows() is NeoWritePlan rows)
+            if (CommittableScriptWrites is not { } batch || TryCommitHeldLeaves(batch))
+                return;
+            if (batch.TakeRows() is NeoWritePlan rows)
                 CommitScriptPlan(rows);
         }
 
@@ -1500,6 +1630,12 @@ namespace NeoCompose.Runtime
         }
 
         internal bool HasPendingScriptWrites => scriptWriteBatch is not null;
+
+        /// <summary>Whether the held batch releases a row, which an alias of it must see committed.</summary>
+        internal bool HoldsScriptReleases => scriptWriteBatch is { HasReleases: true };
+
+        /// <summary>Whether the held batch releases a row or holds a pending attachment, either of which a read of the value commits.</summary>
+        internal bool HoldsScriptAliases => scriptWriteBatch is { } batch && (batch.HasReleases || batch.HasAttachments);
 
         /// <summary>A C# view's read of row <paramref name="id"/>, which must see the held batch's mutations.</summary>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]

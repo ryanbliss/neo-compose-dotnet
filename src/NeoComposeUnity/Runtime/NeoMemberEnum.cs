@@ -35,7 +35,8 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// Returns the currently-selected option ids. Empty array when
-        /// nothing is set; never null.
+        /// nothing is set; never null. This is the stored array, which a
+        /// write replaces and nothing edits: copy it before changing it.
         /// </summary>
         public string[] Selected() => value?.value ?? System.Array.Empty<string>();
 
@@ -81,9 +82,13 @@ namespace NeoCompose.Runtime
         /// <summary>
         /// Overwrites the selected option ids. Each id is validated
         /// against the linked enum's options. In single-select mode, only the
-        /// first id in <paramref name="optionIds"/> is honored.
+        /// first id in <paramref name="optionIds"/> is honored. The ids are
+        /// copied, so the caller keeps its array.
         /// </summary>
-        public void Set(string[]? optionIds)
+        public void Set(string[]? optionIds) => Set(optionIds, owned: false);
+
+        /// <param name="owned">Whether the caller hands over <paramref name="optionIds"/>, which then stores without a copy.</param>
+        internal void Set(string[]? optionIds, bool owned)
         {
             if (member.Requirement == NeoMemberRequirementKind.Required && optionIds is null)
             {
@@ -107,6 +112,12 @@ namespace NeoCompose.Runtime
                 if (member.Selection != NeoMemberSelectionKind.Multi && normalized.Length > 1)
                 {
                     normalized = new[] { normalized[0] };
+                }
+                else if (!owned)
+                {
+                    // A stored array is never edited, so readers key what
+                    // they derive from it by the array itself.
+                    normalized = (string[])normalized.Clone();
                 }
                 foreach (var id in normalized)
                 {

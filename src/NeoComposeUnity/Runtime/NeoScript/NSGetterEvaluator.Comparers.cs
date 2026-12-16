@@ -262,9 +262,20 @@ namespace NeoCompose.Runtime.NeoScript
             if (x.Kind != y.Kind || x.Family != y.Family || !Equals(x.Type, y.Type))
                 return false;
             if (x.Kind == NeoBuiltInComparerKind.Create)
-                return x.Family == NeoComparerFamilyKind.Comparison ? ReferenceEquals(x, y)
-                    : x.Delegates.Length == y.Delegates.Length && x.Delegates.Select((d, i) => DelegateEquals(d, y.Delegates[i], ctx)).All(equal => equal);
+                return x.Family == NeoComparerFamilyKind.Comparison ? ReferenceEquals(x, y) : DelegatesEqual(x.Delegates, y.Delegates, ctx);
             return x.Kind != NeoBuiltInComparerKind.ReferenceEquality || ReferenceEquals(x, y);
+        }
+
+        private static bool DelegatesEqual(NeoDelegateValue[] left, NeoDelegateValue[] right, Context ctx)
+        {
+            if (left.Length != right.Length)
+                return false;
+            for (int i = 0; i < left.Length; i++)
+            {
+                if (!DelegateEquals(left[i], right[i], ctx))
+                    return false;
+            }
+            return true;
         }
 
         private static int ComparerHash(NeoBuiltInComparer value, Context ctx)
@@ -287,36 +298,43 @@ namespace NeoCompose.Runtime.NeoScript
                 case NeoBuiltInComparerKind.Create:
                     return JsTruthy(InvokeDelegate(comparer.Delegates[0], new[] { x, y }, ctx));
                 default:
-                    if (SameObject(x, y, ctx))
-                        return true;
-                    if (x is null || y is null)
-                        return false;
-                    x = RuntimeCollection(x, ctx);
-                    y = RuntimeCollection(y, ctx);
-                    var left = CollectionValues(x, ctx);
-                    var right = CollectionValues(y, ctx);
-                    object? xc = CollectionComparerValue(x!, comparer.Type!, ctx), yc = CollectionComparerValue(y!, comparer.Type!, ctx);
-                    bool same = xc is NeoBuiltInComparer xb && yc is NeoBuiltInComparer yb ? ComparerEquals(xb, yb, ctx) : ObjectEquals(xc!, null, yc, ctx);
-                    var equality = new BoundEquality(comparer.Type!, same ? xc : null, ctx);
-                    if (same && left.Count != right.Count)
-                        return false;
-                    foreach (object? item in right)
-                    {
-                        if (same && x is RuntimeSet set)
-                        {
-                            if (!set.Contains(RuntimeSetKey(item, set, ctx)))
-                                return false;
-                        }
-                        else if (same && TryStoredSetContains(x, item, new BoundEquality(comparer.Type!, null, ctx), ctx, out bool contains))
-                        {
-                            if (!contains)
-                                return false;
-                        }
-                        else if (!left.Any(entry => equality.Equals(item, entry)))
-                            return false;
-                    }
-                    return true;
+                    return SetEquals(comparer, x, y, ctx);
             }
+        }
+
+        // Its own method so the entry probe's closure is allocated only for a
+        // set comparer, not on every built-in comparison.
+        private static bool SetEquals(NeoBuiltInComparer comparer, object? x, object? y, Context ctx)
+        {
+            if (SameObject(x, y, ctx))
+                return true;
+            if (x is null || y is null)
+                return false;
+            x = RuntimeCollection(x, ctx);
+            y = RuntimeCollection(y, ctx);
+            var left = CollectionValues(x, ctx);
+            var right = CollectionValues(y, ctx);
+            object? xc = CollectionComparerValue(x!, comparer.Type!, ctx), yc = CollectionComparerValue(y!, comparer.Type!, ctx);
+            bool same = xc is NeoBuiltInComparer xb && yc is NeoBuiltInComparer yb ? ComparerEquals(xb, yb, ctx) : ObjectEquals(xc!, null, yc, ctx);
+            var equality = new BoundEquality(comparer.Type!, same ? xc : null, ctx);
+            if (same && left.Count != right.Count)
+                return false;
+            foreach (object? item in right)
+            {
+                if (same && x is RuntimeSet set)
+                {
+                    if (!set.Contains(RuntimeSetKey(item, set, ctx)))
+                        return false;
+                }
+                else if (same && TryStoredSetContains(x, item, new BoundEquality(comparer.Type!, null, ctx), ctx, out bool contains))
+                {
+                    if (!contains)
+                        return false;
+                }
+                else if (!left.Any(entry => equality.Equals(item, entry)))
+                    return false;
+            }
+            return true;
         }
 
         private static int BuiltInHash(NeoBuiltInComparer comparer, object? value, Context ctx)

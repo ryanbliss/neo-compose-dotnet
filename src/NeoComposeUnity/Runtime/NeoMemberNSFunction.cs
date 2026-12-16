@@ -228,9 +228,6 @@ namespace NeoCompose.Runtime
             }
         }
 
-        // The synthetic call site that dispatches a direct invocation; it
-        // depends only on this node's member id.
-        private CallFunctionPointer? directCallPointer;
         // The last receiver's value node, so a repeat receiver skips its id
         // lookup and reuses the node's unwrap.
         private NeoValueNode? receiverNode;
@@ -284,7 +281,10 @@ namespace NeoCompose.Runtime
             // The pointer carries no missing-member fallback, so resolution
             // throws rather than answering no target.
             NSGetterEvaluator.CallSiteTarget target = NSGetterEvaluator.ResolveCallTarget(
-                directCallPointer ??= new CallFunctionPointer
+                // The site depends only on the member id, and every node of
+                // the member shares it: a node per receiver would leave the
+                // client holding a site for each one.
+                member.directCallSite ??= new CallFunctionPointer
                 {
                     type = PointerKind.CallFunction,
                     memberId = member.id,
@@ -718,7 +718,8 @@ namespace NeoCompose.Runtime
             NSGetterEvaluator.Context ctx,
             CallFunctionPointer? site = null,
             NeoScriptScope? siteScope = null,
-            TypeInfo[]? typeArguments = null, TypeBinding? boundStaticConstruction = null, TypeBinding? boundInterfaceConstruction = null)
+            TypeInfo[]? typeArguments = null, TypeBinding? boundStaticConstruction = null, TypeBinding? boundInterfaceConstruction = null,
+            NeoInterfaceDispatch.Implementation? interfaceImplementation = null)
         {
             if (function.Deferred)
             {
@@ -736,7 +737,8 @@ namespace NeoCompose.Runtime
                 NeoScriptExecutionOptions.ForImmediate(client),
                 site: site,
                 siteScope: siteScope, typeArguments: typeArguments,
-                boundStaticConstruction: boundStaticConstruction, boundInterfaceConstruction: boundInterfaceConstruction);
+                boundStaticConstruction: boundStaticConstruction, boundInterfaceConstruction: boundInterfaceConstruction,
+                interfaceImplementation: interfaceImplementation);
             if (result.IsPaused)
             {
                 result.Deferred?.DisposeFromOwner(
@@ -775,7 +777,8 @@ namespace NeoCompose.Runtime
             CallFunctionPointer? site = null,
             NeoScriptScope? siteScope = null,
             TypeInfo[]? typeArguments = null,
-            TypeBinding? boundStaticConstruction = null, TypeBinding? boundInterfaceConstruction = null)
+            TypeBinding? boundStaticConstruction = null, TypeBinding? boundInterfaceConstruction = null,
+            NeoInterfaceDispatch.Implementation? interfaceImplementation = null)
         {
 #if NEO_COMPOSE_PROFILING
             using var sample = function.Profile.Auto();
@@ -792,11 +795,11 @@ namespace NeoCompose.Runtime
                     NSGetterEvaluator.EvalPointer(argument, siteScope!, ctx);
             }
             TypeBinding? staticConstruction = boundStaticConstruction ?? ((site?.receiver?.staticConstruction ?? site?.staticConstruction) is { } writtenConstruction
-                ? NSGetterEvaluator.RuntimeTypeOf(NSGetterEvaluator.CloseContextType(writtenConstruction, ctx)) : null);
+                ? NSGetterEvaluator.RuntimeTypeAtSite(writtenConstruction, ref site!.closedStaticConstruction, ctx) : null);
             TypeBinding? interfaceConstruction = boundInterfaceConstruction ?? site?.interfaceConstruction;
             if (site?.interfaceMember is not null)
             {
-                var implementation = NSGetterEvaluator.ResolveInterfaceCall(site, receiver, ctx);
+                var implementation = interfaceImplementation ?? NSGetterEvaluator.ResolveInterfaceCall(site, receiver, ctx);
                 staticConstruction = implementation.StaticConstruction;
                 interfaceConstruction = implementation.InterfaceConstruction;
             }
@@ -859,8 +862,12 @@ namespace NeoCompose.Runtime
                     nestedCtx = ctx.WithFunctionPushed(
                         function.MemberId, function.DirectCallStack, isStatic ? null : receiver, bound?.TypeArguments);
                 }
-                nestedCtx.staticConstruction = staticConstruction;
-                nestedCtx.interfaceConstruction = interfaceConstruction;
+                // Most calls have neither, as the entered frame already says:
+                // an unchanged field skips its write barrier.
+                if (!ReferenceEquals(nestedCtx.staticConstruction, staticConstruction))
+                    nestedCtx.staticConstruction = staticConstruction;
+                if (!ReferenceEquals(nestedCtx.interfaceConstruction, interfaceConstruction))
+                    nestedCtx.interfaceConstruction = interfaceConstruction;
                 NeoScriptExecutionOptions functionOptions = options.ForFunction(function.Deferred);
                 NeoScriptExecutor.PrepareFunctionContext(nestedCtx, functionOptions, inPlaceFrame);
                 // Only the C# entry points own their context.
@@ -875,15 +882,7 @@ namespace NeoCompose.Runtime
                 else
                     normalizer = function.TerminalNormalizer ??= CreateTerminalNormalizer(client, function, effectiveReturnType, false);
                 if (hostOut is not null)
-                {
-                    var resultNormalizer = normalizer;
-                    normalizer = (execution, frame) =>
-                    {
-                        var result = resultNormalizer(execution, frame);
-                        NeoOutArgument.Complete(hostOut, frame);
-                        return result;
-                    };
-                }
+                    normalizer = CompletingOutArguments(normalizer, hostOut);
                 started = true;
                 NeoScriptExecutionResult execution = NeoScriptExecutor.Execute(
                     client,
@@ -909,6 +908,20 @@ namespace NeoCompose.Runtime
                         layout.AbandonScope(scope);
                 }
             }
+        }
+
+        // A separate method keeps the closure, which C# would allocate on
+        // every call, off ExecuteResolved's frame.
+        private static NeoScriptTerminalNormalizer CompletingOutArguments(
+            NeoScriptTerminalNormalizer normalizer,
+            List<NeoOutArgument.Binding> hostOut)
+        {
+            return (execution, frame) =>
+            {
+                var result = normalizer(execution, frame);
+                NeoOutArgument.Complete(hostOut, frame);
+                return result;
+            };
         }
 
         private static void ValidateInvocation(
@@ -1047,7 +1060,9 @@ namespace NeoCompose.Runtime
             NSGetterEvaluator.Context ctx)
         {
             TypeInfo[]? written = typeArguments ?? site?.typeArguments;
-            bool forwardsClass = written is not null && Array.Exists(written, ContainsGeneric);
+            bool forwardsClass = false;
+            for (int i = 0; i < (written?.Length ?? 0) && !forwardsClass; i++)
+                forwardsClass = ContainsGeneric(written![i]);
             // A NeoScript site that writes type arguments keeps its own short
             // chain: one binding per callee, and per caller frame table when
             // it forwards. Any other call binds on the function by its table.
@@ -1190,11 +1205,46 @@ namespace NeoCompose.Runtime
                 // A NeoScript call site's arguments evaluate straight into
                 // their slots, in the caller's frame, rather than through an
                 // argument array each store write-barriers again.
-                object? value = i >= argumentCount
-                    ? null
-                    : site is null
-                        ? args[i]
-                        : NSGetterEvaluator.EvalPointer(site.args[i], siteScope!, ctx);
+                object? value;
+                if (i >= argumentCount)
+                {
+                    value = null;
+                }
+                else if (site is null)
+                {
+                    value = args[i];
+                }
+                else if (hostBoundary || argument.mode == NeoParameterModeKind.Out || !IsNumberKind(argument, argumentTypes[i]))
+                {
+                    value = NSGetterEvaluator.EvalPointer(site.args[i], siteScope!, ctx);
+                }
+                else
+                {
+                    // The usual numeric argument stays unboxed: a number in
+                    // its parameter's range is the value Normalize returns.
+                    value = NSGetterEvaluator.EvaluateValue(site.args[i], siteScope!, ctx, out double number);
+                    if (NSGetterEvaluator.ArithmeticValue.IsBare(value))
+                    {
+                        if (argument.type == MemberKind.Int)
+                        {
+                            if (NeoScriptValueMarshaller.IsIntegralNumber(number))
+                            {
+                                scope.SetParameter(i + argumentParameterOffset, number);
+                                continue;
+                            }
+                        }
+                        else
+                        {
+                            double single = (float)number;
+                            if (!double.IsInfinity(single) || double.IsInfinity(number))
+                            {
+                                scope.SetParameter(i + argumentParameterOffset, single);
+                                continue;
+                            }
+                        }
+                        value = NSGetterEvaluator.ArithmeticValue.Box(value, number);
+                    }
+                }
                 try
                 {
                     if (i >= argumentCount)
@@ -1249,6 +1299,20 @@ namespace NeoCompose.Runtime
             }
         }
 
+        // Whether a parameter is declared, and closed, as one unboxed number kind.
+        private static bool IsNumberKind(FunctionArgumentTypeInfo declared, TypeInfo effective) =>
+            declared.type is MemberKind.Int or MemberKind.Float && effective.type == declared.type;
+
+        // Whether a returned value is already the normalized primitive of a
+        // Bool, Int, Float or String kind.
+        private static bool IsScalarOfKind(object? value, MemberKind kind) => kind switch
+        {
+            MemberKind.Bool => value is bool,
+            MemberKind.String => value is string,
+            MemberKind.Int => value is double number && NeoScriptValueMarshaller.IsIntegralNumber(number),
+            _ => value is double single && ((float)single == single || double.IsNaN(single)),
+        };
+
         // A separate method keeps the closure off ExecuteResolved's frame;
         // non-generic signatures build it once per resolved function. The
         // body lives in the closure itself, saving a call per terminal.
@@ -1260,6 +1324,9 @@ namespace NeoCompose.Runtime
         {
             bool isVoid = effectiveReturnType is VoidTypeInfo
                 || effectiveReturnType.type == MemberKind.Void;
+            MemberKind kind = effectiveReturnType.type;
+            bool scalar = kind is MemberKind.Bool or MemberKind.Int or MemberKind.Float or MemberKind.String
+                && effectiveReturnType is not FunctionArgumentTypeInfo { interfaceId: not null };
             return (execution, ctx) =>
             {
                 if (execution.IsPaused)
@@ -1281,6 +1348,10 @@ namespace NeoCompose.Runtime
                     throw new NSGetterRuntimeError(
                         $"NSFunction '{function.Member.name}' ended without returning a value; its compiled IR is stale or corrupt.");
                 }
+                // A primitive of its declared kind is no collection, row or
+                // box: every step below hands it back as it is.
+                if (scalar && IsScalarOfKind(execution.ReturnValue, kind))
+                    return execution;
                 // C# gets a stored collection's entry values, resolved while
                 // a query result still carries its source's entry member.
                 // A collection interface needs the original identity and comparer, including
@@ -1325,8 +1396,21 @@ namespace NeoCompose.Runtime
         /// <summary>Whether <paramref name="typeInfo"/> names a receiver class's generic parameter.</summary>
         internal static bool ContainsGeneric(TypeInfo typeInfo)
         {
-            if (TupleTypeInfo.From(typeInfo) is { } tuple)
-                return Array.Exists(tuple.elements, element => ContainsGeneric(element.typeInfo));
+            TupleElementTypeInfo[]? tupleElements = typeInfo switch
+            {
+                TupleTypeInfo tuple => tuple.elements,
+                FunctionArgumentTypeInfo { type: MemberKind.Tuple } argument => argument.elements,
+                _ => null,
+            };
+            if (tupleElements is not null)
+            {
+                foreach (TupleElementTypeInfo element in tupleElements)
+                {
+                    if (ContainsGeneric(element.typeInfo))
+                        return true;
+                }
+                return false;
+            }
             // A function's own type parameter binds per call, not per receiver.
             if (typeInfo.type == MemberKind.Generic)
                 return !NeoFunctionTypeArguments.IsFunctionGeneric(typeInfo);
@@ -1350,10 +1434,14 @@ namespace NeoCompose.Runtime
                         or MemberKind.NSAction => argument.argumentTypes,
                 _ => null,
             };
-            if (delegateArguments is not null
-                && Array.Exists(delegateArguments, ContainsGeneric))
+            if (delegateArguments is not null)
             {
-                return true;
+                // A loop: a method group here allocates its delegate per call.
+                foreach (TypeInfo argument in delegateArguments)
+                {
+                    if (ContainsGeneric(argument))
+                        return true;
+                }
             }
             TypeInfo? entryTypeInfo = typeInfo switch
             {
@@ -2128,11 +2216,18 @@ namespace NeoCompose.Runtime
     {
         internal static bool IsContextRoot(object? value) => value is RuntimeRoot;
 
+        /// <summary>
+        /// The root names as <paramref name="ctx"/> reads them. A root is
+        /// what its client and context make it, so a context that already
+        /// binds its own keeps it.
+        /// </summary>
         internal static object? ResolveRoot(
             NeoClient client,
             NSGetterEvaluator.Context ctx)
         {
-            return new RuntimeRoot(client, ctx);
+            return ctx.rootValue is RuntimeRoot bound && bound.Serves(client, ctx)
+                ? bound
+                : new RuntimeRoot(client, ctx);
         }
 
         // Binding the root names is not a read of their values. Resolve
@@ -2149,6 +2244,9 @@ namespace NeoCompose.Runtime
                 this.client = client;
                 this.context = context;
             }
+
+            internal bool Serves(NeoClient client, NSGetterEvaluator.Context context) =>
+                ReferenceEquals(this.client, client) && ReferenceEquals(this.context, context);
             // Each root's value node, so a read looks its row id up once and
             // unwraps through the node's memo.
             private NeoValueNode? assetsNode;
@@ -2244,27 +2342,31 @@ namespace NeoCompose.Runtime
             in ValueSubject subject,
             bool resolvedIdentity = false)
         {
-            if (value is NeoValueWritePayload payload)
+            // A primitive is none of the host values imported here, and no client owns one.
+            if (value is not (null or double or string or bool))
             {
-                value = payload.isValueReference
-                    ? payload.valueReference ?? (object?)payload.valueId
-                    : payload.value;
+                if (value is NeoValueWritePayload payload)
+                {
+                    value = payload.isValueReference
+                        ? payload.valueReference ?? (object?)payload.valueId
+                        : payload.value;
+                }
+                value = NSGetterEvaluator.UnwrapHostComparer(value, client);
+                value = NeoGeneratedTypesSupport.ImportClrComparer(value, ctx);
+                value = NSGetterEvaluator.ImportFormatProvider(value);
+                if (NSGetterEvaluator.IsClrFormatProvider(value, typeInfo))
+                    return value;
+                NeoClient? owner = NeoExtensionRuntime.ClientOf(value);
+                if (owner is not null && !ReferenceEquals(client, owner))
+                    throw new InvalidOperationException("An SDK value belongs to a different project client.");
+                if (owner?.IsDisposed == true)
+                    throw new ObjectDisposedException(nameof(NeoClient));
             }
-            value = NSGetterEvaluator.UnwrapHostComparer(value, client);
-            value = NeoGeneratedTypesSupport.ImportClrComparer(value, ctx);
-            value = NSGetterEvaluator.ImportFormatProvider(value);
-            if (NSGetterEvaluator.IsClrFormatProvider(value, typeInfo))
-                return value;
-            NeoClient? owner = NeoExtensionRuntime.ClientOf(value);
-            if (owner is not null && !ReferenceEquals(client, owner))
-                throw new InvalidOperationException("An SDK value belongs to a different project client.");
-            if (owner?.IsDisposed == true)
-                throw new ObjectDisposedException(nameof(NeoClient));
             if (typeInfo.type == MemberKind.Interface
                 && !NSGetterEvaluator.IsIntrinsicSequence(value, typeInfo, ctx)
                 && !NSGetterEvaluator.IsRowRecord(value, ctx))
             {
-                if (value is not null && client.SequenceCollectionTypes.TryGetValue(NSGetterEvaluator.CollectionTypeKey(value), out _))
+                if (value is not null && client.SequenceCollectionTypes.Find(NSGetterEvaluator.CollectionTypeKey(value)) is not null)
                     throw new InvalidOperationException($"{subject} has a collection element type incompatible with its declared interface.");
                 value = NeoSequences.WriteBoxed(client, value, typeInfo);
             }

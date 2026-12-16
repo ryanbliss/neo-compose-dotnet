@@ -207,7 +207,18 @@ namespace NeoCompose.Runtime.NeoScript.Globalization
             return FormatNumber(number, format ?? "", digits, fmt, info);
         }
 
+        // Scripts print small counts and indices most: each shares its text.
+        private const uint MaxSharedDigits = 1023;
+        private static readonly string?[] SharedDigits = new string?[MaxSharedDigits + 1];
+
         private static string Digits(uint value)
+        {
+            if (value <= MaxSharedDigits)
+                return SharedDigits[value] ??= DigitsOf(value);
+            return DigitsOf(value);
+        }
+
+        private static string DigitsOf(uint value)
         {
             if (value == 0)
                 return "0";

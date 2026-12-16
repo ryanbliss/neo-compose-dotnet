@@ -9021,7 +9021,7 @@ namespace NeoCompose.Runtime
                 var required = NeoTypeBindings.FromTypeInfo(NeoNSFunctionRuntime.TypeInfoFromBindingMember(client, comparerSlot, genericEnv, new HashSet<string>()));
                 if (!NeoInterfaceDispatch.Of(client).Converts(held, required))
                     throw new InvalidOperationException($"Comparer cannot be stored in '{member.name}'.");
-                string comparerId = destinationId ?? NewRowId(client);
+                string comparerId = destinationId ?? NewRowId();
                 var box = NeoScript.NeoBox.Of(held, runtimeComparer);
                 var comparerPayload = NeoValuePayload.Boxed(runtimeComparer.StoredPayload(), held, null, Array.Empty<MemberValue>(), box);
                 rows.Add(MemberValueFactory.Create(new ObjectMember { id = member.id, name = member.name, kind = MemberKind.Object }, comparerPayload, comparerId, nowIso, nowIso));
@@ -9062,7 +9062,7 @@ namespace NeoCompose.Runtime
             }
 
             string? retainedTupleId = member is TupleMember ? tupleAssignment?.ExistingTupleId : null;
-            string valueId = retainedTupleId ?? (member is TupleMember ? destinationId : null) ?? NewRowId(client);
+            string valueId = retainedTupleId ?? (member is TupleMember ? destinationId : null) ?? NewRowId();
             bool bindAlias = insertion?.Reserve(member, runtimeValue) == true;
             NeoScript.LocalCollectionSelections.Occurrence? occurrence = member is LookupMember lookup && runtimeValue is not null && selections is not null
                 ? NeoScript.LocalCollectionSelections.Capture(selections.Plan, selections.Ownership, valueId,
@@ -9733,24 +9733,22 @@ namespace NeoCompose.Runtime
             }
         }
 
-        // A replay builds thousands of rows per root, and drawing a random
-        // GUID for each was 1.6% of a load. A row built during replay keeps
-        // the head of one GUID drawn per process and counts in its last 48
-        // bits. The id has a UUIDv4's shape without its per-id randomness:
-        // it is unique in the process by its count and across processes by
-        // the 74 random bits of its head.
-        private static readonly string ReplayRowIdHead = Guid.NewGuid().ToString().Substring(0, 24);
-        private static long replayRowIdCount;
+        // Scripts and replays build rows by the thousand, and a random GUID
+        // for each costs a system call. A row keeps the head of one GUID
+        // drawn per process and counts in its last 48 bits. The id has a
+        // UUIDv4's shape without its per-id randomness: it is unique in the
+        // process by its count and across processes by the 74 random bits of
+        // its head.
+        private static readonly string RowIdHead = Guid.NewGuid().ToString().Substring(0, 24);
+        private static long rowIdCount;
 
-        /// <summary>A fresh id for a row <paramref name="client"/> constructs.</summary>
-        internal static string NewRowId(NeoClient client)
+        /// <summary>A fresh id for a row a client constructs.</summary>
+        internal static string NewRowId()
         {
-            if (!client.IsReplayingVirtualInstance)
-                return Guid.NewGuid().ToString();
-            long count = System.Threading.Interlocked.Increment(ref replayRowIdCount);
+            long count = System.Threading.Interlocked.Increment(ref rowIdCount);
             return string.Create(36, count, static (id, value) =>
             {
-                ReplayRowIdHead.AsSpan().CopyTo(id);
+                RowIdHead.AsSpan().CopyTo(id);
                 for (int index = 35; index >= 24; index--)
                 {
                     id[index] = "0123456789abcdef"[(int)(value & 0xF)];
@@ -9793,7 +9791,7 @@ namespace NeoCompose.Runtime
                 Dictionary<string, string> value = providedValue ?? new Dictionary<string, string>();
                 var row = new ObjectMemberValue
                 {
-                    id = NewRowId(client),
+                    id = NewRowId(),
                     createdAt = nowIso,
                     updatedAt = nowIso,
                     value = value,
@@ -10161,7 +10159,7 @@ namespace NeoCompose.Runtime
                         ? null
                         : new BoolMemberValue
                         {
-                            id = NewRowId(client),
+                            id = NewRowId(),
                             createdAt = nowIso,
                             updatedAt = nowIso,
                             value = member.defaultValue.value,
@@ -10172,7 +10170,7 @@ namespace NeoCompose.Runtime
                         ? null
                         : new NumberMemberValue
                         {
-                            id = NewRowId(client),
+                            id = NewRowId(),
                             createdAt = nowIso,
                             updatedAt = nowIso,
                             value = member.defaultValue.value,
@@ -10183,7 +10181,7 @@ namespace NeoCompose.Runtime
                         ? null
                         : new NumberMemberValue
                         {
-                            id = NewRowId(client),
+                            id = NewRowId(),
                             createdAt = nowIso,
                             updatedAt = nowIso,
                             value = member.defaultValue.value,
@@ -10208,7 +10206,7 @@ namespace NeoCompose.Runtime
                         ? null
                         : new VariantMemberValue
                         {
-                            id = NewRowId(client),
+                            id = NewRowId(),
                             createdAt = nowIso,
                             updatedAt = nowIso,
                             value = member.defaultValue.value is null
@@ -10224,7 +10222,7 @@ namespace NeoCompose.Runtime
                 case DelegateMember member:
                     return member.defaultValue is null ? null : new DelegateMemberValue
                     {
-                        id = NewRowId(client),
+                        id = NewRowId(),
                         createdAt = nowIso,
                         updatedAt = nowIso,
                         value = member.defaultValue.value?.PersistedCopy(),
@@ -10232,7 +10230,7 @@ namespace NeoCompose.Runtime
                 case ActionMember member:
                     return member.defaultValue is null ? null : new ActionMemberValue
                     {
-                        id = NewRowId(client),
+                        id = NewRowId(),
                         createdAt = nowIso,
                         updatedAt = nowIso,
                         value = member.defaultValue.value?.PersistedCopy(),
@@ -10242,7 +10240,7 @@ namespace NeoCompose.Runtime
                         ? null
                         : new StringMemberValue
                         {
-                            id = NewRowId(client),
+                            id = NewRowId(),
                             createdAt = nowIso,
                             updatedAt = nowIso,
                             value = member.defaultValue.value,
@@ -10256,7 +10254,7 @@ namespace NeoCompose.Runtime
                         ? null
                         : new ArrayMemberValue
                         {
-                            id = NewRowId(client),
+                            id = NewRowId(),
                             createdAt = nowIso,
                             updatedAt = nowIso,
                             value = CloneArray(member.defaultValue.value),
@@ -10267,7 +10265,7 @@ namespace NeoCompose.Runtime
                         ? null
                         : new ArrayMemberValue
                         {
-                            id = NewRowId(client),
+                            id = NewRowId(),
                             createdAt = nowIso,
                             updatedAt = nowIso,
                             value = CloneArray(member.defaultValue.value),
@@ -10278,7 +10276,7 @@ namespace NeoCompose.Runtime
                         ? null
                         : new ArrayMemberValue
                         {
-                            id = NewRowId(client),
+                            id = NewRowId(),
                             createdAt = nowIso,
                             updatedAt = nowIso,
                             value = CloneArray(member.defaultValue.value),
@@ -10290,7 +10288,7 @@ namespace NeoCompose.Runtime
                         : MemberValueFactory.Create(
                             member,
                             member.defaultValue.value,
-                            NewRowId(client),
+                            NewRowId(),
                             nowIso,
                             nowIso);
                 case AudioMember member:
@@ -10299,7 +10297,7 @@ namespace NeoCompose.Runtime
                         : MemberValueFactory.Create(
                             member,
                             member.defaultValue.value,
-                            NewRowId(client),
+                            NewRowId(),
                             nowIso,
                             nowIso);
                 case ClassMember member:
@@ -10319,7 +10317,7 @@ namespace NeoCompose.Runtime
                         return null;
                     }
                     return CloneTupleValueRow(client, member,
-                        (ArrayMemberValue)MemberValueFactory.Create(member, member.defaultValue.value, NewRowId(client), nowIso, nowIso),
+                        (ArrayMemberValue)MemberValueFactory.Create(member, member.defaultValue.value, NewRowId(), nowIso, nowIso),
                         rows, nowIso, scope, env, Path(), new Dictionary<string, string>());
                 case DictionaryMember member:
                     return CreateDefaultDictionaryValueRow(
@@ -10340,7 +10338,7 @@ namespace NeoCompose.Runtime
                         env,
                         Path());
                 case ObjectMember member:
-                    return MemberValueFactory.CreateFromDefault(member, NewRowId(client), nowIso, nowIso);
+                    return MemberValueFactory.CreateFromDefault(member, NewRowId(), nowIso, nowIso);
                 default:
                     return null;
             }
@@ -10683,7 +10681,7 @@ namespace NeoCompose.Runtime
                 case BoolMember when source is BoolMemberValue sourceValue:
                     return new BoolMemberValue
                     {
-                        id = NewRowId(client),
+                        id = NewRowId(),
                         createdAt = nowIso,
                         updatedAt = nowIso,
                         value = sourceValue.value,
@@ -10693,7 +10691,7 @@ namespace NeoCompose.Runtime
                     when source is NumberMemberValue sourceValue:
                     return new NumberMemberValue
                     {
-                        id = NewRowId(client),
+                        id = NewRowId(),
                         createdAt = nowIso,
                         updatedAt = nowIso,
                         value = sourceValue.value,
@@ -10703,7 +10701,7 @@ namespace NeoCompose.Runtime
                     when source is Vector2MemberValue sourceValue:
                     return new Vector2MemberValue
                     {
-                        id = NewRowId(client),
+                        id = NewRowId(),
                         createdAt = nowIso,
                         updatedAt = nowIso,
                         value = CloneVector2(sourceValue.value),
@@ -10713,7 +10711,7 @@ namespace NeoCompose.Runtime
                     when source is Vector3MemberValue sourceValue:
                     return new Vector3MemberValue
                     {
-                        id = NewRowId(client),
+                        id = NewRowId(),
                         createdAt = nowIso,
                         updatedAt = nowIso,
                         value = CloneVector3(sourceValue.value),
@@ -10722,7 +10720,7 @@ namespace NeoCompose.Runtime
                 case ColorMember when source is ColorMemberValue sourceValue:
                     return new ColorMemberValue
                     {
-                        id = NewRowId(client),
+                        id = NewRowId(),
                         createdAt = nowIso,
                         updatedAt = nowIso,
                         value = CloneColor(sourceValue.value),
@@ -10731,7 +10729,7 @@ namespace NeoCompose.Runtime
                 case DecimalMember when source is StringMemberValue sourceValue:
                     return new StringMemberValue
                     {
-                        id = NewRowId(client),
+                        id = NewRowId(),
                         createdAt = nowIso,
                         updatedAt = nowIso,
                         value = sourceValue.value,
@@ -10740,7 +10738,7 @@ namespace NeoCompose.Runtime
                 case StringMember when source is StringMemberValue sourceValue:
                     return new StringMemberValue
                     {
-                        id = NewRowId(client),
+                        id = NewRowId(),
                         createdAt = nowIso,
                         updatedAt = nowIso,
                         value = sourceValue.value,
@@ -10751,7 +10749,7 @@ namespace NeoCompose.Runtime
                     when source is ArrayMemberValue sourceValue:
                     return new ArrayMemberValue
                     {
-                        id = NewRowId(client),
+                        id = NewRowId(),
                         createdAt = nowIso,
                         updatedAt = nowIso,
                         value = CloneArray(sourceValue.value),
@@ -10760,7 +10758,7 @@ namespace NeoCompose.Runtime
                 case SpriteMember when source is SpriteMemberValue sourceValue:
                     return new SpriteMemberValue
                     {
-                        id = NewRowId(client),
+                        id = NewRowId(),
                         createdAt = nowIso,
                         updatedAt = nowIso,
                         value = sourceValue.value is null
@@ -10771,7 +10769,7 @@ namespace NeoCompose.Runtime
                 case AudioMember when source is FileMemberValue sourceValue:
                     return new FileMemberValue
                     {
-                        id = NewRowId(client),
+                        id = NewRowId(),
                         createdAt = nowIso,
                         updatedAt = nowIso,
                         value = sourceValue.value is null
@@ -10782,7 +10780,7 @@ namespace NeoCompose.Runtime
                 case DelegateMember when source is DelegateMemberValue sourceValue:
                     return new DelegateMemberValue
                     {
-                        id = NewRowId(client),
+                        id = NewRowId(),
                         createdAt = nowIso,
                         updatedAt = nowIso,
                         value = sourceValue.value?.PersistedCopy(),
@@ -10791,7 +10789,7 @@ namespace NeoCompose.Runtime
                 case ActionMember when source is ActionMemberValue sourceValue:
                     return new ActionMemberValue
                     {
-                        id = NewRowId(client),
+                        id = NewRowId(),
                         sourceValueId = source.sourceValueId ?? source.id,
                         createdAt = nowIso,
                         updatedAt = nowIso,
@@ -10801,7 +10799,7 @@ namespace NeoCompose.Runtime
                 case VariantMember when source is VariantMemberValue sourceValue:
                     return new VariantMemberValue
                     {
-                        id = NewRowId(client),
+                        id = NewRowId(),
                         createdAt = nowIso,
                         updatedAt = nowIso,
                         classId = source.classId,
@@ -10821,7 +10819,7 @@ namespace NeoCompose.Runtime
                                 throw new InvalidOperationException($"Class default '{path}' has a null required value.");
                             return new ObjectMemberValue
                             {
-                                id = NewRowId(client),
+                                id = NewRowId(),
                                 createdAt = nowIso,
                                 updatedAt = nowIso,
                                 classId = sourceValue.classId,
@@ -10889,7 +10887,7 @@ namespace NeoCompose.Runtime
                     when source is PayloadMemberValue sourceValue:
                     return new PayloadMemberValue
                     {
-                        id = NewRowId(client),
+                        id = NewRowId(),
                         createdAt = nowIso,
                         updatedAt = nowIso,
                         value = (JObject?)sourceValue.value?.DeepClone(),
@@ -10963,14 +10961,14 @@ namespace NeoCompose.Runtime
                     client, form.Member!, source, rows, nowIso, scope, env, path, clonedIdsBySourceId),
                 NeoBoxFormKind.Identity => new ObjectMemberValue
                 {
-                    id = NewRowId(client),
+                    id = NewRowId(),
                     createdAt = nowIso,
                     updatedAt = nowIso,
                     value = new Dictionary<string, string>(),
                 },
                 NeoBoxFormKind.Comparer => new PayloadMemberValue
                 {
-                    id = NewRowId(client),
+                    id = NewRowId(),
                     createdAt = nowIso,
                     updatedAt = nowIso,
                     value = (JObject?)((PayloadMemberValue)source).value?.DeepClone(),
@@ -11108,7 +11106,7 @@ namespace NeoCompose.Runtime
             }
             return new ObjectMemberValue
             {
-                id = NewRowId(client),
+                id = NewRowId(),
                 createdAt = nowIso,
                 updatedAt = nowIso,
                 value = value,
@@ -11163,7 +11161,7 @@ namespace NeoCompose.Runtime
             }
             var row = new ArrayMemberValue
             {
-                id = NewRowId(client),
+                id = NewRowId(),
                 createdAt = nowIso,
                 updatedAt = nowIso,
                 value = ids,
@@ -11255,7 +11253,7 @@ namespace NeoCompose.Runtime
             // clones as null, as the web's default clone keeps it.
             var row = new ArrayMemberValue
             {
-                id = NewRowId(client),
+                id = NewRowId(),
                 createdAt = nowIso,
                 updatedAt = nowIso,
                 value = source.value is null ? null : value.ToArray(),
@@ -11270,7 +11268,7 @@ namespace NeoCompose.Runtime
         {
             return new NullMemberValue
             {
-                id = Guid.NewGuid().ToString(),
+                id = NewRowId(),
                 createdAt = nowIso,
                 updatedAt = nowIso,
                 classId = classId,
@@ -11285,7 +11283,7 @@ namespace NeoCompose.Runtime
                 ? null
                 : new Vector2MemberValue
                 {
-                    id = Guid.NewGuid().ToString(),
+                    id = NewRowId(),
                     createdAt = nowIso,
                     updatedAt = nowIso,
                     value = CloneVector2(defaultValue.value),
@@ -11301,7 +11299,7 @@ namespace NeoCompose.Runtime
                 ? null
                 : new Vector3MemberValue
                 {
-                    id = Guid.NewGuid().ToString(),
+                    id = NewRowId(),
                     createdAt = nowIso,
                     updatedAt = nowIso,
                     value = CloneVector3(defaultValue.value),
@@ -11320,7 +11318,7 @@ namespace NeoCompose.Runtime
                 return null;
             return new ColorMemberValue
             {
-                id = Guid.NewGuid().ToString(),
+                id = NewRowId(),
                 createdAt = nowIso,
                 updatedAt = nowIso,
                 value = CloneColor(defaultValue.value),
@@ -11367,7 +11365,7 @@ namespace NeoCompose.Runtime
                 return null;
             return new StringMemberValue
             {
-                id = Guid.NewGuid().ToString(),
+                id = NewRowId(),
                 createdAt = nowIso,
                 updatedAt = nowIso,
                 value = defaultValue.value,

@@ -907,7 +907,7 @@ namespace NeoCompose.Runtime
                     node => NeoGeneratedTypesSupport.ReadSingleSelected(
                         RequireNode<NeoMemberEnum>(node, member)),
                     (node, v) => RequireWritable<NeoMemberEnumWritable>(node, member)
-                        .Set(v is null ? null : new[] { v }),
+                        .Set(v is null ? null : new[] { v }, owned: true),
                     v => NeoValueWritePayload.FromValue(v is null ? null : new[] { v })));
             }
             Type? optional = Nullable.GetUnderlyingType(typeof(T));
@@ -959,7 +959,7 @@ namespace NeoCompose.Runtime
                         : fromOptionId(selected);
                 },
                 (node, v) => RequireWritable<NeoMemberEnumWritable>(node, member)
-                    .Set(new[] { toOptionId(v) }),
+                    .Set(new[] { toOptionId(v) }, owned: true),
                 v => NeoValueWritePayload.FromValue(new[] { toOptionId(v) }));
         }
 
@@ -973,7 +973,7 @@ namespace NeoCompose.Runtime
                     RequireNode<NeoMemberEnum>(node, member).Selected(),
                     fromOptionId),
                 (node, v) => RequireWritable<NeoMemberEnumWritable>(node, member)
-                    .Set(v is null ? null : new[] { toOptionId(v.Value) }),
+                    .Set(v is null ? null : new[] { toOptionId(v.Value) }, owned: true),
                 v => NeoValueWritePayload.FromValue(v is null ? null : new[] { toOptionId(v.Value) }));
         }
 

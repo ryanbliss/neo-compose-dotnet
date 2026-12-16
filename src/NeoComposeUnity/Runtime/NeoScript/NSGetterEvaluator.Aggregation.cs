@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript.Hashing;
 using NeoCompose.Runtime.NeoScript.Numerics;
@@ -13,13 +14,13 @@ namespace NeoCompose.Runtime.NeoScript
 {
     public static partial class NSGetterEvaluator
     {
-        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<NeoScriptAllocationTracker, HashSet<object>> activeSorts = new();
-
-        internal static bool HasActiveSort(Context ctx) => activeSorts.TryGetValue(ctx.allocationTracker, out var active) && active.Count != 0;
+        // Every local assignment asks, so it stays inline.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static bool HasActiveSort(Context ctx) => ctx.allocationTracker.ActiveSorts is { Count: > 0 };
 
         internal static void AssertNotSorting(object? value, Context ctx)
         {
-            if (value is null || !activeSorts.TryGetValue(ctx.allocationTracker, out var active) || active.Count == 0)
+            if (value is null || ctx.allocationTracker.ActiveSorts is not { Count: > 0 } active)
                 return;
             if (active.Contains(SequenceCollectionIdentity(value)))
                 throw new NeoSortIntegrityError("Cannot change a list while its Sort comparison is running.");
@@ -74,7 +75,7 @@ namespace NeoCompose.Runtime.NeoScript
                 PreparedCollectionCallback callback = default;
                 if (instruction.comparison is not null)
                     callback = new PreparedCollectionCallback(instruction.comparison, scope, ctx, false, CollectionCallbackReturnContract.Projection);
-                var active = activeSorts.GetOrCreateValue(ctx.allocationTracker);
+                var active = ctx.allocationTracker.ActiveSorts ??= new HashSet<object>();
                 string? id = FindRowReference(collection, ctx)?.valueId;
                 // Parameter normalization can copy an array without changing its list identity.
                 object identity = SequenceCollectionIdentity(collection);

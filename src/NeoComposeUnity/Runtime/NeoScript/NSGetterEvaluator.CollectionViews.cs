@@ -297,6 +297,8 @@ namespace NeoCompose.Runtime.NeoScript
             return new CollectionView(ctx.client, value, collection, readOnly);
         }
 
+        private static Pointer Constant(object? value) => new ValuePointer { primitiveResolved = true, primitive = value };
+
         internal static CollectionView ViewOf(object value, Context ctx, bool readOnly)
         {
             if (value is CollectionView view)

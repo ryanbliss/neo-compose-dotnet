@@ -157,7 +157,7 @@ namespace NeoCompose.Runtime
             bool publishBox = insertion is null;
             if (IsBoxedCollection(client, value))
                 return EvaluatorCollectionBox(client, slot, ownership, (NeoBox)value, context,
-                    destinationId ?? Guid.NewGuid().ToString(), plan, insertion, publishBox);
+                    destinationId ?? NeoGeneratedTypesSupport.NewRowId(), plan, insertion, publishBox);
             if (value is NeoBox box)
                 insertion = insertion?.ForBox(BoxedCollectionRefusal(client, box, slot.name))
                     ?? new CollectionInsertion(plan, context, ownership, BoxedCollectionRefusal(client, box, slot.name));
@@ -348,7 +348,7 @@ namespace NeoCompose.Runtime
                     throw new NSGetterRuntimeError("Collection value is already owned by another entry. Use .Clone() to attach a separate value.");
                 return existing;
             }
-            string valueId = destinationId ?? Guid.NewGuid().ToString();
+            string valueId = destinationId ?? NeoGeneratedTypesSupport.NewRowId();
             if (insertion is not null && value is NeoBox)
             {
                 insertion.RememberBox(value, valueId);
@@ -475,15 +475,32 @@ namespace NeoCompose.Runtime
         {
             if (binding.Kind != TypeBindingKind.Closed)
                 return binding;
+            // A binding is immutable, so it erases once. An erased binding is its own answer.
+            return binding.erased ??= EraseClosed(binding);
+        }
+
+        private static TypeBinding EraseClosed(TypeBinding binding)
+        {
             TypeHead head = binding.Head!.WithoutNames();
             if (!head.Required && !TypeBindings.IsValueType(head))
                 head = head.WithRequired(true);
-            if (binding.Bindings is not { } bindings)
-                return TypeBinding.Closed(head);
-            var erased = new Dictionary<string, TypeBinding>(bindings.Count, StringComparer.Ordinal);
-            foreach (KeyValuePair<string, TypeBinding> pair in bindings)
-                erased[pair.Key] = Erased(pair.Value);
-            return TypeBinding.Closed(head, erased);
+            bool same = ReferenceEquals(head, binding.Head);
+            Dictionary<string, TypeBinding>? erased = null;
+            if (binding.BindingMap is { } bindings)
+            {
+                erased = new Dictionary<string, TypeBinding>(bindings.Count, StringComparer.Ordinal);
+                foreach (KeyValuePair<string, TypeBinding> pair in bindings)
+                {
+                    TypeBinding argument = Erased(pair.Value);
+                    same &= ReferenceEquals(argument, pair.Value);
+                    erased[pair.Key] = argument;
+                }
+            }
+            if (same)
+                return binding;
+            TypeBinding result = TypeBinding.Closed(head, erased);
+            result.erased = result;
+            return result;
         }
 
         /// <summary>A box's payload, stored as a field of its held type stores its value (§1.3).</summary>

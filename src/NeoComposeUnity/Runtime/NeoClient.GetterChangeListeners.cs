@@ -33,20 +33,33 @@ namespace NeoCompose.Runtime
             internal object? LastValue;
             internal bool HasLastValue;
 
-            internal GetterSubscription(ObjectMemberValue owner, string getterId, Json.TypeInfo observedType)
+            internal GetterSubscription(ObjectMemberValue owner, string getterId, Json.TypeInfo observedType, CallGetterPointer read)
             {
                 RowId = owner.id;
                 GetterId = getterId;
                 ClassId = owner.classId;
                 GenericStamp = owner.genericBindings;
                 ObservedType = observedType;
-                Read = new CallGetterPointer
+                Read = read;
+            }
+        }
+
+        // One read site per getter. A site per subscription would leave the
+        // client holding one for every row that ever subscribed.
+        private readonly Dictionary<string, CallGetterPointer> getterListenerReads = new(StringComparer.Ordinal);
+
+        private CallGetterPointer GetterListenerRead(string getterId)
+        {
+            if (!getterListenerReads.TryGetValue(getterId, out CallGetterPointer? read))
+            {
+                getterListenerReads[getterId] = read = new CallGetterPointer
                 {
                     type = PointerKind.CallGetter,
                     memberId = getterId,
                     receiver = CallReceiver.Instance(new VariablePointer { type = PointerKind.Variable, variableId = "listenerOwner" }),
                 };
             }
+            return read;
         }
 
         private readonly Dictionary<string, Dictionary<string, GetterSubscription>> getterSubscriptionsByRow = new(StringComparer.Ordinal);
@@ -107,7 +120,7 @@ namespace NeoCompose.Runtime
                 return;
             if (subscription is null)
             {
-                subscription = new GetterSubscription(owner, canonical, observedType) { Arming = true };
+                subscription = new GetterSubscription(owner, canonical, observedType, GetterListenerRead(canonical)) { Arming = true };
                 if (subscriptions is null)
                     getterSubscriptionsByRow[owner.id] = subscriptions = new(StringComparer.Ordinal);
                 subscriptions[canonical] = subscription;

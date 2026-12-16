@@ -822,6 +822,50 @@ namespace NeoCompose.Runtime
     }
 
     /// <summary>
+    /// A long selection's membership, built for one stored array. A write
+    /// replaces the array rather than editing it, so another array is
+    /// another selection. A selection under <see cref="MinimumLength"/> is
+    /// searched instead.
+    /// </summary>
+    internal sealed class NeoOptionIndex
+    {
+        internal const int MinimumLength = 12;
+
+        private readonly HashSet<string> options;
+        private string[] ids;
+
+        internal NeoOptionIndex(string[] ids)
+        {
+            this.ids = ids;
+            options = new HashSet<string>(ids, StringComparer.Ordinal);
+        }
+
+        /// <summary>The array this index describes.</summary>
+        internal string[] Ids => ids;
+
+        internal bool Holds(string optionId) => options.Contains(optionId);
+
+        /// <summary>
+        /// Follows a write of <see cref="Ids"/> that added or removed
+        /// <paramref name="optionId"/> and stored <paramref name="next"/>.
+        /// False, still describing the array it did, when it cannot: a
+        /// repeated id survives removing its first copy, so only an index
+        /// of distinct ids follows a removal.
+        /// </summary>
+        internal bool MoveTo(string[] next, string optionId, bool added)
+        {
+            if (added)
+                options.Add(optionId);
+            else if (options.Count != ids.Length)
+                return false;
+            else
+                options.Remove(optionId);
+            ids = next;
+            return true;
+        }
+    }
+
+    /// <summary>
     /// A multi-select Enum as a set of options (P108 §5.2). Enumeration
     /// follows stored order; stale option ids read through
     /// <c>fromOptionId</c> exactly like dangling Enum values do.
@@ -875,6 +919,28 @@ namespace NeoCompose.Runtime
 
         private protected string[] OptionIds => node?.Selected() ?? detachedOptionIds!;
 
+        // Like the rest of a set, it is for the thread that owns the client.
+        private NeoOptionIndex? index;
+
+        private protected bool Holds(string[] ids, string optionId)
+        {
+            if (ids.Length < NeoOptionIndex.MinimumLength)
+                return Array.IndexOf(ids, optionId) >= 0;
+            if (!ReferenceEquals(ids, index?.Ids))
+                index = new NeoOptionIndex(ids);
+            return index!.Holds(optionId);
+        }
+
+        /// <summary>
+        /// Moves the index from <paramref name="previous"/> to the array this
+        /// set just wrote, so a run of adds or removes builds it once.
+        /// </summary>
+        private protected void Reindex(string[] previous, string[] next, string optionId, bool added)
+        {
+            if (ReferenceEquals(previous, index?.Ids))
+                index!.MoveTo(next, optionId, added);
+        }
+
         /// <summary>
         /// Subscribes to any change to this set's selection. The handler
         /// receives this set and the change source. Dispose the returned
@@ -910,21 +976,93 @@ namespace NeoCompose.Runtime
             return false;
         }
 
-        public bool IsSubsetOf(IEnumerable<TEnum> other) => NeoSetAlgebra.IsSubsetOf(this, other);
+        // Every option has a key, so the other side is just its distinct ids.
+        private HashSet<string> KeysOf(IEnumerable<TEnum> other)
+        {
+            if (other is null)
+                throw new ArgumentNullException(nameof(other));
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+            foreach (TEnum item in other)
+                keys.Add(toOptionId(item));
+            return keys;
+        }
 
-        public bool IsProperSubsetOf(IEnumerable<TEnum> other) => NeoSetAlgebra.IsProperSubsetOf(this, other);
+        private static bool AllIn(string[] ids, HashSet<string> keys)
+        {
+            foreach (string id in ids)
+            {
+                if (!keys.Contains(id))
+                    return false;
+            }
+            return true;
+        }
 
-        public bool IsSupersetOf(IEnumerable<TEnum> other) => NeoSetAlgebra.IsSupersetOf(this, other);
+        public bool IsSubsetOf(IEnumerable<TEnum> other)
+        {
+            // The other side first: enumerating it can change this set.
+            HashSet<string> keys = KeysOf(other);
+            return AllIn(OptionIds, keys);
+        }
 
-        public bool IsProperSupersetOf(IEnumerable<TEnum> other) => NeoSetAlgebra.IsProperSupersetOf(this, other);
+        public bool IsProperSubsetOf(IEnumerable<TEnum> other)
+        {
+            HashSet<string> keys = KeysOf(other);
+            return keys.Count > Count && AllIn(OptionIds, keys);
+        }
 
-        public bool Overlaps(IEnumerable<TEnum> other) => NeoSetAlgebra.Overlaps(this, other);
+        // Probes the selection's index, rather than copying the selection
+        // into a new set on every call as the shared algebra does.
+        public bool IsSupersetOf(IEnumerable<TEnum> other)
+        {
+            if (other is null)
+                throw new ArgumentNullException(nameof(other));
+            string[] ids = OptionIds;
+            foreach (TEnum item in other)
+            {
+                if (!Holds(ids, toOptionId(item)))
+                    return false;
+            }
+            return true;
+        }
 
-        public bool SetEquals(IEnumerable<TEnum> other) => NeoSetAlgebra.SetEquals(this, other);
+        public bool IsProperSupersetOf(IEnumerable<TEnum> other)
+        {
+            HashSet<string> keys = KeysOf(other);
+            if (Count <= keys.Count)
+                return false;
+            string[] ids = OptionIds;
+            foreach (string key in keys)
+            {
+                if (!Holds(ids, key))
+                    return false;
+            }
+            return true;
+        }
+
+        public bool Overlaps(IEnumerable<TEnum> other)
+        {
+            if (other is null)
+                throw new ArgumentNullException(nameof(other));
+            if (Count == 0)
+                return false;
+            string[] ids = OptionIds;
+            foreach (TEnum item in other)
+            {
+                if (Holds(ids, toOptionId(item)))
+                    return true;
+            }
+            return false;
+        }
+
+        public bool SetEquals(IEnumerable<TEnum> other)
+        {
+            HashSet<string> keys = KeysOf(other);
+            return keys.Count == Count && AllIn(OptionIds, keys);
+        }
 
         string? INeoKeyedSet<TEnum>.KeyOf(TEnum item) => toOptionId(item);
 
-        bool INeoKeyedSet<TEnum>.HoldsKey(string key) => Array.IndexOf(OptionIds, key) >= 0;
+        bool INeoKeyedSet<TEnum>.HoldsKey(string key) => Holds(OptionIds, key);
 
         List<string> INeoKeyedSet<TEnum>.EntryKeys() => new(OptionIds);
 
@@ -932,12 +1070,14 @@ namespace NeoCompose.Runtime
 
         public bool TryGetValue(TEnum equalValue, out TEnum actualValue)
         {
-            int index = Array.IndexOf(OptionIds, toOptionId(equalValue));
-            actualValue = index >= 0 ? fromOptionId(OptionIds[index]) : default;
-            return index >= 0;
+            // The held id equals the sought one, so either reads as the same option.
+            string optionId = toOptionId(equalValue);
+            bool found = Holds(OptionIds, optionId);
+            actualValue = found ? fromOptionId(optionId) : default;
+            return found;
         }
 
-        public bool Contains(TEnum item) => Array.IndexOf(OptionIds, toOptionId(item)) >= 0;
+        public bool Contains(TEnum item) => Holds(OptionIds, toOptionId(item));
 
         public Enumerator GetEnumerator() => new(OptionIds, fromOptionId);
 
@@ -1024,7 +1164,7 @@ namespace NeoCompose.Runtime
         {
             var writableNode = getWritableNode();
             BindWritableNode(writableNode);
-            writableNode.Set(optionIds);
+            writableNode.Set(optionIds, owned: true);
         }
 
         public bool IsReadOnly => isReadOnly?.Invoke() ?? false;
@@ -1034,12 +1174,13 @@ namespace NeoCompose.Runtime
             beforeWrite?.Invoke();
             string optionId = toOptionId(item);
             string[] current = OptionIds;
-            if (Array.IndexOf(current, optionId) >= 0)
+            if (Holds(current, optionId))
                 return false;
             var next = new string[current.Length + 1];
             Array.Copy(current, next, current.Length);
             next[current.Length] = optionId;
             Write(next);
+            Reindex(current, next, optionId, added: true);
             return true;
         }
 
@@ -1049,13 +1190,16 @@ namespace NeoCompose.Runtime
         {
             beforeWrite?.Invoke();
             string[] current = OptionIds;
-            int index = Array.IndexOf(current, toOptionId(item));
-            if (index < 0)
+            string optionId = toOptionId(item);
+            // A miss writes nothing; only a hit needs the position the copy skips.
+            if (!Holds(current, optionId))
                 return false;
+            int index = Array.IndexOf(current, optionId);
             var next = new string[current.Length - 1];
             Array.Copy(current, next, index);
             Array.Copy(current, index + 1, next, index, current.Length - index - 1);
             Write(next);
+            Reindex(current, next, optionId, added: false);
             return true;
         }
 

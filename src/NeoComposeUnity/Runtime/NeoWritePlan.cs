@@ -60,6 +60,8 @@ namespace NeoCompose.Runtime
         // Counts staged row and binding changes, so a replay prepared against
         // this plan can tell the plan still matches it.
         internal int Version;
+        // How many of those stagings were plain leaf replacements.
+        private int leafStages;
         internal List<NeoClient.ClonedGraph>? ClonedGraphs;
         private Dictionary<(NeoValueOwnership ownership, string id), string>? changedFields;
         private HashSet<(NeoValueOwnership ownership, string id)>? silentRows;
@@ -358,6 +360,11 @@ namespace NeoCompose.Runtime
                 if (current && Client.SetRemovals is null && Client.WriteRevision == BaseRevision + 1)
                     Rebase();
             }
+            Stage(ownership, row, changedField, silent, explicitPartition);
+        }
+
+        private void Stage(NeoValueOwnership ownership, MemberValue row, string? changedField, bool silent, bool explicitPartition)
+        {
             var key = (ownership, row.id);
             Record(key);
             Restage(key, row);
@@ -373,6 +380,39 @@ namespace NeoCompose.Runtime
             else
                 silentRows?.Remove(key);
         }
+
+        /// <summary>
+        /// Stages <paramref name="row"/> as a leaf replacing the row at its
+        /// id and nothing else. A plan that stages only such rows commits
+        /// without the validation walk (<see cref="NeoClient.TryCommitLeaves"/>).
+        /// </summary>
+        internal void SetLeaf(NeoValueOwnership ownership, MemberValue row, string? changedField)
+        {
+            Set(ownership, row, changedField);
+            leafStages++;
+        }
+
+        /// <summary>
+        /// <see cref="SetLeaf"/> for a leaf the held batch checked when it
+        /// took it (<see cref="NeoWriteBatch.HoldLeaf"/>).
+        /// </summary>
+        internal void StageHeldLeaf(NeoValueOwnership ownership, MemberValue row, string? changedField)
+        {
+            Stage(ownership, row, changedField, silent: false, explicitPartition: false);
+            leafStages++;
+        }
+
+        /// <summary>
+        /// Whether every row this plan staged came through <see cref="SetLeaf"/>
+        /// and nothing else changed what it commits. Every other staging
+        /// bumps <see cref="Version"/> without counting as a leaf.
+        /// </summary>
+        internal bool StagesOnlyLeaves =>
+            leafStages == Version && leafStages != 0
+            && RequiredSaveFormatRevision is null
+            && ListenerMoves is null && LocalSelections is null && ClonedGraphs is null
+            && ConstructionBindings is null && nodeBindings is null && ObjectInsertion is null
+            && PlacementGridId is null && !ReplacesStaticConstructions;
 
         internal void SetListenerEntry(NeoValueOwnership ownership, string rootId, string ownerId,
             Dictionary<string, NeoDelegateValue[]>? entry, NeoValueOwnership? scope = null)
@@ -1003,6 +1043,7 @@ namespace NeoCompose.Runtime
 
         private readonly List<(NeoValueOwnership scope, MemberValue? before, MemberValue? after)> commitListenerRowsScratch = new();
         private bool commitScratchInUse;
+        private readonly List<NeoWriteBatch.HeldLeaf> commitLeavesScratch = new();
         private readonly HashSet<(NeoValueOwnership ownership, string valueId)> commitChangedScratch = new();
         private readonly Dictionary<(NeoValueOwnership ownership, string id), string> commitOldContainersScratch = new();
         private readonly HashSet<(NeoValueOwnership ownership, string id)> commitSameMembershipScratch = new();
@@ -1024,7 +1065,8 @@ namespace NeoCompose.Runtime
                 commitsUnderScriptBatch++;
             try
             {
-                CommitPreparedPlan(plan);
+                if (!TryCommitLeaves(plan))
+                    CommitPreparedPlan(plan);
             }
             catch
             {
@@ -1410,7 +1452,10 @@ namespace NeoCompose.Runtime
             // hides that row.
             List<string>? removals = previous is null ? null : ReleasedRows(plan, ownership, previous, next, member);
             plan.HeldBy?.Discard(ownership, next.id);
-            plan.Set(ownership, next, changedField);
+            if (removals is null && IsLeafRow(next, null))
+                plan.SetLeaf(ownership, next, changedField);
+            else
+                plan.Set(ownership, next, changedField);
             plan.RecordReplacement(ownership, next.id);
             StageVirtualFootprintRemoval(plan, ownership, next.id);
             if (removals is null)

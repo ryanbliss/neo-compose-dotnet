@@ -32,8 +32,27 @@ namespace NeoCompose.Runtime
         }
 
         private bool Resolve(out string? valueId) => construction is null
-            ? client.TryResolveStaticBinding(member, Ownership, out valueId)
+            ? client.TryResolveStaticBinding(member, Ownership, readKey ??= client.StaticReadKey(member.id, Ownership), out valueId)
             : client.TryResolveConstructionBinding(member, Ownership, construction, out valueId);
+
+        // The key a read of the binding notes, and the node of the row last read through it.
+        private string? readKey;
+        private string? rowId;
+        private NeoValueNode? rowNode;
+
+        /// <summary>The row <paramref name="valueId"/>, the binding's target, names.</summary>
+        internal MemberValue? ReadRow(string valueId)
+        {
+            if (!ReferenceEquals(rowId, valueId))
+            {
+                rowId = valueId;
+                rowNode = null;
+            }
+            return client.ReadOverlaidValue(Ownership, valueId, ref rowNode);
+        }
+
+        /// <summary>The node of the row <see cref="ReadRow"/> last read, which remembers its unwrapped value.</summary>
+        internal NeoValueNode? RowNode => rowNode;
 
         private void RecordAssignment(NeoWritePlan plan)
         {
@@ -309,6 +328,16 @@ namespace NeoCompose.Runtime
 
         private void WritePayload(object? payload)
         {
+            // A scalar over the row a plain static holds is the only row the
+            // plan below would stage, and commits as that plan would.
+            if (construction is null && payload is not (null or NeoValuePayload) && PayloadValueId is not null)
+            {
+                long baseRevision = client.WriteRevision;
+                EnsureWritable();
+                MemberValue row = PayloadRow(null, payload, freshRow: false, out _);
+                if (client.TryReplaceStoredLeaf(Ownership, row, member, baseRevision))
+                    return;
+            }
             var plan = new NeoWritePlan(client);
             PreparePayload(plan, payload);
             plan.Commit();
@@ -334,11 +363,32 @@ namespace NeoCompose.Runtime
             System.Action<System.Collections.Generic.IReadOnlyList<string>>? beforeRemovals,
             bool freshRow = false)
         {
+            MemberValue row = PayloadRow(plan, payload, freshRow, out string? currentValueId);
+            string valueId = row.id;
+            client.StageInPlaceReplacement(plan, Ownership, row, member, beforeRemovals: beforeRemovals);
+            if (currentValueId is null)
+                Bind(plan, valueId);
+            if (construction is null)
+                NeoTypeSources.PlaceCreatedRoot(client, plan, valueId, member);
+            else
+                NeoTypeSources.PlaceStaticConstructionRoot(client, plan, valueId, member, construction);
+            RecordAssignment(plan);
+            return valueId;
+        }
+
+        /// <summary>
+        /// The row a payload write stores: at the id the static holds, or a
+        /// first row's id.
+        /// </summary>
+        /// <param name="plan">The plan a payload's own rows are staged into; null when the payload carries none.</param>
+        /// <param name="currentValueId">The id the static holds and the row keeps, or null for a first row.</param>
+        private MemberValue PayloadRow(NeoWritePlan? plan, object? payload, bool freshRow, out string? currentValueId)
+        {
             NeoTimestamp nowIso = NeoTimestamp.Now();
             string valueId;
             NeoTimestamp createdAt = nowIso;
             MemberValue? previous = null;
-            string? currentValueId = freshRow ? null : PayloadValueId;
+            currentValueId = freshRow ? null : PayloadValueId;
             if (currentValueId is not null)
             {
                 valueId = currentValueId;
@@ -359,7 +409,8 @@ namespace NeoCompose.Runtime
                     : NeoScript.NSGetterEvaluator.StaticSlotId(member.id);
             }
 
-            client.StageWritablePayloadRows(plan, Ownership, payload);
+            if (plan is not null)
+                client.StageWritablePayloadRows(plan, Ownership, payload);
             MemberValue row = MemberValueFactory.Create(
                 member,
                 payload,
@@ -381,15 +432,7 @@ namespace NeoCompose.Runtime
                 throw new System.InvalidOperationException(
                     $"Static member '{member.name}' resolves to storage partition '{declaredMapKey ?? "main"}', but its existing value '{valueId}' is stamped '{row.mapKey ?? "main"}'.");
             }
-            client.StageInPlaceReplacement(plan, Ownership, row, member, beforeRemovals: beforeRemovals);
-            if (currentValueId is null)
-                Bind(plan, valueId);
-            if (construction is null)
-                NeoTypeSources.PlaceCreatedRoot(client, plan, valueId, member);
-            else
-                NeoTypeSources.PlaceStaticConstructionRoot(client, plan, valueId, member, construction);
-            RecordAssignment(plan);
-            return valueId;
+            return row;
         }
 
         private HashSet<string>? BindValueReference(NeoValueWritePayload payload)

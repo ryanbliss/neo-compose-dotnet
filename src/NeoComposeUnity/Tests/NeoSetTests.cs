@@ -416,6 +416,223 @@ namespace NeoCompose.Tests
             Assert.IsTrue(allies.Contains(ann));
         }
 
+        private enum Wide
+        {
+            W0, W1, W2, W3, W4, W5, W6, W7, W8, W9, W10, W11, W12, W13, W14, W15,
+            W16, W17, W18, W19, W20, W21, W22, W23, W24, W25, W26, W27, W28, W29, W30, W31,
+            W32, W33, W34, W35, W36, W37, W38, W39, W40, W41, W42, W43, W44, W45, W46, W47,
+        }
+
+        private static readonly string[] WideIds = Enumerable.Range(0, 48).Select(i => "wide-" + i).ToArray();
+        private static readonly Dictionary<string, Wide> WideById =
+            Enumerable.Range(0, 48).ToDictionary(i => WideIds[i], i => (Wide)i);
+
+        private static Wide WideOf(string id) => WideById[id];
+
+        private static string WideId(Wide wide) => WideIds[(int)wide];
+
+        /// <summary>
+        /// The Elements member widened to 48 options, as a set of
+        /// <see cref="Wide"/>, so long selections can be measured.
+        /// </summary>
+        private static NeoEnumSet<Wide> WideSet(TestProjectNeo app)
+        {
+            NeoEnumSet<Element> elements = app.Save.Elements;
+            elements.Add(Element.fire);
+            elements.Clear();
+            var client = ((INeoCollectionView)elements).CollectionClient!;
+            var node = (NeoMemberEnumWritable)((INeoCollectionView)elements).CollectionNode!;
+            Assert.IsTrue(client.TryGetEnum(((EnumMember)node.member).enumId, out NeoCompose.Runtime.Json.Enum? declared));
+            foreach (string id in WideIds)
+                declared!.options[id] = new EnumOption { text = id };
+            return new NeoEnumSet<Wide>(client, node, () => node, WideOf, WideId);
+        }
+
+        private static NeoReadOnlyEnumSet<Wide> DetachedWide(params int[] options) =>
+            new(options.Select(i => WideIds[i]).ToArray(), WideOf, WideId);
+
+        [Test]
+        [Explicit("Enum set measurement; run by name.")]
+        public void EnumSetMicroBenchmark()
+        {
+            using var app = LoadGeneratedClient();
+            NeoEnumSet<Wide> set = WideSet(app);
+            for (int i = 0; i < 40; i++)
+                set.Add((Wide)i);
+            NeoReadOnlyEnumSet<Wide> all = DetachedWide(Enumerable.Range(0, 48).ToArray());
+            NeoReadOnlyEnumSet<Wide> low = DetachedWide(Enumerable.Range(0, 20).ToArray());
+            NeoReadOnlyEnumSet<Wide> outside = DetachedWide(Enumerable.Range(40, 8).ToArray());
+            NeoReadOnlyEnumSet<Wide> small = DetachedWide(0, 1, 2);
+
+            void Time(string name, int reps, Func<int, bool> body)
+            {
+                int hits = 0;
+                for (int i = 0; i < reps / 10; i++)
+                    hits += body(i) ? 1 : 0;
+                double best = double.MaxValue;
+                for (int round = 0; round < 5; round++)
+                {
+                    var timer = System.Diagnostics.Stopwatch.StartNew();
+                    for (int i = 0; i < reps; i++)
+                        hits += body(i) ? 1 : 0;
+                    best = Math.Min(best, timer.Elapsed.TotalMilliseconds * 1e6 / reps);
+                }
+                TestContext.WriteLine($"EnumSetBench {name} ns/op={best:F1} hits={hits}");
+            }
+
+            Time("Contains40Hit", 200000, i => set.Contains((Wide)(i % 40)));
+            Time("Contains40Miss", 200000, i => set.Contains((Wide)(40 + i % 8)));
+            Time("TryGetValue40Hit", 200000, i => set.TryGetValue((Wide)(i % 40), out _));
+            Time("AddPresent40", 200000, i => set.Add((Wide)(i % 40)));
+            Time("RemoveAdd40", 4000, i => set.Remove((Wide)(i % 40)) && set.Add((Wide)(i % 40)));
+            Time("IsSubsetOf40Of48", 20000, _ => set.IsSubsetOf(all));
+            Time("IsSupersetOf40Of20", 20000, _ => set.IsSupersetOf(low));
+            Time("Overlaps40Disjoint8", 20000, _ => set.Overlaps(outside));
+            Time("SetEquals40", 20000, _ => set.SetEquals(all));
+            Time("UnionWithPresent20", 20000, _ =>
+            {
+                set.UnionWith(low);
+                return true;
+            });
+            Time("Contains3Hit", 200000, i => small.Contains((Wide)(i % 3)));
+            Time("Contains3Miss", 200000, i => small.Contains((Wide)(3 + i % 3)));
+            Assert.AreEqual(40, set.Count);
+        }
+
+        [Test]
+        public void WideEnumSetMembershipFollowsEveryWrite()
+        {
+            using var app = LoadGeneratedClient();
+            NeoEnumSet<Wide> set = WideSet(app);
+            for (int i = 0; i < 40; i++)
+                Assert.IsTrue(set.Add((Wide)i));
+            Assert.IsFalse(set.Add(Wide.W7));
+            Assert.IsTrue(set.Contains(Wide.W39));
+            Assert.IsFalse(set.Contains(Wide.W40));
+            NeoReadOnlyEnumSet<Wide> view = set.AsReadOnly();
+            Assert.IsTrue(view.Contains(Wide.W7));
+            long before = ((INeoCollectionView)set).CollectionClient!.WriteRevision;
+            Assert.IsFalse(set.Remove(Wide.W45));
+            Assert.IsFalse(set.Add(Wide.W3));
+            Assert.AreEqual(before, ((INeoCollectionView)set).CollectionClient!.WriteRevision, "a no-op writes nothing");
+            Assert.IsTrue(set.Remove(Wide.W7));
+            Assert.IsFalse(set.Contains(Wide.W7));
+            Assert.IsFalse(view.Contains(Wide.W7), "the read-only view sees the writable view's write");
+            Assert.IsFalse(view.TryGetValue(Wide.W7, out _));
+            Assert.IsTrue(set.Add(Wide.W45));
+            Assert.IsTrue(view.TryGetValue(Wide.W45, out Wide found));
+            Assert.AreEqual(Wide.W45, found);
+            Assert.AreEqual(Wide.W45, set.Last(), "an added option enumerates last");
+
+            // A write through another view replaces the array under this one.
+            var other = new NeoEnumSet<Wide>(((INeoCollectionView)set).CollectionClient!,
+                (NeoMemberEnumWritable)((INeoCollectionView)set).CollectionNode!,
+                () => (NeoMemberEnumWritable)((INeoCollectionView)set).CollectionNode!, WideOf, WideId);
+            Assert.IsTrue(other.Remove(Wide.W20));
+            Assert.IsFalse(set.Contains(Wide.W20));
+            Assert.IsTrue(other.Add(Wide.W7));
+            Assert.IsTrue(set.Contains(Wide.W7));
+            Assert.IsFalse(set.Add(Wide.W7));
+
+            Assert.IsTrue(set.IsSupersetOf(DetachedWide(0, 1, 2)));
+            Assert.IsFalse(set.IsSupersetOf(DetachedWide(0, 20)));
+            Assert.IsTrue(set.IsSupersetOf(DetachedWide()));
+            Assert.IsTrue(set.Overlaps(DetachedWide(46, 45)));
+            Assert.IsFalse(set.Overlaps(DetachedWide(20, 46, 47)));
+            Assert.IsFalse(set.Overlaps(DetachedWide()));
+            Assert.IsTrue(set.IsSubsetOf(DetachedWide(Enumerable.Range(0, 48).ToArray())));
+            Assert.IsFalse(set.IsSubsetOf(DetachedWide(Enumerable.Range(0, 40).ToArray())));
+            Assert.IsTrue(set.SetEquals(set.ToArray()));
+            Assert.IsTrue(set.IsSupersetOf(set));
+            Assert.IsFalse(set.IsProperSupersetOf(set));
+            Assert.IsTrue(set.IsProperSupersetOf(DetachedWide(0, 1, 2)));
+            Assert.IsFalse(set.IsProperSupersetOf(DetachedWide(0, 20)));
+            Assert.IsTrue(set.IsProperSupersetOf(DetachedWide()));
+            Assert.IsTrue(set.IsProperSubsetOf(DetachedWide(Enumerable.Range(0, 48).ToArray())));
+
+            set.SymmetricExceptWith(new[] { Wide.W0, Wide.W20, Wide.W20, Wide.W47 });
+            Assert.IsFalse(set.Contains(Wide.W0));
+            Assert.IsTrue(set.Contains(Wide.W20));
+            Assert.IsTrue(set.Contains(Wide.W47));
+            set.ExceptWith(new[] { Wide.W1, Wide.W2 });
+            Assert.IsFalse(set.Contains(Wide.W1));
+            set.IntersectWith(DetachedWide(3, 4, 47, 46));
+            CollectionAssert.AreEqual(new[] { Wide.W3, Wide.W4, Wide.W47 }, set.ToArray());
+            set.UnionWith(new[] { Wide.W46, Wide.W3, Wide.W0 });
+            CollectionAssert.AreEqual(new[] { Wide.W3, Wide.W4, Wide.W47, Wide.W46, Wide.W0 }, set.ToArray());
+            Assert.IsTrue(set.Contains(Wide.W0));
+            set.Clear();
+            Assert.IsFalse(set.Contains(Wide.W3));
+            Assert.IsFalse(view.Contains(Wide.W3));
+        }
+
+        [Test]
+        public void WideEnumSetReadsAnArgumentBeforeItsOwnSelection()
+        {
+            using var app = LoadGeneratedClient();
+            NeoEnumSet<Wide> set = WideSet(app);
+            for (int i = 0; i < 20; i++)
+                set.Add((Wide)i);
+
+            IEnumerable<Wide> RemovingTheLast()
+            {
+                set.Remove(Wide.W19);
+                for (int i = 0; i < 19; i++)
+                    yield return (Wide)i;
+            }
+
+            // As HashSet does: the selection compared is the one the argument left.
+            Assert.IsTrue(set.IsSubsetOf(RemovingTheLast()));
+            Assert.IsFalse(set.Contains(Wide.W19));
+        }
+
+        [Test]
+        public void WideEnumSetKeepsItsOwnCopyOfWrittenIds()
+        {
+            using var app = LoadGeneratedClient();
+            NeoEnumSet<Wide> set = WideSet(app);
+            var node = (NeoMemberEnumWritable)((INeoCollectionView)set).CollectionNode!;
+            string[] ids = WideIds.Take(20).ToArray();
+            node.Set(ids);
+            Assert.IsTrue(set.Contains(Wide.W5));
+
+            ids[5] = WideIds[40];
+
+            Assert.IsTrue(set.Contains(Wide.W5));
+            Assert.IsFalse(set.Contains(Wide.W40));
+            CollectionAssert.AreEqual(WideIds.Take(20).ToArray(), node.Selected());
+        }
+
+        [Test]
+        public void OptionIndexFollowsWritesOfDistinctIdsOnly()
+        {
+            string[] ids = Enumerable.Range(0, NeoOptionIndex.MinimumLength).Select(i => "o" + i).ToArray();
+            var index = new NeoOptionIndex(ids);
+            Assert.IsTrue(index.Holds("o0"));
+            Assert.IsTrue(index.Holds("o11"));
+            Assert.IsFalse(index.Holds("o12"));
+
+            string[] added = ids.Append("o12").ToArray();
+            Assert.IsTrue(index.MoveTo(added, "o12", added: true));
+            Assert.AreSame(added, index.Ids);
+            Assert.IsTrue(index.Holds("o12"));
+
+            string[] removed = added.Where(id => id != "o3").ToArray();
+            Assert.IsTrue(index.MoveTo(removed, "o3", added: false));
+            Assert.AreSame(removed, index.Ids);
+            Assert.IsFalse(index.Holds("o3"));
+            Assert.IsTrue(index.Holds("o4"));
+
+            // A repeated id survives removing its first copy, so the index stays on the array it describes.
+            string[] repeated = removed.Append("o4").ToArray();
+            var held = new NeoOptionIndex(repeated);
+            int first = Array.IndexOf(repeated, "o4");
+            string[] withoutFirst = repeated.Where((_, i) => i != first).ToArray();
+            Assert.IsFalse(held.MoveTo(withoutFirst, "o4", added: false));
+            Assert.AreSame(repeated, held.Ids);
+            Assert.IsTrue(held.Holds("o4"));
+        }
+
         [Test]
         public void NeoEnumSet_WritesOptionIds()
         {
@@ -566,6 +783,172 @@ namespace NeoCompose.Tests
 
             CollectionAssert.AreEqual(new double?[] { 3, 5 }, script.Numbers(LuckyValueId));
             Assert.AreEqual(false, script.Eval(Contains(lucky, Int(7), reference: false)));
+        }
+
+        /// <summary>
+        /// A stored Enum set holds option ids, which a script write commits
+        /// without a plan when no batch holds it. It must still notify once
+        /// per effective change, write nothing for a present Add or an absent
+        /// Remove, and keep its order.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void StoredEnumSet_ScriptWritesNotifyOncePerEffectiveChange(bool held)
+        {
+            using var script = new Script(BuildEnumSetProjectData());
+            var entry = new EnumTypeInfo { type = MemberKind.Enum, enumId = "moods", required = true };
+            var target = new WriteTarget
+            {
+                pointer = Ref("moods"),
+                typeInfo = new LookupTypeInfo { type = MemberKind.Lookup, required = true, entryTypeInfo = entry },
+                writability = WritabilityKind.Save,
+            };
+            Pointer Option(string id) => new ValuePointer
+            {
+                type = PointerKind.Value,
+                value = new Value { typeInfo = entry, value = new JArray(id) },
+            };
+            int notified = 0;
+            using var subscription = script.client.SubscribeWritableValue("moods", (_, _) => notified++);
+            long revision = script.client.WriteRevision;
+
+            void Run(string mutation, string? option, int expectedNotifications, params string[] expected)
+            {
+                int before = notified;
+                long beforeRevision = script.client.WriteRevision;
+                if (held)
+                    script.client.EnterScriptWrites();
+                try
+                {
+                    if (option is null)
+                        script.Mutate(target, mutation);
+                    else
+                        script.Mutate(target, mutation, Option(option));
+                }
+                finally
+                {
+                    if (held)
+                        script.client.ExitScriptWrites();
+                }
+                Assert.AreEqual(expectedNotifications, notified - before, $"{mutation} {option}");
+                if (expectedNotifications == 0)
+                    Assert.AreEqual(beforeRevision, script.client.WriteRevision, $"{mutation} {option} writes nothing");
+                CollectionAssert.AreEqual(expected, script.EntryIds("moods"), $"{mutation} {option}");
+            }
+
+            Run(CollectionMutationKind.Add, "sad", 1, "happy", "sad");
+            Run(CollectionMutationKind.Add, "sad", 0, "happy", "sad");
+            Run(CollectionMutationKind.Remove, "calm", 0, "happy", "sad");
+            Run(CollectionMutationKind.Add, "calm", 1, "happy", "sad", "calm");
+            Run(CollectionMutationKind.Remove, "happy", 1, "sad", "calm");
+            Run(CollectionMutationKind.Add, "happy", 1, "sad", "calm", "happy");
+            Run(CollectionMutationKind.Clear, null, 1);
+            Assert.AreEqual(false, script.Eval(Contains(Ref("moods"), Option("sad"), reference: false)));
+            Assert.Greater(script.client.WriteRevision, revision);
+        }
+
+        /// <summary>
+        /// A stored Enum set's direct writes match its held batch's: the same
+        /// entries, notifications and errors for an unknown option, a Clear
+        /// of an empty set, and reads between writes.
+        /// </summary>
+        [Test]
+        public void StoredEnumSet_DirectWritesMatchHeldWrites()
+        {
+            string Outcomes(bool held)
+            {
+                using var script = new Script(BuildEnumSetProjectData());
+                var entry = new EnumTypeInfo { type = MemberKind.Enum, enumId = "moods", required = true };
+                var target = new WriteTarget
+                {
+                    pointer = Ref("moods"),
+                    typeInfo = new LookupTypeInfo { type = MemberKind.Lookup, required = true, entryTypeInfo = entry },
+                    writability = WritabilityKind.Save,
+                };
+                Pointer Option(string id) => new ValuePointer
+                {
+                    type = PointerKind.Value,
+                    value = new Value { typeInfo = entry, value = new JArray(id) },
+                };
+                int notified = 0;
+                using var subscription = script.client.SubscribeWritableValue("moods", (_, _) => notified++);
+                var log = new System.Text.StringBuilder();
+
+                void Run(string mutation, string? option)
+                {
+                    int before = notified;
+                    long revision = script.client.WriteRevision;
+                    // A warm read before each write keeps the cached row in play.
+                    bool sad = (bool)script.Eval(Contains(Ref("moods"), Option("sad"), reference: false))!;
+                    string error = "";
+                    if (held)
+                        script.client.EnterScriptWrites();
+                    try
+                    {
+                        if (option is null)
+                            script.Mutate(target, mutation);
+                        else
+                            script.Mutate(target, mutation, Option(option));
+                    }
+                    catch (Exception e)
+                    {
+                        error = e.GetType().Name;
+                    }
+                    finally
+                    {
+                        if (held)
+                            script.client.ExitScriptWrites();
+                    }
+                    bool sadAfter = (bool)script.Eval(Contains(Ref("moods"), Option("sad"), reference: false))!;
+                    log.Append($"{mutation} {option}: {string.Join(",", script.EntryIds("moods"))} notified={notified - before} "
+                        + $"wrote={script.client.WriteRevision != revision} sad={sad}/{sadAfter} error={error}\n");
+                }
+
+                Run(CollectionMutationKind.Clear, null);
+                Run(CollectionMutationKind.Clear, null);
+                Run(CollectionMutationKind.Remove, "sad");
+                Run(CollectionMutationKind.Add, "sad");
+                Run(CollectionMutationKind.Add, "angry");
+                Run(CollectionMutationKind.Add, "happy");
+                Run(CollectionMutationKind.Remove, "sad");
+                Run(CollectionMutationKind.Add, "sad");
+                return log.ToString();
+            }
+
+            Assert.AreEqual(Outcomes(held: true), Outcomes(held: false));
+        }
+
+        /// <summary><see cref="BuildProjectData"/> with a Save Enum set, Moods, holding happy.</summary>
+        private static ProjectData BuildEnumSetProjectData()
+        {
+            ProjectData data = BuildProjectData();
+            data.enums["moods"] = new NeoCompose.Runtime.Json.Enum
+            {
+                id = "moods",
+                projectId = "project-sets",
+                name = "Moods",
+                options = new Dictionary<string, EnumOption>
+                {
+                    ["happy"] = new EnumOption { text = "Happy" },
+                    ["sad"] = new EnumOption { text = "Sad" },
+                    ["calm"] = new EnumOption { text = "Calm" },
+                },
+                optionKeyOrder = new List<string> { "happy", "sad", "calm" },
+            };
+            data.members["moods-member"] = new EnumMember
+            {
+                id = "moods-member",
+                name = "Moods",
+                kind = MemberKind.Enum,
+                enumId = "moods",
+                Selection = NeoMemberSelectionKind.Multi,
+                Requirement = NeoMemberRequirementKind.Required,
+                projectId = "project-sets",
+            };
+            ((ObjectMemberValue)data.values["root-save-value"]).value!["Moods"] = "moods";
+            data.values["moods"] = new ArrayMemberValue { id = "moods", value = new[] { "happy" } };
+            data.classes["save-root-class"].schema["Moods"] = "moods-member";
+            return data;
         }
 
         /// <summary>
