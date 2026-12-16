@@ -8,6 +8,8 @@
 - Enum sets no longer scan their selection on every lookup. On a set holding 40 of 48 options, `Contains` on a `NeoEnumSet` takes 23 ns for a hit where it took 74 ns and 19 ns for a miss where it took 154 ns. `Overlaps` and `IsSupersetOf` take about a quarter and 40% of the time they took. In NeoScript, comparing two enum sets (`Overlaps`, `IsSubsetOf`, `IsSupersetOf`) takes about 2% of the time it took, and a stored enum set write takes about 12%.
 - `d.Keys.Contains(.Option)` and the other key lookups on a dictionary keyed by an enum now accept an enum value at every entry point. `Keys.Contains` used to throw `InvalidCastException`.
 - A long session no longer grows memory with every interface field read, collection interface call or generic static call from NeoScript. Each such call used to register a temporary object that the client held until the schema changed.
+- Disposing a `NeoClient` now lets the garbage collector reclaim it after it ran a NeoScript closure with no receiver. One cache key shared by every client used to hold each such client for the life of the process.
+- `NeoMemberEnumWritable.Set` copies the option ids it is given. Editing the array after the call no longer changes the stored selection without a write.
 
 ## [0.86.0] - 2026-12-16
 

@@ -92,7 +92,7 @@ namespace NeoCompose.Runtime.Json
         internal TypeBinding? closedDelegateType;
         // The last member target this literal bound, reused while its receiver
         // and type match (see NSGetterEvaluator.EvalMemberTargetLiteral).
-        internal NeoDelegateValue? boundMemberTarget;
+        internal NeoScript.NSGetterEvaluator.BoundMemberTarget? boundMemberTarget;
     }
 
     /// <summary>Mirror of <c>INSPointerOperation</c>.</summary>

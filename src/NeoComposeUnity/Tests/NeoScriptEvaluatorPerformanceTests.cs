@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
@@ -50,6 +51,14 @@ namespace NeoCompose.Tests
             int sites = client.SchemaResolutionSiteCount;
             Assert.AreEqual(pinned, function.InvokeStatic(none));
             Assert.AreEqual(sites, client.SchemaResolutionSiteCount);
+        }
+
+        [Test]
+        public void ClosedClientIsCollectedAfterEveryProbe()
+        {
+            Assert.That(
+                NeoScriptProbeFixture.HeldAfterClose(Path.Combine(PackageRoot, "evaluator-performance-export.json"), null, Probes()),
+                Is.False);
         }
 
         [Test]
@@ -126,6 +135,36 @@ namespace NeoCompose.Tests
 
         internal static JObject Source(string sourcePath) =>
             JObject.Parse(File.ReadAllText(sourcePath));
+
+        /// <summary>
+        /// Runs <paramref name="names"/> twice on a client of its own, closes
+        /// it and reports whether anything still holds it. Every client of a
+        /// project shares its IR, so nothing a run leaves on the IR may hold
+        /// the client that ran it.
+        /// </summary>
+        internal static bool HeldAfterClose(string exportPath, string? localePath, IEnumerable<string> names)
+        {
+            WeakReference closed = WeakLifetime.OnTemporaryStack(() => RunAndClose(exportPath, localePath, names));
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            return closed.IsAlive;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference RunAndClose(string exportPath, string? localePath, IEnumerable<string> names)
+        {
+            NeoClient client = Client(exportPath, localePath);
+            object?[] none = Array.Empty<object?>();
+            foreach (string name in names)
+            {
+                NeoMemberNSFunction function = Function(client, name);
+                function.InvokeStatic(none);
+                function.InvokeStatic(none);
+            }
+            client.Dispose();
+            return new WeakReference(client);
+        }
 
         private sealed class LocaleSource : INeoLocalizationLocaleFileSource
         {

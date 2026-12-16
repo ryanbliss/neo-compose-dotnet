@@ -47,6 +47,52 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void ScalarWriteFromOnChanged_CommitsOnlyItsOwnLeaf()
+        {
+            NeoClient client = BuildClient();
+            client.LoadValuePartition("scores:rules-class");
+            NeoStaticBinding count = NeoGeneratedTypesSupport.StaticBinding(
+                client,
+                "static-count",
+                NeoValueOwnership.Session);
+            NeoStaticBinding score = NeoGeneratedTypesSupport.StaticBinding(
+                client,
+                "static-score",
+                NeoValueOwnership.Save);
+            // A first write joins the store through a plan; later scalar
+            // writes replace the stored leaf through the shared commit scratch.
+            count.SetValue(NeoGeneratedTypesSupport.Value(1));
+            score.SetValue(NeoGeneratedTypesSupport.Value(1));
+            string countId = count.ValueId!;
+            string scoreId = score.ValueId!;
+
+            var heardCounts = new List<double>();
+            var heardScores = new List<double>();
+            count.GetRequiredNode<NeoMemberInt>().OnChanged += _ =>
+            {
+                heardCounts.Add(StoredNumber(client, NeoValueOwnership.Session, countId));
+                // Write once, so a replayed outer row fails an assert instead of recursing.
+                if (heardCounts.Count == 1)
+                    score.SetValue(NeoGeneratedTypesSupport.Value(20));
+            };
+            score.GetRequiredNode<NeoMemberInt>().OnChanged += _ =>
+                heardScores.Add(StoredNumber(client, NeoValueOwnership.Save, scoreId));
+
+            count.SetValue(NeoGeneratedTypesSupport.Value(9));
+
+            CollectionAssert.AreEqual(new[] { 9d }, heardCounts, "count listener calls");
+            CollectionAssert.AreEqual(new[] { 20d }, heardScores, "score listener calls");
+            Assert.AreEqual(9d, StoredNumber(client, NeoValueOwnership.Session, countId));
+            Assert.AreEqual(20d, StoredNumber(client, NeoValueOwnership.Save, scoreId));
+        }
+
+        private static double StoredNumber(NeoClient client, NeoValueOwnership ownership, string valueId)
+        {
+            Assert.IsTrue(client.TryGetValue(ownership, valueId, out NumberMemberValue? row));
+            return row!.value!.Value;
+        }
+
+        [Test]
         public void OptionalSaveScalar_MaterializesBindingPersistsAndBecomesCollectableAfterClear()
         {
             NeoClient client = BuildClient();

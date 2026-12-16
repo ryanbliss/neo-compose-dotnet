@@ -93,7 +93,7 @@ namespace NeoCompose.Runtime.NeoScript
         // A synchronous body's scope is idle again before the body's next
         // call, so one retained scope serves every call but a recursive one.
         // The scope stays on the layout and a flag tracks its use, so a call
-        // stores no reference into the layout (Mono write-barriers each one).
+        // stores no reference into the layout (each one pays a GC write barrier).
         // A plain flag, like the IR's other caches: evaluation is single-threaded.
         private NeoScriptScope? pooledScope;
         private bool pooledScopeInUse;
@@ -741,11 +741,12 @@ namespace NeoCompose.Runtime.NeoScript
 
         private readonly NeoScriptScopeLayout? layout;
         // A layout slot holds a value, or a number no box holds. The two live
-        // in separate arrays: Mono write-barriers a struct with a reference
-        // field as a range copy, a lone reference as one card mark, and a
-        // number not at all. A value sits in a struct because an object[]
-        // store runs Mono's covariance-checking helper, and a field store
-        // skips it; a constant null stored in a field also skips the barrier.
+        // in separate arrays: the GC write barrier treats a struct with a
+        // reference field as a range copy, a lone reference as one card mark,
+        // and a number not at all. A value sits in a struct because an
+        // object[] store runs the runtime's covariance check, and a field
+        // store skips it; a constant null stored in a field also skips the
+        // barrier.
         private struct Slot
         {
             internal object? value;

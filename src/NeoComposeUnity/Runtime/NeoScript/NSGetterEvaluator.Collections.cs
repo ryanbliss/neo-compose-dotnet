@@ -39,8 +39,9 @@ namespace NeoCompose.Runtime.NeoScript
             value is not null && detachedCollectionAliases.Find(value) is not null;
 
         /// <summary>
-        /// Drops the weak tables' remembered answers when a client goes
-        /// away, so none keeps one of its collections alive.
+        /// Drops the weak tables' remembered answers and the spare snapshot
+        /// when a client goes away, so none keeps its collections or its
+        /// schema alive.
         /// </summary>
         internal static void ForgetRecentCollections()
         {
@@ -50,6 +51,8 @@ namespace NeoCompose.Runtime.NeoScript
             enumValues.Forget();
             orderedResults.Forget();
             CollectionVersions.Forget();
+            enumShapes.Forget();
+            spareCountSnapshot = null;
         }
 
         /// <summary>Drops the weak tables' remembered answers for one evicted value.</summary>

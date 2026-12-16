@@ -296,14 +296,7 @@ namespace NeoCompose.Runtime
             List<NeoWriteBatch.HeldLeaf> leaves = commitLeavesScratch;
             foreach (var pair in plan.Rows)
                 leaves.Add(new NeoWriteBatch.HeldLeaf(pair.Key.ownership, pair.Value!, plan.ChangedField(pair.Key)));
-            try
-            {
-                CommitLeaves(leaves, plan, plan.HeldBy is not null);
-            }
-            finally
-            {
-                leaves.Clear();
-            }
+            CommitLeaves(leaves, plan, plan.HeldBy is not null);
             return true;
         }
 
@@ -334,15 +327,32 @@ namespace NeoCompose.Runtime
                 if (owned.MoveNext())
                     return false;
             }
-            ThrowIfUserWrite(ownership);
-            CheckDelegateRow(ownership, next);
-            ThrowIfDepartedWrite(next.id);
-            ThrowIfConstantWrite(next.id);
+            CheckLeafWrite(ownership, next);
             if (next.genericBindings is null && next.typeSource is null)
             {
                 next.genericBindings = previous.genericBindings;
                 next.typeSource = previous.typeSource;
             }
+            CommitLeafNow(ownership, next, replacement: true, committed);
+            return true;
+        }
+
+        /// <summary>The refusals a plan's staging raises for a write of <paramref name="next"/>.</summary>
+        private void CheckLeafWrite(NeoValueOwnership ownership, MemberValue next)
+        {
+            ThrowIfUserWrite(ownership);
+            CheckDelegateRow(ownership, next);
+            ThrowIfDepartedWrite(next.id);
+            ThrowIfConstantWrite(next.id);
+        }
+
+        /// <summary>
+        /// Commits one checked leaf no plan staged, now, even while a script
+        /// batch is held.
+        /// </summary>
+        private void CommitLeafNow(
+            NeoValueOwnership ownership, MemberValue next, bool replacement, INeoPlanCallback? committed)
+        {
             NeoScript.NSGetterEvaluator.InvalidateStoredEquality(this, ownership, next.id, next);
             bool held = scriptWriteBatch is not null;
             if (held)
@@ -351,15 +361,13 @@ namespace NeoCompose.Runtime
             leaves.Add(new NeoWriteBatch.HeldLeaf(ownership, next, null));
             try
             {
-                CommitLeaves(leaves, null, heldByScript: false, replacement: true, committed);
+                CommitLeaves(leaves, null, heldByScript: false, replacement, committed);
             }
             finally
             {
-                leaves.Clear();
                 if (held)
                     commitsUnderScriptBatch--;
             }
-            return true;
         }
 
         /// <summary>
@@ -393,26 +401,8 @@ namespace NeoCompose.Runtime
         /// <param name="committed">Runs where the plan's commit callbacks run.</param>
         internal void CommitOptionArrayLeaf(NeoValueOwnership ownership, ArrayMemberValue next, INeoPlanCallback committed)
         {
-            ThrowIfUserWrite(ownership);
-            CheckDelegateRow(ownership, next);
-            ThrowIfDepartedWrite(next.id);
-            ThrowIfConstantWrite(next.id);
-            NeoScript.NSGetterEvaluator.InvalidateStoredEquality(this, ownership, next.id, next);
-            bool held = scriptWriteBatch is not null;
-            if (held)
-                commitsUnderScriptBatch++;
-            List<NeoWriteBatch.HeldLeaf> leaves = commitLeavesScratch;
-            leaves.Add(new NeoWriteBatch.HeldLeaf(ownership, next, null));
-            try
-            {
-                CommitLeaves(leaves, null, heldByScript: false, committed: committed);
-            }
-            finally
-            {
-                leaves.Clear();
-                if (held)
-                    commitsUnderScriptBatch--;
-            }
+            CheckLeafWrite(ownership, next);
+            CommitLeafNow(ownership, next, replacement: false, committed);
         }
 
         /// <summary>
@@ -446,7 +436,9 @@ namespace NeoCompose.Runtime
         /// <summary>
         /// Stores and publishes leaves <see cref="ReplacesStoredLeaf"/>
         /// admitted, in the order <see cref="CommitPreparedPlan"/> commits a
-        /// plan's rows.
+        /// plan's rows. It empties <paramref name="leaves"/> before any
+        /// notification that can commit again, so a commit a listener makes
+        /// finds <see cref="commitLeavesScratch"/> empty.
         /// </summary>
         /// <param name="plan">The plan that staged them, whose callbacks run, if one did.</param>
         /// <param name="heldByScript">Whether a held script batch staged them: its own commits are not foreign to it.</param>
@@ -532,6 +524,7 @@ namespace NeoCompose.Runtime
             {
                 changed.Clear();
                 listenerRows.Clear();
+                leaves.Clear();
                 commitScratchInUse = false;
                 try
                 {

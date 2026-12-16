@@ -76,6 +76,23 @@ namespace NeoCompose.Tests
             }
         }
 
+        [Test]
+        public void ClosedClientIsCollectedAfterEveryCase()
+        {
+            var names = new List<string>();
+            foreach (JProperty pinned in NeoScriptProbeFixture.Source(Path.Combine(PackageRoot, "evaluator-parity-source.json"))["returns"]!.Children<JProperty>())
+            {
+                if (!KnownFailures.ContainsKey(pinned.Name))
+                    names.Add(pinned.Name);
+            }
+            Assert.That(
+                NeoScriptProbeFixture.HeldAfterClose(
+                    Path.Combine(PackageRoot, "evaluator-parity-export.json"),
+                    Path.Combine(PackageRoot, "evaluator-parity-export.locale.json"),
+                    names),
+                Is.False);
+        }
+
         [TestCaseSource(nameof(Cases))]
         public void CaseReturnsItsPinnedValueOnEveryRun(string name, object? expected)
         {

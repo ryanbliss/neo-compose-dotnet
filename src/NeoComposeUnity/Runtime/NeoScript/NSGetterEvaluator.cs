@@ -3069,8 +3069,10 @@ namespace NeoCompose.Runtime.NeoScript
             }
             // Compare the held copy's own fields: a row that stores it may
             // have rebound them since.
-            if (reuse
-                && vp.boundMemberTarget is { } last
+            BoundMemberTarget? bound = reuse ? vp.boundMemberTarget : null;
+            object resolution = ctx.client.SchemaResolution;
+            if (bound is { target: { } last }
+                && ReferenceEquals(bound.resolution, resolution)
                 && delegateType is not null
                 && ReferenceEquals(last.delegateType, delegateType)
                 && last.valueId == valueId
@@ -3084,8 +3086,34 @@ namespace NeoCompose.Runtime.NeoScript
             callable.delegateType = delegateType;
             callable.valueId = valueId;
             if (reuse)
-                vp.boundMemberTarget = callable;
+            {
+                bound ??= vp.boundMemberTarget = new BoundMemberTarget();
+                if (!ReferenceEquals(bound.resolution, resolution))
+                {
+                    bound.resolution = resolution;
+                    ctx.client.RememberSchemaResolutionSite(bound);
+                }
+                bound.target = callable;
+            }
             return callable;
+        }
+
+        /// <summary>
+        /// The copy <see cref="EvalMemberTargetLiteral"/> last bound at a
+        /// site. A call caches the function it resolved on the copy, which
+        /// holds the client, so the client forgets it as it does any site.
+        /// </summary>
+        internal sealed class BoundMemberTarget : ISchemaResolutionSite
+        {
+            /// <summary>The schema resolution <see cref="target"/> was bound under.</summary>
+            internal object? resolution;
+            internal NeoDelegateValue? target;
+
+            void ISchemaResolutionSite.ForgetResolution()
+            {
+                resolution = null;
+                target = null;
+            }
         }
 
         /// <summary>A variable read, following a row-backed or attached alias.</summary>
@@ -12441,16 +12469,18 @@ namespace NeoCompose.Runtime.NeoScript
                     Count = -1;
                     return;
                 }
+                // A kept run's entries are still held when its count is the only one left.
+                int held = Math.Max(Count, keptCount);
                 keptCount = -1;
                 keptRef = null;
                 keptClient = null;
                 keptSchema = null;
                 keptList = null;
-                if (Count > 0)
+                if (held > 0)
                 {
-                    Array.Clear(raws, 0, Count);
+                    Array.Clear(raws, 0, held);
                     if (rows is not null)
-                        Array.Clear(rows, 0, Math.Min(Count, rows.Length));
+                        Array.Clear(rows, 0, Math.Min(held, rows.Length));
                 }
                 entryMember = null;
                 slotLookup = null;

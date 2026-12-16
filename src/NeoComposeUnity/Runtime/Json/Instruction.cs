@@ -299,7 +299,7 @@ namespace NeoCompose.Runtime.Json
     }
 
     /// <summary>Mirror of the P50 <c>forEach</c> instruction.</summary>
-    public sealed class ForEachInstruction : Instruction
+    public sealed class ForEachInstruction : Instruction, ISchemaResolutionSite
     {
         public ForEachInstruction()
             : base(InstructionCode.ForEach)
@@ -316,6 +316,19 @@ namespace NeoCompose.Runtime.Json
         /// <summary>The executor's loop state from the last run that completed, reused by the next.</summary>
         [Newtonsoft.Json.JsonIgnore]
         internal object? idleState;
+        /// <summary>
+        /// The client whose run parked <see cref="idleState"/>. The state
+        /// keeps that run's list entries, so the client forgets it as it
+        /// does any site.
+        /// </summary>
+        [Newtonsoft.Json.JsonIgnore]
+        internal object? idleStateClient;
+
+        void ISchemaResolutionSite.ForgetResolution()
+        {
+            idleState = null;
+            idleStateClient = null;
+        }
     }
 
     /// <summary>Exits the nearest enclosing loop or switch.</summary>

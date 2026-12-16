@@ -877,7 +877,8 @@ namespace NeoCompose.Runtime
 
         // A long selection's membership, built for one stored array. A write
         // replaces the array rather than editing it, so another array is
-        // another selection. A short one is searched instead.
+        // another selection. A short one is searched instead. Like the rest
+        // of a set, it is for the thread that owns the client.
         private const int IndexedSelection = 12;
         private string[]? indexedIds;
         private HashSet<string>? indexedOptions;
@@ -967,7 +968,12 @@ namespace NeoCompose.Runtime
             return true;
         }
 
-        public bool IsSubsetOf(IEnumerable<TEnum> other) => AllIn(OptionIds, KeysOf(other));
+        public bool IsSubsetOf(IEnumerable<TEnum> other)
+        {
+            // The other side first: enumerating it can change this set.
+            HashSet<string> keys = KeysOf(other);
+            return AllIn(OptionIds, keys);
+        }
 
         public bool IsProperSubsetOf(IEnumerable<TEnum> other)
         {
@@ -990,7 +996,19 @@ namespace NeoCompose.Runtime
             return true;
         }
 
-        public bool IsProperSupersetOf(IEnumerable<TEnum> other) => NeoSetAlgebra.IsProperSupersetOf(this, other);
+        public bool IsProperSupersetOf(IEnumerable<TEnum> other)
+        {
+            HashSet<string> keys = KeysOf(other);
+            if (Count <= keys.Count)
+                return false;
+            string[] ids = OptionIds;
+            foreach (string key in keys)
+            {
+                if (!Holds(ids, key))
+                    return false;
+            }
+            return true;
+        }
 
         public bool Overlaps(IEnumerable<TEnum> other)
         {
@@ -1117,7 +1135,7 @@ namespace NeoCompose.Runtime
         {
             var writableNode = getWritableNode();
             BindWritableNode(writableNode);
-            writableNode.Set(optionIds);
+            writableNode.Set(optionIds, owned: true);
         }
 
         public bool IsReadOnly => isReadOnly?.Invoke() ?? false;

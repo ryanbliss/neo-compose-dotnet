@@ -182,6 +182,7 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         // A spare snapshot for CountListMatches. A nested count takes a new one.
+        // It keeps its last list's node, so a disposed client drops it.
         [ThreadStatic]
         private static CollectionSnapshot? spareCountSnapshot;
 

@@ -545,6 +545,9 @@ namespace NeoCompose.Tests
             Assert.IsTrue(set.SetEquals(set.ToArray()));
             Assert.IsTrue(set.IsSupersetOf(set));
             Assert.IsFalse(set.IsProperSupersetOf(set));
+            Assert.IsTrue(set.IsProperSupersetOf(DetachedWide(0, 1, 2)));
+            Assert.IsFalse(set.IsProperSupersetOf(DetachedWide(0, 20)));
+            Assert.IsTrue(set.IsProperSupersetOf(DetachedWide()));
             Assert.IsTrue(set.IsProperSubsetOf(DetachedWide(Enumerable.Range(0, 48).ToArray())));
 
             set.SymmetricExceptWith(new[] { Wide.W0, Wide.W20, Wide.W20, Wide.W47 });
@@ -561,6 +564,43 @@ namespace NeoCompose.Tests
             set.Clear();
             Assert.IsFalse(set.Contains(Wide.W3));
             Assert.IsFalse(view.Contains(Wide.W3));
+        }
+
+        [Test]
+        public void WideEnumSetReadsAnArgumentBeforeItsOwnSelection()
+        {
+            using var app = LoadGeneratedClient();
+            NeoEnumSet<Wide> set = WideSet(app);
+            for (int i = 0; i < 20; i++)
+                set.Add((Wide)i);
+
+            IEnumerable<Wide> RemovingTheLast()
+            {
+                set.Remove(Wide.W19);
+                for (int i = 0; i < 19; i++)
+                    yield return (Wide)i;
+            }
+
+            // As HashSet does: the selection compared is the one the argument left.
+            Assert.IsTrue(set.IsSubsetOf(RemovingTheLast()));
+            Assert.IsFalse(set.Contains(Wide.W19));
+        }
+
+        [Test]
+        public void WideEnumSetKeepsItsOwnCopyOfWrittenIds()
+        {
+            using var app = LoadGeneratedClient();
+            NeoEnumSet<Wide> set = WideSet(app);
+            var node = (NeoMemberEnumWritable)((INeoCollectionView)set).CollectionNode!;
+            string[] ids = WideIds.Take(20).ToArray();
+            node.Set(ids);
+            Assert.IsTrue(set.Contains(Wide.W5));
+
+            ids[5] = WideIds[40];
+
+            Assert.IsTrue(set.Contains(Wide.W5));
+            Assert.IsFalse(set.Contains(Wide.W40));
+            CollectionAssert.AreEqual(WideIds.Take(20).ToArray(), node.Selected());
         }
 
         [Test]

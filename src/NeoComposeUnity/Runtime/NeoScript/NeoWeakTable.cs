@@ -10,13 +10,14 @@ namespace NeoCompose.Runtime.NeoScript
 {
     /// <summary>
     /// A <see cref="ConditionalWeakTable{TKey, TValue}"/> that remembers its
-    /// latest answers. A weak-table lookup takes a lock and costs about 40 ns
-    /// under Unity's Mono, and the evaluator asks about the same few
-    /// collections on every expression. A remembered key answers from one
-    /// slot, direct-mapped by identity hash, which Mono's non-moving GC
-    /// derives from the address without a call. A slot holds its key and
-    /// value strongly until another key takes it or <see cref="Forget"/>
-    /// runs. The evaluator runs on one thread, and so must every caller.
+    /// latest answers. A weak-table lookup takes a lock and costs about 40 ns,
+    /// and the evaluator asks about the same few collections on every
+    /// expression. A remembered key answers from one slot, direct-mapped by
+    /// identity hash, which never changes for an object on either of Unity's
+    /// runtimes. A slot holds its key and value strongly until another key
+    /// takes it or <see cref="Forget"/> runs. A slot is two references
+    /// written with no lock: the evaluator runs on one thread, as its
+    /// pooled state already requires, and so must every caller.
     /// </summary>
     internal sealed class NeoWeakTable<TKey, TValue>
         where TKey : class

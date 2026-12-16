@@ -1675,6 +1675,11 @@ namespace NeoCompose.Runtime
                 CloseForEach(state, scope, ctx, true);
                 state.Park();
                 instruction.idleState = state;
+                if (!ReferenceEquals(instruction.idleStateClient, client))
+                {
+                    instruction.idleStateClient = client;
+                    client.RememberSchemaResolutionSite(instruction);
+                }
                 return result;
             }
             catch (Exception error)
