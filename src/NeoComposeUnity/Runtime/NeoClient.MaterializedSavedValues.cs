@@ -41,6 +41,18 @@ namespace NeoCompose.Runtime
             // mutable state, by position. A parameter bound from one is tainted.
             internal readonly Dictionary<object, bool[]> ArgumentTaint =
                 new(NeoScript.NSGetterEvaluator.ReferenceEqualityComparer.Instance);
+
+            /// <summary>Empties the scope for the next root.</summary>
+            internal void Reset()
+            {
+                Parent = null;
+                RootId = null!;
+                OwnRows.Clear();
+                MutableRows.Clear();
+                MutableObjects.Clear();
+                TaintedLocals.Clear();
+                ArgumentTaint.Clear();
+            }
         }
 
         private SavedValueScope? savedValueScope;
@@ -89,15 +101,12 @@ namespace NeoCompose.Runtime
                 client.savedValueScope = scope.Parent;
                 client.readFrame = outerFrame;
                 // The expansion took its own set of saved ids before unwinding.
-                if (client.spareSavedValueScope is not null || scope.OwnRows.Count > 64)
+                if (!client.isInitializingVirtualInstanceValues || client.spareSavedValueScope is not null
+                    || scope.OwnRows.Count > 64)
+                {
                     return;
-                scope.Parent = null;
-                scope.RootId = null!;
-                scope.OwnRows.Clear();
-                scope.MutableRows.Clear();
-                scope.MutableObjects.Clear();
-                scope.TaintedLocals.Clear();
-                scope.ArgumentTaint.Clear();
+                }
+                scope.Reset();
                 client.spareSavedValueScope = scope;
             }
         }

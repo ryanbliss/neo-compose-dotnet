@@ -142,6 +142,16 @@ namespace NeoCompose.Runtime
                 internal NeoValueOwnership Ownership;
                 internal readonly Dictionary<string, ReplayDefaultMember> Members = new(StringComparer.Ordinal);
                 internal readonly Dictionary<string, DefaultChild> Children = new(StringComparer.Ordinal);
+
+                /// <summary>Empties the builder for the next root's graph.</summary>
+                internal void Reset()
+                {
+                    Row = null!;
+                    Rows = null;
+                    Path = null!;
+                    Members.Clear();
+                    Children.Clear();
+                }
             }
 
             internal sealed class DefaultChild
@@ -340,13 +350,7 @@ namespace NeoCompose.Runtime
                 classes.Clear();
                 indexedCounts.Clear();
                 while (used > 0)
-                {
-                    var builder = builderSlots[--used];
-                    builder.Row = null!;
-                    builder.Rows = null;
-                    builder.Path = null!;
-                    builder.Members.Clear();
-                }
+                    builderSlots[--used].Reset();
                 client.spareDefaultGraph = this;
             }
         }

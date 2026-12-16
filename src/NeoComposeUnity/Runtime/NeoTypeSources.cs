@@ -2242,24 +2242,22 @@ namespace NeoCompose.Runtime
         /// commit once the construction publishes: its typeSource may name
         /// a staged row.
         /// </summary>
-        internal static List<MemberValue>? PlaceConstructed(NeoClient client, ObjectMemberValue root, IReadOnlyList<MemberValue> rows) =>
-            PlaceConstructedRows(client, rows, new[] { OwnerlessPosition(root.id) });
-
-        /// <summary>Places a graph using the index preparation already built.</summary>
+        /// <param name="staged">The rows by id, when preparing the graph already indexed them.</param>
+        /// <param name="localReplay">Whether a replay built every row here, so the rows may already sit as placed.</param>
         internal static List<MemberValue>? PlaceConstructed(
-            NeoClient client, ObjectMemberValue root, List<MemberValue> rows,
-            Dictionary<string, MemberValue> staged, bool localReplay)
+            NeoClient client, ObjectMemberValue root, IReadOnlyList<MemberValue> rows,
+            Dictionary<string, MemberValue>? staged = null, bool localReplay = false)
         {
-            bool alreadyPlaced = localReplay && NeedsNoConstructionPlacement(client, root, staged);
+            bool alreadyPlaced = localReplay && staged is not null && NeedsNoConstructionPlacement(client, root, staged);
             if (alreadyPlaced && !NeoClient.VerifiesReplayShortcuts)
                 return null;
             // Binding delegates added imported rows. An import must be read
             // after commit and copied on change, never treated as staged.
-            if (staged.Count != rows.Count)
+            if (staged is not null && staged.Count != rows.Count)
             {
                 staged.Clear();
-                foreach (MemberValue row in rows)
-                    staged.Add(row.id, row);
+                for (int i = 0; i < rows.Count; i++)
+                    staged.Add(rows[i].id, rows[i]);
             }
             return PlaceConstructedRows(client, rows, new[] { OwnerlessPosition(root.id) }, staged, alreadyPlaced);
         }
@@ -2319,7 +2317,7 @@ namespace NeoCompose.Runtime
             // Only a recorded row can need placement. During replay, an
             // argument borrowed from an immutable class or one of the root's
             // own fields already has the placement ArgumentRow would keep.
-            bool replay = client.IsReplayingVirtualInstance && !NeoClient.VerifiesReplayShortcuts;
+            bool replay = client.IsReplayingVirtualInstance;
             bool needsPlacement = false;
             for (int i = 0; i < constructor.argumentTypes.Length; i++)
             {
@@ -2337,7 +2335,8 @@ namespace NeoCompose.Runtime
                 needsPlacement = true;
                 break;
             }
-            if (!needsPlacement)
+            // Tests place a replay's arguments anyway, and no row may change.
+            if (!needsPlacement && !(replay && NeoClient.VerifiesReplayShortcuts))
                 return null;
 
             MemberValueBase? Lookup(string id) => client.TryGetValue(NeoValueOwnership.Session, id, out MemberValue? row) ? row : null;
@@ -2358,7 +2357,9 @@ namespace NeoCompose.Runtime
                         root.typeSource.ValueId is string originId ? Lookup(originId) : null)), Lookup)!;
             PlaceClassRow(client, root, constructor.classId, position, root.typeSource is null,
                 null, (argument, _) => positions.Add(argument), Lookup, constructorArguments: true, fields: false, argumentRows: ArgumentRow);
-            return positions.Count == 0 ? null : PlaceConstructedRows(client, Array.Empty<MemberValue>(), positions);
+            return positions.Count == 0
+                ? null
+                : PlaceConstructedRows(client, Array.Empty<MemberValue>(), positions, alreadyPlaced: !needsPlacement);
         }
 
         private static List<MemberValue>? PlaceConstructedRows(
@@ -2388,10 +2389,11 @@ namespace NeoCompose.Runtime
                     return null;
                 // Place never descends into an untyped leaf. A clean leaf
                 // needs neither a visit nor a place on the pending stack.
-                return client.IsReplayingVirtualInstance && !NeoClient.VerifiesReplayShortcuts && row.typeSource is null
-                    && row.genericBindings is null && row.valueType is null && IsUntyped(row)
-                    ? null : row;
+                return !NeoClient.VerifiesReplayShortcuts && IsCleanReplayedLeaf(row) ? null : row;
             }
+            bool IsCleanReplayedLeaf(MemberValue row) =>
+                client.IsReplayingVirtualInstance && row.typeSource is null
+                && row.genericBindings is null && row.valueType is null && IsUntyped(row);
             var graph = new RowsGraph(
                 Lookup,
                 id => unordered is not null && unordered.TryGetValue(id, out List<string>? entries)
@@ -2399,7 +2401,8 @@ namespace NeoCompose.Runtime
                     : client.EnumerateContainerMemberValueIds(NeoValueOwnership.Session, id));
             Walk(client, graph, positions, placed =>
             {
-                if (alreadyPlaced && Changes(placed))
+                // Tests visit what a game skips, and none of it may change.
+                if ((alreadyPlaced || (placed.Row is MemberValue leaf && IsCleanReplayedLeaf(leaf))) && Changes(placed))
                     throw new InvalidOperationException($"Constructed row '{placed.RowId}' still needs placement.");
                 if (staged.ContainsKey(placed.RowId) || !Changes(placed))
                 {

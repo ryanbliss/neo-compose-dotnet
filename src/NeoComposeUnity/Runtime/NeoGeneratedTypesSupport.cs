@@ -6932,9 +6932,9 @@ namespace NeoCompose.Runtime
                 null,
                 valueOwnership: NeoValueOwnership.Session);
             // A replay drops its context with its root. Its frames have all
-            // exited by then, so the next root can run on the same stack.
-            if (replayStoredInstance)
-                ctx.ShareFrames(client.ReplayFrameFamily);
+            // exited by then, so a load's next root can run on the same stack.
+            if (replayStoredInstance && client.ReplayFrameFamily is { } family)
+                ctx.ShareFrames(family);
             // No frame has seen the new context, so its root binds in place.
             ctx.BindRoot(NeoScriptValueMarshaller.ResolveRoot(client, ctx));
 

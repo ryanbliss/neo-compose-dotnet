@@ -250,8 +250,9 @@ namespace NeoCompose.Runtime.Json
         {
             Kind = kind;
             Head = head;
-            // Callers pass a Dictionary, kept as is. Holding the concrete
-            // type lets hot walks enumerate it without boxing an enumerator.
+            Bindings = bindings;
+            // The runtime passes a Dictionary, held as is. The concrete type
+            // lets hot walks enumerate it without boxing an enumerator.
             BindingMap = bindings is null
                 ? null
                 : bindings as Dictionary<string, TypeBinding>
@@ -289,9 +290,12 @@ namespace NeoCompose.Runtime.Json
         }
 
         /// <summary>A closed generic head's argument per parameter key; null for a non-generic head.</summary>
-        public IReadOnlyDictionary<string, TypeBinding>? Bindings => BindingMap;
+        public IReadOnlyDictionary<string, TypeBinding>? Bindings
+        {
+            get;
+        }
 
-        /// <summary><see cref="Bindings"/> as the Dictionary it is.</summary>
+        /// <summary><see cref="Bindings"/> to enumerate: the same Dictionary, or a copy of another kind of map.</summary>
         internal Dictionary<string, TypeBinding>? BindingMap
         {
             get;

@@ -1239,12 +1239,14 @@ namespace NeoCompose.Runtime
         // throwaway graph at deterministic ids, so it gets a private context.
         private NeoScript.NSGetterEvaluator.Context? sharedEvaluationContext;
         internal const int SharedRowCacheLimit = 8192;
-        // Holds the frame stack every replay's private context runs on. A
-        // replay is synchronous: a nested one finishes before the root that
-        // started it continues, so their frames stack like any other calls.
+        // Holds the frame stack every replay's private context runs on
+        // during a load, which drops it when it ends. A replay is
+        // synchronous: a nested one finishes before the root that started it
+        // continues, so their frames stack like any other calls.
         private NeoScript.NSGetterEvaluator.Context? replayFrameFamily;
-        internal NeoScript.NSGetterEvaluator.Context ReplayFrameFamily =>
-            replayFrameFamily ??= new NeoScript.NSGetterEvaluator.Context(this, null, null);
+        internal NeoScript.NSGetterEvaluator.Context? ReplayFrameFamily => isInitializingVirtualInstanceValues
+            ? replayFrameFamily ??= new NeoScript.NSGetterEvaluator.Context(this, null, null)
+            : null;
 #if NEO_COMPOSE_PROFILING
         private static readonly Unity.Profiling.ProfilerMarker EvaluationRowRefreshMarker = new("NeoCompose.Evaluation.RefreshRow");
 #endif
@@ -1628,9 +1630,17 @@ namespace NeoCompose.Runtime
                 && sessionData.values.TryGetValue(id, out value) && !value.IsRemoved)
             {
                 NoteValueRead(id);
+                if (VerifiesReplayShortcuts && !(TryGetStagedOrCommittedValue(ownership, id, out MemberValue? full) && ReferenceEquals(full, value)))
+                    throw new InvalidOperationException($"Published Session row '{id}' is not the row a full read returns.");
                 return true;
             }
+            return TryGetStagedOrCommittedValue(ownership, id, out value);
+        }
 
+        private bool TryGetStagedOrCommittedValue(
+            NeoValueOwnership ownership, string id,
+            [NotNullWhen(true)] out MemberValue? value)
+        {
             if (TryGetReplayDefaultRow(id, out value))
                 return true;
 

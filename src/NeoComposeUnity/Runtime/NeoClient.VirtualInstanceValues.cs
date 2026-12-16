@@ -891,6 +891,8 @@ namespace NeoCompose.Runtime
                 replayPositions = null;
                 replaySurfaceDeclarations = null;
                 spareDefaultGraph = null;
+                spareSavedValueScope = null;
+                replayFrameFamily = null;
                 spareReplayIndex?.Hash.Dispose();
                 spareReplayIndex = null;
             }
