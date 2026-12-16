@@ -6837,7 +6837,7 @@ namespace NeoCompose.Runtime
                             && TryGetValueReferenceId(value, ctx, out sourceId) && sourceId == childId)
                             return;
                         var targetEnv = CollectionRowEnv(client, listRow);
-                        NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, childId, entryMember, value, targetEnv, replacesEntry: true);
+                        var assignedCollection = value;
                         if (sourceId is not null)
                             value = NSGetterEvaluator.CopiedCollectionContents(value, ctx);
                         var next = CreateValueRow(
@@ -6850,6 +6850,8 @@ namespace NeoCompose.Runtime
                             NeoTimestamp.Now(),
                             ctx,
                             targetEnv, path: $"[{index}]", pathContainerId: parentRowId);
+                        // Retention can retarget aliases immediately in a held batch. Validate the incoming row first.
+                        NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, childId, entryMember, assignedCollection, targetEnv, replacesEntry: true);
                         next.classId = next.valueType is null ? existing.classId : null;
                         ShadowAuthoredRow(plan, client, ownership, parentRowId);
                         StoreReplacedRow(plan, client, ownership, next, entryMember, ctx, batch, pending);
@@ -7426,7 +7428,7 @@ namespace NeoCompose.Runtime
                                 && TryGetValueReferenceId(value, ctx, out sourceId) && sourceId == existingId)
                                 return;
                             var targetEnv = CollectionRowEnv(client, current);
-                            NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, existingId, entryMember, value, targetEnv, replacesEntry: true);
+                            var assignedCollection = value;
                             if (sourceId is not null)
                                 value = NSGetterEvaluator.CopiedCollectionContents(value, ctx);
                             var next = CreateValueRow(
@@ -7439,6 +7441,8 @@ namespace NeoCompose.Runtime
                                 now,
                                 ctx,
                                 targetEnv, path: $"[{key}]", pathContainerId: rowId);
+                            // Retention can retarget aliases immediately in a held batch. Validate the incoming row first.
+                            NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, existingId, entryMember, assignedCollection, targetEnv, replacesEntry: true);
                             next.classId = next.valueType is null ? existing.classId : null;
                             ShadowAuthoredRow(plan, client, ownership, rowId);
                             StoreReplacedRow(plan, client, ownership, next, entryMember, ctx, batch, pending);

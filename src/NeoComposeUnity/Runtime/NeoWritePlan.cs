@@ -345,12 +345,19 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException("Cannot write immutable asset data.");
             Client.ThrowIfUserWrite(ownership);
             Client.CheckDelegateRow(ownership, row);
-            Client.ThrowIfDepartedWrite(row.id);
-            Client.ThrowIfConstantWrite(row.id);
             if (Client.SetRemovals is not null)
                 ObserveSetRemoval(row.id);
+            Client.ThrowIfDepartedWrite(row.id);
+            Client.ThrowIfConstantWrite(row.id);
             if (!silent)
+            {
+                // Parent inference during invalidation can itself read the filtered set.
+                // Only absorb that one commit, never an unrelated or already stale write.
+                bool current = Client.SetRemovals is not null && BaseRevision == Client.WriteRevision;
                 NeoScript.NSGetterEvaluator.InvalidateStoredEquality(Client, ownership, row.id, row);
+                if (current && Client.SetRemovals is null && Client.WriteRevision == BaseRevision + 1)
+                    Rebase();
+            }
             var key = (ownership, row.id);
             Record(key);
             Restage(key, row);
@@ -414,10 +421,10 @@ namespace NeoCompose.Runtime
             if (ownership == NeoValueOwnership.Asset)
                 throw new InvalidOperationException("Cannot remove immutable asset data.");
             Client.ThrowIfUserWrite(ownership);
-            Client.ThrowIfDepartedWrite(id);
-            Client.ThrowIfConstantWrite(id);
             if (Client.SetRemovals is not null)
                 ObserveSetRemoval(id);
+            Client.ThrowIfDepartedWrite(id);
+            Client.ThrowIfConstantWrite(id);
             var key = (ownership, id);
             Record(key);
             Restage(key, null);

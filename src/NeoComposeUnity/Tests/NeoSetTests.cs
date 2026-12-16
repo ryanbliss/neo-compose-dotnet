@@ -899,6 +899,53 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void RemoveWhereAllowsAWriteToTheSurvivingRow()
+        {
+            using var script = ModuloSetScript(BuildProjectData());
+            using var node = new NeoMemberListWritable(script.client, "lucky-member", LuckyValueId, NeoValueOwnership.Save);
+            var host = new NeoSet<int>(script.client, node,
+                (_, child) => Convert.ToInt32(((NumberMemberValue)child.value!).value), value => NeoValueWritePayload.FromValue(value));
+            int removed = host.RemoveWhere(item =>
+            {
+                if (item == 3)
+                    return true;
+                var plan = new NeoWritePlan(script.client);
+                plan.Set(NeoValueOwnership.Save, new NumberMemberValue { id = "lucky-7", value = 8 });
+                plan.Commit();
+                return false;
+            });
+            Assert.AreEqual(1, removed);
+            CollectionAssert.AreEqual(new[] { 8 }, host);
+            Assert.IsTrue(host.Contains(18));
+            Assert.IsFalse(host.Contains(17));
+        }
+
+        [Test]
+        public void RemoveWhereDoesNotReviveAStaleSurvivorWrite()
+        {
+            var data = BuildProjectData();
+            data.values["tally"] = new NumberMemberValue { id = "tally", value = 0 };
+            using var script = ModuloSetScript(data);
+            using var node = new NeoMemberListWritable(script.client, "lucky-member", LuckyValueId, NeoValueOwnership.Save);
+            var host = new NeoSet<int>(script.client, node,
+                (_, child) => Convert.ToInt32(((NumberMemberValue)child.value!).value), value => NeoValueWritePayload.FromValue(value));
+            host.RemoveWhere(item =>
+            {
+                if (item == 3)
+                    return true;
+                var stale = new NeoWritePlan(script.client);
+                var intervening = new NeoWritePlan(script.client);
+                intervening.Set(NeoValueOwnership.Save, new NumberMemberValue { id = "tally", value = 1 });
+                intervening.Commit();
+                stale.Set(NeoValueOwnership.Save, new NumberMemberValue { id = "lucky-7", value = 8 });
+                var error = Assert.Throws<InvalidOperationException>(() => stale.Commit());
+                StringAssert.Contains("data graph changed", error!.Message);
+                return false;
+            });
+            CollectionAssert.AreEqual(new[] { 7 }, host);
+        }
+
+        [Test]
         public void RemoveWhereKeepsItsComparerIndexAcrossUnrelatedWrites()
         {
             int hashes = 0;

@@ -6378,12 +6378,14 @@ namespace NeoCompose.Runtime
                     return true;
                 }
                 // An entry a held batch added is placed by its pending collection.
+                // Resolving its owner can commit the batch. In that case the
+                // committed row now holds the key and entry placements.
                 if (scriptWriteBatch?.TryGetEntryParent(valueId, out string? pendingParent) == true
                     && pendingParent is not null
                     && TryInferMemberForValueId(pendingParent, Visiting(), out Member? pendingMember, ownership)
-                    && (scriptWriteBatch.Collection(NeoValueOwnership.Session, pendingParent)?.Row
-                        ?? scriptWriteBatch.Collection(NeoValueOwnership.Save, pendingParent)?.Row
-                        ?? scriptWriteBatch.Collection(NeoValueOwnership.User, pendingParent)?.Row
+                    && (scriptWriteBatch?.Collection(NeoValueOwnership.Session, pendingParent)?.Row
+                        ?? scriptWriteBatch?.Collection(NeoValueOwnership.Save, pendingParent)?.Row
+                        ?? scriptWriteBatch?.Collection(NeoValueOwnership.User, pendingParent)?.Row
                         ?? ResolveValueRow(pendingParent)) is { } parentRow
                     && IndexedCollectionChild(pendingMember, parentRow, valueId) is Member pendingChild)
                 {

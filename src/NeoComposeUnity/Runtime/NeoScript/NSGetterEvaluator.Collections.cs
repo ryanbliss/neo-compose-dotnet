@@ -128,14 +128,16 @@ namespace NeoCompose.Runtime.NeoScript
             string valueId, Member member, object? assigned,
             IReadOnlyDictionary<string, NeoGenericEnvEntry>? targetEnv = null, bool replacesEntry = false)
         {
-            // An overwritten entry (including one read back from a save) or a
-            // released owner's slot leaves its old contents with its aliases.
-            if (member is ListMember or DictionaryMember && (replacesEntry || ctx.client.HeldByReleasedRoot(valueId, ownership)))
-                RetainOwnedAliases(plan, ctx, ownership, valueId, member, null);
-            if (member is ListMember list)
-                PrepareAssignedListAlias(plan, ctx, ownership, valueId, list, assigned, targetEnv);
-            if (member is not (SetMember or DictionaryMember))
+            if (member is not (ListMember or DictionaryMember))
                 return;
+            bool retain = replacesEntry || ctx.client.HeldByReleasedRoot(valueId, ownership);
+            if (member is ListMember list and not SetMember)
+            {
+                if (retain)
+                    RetainOwnedAliases(plan, ctx, ownership, valueId, member, null);
+                PrepareAssignedListAlias(plan, ctx, ownership, valueId, list, assigned, targetEnv);
+                return;
+            }
             object? incoming = IsUnboundMutableCollection(assigned, ctx) ? assigned : null;
             var aliases = new List<object>();
             ctx.rowAliases.GetInto(ownership, valueId, aliases);
@@ -154,6 +156,10 @@ namespace NeoCompose.Runtime.NeoScript
                     break;
                 }
             }
+            // A locally assigned set or map already detaches to a snapshot below.
+            // Only a stored handle needs a released row of its own.
+            if (retain && outgoing is null)
+                RetainOwnedAliases(plan, ctx, ownership, valueId, member, null);
             if (outgoing is not null && outgoingReference is { } previous
                 && ctx.client.ReadValue(ownership, valueId, ref previous.node) is { } previousRow)
             {
