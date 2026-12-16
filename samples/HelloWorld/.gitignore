@@ -21,6 +21,10 @@ ExportedObj/
 *.unityproj
 *.sln
 
+# Unity 7 writes the installed editor path and its MSBuild SDK versions here.
+/NuGet.config
+/global.json
+
 # Hand-authored IDE shim csprojs — these drive VSCode / Rider IntelliSense
 # over the sample sources when the monorepo is opened outside Unity. They
 # share a folder with Unity-generated csprojs (which match `*.csproj` above

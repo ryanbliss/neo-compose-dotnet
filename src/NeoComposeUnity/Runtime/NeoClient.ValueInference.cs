@@ -373,11 +373,11 @@ namespace NeoCompose.Runtime
                     {
                         schemaKeysByMember = new(StringComparer.Ordinal);
                         foreach (var schemaClass in data.classes.Values)
-                            foreach (var field in schemaClass.schema)
+                            foreach (var entry in schemaClass.schema)
                             {
-                                if (!schemaKeysByMember.TryGetValue(field.Value, out var keys))
-                                    schemaKeysByMember[field.Value] = keys = new(StringComparer.Ordinal);
-                                keys.Add(field.Key);
+                                if (!schemaKeysByMember.TryGetValue(entry.Value, out var keys))
+                                    schemaKeysByMember[entry.Value] = keys = new(StringComparer.Ordinal);
+                                keys.Add(entry.Key);
                             }
                     }
                     return schemaKeysByMember;

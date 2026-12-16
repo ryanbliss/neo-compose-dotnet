@@ -17,6 +17,7 @@ build/
 .idea/
 *.sln.iml
 *.slnx
+*.gen.csproj
 
 # NuGet
 *.nupkg

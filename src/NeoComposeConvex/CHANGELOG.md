@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.1] - 2026-12-16
+
+- Moved IDE projects outside the package so Unity 7 can restore the runtime and test assemblies.
+
 ## [0.7.0] - 2026-10-05
 
 ### Breaking

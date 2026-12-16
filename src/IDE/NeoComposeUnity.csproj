@@ -14,17 +14,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Editor-only files live in NeoComposeUnityEditor.csproj -->
-    <Compile Remove="Editor\**" />
-    <!-- Tests have their own Unity Test Framework asmdef and aren't compiled by this IDE shim -->
-    <Compile Remove="Tests\**" />
-    <!-- Exclude SDK-generated AssemblyInfo files under sibling csprojs'
-         obj subfolders. `Directory.Build.props` pins each csproj's
-         `BaseIntermediateOutputPath` to `obj/<MSBuildProjectName>/`, but
-         the default `Compile` glob (`**/*.cs`) sweeps every obj subdir
-         in the directory and would otherwise pull in duplicate
-         `AssemblyInfo.cs` files. -->
-    <Compile Remove="obj\**" />
+    <Compile Include="../NeoComposeUnity/Runtime/**/*.cs" />
   </ItemGroup>
 
   <ItemGroup>

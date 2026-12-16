@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-#if (UNITY_EDITOR || DEVELOPMENT_BUILD) && !UNITY_WEBGL
+#if !UNITY_WEBGL
 using NeoCompose.Convex;
 #endif
 using NeoCompose.Runtime;
@@ -128,13 +128,10 @@ namespace HelloWorld.Assets.Scripts
         private NeoProjectStore BuildProjectStore()
         {
             return new NeoProjectStore(
-#if (UNITY_EDITOR || DEVELOPMENT_BUILD) && !UNITY_WEBGL
-                // Realtime is gated to the editor + development builds here —
-                // the free dev-sync posture. It is production-capable: remove
-                // the guard to ship it (see NeoComposeDotnet
-                // specs/convex-realtime-sync.md). WebGL is excluded because the
-                // transport needs System.Net.WebSockets.
-                realtimeProvider: new ConvexRealtimeProvider()
+#if !UNITY_WEBGL
+                // Unity 7 removed DEVELOPMENT_BUILD. Enable realtime only in the
+                // editor and development players. Web lacks the WebSocket transport.
+                realtimeProvider: Debug.isDebugBuild ? new ConvexRealtimeProvider() : null
 #endif
             );
         }

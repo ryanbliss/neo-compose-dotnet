@@ -1,0 +1,34 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <UnityScriptAssembliesDir Condition="'$(UnityScriptAssembliesDir)' == ''">Library/ScriptAssemblies</UnityScriptAssembliesDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="HelloWorld.IDE.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Mirror Unity's generated csproj surface for IDE analysis: editor
+         modules plus package assemblies compiled into the sample Library. -->
+    <Reference Include="$(UnityManagedDir)/*.dll" Private="false" />
+    <Reference Include="UnityEngine.UI" Condition="Exists('$(UnityScriptAssembliesDir)/UnityEngine.UI.dll')">
+      <HintPath>$(UnityScriptAssembliesDir)/UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.Localization" Condition="Exists('$(UnityScriptAssembliesDir)/Unity.Localization.dll')">
+      <HintPath>$(UnityScriptAssembliesDir)/Unity.Localization.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference
+      Include="$(UnityScriptAssembliesDir)/*.dll"
+      Exclude="$(UnityScriptAssembliesDir)/HelloWorld.dll;$(UnityScriptAssembliesDir)/Tests.dll;$(UnityScriptAssembliesDir)/HelloWorld.PlayMode.Tests.dll;$(UnityScriptAssembliesDir)/NeoCompose.Unity*.dll"
+      Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NUnit" Version="3.13.3" />
+  </ItemGroup>
+</Project>

@@ -13,16 +13,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Override the default `**/*.cs` glob so we only compile this folder's
-         own Tests subtree; Runtime / Editor sources belong to sibling shims. -->
-    <Compile Remove="**/*.cs" />
-    <Compile Include="Tests/**/*.cs" />
+    <Compile Include="../NeoComposeConvex/Tests/**/*.cs" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="NeoComposeConvex.csproj" />
-    <ProjectReference Include="../NeoComposeUnity/NeoComposeUnity.csproj" />
-    <ProjectReference Include="../NeoComposeUnity/NeoComposeUnityEditor.csproj" />
+    <ProjectReference Include="NeoComposeUnity.csproj" />
+    <ProjectReference Include="NeoComposeUnityEditor.csproj" />
   </ItemGroup>
 
   <ItemGroup>

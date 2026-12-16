@@ -1,17 +1,24 @@
 # Extension codegen compiler tests
 
-Install .NET SDK **10.0.113** from [Microsoft's .NET 10 downloads](https://dotnet.microsoft.com/download/dotnet/10.0). This directory pins that SDK with roll-forward disabled. The harness does not install tools. The package and Unity sample keep their existing production compiler pins.
-
-Run from the SDK checkout:
+Run from the SDK checkout with the Unity 7000.0.0b1 editor used by HelloWorld.
 
 ```sh
-UNITY_EDITOR=/path/to/6000.6.4f1/Editor/Unity \
+UNITY_EDITOR=/Applications/Unity/Hub/Editor/7000.0.0b1/Unity.app/Contents/MacOS/Unity \
 NEO_COMPOSE_SOURCE=/path/to/neo-compose \
 python3 scripts/extension-codegen-tests/run.py
 ```
 
-Set `PATH` and `DOTNET_ROOT` if the test SDK lives outside the default installation. The sibling `neo-compose` checkout is used when `NEO_COMPOSE_SOURCE` is omitted. Its dependencies must already be installed.
+The sibling `neo-compose` checkout is used when `NEO_COMPOSE_SOURCE` is omitted.
+Install its dependencies first. Unity supplies the .NET SDK.
 
-The harness verifies the sample with `scripts/verify-unity-compile.sh`, reads Unity's compiler response file, and compiles fresh generated fixtures with explicit C# 9 and C# 14 targets and `-nostdlib+`. It references the real SDK and Unity dependencies, never .NET 10 runtime references or stub SDK types. It also verifies that C# 14-only APIs are absent from the baseline and reflects over the projected CLR, Unity, and SDK types to check the wrapper conflict table.
+The harness verifies HelloWorld, reads the Editor's MSBuild reference list,
+and compiles fresh fixtures for explicit C# 9 and C# 14 targets. It compiles
+the same Unity 7 output twice, with C# 9 and with C# 14 plus
+`NET10_0_OR_GREATER`. Both compilations use the Editor's .NET 10 references.
+The C# 9 pass checks syntax and wrapper availability only. It does not emulate
+a legacy player’s class libraries.
 
-A missing compiler, editor, response file, assembly, or required compiler marker attribute fails the check. Fixture files and compiler outputs live in a temporary directory.
+Negative consumers check that modern APIs are absent on the C# 9 path and
+that read-only receivers cannot use a setter. A reflection check compares
+the projected CLR, Unity, and SDK types with the Unity 7 conflict table.
+Compiler outputs stay in a temporary directory.

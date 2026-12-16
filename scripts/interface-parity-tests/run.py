@@ -25,7 +25,7 @@ def main():
     managed = contents / "Resources/Scripting/Managed/UnityEngine"
     if not managed.is_dir():
         parser.error(f"Unity managed references are missing: {managed}")
-    project = ROOT / "src/NeoComposeUnity/NeoComposeUnity.Tests.csproj"
+    project = ROOT / "src/IDE/NeoComposeUnity.Tests.csproj"
     output = args.output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     # Use the test project's own NUnit/Newtonsoft versions, not a second pin.
@@ -37,7 +37,6 @@ def main():
             parser.error(f".NET 10 SDK is required; selected {version}")
         subprocess.run([
             args.dotnet, "build", str(project),
-            '-p:DefineConstants="UNITY_6000_3_OR_NEWER;UNITY_EDITOR"',
             f"-p:UnityEditorContentsDir={contents}",
         ], cwd=work, check=True)
 
