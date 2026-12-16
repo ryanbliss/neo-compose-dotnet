@@ -160,8 +160,10 @@ namespace NeoCompose.Tests
         private static readonly Regex Timestamp = new("\"(createdAt|updatedAt)\":(\\d+)", RegexOptions.Compiled);
 
         /// <summary>
-        /// A hash of the rows, ownership, placements and footprints a replay
-        /// installed, in the order the client holds them.
+        /// Two hashes of the rows, ownership, placements and footprints a replay
+        /// installed. The first reads them in the order the client holds them.
+        /// The second sorts them and reads every allocated id as one mark, so it
+        /// stays the same when a change only reorders what replay installs.
         /// </summary>
         private static string Installed(NeoClient client, long started, HashSet<string> authored)
         {
@@ -174,8 +176,10 @@ namespace NeoCompose.Tests
                     allocated[id.Value] = number = allocated.Count;
                 return $"#{number}";
             }
+            string Unnumbered(Match id) => authored.Contains(id.Value) ? id.Value : "#";
             string Settled(Match time) =>
                 long.Parse(time.Groups[2].Value) >= started ? $"\"{time.Groups[1].Value}\":now" : time.Value;
+            var content = new List<string>();
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             foreach (string name in ReplayState)
             {
@@ -185,9 +189,17 @@ namespace NeoCompose.Tests
                     string line = $"{name}\n{entry.Key}\n{Text(entry.Value!)}\n";
                     line = Timestamp.Replace(VersionFourId.Replace(line, Numbered), Settled);
                     hash.AppendData(Encoding.UTF8.GetBytes(line));
+                    string held = entry.Value is HashSet<string> ids
+                        ? string.Join(",", ids.Select(id => VersionFourId.Replace(id, Unnumbered)).OrderBy(id => id, StringComparer.Ordinal))
+                        : VersionFourId.Replace(Text(entry.Value!), Unnumbered);
+                    content.Add(Timestamp.Replace($"{name}\n{VersionFourId.Replace(entry.Key.ToString()!, Unnumbered)}\n{held}\n", Settled));
                 }
             }
-            return BitConverter.ToString(hash.GetHashAndReset(), 0, 8).Replace("-", "");
+            string ordered = BitConverter.ToString(hash.GetHashAndReset(), 0, 8).Replace("-", "");
+            content.Sort(StringComparer.Ordinal);
+            foreach (string line in content)
+                hash.AppendData(Encoding.UTF8.GetBytes(line));
+            return $"{ordered} content={BitConverter.ToString(hash.GetHashAndReset(), 0, 8).Replace("-", "")}";
         }
 
         private static string Text(object value) => value switch
