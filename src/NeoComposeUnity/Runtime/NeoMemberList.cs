@@ -303,7 +303,7 @@ namespace NeoCompose.Runtime
                 : !NSGetterEvaluator.SelectEquality(binding, context).KeyEquivalent;
         }
 
-        internal bool TrySetEquality(object? item, out NSGetterEvaluator.StoredEqualityIndex? index, out object? candidate, out string? found)
+        internal bool TrySetEquality(object? item, out NSGetterEvaluator.StoredEqualityIndex? index, out object? candidate, out string? found, HashSet<string>? matches = null)
         {
             ObserveChildren();
             index = null;
@@ -321,7 +321,7 @@ namespace NeoCompose.Runtime
             candidate = NeoScriptValueMarshaller.Normalize(client, ownership, item, type, context, "set lookup");
             index = NSGetterEvaluator.GetStoredEqualityIndex(row, binding, ownership, context, row.value ?? Array.Empty<string>(),
                 id => NSGetterEvaluator.ResolveValueIfId(id, context, preferredOwnership: ownership, member: entryMember));
-            found = index.Find(candidate);
+            found = index.Find(candidate, matches);
             return true;
         }
 

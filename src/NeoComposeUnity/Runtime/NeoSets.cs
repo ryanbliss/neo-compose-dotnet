@@ -241,11 +241,21 @@ namespace NeoCompose.Runtime
                 {
                     string[]? indexed = null;
                     Func<T, string?>? find = null;
+                    (long Writes, long Locale) indexedAt = default;
                     HashSet<string>? live = null;
                     for (int i = 0; i < items.Count; i++)
                     {
                         T item = items[i];
-                        if (!match(item) || pending.CurrentIds(set) is not { } current)
+                        if (!match(item))
+                            continue;
+                        // A field edit or a locale switch can change equality
+                        // without replacing the array of physical ids.
+                        if (find is not null && indexedAt != (client.WriteRevision, client.Localization.Revision))
+                        {
+                            pending.Flush();
+                            indexed = null;
+                        }
+                        if (pending.CurrentIds(set) is not { } current)
                             continue;
                         if (!ReferenceEquals(indexed, current))
                         {
@@ -257,6 +267,7 @@ namespace NeoCompose.Runtime
                             else if (replaced)
                                 live = new HashSet<string>(current, StringComparer.Ordinal);
                             indexed = current;
+                            indexedAt = (client.WriteRevision, client.Localization.Revision);
                         }
                         if (live?.Contains(ids[i]) == false)
                             continue;
@@ -664,8 +675,7 @@ namespace NeoCompose.Runtime
                 Clear();
                 return;
             }
-            var excluded = new HashSet<T>(other, Comparer);
-            RemoveMatching(excluded.Contains);
+            ApplyDifference(other, symmetric: false);
         }
 
         public void IntersectWith(IEnumerable<T> other)
@@ -686,15 +696,29 @@ namespace NeoCompose.Runtime
                 NeoSetAlgebra.SymmetricExceptWith(this, other);
                 return;
             }
-            var items = new HashSet<T>(other ?? throw new ArgumentNullException(nameof(other)), Comparer);
-            var additions = new HashSet<T>(items, Comparer);
-            RemoveMatching(item =>
+            ApplyDifference(other ?? throw new ArgumentNullException(nameof(other)), symmetric: true);
+        }
+
+        // Probe the cached index once per distinct argument key. A changed
+        // comparer can put several physical rows under the same key.
+        private void ApplyDifference(IEnumerable<T> other, bool symmetric)
+        {
+            var removed = new HashSet<string>(StringComparer.Ordinal);
+            List<T>? additions = null;
+            foreach (T item in new HashSet<T>(other, Comparer))
             {
-                additions.Remove(item);
-                return items.Contains(item);
-            });
-            foreach (T item in additions)
-                Add(item);
+                node.TrySetEquality(item, out _, out _, out string? found, removed);
+                if (symmetric && found is null)
+                    (additions ??= new List<T>()).Add(item);
+            }
+            if (removed.Count > 0)
+            {
+                beforeWrite?.Invoke();
+                WritableNode().RemoveByIds(removed);
+            }
+            if (additions is not null)
+                foreach (T item in additions)
+                    Add(item);
         }
 
         // Unlike RemoveWhere, the membership predicate depends only on the

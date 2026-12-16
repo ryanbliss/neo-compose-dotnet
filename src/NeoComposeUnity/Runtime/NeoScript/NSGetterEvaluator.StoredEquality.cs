@@ -42,16 +42,24 @@ namespace NeoCompose.Runtime.NeoScript
                 if (valueKeys)
                     VisibleKeys = new Dictionary<string, object?>(StringComparer.Ordinal);
             }
-            internal string? Find(object? candidate)
+            internal string? Find(object? candidate, HashSet<string>? matches = null)
             {
                 int hash = candidate is null ? 0 : equality.GetHashCode(candidate);
                 try
                 {
-                    if (buckets.TryGetValue(hash, out var entries))
-                        foreach (var entry in entries)
-                            if (equality.Equals(entry.Value, candidate))
-                                return entry.Id;
-                    return null;
+                    if (!buckets.TryGetValue(hash, out var entries))
+                        return null;
+                    string? first = null;
+                    foreach (var entry in entries)
+                    {
+                        if (!equality.Equals(entry.Value, candidate))
+                            continue;
+                        if (matches is null)
+                            return entry.Id;
+                        first ??= entry.Id;
+                        matches.Add(entry.Id);
+                    }
+                    return first;
                 }
                 finally
                 {

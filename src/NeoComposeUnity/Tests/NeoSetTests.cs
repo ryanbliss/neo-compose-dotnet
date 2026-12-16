@@ -788,8 +788,7 @@ namespace NeoCompose.Tests
             Assert.IsFalse(set.Contains(null));
         }
 
-        [Test]
-        public void MoneyFieldMutationInvalidatesTheSharedStoredSetIndex()
+        private static Script MoneySet(out NeoSet<Money> host)
         {
             var data = BuildProjectData();
             data.classes[ItemClassId].name = "Money";
@@ -816,7 +815,7 @@ namespace NeoCompose.Tests
                     argumentTypes = Enumerable.Range(0, arity).Select(i => new FunctionArgumentTypeInfo { name = "p" + i, type = MemberKind.Class, required = true, classId = ItemClassId }).ToArray()
                 };
             data.values[AlliesValueId].comparer = StoredComparer(data, "c:" + ItemClassId, "money-equals", "money-hash");
-            using var script = new Script(data);
+            var script = new Script(data);
             script.client.RegisterGeneratedClassFactories(new Dictionary<string, NeoGeneratedTypesSupport.ReadOnlyClassFactory>
             {
                 [ItemClassId] = (client, node) => new Money(client, node, true),
@@ -831,9 +830,33 @@ namespace NeoCompose.Tests
                 ["money-hash"] = (_, _, args, _) => Value(args[0]).Amount,
             });
             var node = script.client.save.Get<NeoMemberListWritable>("Allies");
-            var host = new NeoSet<Money>(script.client, node,
+            host = new NeoSet<Money>(script.client, node,
                 (client, entry) => NeoGeneratedTypesSupport.ResolveInterfaceValue<Money>(client, (NeoMemberClass)entry, false)!,
                 money => NeoGeneratedTypesSupport.ValueReference(money));
+            return script;
+        }
+
+        [Test]
+        public void RemoveWhereReindexesAnEditedFieldWithoutReplacingTheEntry()
+        {
+            using var script = MoneySet(out var host);
+            var first = host.First();
+            int removed = host.RemoveWhere(item =>
+            {
+                if (item.valueId == first.valueId)
+                    Assert.IsTrue(host.Remove(item));
+                else
+                    item.Amount = 7;
+                return true;
+            });
+            Assert.AreEqual(1, removed);
+            Assert.IsEmpty(host);
+        }
+
+        [Test]
+        public void MoneyFieldMutationInvalidatesTheSharedStoredSetIndex()
+        {
+            using var script = MoneySet(out var host);
             var probe = (Money)script.client.ResolveRegisteredGeneratedClassValue("probe", NeoValueOwnership.Save)!;
             Assert.That(host.Contains(probe), Is.False);
             var first = host.First();
@@ -875,9 +898,11 @@ namespace NeoCompose.Tests
             return script;
         }
 
-        [TestCase("ExceptWith")]
-        [TestCase("SymmetricExceptWith")]
-        public void SetDifferenceProbesOnlyTheArgumentAgainstAWarmIndex(string operation)
+        [TestCase("ExceptWith", false)]
+        [TestCase("SymmetricExceptWith", false)]
+        [TestCase("ExceptWith", true)]
+        [TestCase("SymmetricExceptWith", true)]
+        public void SetDifferenceProbesOnlyTheArgumentAgainstAWarmIndex(string operation, bool generated)
         {
             int hashes = 0;
             var data = BuildProjectData();
@@ -907,10 +932,18 @@ namespace NeoCompose.Tests
                 },
             });
 
-            Assert.IsFalse((bool)Apply("Overlaps")!);
+            using var node = new NeoMemberListWritable(script.client, "lucky-member", LuckyValueId, NeoValueOwnership.Save);
+            var host = new NeoSet<int>(script.client, node,
+                (_, child) => Convert.ToInt32(((NumberMemberValue)child.value!).value), value => NeoValueWritePayload.FromValue(value));
+            Assert.IsFalse(generated ? host.Contains(5) : (bool)Apply("Overlaps")!);
             Assert.GreaterOrEqual(hashes, ids.Length);
             hashes = 0;
-            Apply(operation);
+            if (!generated)
+                Apply(operation);
+            else if (operation == "ExceptWith")
+                host.ExceptWith(new[] { 5 });
+            else
+                host.SymmetricExceptWith(new[] { 5 });
             Assert.LessOrEqual(hashes, 5, "A one-item difference must not hash the entire receiver again.");
             Assert.AreEqual(operation == "ExceptWith" ? ids.Length : ids.Length + 1, script.EntryIds(LuckyValueId).Length);
         }
