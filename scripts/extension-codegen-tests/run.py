@@ -37,11 +37,17 @@ def main():
         if not path.is_file():
             fail(f"Unity reference is missing: {path}")
         references[path.name] = path
-    sdk = next((parent for parent in references["System.Runtime.dll"].parents if parent.name == "DotNetSdk"), None)
+    runtime = references.get("System.Runtime.dll")
+    if not runtime:
+        fail(f"Missing System.Runtime.dll in {response}.")
+    sdk = next((parent for parent in runtime.parents if parent.name == "DotNetSdk"), None)
     if not sdk:
         fail("Expected Unity 7's .NET SDK in the Editor reference paths.")
     dotnet = sdk / ("dotnet.exe" if os.name == "nt" else "dotnet")
-    version = json.loads((SAMPLE / "global.json").read_text(encoding="utf-8-sig"))["sdk"]["version"]
+    sdk_config = SAMPLE / "global.json"
+    if not sdk_config.is_file():
+        fail(f"Unity did not generate {sdk_config}. Import HelloWorld with the pinned editor.")
+    version = json.loads(sdk_config.read_text(encoding="utf-8-sig"))["sdk"]["version"]
     compiler = sdk / "sdk" / version / "Roslyn/bincore/csc.dll"
     if not compiler.is_file():
         fail(f"Unity compiler missing: {compiler}")

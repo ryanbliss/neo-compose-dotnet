@@ -182,12 +182,12 @@ namespace HelloWorld.Assets.Scripts.Neo
 
 
         [NeoMemberMethod("system_0a1422c9-62b4-59d9-aafc-dadabfc710d3")]
-        public virtual void Clear()
+        public void Clear()
         {
             client.ScriptGridQueries.Invoke("system_0a1422c9-62b4-59d9-aafc-dadabfc710d3", this, new object?[] { });
         }
 
-        public virtual bool Contains(IReadOnlyNeoObjectBase obj)
+        public bool Contains(IReadOnlyNeoObjectBase obj)
         {
             var result = client.ScriptGridQueries.Invoke("system_cd0cbb0e-8baf-5c93-884f-6921b1e5be23", this, new object?[] { obj });
             return (bool)result!;
@@ -199,7 +199,7 @@ namespace HelloWorld.Assets.Scripts.Neo
             return Convert.ToInt32(result);
         }
 
-        public virtual global::System.Collections.Generic.IEnumerator<IReadOnlyNeoObjectBase> GetEnumerator()
+        public global::System.Collections.Generic.IEnumerator<IReadOnlyNeoObjectBase> GetEnumerator()
         {
             var result = client.ScriptGridQueries.Invoke("system_3c9d3213-1ded-5ade-9e86-a8a698fadbaa", this, new object?[] { });
             return NeoSequences.ReadEnumerator<IReadOnlyNeoObjectBase>(client, result, NeoSequences.ElementType<IReadOnlyNeoObjectBase>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObjectBase.CreateWritable(factoryClient, factoryNode), source: "NSFunction"); }) ?? throw new InvalidOperationException("Required sequence returned null.");
@@ -241,20 +241,20 @@ namespace HelloWorld.Assets.Scripts.Neo
         public new global::System.Collections.Generic.IEnumerable<IReadOnlyNeoObjectBase> GetObjects(Vector2Int cell)
             => GetObjects<IReadOnlyNeoObjectBase>(cell);
 
-        public virtual int IndexOf(IReadOnlyNeoObjectBase obj)
+        public int IndexOf(IReadOnlyNeoObjectBase obj)
         {
             var result = client.ScriptGridQueries.Invoke("system_1be7077b-1cb3-51c3-8a76-b77fd3c5cc7c", this, new object?[] { obj });
             return Convert.ToInt32(result);
         }
 
-        public virtual bool Remove(IReadOnlyNeoObjectBase obj)
+        public bool Remove(IReadOnlyNeoObjectBase obj)
         {
             var result = client.ScriptGridQueries.Invoke("system_6d61ff59-58dc-5c14-9a0d-e36aa8d1885a", this, new object?[] { obj });
             return (bool)result!;
         }
 
         [NeoMemberMethod("system_529499bf-265c-5e98-b474-bee69567a1f3")]
-        public virtual void RemoveAt(int index)
+        public void RemoveAt(int index)
         {
             client.ScriptGridQueries.Invoke("system_529499bf-265c-5e98-b474-bee69567a1f3", this, new object?[] { index });
         }

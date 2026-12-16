@@ -211,12 +211,12 @@ namespace HelloWorld.Assets.Scripts.Neo
 
 
         [NeoMemberMethod("system_f77c4cbb-2df3-5350-b0bc-9bf99ade5082")]
-        public virtual void Clear()
+        public void Clear()
         {
             client.ScriptGridQueries.Invoke("system_f77c4cbb-2df3-5350-b0bc-9bf99ade5082", this, new object?[] { });
         }
 
-        public virtual bool Contains(IReadOnlyNeoTile obj)
+        public bool Contains(IReadOnlyNeoTile obj)
         {
             var result = client.ScriptGridQueries.Invoke("system_7afcfb2d-dccb-5398-b431-865c1457eaba", this, new object?[] { obj });
             return (bool)result!;
@@ -228,7 +228,7 @@ namespace HelloWorld.Assets.Scripts.Neo
             return Convert.ToInt32(result);
         }
 
-        public virtual global::System.Collections.Generic.IEnumerator<IReadOnlyNeoTile> GetEnumerator()
+        public global::System.Collections.Generic.IEnumerator<IReadOnlyNeoTile> GetEnumerator()
         {
             var result = client.ScriptGridQueries.Invoke("system_47765255-929f-5bc3-bb80-c02d4d7470bd", this, new object?[] { });
             return NeoSequences.ReadEnumerator<IReadOnlyNeoTile>(client, result, NeoSequences.ElementType<IReadOnlyNeoTile>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoTile.CreateWritable(factoryClient, factoryNode), source: "NSFunction"); }) ?? throw new InvalidOperationException("Required sequence returned null.");
@@ -252,7 +252,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         public new IReadOnlyNeoTile? GetTile(Vector2Int cell)
             => GetTile<IReadOnlyNeoTile>(cell);
 
-        public virtual global::System.Collections.Generic.IEnumerable<T> GetTiles<T>(IReadOnlyNeoCellPattern pattern, Vector2Int cell) where T : class, IReadOnlyNeoTile
+        public global::System.Collections.Generic.IEnumerable<T> GetTiles<T>(IReadOnlyNeoCellPattern pattern, Vector2Int cell) where T : class, IReadOnlyNeoTile
         {
             var result = client.ScriptGridQueries.Invoke("system_0e919dfb-35f1-5620-a170-c8a341c7c4ff", this, new object?[] { pattern, cell }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return NeoSequences.ReadEnumerable<T>(client, result, NeoSequences.ElementType<T>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoTile.CreateWritable(factoryClient, factoryNode), source: "NSFunction"), "T", HelloWorldNeo.NeoReadOnlyValueFactories, HelloWorldNeo.NeoWritableValueFactories); }) ?? throw new InvalidOperationException("Required sequence returned null.");
@@ -261,20 +261,20 @@ namespace HelloWorld.Assets.Scripts.Neo
         public global::System.Collections.Generic.IEnumerable<IReadOnlyNeoTile> GetTiles(IReadOnlyNeoCellPattern pattern, Vector2Int cell)
             => GetTiles<IReadOnlyNeoTile>(pattern, cell);
 
-        public virtual int IndexOf(IReadOnlyNeoTile obj)
+        public int IndexOf(IReadOnlyNeoTile obj)
         {
             var result = client.ScriptGridQueries.Invoke("system_e30a8a13-9a4a-5d1a-bbd8-988cf42eb3ae", this, new object?[] { obj });
             return Convert.ToInt32(result);
         }
 
-        public virtual bool Remove(IReadOnlyNeoTile obj)
+        public bool Remove(IReadOnlyNeoTile obj)
         {
             var result = client.ScriptGridQueries.Invoke("system_c9a358ad-96ee-5c93-8321-73d5a546e0fe", this, new object?[] { obj });
             return (bool)result!;
         }
 
         [NeoMemberMethod("system_3ecba6cc-9e6c-5b5d-aa5a-1de26eedaa6e")]
-        public virtual void RemoveAt(int index)
+        public void RemoveAt(int index)
         {
             client.ScriptGridQueries.Invoke("system_3ecba6cc-9e6c-5b5d-aa5a-1de26eedaa6e", this, new object?[] { index });
         }

@@ -185,7 +185,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// <summary>
         /// The nearest tile grid that owns this value, or null when no grid owns it or that grid is not a T. Nested children answer with their placed root's grid.
         /// </summary>
-        public virtual T? GetArea<T>() where T : class, IReadOnlyNeoTileGrid
+        public T? GetArea<T>() where T : class, IReadOnlyNeoTileGrid
         {
             var result = client.ScriptGridQueries.Invoke("system_7ad477e2-be5b-4892-b9ba-2a2f2476988d", this, new object?[] { }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return result is null ? null : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoTileGrid.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoTileGrid.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoTileGrid.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction"), "T", HelloWorldNeo.NeoReadOnlyValueFactories, HelloWorldNeo.NeoWritableValueFactories);

@@ -28,24 +28,17 @@ from the same `NeoAuthentication` the store uses, so sign-in state stays
 single-sourced, and the backend enforces the device grant's scopes on every
 subscription and mutation exactly as it does over REST.
 
+HelloWorld enables realtime in the Editor and development players. Unity 7
+removed the `DEVELOPMENT_BUILD` symbol, so check `Debug.isDebugBuild` at
+runtime. To enable realtime in production, pass the provider unconditionally
+on supported platforms. Web lacks the required WebSocket transport.
+
 ```csharp
-var config = NeoComposeConfig.LoadDefault();
-NeoAuthentication auth = null;
-INeoRealtimeProvider realtime = null;
-
-#if UNITY_EDITOR || DEVELOPMENT_BUILD // production-capable; gate is the recommendation
-if (config.enableOAuthCloudSync
-    && !string.IsNullOrWhiteSpace(config.convexUrl)
-    && config.TryBuildAuthenticationOptions(out var authOptions))
-{
-    auth = new NeoAuthentication(authOptions);
-    realtime = new ConvexRealtimeProvider(new ConvexRealtimeOptions(
-        config.convexUrl, config.apiBaseUrl, config.projectId, auth.AccessTokenProvider));
-}
-#endif
-
 var store = new NeoProjectStore(
-    config: config, authentication: auth, realtimeProvider: realtime);
+#if !UNITY_WEBGL
+    realtimeProvider: UnityEngine.Debug.isDebugBuild ? new ConvexRealtimeProvider() : null
+#endif
+);
 await store.LoadAsync();
 ```
 

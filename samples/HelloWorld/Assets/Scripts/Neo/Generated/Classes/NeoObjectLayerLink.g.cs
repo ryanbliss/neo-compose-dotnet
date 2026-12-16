@@ -145,18 +145,18 @@ namespace HelloWorld.Assets.Scripts.Neo
 
 
         [NeoMemberMethod("system_7604a328-0fbc-5e13-afaf-772fe49d52bd")]
-        public virtual void Clear()
+        public void Clear()
         {
             InvokeFunction("Clear");
         }
 
-        public virtual bool Contains(IReadOnlyNeoObjectBase obj)
+        public bool Contains(IReadOnlyNeoObjectBase obj)
         {
             var result = InvokeFunction("Contains", (object?)(obj));
             return (bool)result!;
         }
 
-        public virtual global::System.Collections.Generic.IEnumerator<IReadOnlyNeoObjectBase> GetEnumerator()
+        public global::System.Collections.Generic.IEnumerator<IReadOnlyNeoObjectBase> GetEnumerator()
         {
             var result = InvokeFunction("GetEnumerator");
             return NeoSequences.ReadEnumerator<IReadOnlyNeoObjectBase>(client, result, NeoSequences.ElementType<IReadOnlyNeoObjectBase>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObjectBase.CreateWritable(factoryClient, factoryNode), source: "NSFunction"); }) ?? throw new InvalidOperationException("Required sequence returned null.");
@@ -198,20 +198,20 @@ namespace HelloWorld.Assets.Scripts.Neo
         public global::System.Collections.Generic.IEnumerable<IReadOnlyNeoObjectBase> GetObjects(Vector2Int cell)
             => GetObjects<IReadOnlyNeoObjectBase>(cell);
 
-        public virtual int IndexOf(IReadOnlyNeoObjectBase obj)
+        public int IndexOf(IReadOnlyNeoObjectBase obj)
         {
             var result = InvokeFunction("IndexOf", (object?)(obj));
             return Convert.ToInt32(result);
         }
 
-        public virtual bool Remove(IReadOnlyNeoObjectBase obj)
+        public bool Remove(IReadOnlyNeoObjectBase obj)
         {
             var result = InvokeFunction("Remove", (object?)(obj));
             return (bool)result!;
         }
 
         [NeoMemberMethod("system_9fb7f58b-8e13-5ea7-88db-8fa506ba93e6")]
-        public virtual void RemoveAt(int index)
+        public void RemoveAt(int index)
         {
             InvokeFunction("RemoveAt", (object?)(index));
         }
