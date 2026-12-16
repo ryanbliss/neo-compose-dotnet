@@ -352,12 +352,6 @@ namespace NeoCompose.Runtime.Json
             TypeHead head = binding.Head!;
             if (head.Type == MemberKind.NSAction)
                 return "names an action, which isn't a value";
-            if (head.Type == MemberKind.Dictionary
-                && binding.Bindings!["0"] is { Head: { } key } keyBinding
-                && key.Type is not (MemberKind.String or MemberKind.Enum))
-            {
-                return $"keys a Dictionary by {NeoTypeNames.Of(keyBinding)}; Dictionary keys are string or an enum";
-            }
             if (binding.Bindings is null)
                 return null;
             foreach (KeyValuePair<string, TypeBinding> pair in binding.Bindings)

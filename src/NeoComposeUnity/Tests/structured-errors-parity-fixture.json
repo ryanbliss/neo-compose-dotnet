@@ -7,12 +7,12 @@
       "docsText": "The root of every NeoScript type.",
       "schema": {
         "Equals": "system_a9229ca6-afaa-4e05-a1ba-e56f8d3f640f",
+        "Equals#system_3ff7ecde-28e0-4e0a-8758-1725a4802716": "system_3ff7ecde-28e0-4e0a-8758-1725a4802716",
         "GetHashCode": "system_ed4ca7e8-2939-493c-a06c-e3d6c7be89e9",
-        "ToString": "system_11f5674b-46d3-4319-82bf-72d657de66f4",
         "GetType": "system_77f5b40f-a44b-43aa-b3b5-13ad7a286706",
         "MemberwiseClone": "system_f47c9145-859b-46f3-a1db-427c772e15d3",
-        "Equals#system_3ff7ecde-28e0-4e0a-8758-1725a4802716": "system_3ff7ecde-28e0-4e0a-8758-1725a4802716",
-        "ReferenceEquals": "system_7f378286-37b3-4a2e-86e9-6bf718ff9ef7"
+        "ReferenceEquals": "system_7f378286-37b3-4a2e-86e9-6bf718ff9ef7",
+        "ToString": "system_11f5674b-46d3-4319-82bf-72d657de66f4"
       },
       "constructorIds": [],
       "system": {
@@ -26,8 +26,8 @@
       "projectId": "project-1",
       "name": "NeoError",
       "schema": {
-        "Message": "system_691a0a22-9c6b-5046-a617-a0176c2f6f5d",
         "InnerError": "system_736bf4b9-1f03-44bd-9aa8-b6653e04f73b",
+        "Message": "system_691a0a22-9c6b-5046-a617-a0176c2f6f5d",
         "ToString#system_11f5674b-46d3-4319-82bf-72d657de66f4": "system_57c766fe-ddf4-480c-821f-937d37da37b5"
       },
       "constructorIds": ["system_5749aebc-8464-5186-b995-7f5a69e702b4"],
@@ -239,6 +239,34 @@
       "extendsClassId": "system_791c90d0-8414-5971-8c1c-680f933ab42c",
       "schema": {},
       "constructorIds": ["system_33a20325-0cbd-461d-bac7-fabd6ef29e32"],
+      "system": {
+        "kind": "scriptRuntime"
+      },
+      "createdAt": 1,
+      "updatedAt": 1
+    },
+    {
+      "id": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1",
+      "projectId": "project-1",
+      "name": "KeyValuePair",
+      "modifier": 2,
+      "docsText": "A key and its associated value.",
+      "genericParams": [
+        {
+          "id": "system_af1b4f47-1552-4ff3-89d2-9b8122337966",
+          "name": "TKey"
+        },
+        {
+          "id": "system_2584a0e3-50da-4707-aa1b-be469d44f44c",
+          "name": "TValue"
+        }
+      ],
+      "schema": {
+        "Key": "system_59aef713-bf04-48b3-9816-1ec12835da51",
+        "Value": "system_80093265-a486-4452-a91f-5de9420a480d"
+      },
+      "constructorIds": [],
+      "requiredConstructorId": "system_09f59116-1bb6-5127-8634-2958a3749ab5",
       "system": {
         "kind": "scriptRuntime"
       },
@@ -872,6 +900,272 @@
           "typeNames": ["NeoError"]
         }
       }
+    },
+    {
+      "id": "system_59aef713-bf04-48b3-9816-1ec12835da51",
+      "projectId": "project-1",
+      "name": "Key",
+      "kind": 21,
+      "requirement": 1,
+      "modifier": 1,
+      "mutability": 1,
+      "system": {
+        "kind": "scriptRuntime"
+      },
+      "defaultValue": {
+        "init": {
+          "code": "key",
+          "compiled": {
+            "compilerRevision": 20,
+            "source": {
+              "name": "Key",
+              "coordinateSpace": "body"
+            },
+            "parameters": [
+              {
+                "id": "__this__",
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "pointer": {
+                  "type": "value",
+                  "value": {
+                    "typeInfo": {
+                      "type": "Unknown",
+                      "required": true
+                    },
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "__root__",
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "pointer": {
+                  "type": "value",
+                  "value": {
+                    "typeInfo": {
+                      "type": 7,
+                      "required": true,
+                      "classId": "__root__"
+                    },
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "__arg_0__",
+                "typeInfo": {
+                  "type": 21,
+                  "required": true,
+                  "ownerClassId": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1",
+                  "genericParamId": "system_af1b4f47-1552-4ff3-89d2-9b8122337966"
+                },
+                "pointer": {
+                  "type": "value",
+                  "value": {
+                    "typeInfo": {
+                      "type": 21,
+                      "required": true,
+                      "ownerClassId": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1",
+                      "genericParamId": "system_af1b4f47-1552-4ff3-89d2-9b8122337966"
+                    },
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "__arg_1__",
+                "typeInfo": {
+                  "type": 21,
+                  "required": true,
+                  "ownerClassId": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1",
+                  "genericParamId": "system_2584a0e3-50da-4707-aa1b-be469d44f44c"
+                },
+                "pointer": {
+                  "type": "value",
+                  "value": {
+                    "typeInfo": {
+                      "type": 21,
+                      "required": true,
+                      "ownerClassId": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1",
+                      "genericParamId": "system_2584a0e3-50da-4707-aa1b-be469d44f44c"
+                    },
+                    "value": null
+                  }
+                }
+              }
+            ],
+            "instructions": [
+              {
+                "type": "return",
+                "pointer": {
+                  "type": "variable",
+                  "variableId": "__arg_0__"
+                },
+                "source": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "typeInfo": {
+              "type": 21,
+              "required": true,
+              "ownerClassId": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1",
+              "genericParamId": "system_af1b4f47-1552-4ff3-89d2-9b8122337966"
+            },
+            "dependencies": {
+              "recordIds": [
+                "__root__",
+                "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1"
+              ],
+              "typeNames": []
+            }
+          }
+        }
+      },
+      "createdAt": 1,
+      "updatedAt": 1,
+      "genericParamId": "system_af1b4f47-1552-4ff3-89d2-9b8122337966"
+    },
+    {
+      "id": "system_80093265-a486-4452-a91f-5de9420a480d",
+      "projectId": "project-1",
+      "name": "Value",
+      "kind": 21,
+      "requirement": 1,
+      "modifier": 1,
+      "mutability": 1,
+      "system": {
+        "kind": "scriptRuntime"
+      },
+      "defaultValue": {
+        "init": {
+          "code": "value",
+          "compiled": {
+            "compilerRevision": 20,
+            "source": {
+              "name": "Value",
+              "coordinateSpace": "body"
+            },
+            "parameters": [
+              {
+                "id": "__this__",
+                "typeInfo": {
+                  "type": "Unknown",
+                  "required": true
+                },
+                "pointer": {
+                  "type": "value",
+                  "value": {
+                    "typeInfo": {
+                      "type": "Unknown",
+                      "required": true
+                    },
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "__root__",
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "pointer": {
+                  "type": "value",
+                  "value": {
+                    "typeInfo": {
+                      "type": 7,
+                      "required": true,
+                      "classId": "__root__"
+                    },
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "__arg_0__",
+                "typeInfo": {
+                  "type": 21,
+                  "required": true,
+                  "ownerClassId": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1",
+                  "genericParamId": "system_af1b4f47-1552-4ff3-89d2-9b8122337966"
+                },
+                "pointer": {
+                  "type": "value",
+                  "value": {
+                    "typeInfo": {
+                      "type": 21,
+                      "required": true,
+                      "ownerClassId": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1",
+                      "genericParamId": "system_af1b4f47-1552-4ff3-89d2-9b8122337966"
+                    },
+                    "value": null
+                  }
+                }
+              },
+              {
+                "id": "__arg_1__",
+                "typeInfo": {
+                  "type": 21,
+                  "required": true,
+                  "ownerClassId": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1",
+                  "genericParamId": "system_2584a0e3-50da-4707-aa1b-be469d44f44c"
+                },
+                "pointer": {
+                  "type": "value",
+                  "value": {
+                    "typeInfo": {
+                      "type": 21,
+                      "required": true,
+                      "ownerClassId": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1",
+                      "genericParamId": "system_2584a0e3-50da-4707-aa1b-be469d44f44c"
+                    },
+                    "value": null
+                  }
+                }
+              }
+            ],
+            "instructions": [
+              {
+                "type": "return",
+                "pointer": {
+                  "type": "variable",
+                  "variableId": "__arg_1__"
+                },
+                "source": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "typeInfo": {
+              "type": 21,
+              "required": true,
+              "ownerClassId": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1",
+              "genericParamId": "system_2584a0e3-50da-4707-aa1b-be469d44f44c"
+            },
+            "dependencies": {
+              "recordIds": [
+                "__root__",
+                "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1"
+              ],
+              "typeNames": []
+            }
+          }
+        }
+      },
+      "createdAt": 1,
+      "updatedAt": 1,
+      "genericParamId": "system_2584a0e3-50da-4707-aa1b-be469d44f44c"
     },
     {
       "name": "Item1",
@@ -6682,6 +6976,131 @@
           }
         }
       ]
+    },
+    {
+      "argumentTypes": [
+        {
+          "name": "key",
+          "type": 21,
+          "required": true,
+          "ownerClassId": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1",
+          "genericParamId": "system_af1b4f47-1552-4ff3-89d2-9b8122337966"
+        },
+        {
+          "name": "value",
+          "type": 21,
+          "required": true,
+          "ownerClassId": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1",
+          "genericParamId": "system_2584a0e3-50da-4707-aa1b-be469d44f44c"
+        }
+      ],
+      "code": null,
+      "id": "system_09f59116-1bb6-5127-8634-2958a3749ab5",
+      "classId": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1",
+      "projectId": "project-1",
+      "createdAt": 1,
+      "updatedAt": 1,
+      "action": {
+        "compilerRevision": 20,
+        "source": {
+          "name": "KeyValuePair",
+          "coordinateSpace": "body"
+        },
+        "parameters": [
+          {
+            "id": "__this__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1"
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__root__",
+            "typeInfo": {
+              "type": 7,
+              "required": true,
+              "classId": "__root__"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 7,
+                  "required": true,
+                  "classId": "__root__"
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__arg_0__",
+            "typeInfo": {
+              "type": 21,
+              "required": true,
+              "ownerClassId": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1",
+              "genericParamId": "system_af1b4f47-1552-4ff3-89d2-9b8122337966"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 21,
+                  "required": true,
+                  "ownerClassId": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1",
+                  "genericParamId": "system_af1b4f47-1552-4ff3-89d2-9b8122337966"
+                },
+                "value": null
+              }
+            }
+          },
+          {
+            "id": "__arg_1__",
+            "typeInfo": {
+              "type": 21,
+              "required": true,
+              "ownerClassId": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1",
+              "genericParamId": "system_2584a0e3-50da-4707-aa1b-be469d44f44c"
+            },
+            "pointer": {
+              "type": "value",
+              "value": {
+                "typeInfo": {
+                  "type": 21,
+                  "required": true,
+                  "ownerClassId": "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1",
+                  "genericParamId": "system_2584a0e3-50da-4707-aa1b-be469d44f44c"
+                },
+                "value": null
+              }
+            }
+          }
+        ],
+        "instructions": [],
+        "typeInfo": {
+          "type": 0,
+          "required": true
+        },
+        "dependencies": {
+          "recordIds": [
+            "__root__",
+            "system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1"
+          ],
+          "typeNames": []
+        }
+      }
     },
     {
       "argumentTypes": [

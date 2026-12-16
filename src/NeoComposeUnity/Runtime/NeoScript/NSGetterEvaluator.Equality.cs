@@ -145,20 +145,21 @@ namespace NeoCompose.Runtime.NeoScript
             internal static bool KeyEquivalentKind(MemberKind kind) =>
                 kind is MemberKind.Int or MemberKind.Float or MemberKind.Decimal or MemberKind.String or MemberKind.Bool or MemberKind.Enum;
             private readonly (TypeBinding Construction, string Member)? equatable;
-            private readonly bool primitive;
+            private readonly bool payloadEquality;
 
             internal RuntimeEquality(TypeBinding type, Context ctx)
             {
                 Type = type;
                 StaticType = NeoTypeBindings.ToTypeInfo(type);
-                primitive = NeoPrimitiveConformance.Kind(type.WithRequired(true)) is not null;
-                if (type.Head!.Type is MemberKind.Class or MemberKind.Interface)
+                payloadEquality = type.Head!.ClassId == NeoCollectionContract.KeyValuePair
+                    || NeoPrimitiveConformance.Kind(type.WithRequired(true)) is not null;
+                if (!payloadEquality && type.Head.Type is MemberKind.Class or MemberKind.Interface)
                     equatable = DefaultInterface(type, "IEquatable`1", "Equals", ctx);
                 RawIdentity = type.Head.Type == MemberKind.Class && HasOnlyIdentityClasses(type.Head.ClassId!, ctx);
                 Name = type.Head.Type == MemberKind.String ? "StringEqualityComparer"
                     : type.Head.Type == MemberKind.Enum ? "EnumEqualityComparer`1"
                     : !type.Head.Required && TypeBindings.IsValueType(type.Head) ? "NullableEqualityComparer`1"
-                    : primitive || equatable is not null ? "GenericEqualityComparer`1" : "ObjectEqualityComparer`1";
+                    : payloadEquality || equatable is not null ? "GenericEqualityComparer`1" : "ObjectEqualityComparer`1";
             }
 
             internal bool Equals(object? entry, object? candidate, Context ctx)
@@ -171,7 +172,7 @@ namespace NeoCompose.Runtime.NeoScript
                     return JsTruthy(InvokeMappedInterface(entry, call.Construction, call.Member, new[] { candidate }, ctx));
                 if (Type.Head!.Type == MemberKind.Decimal)
                     return NeoDecimalMath.Compare(CoerceDecimalOperand(entry, "Equals"), CoerceDecimalOperand(candidate, "Equals")) == 0;
-                if (primitive)
+                if (payloadEquality)
                     return PayloadEquals(Type.WithRequired(true), entry, candidate, ctx);
                 if (Type.Head.Type is MemberKind.List or MemberKind.Set or MemberKind.Dictionary or MemberKind.Lookup)
                     return ReferenceEqual(entry, candidate, ctx);
@@ -179,7 +180,8 @@ namespace NeoCompose.Runtime.NeoScript
             }
 
             internal int Hash(object? value, Context ctx) => value is null ? 0
-                : ObjectHash(Type.Head!.Type == MemberKind.Decimal ? CoerceDecimalOperand(value, "GetHashCode") : value, StaticType, ctx);
+                : Type.Head!.ClassId == NeoCollectionContract.KeyValuePair ? PairHash(Type, value, ctx)
+                : ObjectHash(Type.Head.Type == MemberKind.Decimal ? CoerceDecimalOperand(value, "GetHashCode") : value, StaticType, ctx);
         }
 
         internal sealed class RuntimeComparison
@@ -252,6 +254,8 @@ namespace NeoCompose.Runtime.NeoScript
 
         private static bool HasOnlyIdentityClasses(string classId, Context ctx)
         {
+            if (classId == NeoCollectionContract.KeyValuePair)
+                return false;
             var cache = ComparerCache(ctx);
             // Built apart, so a cached answer allocates no closure.
             cache.CustomEquality ??= ClassesWithCustomEquality(ctx);

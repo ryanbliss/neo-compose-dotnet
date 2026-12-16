@@ -22,7 +22,7 @@ namespace NeoCompose.Tests
     /// vendored verbatim as <see cref="NeoScriptControlFlowParityFixture"/>.
     /// Keeping compilation out of this gate ensures neither runtime can hide a
     /// disagreement in wire shape, execution order, loop transfers, or
-    /// collection snapshotting.
+    /// collection mutation checks.
     /// </summary>
     public class NeoScriptControlFlowParityTests
     {
@@ -35,7 +35,7 @@ namespace NeoCompose.Tests
             "for consumes continue and break while updating an outer local",
             "reverse for loop executes its decrement iterator",
             "false initial condition consumes no iteration",
-            "foreach snapshots list membership and preserves order under remove",
+            "foreach rejects a list removal on its next advance",
             "foreach dictionary binds values in collection order",
             "return escapes nested loops",
             "nested loops run past 10,000 total iterations",
@@ -104,7 +104,7 @@ namespace NeoCompose.Tests
             }
 
             CollectionAssert.AreEquivalent(expectedNames, names);
-            Assert.AreEqual(3, errorCases);
+            Assert.AreEqual(4, errorCases);
         }
 
         [Test]
@@ -119,7 +119,7 @@ namespace NeoCompose.Tests
                     .Replace("-", string.Empty)
                     .ToLowerInvariant();
                 Assert.AreEqual(
-                    "facbbef4e41279ef2ea690d6e4c64552f9250288bcd6d7b1198269ce41e1d8a5",
+                    "d2f6bc1622110c28f2755d8ba95f3452bedaad1b4c6c795d490695bf2b9f01b8",
                     actual,
                     "The vendored fixture bytes drifted from the reviewed web source.");
             }

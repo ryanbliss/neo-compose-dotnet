@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.InterfaceParity
     public partial class Frame<T> : NeoGeneratedClassValue, IReadOnlyFrame<T>
     {
         internal Frame(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "4908abf7-4da0-409d-b51e-2cd409fa09d7", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "abc46f9d-03bb-4807-b94c-49e091d6dc0b", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -36,7 +36,7 @@ namespace NeoCompose.Tests.InterfaceParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "4908abf7-4da0-409d-b51e-2cd409fa09d7" => new Frame<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "abc46f9d-03bb-4807-b94c-49e091d6dc0b" => new Frame<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'Frame' without a concrete client type id."),
                 };
             });
@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.InterfaceParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "4908abf7-4da0-409d-b51e-2cd409fa09d7" => new Frame<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "abc46f9d-03bb-4807-b94c-49e091d6dc0b" => new Frame<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'Frame' without a concrete client type id."),
                 };
             });

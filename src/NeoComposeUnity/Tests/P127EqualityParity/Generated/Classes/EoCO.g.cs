@@ -21,7 +21,7 @@ namespace NeoCompose.Tests.P127EqualityParity
 
         bool TryWritable(out EoCO writable);
 
-        new int Compare(object x, object y);
+        new int Compare(object? x, object? y);
     }
 
     public partial class EoCO : NeoGeneratedClassValue, IReadOnlyEoCO
@@ -87,7 +87,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         }
 
 
-        public virtual int Compare(object x, object y)
+        public virtual int Compare(object? x, object? y)
         {
             var result = InvokeFunction("Compare", x, y);
             return Convert.ToInt32(result);
@@ -97,6 +97,11 @@ namespace NeoCompose.Tests.P127EqualityParity
         {
             var result = InvokeFunction("Compare#system_37a5ce29-bc05-4fbf-b752-82caebe71e89", x, y);
             return Convert.ToInt32(result);
+        }
+
+        int global::System.Collections.Generic.IComparer<object>.Compare(object x, object y)
+        {
+            return ((EoCO)this).Compare((object?)(object)x!, (object?)(object)y!);
         }
 
         public sealed class Fields

@@ -37,7 +37,7 @@ namespace Assets.Scripts.Neo
 
         NeoReadOnlyVector3Int? GridCell { get; }
 
-        NeoReadOnlyList<NeoReadOnlyVector3> Path { get; }
+        NeoReadOnlyList<NeoReadOnlyVector3>? Path { get; }
 
         Vector3 MoveTo(Vector3 destination, Vector2Int? cell);
 
@@ -231,21 +231,28 @@ namespace Assets.Scripts.Neo
             }
         }
 
-        public virtual NeoList<NeoVector3> Path
+        public virtual NeoList<NeoVector3>? Path
         {
             get
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Path");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoList<NeoVector3>>("Path", memberNode, out var cached)) return cached;
                 return CacheStoredView("Path", memberNode, new NeoList<NeoVector3>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Path"), (client, child) => new NeoVector3((NeoMemberVector3)child, this), item => NeoGeneratedTypesSupport.Value(NeoGeneratedTypesSupport.Vector3Value(item.Value)), () => ThrowIfReadOnly("Hero.Path"), () => IsReadOnly));
             }
+            set
+            {
+                ThrowIfReadOnly("Hero.Path");
+                NeoGeneratedTypesSupport.SetValue(writableNode, "Path", NeoGeneratedTypesSupport.CollectionValue(client, writableNode.Get<NeoMember>("Path"), value));
+            }
         }
 
-        NeoReadOnlyList<NeoReadOnlyVector3> IReadOnlyHero.Path
+        NeoReadOnlyList<NeoReadOnlyVector3>? IReadOnlyHero.Path
         {
             get
             {
                 var memberNode = node.Get<NeoMemberList>("Path");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoReadOnlyList<NeoReadOnlyVector3>>("Path", memberNode, out var cached)) return cached;
                 return CacheStoredView("Path", memberNode, new NeoReadOnlyList<NeoReadOnlyVector3>(client, memberNode, (client, child) => new NeoReadOnlyVector3((NeoMemberVector3)child)));
             }
@@ -309,7 +316,7 @@ namespace Assets.Scripts.Neo
 
             public static readonly NeoField<NeoVector3Int?> GridCell = new("GridCell");
 
-            public static readonly NeoField<NeoList<NeoVector3>> Path = new("Path");
+            public static readonly NeoField<NeoList<NeoVector3>?> Path = new("Path");
 
             public static readonly NeoField<NeoDictionary<Element, string?>> ElementAffinity = new("ElementAffinity");
         }

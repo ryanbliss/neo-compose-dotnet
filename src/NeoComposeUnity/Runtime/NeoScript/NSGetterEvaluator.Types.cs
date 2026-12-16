@@ -258,7 +258,7 @@ namespace NeoCompose.Runtime.NeoScript
             TypeFacts facts = TypeFacts.Class;
             if (schemaClass.IsAbstract)
                 facts |= TypeFacts.Abstract;
-            if (schemaClass.Modifier == NeoClassModifierKind.Sealed)
+            if (schemaClass.Modifier is NeoClassModifierKind.Sealed or NeoClassModifierKind.Record)
                 facts |= TypeFacts.Sealed;
             return facts;
         }
@@ -414,12 +414,7 @@ namespace NeoCompose.Runtime.NeoScript
                 MemberKind kind = current.Head?.Type ?? current.Definition!.Type;
                 if (kind is MemberKind.List or MemberKind.Set or MemberKind.Dictionary)
                 {
-                    int index = kind == MemberKind.Dictionary ? 1 : 0;
-                    TypeBinding element = current.Kind == TypeBindingKind.Definition
-                        ? TypeBinding.Open(current.Definition!, index.ToString(CultureInfo.InvariantCulture))
-                        : current.At(index);
-                    Add(TypeBinding.Closed(new TypeHead(MemberKind.Interface, true, interfaceId: NeoSequenceContract.Enumerable),
-                        new Dictionary<string, TypeBinding> { [NeoSequenceContract.EnumerableElement] = element }));
+                    NeoCollectionContract.VisitInterfaces(current, ctx.client, Add);
                     return;
                 }
                 if (current.Kind == TypeBindingKind.Definition)

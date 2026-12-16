@@ -522,15 +522,24 @@ namespace NeoCompose.Runtime.NeoScript
             return ReferenceEqual(left, right, ctx);
         }
 
+        // Projected pairs and newly constructed rows share the same closed
+        // type and field equality. Other rows dispatch their authored override.
+        private static TypeBinding? EqualityType(object value, TypeInfo? staticType, Context ctx, out object payload, out string? classId)
+        {
+            TypeBinding? held = HeldType(value, staticType, ctx, out payload);
+            classId = held is null ? ObjectClassId(value, ctx) : null;
+            return classId == NeoCollectionContract.KeyValuePair ? RuntimeTypeOfValue(value, staticType, ctx) : held;
+        }
+
         /// <summary>The virtual <c>Equals(object?)</c>: a row's override or identity, else the payload type's.</summary>
         private static bool ObjectEquals(object receiver, TypeInfo? receiverType, object? other, Context ctx, bool direct = false)
         {
             if (UnwrapComparer(receiver) is { } comparer)
                 return UnwrapComparer(other) is { } otherComparer && ComparerEquals(comparer, otherComparer, ctx);
-            TypeBinding? held = HeldType(receiver, receiverType, ctx, out object payload);
+            TypeBinding? held = EqualityType(receiver, receiverType, ctx, out object payload, out string? classId);
             if (held is null)
             {
-                if (!direct && RowOverride(receiver, "Equals", ctx) is { } overrideId)
+                if (!direct && RowOverride(classId, "Equals", ctx) is { } overrideId)
                     return JsTruthy(InvokeObjectOverride(overrideId, receiver, new[] { other }, ctx));
                 return SameObject(receiver, other, ctx);
             }
@@ -538,7 +547,9 @@ namespace NeoCompose.Runtime.NeoScript
                 return false;
             if (receiver is NeoTypeValue)
                 return ReferenceEquals(receiver, other);
-            TypeBinding? otherHeld = HeldType(other, null, ctx, out object otherPayload);
+            TypeBinding? otherHeld = held.Head!.ClassId == NeoCollectionContract.KeyValuePair
+                ? EqualityType(other, null, ctx, out object otherPayload, out _)
+                : HeldType(other, null, ctx, out otherPayload);
             if (otherHeld is null || !held.Equals(otherHeld))
                 return false;
             return PayloadEquals(held, payload, otherPayload, ctx, receiver, other);
@@ -590,6 +601,13 @@ namespace NeoCompose.Runtime.NeoScript
                 case MemberKind.Tuple:
                     return NeoTuples.TupleEquals((RuntimeTuple)payload, (RuntimeTuple)otherPayload,
                         (index, a, b) => DefaultTupleElementEquals(held.At(index), a, b, ctx));
+                case MemberKind.Class when held.Head.ClassId == NeoCollectionContract.KeyValuePair:
+                    {
+                        var left = PairFields(payload, ctx);
+                        var right = PairFields(otherPayload, ctx);
+                        return SelectEquality(held.Bindings![NeoCollectionContract.KeyValuePairTKey], ctx).Equals(left.Key, right.Key, ctx)
+                            && SelectEquality(held.Bindings[NeoCollectionContract.KeyValuePairTValue], ctx).Equals(left.Value, right.Value, ctx);
+                    }
                 case MemberKind.NSDelegate:
                     return payload is NeoDelegateValue leftDelegate && otherPayload is NeoDelegateValue rightDelegate
                         && DelegateEquals(leftDelegate, rightDelegate, ctx);
@@ -602,15 +620,23 @@ namespace NeoCompose.Runtime.NeoScript
         /// <summary><c>float.Equals</c>: NaN equals NaN.</summary>
         private static bool SingleEquals(double left, double right) => ((float)left).Equals((float)right);
 
+        private static int PairHash(TypeBinding type, object value, Context ctx)
+        {
+            var pair = PairFields(value, ctx);
+            int keyHash = SelectEquality(type.Bindings![NeoCollectionContract.KeyValuePairTKey], ctx).Hash(pair.Key, ctx);
+            int valueHash = SelectEquality(type.Bindings[NeoCollectionContract.KeyValuePairTValue], ctx).Hash(pair.Value, ctx);
+            return NeoHashes.Combine(NeoHashes.Combine(NeoHashes.Seed, keyHash), valueHash);
+        }
+
         /// <summary>The virtual <c>GetHashCode()</c>: a row's override or the identity hash of its id, else the payload type's.</summary>
         private static int ObjectHash(object receiver, TypeInfo? receiverType, Context ctx, bool direct = false)
         {
             if (UnwrapComparer(receiver) is { } comparer)
                 return ComparerHash(comparer, ctx);
-            TypeBinding? held = HeldType(receiver, receiverType, ctx, out object payload);
+            TypeBinding? held = EqualityType(receiver, receiverType, ctx, out object payload, out string? classId);
             if (held is null)
             {
-                if (!direct && RowOverride(receiver, "GetHashCode", ctx) is { } overrideId)
+                if (!direct && RowOverride(classId, "GetHashCode", ctx) is { } overrideId)
                     return NeoInt32.Wrap(Number(InvokeObjectOverride(overrideId, receiver, System.Array.Empty<object?>(), ctx)!));
                 return IdentityHash(receiver, ctx);
             }
@@ -654,6 +680,8 @@ namespace NeoCompose.Runtime.NeoScript
                     return DelegateHash((NeoDelegateValue)payload, ctx);
                 case MemberKind.Tuple:
                     return NeoTuples.TupleHash((RuntimeTuple)payload, (index, value) => SelectEquality(held.At(index), ctx).Hash(value, ctx));
+                case MemberKind.Class when held.Head.ClassId == NeoCollectionContract.KeyValuePair:
+                    return PairHash(held, payload, ctx);
                 case MemberKind.Color:
                     {
                         var color = (NeoColorValue)payload;
@@ -674,7 +702,7 @@ namespace NeoCompose.Runtime.NeoScript
             TypeBinding? held = HeldType(receiver, receiverType, ctx, out object payload);
             if (held is null)
             {
-                if (!direct && RowOverride(receiver, "ToString", ctx) is { } overrideId)
+                if (!direct && RowOverride(ObjectClassId(receiver, ctx), "ToString", ctx) is { } overrideId)
                     return (string?)InvokeObjectOverride(overrideId, receiver, System.Array.Empty<object?>(), ctx);
                 return TypeName(RuntimeTypeOfValue(receiver, receiverType, ctx), ctx);
             }
@@ -772,7 +800,7 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         /// <summary>A held value's <c>ToString()</c> (§1.2's table), using the invariant current culture.</summary>
-        private static string PayloadText(object? payload, TypeBinding held, Context ctx)
+        internal static string PayloadText(object? payload, TypeBinding held, Context ctx)
         {
             if (FormattableText(payload!, held, null, ctx) is { } formatted)
                 return formatted;
@@ -848,10 +876,12 @@ namespace NeoCompose.Runtime.NeoScript
         private static string UnityFormat(string? format, string fallback) =>
             string.IsNullOrEmpty(format) ? fallback : format!;
 
+        private static string? ObjectClassId(object row, Context ctx) =>
+            row is NeoScriptObject pending ? pending.plan.classId : FindRowClassIdByReference(row, ctx);
+
         /// <summary>The canonical object slot in the cached merged class schema.</summary>
-        private static string? RowOverride(object row, string name, Context ctx)
+        private static string? RowOverride(string? classId, string name, Context ctx)
         {
-            string? classId = row is NeoScriptObject pending ? pending.plan.classId : FindRowClassIdByReference(row, ctx);
             if (classId is null)
                 return null;
             string canonical = name switch
@@ -885,6 +915,9 @@ namespace NeoCompose.Runtime.NeoScript
                 case NeoBox box:
                     payload = box.Payload ?? box;
                     return box.ValueType;
+                case RuntimePair pair:
+                    payload = pair;
+                    return pair.Type;
                 case NeoBuiltInComparer comparer:
                     payload = comparer;
                     return ComparerType(comparer, ctx);

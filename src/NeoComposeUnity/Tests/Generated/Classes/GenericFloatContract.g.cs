@@ -29,12 +29,12 @@ namespace Assets.Scripts.Neo
         {
         }
 
-        public GenericFloatContract(float Amount, IEnumerable<float>? Values = null, GenericPayload<float>? Payload = null, IEnumerable<float>? Unique = null)
+        public GenericFloatContract(float? Amount = null, IEnumerable<float?>? Values = null, GenericPayload<float>? Payload = null, IEnumerable<float?>? Unique = null)
             : this(TestProjectNeo.RequireInstance().Client, CreateFactoryNode(Amount, Values, Payload, Unique), false, NeoValueOwnership.Session)
         {
         }
 
-        private static NeoMemberClassWritable CreateFactoryNode(float Amount, IEnumerable<float>? Values = null, GenericPayload<float>? Payload = null, IEnumerable<float>? Unique = null)
+        private static NeoMemberClassWritable CreateFactoryNode(float? Amount = null, IEnumerable<float?>? Values = null, GenericPayload<float>? Payload = null, IEnumerable<float?>? Unique = null)
         {
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
@@ -110,13 +110,19 @@ namespace Assets.Scripts.Neo
             }
         }
 
-        public override NeoList<float> Values
+        public override NeoList<float>? Values
         {
             get
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Values");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoList<float>>("Values", memberNode, out var cached)) return cached;
                 return CacheStoredView("Values", memberNode, new NeoList<float>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Values"), (client, child) => NeoGenericBindings.Resolve<float>(client, (NeoMember)child).Read((NeoMember)child), item => NeoGenericBindings.Resolve<float>(client, writableNode.Get<NeoMemberListWritable>("Values")).Serialize(item), () => ThrowIfReadOnly("GenericFloatContract.Values"), () => IsReadOnly));
+            }
+            set
+            {
+                ThrowIfReadOnly("GenericFloatContract.Values");
+                NeoGeneratedTypesSupport.SetValue(writableNode, "Values", NeoGeneratedTypesSupport.CollectionValue(client, writableNode.Get<NeoMember>("Values"), value));
             }
         }
 
@@ -174,11 +180,12 @@ namespace Assets.Scripts.Neo
             return client.InvokeDeferredNativeFunction<float>("member-generic-contract-echo-later", this, new object?[] { value });
         }
 
-        NeoReadOnlyList<float> IReadOnlyGenericContract<float>.Values
+        NeoReadOnlyList<float>? IReadOnlyGenericContract<float>.Values
         {
             get
             {
                 var memberNode = node.Get<NeoMemberList>("Values");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoReadOnlyList<float>>("Values", memberNode, out var cached)) return cached;
                 return CacheStoredView("Values", memberNode, new NeoReadOnlyList<float>(client, memberNode, (client, child) => NeoGenericBindings.Resolve<float>(client, (NeoMember)child).Read((NeoMember)child)));
             }
@@ -208,7 +215,7 @@ namespace Assets.Scripts.Neo
 
             public static readonly NeoField<float> Amount = new("Amount");
 
-            public static readonly NeoField<NeoList<float>> Values = new("Values");
+            public static readonly NeoField<NeoList<float>?> Values = new("Values");
 
             public static readonly NeoField<GenericPayload<float>?> Payload = new("Payload");
 

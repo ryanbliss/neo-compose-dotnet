@@ -5731,7 +5731,7 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void Invoke_ForEachSnapshotsMembershipBeforeLocalClear()
+        public void Invoke_ForEachRejectsLocalClear()
         {
             CollectionTypeInfo listType = ListType(IntType());
             FunctionWithReturnType body = LoopAction(
@@ -5784,10 +5784,9 @@ namespace NeoCompose.Tests
                 new JsonMember[] { function },
                 ReceiverClass(("ForEachSnapshot", function.id)));
 
-            object? result = new NeoMemberNSFunction(client, function, null)
-                .Invoke("receiver-value", Array.Empty<object?>());
-
-            Assert.AreEqual(6L, Convert.ToInt64(result));
+            Assert.That(() => new NeoMemberNSFunction(client, function, null)
+                .Invoke("receiver-value", Array.Empty<object?>()),
+                Throws.Exception.With.Message.Contains("Collection was modified; enumeration operation may not execute."));
         }
 
         [Test]

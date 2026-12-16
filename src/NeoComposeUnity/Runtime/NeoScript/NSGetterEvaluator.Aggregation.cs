@@ -278,12 +278,11 @@ namespace NeoCompose.Runtime.NeoScript
 
         private static object DictionaryQuery(FunctionCollectionQueryInfo info, object? collection, ref PreparedCollectionCallback keySelector, NeoScriptScope scope, Context ctx)
         {
-            BoundEquality? equality = info.equality is null ? null : BindEquality(info.equality, scope, ctx);
-            IDictionary<string, object?> result = new RuntimeDictionary(equality ?? BindEquality(
-                new EqualitySite { type = new PrimitiveTypeInfo { type = MemberKind.String, required = true } }, scope, ctx));
+            TypeInfo keyType = info.function!.typeInfo;
+            BoundEquality equality = BindEquality(info.equality ?? new EqualitySite { type = keyType }, scope, ctx);
+            var result = new RuntimeDictionary(equality);
             TypeInfo? entryType = info.valueFunction?.typeInfo ?? QueryElementType(collection, ctx);
-            var groups = new Dictionary<string, List<object?>>();
-            var groupedKeys = equality is null ? null : new NeoCompose.Runtime.NeoScript.Hashing.NeoHashTable<object?, List<object?>>(equality, NeoCompose.Runtime.NeoScript.Hashing.NeoHashTableKind.Set);
+            var groupedKeys = info.op == "GroupBy" ? new NeoHashTable<object?, List<object?>>(equality, NeoHashTableKind.Set) : null;
             PreparedCollectionCallback valueSelector = default;
             if (info.valueFunction is not null)
                 valueSelector = new PreparedCollectionCallback(info.valueFunction, scope, ctx, CollectionIsList(collection), CollectionCallbackReturnContract.Projection);
@@ -296,47 +295,27 @@ namespace NeoCompose.Runtime.NeoScript
                     {
                         object? entry = cursor.ResolveEntry(ctx);
                         object? selected = keySelector.Project(in cursor, entry);
-                        object? key = selected;
-                        if (info.enumKey && key is object?[] { Length: 1 } options)
-                            key = options[0];
-                        if (key is not string text)
-                            throw new NSGetterRuntimeError($"{info.op} key must be a non-null string or enum.");
+                        if (selected is null)
+                            throw new NSGetterRuntimeError("Value cannot be null. (Parameter 'key')", NeoErrorContract.NeoArgumentNullError);
                         object? value = info.valueFunction is null ? QueryEntry(entry, info.enumEntries) : valueSelector.Project(in cursor, entry);
-                        if (info.op == "ToDictionary")
-                        {
-                            // A comparer's Add throws with its own key text, so it hashes once.
-                            if (equality is null && result.ContainsKey(text))
-                                throw NeoHashingErrors.DuplicateKey(info.enumKey ? PayloadText(selected, HeldTypeOf(info.function!.typeInfo), ctx) : text);
-                            result.Add(text, value);
-                        }
+                        if (groupedKeys is null)
+                            result.AddKey(selected, value);
                         else
                         {
-                            List<object?> group;
-                            if (groupedKeys is not null)
-                            {
-                                // A single insertion performs the hash and bucket search.
-                                group = new List<object?>();
-                                groupedKeys.GetOrAdd(equality!.DictionaryKey(text), group, out group);
-                            }
-                            else if (!groups.TryGetValue(text, out group!))
-                                groups.Add(text, group = new List<object?>());
+                            groupedKeys.GetOrAdd(selected, new List<object?>(), out var group);
                             group.Add(value);
                         }
                     }
-                    if (info.op == "GroupBy")
+                    if (groupedKeys is not null)
                     {
-                        // Group lookup uses the comparer; projecting the completed groups must not hash again.
-                        if (groupedKeys is not null)
-                        {
-                            result = new RuntimeDictionary(equality!, groupedKeys.MapValues<object?>(
-                                group => CreatedCollection(KeepDerived(group.ToArray(), CollectionEntryMember(collection, ctx), true), MemberKind.List, entryType, ctx),
-                                NeoCompose.Runtime.NeoScript.Hashing.NeoHashTableKind.Dictionary));
-                        }
-                        else
-                            foreach (var group in groups)
-                                result.Add(group.Key, CreatedCollection(KeepDerived(group.Value.ToArray(), CollectionEntryMember(collection, ctx), true), MemberKind.List, entryType, ctx));
+                        result = new RuntimeDictionary(equality, groupedKeys.MapValues<object?>(
+                            group => CreatedCollection(KeepDerived(group.ToArray(), CollectionEntryMember(collection, ctx), true), MemberKind.List, entryType, ctx),
+                            NeoHashTableKind.Dictionary));
+                        if (entryType is not null)
+                            entryType = new CollectionTypeInfo { type = MemberKind.List, entryTypeInfo = entryType, required = true };
                     }
-                    return KeepDerived(result, CollectionEntryMember(collection, ctx), true);
+                    return CreatedCollection(KeepDerived(result, CollectionEntryMember(collection, ctx), true), MemberKind.Dictionary,
+                        entryType, ctx, (keyType as EnumTypeInfo)?.enumId, result.HasValueKeys ? keyType : null);
                 }
                 catch (Exception error) when (cursor.CaptureFailure(error)) { throw; }
                 finally

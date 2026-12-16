@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
     public partial class Parsed : NeoGeneratedClassValue, IReadOnlyParsed
     {
         internal Parsed(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "7b7a08ec-1760-47fa-b115-cb4345ad4e15", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "4acceeee-019b-4fcf-a0ba-fe8de5a8d0f6", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,14 +46,14 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             bool InvokeBody()
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var node = NeoMemberNSFunction.GetOrCreateStatic(client, "5b8e9e27-9303-444a-a59a-5d12752196c1");
+                var node = NeoMemberNSFunction.GetOrCreateStatic(client, "22d7a9ca-032e-4e19-80a7-ba4ddb7b09d8");
                 var result_ = node.InvokeStatic(s, resultOut);
                 return (bool)result_!;
             }
 
             IReadOnlyParsed? ReadResultOut(NeoClient client, object? rawValue)
             {
-                return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, rawValue, false, true, static (factoryClient, factoryNode) => Parsed.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => Parsed.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => Parsed.CreateDetached(factoryClient, factoryValue, factorySaved));
+                return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, rawValue, false, true, static (factoryClient, factoryNode) => Parsed.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => Parsed.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => Parsed.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction");
             }
         }
 
@@ -67,7 +67,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             bool InvokeBody()
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a22a1b9b-542a-431f-86f0-90fd59d391cb");
+                var node = NeoMemberNSFunction.GetOrCreateStatic(client, "18062154-f088-4a36-b8fd-bd5f81b73fb4");
                 var result_ = node.InvokeGenericStatic(new object?[] { items, resultOut }, client.TypeArguments.Table<System.ValueTuple<T>>());
                 return (bool)result_!;
             }
@@ -89,7 +89,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             bool InvokeBody()
             {
                 var client = TestProjectNeo.RequireInstance().Client;
-                var node = NeoMemberNSFunction.GetOrCreateStatic(client, "f5dbf1c8-81be-4f14-8b8b-fadd62b58d4d");
+                var node = NeoMemberNSFunction.GetOrCreateStatic(client, "de161f6d-3326-4eda-a656-ebf3a00f12a9");
                 var result_ = node.InvokeStatic(s, resultOut);
                 return (bool)result_!;
             }
@@ -97,7 +97,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             IReadOnlyParsed ReadResultOut(NeoClient client, object? rawValue)
             {
                 if (rawValue is null) return default!;
-                return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, rawValue, true, static (factoryClient, factoryNode) => Parsed.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => Parsed.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => Parsed.CreateDetached(factoryClient, factoryValue, factorySaved));
+                return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, rawValue, true, static (factoryClient, factoryNode) => Parsed.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => Parsed.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => Parsed.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction");
             }
         }
 
@@ -111,8 +111,8 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "7b7a08ec-1760-47fa-b115-cb4345ad4e15",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("V", "a8ea3dd8-dd2c-4383-82cd-b7e87f68dfdc", V)
+                "4acceeee-019b-4fcf-a0ba-fe8de5a8d0f6",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("V", "15cb6bb8-1d39-4b1b-8bf4-e52d878481f7", V)
             );
         }
 

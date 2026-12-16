@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.InterfaceParity
     public partial class Inventory : NeoGeneratedClassValue, IReadOnlyInventory
     {
         internal Inventory(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "670c32ae-9a15-4fdd-827f-6a0bbbb780f3", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "8f1c666e-6156-462f-99fd-284aea1a2faa", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.InterfaceParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "670c32ae-9a15-4fdd-827f-6a0bbbb780f3",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Contents", "fa05312f-2b22-4344-a69e-3ac6ec0bcb0b", Contents)
+                "8f1c666e-6156-462f-99fd-284aea1a2faa",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Contents", "2d3ae86d-a839-48bf-a82c-a2198169c32b", Contents)
             );
         }
 
@@ -58,7 +58,7 @@ namespace NeoCompose.Tests.InterfaceParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "5d95c1b4-910d-47f5-a261-a6dc36a77960" => new HarvestInventory(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "bacd2dc6-4bce-4812-976e-93e19bca4d65" => new HarvestInventory(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => new Inventory(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                 };
             });
@@ -71,7 +71,7 @@ namespace NeoCompose.Tests.InterfaceParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "5d95c1b4-910d-47f5-a261-a6dc36a77960" => new HarvestInventory(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "bacd2dc6-4bce-4812-976e-93e19bca4d65" => new HarvestInventory(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => new Inventory(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
@@ -81,8 +81,8 @@ namespace NeoCompose.Tests.InterfaceParity
         {
             return NeoGeneratedTypesSupport.DetachedClassId(value) switch
             {
-                "5d95c1b4-910d-47f5-a261-a6dc36a77960" => new HarvestInventory(client, value, !saved),
-                "670c32ae-9a15-4fdd-827f-6a0bbbb780f3" => new Inventory(client, value, !saved),
+                "bacd2dc6-4bce-4812-976e-93e19bca4d65" => new HarvestInventory(client, value, !saved),
+                "8f1c666e-6156-462f-99fd-284aea1a2faa" => new Inventory(client, value, !saved),
                 _ => null,
             };
         }

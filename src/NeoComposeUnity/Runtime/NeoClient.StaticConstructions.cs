@@ -175,7 +175,7 @@ namespace NeoCompose.Runtime
                                 // A collection whose entries run code builds as its literal does.
                                 bool computedTemplate = initializer is null && member.valueId is string templateId
                                     && binding.Member is ListMember and not SetMember or DictionaryMember
-                                    && TemplateRunsCode(plan, templateId);
+                                    && TemplateRunsCode(plan, templateId, binding.Member);
                                 if (initializer is not null || computedTemplate)
                                 {
                                     var context = CreateGetterContext(binding.Ownership);
@@ -249,7 +249,7 @@ namespace NeoCompose.Runtime
         /// Whether a static's template holds a row that runs code: a computed entry
         /// of a collection literal carries its own initializer (P127 §3.2).
         /// </summary>
-        private static bool TemplateRunsCode(NeoWritePlan plan, string valueId)
+        private bool TemplateRunsCode(NeoWritePlan plan, string valueId, Member? member)
         {
             MemberValue? row = plan.Resolve(NeoValueOwnership.Asset, valueId);
             if (row is null)
@@ -259,13 +259,19 @@ namespace NeoCompose.Runtime
             switch (row)
             {
                 case ArrayMemberValue { classId: null, value: { } ids }:
+                    Member? element = member is ListMember list && TryGetMember(list.entryMemberId, out var child) ? child : null;
                     foreach (string id in ids)
-                        if (TemplateRunsCode(plan, id))
+                        if (TemplateRunsCode(plan, id, element))
                             return true;
                     return false;
                 case ObjectMemberValue { classId: null, value: { } pairs }:
-                    foreach (string id in pairs.Values)
-                        if (TemplateRunsCode(plan, id))
+                    // Templates have no placed row stamp yet. Follow the declared
+                    // shape here and substitute it only when evaluating the literal.
+                    var dictionary = member as DictionaryMember;
+                    Member? key = dictionary?.keyMemberId is string keyId && TryGetMember(keyId, out var keySlot) ? keySlot : null;
+                    Member? entry = dictionary is not null && TryGetMember(dictionary.entryMemberId, out var slot) ? slot : null;
+                    foreach (var pair in pairs)
+                        if ((key is not null && TemplateRunsCode(plan, pair.Key, key)) || TemplateRunsCode(plan, pair.Value, entry))
                             return true;
                     return false;
                 default:
@@ -284,7 +290,7 @@ namespace NeoCompose.Runtime
                 ?? throw new NSGetterRuntimeError($"Static member '{member.name}' has a missing template value '{valueId}'.");
             if (row.init is not null)
                 return NeoGeneratedTypesSupport.EvaluateInitializer(this, context, default, null, member, row.init, environment, construction);
-            if (!TemplateRunsCode(plan, valueId))
+            if (!TemplateRunsCode(plan, valueId, member))
                 return NSGetterEvaluator.ResolveStoredCollection(
                     NSGetterEvaluator.ResolveValueIfId(valueId, context, NeoValueOwnership.Asset, member), context);
             if (member is ListMember and not SetMember && row is ArrayMemberValue { value: { } ids })
@@ -298,6 +304,19 @@ namespace NeoCompose.Runtime
             if (member is DictionaryMember dictionary && row is ObjectMemberValue { value: { } pairs })
             {
                 Member entry = TemplateEntryMember(member, dictionary.entryMemberId, environment);
+                if (dictionary.keyMemberId is string keyId)
+                {
+                    Member key = TemplateEntryMember(member, keyId, environment);
+                    TypeInfo keyType = NeoNSFunctionRuntime.TypeInfoFromBindingMember(this, key, environment, new HashSet<string>());
+                    var equality = NSGetterEvaluator.StoredEquality(row, NeoTypeBindings.FromTypeInfo(keyType), NeoValueOwnership.Asset, context);
+                    var typed = new RuntimeDictionary(equality, pairs.Count);
+                    foreach (var pair in pairs)
+                        typed.TryAddKey(EvaluateStaticTemplate(plan, key, pair.Key, context, environment, construction),
+                            EvaluateStaticTemplate(plan, entry, pair.Value, context, environment, construction));
+                    NeoGeneratedTypesSupport.RecordConstructorCollectionOrigin(typed,
+                        new NSGetterEvaluator.RowReference(valueId, NeoValueOwnership.Asset, member: member));
+                    return typed;
+                }
                 var entries = new Dictionary<string, object?>(pairs.Count, StringComparer.Ordinal);
                 foreach (var pair in pairs)
                     entries[pair.Key] = EvaluateStaticTemplate(plan, entry, pair.Value, context, environment, construction);

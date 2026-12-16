@@ -352,6 +352,7 @@ namespace NeoCompose.Runtime.Json
         public bool ShouldSerializesetter() => ShouldSerializeChainResolvedField("setter");
         public bool ShouldSerializeaction() => ShouldSerializeChainResolvedField("action");
         public bool ShouldSerializeentryMemberId() => ShouldSerializeChainResolvedField("entryMemberId");
+        public bool ShouldSerializekeyMemberId() => ShouldSerializeChainResolvedField("keyMemberId");
         public bool ShouldSerializekeyEnumId() => ShouldSerializeChainResolvedField("keyEnumId");
         public bool ShouldSerializeclassId() => ShouldSerializeChainResolvedField("classId");
         public bool ShouldSerializeinterfaceId() => ShouldSerializeChainResolvedField("interfaceId");
@@ -764,8 +765,8 @@ namespace NeoCompose.Runtime.Json
         public string entryMemberId = null!;
 
         /// <summary>
-        /// Dictionary key kind. Absent means free-text string keys; Enum uses
-        /// option ids from the enum referenced by <see cref="keyEnumId"/>.
+        /// Absent means free-text string keys. Enum stores option ids from
+        /// <see cref="keyEnumId"/>. Value stores owned row ids of <see cref="keyMemberId"/>.
         /// </summary>
         [JsonProperty("keyKind", NullValueHandling = NullValueHandling.Ignore)]
         private NeoDictionaryKeyKind? keyKind;
@@ -795,13 +796,16 @@ namespace NeoCompose.Runtime.Json
         /// option ids of this enum.
         /// </summary>
         public string? keyEnumId;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string? keyMemberId;
     }
 
     internal static class NeoDictionaryMemberContract
     {
         internal static string? GetValidationError(
             NeoDictionaryKeyKind? keyKind,
-            string? keyEnumId)
+            string? keyEnumId,
+            string? keyMemberId = null)
         {
             NeoDictionaryKeyKind effectiveKind =
                 keyKind ?? NeoDictionaryKeyKind.String;
@@ -809,6 +813,16 @@ namespace NeoCompose.Runtime.Json
             {
                 return $"has unknown keyKind ordinal '{(int)effectiveKind}'.";
             }
+            if (effectiveKind == NeoDictionaryKeyKind.Value)
+            {
+                if (string.IsNullOrEmpty(keyMemberId))
+                    return "uses keyKind 'Value' but is missing required field 'keyMemberId'.";
+                if (keyEnumId is not null)
+                    return "uses keyKind 'Value' but also defines field 'keyEnumId'.";
+                return null;
+            }
+            if (keyMemberId is not null)
+                return $"uses keyKind '{effectiveKind}' but also defines field 'keyMemberId'.";
             if (effectiveKind == NeoDictionaryKeyKind.Enum)
             {
                 if (keyEnumId is null)
@@ -1428,6 +1442,8 @@ namespace NeoCompose.Runtime.Json
         public string? collectionMemberId;
         public string? collectionValueId;
         public string? keyEnumId;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public TypeInfo? keyTypeInfo;
         public string? listMemberId;
         public string? ownerClassId;
         /// <summary>P113 §2.4. The declaring interface of a Generic argument's param.</summary>
@@ -1510,6 +1526,7 @@ namespace NeoCompose.Runtime.Json
                 collectionMemberId = json.Value<string>("collectionMemberId"),
                 collectionValueId = json.Value<string>("collectionValueId"),
                 keyEnumId = json.Value<string>("keyEnumId"),
+                keyTypeInfo = json["keyTypeInfo"]?.ToObject<TypeInfo>(serializer),
                 listMemberId = json.Value<string>("listMemberId"),
                 ownerClassId = json.Value<string>("ownerClassId"),
                 ownerInterfaceId = json.Value<string>("ownerInterfaceId"),
@@ -2152,11 +2169,15 @@ namespace NeoCompose.Runtime.Json
                     "Dictionary member field 'keyEnumId' must be a string or null.");
             }
 
+            JToken? keyMemberIdToken = obj["keyMemberId"];
+            if (keyMemberIdToken is not null && keyMemberIdToken.Type is not (JTokenType.Null or JTokenType.String))
+                throw new JsonSerializationException("Dictionary member field 'keyMemberId' must be a string or null.");
             string? error = NeoDictionaryMemberContract.GetValidationError(
                 keyKindToken?.Type == JTokenType.Integer
                     ? (NeoDictionaryKeyKind?)keyKindToken.Value<int>()
                     : null,
-                keyEnumIdToken?.Value<string>());
+                keyEnumIdToken?.Value<string>(),
+                keyMemberIdToken?.Value<string>());
             if (error is not null)
             {
                 throw new JsonSerializationException($"Dictionary member {error}");

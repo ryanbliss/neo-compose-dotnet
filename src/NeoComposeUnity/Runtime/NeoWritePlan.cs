@@ -327,16 +327,37 @@ namespace NeoCompose.Runtime
             }
         }
 
+        // A predicate can replace the filtered set without reading it.
+        // Flush only overlapping writes, and never revive a stale plan.
+        private void ObserveSetRemoval(string id)
+        {
+            if (Client.SetRemovals is not { } pending || !pending.Touches(id))
+                return;
+            bool current = BaseRevision == Client.WriteRevision;
+            pending.Flush();
+            if (current)
+                Rebase();
+        }
+
         internal void Set(NeoValueOwnership ownership, MemberValue row, string? changedField = null, bool silent = false, bool explicitPartition = false)
         {
             if (ownership == NeoValueOwnership.Asset)
                 throw new InvalidOperationException("Cannot write immutable asset data.");
             Client.ThrowIfUserWrite(ownership);
             Client.CheckDelegateRow(ownership, row);
+            if (Client.SetRemovals is not null)
+                ObserveSetRemoval(row.id);
             Client.ThrowIfDepartedWrite(row.id);
             Client.ThrowIfConstantWrite(row.id);
             if (!silent)
+            {
+                // Parent inference during invalidation can itself read the filtered set.
+                // Only absorb that one commit, never an unrelated or already stale write.
+                bool current = Client.SetRemovals is not null && BaseRevision == Client.WriteRevision;
                 NeoScript.NSGetterEvaluator.InvalidateStoredEquality(Client, ownership, row.id, row);
+                if (current && Client.SetRemovals is null && Client.WriteRevision == BaseRevision + 1)
+                    Rebase();
+            }
             var key = (ownership, row.id);
             Record(key);
             Restage(key, row);
@@ -400,6 +421,8 @@ namespace NeoCompose.Runtime
             if (ownership == NeoValueOwnership.Asset)
                 throw new InvalidOperationException("Cannot remove immutable asset data.");
             Client.ThrowIfUserWrite(ownership);
+            if (Client.SetRemovals is not null)
+                ObserveSetRemoval(id);
             Client.ThrowIfDepartedWrite(id);
             Client.ThrowIfConstantWrite(id);
             var key = (ownership, id);

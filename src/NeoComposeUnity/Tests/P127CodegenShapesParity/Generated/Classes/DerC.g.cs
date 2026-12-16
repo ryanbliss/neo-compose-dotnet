@@ -44,8 +44,8 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "55357e42-db68-459d-abcb-d515e76a509e",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("K", "4e83e967-b10c-4a8c-803b-0bf7f9063c6a", K)
+                "a35a1061-615f-458c-b238-911cf1a18aef",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("K", "dc2b3bec-6204-4c03-82a8-ebe4e793955e", K)
             );
         }
 
@@ -101,7 +101,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         int global::System.IComparable<DerC>.CompareTo(DerC otherArgument)
         {
             var other = (IReadOnlyDerC?)(object)otherArgument!;
-            var result = InvokeFunction("CompareTo#cc33dc5b-d5ef-4fb3-be1f-16d5596e7d03", (object?)(other));
+            var result = InvokeFunction("CompareTo#a8329c09-8f03-445a-9372-814072455655", (object?)(other));
             return Convert.ToInt32(result);
         }
 

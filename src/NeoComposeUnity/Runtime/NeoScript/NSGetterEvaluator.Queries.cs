@@ -290,7 +290,10 @@ namespace NeoCompose.Runtime.NeoScript
                                     while (j >= 0 && filters[j].Test(ctx, entry))
                                         j--;
                                     if (j >= 0)
+                                    {
+                                        snapshot.CheckVersion();
                                         continue;
+                                    }
                                     result = entry;
                                     return true;
                                 }

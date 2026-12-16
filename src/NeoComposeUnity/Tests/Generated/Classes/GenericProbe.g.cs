@@ -151,19 +151,19 @@ namespace Assets.Scripts.Neo
         public virtual IReadOnlyGenericAnimal MakeDog()
         {
             var result = InvokeFunction("MakeDog");
-            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => GenericAnimal.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => GenericAnimal.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => GenericAnimal.CreateDetached(factoryClient, factoryValue, factorySaved));
+            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => GenericAnimal.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => GenericAnimal.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => GenericAnimal.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction");
         }
 
         public virtual IReadOnlyGenericAnimal MakeCat()
         {
             var result = InvokeFunction("MakeCat");
-            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => GenericAnimal.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => GenericAnimal.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => GenericAnimal.CreateDetached(factoryClient, factoryValue, factorySaved));
+            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => GenericAnimal.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => GenericAnimal.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => GenericAnimal.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction");
         }
 
         public virtual IReadOnlyGenericChecker MakeDogChecker()
         {
             var result = InvokeFunction("MakeDogChecker");
-            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => GenericChecker.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => GenericChecker.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => GenericChecker.CreateDetached(factoryClient, factoryValue, factorySaved));
+            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => GenericChecker.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => GenericChecker.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => GenericChecker.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction");
         }
 
         public virtual bool IsA<T>(IReadOnlyGenericAnimal animal) where T : class, IReadOnlyGenericAnimal
@@ -196,7 +196,7 @@ namespace Assets.Scripts.Neo
         public virtual IReadOnlyList<T> OnlyOf<T>(IReadOnlyList<IReadOnlyGenericAnimal> animals) where T : class, IReadOnlyGenericAnimal
         {
             var result = InvokeGenericFunction("OnlyOf", client.TypeArguments.Table<System.ValueTuple<T>>(), new object?[] { animals });
-            return NeoGeneratedTypesSupport.ReadScriptList<T>(result, resultEntry => { return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultEntry, false, static (factoryClient, factoryNode) => GenericAnimal.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => GenericAnimal.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => GenericAnimal.CreateDetached(factoryClient, factoryValue, factorySaved)), "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories); });
+            return NeoGeneratedTypesSupport.ReadScriptList<T>(result, resultEntry => { return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultEntry, false, static (factoryClient, factoryNode) => GenericAnimal.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => GenericAnimal.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => GenericAnimal.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction"), "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories); });
         }
 
         public virtual NeoDelegateValue MakeCheck<T>() where T : class, IReadOnlyGenericAnimal
@@ -220,7 +220,7 @@ namespace Assets.Scripts.Neo
         public virtual T? PickVia<T>(IReadOnlyList<IReadOnlyGenericAnimal> animals) where T : class, IReadOnlyGenericAnimal
         {
             var result = InvokeGenericFunction("PickVia", client.TypeArguments.Table<System.ValueTuple<T>>(), new object?[] { animals });
-            return result is null ? null : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => GenericAnimal.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => GenericAnimal.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => GenericAnimal.CreateDetached(factoryClient, factoryValue, factorySaved)), "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
+            return result is null ? null : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => GenericAnimal.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => GenericAnimal.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => GenericAnimal.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction"), "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
         }
 
         public virtual T? Pick<T>(IReadOnlyList<IReadOnlyGenericAnimal> animals) where T : class, IReadOnlyGenericAnimal

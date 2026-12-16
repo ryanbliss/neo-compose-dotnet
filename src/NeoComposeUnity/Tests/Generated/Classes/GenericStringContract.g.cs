@@ -110,13 +110,19 @@ namespace Assets.Scripts.Neo
             }
         }
 
-        public override NeoList<string> Values
+        public override NeoList<string>? Values
         {
             get
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Values");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoList<string>>("Values", memberNode, out var cached)) return cached;
                 return CacheStoredView("Values", memberNode, new NeoList<string>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Values"), (client, child) => NeoGenericBindings.Resolve<string>(client, (NeoMember)child).Read((NeoMember)child), item => NeoGenericBindings.Resolve<string>(client, writableNode.Get<NeoMemberListWritable>("Values")).Serialize(item), () => ThrowIfReadOnly("GenericStringContract.Values"), () => IsReadOnly));
+            }
+            set
+            {
+                ThrowIfReadOnly("GenericStringContract.Values");
+                NeoGeneratedTypesSupport.SetValue(writableNode, "Values", NeoGeneratedTypesSupport.CollectionValue(client, writableNode.Get<NeoMember>("Values"), value));
             }
         }
 
@@ -174,11 +180,12 @@ namespace Assets.Scripts.Neo
             return client.InvokeDeferredNativeFunction<string>("member-generic-contract-echo-later", this, new object?[] { value });
         }
 
-        NeoReadOnlyList<string> IReadOnlyGenericContract<string>.Values
+        NeoReadOnlyList<string>? IReadOnlyGenericContract<string>.Values
         {
             get
             {
                 var memberNode = node.Get<NeoMemberList>("Values");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoReadOnlyList<string>>("Values", memberNode, out var cached)) return cached;
                 return CacheStoredView("Values", memberNode, new NeoReadOnlyList<string>(client, memberNode, (client, child) => NeoGenericBindings.Resolve<string>(client, (NeoMember)child).Read((NeoMember)child)));
             }
@@ -208,7 +215,7 @@ namespace Assets.Scripts.Neo
 
             public static readonly NeoField<string> Amount = new("Amount");
 
-            public static readonly NeoField<NeoList<string>> Values = new("Values");
+            public static readonly NeoField<NeoList<string>?> Values = new("Values");
 
             public static readonly NeoField<GenericPayload<string>?> Payload = new("Payload");
 

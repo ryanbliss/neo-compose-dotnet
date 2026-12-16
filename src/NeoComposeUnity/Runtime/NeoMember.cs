@@ -57,11 +57,17 @@ namespace NeoCompose.Runtime
         private MemberValue? boundValue;
 
         /// <summary>
-        /// Commits what a held NeoScript batch holds pending of this node's
-        /// row before C# reads or writes it: the node holds the committed row.
+        /// Commits pending set removals and NeoScript writes before C# reads
+        /// or writes through this node, which holds only the committed row.
         /// </summary>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        internal void ObserveScriptWrites() => client.ObserveHostRead(boundValue?.id);
+        internal void ObserveScriptWrites()
+        {
+            client.SetRemovals?.Observe(boundValue?.id);
+            client.ObserveHostRead(boundValue?.id);
+        }
+
+        internal int? PendingSetCount => client.SetRemovals?.CountFor(ownership, boundValue?.id);
         // The value node the typed value read last resolved.
         private protected NeoValueNode? valueNode;
 
@@ -88,7 +94,7 @@ namespace NeoCompose.Runtime
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             get
             {
-                if (client.HasPendingScriptWrites)
+                if (client.HasPendingScriptWrites || client.SetRemovals is not null)
                     return ReadPendingValue();
                 return boundValue;
             }

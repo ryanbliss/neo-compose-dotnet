@@ -206,7 +206,7 @@ namespace NeoCompose.Runtime
         /// The first violation of a stored key, or null: <see cref="Violation(string, out NeoRuntimeTypeKey?, bool, bool)"/>
         /// plus the storage rules no stored key may break (§1.3): a
         /// <c>ValueTuple&lt;T&gt;</c> appears only inside a <c>Type</c>
-        /// payload, and a Dictionary is keyed by <c>string</c> or an enum.
+        /// payload, and a Dictionary requires a non-nullable key.
         /// Only a <c>Type</c> payload (<paramref name="typePayload"/>) may be
         /// open or opaque. Twin of the TypeScript
         /// <c>storedRuntimeTypeKeyViolation</c>.
@@ -238,12 +238,8 @@ namespace NeoCompose.Runtime
                         return $"uses '{Spell(key)}', which only a Type payload may name";
                     return StorageViolation(key.Arguments![0], typePayload);
                 case NeoRuntimeTypeKeyKind.BuiltinConstruction:
-                    if (key.Name == "Dictionary"
-                        && key.Arguments!.Length > 0
-                        && !IsDictionaryKeyType(key.Arguments[0], typePayload))
-                    {
-                        return $"keys a Dictionary by '{Spell(key.Arguments[0])}'; Dictionary keys are string or an enum";
-                    }
+                    if (key.Name == "Dictionary" && key.Arguments is { Length: > 0 } && key.Arguments[0].Kind == NeoRuntimeTypeKeyKind.Nullable)
+                        return $"keys a Dictionary by a nullable type '{Spell(key.Arguments[0])}'";
                     return FirstStorageViolation(key.Arguments, typePayload);
                 case NeoRuntimeTypeKeyKind.Class:
                 case NeoRuntimeTypeKeyKind.Interface:
@@ -267,14 +263,6 @@ namespace NeoCompose.Runtime
             }
             return null;
         }
-
-        private static bool IsDictionaryKeyType(NeoRuntimeTypeKey key, bool typePayload) => key.Kind switch
-        {
-            NeoRuntimeTypeKeyKind.Enum => true,
-            NeoRuntimeTypeKeyKind.Builtin => key.Name == "string",
-            NeoRuntimeTypeKeyKind.Parameter => typePayload,
-            _ => false,
-        };
 
         /// <summary>
         /// Why <paramref name="text"/> can't key a box beyond

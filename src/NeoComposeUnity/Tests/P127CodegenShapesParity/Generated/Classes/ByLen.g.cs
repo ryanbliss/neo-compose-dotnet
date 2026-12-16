@@ -21,13 +21,13 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
 
         bool TryWritable(out ByLen writable);
 
-        new int Compare(string x, string y);
+        new int Compare(string? x, string? y);
     }
 
     public partial class ByLen : NeoGeneratedClassValue, IReadOnlyByLen
     {
         internal ByLen(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "97fbb3bd-9f68-4677-8c5f-4ba690f02164", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "6475f84b-19fa-4e3b-bc3a-c97096c4cd5f", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -39,7 +39,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "97fbb3bd-9f68-4677-8c5f-4ba690f02164");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "6475f84b-19fa-4e3b-bc3a-c97096c4cd5f");
         }
 
         internal static ByLen Create(NeoClient client, NeoMemberClass node)
@@ -87,7 +87,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         }
 
 
-        public virtual int Compare(string x, string y)
+        public virtual int Compare(string? x, string? y)
         {
             var result = InvokeFunction("Compare", x, y);
             return Convert.ToInt32(result);
@@ -97,6 +97,11 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         {
             var result = InvokeFunction("Compare#system_37a5ce29-bc05-4fbf-b752-82caebe71e89", x, y);
             return Convert.ToInt32(result);
+        }
+
+        int global::System.Collections.Generic.IComparer<string>.Compare(string x, string y)
+        {
+            return ((ByLen)this).Compare((string?)(object)x!, (string?)(object)y!);
         }
 
         public sealed class Fields

@@ -12,7 +12,7 @@ using NeoCompose.Runtime.NeoScript;
 namespace NeoCompose.Runtime
 {
     /// <summary>Typed, lazy bridges used by generated sequence signatures.</summary>
-    public static class NeoSequences
+    public static partial class NeoSequences
     {
         internal interface IScriptSequenceView
         {

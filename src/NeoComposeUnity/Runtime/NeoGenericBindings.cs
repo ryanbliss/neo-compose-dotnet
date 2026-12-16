@@ -12,6 +12,13 @@ using Member = NeoCompose.Runtime.Json.Member;
 
 namespace NeoCompose.Runtime
 {
+    // Collection-valued dictionary keys use the read-only interface family.
+    // Its reader can share the concrete wrapper's codec without widening writes.
+    internal interface INeoBindingReader<out T>
+    {
+        T Read(NeoMember node);
+    }
+
     /// <summary>
     /// Read/write codec for one generic-typed member
     /// (specs/class-generics.md Decision 12 / §9). Resolved lazily
@@ -20,7 +27,7 @@ namespace NeoCompose.Runtime
     /// and cached in a private field by generated code — no constructor
     /// threading.
     /// </summary>
-    public sealed class NeoGenericBinding<T>
+    public sealed class NeoGenericBinding<T> : INeoBindingReader<T>
     {
         private readonly Func<NeoMember, T> read;
         private readonly Action<NeoMember, T> write;
@@ -49,9 +56,8 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// Writes <paramref name="value"/> through the child node's writable
-        /// surface. Throws when the node is a read-only kind, and for
-        /// collection kinds (collections mutate through the wrapper
-        /// <see cref="Read"/> returns, never by whole-value assignment).
+        /// surface. Optional collection fields can be replaced or cleared.
+        /// Required collections mutate through the wrapper <see cref="Read"/> returns.
         /// </summary>
         public void Write(NeoMember node, T value) => write(node, value);
 
@@ -143,9 +149,9 @@ namespace NeoCompose.Runtime
     ///   <c>NeoDictionary&lt;TEntry&gt;</c>; Set → <c>NeoReadOnlySet&lt;TEntry&gt;</c> /
     ///   <c>NeoSet&lt;TEntry&gt;</c>; multi-select Enum →
     ///   <c>NeoReadOnlyEnumSet&lt;TEnum&gt;</c> / <c>NeoEnumSet&lt;TEnum&gt;</c>.
-    ///   Read-as-wrapper only —
-    ///   <see cref="NeoGenericBinding{T}.Write"/> throws; mutate through the
-    ///   wrapper. Under IL2CPP emit one
+    ///   Mutate entries through the wrapper. Optional fields also accept
+    ///   whole-value assignment via <see cref="NeoGenericBinding{T}.Write"/>.
+    ///   Under IL2CPP emit one
     ///   <see cref="AotSeedCollectionCodecs{TEntry}"/> call per closed
     ///   collection construction.</description></item>
     /// </list>
@@ -204,10 +210,13 @@ namespace NeoCompose.Runtime
             Type definition = target.GetGenericTypeDefinition();
             bool isOwnWrapperShape = isList
                 ? definition == typeof(NeoReadOnlyList<>)
+                    || definition == typeof(IReadOnlyList<>)
+                    || definition == typeof(INeoReadOnlySet<>)
                     || definition == typeof(NeoList<>)
                     || definition == typeof(NeoReadOnlySet<>)
                     || definition == typeof(NeoSet<>)
                 : definition == typeof(NeoReadOnlyDictionary<>)
+                    || definition == typeof(IReadOnlyDictionary<,>)
                     || definition == typeof(NeoDictionary<>)
                     || definition == typeof(NeoReadOnlyDictionary<,>)
                     || definition == typeof(NeoDictionary<,>);
@@ -228,6 +237,27 @@ namespace NeoCompose.Runtime
             NeoClient client,
             Member member,
             NeoMember? collection = null)
+        {
+            var codec = CreateCodec<T>(client, member, collection);
+            if (member.Requirement == NeoMemberRequirementKind.Required ||
+                member is not (ListMember or DictionaryMember
+                    or EnumMember { Selection: NeoMemberSelectionKind.Multi }
+                    or LookupMember { Selection: NeoMemberSelectionKind.Multi }
+                    or DialogueLookupMember { Selection: NeoMemberSelectionKind.Multi }))
+                return codec;
+
+            // Match generated getters even when T is closed at runtime. A null
+            // row and an allocated collection with zero entries are distinct.
+            return new NeoGenericBinding<T>(
+                member.kind,
+                node => node.value is ArrayMemberValue { value: not null } or ObjectMemberValue { value: not null }
+                    ? codec.Read(node) : default!,
+                (node, value) => AssignClassThroughParent(node, member,
+                    NeoGeneratedTypesSupport.CollectionValue(client, node, value)),
+                codec.Serialize);
+        }
+
+        private static NeoGenericBinding<T> CreateCodec<T>(NeoClient client, Member member, NeoMember? collection)
         {
             switch (member.kind)
             {
@@ -848,7 +878,8 @@ namespace NeoCompose.Runtime
                         v => NeoValueWritePayload.FromValue(v)));
                 }
                 if (typeof(T).IsGenericType
-                    && typeof(T).GetGenericTypeDefinition() == typeof(NeoReadOnlyEnumSet<>))
+                    && (typeof(T).GetGenericTypeDefinition() == typeof(NeoReadOnlyEnumSet<>)
+                        || typeof(T).GetGenericTypeDefinition() == typeof(INeoReadOnlySet<>)))
                 {
                     return InvokeGenericCore<T>(
                         member,
@@ -1217,7 +1248,7 @@ namespace NeoCompose.Runtime
             }
             Type definition = target.GetGenericTypeDefinition();
             string coreName;
-            if (definition == typeof(NeoReadOnlyList<>))
+            if (definition == typeof(NeoReadOnlyList<>) || definition == typeof(IReadOnlyList<>))
             {
                 coreName = nameof(CreateReadOnlyListCodec);
             }
@@ -1245,7 +1276,7 @@ namespace NeoCompose.Runtime
             }
             Type definition = target.GetGenericTypeDefinition();
             string coreName;
-            if (definition == typeof(NeoReadOnlySet<>))
+            if (definition == typeof(NeoReadOnlySet<>) || definition == typeof(INeoReadOnlySet<>))
             {
                 coreName = nameof(CreateReadOnlySetCodec);
             }
@@ -1281,11 +1312,17 @@ namespace NeoCompose.Runtime
             {
                 coreName = nameof(CreateDictionaryCodec);
             }
-            else if (definition == typeof(NeoReadOnlyDictionary<,>) || definition == typeof(NeoDictionary<,>))
+            else if (definition == typeof(IReadOnlyDictionary<,>) && member is DictionaryMember { KeyKind: NeoDictionaryKeyKind.String })
+            {
+                return InvokeGenericCore<T>(member, nameof(CreateReadOnlyDictionaryCodec),
+                    target.GetGenericArguments()[1], new object?[] { client, member });
+            }
+            else if (definition == typeof(NeoReadOnlyDictionary<,>) || definition == typeof(NeoDictionary<,>)
+                || definition == typeof(IReadOnlyDictionary<,>))
             {
                 return InvokeGenericCore<T>(
                     member,
-                    definition == typeof(NeoDictionary<,>) ? nameof(CreateEnumKeyedDictionaryCodec) : nameof(CreateReadOnlyEnumKeyedDictionaryCodec),
+                    definition == typeof(NeoDictionary<,>) ? nameof(CreateKeyedDictionaryCodec) : nameof(CreateReadOnlyKeyedDictionaryCodec),
                     target.GetGenericArguments(),
                     new object?[] { client, member });
             }
@@ -1322,7 +1359,13 @@ namespace NeoCompose.Runtime
                     $"NeoGenericBindings is missing its codec core '{coreName}' — this is an SDK bug (member '{member.id}').");
             }
             object? codec = core.MakeGenericMethod(typeArguments).Invoke(null, arguments);
-            return (NeoGenericBinding<T>)codec!;
+            if (codec is NeoGenericBinding<T> exact)
+                return exact;
+            if (codec is INeoBindingReader<T> reader)
+                return new NeoGenericBinding<T>(member.kind, reader.Read,
+                    (node, value) => throw CollectionAssignment(member),
+                    value => throw CollectionSerialize(member));
+            throw Mismatch<T>(member, "a compatible generated projection");
         }
 
         private static NeoGenericBinding<NeoReadOnlyList<TEntry>> CreateReadOnlyListCodec<TEntry>(
@@ -1482,12 +1525,26 @@ namespace NeoCompose.Runtime
                 v => throw CollectionSerialize(member));
         }
 
-        private static NeoGenericBinding<NeoReadOnlyDictionary<TKey, TEntry>> CreateReadOnlyEnumKeyedDictionaryCodec<TKey, TEntry>(
+        private static (Func<string, TKey>?, Func<TKey, string>?) DictionaryKeyOptions<TKey>(Member member)
+            where TKey : notnull
+        {
+            if (member is DictionaryMember { KeyKind: NeoDictionaryKeyKind.Value })
+                return (null, null);
+            if (!typeof(TKey).IsEnum)
+                throw Mismatch<TKey>(member, "a generated enum key");
+            return (
+                id => (TKey)(NeoScriptValueMarshaller.EnumFromOptionId(typeof(TKey), id)
+                    ?? throw Mismatch<TKey>(member, "an enum with generated options")),
+                key => NeoScriptValueMarshaller.EnumOptionId(key)
+                    ?? throw Mismatch<TKey>(member, "an enum with generated options"));
+        }
+
+        private static NeoGenericBinding<NeoReadOnlyDictionary<TKey, TEntry>> CreateReadOnlyKeyedDictionaryCodec<TKey, TEntry>(
             NeoClient client,
             Member member)
-            where TKey : struct, System.Enum
+            where TKey : notnull
         {
-            var (fromOptionId, toOptionId) = RequireEnumOptions<TKey, NeoReadOnlyDictionary<TKey, TEntry>>(member);
+            var (fromOptionId, toOptionId) = DictionaryKeyOptions<TKey>(member);
             return new NeoGenericBinding<NeoReadOnlyDictionary<TKey, TEntry>>(
                 MemberKind.Dictionary,
                 node =>
@@ -1509,12 +1566,12 @@ namespace NeoCompose.Runtime
                 v => throw CollectionSerialize(member));
         }
 
-        private static NeoGenericBinding<NeoDictionary<TKey, TEntry>> CreateEnumKeyedDictionaryCodec<TKey, TEntry>(
+        private static NeoGenericBinding<NeoDictionary<TKey, TEntry>> CreateKeyedDictionaryCodec<TKey, TEntry>(
             NeoClient client,
             Member member)
-            where TKey : struct, System.Enum
+            where TKey : notnull
         {
-            var (fromOptionId, toOptionId) = RequireEnumOptions<TKey, NeoDictionary<TKey, TEntry>>(member);
+            var (fromOptionId, toOptionId) = DictionaryKeyOptions<TKey>(member);
             return new NeoGenericBinding<NeoDictionary<TKey, TEntry>>(
                 MemberKind.Dictionary,
                 node =>
@@ -1558,7 +1615,8 @@ namespace NeoCompose.Runtime
                     target.GetGenericArguments()[0],
                     new object?[] { client, member, collection });
             }
-            if (definition == typeof(NeoReadOnlyLookupSet<>) || definition == typeof(NeoLookupSet<>))
+            if (definition == typeof(NeoReadOnlyLookupSet<>) || definition == typeof(NeoLookupSet<>)
+                || definition == typeof(INeoReadOnlySet<>))
             {
                 Type entry = target.GetGenericArguments()[0];
                 bool writable = definition == typeof(NeoLookupSet<>);
@@ -1706,6 +1764,13 @@ namespace NeoCompose.Runtime
                     (node, v) => RequireWritable<NeoMemberDialogueLookupWritable>(node, member)
                         .Set(v is null ? null : new[] { v.Id }),
                     v => NeoValueWritePayload.FromValue(v is null ? null : new[] { v.Id })));
+            }
+            if (typeof(T) == typeof(INeoReadOnlySet<NeoDialogueReference>))
+            {
+                return new NeoGenericBinding<T>(MemberKind.DialogueLookup,
+                    node => (T)(object)new NeoReadOnlyDialogueReferenceSet(client, RequireNode<NeoMemberDialogueLookup>(node, member)),
+                    (node, value) => throw CollectionAssignment(member),
+                    value => throw CollectionSerialize(member));
             }
             if (typeof(T) == typeof(NeoReadOnlyDialogueReferenceSet))
             {

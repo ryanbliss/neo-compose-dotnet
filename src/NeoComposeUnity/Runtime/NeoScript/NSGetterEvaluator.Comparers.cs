@@ -371,7 +371,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (FindRowReference(collection, ctx) is { } reference && ctx.client.ReadValue(reference.ownership, reference.valueId, ref reference.node) is { } row)
             {
                 TypeBinding entryType = fallbackType ?? (reference.CollectionMember(ctx.client) is DictionaryMember dictionaryMember
-                    ? DictionaryKeyType(dictionaryMember) : NeoTypeBindings.OfMemberId(ctx.client, reference.EntryMember(ctx.client)!.id));
+                    ? DictionaryKeyType(dictionaryMember, ctx.client, row) : NeoTypeBindings.OfMemberId(ctx.client, reference.EntryMember(ctx.client)!.id));
                 var stored = StoredEquality(row, entryType, reference.ownership, ctx);
                 return stored.Comparer ?? DefaultComparer(entryType, NeoComparerFamilyKind.Equality, ctx);
             }
@@ -379,9 +379,19 @@ namespace NeoCompose.Runtime.NeoScript
             return DefaultComparer(type, NeoComparerFamilyKind.Equality, ctx);
         }
 
-        internal static TypeBinding DictionaryKeyType(DictionaryMember member) => member.KeyKind == NeoDictionaryKeyKind.Enum
-            ? TypeBinding.Closed(new TypeHead(MemberKind.Enum, true, enumId: member.keyEnumId))
-            : TypeBinding.Closed(new TypeHead(MemberKind.String, true));
+        internal static TypeBinding DictionaryKeyType(DictionaryMember member, NeoClient client, MemberValue? row = null)
+        {
+            if (client.TryResolveDictionaryKeyMember(member, row) is { } key)
+                return DictionaryKeyBinding(key, client);
+            return member.KeyKind == NeoDictionaryKeyKind.Enum
+                ? TypeBinding.Closed(new TypeHead(MemberKind.Enum, true, enumId: member.keyEnumId))
+                : TypeBinding.Closed(new TypeHead(MemberKind.String, true));
+        }
+
+        private static TypeBinding DictionaryKeyBinding(Member key, NeoClient client) =>
+            NeoTypeBindings.FromTypeInfo(NeoNSFunctionRuntime.TypeInfoFromBindingMember(client, key,
+                key.ownerEnvironment ?? NeoGenericResolution.EmptyEnv, new HashSet<string>(),
+                NeoNSFunctionRuntime.BindingTypeProjection.Stored));
 
         internal static NeoCollectionComparer? WriteCollectionComparer(object? collection, NeoWritePlan? plan, NeoValueOwnership ownership, Context ctx, Func<object?, NeoConstructorValueReference?>? resolveReference = null, string? collectionMemberId = null)
         {

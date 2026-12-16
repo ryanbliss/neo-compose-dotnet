@@ -65,6 +65,265 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void GeneratedSetCopiesAndRemovesMatchesWithOneNotification()
+        {
+            using var app = LoadGeneratedClient();
+            var set = app.Save.Lucky;
+            set.UnionWith(new[] { 3, 7, 9 });
+            INeoReadOnlySet<int> view = set.AsReadOnly();
+            Assert.IsFalse(view.TryWritable(out _));
+            Assert.IsFalse(view is ISet<int>);
+            var copy = new int[3];
+            view.CopyTo(copy);
+            CollectionAssert.AreEqual(new[] { 3, 7, 9 }, copy);
+            set.CopyTo(copy, 1, 2);
+            CollectionAssert.AreEqual(new[] { 3, 3, 7 }, copy);
+            Assert.Throws<ArgumentNullException>(() => view.CopyTo(null!));
+            Assert.Throws<ArgumentOutOfRangeException>(() => view.CopyTo(copy, -1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => view.CopyTo(copy, 0, -1));
+            Assert.Throws<ArgumentException>(() => view.CopyTo(copy, 2, 2));
+            view.CopyTo(copy, copy.Length, 0);
+            CollectionAssert.AreEqual(new[] { 3, 3, 7 }, copy);
+
+            var changes = 0;
+            using var subscription = set.OnChanged((_, _) => changes++);
+            Assert.Throws<ArgumentNullException>(() => set.RemoveWhere(null!));
+            Assert.AreEqual(2, set.RemoveWhere(item => item > 5));
+            Assert.AreEqual(0, set.RemoveWhere(item => item > 5));
+            Assert.AreEqual(1, changes);
+            Assert.IsTrue(view.SetEquals(new[] { 3 }));
+            Assert.IsTrue(view.Overlaps(FirstOnly(3)));
+            Assert.IsFalse(view.IsSupersetOf(FirstOnly(4)));
+
+            static IEnumerable<int> FirstOnly(int item)
+            {
+                yield return item;
+                throw new InvalidOperationException("Read past a decisive entry.");
+            }
+        }
+
+        [Test]
+        public void RemoveWhereExposesEarlierRemovalsAndCountsOnlyItsOwnChanges()
+        {
+            using var app = LoadGeneratedClient();
+            var set = app.Save.Lucky;
+            set.UnionWith(new[] { 3, 7 });
+            var view = set.AsReadOnly();
+            var counts = new List<int>();
+            using var subscription = set.OnChanged((_, _) => counts.Add(view.Count));
+
+            Assert.That(set.RemoveWhere(_ => view.Count == 2), Is.EqualTo(1));
+            CollectionAssert.AreEqual(new[] { 7 }, view);
+            Assert.That(set.RemoveWhere(item => set.Remove(item)), Is.Zero);
+            Assert.That(view.Count, Is.Zero);
+            CollectionAssert.AreEqual(new[] { 1, 0 }, counts);
+        }
+
+        [Test]
+        public void RemoveWhereFindsAnEqualReplacementAfterClear()
+        {
+            using var app = LoadGeneratedClient();
+            var set = app.Save.Lucky;
+            set.UnionWith(new[] { 1, 2, 3 });
+            int removed = set.RemoveWhere(item =>
+            {
+                if (item == 2)
+                {
+                    set.Clear();
+                    set.Add(8);
+                    set.Add(3);
+                }
+                return true;
+            });
+            Assert.AreEqual(2, removed);
+            CollectionAssert.AreEqual(new[] { 8 }, set);
+        }
+
+        [Test]
+        public void RemoveWhereRemovesTheFirstEqualStoredEntry()
+        {
+            var data = BuildProjectData();
+            ((NumberMemberValue)data.values["lucky-3"]).value = 1;
+            ((NumberMemberValue)data.values["lucky-7"]).value = 11;
+            using var script = ModuloSetScript(data);
+            using var node = new NeoMemberListWritable(script.client, "lucky-member", LuckyValueId, NeoValueOwnership.Save);
+            var set = new NeoSet<int>(script.client, node,
+                (_, child) => Convert.ToInt32(((NumberMemberValue)child.value!).value), value => NeoValueWritePayload.FromValue(value));
+            Assert.AreEqual(1, set.RemoveWhere(item => item == 11));
+            CollectionAssert.AreEqual(new[] { 11 }, set);
+        }
+
+        [Test]
+        public void RemoveWhereExposesEarlierRemovalsToAWarmedGetter()
+        {
+            var data = BuildProjectData();
+            var type = new PrimitiveTypeInfo { type = MemberKind.Int, required = true };
+            var count = new NSPropertyMember
+            {
+                id = "lucky-count",
+                projectId = "project-sets",
+                name = "LuckyCount",
+                kind = MemberKind.NSProperty,
+                code = "Lucky.Count",
+                returnTypeInfo = type,
+                getter = new FunctionWithReturnType
+                {
+                    compilerRevision = FunctionWithReturnType.CurrentCompilerRevision,
+                    parameters = Array.Empty<Variable>(),
+                    typeInfo = type,
+                    instructions = new Instruction[]
+                    {
+                        new ReturnInstruction
+                        {
+                            type = InstructionKind.Return,
+                            pointer = new FunctionPointer
+                            {
+                                type = PointerKind.Function,
+                                function = new CountFunction
+                                {
+                                    type = FunctionKind.Count,
+                                    info = new FunctionCollectionOptionalBoolInfo { collectionPointer = Ref(LuckyValueId) },
+                                },
+                            },
+                        },
+                    },
+                },
+            };
+            data.members.Add(count.id, count);
+            using var script = new Script(data);
+            using var node = new NeoMemberListWritable(script.client, "lucky-member", LuckyValueId, NeoValueOwnership.Save);
+            var set = new NeoSet<int>(script.client, node,
+                (_, child) => Convert.ToInt32(((NumberMemberValue)child.value!).value), value => NeoValueWritePayload.FromValue(value));
+            using var getter = new NeoMemberNSProperty(script.client, count, null, NeoValueOwnership.Save);
+            int ReadCount()
+            {
+                var result = getter.Compute("root-save-value");
+                result.ThrowIfFailed();
+                return Convert.ToInt32(result.value);
+            }
+
+            Assert.AreEqual(2, ReadCount());
+            Assert.AreEqual(2, ReadCount());
+            Assert.AreEqual(1, set.RemoveWhere(_ => ReadCount() == 2));
+            Assert.AreEqual(1, ReadCount());
+            CollectionAssert.AreEqual(new[] { 7 }, set);
+        }
+
+        [Test]
+        public void RemoveWhereRechecksMembershipAfterNestedWrites()
+        {
+            using var app = LoadGeneratedClient();
+            var set = app.Save.Lucky;
+            set.UnionWith(new[] { 3, 7, 9 });
+            var view = set.AsReadOnly();
+            var visits = new List<int>();
+            int changes = 0;
+            using var subscription = set.OnChanged((_, _) => changes++);
+
+            int removed = set.RemoveWhere(item =>
+            {
+                visits.Add(item);
+                if (item == 7)
+                {
+                    Assert.IsFalse(view.Contains(3));
+                    CollectionAssert.AreEqual(new[] { 7, 9 }, view);
+                    Assert.AreEqual(1, set.RemoveWhere(value => value == 7));
+                    Assert.IsTrue(set.Add(11));
+                }
+                return true;
+            });
+
+            Assert.AreEqual(2, removed);
+            CollectionAssert.AreEqual(new[] { 3, 7, 9 }, visits);
+            CollectionAssert.AreEqual(new[] { 11 }, view);
+            Assert.AreEqual(1, changes);
+        }
+
+        [TestCase(32)]
+        [TestCase(256)]
+        public void RemoveWhereCompactsOnceEvenWhenEachPredicateReadsCount(int size)
+        {
+            var data = BuildProjectData();
+            var ids = new string[size];
+            for (int i = 0; i < size; i++)
+            {
+                string id = ids[i] = $"lucky-{i}";
+                data.values[id] = new NumberMemberValue { id = id, value = i };
+            }
+            ((ArrayMemberValue)data.values[LuckyValueId]).value = ids;
+            using var script = new Script(data);
+            using var node = new NeoMemberListWritable(script.client, "lucky-member", LuckyValueId, NeoValueOwnership.Save);
+            var set = new NeoSet<int>(script.client, node,
+                (_, child) => Convert.ToInt32(((NumberMemberValue)child.value!).value), value => NeoValueWritePayload.FromValue(value));
+            var view = set.AsReadOnly();
+            long before = script.client.WriteRevision;
+            int remaining = size;
+            int removed = set.RemoveWhere(item =>
+            {
+                Assert.AreEqual(remaining, view.Count);
+                if (item % 2 != 0)
+                    return false;
+                remaining--;
+                return true;
+            });
+
+            Assert.AreEqual(size / 2, removed);
+            Assert.AreEqual(before + 1, script.client.WriteRevision);
+            CollectionAssert.AreEqual(Enumerable.Range(0, size).Where(i => i % 2 != 0), view);
+        }
+
+        [Test]
+        public void RemoveWherePublishesEarlierMatchesToSaveAndRawReads()
+        {
+            using var app = LoadGeneratedClient();
+            var elements = app.Save.Elements;
+            elements.UnionWith(new[] { Element.ice, Element.fire });
+            Assert.AreEqual(1, elements.RemoveWhere(item =>
+            {
+                if (item == Element.ice)
+                    return true;
+                var ids = JObject.Parse(app.SerializeSaveData()).Descendants().OfType<JArray>()
+                    .Select(array => array.Select(token => token.ToString()).ToArray())
+                    .Single(array => array.Contains(Element.fire.OptionId()));
+                CollectionAssert.AreEqual(new[] { Element.fire.OptionId() }, ids);
+                return false;
+            }));
+
+            using var script = new Script(BuildProjectData());
+            using var node = new NeoMemberListWritable(script.client, "lucky-member", LuckyValueId, NeoValueOwnership.Save);
+            var set = new NeoSet<int>(script.client, node,
+                (_, child) => Convert.ToInt32(((NumberMemberValue)child.value!).value), value => NeoValueWritePayload.FromValue(value));
+            Assert.AreEqual(1, set.RemoveWhere(item =>
+            {
+                if (item == 3)
+                    return true;
+                CollectionAssert.AreEqual(new[] { "lucky-7" }, script.EntryIds(LuckyValueId));
+                return false;
+            }));
+        }
+
+        [Test]
+        public void RemoveWhereFlushesEarlierRemovalsWhenAPredicateThrows()
+        {
+            using var app = LoadGeneratedClient();
+            var set = app.Save.Lucky;
+            set.UnionWith(new[] { 3, 7, 9 });
+            var counts = new List<int>();
+            using var subscription = set.OnChanged((current, _) => counts.Add(current.Count));
+
+            Assert.Throws<InvalidOperationException>(() => set.RemoveWhere(item =>
+            {
+                if (item == 9)
+                    throw new InvalidOperationException("Predicate failed.");
+                return true;
+            }));
+            CollectionAssert.AreEqual(new[] { 9 }, set);
+            CollectionAssert.AreEqual(new[] { 1 }, counts);
+            Assert.IsTrue(set.Remove(9));
+            CollectionAssert.AreEqual(new[] { 1, 0 }, counts);
+        }
+
+        [Test]
         public void NeoSet_AddReturnsFalseOnADuplicateAndWritesNothing()
         {
             var app = LoadGeneratedClient();
@@ -174,6 +433,32 @@ namespace NeoCompose.Tests
                 .Select(array => array.Select(token => token.ToString()).ToArray())
                 .Single(array => array.Contains(Element.ice.OptionId()));
             CollectionAssert.AreEqual(new[] { Element.ice.OptionId(), Element.fire.OptionId() }, stored);
+            var view = elements.AsReadOnly();
+            Assert.IsFalse(view.TryWritable(out _));
+            Assert.IsTrue(view.TryGetValue(Element.fire, out var found));
+            Assert.AreEqual(Element.fire, found);
+            Assert.AreEqual(1, elements.RemoveWhere(item => item == Element.fire));
+            Assert.IsFalse(view.TryGetValue(Element.fire, out _));
+            Assert.IsTrue(elements.SetEquals(new[] { Element.ice }));
+        }
+
+        [Test]
+        public void EnumRemoveWhereObservesTheLiveSelectionDuringCallbacks()
+        {
+            using var app = LoadGeneratedClient();
+            var elements = app.Save.Elements;
+            elements.UnionWith(new[] { Element.ice, Element.fire });
+            var view = elements.AsReadOnly();
+            Assert.That(elements.RemoveWhere(_ => view.Count == 2), Is.EqualTo(1));
+            Assert.IsTrue(view.SetEquals(new[] { Element.fire }));
+            Assert.That(elements.RemoveWhere(item => elements.Remove(item)), Is.Zero);
+            Assert.That(view.Count, Is.Zero);
+            elements.UnionWith(new[] { Element.ice, Element.fire });
+            var client = ((INeoCollectionView)elements).CollectionClient!;
+            long before = client.WriteRevision;
+            Assert.AreEqual(2, elements.RemoveWhere(_ => view.Count > 0));
+            Assert.AreEqual(before + 1, client.WriteRevision);
+            Assert.That(view.Count, Is.Zero);
         }
 
         [Test]
@@ -194,6 +479,9 @@ namespace NeoCompose.Tests
             Assert.IsInstanceOf<NeoReadOnlyEnumSet<Element>>(tags);
             Assert.AreEqual("Ann", heroes[0].Single().Name);
             Assert.IsTrue(heroes[1].Contains(picked));
+            Assert.IsFalse(heroes[1].TryWritable(out _));
+            Assert.IsTrue(heroes[1].TryGetValue(picked, out var found));
+            Assert.AreEqual(picked.valueId, found!.valueId);
             Assert.IsTrue(tags.Contains(Element.fire));
         }
 
@@ -481,7 +769,26 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void MoneyFieldMutationInvalidatesTheSharedStoredSetIndex()
+        public void NullableClassSetDistinguishesAStoredNullFromAMiss()
+        {
+            var data = BuildProjectData();
+            data.members["ally-entry"].Requirement = NeoMemberRequirementKind.Optional;
+            using var script = new Script(data);
+            var node = script.client.save.Get<NeoMemberListWritable>("Allies");
+            var set = new NeoSet<Money?>(script.client, node,
+                (client, child) => ((NeoMemberClass)child).value?.value is null
+                    ? null : new Money(client, (NeoMemberClass)child, true),
+                item => NeoGeneratedTypesSupport.ValueReference(item));
+            Assert.IsFalse(set.TryGetValue(null, out _));
+            Assert.IsTrue(set.Add(null));
+            Assert.IsFalse(set.Add(null));
+            Assert.IsTrue(set.TryGetValue(null, out var stored));
+            Assert.IsNull(stored);
+            Assert.IsTrue(set.Remove(null));
+            Assert.IsFalse(set.Contains(null));
+        }
+
+        private static Script MoneySet(out NeoSet<Money> host)
         {
             var data = BuildProjectData();
             data.classes[ItemClassId].name = "Money";
@@ -508,7 +815,7 @@ namespace NeoCompose.Tests
                     argumentTypes = Enumerable.Range(0, arity).Select(i => new FunctionArgumentTypeInfo { name = "p" + i, type = MemberKind.Class, required = true, classId = ItemClassId }).ToArray()
                 };
             data.values[AlliesValueId].comparer = StoredComparer(data, "c:" + ItemClassId, "money-equals", "money-hash");
-            using var script = new Script(data);
+            var script = new Script(data);
             script.client.RegisterGeneratedClassFactories(new Dictionary<string, NeoGeneratedTypesSupport.ReadOnlyClassFactory>
             {
                 [ItemClassId] = (client, node) => new Money(client, node, true),
@@ -523,23 +830,48 @@ namespace NeoCompose.Tests
                 ["money-hash"] = (_, _, args, _) => Value(args[0]).Amount,
             });
             var node = script.client.save.Get<NeoMemberListWritable>("Allies");
-            var host = new NeoSet<Money>(script.client, node,
+            host = new NeoSet<Money>(script.client, node,
                 (client, entry) => NeoGeneratedTypesSupport.ResolveInterfaceValue<Money>(client, (NeoMemberClass)entry, false)!,
                 money => NeoGeneratedTypesSupport.ValueReference(money));
+            return script;
+        }
+
+        [Test]
+        public void RemoveWhereReindexesAnEditedFieldWithoutReplacingTheEntry()
+        {
+            using var script = MoneySet(out var host);
+            var first = host.First();
+            int removed = host.RemoveWhere(item =>
+            {
+                if (item.valueId == first.valueId)
+                    Assert.IsTrue(host.Remove(item));
+                else
+                    item.Amount = 7;
+                return true;
+            });
+            Assert.AreEqual(1, removed);
+            Assert.IsEmpty(host);
+        }
+
+        [Test]
+        public void MoneyFieldMutationInvalidatesTheSharedStoredSetIndex()
+        {
+            using var script = MoneySet(out var host);
             var probe = (Money)script.client.ResolveRegisteredGeneratedClassValue("probe", NeoValueOwnership.Save)!;
             Assert.That(host.Contains(probe), Is.False);
             var first = host.First();
             first.Amount = 7;
+            Assert.IsTrue(host.TryGetValue(probe, out var stored));
+            Assert.AreEqual(first.valueId, stored!.valueId);
+            Assert.AreNotEqual(probe.valueId, stored.valueId);
             Assert.That(host.Contains(probe), Is.True, "C# must rebuild after a held entry field changes.");
             var search = (ContainsFunction)((FunctionPointer)Contains(Ref(AlliesValueId), Ref("probe"), false)).function;
             search.info.equality = new EqualitySite { type = ItemType };
             Assert.That(script.Eval(new FunctionPointer { type = PointerKind.Function, function = search }), Is.True, "NeoScript sees the same new key.");
         }
 
-        [Test]
-        public void StoredComparerIndexSurvivesCommittedAddsAndRemoves()
+        private static Script ModuloSetScript(ProjectData data, Action? onHash = null)
         {
-            var data = BuildProjectData();
             foreach (var (id, result, arity) in new[] { ("b6-eq", MemberKind.Bool, 2), ("b6-hash", MemberKind.Int, 1) })
                 data.members[id] = new FunctionMember
                 {
@@ -553,13 +885,234 @@ namespace NeoCompose.Tests
             data.classes["save-root-class"].schema["b6-eq"] = "b6-eq";
             data.classes["save-root-class"].schema["b6-hash"] = "b6-hash";
             data.values[LuckyValueId].comparer = StoredComparer(data, "int", "b6-eq", "b6-hash");
-            using var script = new Script(data);
-            int hashes = 0;
+            var script = new Script(data);
             script.client.RegisterNativeFunctionInvokers(new Dictionary<string, NeoClient.NeoNativeFunctionInvoker>
             {
                 ["b6-eq"] = (_, _, args, _) => Convert.ToDouble(args[0]) % 10 == Convert.ToDouble(args[1]) % 10,
-                ["b6-hash"] = (_, _, args, _) => { hashes++; return Convert.ToDouble(args[0]) % 10; },
+                ["b6-hash"] = (_, _, args, _) =>
+                {
+                    onHash?.Invoke();
+                    return Convert.ToDouble(args[0]) % 10;
+                },
             });
+            return script;
+        }
+
+        [Test]
+        public void RemoveWhereAllowsAWriteToTheSurvivingRow()
+        {
+            using var script = ModuloSetScript(BuildProjectData());
+            using var node = new NeoMemberListWritable(script.client, "lucky-member", LuckyValueId, NeoValueOwnership.Save);
+            var host = new NeoSet<int>(script.client, node,
+                (_, child) => Convert.ToInt32(((NumberMemberValue)child.value!).value), value => NeoValueWritePayload.FromValue(value));
+            int removed = host.RemoveWhere(item =>
+            {
+                if (item == 3)
+                    return true;
+                var plan = new NeoWritePlan(script.client);
+                plan.Set(NeoValueOwnership.Save, new NumberMemberValue { id = "lucky-7", value = 8 });
+                plan.Commit();
+                return false;
+            });
+            Assert.AreEqual(1, removed);
+            CollectionAssert.AreEqual(new[] { 8 }, host);
+            Assert.IsTrue(host.Contains(18));
+            Assert.IsFalse(host.Contains(17));
+        }
+
+        [Test]
+        public void RemoveWhereDoesNotReviveAStaleSurvivorWrite()
+        {
+            var data = BuildProjectData();
+            data.values["tally"] = new NumberMemberValue { id = "tally", value = 0 };
+            using var script = ModuloSetScript(data);
+            using var node = new NeoMemberListWritable(script.client, "lucky-member", LuckyValueId, NeoValueOwnership.Save);
+            var host = new NeoSet<int>(script.client, node,
+                (_, child) => Convert.ToInt32(((NumberMemberValue)child.value!).value), value => NeoValueWritePayload.FromValue(value));
+            host.RemoveWhere(item =>
+            {
+                if (item == 3)
+                    return true;
+                var stale = new NeoWritePlan(script.client);
+                var intervening = new NeoWritePlan(script.client);
+                intervening.Set(NeoValueOwnership.Save, new NumberMemberValue { id = "tally", value = 1 });
+                intervening.Commit();
+                stale.Set(NeoValueOwnership.Save, new NumberMemberValue { id = "lucky-7", value = 8 });
+                var error = Assert.Throws<InvalidOperationException>(() => stale.Commit());
+                StringAssert.Contains("data graph changed", error!.Message);
+                return false;
+            });
+            CollectionAssert.AreEqual(new[] { 7 }, host);
+        }
+
+        [Test]
+        public void RemoveWhereKeepsItsComparerIndexAcrossUnrelatedWrites()
+        {
+            int hashes = 0;
+            var data = BuildProjectData();
+            data.values["tally"] = new NumberMemberValue { id = "tally", value = 0 };
+            var ids = new string[32];
+            for (int i = 0; i < ids.Length; i++)
+            {
+                string id = ids[i] = $"lucky-{i}";
+                data.values[id] = new NumberMemberValue { id = id, value = i };
+            }
+            ((ArrayMemberValue)data.values[LuckyValueId]).value = ids;
+            using var script = ModuloSetScript(data, () => hashes++);
+            using var node = new NeoMemberListWritable(script.client, "lucky-member", LuckyValueId, NeoValueOwnership.Save);
+            var host = new NeoSet<int>(script.client, node,
+                (_, child) => Convert.ToInt32(((NumberMemberValue)child.value!).value), value => NeoValueWritePayload.FromValue(value));
+            long before = script.client.WriteRevision;
+            int tally = 0;
+            int removed = host.RemoveWhere(_ =>
+            {
+                var plan = new NeoWritePlan(script.client);
+                plan.Set(NeoValueOwnership.Save, new NumberMemberValue { id = "tally", value = ++tally });
+                plan.Commit();
+                return true;
+            });
+            Assert.AreEqual(ids.Length, removed);
+            Assert.IsEmpty(host);
+            Assert.LessOrEqual(hashes, 5 * ids.Length);
+            Assert.AreEqual(before + ids.Length + 1, script.client.WriteRevision, "One tally write per predicate and one set write.");
+        }
+
+        [TestCase("ExceptWith", false, false)]
+        [TestCase("SymmetricExceptWith", false, false)]
+        [TestCase("ExceptWith", true, false)]
+        [TestCase("ExceptWith", true, true)]
+        [TestCase("SymmetricExceptWith", true, false)]
+        [TestCase("SymmetricExceptWith", true, true)]
+        public void SetDifferenceProbesOnlyTheArgumentAgainstAWarmIndex(string operation, bool generated, bool mixed)
+        {
+            int hashes = 0;
+            var data = BuildProjectData();
+            var ids = new string[128];
+            for (int i = 0; i < ids.Length; i++)
+            {
+                string id = ids[i] = $"lucky-{i}";
+                data.values[id] = new NumberMemberValue { id = id, value = mixed && i == 0 ? 1 : i * 10 };
+            }
+            ((ArrayMemberValue)data.values[LuckyValueId]).value = ids;
+            using var script = ModuloSetScript(data, () => hashes++);
+            var entry = new PrimitiveTypeInfo { type = MemberKind.Int, required = true };
+            var target = new WriteTarget { pointer = Ref(LuckyValueId), typeInfo = SetOf(entry), writability = WritabilityKind.Save };
+            var single = new ListLiteralPointer
+            {
+                type = PointerKind.ListLiteral,
+                typeInfo = new CollectionTypeInfo { type = MemberKind.List, required = true, entryTypeInfo = entry },
+                entries = new[] { Int(5) },
+            };
+            object? Apply(string op) => script.Eval(new FunctionPointer
+            {
+                type = PointerKind.Function,
+                function = new CollectionBuiltinFunction
+                {
+                    type = FunctionKind.CollectionBuiltin,
+                    info = new FunctionCollectionBuiltinInfo { op = op, target = target, args = new Pointer[] { single } },
+                },
+            });
+
+            using var node = new NeoMemberListWritable(script.client, "lucky-member", LuckyValueId, NeoValueOwnership.Save);
+            var host = new NeoSet<int>(script.client, node,
+                (_, child) => Convert.ToInt32(((NumberMemberValue)child.value!).value), value => NeoValueWritePayload.FromValue(value));
+            Assert.IsFalse(generated ? host.Contains(5) : (bool)Apply("Overlaps")!);
+            Assert.GreaterOrEqual(hashes, ids.Length);
+            hashes = 0;
+            if (!generated)
+                Apply(operation);
+            else
+            {
+                int[] other = mixed ? new[] { 1, 5 } : new[] { 5 };
+                if (operation == "ExceptWith")
+                    host.ExceptWith(other);
+                else
+                    host.SymmetricExceptWith(other);
+            }
+            Assert.LessOrEqual(hashes, mixed ? 8 : 5, "A difference must not hash the entire receiver again.");
+            int expected = ids.Length - (mixed ? 1 : 0);
+            if (operation == "SymmetricExceptWith")
+                expected++;
+            Assert.AreEqual(expected, script.EntryIds(LuckyValueId).Length);
+            if (mixed)
+            {
+                hashes = 0;
+                Assert.IsTrue(host.Contains(10));
+                Assert.IsFalse(host.Contains(1));
+                Assert.AreEqual(operation == "SymmetricExceptWith", host.Contains(5));
+                Assert.AreEqual(3, hashes, "Survivors retain their cached hashes after a batch.");
+            }
+        }
+
+        [TestCase("IntersectWith")]
+        [TestCase("ExceptWith")]
+        [TestCase("SymmetricExceptWith")]
+        public void StoredSetRelationsAndDifferencesUseDistinctComparerKeys(string operation)
+        {
+            var data = BuildProjectData();
+            ((NumberMemberValue)data.values["lucky-3"]).value = 1;
+            ((NumberMemberValue)data.values["lucky-7"]).value = 11;
+            using var script = ModuloSetScript(data);
+            var entry = new PrimitiveTypeInfo { type = MemberKind.Int, required = true };
+            var target = new WriteTarget { pointer = Ref(LuckyValueId), typeInfo = SetOf(entry), writability = WritabilityKind.Save };
+            Pointer Items(params int[] values) => new ListLiteralPointer
+            {
+                type = PointerKind.ListLiteral,
+                typeInfo = new CollectionTypeInfo { type = MemberKind.List, required = true, entryTypeInfo = entry },
+                entries = values.Select(Int).ToArray(),
+            };
+            object? Apply(string op, Pointer other) => script.Eval(new FunctionPointer
+            {
+                type = PointerKind.Function,
+                function = new CollectionBuiltinFunction
+                {
+                    type = FunctionKind.CollectionBuiltin,
+                    info = new FunctionCollectionBuiltinInfo { op = op, target = target, args = new[] { other } },
+                },
+            });
+
+            Assert.That(Apply("SetEquals", Ref(LuckyValueId)), Is.True);
+            Assert.That(Apply("SetEquals", Items(21)), Is.True);
+            Assert.That(Apply("SetEquals", Items(21, 2)), Is.False);
+            Assert.That(Apply("IsSubsetOf", Items(21)), Is.True);
+            Assert.That(Apply("IsSubsetOf", Items(2)), Is.False);
+            Assert.That(Apply("IsProperSubsetOf", Items(21, 31)), Is.False);
+            Assert.That(Apply("IsProperSubsetOf", Items(21, 2)), Is.True);
+            Assert.That(Apply("IsSupersetOf", Items(21, 31)), Is.True);
+            Assert.That(Apply("IsSupersetOf", Items(21, 2)), Is.False);
+            Assert.That(Apply("IsProperSupersetOf", Items()), Is.True);
+            Assert.That(Apply("IsProperSupersetOf", Items(21)), Is.False);
+            Assert.That(Apply("Overlaps", Items(2, 21)), Is.True);
+            Assert.That(Apply("Overlaps", Items(2)), Is.False);
+            Apply("IntersectWith", Items(21));
+            CollectionAssert.AreEqual(new double?[] { 1, 11 }, script.Numbers(LuckyValueId));
+            Apply(operation, operation == "IntersectWith" ? Items() : Items(21, 31));
+            Assert.That(script.EntryIds(LuckyValueId), Is.Empty);
+        }
+
+        [TestCase("ExceptWith")]
+        [TestCase("SymmetricExceptWith")]
+        public void GeneratedSetDifferenceDropsAllEquivalentStoredRows(string operation)
+        {
+            var data = BuildProjectData();
+            ((NumberMemberValue)data.values["lucky-3"]).value = 1;
+            ((NumberMemberValue)data.values["lucky-7"]).value = 11;
+            using var script = ModuloSetScript(data);
+            using var node = new NeoMemberListWritable(script.client, "lucky-member", LuckyValueId, NeoValueOwnership.Save);
+            var host = new NeoSet<int>(script.client, node,
+                (_, child) => Convert.ToInt32(((NumberMemberValue)child.value!).value), value => NeoValueWritePayload.FromValue(value));
+            if (operation == "ExceptWith")
+                host.ExceptWith(new[] { 21, 31 });
+            else
+                host.SymmetricExceptWith(new[] { 21, 31 });
+            Assert.That(host.Count, Is.Zero);
+        }
+
+        [Test]
+        public void StoredComparerIndexSurvivesCommittedAddsAndRemoves()
+        {
+            int hashes = 0;
+            using var script = ModuloSetScript(BuildProjectData(), () => hashes++);
             var target = new WriteTarget { pointer = Ref(LuckyValueId), typeInfo = SetOf(new PrimitiveTypeInfo { type = MemberKind.Int, required = true }), writability = WritabilityKind.Save };
             var comparerPointer = new CollectionComparerPointer { type = PointerKind.CollectionComparer, op = "Comparer", collection = Ref(LuckyValueId) };
             object originalComparer = script.Eval(comparerPointer)!;
@@ -593,6 +1146,11 @@ namespace NeoCompose.Tests
                 (_, node) => Convert.ToInt32(((NumberMemberValue)node.value!).value), value => NeoValueWritePayload.FromValue(value));
             var hostComparer = host.Comparer;
             Assert.That(hostComparer.Equals(1, 11), Is.True);
+            var view = host.AsReadOnly();
+            Assert.IsTrue(view.TryGetValue(13, out int found));
+            Assert.AreEqual(3, found);
+            Assert.IsFalse(view.TryGetValue(12, out int missing));
+            Assert.AreEqual(0, missing);
             hashes = 0;
             Assert.That(host.Contains(13), Is.True);
             Assert.That(hashes, Is.EqualTo(1), "game C# shares the evaluator's warm index");

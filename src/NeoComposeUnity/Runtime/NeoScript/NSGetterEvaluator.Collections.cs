@@ -126,16 +126,18 @@ namespace NeoCompose.Runtime.NeoScript
         internal static void PrepareAssignedCollectionAlias(
             NeoWritePlan plan, Context ctx, NeoValueOwnership ownership,
             string valueId, Member member, object? assigned,
-            IReadOnlyDictionary<string, NeoGenericEnvEntry>? targetEnv = null)
+            IReadOnlyDictionary<string, NeoGenericEnvEntry>? targetEnv = null, bool replacesEntry = false)
         {
-            // A released owner lets go of the collection it replaces, so its
-            // aliases keep the old contents as a released row of their own.
-            if (member is ListMember or DictionaryMember && ctx.client.HeldByReleasedRoot(valueId, ownership))
-                RetainOwnedAliases(plan, ctx, ownership, valueId, member, null);
-            if (member is ListMember list)
-                PrepareAssignedListAlias(plan, ctx, ownership, valueId, list, assigned, targetEnv);
-            if (member is not (SetMember or DictionaryMember))
+            if (member is not (ListMember or DictionaryMember))
                 return;
+            bool retain = replacesEntry || ctx.client.HeldByReleasedRoot(valueId, ownership);
+            if (member is ListMember list and not SetMember)
+            {
+                if (retain)
+                    RetainOwnedAliases(plan, ctx, ownership, valueId, member, null);
+                PrepareAssignedListAlias(plan, ctx, ownership, valueId, list, assigned, targetEnv);
+                return;
+            }
             object? incoming = IsUnboundMutableCollection(assigned, ctx) ? assigned : null;
             var aliases = new List<object>();
             ctx.rowAliases.GetInto(ownership, valueId, aliases);
@@ -154,6 +156,10 @@ namespace NeoCompose.Runtime.NeoScript
                     break;
                 }
             }
+            // A locally assigned set or map already detaches to a snapshot below.
+            // Only a stored handle needs a released row of its own.
+            if (retain && outgoing is null)
+                RetainOwnedAliases(plan, ctx, ownership, valueId, member, null);
             if (outgoing is not null && outgoingReference is { } previous
                 && ctx.client.ReadValue(ownership, valueId, ref previous.node) is { } previousRow)
             {
@@ -183,8 +189,11 @@ namespace NeoCompose.Runtime.NeoScript
                         && snapshot is IDictionary<string, object?> values)
                     {
                         dictionary.Clear();
-                        foreach (var pair in values)
-                            dictionary.Add(pair.Key, pair.Value);
+                        if (values is RuntimeDictionary typed && dictionary is RuntimeDictionary local)
+                            typed.CopyEntriesTo(local);
+                        else
+                            foreach (var pair in values)
+                                dictionary.Add(pair.Key, pair.Value);
                         KeepDerived(dictionary, null, values: true);
                     }
                     else if (outgoing is RuntimeSet set && snapshot is object?[] entries)
@@ -369,6 +378,8 @@ namespace NeoCompose.Runtime.NeoScript
                 || identity.growing is not { } growing)
                 return false;
             ctx.allocationTracker.ActiveGeneratorRetention?.Mutation(growing, entry);
+            if (growing.Read)
+                InvalidateEnumeration(growing.Snapshot());
             growing.Add(entry);
             return true;
         }

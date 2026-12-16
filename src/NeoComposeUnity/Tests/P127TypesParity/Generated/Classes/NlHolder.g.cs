@@ -21,11 +21,11 @@ namespace NeoCompose.Tests.P127TypesParity
 
         bool TryWritable(out NlHolder writable);
 
-        NeoList<int> Filled { get; }
+        NeoList<int>? Filled { get; }
 
-        NeoList<NlCat> L { get; }
+        NeoList<NlCat>? L { get; }
 
-        NeoSet<int> S { get; }
+        NeoSet<int>? S { get; }
     }
 
     public partial class NlHolder : NeoGeneratedClassValue, IReadOnlyNlHolder
@@ -106,43 +106,60 @@ namespace NeoCompose.Tests.P127TypesParity
             return TryWritable<NlHolder>(out writable);
         }
 
-        public NeoList<int> Filled
+        public NeoList<int>? Filled
         {
             get
             {
-                if (TryReadDetached("Filled", out _))
+                if (TryReadDetached("Filled", out var detachedValue))
                 {
+                    if (detachedValue is null) return null;
                     if (TryGetDetachedView<NeoList<int>>("Filled", out var detachedView)) return detachedView;
                     return DetachedList<int>("Filled", entry => Convert.ToInt32(entry), (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item));
                 }
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Filled");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoList<int>>("Filled", memberNode, out var cached)) return cached;
                 return CacheStoredView("Filled", memberNode, new NeoList<int>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Filled"), (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item)));
             }
+            set
+            {
+                NeoGeneratedTypesSupport.SetValue(writableNode, "Filled", NeoGeneratedTypesSupport.CollectionValue(client, writableNode.Get<NeoMember>("Filled"), value));
+            }
         }
 
-        public NeoList<NlCat> L
+        public NeoList<NlCat>? L
         {
             get
             {
-                if (TryReadDetached("L", out _))
+                if (TryReadDetached("L", out var detachedValue))
                 {
+                    if (detachedValue is null) return null;
                     if (TryGetDetachedView<NeoList<NlCat>>("L", out var detachedView)) return detachedView;
                     return DetachedList<NlCat>("L", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, true, static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.NlCat.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.NlCat.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.P127TypesParity.NlCat.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => global::NeoCompose.Tests.P127TypesParity.NlCat.CreateWritable(client, (NeoMemberClassWritable)child), item => NeoGeneratedTypesSupport.ValueReference(item));
                 }
                 var memberNode = writableNode.Get<NeoMemberListWritable>("L");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoList<NlCat>>("L", memberNode, out var cached)) return cached;
                 return CacheStoredView("L", memberNode, new NeoList<NlCat>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("L"), (client, child) => global::NeoCompose.Tests.P127TypesParity.NlCat.CreateWritable(client, (NeoMemberClassWritable)child), item => NeoGeneratedTypesSupport.ValueReference(item)));
             }
+            set
+            {
+                NeoGeneratedTypesSupport.SetValue(writableNode, "L", NeoGeneratedTypesSupport.CollectionValue(client, writableNode.Get<NeoMember>("L"), value));
+            }
         }
 
-        public NeoSet<int> S
+        public NeoSet<int>? S
         {
             get
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("S");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoSet<int>>("S", memberNode, out var cached)) return cached;
                 return CacheStoredView("S", memberNode, new NeoSet<int>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("S"), (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item)));
+            }
+            set
+            {
+                NeoGeneratedTypesSupport.SetValue(writableNode, "S", NeoGeneratedTypesSupport.CollectionValue(client, writableNode.Get<NeoMember>("S"), value));
             }
         }
 
@@ -150,11 +167,11 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoList<NlCat>> L = new("L");
+            public static readonly NeoField<NeoList<NlCat>?> L = new("L");
 
-            public static readonly NeoField<NeoSet<int>> S = new("S");
+            public static readonly NeoField<NeoSet<int>?> S = new("S");
 
-            public static readonly NeoField<NeoList<int>> Filled = new("Filled");
+            public static readonly NeoField<NeoList<int>?> Filled = new("Filled");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()

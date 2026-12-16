@@ -58,7 +58,7 @@ namespace NeoCompose.Runtime
                             : new TypeHead(MemberKind.String, true);
                         return Positional(
                             new TypeHead(MemberKind.Dictionary, required),
-                            TypeBinding.Closed(key),
+                            dictionary.keyTypeInfo is { } keyType ? BindingOf(keyType, open, methodParameters) : TypeBinding.Closed(key),
                             BindingOf(dictionary.entryTypeInfo, open, methodParameters));
                     }
                 case CollectionTypeInfo collection:
@@ -196,7 +196,8 @@ namespace NeoCompose.Runtime
                     {
                         type = MemberKind.Dictionary,
                         required = required,
-                        keyEnumId = binding.At(0).Head!.EnumId,
+                        keyEnumId = binding.At(0).Head?.EnumId,
+                        keyTypeInfo = binding.At(0).Head?.Type is MemberKind.String or MemberKind.Enum ? null : TypeInfoOf(binding.At(0), open),
                         entryTypeInfo = TypeInfoOf(binding.At(1), open),
                     };
                 case MemberKind.Reference:

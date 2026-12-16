@@ -184,7 +184,7 @@ namespace NeoCompose.Runtime
                 && placement.parentValueId == parentId)
                 return true;
             if (parent is ObjectMemberValue { value: { } fields })
-                return fields.ContainsValue(childId);
+                return fields.ContainsValue(childId) || parent.classId is null && fields.ContainsKey(childId);
             return parent is ArrayMemberValue;
         }
 

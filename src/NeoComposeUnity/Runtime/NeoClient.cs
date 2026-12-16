@@ -2407,7 +2407,12 @@ namespace NeoCompose.Runtime
                     continue;
                 string? error = NeoDictionaryMemberContract.GetValidationError(
                     dictionary.DeclaredKeyKind,
-                    dictionary.keyEnumId);
+                    dictionary.keyEnumId,
+                    dictionary.keyMemberId);
+                if (error is null && dictionary.keyMemberId is string keyId
+                    && (!data.members.TryGetValue(keyId, out Member? key) || keyId == pair.Key
+                        || key.Requirement != NeoMemberRequirementKind.Required))
+                    error = $"requires a non-nullable key member, found '{keyId}'.";
                 if (error is not null)
                 {
                     throw new System.InvalidOperationException(
@@ -2627,15 +2632,25 @@ namespace NeoCompose.Runtime
                 }
                 else if (slot is DictionaryMember map && TryGetMember(map.entryMemberId, out Member? mapEntry))
                 {
+                    Member? key = map.keyMemberId is string keyId && TryGetMember(keyId, out Member? declared) ? declared : null;
                     if (item is IDictionary<string, string> ids)
                     {
                         foreach (var pair in ids)
+                        {
+                            if (key is not null)
+                                CheckRow(key, pair.Key, $"{location}.Key");
                             CheckRow(mapEntry, pair.Value, $"{location}[{pair.Key}]");
+                        }
                     }
                     else if (item is System.Collections.IDictionary entries)
                     {
                         foreach (System.Collections.DictionaryEntry pair in entries)
+                        {
+                            if (key is not null)
+                                Check(key, entries is NeoScript.RuntimeDictionary runtimeMap
+                                    ? runtimeMap.RuntimeKey((string)pair.Key) : pair.Key, $"{location}.Key");
                             Check(mapEntry, pair.Value, $"{location}[{pair.Key}]");
+                        }
                     }
                 }
             }
@@ -2845,6 +2860,8 @@ namespace NeoCompose.Runtime
                         break;
                     case DictionaryMember dictionary:
                         entryTemplateIds.Add(dictionary.entryMemberId);
+                        if (dictionary.keyMemberId is string keyId)
+                            entryTemplateIds.Add(keyId);
                         break;
                 }
             }
@@ -4250,6 +4267,28 @@ namespace NeoCompose.Runtime
             return copy;
         }
 
+        // The destination owns its root row. Carry the fresh children and comparer
+        // in its write payload so a rejected setter never publishes a partial copy.
+        internal NeoValuePayload CopyCollectionPayload(NeoMember source, NeoValueOwnership ownership)
+        {
+            var plan = new NeoWritePlan(this);
+            string id = PrepareFreshClone(plan, ownership, source.ownership, source.value!.id, source.member);
+            MemberValue root = plan.Resolve(ownership, id)!;
+            object? entries = root switch
+            {
+                ArrayMemberValue array => array.value,
+                ObjectMemberValue dictionary => dictionary.value,
+                _ => throw new InvalidOperationException("Expected a List, Set or Dictionary row."),
+            };
+            var children = new List<MemberValue>();
+            foreach (var pair in plan.Rows)
+            {
+                if (pair.Value is { } child && child.id != id)
+                    children.Add(child);
+            }
+            return new NeoValuePayload(entries, null, children) { comparer = root.comparer };
+        }
+
         private string PrepareFreshClone(
             NeoWritePlan plan,
             NeoValueOwnership targetOwnership,
@@ -4430,6 +4469,7 @@ namespace NeoCompose.Runtime
                                             effectiveFields[link.Key] = link.Value;
                             }
                             var remapped = new Dictionary<string, string>(effectiveFields.Count);
+                            Member? keyMember = TryResolveDictionaryKeyMember(sourceMember, sourceRow);
                             bool omitsImmutable = false;
                             foreach (var pair in effectiveFields)
                             {
@@ -4456,7 +4496,11 @@ namespace NeoCompose.Runtime
                                         omitsImmutable = true;
                                     continue;
                                 }
-                                remapped[pair.Key] = childMember is not null
+                                string key = keyMember is null ? pair.Key : CloneOwnedValueGraphWithFreshIds(
+                                    plan, virtualCopy ? ChildOwnership(keyMember, NeoValueOwnership.Asset) : targetOwnership,
+                                    ChildOwnership(keyMember, sourceOwnership), pair.Key, keyMember, copies, path,
+                                    ref repeatedCopies, null, virtualCopy: virtualCopy && ChildOwnership(keyMember, NeoValueOwnership.Asset) == NeoValueOwnership.Asset);
+                                remapped[key] = childMember is not null
                                     && plan.TryGet(
                                         ChildOwnership(childMember, sourceOwnership),
                                         pair.Value,
@@ -4796,7 +4840,10 @@ namespace NeoCompose.Runtime
                     // unresolved recipe's old child as a free-standing value.
                     return true;
                 }
-                return obj.value?.ContainsValue(childId) == true;
+                return obj.value?.ContainsValue(childId) == true
+                    || obj.value?.ContainsKey(childId) == true
+                        && TryInferMemberForValueId(obj.id, out Member? owner)
+                        && TryResolveDictionaryKeyMember(owner, obj) is not null;
             }
             return parent is ArrayMemberValue array && System.Array.IndexOf(array.value ?? System.Array.Empty<string>(), childId) >= 0;
         }
@@ -5067,7 +5114,8 @@ namespace NeoCompose.Runtime
             switch (parent)
             {
                 case ObjectMemberValue obj:
-                    if (obj.value?.ContainsValue(childValueId) == true)
+                    if (obj.value?.ContainsValue(childValueId) == true
+                        || obj.classId is null && obj.value?.ContainsKey(childValueId) == true)
                         return true;
                     return ConstructorArgsReference(obj, childValueId);
                 case ArrayMemberValue arr when arr.value is not null:
@@ -5212,7 +5260,7 @@ namespace NeoCompose.Runtime
                 {
                     ListMember when parent is ArrayMemberValue => TryResolveCollectionEntryMember(parentMember),
                     DictionaryMember when parent is ObjectMemberValue { constructorArgs: null } =>
-                        TryResolveCollectionEntryMember(parentMember, parent),
+                        IndexedCollectionChild(parentMember, parent, childValueId),
                     _ => null,
                 };
                 if (entry is not null)
@@ -5458,10 +5506,13 @@ namespace NeoCompose.Runtime
                 case ObjectMemberValue obj when obj.value is not null:
                     {
                         var remapped = new Dictionary<string, string>();
+                        Member? keyMember = TryResolveDictionaryKeyMember(sourceMember, sourceRow);
                         foreach (var pair in obj.value)
                         {
+                            string key = keyMember is null ? pair.Key
+                                : CloneValueGraphToOwnership(plan, targetOwnership, pair.Key, remappedIds, keyMember);
                             Member? childMember = TryResolveOwnedChildMember(sourceRow, sourceMember, pair.Key);
-                            remapped[pair.Key] = childMember is not null && plan.TryGet(pair.Value, out MemberValue? _)
+                            remapped[key] = childMember is not null && plan.TryGet(pair.Value, out MemberValue? _)
                                 ? CloneValueGraphToOwnership(plan, targetOwnership, pair.Value, remappedIds, childMember)
                                 : pair.Value;
                         }
@@ -5578,6 +5629,8 @@ namespace NeoCompose.Runtime
                 private readonly Member? sourceMember;
                 private int stage;
                 private Dictionary<string, string>.Enumerator fields;
+                private readonly Member? keyMember;
+                private bool pendingEntry;
                 private SettledAggregateParameter[]? parameters;
                 private Member? entryMember;
                 private int index;
@@ -5588,6 +5641,8 @@ namespace NeoCompose.Runtime
                     this.client = client;
                     this.row = row;
                     fields = default;
+                    keyMember = null;
+                    pendingEntry = false;
                     parameters = null;
                     entryMember = null;
                     index = 0;
@@ -5605,6 +5660,7 @@ namespace NeoCompose.Runtime
                     {
                         if (obj.value is not null)
                         {
+                            keyMember = client.TryResolveDictionaryKeyMember(sourceMember, row);
                             fields = obj.value.GetEnumerator();
                             stage = FieldsStage;
                         }
@@ -5635,9 +5691,16 @@ namespace NeoCompose.Runtime
                         switch (stage)
                         {
                             case FieldsStage:
-                                while (fields.MoveNext())
+                                while (pendingEntry || fields.MoveNext())
                                 {
                                     KeyValuePair<string, string> pair = fields.Current;
+                                    if (keyMember is not null && !pendingEntry)
+                                    {
+                                        pendingEntry = true;
+                                        current = (pair.Key, keyMember);
+                                        return true;
+                                    }
+                                    pendingEntry = false;
                                     if (pair.Value is null)
                                         continue;
                                     Member? childMember = client.TryResolveOwnedChildMember(row, sourceMember, pair.Key);
@@ -5812,6 +5875,31 @@ namespace NeoCompose.Runtime
         internal static bool NeedsOwnedMemberContext(Member member) => member is GenericMember
             || member is ClassMember constructed && constructed.TypeArguments?.Values.Any(argument => argument.IsOpen) == true;
 
+        internal Member? TryResolveDictionaryKeyMember(Member? collectionMember, MemberValue? row = null)
+        {
+            if (collectionMember is not DictionaryMember && row?.valueType is not null)
+                collectionMember = TypeRules.PayloadMemberOf(collectionMember, row);
+            if (collectionMember is not DictionaryMember { KeyKind: NeoDictionaryKeyKind.Value } dictionary)
+                return null;
+            if (dictionary.keyMemberId is not string id || !TryGetMember(id, out Member? key))
+                throw new InvalidOperationException($"Dictionary '{dictionary.id}' references missing key member '{dictionary.keyMemberId}'.");
+            return ResolveCollectionChild(dictionary, row, key);
+        }
+
+        // The reverse index admits both halves of a dictionary. A text slot
+        // matching an id is only a candidate, unless it also names a value.
+        private Member? IndexedCollectionChild(Member? collection, MemberValue row, string childId)
+        {
+            if (row is ObjectMemberValue { value: { } pairs } && pairs.ContainsKey(childId))
+            {
+                if (TryResolveDictionaryKeyMember(collection, row) is { } key)
+                    return key;
+                if (!pairs.ContainsValue(childId))
+                    return null;
+            }
+            return TryResolveCollectionEntryMember(collection, row);
+        }
+
         internal Member? TryResolveCollectionEntryMember(Member? collectionMember, MemberValue? row = null)
         {
             // A collection boxed into an object slot takes its box's shape (§1.3).
@@ -5825,6 +5913,11 @@ namespace NeoCompose.Runtime
             };
             if (string.IsNullOrEmpty(entryMemberId) || !TryGetMember(entryMemberId!, out Member? entryMember))
                 return null;
+            return ResolveCollectionChild(collectionMember!, row, entryMember);
+        }
+
+        private Member ResolveCollectionChild(Member collectionMember, MemberValue? row, Member entryMember)
+        {
             if (!NeedsOwnedMemberContext(entryMember) && !NeoGenericResolution.ReadsOwnerParams(this, entryMember))
                 return entryMember;
             return NeoGenericResolution.SubstituteEntryMember(
@@ -6285,12 +6378,18 @@ namespace NeoCompose.Runtime
                     return true;
                 }
                 // An entry a held batch added is placed by its pending collection.
+                // Resolving its owner can commit the batch. In that case the
+                // committed row now holds the key and entry placements.
                 if (scriptWriteBatch?.TryGetEntryParent(valueId, out string? pendingParent) == true
                     && pendingParent is not null
                     && TryInferMemberForValueId(pendingParent, Visiting(), out Member? pendingMember, ownership)
-                    && TryResolveCollectionEntryMember(pendingMember, ResolveValueRow(pendingParent)) is Member pendingEntry)
+                    && (scriptWriteBatch?.Collection(NeoValueOwnership.Session, pendingParent)?.Row
+                        ?? scriptWriteBatch?.Collection(NeoValueOwnership.Save, pendingParent)?.Row
+                        ?? scriptWriteBatch?.Collection(NeoValueOwnership.User, pendingParent)?.Row
+                        ?? ResolveValueRow(pendingParent)) is { } parentRow
+                    && IndexedCollectionChild(pendingMember, parentRow, valueId) is Member pendingChild)
                 {
-                    member = pendingEntry;
+                    member = pendingChild;
                     return true;
                 }
 
@@ -6312,6 +6411,12 @@ namespace NeoCompose.Runtime
                     }
                     if (parent.Value is ObjectMemberValue obj)
                     {
+                        if (obj.classId is null && obj.value?.ContainsKey(valueId) == true
+                            && TryResolveDictionaryKeyMember(ParentMember(), obj) is Member keyMember)
+                        {
+                            member = keyMember;
+                            return true;
+                        }
                         if (obj.value is not null)
                             foreach (var pair in obj.value)
                             {
@@ -6500,6 +6605,10 @@ namespace NeoCompose.Runtime
                 switch (entry.row)
                 {
                     case ObjectMemberValue obj when obj.value is not null:
+                        if (obj.classId is null && TryInferMemberForValueId(entry.valueId, out Member? owner)
+                            && TryResolveDictionaryKeyMember(owner, obj) is not null)
+                            foreach (string keyId in obj.value.Keys)
+                                AddParent(keyId, entry.valueId);
                         foreach (string childId in obj.value.Values)
                         {
                             AddParent(childId, entry.valueId);
@@ -6764,7 +6873,12 @@ namespace NeoCompose.Runtime
             // P127 §12.1: a shadow keeps its id and its placement, so its
             // typeSource; a fresh-id copy is re-placed when it commits.
             clone.typeSource = row.typeSource;
-            clone.comparer = row.comparer is not { } comparer
+            clone.comparer = CopyCollectionComparer(row.comparer);
+            clone.mark = row.mark;
+        }
+
+        internal static NeoCollectionComparer? CopyCollectionComparer(NeoCollectionComparer? comparer) =>
+            comparer is null
                 ? null
                 : new NeoCollectionComparer
                 {
@@ -6773,8 +6887,6 @@ namespace NeoCompose.Runtime
                     comparer = (JObject?)comparer.comparer?.DeepClone(),
                     valueId = comparer.valueId,
                 };
-            clone.mark = row.mark;
-        }
 
         // Same keys, order and default comparer as the ToDictionary copy it replaces.
         private static Dictionary<string, JToken?> CopyConstructorArgs(Dictionary<string, JToken?> arguments, bool sharesTokens)
@@ -9836,7 +9948,10 @@ namespace NeoCompose.Runtime
                         ?? argument.genericParamId
                         ?? argument.collectionMemberId
                         ?? string.Empty;
-                    keyDiscriminator = argument.keyEnumId ?? string.Empty;
+                    if (argument.type == MemberKind.Tuple && argument.elements is { } elements)
+                        discriminator = string.Join(",", elements.Select(element => ConstructorPositionalTypeKey(element.typeInfo)));
+                    if (argument.type == MemberKind.Dictionary)
+                        keyDiscriminator = ConstructorPositionalTypeKey(NeoScript.NeoCollectionContract.Key((CollectionTypeInfo)NeoTypeRules.Plain(argument)));
                     entryTypeInfo = argument.entryTypeInfo;
                     typeArguments = argument.typeArguments;
                     delegateReturnType = argument.returnTypeInfo;
@@ -9856,12 +9971,16 @@ namespace NeoCompose.Runtime
                     discriminator = genericTypeInfo.genericParamId;
                     break;
                 case CollectionTypeInfo collectionTypeInfo:
-                    keyDiscriminator = collectionTypeInfo.keyEnumId ?? string.Empty;
+                    if (collectionTypeInfo.type == MemberKind.Dictionary)
+                        keyDiscriminator = ConstructorPositionalTypeKey(NeoScript.NeoCollectionContract.Key(collectionTypeInfo));
                     entryTypeInfo = collectionTypeInfo.entryTypeInfo;
                     break;
                 case LookupTypeInfo lookupTypeInfo:
                     discriminator = lookupTypeInfo.collectionMemberId;
                     entryTypeInfo = lookupTypeInfo.entryTypeInfo;
+                    break;
+                case TupleTypeInfo tuple:
+                    discriminator = string.Join(",", tuple.elements.Select(element => ConstructorPositionalTypeKey(element.typeInfo)));
                     break;
                 case ReferenceTypeInfo referenceTypeInfo:
                     entryTypeInfo = referenceTypeInfo.targetTypeInfo;
@@ -10337,6 +10456,18 @@ namespace NeoCompose.Runtime
                 var rightIdentity = genericForwards.TryGetValue(rightKey, out var rightForward) ? rightForward : rightKey;
                 return leftGeneric.ownerInterfaceId == rightGeneric.ownerInterfaceId && leftIdentity == rightIdentity;
             }
+            if (left.type == MemberKind.Dictionary)
+            {
+                if (NeoTypeRules.Plain(left) is not CollectionTypeInfo first || NeoTypeRules.Plain(right) is not CollectionTypeInfo second)
+                    return false;
+                if (first.keyTypeInfo is null && second.keyTypeInfo is null)
+                {
+                    if (first.keyEnumId != second.keyEnumId)
+                        return false;
+                }
+                else if (!TypeInfoMatches(NeoScript.NeoCollectionContract.Key(first), NeoScript.NeoCollectionContract.Key(second), genericForwards))
+                    return false;
+            }
             if (left.type == MemberKind.Tuple)
             {
                 var a = TupleTypeInfo.From(left)?.elements;
@@ -10608,6 +10739,7 @@ namespace NeoCompose.Runtime
             IReadOnlyDictionary<string, HashSet<string>>? listenerOwners = null,
             NeoSaveSynchronizer.DirtyRecords? dirty = null)
         {
+            SetRemovals?.Flush();
             var sessionKeysByClass = new Dictionary<string, string[]>();
             foreach (var value in PersistedData.values.Values)
                 if (value is ObjectMemberValue { classId: { Length: > 0 } classId, value: { Count: > 0 } }
@@ -11338,6 +11470,10 @@ namespace NeoCompose.Runtime
             CollectionMembership membership)
         {
             // Match the id first, so only the linking key resolves its member.
+            if (obj.value?.ContainsKey(childId) == true
+                && TryResolveDictionaryKeyMember(parentMember, obj) is Member keyMember
+                && ChildOwnership(keyMember, ownership) == ownership)
+                return true;
             if (obj.value is not null && membership.Holds(obj.value, childId))
                 foreach (var pair in obj.value)
                 {

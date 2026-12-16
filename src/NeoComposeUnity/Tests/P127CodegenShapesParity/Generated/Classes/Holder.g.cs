@@ -31,7 +31,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
     public partial class Holder : NeoGeneratedClassValue, IReadOnlyHolder
     {
         internal Holder(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "f645651f-d4ab-49e6-8b78-ea1251cef267", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "35608079-aae5-4c3e-9c6a-7b2d652349e5", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -50,10 +50,10 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "f645651f-d4ab-49e6-8b78-ea1251cef267",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Culture", "ba6799bc-3db1-4bf8-8e11-f2b40e4ebdf5", Culture),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Provider", "b816833e-2399-4272-99d4-1b16490ca4e2", Provider),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cmp", "f50aa749-2472-4a5e-9e69-1b5744020fdc", Cmp)
+                "35608079-aae5-4c3e-9c6a-7b2d652349e5",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Culture", "0a9f3e80-9e45-480b-9d41-f07e3d486871", Culture),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Provider", "bf9786eb-be00-4187-bb60-cd2da60043d1", Provider),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Cmp", "18107a56-e28b-4e46-beed-eaa4ca9bf5c0", Cmp)
             );
         }
 

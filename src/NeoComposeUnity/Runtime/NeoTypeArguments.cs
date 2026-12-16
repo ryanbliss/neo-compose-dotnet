@@ -198,6 +198,13 @@ namespace NeoCompose.Runtime
                         elements[i] = new TupleElementTypeInfo { typeInfo = types[i] };
                     return new TupleTypeInfo { type = MemberKind.Tuple, required = true, elements = elements };
                 }
+                if (definition == typeof(KeyValuePair<,>))
+                    return NeoScript.NeoCollectionContract.Pair(new CollectionTypeInfo
+                    {
+                        type = MemberKind.Dictionary,
+                        keyTypeInfo = Of(arguments[0]),
+                        entryTypeInfo = Of(arguments[1])
+                    });
                 if (interfaceIds.TryGetValue(definition, out string? genericInterfaceId))
                     return ConstructedInterface(type, genericInterfaceId, arguments);
                 if (definition == typeof(IReadOnlyList<>))

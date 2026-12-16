@@ -699,23 +699,75 @@ namespace NeoCompose.Tests
             Assert.AreEqual(5, Parity.Probe.Unbox(5));
         }
 
-        /// <summary>
-        /// #521. A null list default stores a null list row. The generated
-        /// <c>NeoList</c> still reads it as empty and binds it on the first write.
-        /// </summary>
+        [Test]
+        public void CSharpInvokesCollectionBuiltinsThroughGeneratedMethods()
+        {
+            using var app = new Parity.TestProjectNeo(Client());
+            Assert.IsTrue(Parity.Probe.BuiltinDictionaryEquality());
+            Assert.IsTrue(Parity.Probe.BuiltinSetEquality());
+            Assert.IsTrue(Parity.Probe.BuiltinReadOnly());
+        }
+
         [Test]
         public void CSharpWritesANullListDefault()
         {
             using var app = new Parity.TestProjectNeo(Client());
             var holder = new Parity.NlHolder();
-            Assert.AreEqual(0, holder.L.Count);
-            Assert.AreEqual(0, holder.S.Count);
-            holder.L.Add(new Parity.NlCat());
-            holder.S.Add(3);
-            holder.S.Add(3);
-            Assert.AreEqual(1, holder.L.Count);
-            Assert.AreEqual(1, holder.S.Count);
-            Assert.AreEqual(1, holder.Filled.Count);
+            Parity.IReadOnlyNlHolder view = holder;
+            Assert.IsNull(view.L);
+            Assert.IsNull(view.S);
+            CollectionAssert.AreEqual(new[] { 1 }, holder.Filled!);
+
+            var source = new Parity.NlHolder(
+                L: new[] { new Parity.NlCat() }, S: new[] { 3 }, Filled: Array.Empty<int>());
+            Assert.IsNotNull(source.Filled);
+            Assert.AreEqual(0, source.Filled!.Count);
+            holder.L = source.L;
+            holder.S = source.S;
+            Assert.AreEqual(1, view.L!.Count);
+            Assert.IsFalse(holder.S!.Add(3));
+            Assert.IsTrue(holder.S.Add(7));
+            CollectionAssert.AreEqual(new[] { 3 }, source.S!);
+            holder.L!.Clear();
+            Assert.AreEqual(0, view.L!.Count);
+            Assert.AreEqual(1, source.L!.Count);
+
+            holder.L = null;
+            holder.S = null;
+            holder.Filled = null;
+            Assert.IsNull(view.L);
+            Assert.IsNull(view.S);
+            Assert.IsNull(view.Filled);
+
+            var nested = new Parity.NlNest();
+            Assert.IsNull(nested.Val);
+            var populated = new Parity.NlNest(new[] { new[] { 3, 5 } });
+            nested.Val = populated.Val;
+            CollectionAssert.AreEqual(new[] { 3, 5 }, nested.Val![0]);
+            nested.Val = null;
+            Assert.IsNull(nested.Val);
+        }
+
+        [Test]
+        public void CSharpNullableStaticListAndDictionaryDistinguishNullFromEmpty()
+        {
+            using var app = new Parity.TestProjectNeo(Client());
+            Assert.IsNull(Parity.NlStore.Plain);
+            Parity.NlStore.Plain = new Parity.NlHolder().Filled;
+            CollectionAssert.AreEqual(new[] { 1 }, Parity.NlStore.Plain!);
+            Parity.NlStore.Plain = null;
+            Assert.IsNull(Parity.NlStore.Plain);
+
+            var holder = new Parity.NullableDictionaryDefault();
+            Assert.IsNull(holder.Items);
+            var source = new Parity.NullableDictionaryDefault(new Dictionary<string, int> { ["a"] = 2 });
+            holder.Items = source.Items;
+            Assert.IsTrue(holder.Items!.ContainsValue(2));
+            holder.Items!.Clear();
+            Assert.AreEqual(0, holder.Items!.Count);
+            Assert.AreEqual(2, source.Items!["a"]);
+            holder.Items = null;
+            Assert.IsNull(holder.Items);
         }
 
         [Test]

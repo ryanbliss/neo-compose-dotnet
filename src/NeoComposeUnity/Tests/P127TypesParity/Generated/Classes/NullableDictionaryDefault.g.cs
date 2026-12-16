@@ -21,7 +21,7 @@ namespace NeoCompose.Tests.P127TypesParity
 
         bool TryWritable(out NullableDictionaryDefault writable);
 
-        NeoReadOnlyDictionary<int> Items { get; }
+        NeoReadOnlyDictionary<int>? Items { get; }
     }
 
     public partial class NullableDictionaryDefault : NeoGeneratedClassValue, IReadOnlyNullableDictionaryDefault
@@ -100,21 +100,28 @@ namespace NeoCompose.Tests.P127TypesParity
             return TryWritable<NullableDictionaryDefault>(out writable);
         }
 
-        public NeoDictionary<int> Items
+        public NeoDictionary<int>? Items
         {
             get
             {
                 var memberNode = writableNode.Get<NeoMemberDictionaryWritable>("Items");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoDictionary<int>>("Items", memberNode, out var cached)) return cached;
                 return CacheStoredView("Items", memberNode, new NeoDictionary<int>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberDictionaryWritable>("Items"), (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item), () => ThrowIfReadOnly("NullableDictionaryDefault.Items"), () => IsReadOnly));
             }
+            set
+            {
+                ThrowIfReadOnly("NullableDictionaryDefault.Items");
+                NeoGeneratedTypesSupport.SetValue(writableNode, "Items", NeoGeneratedTypesSupport.CollectionValue(client, writableNode.Get<NeoMember>("Items"), value));
+            }
         }
 
-        NeoReadOnlyDictionary<int> IReadOnlyNullableDictionaryDefault.Items
+        NeoReadOnlyDictionary<int>? IReadOnlyNullableDictionaryDefault.Items
         {
             get
             {
                 var memberNode = node.Get<NeoMemberDictionary>("Items");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoReadOnlyDictionary<int>>("Items", memberNode, out var cached)) return cached;
                 return CacheStoredView("Items", memberNode, new NeoReadOnlyDictionary<int>(client, memberNode, (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value.")));
             }
@@ -124,7 +131,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoDictionary<int>> Items = new("Items");
+            public static readonly NeoField<NeoDictionary<int>?> Items = new("Items");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()

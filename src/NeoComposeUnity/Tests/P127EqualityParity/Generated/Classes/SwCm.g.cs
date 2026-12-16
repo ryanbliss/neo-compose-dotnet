@@ -21,7 +21,7 @@ namespace NeoCompose.Tests.P127EqualityParity
 
         bool TryWritable(out SwCm writable);
 
-        new bool Equals(string x, string y);
+        new bool Equals(string? x, string? y);
 
         bool Fold { get; }
 
@@ -109,7 +109,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         }
 
 
-        public virtual bool Equals(string x, string y)
+        public virtual bool Equals(string? x, string? y)
         {
             var result = InvokeFunction("Equals", x, y);
             return (bool)result!;
@@ -131,6 +131,11 @@ namespace NeoCompose.Tests.P127EqualityParity
         {
             var result = InvokeFunction("GetHashCode#system_954562aa-03c7-46bf-be0e-bd0a58e88337", (object?)(obj));
             return Convert.ToInt32(result);
+        }
+
+        bool global::System.Collections.Generic.IEqualityComparer<string>.Equals(string x, string y)
+        {
+            return ((SwCm)this).Equals((string?)(object)x!, (string?)(object)y!);
         }
 
         public sealed class Fields

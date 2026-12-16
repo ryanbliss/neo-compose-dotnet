@@ -4,7 +4,6 @@
 #nullable enable
 
 using System;
-using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
@@ -318,6 +317,12 @@ namespace NeoCompose.Runtime
             // collection it was copied from, and an evaluator value is no C#
             // object.
             object? origin = evaluatorValue is not null ? evaluatorValue as NeoBox : IsCollectionMember(held) ? null : value;
+            if (payload is NeoValuePayload collection)
+            {
+                var box = NeoValuePayload.Boxed(collection.value, valueType, held, rows, origin);
+                box.comparer = collection.comparer;
+                return box;
+            }
             return NeoValuePayload.Boxed(payload, valueType, held, rows, origin);
         }
 
@@ -515,25 +520,9 @@ namespace NeoCompose.Runtime
                             throw new InvalidOperationException(NeoClient.UserDelegateProvenanceError);
                         return binding;
                     }
-                case DictionaryMember when value is not IDictionary and not INeoGeneratedConstructorDictionary:
-                    value = EnumKeyedEntries(value);
-                    break;
             }
-            object? payload = ComputeRuntimeConstructorPayload(client, held, value, rows, NeoTimestamp.Now(),
+            return ComputeRuntimeConstructorPayload(client, held, value, rows, NeoTimestamp.Now(),
                 valueReference, NeoGenericResolution.EmptyEnv, name, scope: null, insertion: insertion, destinationId: destinationId);
-            return payload is NeoValuePayload wrapped ? wrapped.value : payload;
-        }
-
-        /// <summary>An enum-keyed dictionary's pairs, keyed by its enum values for the constructor payload.</summary>
-        private static IDictionary EnumKeyedEntries(object value)
-        {
-            var entries = new System.Collections.Specialized.OrderedDictionary();
-            foreach (object? pair in (IEnumerable)value)
-            {
-                Type pairType = pair!.GetType();
-                entries.Add(pairType.GetProperty("Key")!.GetValue(pair)!, pairType.GetProperty("Value")!.GetValue(pair));
-            }
-            return entries;
         }
 
         // ------------------------------------------------------------------
@@ -1183,7 +1172,7 @@ namespace NeoCompose.Runtime
                         if (EntryType(client, binding.At(1), writable) is not Type value)
                             return null;
                         TypeBinding key = binding.At(0);
-                        if (key.Head!.Type != MemberKind.Enum)
+                        if (key.Head!.Type == MemberKind.String)
                             return (writable ? typeof(NeoDictionary<>) : typeof(NeoReadOnlyDictionary<>)).MakeGenericType(value);
                         return ClrTypeOf(client, key) is Type option
                             ? (writable ? typeof(NeoDictionary<,>) : typeof(NeoReadOnlyDictionary<,>)).MakeGenericType(option, value)

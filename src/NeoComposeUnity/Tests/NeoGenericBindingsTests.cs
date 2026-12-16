@@ -128,10 +128,11 @@ namespace NeoCompose.Tests
             Assert.AreEqual(1, list.Count);
             Assert.AreEqual(2.5f, list[0]);
 
-            // Whole-collection assignment is not part of the codec surface.
-            var error = Assert.Throws<System.InvalidOperationException>(
-                () => codec.Write(listNode, list))!;
-            StringAssert.Contains("wrapper", error.Message);
+            codec.Write(listNode, list);
+            var rebound = card.Get<NeoMemberListWritable>("Values");
+            CollectionAssert.AreEqual(new[] { 2.5f }, codec.Read(rebound));
+            codec.Write(rebound, null!);
+            Assert.IsNull(codec.Read(card.Get<NeoMemberListWritable>("Values")));
         }
 
         [Test]

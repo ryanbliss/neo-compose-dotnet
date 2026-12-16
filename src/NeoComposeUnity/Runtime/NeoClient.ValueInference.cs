@@ -103,7 +103,9 @@ namespace NeoCompose.Runtime
 
             bool PlacesChild(string parentId) =>
                 TryGetValue(parentId, out MemberValue? parent)
-                && (parent is ObjectMemberValue { value: { } fields } && fields.ContainsValue(childId)
+                && (parent is ObjectMemberValue { value: { } fields } && (fields.ContainsValue(childId)
+                        || fields.ContainsKey(childId) && TryInferMemberForValueId(parentId, out Member? owner)
+                            && TryResolveDictionaryKeyMember(owner, parent) is not null)
                     || parent is ArrayMemberValue { value: { } entries } && Array.IndexOf(entries, childId) >= 0);
         }
 
@@ -431,7 +433,11 @@ namespace NeoCompose.Runtime
                     {
                         if (obj.value != null)
                             foreach (var field in obj.value)
+                            {
+                                if (obj.classId is null && data.values.ContainsKey(field.Key))
+                                    Add(field.Key, pair);
                                 Add(field.Value, pair);
+                            }
                         if (obj.constructorArgs != null)
                             foreach (JToken? argument in obj.constructorArgs.Values)
                                 if (ConstructorArgumentRowId(argument) is string argumentId)

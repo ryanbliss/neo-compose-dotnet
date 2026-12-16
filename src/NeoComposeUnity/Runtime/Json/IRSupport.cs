@@ -184,6 +184,7 @@ namespace NeoCompose.Runtime.Json
         public const string First = "first";
         public const string FirstOrDefault = "firstOrDefault";
         public const string CollectionQuery = "collectionQuery";
+        public const string CollectionBuiltin = "collectionBuiltin";
         public const string Where = "where";
         public const string Contains = "contains";
         public const string Count = "count";

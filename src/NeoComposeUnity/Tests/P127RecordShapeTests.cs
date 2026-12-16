@@ -455,7 +455,8 @@ namespace NeoCompose.Tests
             Assert.That(error!.Message, Does.Contain("duplicates an earlier listener identity"));
             // The identity is an in-memory key; the written set carries only the stored fields.
             string written = JsonConvert.SerializeObject(action);
-            Assert.That(written, Does.Not.Contain("\u0000").And.Not.Contain("\\u0000"));
+            Assert.That(written.IndexOf('\0'), Is.EqualTo(-1));
+            Assert.That(written.IndexOf("\\u0000", System.StringComparison.Ordinal), Is.EqualTo(-1));
             Assert.That(JToken.DeepEquals(JToken.Parse(written), JToken.FromObject(RoundTrip(action))), Is.True);
         }
 

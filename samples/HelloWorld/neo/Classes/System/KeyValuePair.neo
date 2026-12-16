@@ -1,0 +1,17 @@
+/// A key and its associated value.
+@id("system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1")
+@system(kind: .ScriptRuntime)
+sealed class KeyValuePair<
+  @id("system_af1b4f47-1552-4ff3-89d2-9b8122337966")
+  TKey,
+  @id("system_2584a0e3-50da-4707-aa1b-be469d44f44c")
+  TValue
+>(TKey key, TValue value) {
+  @id("system_59aef713-bf04-48b3-9816-1ec12835da51")
+  @system(kind: .ScriptRuntime)
+  public readonly TKey Key = key;
+
+  @id("system_80093265-a486-4452-a91f-5de9420a480d")
+  @system(kind: .ScriptRuntime)
+  public readonly TValue Value = value;
+}

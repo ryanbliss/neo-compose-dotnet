@@ -1307,7 +1307,7 @@ namespace NeoCompose.Runtime
         {
             NeoTypeSourcePosition At(string valueId, string placementId, string key) =>
                 EntryPosition(client, position, valueId, placementId, key);
-            // Every entry of a list or dictionary shares one position.
+            // Each role shares a position: list entries, dictionary keys, or dictionary values.
             NeoTypeSourcePosition? shared = null;
             void Entry(string valueId, string placementId, string key, MemberValueBase entry)
             {
@@ -1331,6 +1331,13 @@ namespace NeoCompose.Runtime
             {
                 if (value is not Dictionary<string, string> entries)
                     return;
+                if (dictionary.keyMemberId is string keyId)
+                {
+                    foreach (string id in entries.Keys)
+                        if (wants(id) is MemberValueBase key)
+                            Entry(id, keyId, "0", key);
+                    shared = null;
+                }
                 foreach (string valueId in entries.Values)
                     if (wants(valueId) is MemberValueBase entry)
                         Entry(valueId, dictionary.entryMemberId, "1", entry);
@@ -1986,7 +1993,12 @@ namespace NeoCompose.Runtime
                 if (container is ListMember list)
                     return EntryPosition(client, position, childId, list.entryMemberId, "0");
                 if (container is DictionaryMember dictionary)
+                {
+                    if (dictionary.keyMemberId is string keyId && ContainerValue(parent) is Dictionary<string, string> pairs
+                        && pairs.ContainsKey(childId))
+                        return EntryPosition(client, position, childId, keyId, "0");
                     return EntryPosition(client, position, childId, dictionary.entryMemberId, "1");
+                }
             }
             NeoTypeSourcePosition? found = null;
             string[] only = { childId };
@@ -2790,7 +2802,8 @@ namespace NeoCompose.Runtime
                 case ListMember list:
                     return Inner(client, list.entryMemberId);
                 case DictionaryMember dictionary:
-                    return Inner(client, dictionary.entryMemberId);
+                    return (dictionary.keyMemberId is not string keyId || Inner(client, keyId))
+                        && Inner(client, dictionary.entryMemberId);
                 case TupleMember tuple:
                     foreach (string elementMemberId in tuple.elementMemberIds)
                     {
@@ -2868,7 +2881,9 @@ namespace NeoCompose.Runtime
                     return Positional(new TypeHead(MemberKind.List, required), Of(list.entryMemberId, "entry member"));
                 case DictionaryMember dictionary:
                     {
-                        TypeBinding key = dictionary.keyEnumId is string keyEnumId
+                        TypeBinding key = dictionary.keyMemberId is string keyId
+                            ? Of(keyId, "key member")
+                            : dictionary.keyEnumId is string keyEnumId
                             ? TypeBinding.Closed(new TypeHead(MemberKind.Enum, true, enumId: keyEnumId))
                             : TypeBinding.Closed(new TypeHead(MemberKind.String, true));
                         return Positional(new TypeHead(MemberKind.Dictionary, required), key, Of(dictionary.entryMemberId, "entry member"));

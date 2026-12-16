@@ -1404,9 +1404,16 @@ namespace NeoCompose.Runtime
                 if (row is ObjectMemberValue objectRow)
                 {
                     if (objectRow.value is not null)
+                    {
+                        if (objectRow.classId is null && objectRow.value.Count > 0
+                            && TryInferMemberForValueId(row.id, out Member? member)
+                            && TryResolveDictionaryKeyMember(member, row) is not null)
+                            foreach (string keyId in objectRow.value.Keys)
+                                parentByValueId.TryAdd(keyId, row.id);
                         foreach (string childId in objectRow.value.Values)
                             if (childId is not null)
                                 parentByValueId.TryAdd(childId, row.id);
+                    }
 
                     if (!string.IsNullOrEmpty(objectRow.classId)
                         && !string.IsNullOrEmpty(objectRow.instanceConstructorId)
@@ -2497,10 +2504,25 @@ namespace NeoCompose.Runtime
                     throw new InvalidOperationException($"Missing dictionary entry declaration '{dictionary.entryMemberId}'.");
                 if (entries.value is { Count: > 0 } values)
                 {
-                    node.EnsureDictionaryChildren(values.Count);
-                    foreach (var pair in values)
-                        node.dictionaryChildren[pair.Key] = Child(pair.Value, entry,
-                            AppendVirtualPath(path, "dictionary", "key", pair.Key));
+                    if (TryResolveDictionaryKeyMember(dictionary, row) is Member key)
+                    {
+                        // Temporary row ids change on each replay. Like the web,
+                        // use adjacent indexed paths for each key and its value.
+                        node.EnsureListChildren(2 * values.Count);
+                        childPaths = IndexedChildPaths(path);
+                        foreach (var pair in values)
+                        {
+                            node.listChildren.Add(IndexedChild(pair.Key, key, node.listChildren.Count));
+                            node.listChildren.Add(IndexedChild(pair.Value, entry, node.listChildren.Count));
+                        }
+                    }
+                    else
+                    {
+                        node.EnsureDictionaryChildren(values.Count);
+                        foreach (var pair in values)
+                            node.dictionaryChildren[pair.Key] = Child(pair.Value, entry,
+                                AppendVirtualPath(path, "dictionary", "key", pair.Key));
+                    }
                 }
             }
             if (OwnedComparerValueId(row) is string comparerId)
@@ -2720,7 +2742,7 @@ namespace NeoCompose.Runtime
                 && node.payloadMember is ClassMember or DictionaryMember)
             {
                 var children = node.payloadMember is ClassMember ? node.classChildren : node.dictionaryChildren;
-                clone = new ObjectMemberValue { value = new Dictionary<string, string>(children.Count) };
+                clone = new ObjectMemberValue { value = new Dictionary<string, string>(children.Count + node.listChildren.Count / 2) };
                 CopyRowIdentity(node.row, clone, sharesArgumentTokens: true);
             }
             else
@@ -2745,6 +2767,8 @@ namespace NeoCompose.Runtime
                         obj.value.Clear();
                         foreach (var pair in children)
                             obj.value.Add(pair.Key, pair.Value.virtualId);
+                        for (int i = 0; i < node.listChildren.Count; i += 2)
+                            obj.value.Add(node.listChildren[i].virtualId, node.listChildren[i + 1].virtualId);
                         if (node.payloadMember is ClassMember && obj.constructorArgs is not null)
                         {
                             foreach (var link in
@@ -3198,6 +3222,36 @@ namespace NeoCompose.Runtime
             {
                 Dictionary<string, string>? stored =
                     (materialized as ObjectMemberValue)?.value;
+                if (node.listChildren.Count != 0)
+                {
+                    // A sparse write keeps the key's virtual id even if another
+                    // entry was removed. Fully materialized copies have fresh ids.
+                    if (stored is null)
+                        return;
+                    if (effectiveId == node.virtualId)
+                    {
+                        for (int i = 0; i < node.listChildren.Count; i += 2)
+                        {
+                            VirtualExpansionNode key = node.listChildren[i];
+                            if (!stored.TryGetValue(key.virtualId, out string? entryId))
+                                continue;
+                            OverlaySparseInstance(expansion, key, key.virtualId, ownership, instanceRoot);
+                            OverlaySparseInstance(expansion, node.listChildren[i + 1], entryId, ownership, instanceRoot);
+                        }
+                    }
+                    else
+                    {
+                        int i = 0;
+                        foreach (var pair in stored)
+                        {
+                            if (i >= node.listChildren.Count)
+                                break;
+                            OverlaySparseInstance(expansion, node.listChildren[i++], pair.Key, ownership, instanceRoot);
+                            OverlaySparseInstance(expansion, node.listChildren[i++], pair.Value, ownership, instanceRoot);
+                        }
+                    }
+                    return;
+                }
                 foreach (var pair in node.dictionaryChildren)
                 {
                     string? childMaterializedId = null;

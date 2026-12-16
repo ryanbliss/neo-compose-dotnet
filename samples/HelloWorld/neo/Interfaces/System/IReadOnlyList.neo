@@ -1,0 +1,10 @@
+/// Reads list entries by index.
+@id("system_710a3c4c-cea2-4be5-a154-6564b8909da4")
+@system(kind: .ScriptRuntime)
+interface IReadOnlyList<
+  @id("system_8b0125ec-c7d2-4e31-9b16-669fb9978033")
+  out T
+> : IReadOnlyCollection<T> {
+  @id("system_6c6c9cb2-53bb-437b-93f1-b3f56808ee6a")
+  T GetItem(int index);
+}

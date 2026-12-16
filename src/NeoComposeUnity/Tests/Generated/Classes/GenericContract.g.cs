@@ -27,7 +27,7 @@ namespace Assets.Scripts.Neo
 
         T Amount { get; }
 
-        NeoReadOnlyList<T> Values { get; }
+        NeoReadOnlyList<T>? Values { get; }
 
         IReadOnlyGenericPayload<T>? Payload { get; }
 
@@ -103,13 +103,14 @@ namespace Assets.Scripts.Neo
 
         public abstract T Amount { get; set; }
 
-        public abstract NeoList<T> Values { get; }
+        public abstract NeoList<T>? Values { get; set; }
 
-        NeoReadOnlyList<T> IReadOnlyGenericContract<T>.Values
+        NeoReadOnlyList<T>? IReadOnlyGenericContract<T>.Values
         {
             get
             {
                 var memberNode = node.Get<NeoMemberList>("Values");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoReadOnlyList<T>>("Values", memberNode, out var cached)) return cached;
                 return CacheStoredView("Values", memberNode, new NeoReadOnlyList<T>(client, memberNode, (client, child) => NeoGenericBindings.Resolve<T>(client, (NeoMember)child).Read((NeoMember)child)));
             }
@@ -154,7 +155,7 @@ namespace Assets.Scripts.Neo
 
             public static readonly NeoField<T> Amount = new("Amount");
 
-            public static readonly NeoField<NeoList<T>> Values = new("Values");
+            public static readonly NeoField<NeoList<T>?> Values = new("Values");
 
             public static readonly NeoField<GenericPayload<T>?> Payload = new("Payload");
 

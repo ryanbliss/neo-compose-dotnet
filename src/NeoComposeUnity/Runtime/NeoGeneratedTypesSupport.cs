@@ -1682,7 +1682,7 @@ namespace NeoCompose.Runtime
                     }
                     if (binding.At(0).Head?.Type == MemberKind.String)
                         return (writable ? typeof(NeoDictionary<>) : typeof(NeoReadOnlyDictionary<>)).MakeGenericType(element);
-                    if (ClrTypeOf(client, binding.At(0)) is not Type key || !key.IsEnum)
+                    if (ClrTypeOf(client, binding.At(0)) is not Type key)
                         return null;
                     return (writable ? typeof(NeoDictionary<,>) : typeof(NeoReadOnlyDictionary<,>)).MakeGenericType(key, element);
                 default:
@@ -2580,7 +2580,7 @@ namespace NeoCompose.Runtime
             {
                 Type definition = type.GetGenericTypeDefinition();
                 if (definition == typeof(IReadOnlyList<>) || definition == typeof(INeoReadOnlySet<>)
-                    || definition == typeof(IReadOnlyDictionary<,>) && type.GetGenericArguments()[0] == typeof(string))
+                    || definition == typeof(IReadOnlyDictionary<,>))
                     return tupleCollectionReaders.GetOrAdd(type, CreateTupleCollectionReader)(
                         client, value, readOnlyFactories, savedFactories);
             }
@@ -2638,7 +2638,7 @@ namespace NeoCompose.Runtime
             Type[] arguments = type.GetGenericArguments();
             return (TupleCollectionReader)typeof(NeoGeneratedTypesSupport)
                 .GetMethod(method, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
-                .MakeGenericMethod(arguments[arguments.Length - 1]).CreateDelegate(typeof(TupleCollectionReader));
+                .MakeGenericMethod(arguments).CreateDelegate(typeof(TupleCollectionReader));
         }
 
         private static T ReadTupleCollectionEntry<T>(NeoClient client, object? value,
@@ -2660,10 +2660,12 @@ namespace NeoCompose.Runtime
             IReadOnlyDictionary<string, WritableClassFactory>? savedFactories) =>
             ReadScriptSet(value, entry => ReadTupleCollectionEntry<T>(client, entry, readOnlyFactories, savedFactories));
 
-        private static object ReadTupleDictionary<T>(NeoClient client, object value,
+        private static object ReadTupleDictionary<TKey, T>(NeoClient client, object value,
             IReadOnlyDictionary<string, ReadOnlyClassFactory>? readOnlyFactories,
-            IReadOnlyDictionary<string, WritableClassFactory>? savedFactories) =>
-            ReadScriptDictionary(value, entry => ReadTupleCollectionEntry<T>(client, entry, readOnlyFactories, savedFactories));
+            IReadOnlyDictionary<string, WritableClassFactory>? savedFactories) where TKey : notnull =>
+            ReadScriptDictionary(value,
+                key => ReadTupleCollectionEntry<TKey>(client, key, readOnlyFactories, savedFactories),
+                entry => ReadTupleCollectionEntry<T>(client, entry, readOnlyFactories, savedFactories));
 
         internal static T ReadStoredTuple<T>(NeoClient client, NeoMemberTuple node)
         {
@@ -2947,6 +2949,13 @@ namespace NeoCompose.Runtime
                     continue;
                 }
 
+                if (objectValue.classId is null && objectValue.value.ContainsKey(valueId)
+                    && client.TryInferMemberForValueId(parent.Key, out Member? dictionary)
+                    && client.TryResolveDictionaryKeyMember(dictionary, objectValue) is Member keyMember)
+                {
+                    member = keyMember;
+                    return true;
+                }
                 foreach (var pair in objectValue.value)
                 {
                     if (pair.Value != valueId)
@@ -3719,7 +3728,8 @@ namespace NeoCompose.Runtime
             internal string? expectedMapKey;
             internal string? expectedContainerId;
             internal string parentValueId = null!;
-            internal Action<string> replaceValueId = null!;
+            internal Action<string>? replaceValueId;
+            internal ObjectMemberValue? keyParent;
         }
 
         private static void ValidateConstructibleNeoSchemaClass(
@@ -3977,6 +3987,7 @@ namespace NeoCompose.Runtime
             NeoClient.CandidateReadScope? candidateRead = adoptionPlan is null ? null : client.ReadCandidate(adoptionPlan);
             try
             {
+                Dictionary<ObjectMemberValue, Dictionary<string, string>>? keyImports = null;
                 foreach (PendingConstructorReference reference in pending)
                 {
                     bool existedInSession =
@@ -4018,7 +4029,18 @@ namespace NeoCompose.Runtime
                     parentByChildId.Remove(reference.sourceValueId);
                     parentByChildId[importedValueId] = reference.parentValueId;
                     attachedRoots.Add((importedValueId, reference.member));
-                    reference.replaceValueId(importedValueId);
+                    if (reference.keyParent is { } dictionary)
+                    {
+                        if (importedValueId != reference.sourceValueId)
+                        {
+                            keyImports ??= new();
+                            if (!keyImports.TryGetValue(dictionary, out var replacements))
+                                keyImports.Add(dictionary, replacements = new(StringComparer.Ordinal));
+                            replacements.Add(reference.sourceValueId, importedValueId);
+                        }
+                    }
+                    else
+                        reference.replaceValueId!(importedValueId);
                     bool retainsValidatedConstructionStamp =
                         isKnownParentlessConstructorRoot
                         && scope.ExistingEvaluationContext is { } stampContext
@@ -4041,6 +4063,19 @@ namespace NeoCompose.Runtime
                             reference.expectedMapKey,
                             new HashSet<string>(),
                             reference.expectedContainerId);
+                    }
+                }
+                // Rebuild once after importing both halves, preserving insertion order
+                // even when every class key was copied from another store.
+                if (keyImports is not null)
+                {
+                    foreach (var import in keyImports)
+                    {
+                        var pairs = import.Key.value!;
+                        var remapped = new Dictionary<string, string>(pairs.Count, StringComparer.Ordinal);
+                        foreach (var pair in pairs)
+                            remapped.Add(import.Value.TryGetValue(pair.Key, out string? key) ? key : pair.Key, pair.Value);
+                        import.Key.value = remapped;
                     }
                 }
                 BindConstructedDelegateTargets(client, attachedRoots, stagedById, parentByChildId, scratch.attachedWalk);
@@ -4300,7 +4335,8 @@ namespace NeoCompose.Runtime
                 referenceOwnershipByPath,
             bool trustedMaterialization = false,
             string? expectedContainerId = null,
-            bool requireNonNull = true)
+            bool requireNonNull = true,
+            ObjectMemberValue? keyParent = null)
         {
             bool isStaged = stagedById.TryGetValue(
                 valueId,
@@ -4368,7 +4404,8 @@ namespace NeoCompose.Runtime
                     parentValueId = parentValueId
                         ?? throw new InvalidOperationException(
                             $"Constructed external Class field '{path}' has no parent."),
-                    replaceValueId = replaceValueId
+                    keyParent = keyParent,
+                    replaceValueId = keyParent is not null ? null : replaceValueId
                         ?? throw new InvalidOperationException(
                             $"Constructed external Class field '{path}' has no replacement target."),
                 });
@@ -4600,6 +4637,8 @@ namespace NeoCompose.Runtime
                             client,
                             entryMember,
                             env);
+                        Member? keyMember = DictionaryKeyMember(client, dictionaryMember, env);
+                        int index = 0;
                         foreach (var pair in dictionaryRow.value)
                         {
                             string key = pair.Key;
@@ -4628,6 +4667,14 @@ namespace NeoCompose.Runtime
                                 env,
                                 referenceOwnershipByPath,
                                 trustedMaterialization);
+                            if (keyMember is not null)
+                            {
+                                ValidateConstructedValueLink(client, keyMember, key, null,
+                                    dictionaryRow.mapKey, dictionaryRow.classId, stagedById, reachableStagedIds, ownedByPath,
+                                    parentByChildId, pending, dictionaryRow.id, $"{path}.Keys[{index}]", traversal, env,
+                                    referenceOwnershipByPath, trustedMaterialization, keyParent: dictionaryRow);
+                            }
+                            index++;
                         }
                         break;
                     }
@@ -6173,7 +6220,8 @@ namespace NeoCompose.Runtime
             return member switch
             {
                 ListMember list => MayOwnImmutable(client, list.entryMemberId),
-                DictionaryMember dictionary => MayOwnImmutable(client, dictionary.entryMemberId),
+                DictionaryMember dictionary => dictionary.keyMemberId is string keyId && MayOwnImmutable(client, keyId)
+                    || MayOwnImmutable(client, dictionary.entryMemberId),
                 _ => member.kind is MemberKind.Class or MemberKind.Interface or MemberKind.Generic,
             };
         }
@@ -7045,6 +7093,26 @@ namespace NeoCompose.Runtime
         /// </summary>
         public static object? ReadTupleValue(NeoMemberTuple node) => node.ReadTuple();
 
+        /// <summary>Serializes one whole collection for an optional generated property.</summary>
+        public static NeoValueWritePayload CollectionValue(NeoClient client, NeoMember target, object? value)
+        {
+            if (value is null)
+                return NeoValueWritePayload.FromValue(null);
+            if (value is INeoCollectionView { CollectionNode: { } source } view)
+            {
+                if (view.CollectionClient != client)
+                    throw new InvalidOperationException("Cannot assign a collection from another Neo client.");
+                if (source.value is not null && target.member is ListMember or DictionaryMember
+                    && source.member.kind == target.member.kind)
+                    return NeoValueWritePayload.FromValue(client.CopyCollectionPayload(source, target.ownership));
+            }
+            var rows = new List<MemberValue>();
+            var env = (target.parent as NeoMemberClass)?.GenericEnv ?? target.member.ownerEnvironment ?? NeoGenericResolution.EmptyEnv;
+            object? payload = ComputeRuntimeConstructorPayload(client, target.member, value, rows, NeoTimestamp.Now(),
+                item => GeneratedValueReference(client, item), env, target.member.name, scope: null);
+            return NeoValueWritePayload.FromValue(CallSiteWritePayload(payload, rows));
+        }
+
         public static NeoValueWritePayload TupleValue(NeoClient client, NeoMember node, object? value)
         {
             Member member = node.member is TupleMember ? node.member
@@ -7368,6 +7436,33 @@ namespace NeoCompose.Runtime
             if (item is not null)
                 insertion?.Imported(item);
             return new NeoConstructorValueReference(imported, ownership);
+        }
+
+        /// <summary>Stages one new dictionary key in the same write plan as its value.</summary>
+        internal static string MaterializeDictionaryKey(
+            NeoWritePlan plan, NeoValueOwnership ownership, ObjectMemberValue row, DictionaryMember dictionary,
+            object? key, NeoScript.NSGetterEvaluator.Context ctx)
+        {
+            NeoClient client = plan.Client;
+            Member member = client.TryResolveDictionaryKeyMember(dictionary, row)
+                ?? throw new InvalidOperationException($"Dictionary '{dictionary.id}' does not store key rows.");
+            if (key is null)
+                throw new InvalidOperationException($"Dictionary '{dictionary.name}' cannot contain a null key.");
+            ownership = client.ChildOwnership(member, ownership);
+            var env = NeoGenericResolution.RowEnv(client, row, dictionary);
+            var insertion = new CollectionInsertion(plan, ctx, ownership);
+            var rows = new List<MemberValue>();
+            string id = MaterializeRuntimeConstructorValue(
+                client, member, key, rows, NeoTimestamp.Now(),
+                item => ImportCollectionItem(client, ownership, item, ctx, plan, insertion),
+                env, $"{dictionary.name}.Key", scope: null, insertion: insertion,
+                selections: new NeoScript.LocalCollectionSelections.Materialization(plan, ctx, ownership))
+                ?? throw new InvalidOperationException($"Dictionary '{dictionary.name}' failed to materialize a key.");
+            foreach (MemberValue child in rows)
+                plan.Set(ownership, child);
+            client.RestampAdoptedValue(plan, ownership, id, member, row);
+            plan.AfterCommit(() => ctx.allocationTracker.RegisterConstructedParent(id, row.id));
+            return id;
         }
 
         internal static object? MaterializeCollectionAssignment(
@@ -7726,6 +7821,22 @@ namespace NeoCompose.Runtime
                         case MemberKind.Dictionary when row is ObjectMemberValue dictionaryRow:
                             if (dictionaryRow.value is null)
                                 return null;
+                            if (client.TryResolveDictionaryKeyMember(sourceMember, row) is Member keyMember)
+                            {
+                                TypeInfo keyType = NeoScript.NeoCollectionContract.Key((CollectionTypeInfo)NeoTypeRules.Plain(expectedType));
+                                var equality = NeoScript.NSGetterEvaluator.StoredEquality(row, NeoTypeBindings.FromTypeInfo(keyType), storage, ctx);
+                                var hydrated = new NeoScript.RuntimeDictionary(equality, dictionaryRow.value.Count);
+                                NeoValueOwnership keyStorage = client.ChildOwnership(keyMember, storage);
+                                foreach (var pair in dictionaryRow.value)
+                                {
+                                    object key = Read(pair.Key, keyMember, keyStorage, keyType)
+                                        ?? throw new InvalidOperationException($"Stored {subject} has a null key at '{pair.Key}'.");
+                                    hydrated.TryAddKey(key, Read(pair.Value, entryMember, entryStorage, entryType));
+                                }
+                                RecordConstructorCollectionOrigin(hydrated, new NeoScript.NSGetterEvaluator.RowReference(
+                                    valueId, storage, member: sourceMember));
+                                return hydrated;
+                            }
                             var valuesByKey = new Dictionary<string, object?>(
                                 dictionaryRow.value.Count, StringComparer.Ordinal);
                             foreach (var pair in dictionaryRow.value)
@@ -8167,10 +8278,17 @@ namespace NeoCompose.Runtime
                     dictionaryMember.entryMemberId,
                     out Member? dictionaryEntry))
             {
-                return RuntimeConstructorTypeMatchesMember(
-                    client,
-                    dictionaryType.entryTypeInfo,
-                    dictionaryEntry);
+                TypeInfo keyType = NeoScript.NeoCollectionContract.Key(dictionaryType);
+                if (dictionaryMember.keyMemberId is string keyId)
+                {
+                    if (!client.TryGetMember(keyId, out Member? key) || !RuntimeConstructorTypeMatchesMember(client, keyType, key))
+                        return false;
+                }
+                else if (dictionaryMember.keyEnumId is string enumId
+                    ? keyType is not EnumTypeInfo keyEnum || keyEnum.enumId != enumId
+                    : keyType.type != MemberKind.String)
+                    return false;
+                return RuntimeConstructorTypeMatchesMember(client, dictionaryType.entryTypeInfo, dictionaryEntry);
             }
             return true;
         }
@@ -8439,7 +8557,8 @@ namespace NeoCompose.Runtime
                             _ => null,
                         };
                         return entries is not null
-                            && EntriesVary(client, dictionaryMember.entryMemberId, entries.Values, scope, walk);
+                            && (dictionaryMember.keyMemberId is string keyId && EntriesVary(client, keyId, entries.Keys, scope, walk)
+                                || EntriesVary(client, dictionaryMember.entryMemberId, entries.Values, scope, walk));
                     }
                 // An unsubstituted generic slot could hold an owned graph.
                 case GenericMember:
@@ -8544,7 +8663,8 @@ namespace NeoCompose.Runtime
                 case ListMember listMember:
                     return EntryTypeHoldsWritable(client, listMember.entryMemberId, fixedness, walk);
                 case DictionaryMember dictionaryMember:
-                    return EntryTypeHoldsWritable(client, dictionaryMember.entryMemberId, fixedness, walk);
+                    return dictionaryMember.keyMemberId is string keyId && EntryTypeHoldsWritable(client, keyId, fixedness, walk)
+                        || EntryTypeHoldsWritable(client, dictionaryMember.entryMemberId, fixedness, walk);
                 case GenericMember:
                     return true;
                 default:
@@ -9141,6 +9261,19 @@ namespace NeoCompose.Runtime
             }
             else if (member is DictionaryMember dictionaryMember)
             {
+                if (dictionaryMember.KeyKind == NeoDictionaryKeyKind.Value
+                    && suppliedValue is INeoCollectionView
+                    {
+                        CollectionNode: NeoMemberDictionary { member: DictionaryMember { KeyKind: NeoDictionaryKeyKind.Value }, value: not null } sourceMap
+                    } view)
+                {
+                    if (view.CollectionClient != client)
+                        throw new InvalidOperationException("Cannot construct a dictionary from another Neo client.");
+                    // Copy the physical graph, including any keys hidden by its comparer.
+                    var copy = client.CopyCollectionPayload(sourceMap, insertion?.ownership ?? NeoValueOwnership.Session);
+                    rows.AddRange(copy.valueRows);
+                    return copy;
+                }
                 if (!client.TryGetMember(
                         dictionaryMember.entryMemberId,
                         out Member? entryMember))
@@ -9160,17 +9293,35 @@ namespace NeoCompose.Runtime
                     throw new InvalidOperationException(
                         $"Dictionary constructor field '{member.name}' requires a dictionary value.");
                 }
+                Member? keyMember = DictionaryKeyMember(client, dictionaryMember, genericEnv);
+                // ResolveStoredCollection resolves the values but keeps the row ids
+                // as slots. RuntimeDictionary already yields the actual keys.
+                var keySource = suppliedValue is NeoScript.RuntimeDictionary ? null : ConstructorCollectionOrigin(suppliedValue!);
+                Member? sourceKey = keySource?.CollectionMember(client) is DictionaryMember { KeyKind: NeoDictionaryKeyKind.Value } sourceDictionary
+                    && client.TryGetReplayReference(keySource.valueId, out var sourceRow, keySource.ownership)
+                    ? client.TryResolveDictionaryKeyMember(sourceDictionary, sourceRow) : null;
+                var keyContext = sourceKey is null ? null
+                    : insertion?.context ?? selections?.Context ?? scope?.EvaluationContext ?? client.CreateGetterContext(keySource!.ownership);
                 var ids = new Dictionary<string, string>();
                 foreach (NeoGeneratedConstructorDictionaryEntry pair in
                          dictionaryEntries)
                 {
-                    string key = pair.Key is null
-                        ? throw new InvalidOperationException(
-                            $"Dictionary constructor field '{member.name}' contains a null key.")
-                        : NeoScriptValueMarshaller.EnumOptionId(pair.Key)
-                            ?? pair.Key.ToString()
-                            ?? throw new InvalidOperationException(
-                                $"Dictionary constructor field '{member.name}' contains an invalid key.");
+                    object? keyValue = pair.Key;
+                    if (sourceKey is not null && keyValue is string slot)
+                    {
+                        var storage = client.ChildOwnership(sourceKey, keySource!.ownership);
+                        if (!client.TryGetReplayReference(slot, out var keyRow, storage) || keyRow is not { IsRemoved: false })
+                            throw new InvalidOperationException($"Dictionary constructor field '{member.name}' references missing key '{slot}'.");
+                        keyValue = NeoScript.NSGetterEvaluator.ResolveStoredCollection(
+                            NeoScript.NSGetterEvaluator.ResolveValueIfId(slot, keyContext!, storage, sourceKey), keyContext!);
+                    }
+                    if (keyValue is null)
+                        throw new InvalidOperationException($"Dictionary constructor field '{member.name}' contains a null key.");
+                    string key = (keyMember is null
+                        ? NeoScriptValueMarshaller.EnumOptionId(keyValue) ?? keyValue.ToString()
+                        : MaterializeRuntimeConstructorValue(client, keyMember, keyValue, rows, nowIso, valueReference,
+                            genericEnv, $"{path}.Keys[{ids.Count}]", scope, insertion: insertion, selections: selections))
+                        ?? throw new InvalidOperationException($"Dictionary constructor field '{member.name}' contains an invalid key.");
                     string? id = MaterializeRuntimeConstructorValue(
                         client,
                         entryMember,
@@ -9187,7 +9338,8 @@ namespace NeoCompose.Runtime
                         throw new InvalidOperationException(
                             $"Dictionary constructor field '{member.name}' failed to materialize key '{key}'.");
                     }
-                    ids[key] = id;
+                    if (!ids.TryAdd(key, id))
+                        throw new InvalidOperationException($"Dictionary constructor field '{member.name}' contains a duplicate key.");
                 }
                 payload = ids;
             }
@@ -9214,24 +9366,20 @@ namespace NeoCompose.Runtime
                     suppliedValue);
             }
 
-            if (member is SetMember or DictionaryMember && (insertion?.context ?? scope?.ExistingEvaluationContext ?? selections?.Context) is { } comparerContext)
+            var comparer = wrappedPayload?.comparer;
+            if (comparer is null && member is SetMember or DictionaryMember && suppliedValue is not null)
             {
-                var comparer = NeoScript.NSGetterEvaluator.WriteCollectionComparer(runtimeValue, null, insertion?.ownership ?? comparerContext.valueOwnership,
-                    comparerContext, valueReference, member.id);
-                if (comparer is not null)
-                    payload = new NeoValuePayload(payload) { comparer = comparer };
+                var comparerContext = insertion?.context ?? scope?.ExistingEvaluationContext ?? selections?.Context;
+                if (comparerContext is null && (suppliedValue is NeoScript.RuntimeDictionary or NeoScript.RuntimeSet
+                    || ConstructorCollectionOrigin(suppliedValue) is not null))
+                    comparerContext = scope?.EvaluationContext ?? client.CreateGetterContext(NeoValueOwnership.Session);
+                if (comparerContext is not null)
+                    comparer = NeoScript.NSGetterEvaluator.WriteCollectionComparer(suppliedValue, null,
+                        insertion?.ownership ?? comparerContext.valueOwnership, comparerContext, valueReference, member.id);
             }
 
-            if (wrappedPayload is not null)
-            {
-                payload = new NeoValuePayload(
-                    payload,
-                    wrappedPayload.classId,
-                    wrappedPayload.valueRows)
-                {
-                    comparer = wrappedPayload.comparer
-                };
-            }
+            if (wrappedPayload is not null || comparer is not null)
+                payload = new NeoValuePayload(payload, wrappedPayload?.classId, wrappedPayload?.valueRows) { comparer = comparer };
 
             if (payload is NeoValuePayload finalWrappedPayload)
             {
@@ -9273,6 +9421,16 @@ namespace NeoCompose.Runtime
             return result;
         }
 
+        private static Member? DictionaryKeyMember(NeoClient client, DictionaryMember dictionary,
+            IReadOnlyDictionary<string, NeoGenericEnvEntry> env)
+        {
+            if (dictionary.KeyKind != NeoDictionaryKeyKind.Value)
+                return null;
+            if (dictionary.keyMemberId is not string id || !client.TryGetMember(id, out Member? key))
+                throw new InvalidOperationException($"Dictionary '{dictionary.id}' references missing key member '{dictionary.keyMemberId}'.");
+            return NeoGenericResolution.SubstituteMember(client, key, env);
+        }
+
         private static bool TryEnumerateConstructorDictionary(
             object value,
             out IEnumerable<NeoGeneratedConstructorDictionaryEntry> entries)
@@ -9288,7 +9446,7 @@ namespace NeoCompose.Runtime
                 return true;
             }
             if (value is System.Collections.IEnumerable enumerable
-                && IsGenericStringKeyDictionary(value.GetType()))
+                && IsGenericDictionary(value.GetType()))
             {
                 entries = EnumerateGenericConstructorDictionary(enumerable);
                 return true;
@@ -9305,12 +9463,12 @@ namespace NeoCompose.Runtime
             foreach (System.Collections.DictionaryEntry pair in dictionary)
             {
                 yield return new NeoGeneratedConstructorDictionaryEntry(
-                    pair.Key,
+                    dictionary is NeoScript.RuntimeDictionary runtime ? runtime.RuntimeKey((string)pair.Key) : pair.Key,
                     pair.Value);
             }
         }
 
-        private static bool IsGenericStringKeyDictionary(Type type)
+        private static bool IsGenericDictionary(Type type)
         {
             lock (ConstructorDictionaryShapeLock)
             {
@@ -9328,9 +9486,7 @@ namespace NeoCompose.Runtime
                 if (!contract.IsGenericType)
                     continue;
                 Type definition = contract.GetGenericTypeDefinition();
-                if ((definition == typeof(IDictionary<,>)
-                        || definition == typeof(IReadOnlyDictionary<,>))
-                    && contract.GetGenericArguments()[0] == typeof(string))
+                if (definition == typeof(IDictionary<,>) || definition == typeof(IReadOnlyDictionary<,>))
                 {
                     matches = true;
                     break;
@@ -9382,8 +9538,7 @@ namespace NeoCompose.Runtime
 
             ConstructorKeyValuePairAccessors? result = null;
             if (pairType.IsGenericType
-                && pairType.GetGenericTypeDefinition() == typeof(KeyValuePair<,>)
-                && pairType.GetGenericArguments()[0] == typeof(string))
+                && pairType.GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
             {
                 System.Reflection.PropertyInfo? key = pairType.GetProperty("Key");
                 System.Reflection.PropertyInfo? value = pairType.GetProperty("Value");
@@ -10416,6 +10571,7 @@ namespace NeoCompose.Runtime
             {
                 id = "__neo_embedded_dictionary_default",
                 value = member.defaultValue.value,
+                comparer = member.defaultValue.comparer,
                 classId = member.defaultValue.classId,
             };
             var clonedIds = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -10935,59 +11091,43 @@ namespace NeoCompose.Runtime
                         $"Dictionary default for '{member.name}' references missing entry member '{member.entryMemberId}'.");
                 }
                 entryMember = NeoGenericResolution.SubstituteMember(client, entryMember, entryEnv);
+                Member? keyMember = DictionaryKeyMember(client, member, entryEnv);
                 foreach (var pair in source.value)
                 {
-                    if (!client.TryGetValue(pair.Value, out MemberValue? sourceRow))
-                    {
-                        throw new InvalidOperationException(
-                            $"Dictionary default for '{member.name}' key '{pair.Key}' references missing value '{pair.Value}'.");
-                    }
-                    // P43 §1.1a — a computed entry row evaluates; its literal
-                    // siblings still clone.
-                    if (sourceRow.init is not null)
-                    {
-                        string? initEntryId = MaterializeInitializedValue(
-                            client,
-                            entryMember,
-                            sourceRow,
-                            rows,
-                            nowIso,
-                            scope,
-                            entryEnv,
-                            $"{path}[{pair.Key}]");
-                        if (initEntryId is null)
-                        {
-                            throw new InvalidOperationException(
-                                $"Dictionary default for '{member.name}' key '{pair.Key}' has an initializer that produced no value.");
-                        }
-                        value[pair.Key] = initEntryId;
-                        continue;
-                    }
-                    var cloned = CloneStoredValueForMember(
-                        client,
-                        entryMember,
-                        sourceRow,
-                        rows,
-                        nowIso,
-                        scope,
-                        entryEnv,
-                        $"{path}[{pair.Key}]",
-                        clonedIdsBySourceId);
-                    rows.Add(cloned);
-                    value[pair.Key] = cloned.id;
-                    clonedIdsBySourceId[sourceRow.id] = cloned.id;
+                    string key = keyMember is null ? pair.Key : CloneChild(keyMember, pair.Key, $"{path}.Keys[{value.Count}]");
+                    value.Add(key, CloneChild(entryMember, pair.Value, $"{path}[{key}]"));
                 }
             }
 
-            var row = new ObjectMemberValue
+            NeoCollectionComparer? comparer = NeoClient.CopyCollectionComparer(source.comparer);
+            if (comparer is { kind: NeoCollectionComparerKind.Value, valueId: string comparerId })
+            {
+                if (!client.TryGetValue(comparerId, out ObjectMemberValue? comparerRow) || comparerRow.classId is not string classId)
+                    throw new InvalidOperationException($"Dictionary default for '{member.name}' references missing comparer '{comparerId}'.");
+                comparer.valueId = CloneChild(UnplacedClassMember(client, classId, null, comparerRow), comparerId, $"{path}.Comparer");
+            }
+            return new ObjectMemberValue
             {
                 id = NewRowId(client),
                 createdAt = nowIso,
                 updatedAt = nowIso,
                 value = value,
                 classId = source.classId,
+                comparer = comparer,
             };
-            return row;
+
+            string CloneChild(Member child, string id, string childPath)
+            {
+                if (!client.TryGetValue(id, out MemberValue? sourceRow))
+                    throw new InvalidOperationException($"Dictionary default for '{member.name}' at '{childPath}' references missing value '{id}'.");
+                // P43 §1.1a. Computed rows evaluate while their literal siblings clone.
+                if (sourceRow.init is not null)
+                    return MaterializeInitializedValue(client, child, sourceRow, rows, nowIso, scope, entryEnv, childPath)
+                        ?? throw new InvalidOperationException($"Dictionary default at '{childPath}' has an initializer that produced no value.");
+                MemberValue cloned = CloneStoredValueForMember(client, child, sourceRow, rows, nowIso, scope, entryEnv, childPath, clonedIdsBySourceId);
+                rows.Add(cloned);
+                return cloned.id;
+            }
         }
 
         private static ArrayMemberValue CloneTupleValueRow(
@@ -11392,6 +11532,36 @@ namespace NeoCompose.Runtime
             var result = new Dictionary<string, T>(entries.Count, StringComparer.Ordinal);
             foreach (var pair in entries)
                 result.Add(pair.Key, read(pair.Value));
+            return result;
+        }
+
+        public static IReadOnlyDictionary<TKey, TValue> ReadScriptDictionary<TKey, TValue>(
+            object? value, Func<object?, TKey> readKey, Func<object?, TValue> readValue)
+            where TKey : notnull
+        {
+            var result = new Dictionary<TKey, TValue>();
+            if (value is NeoScript.RuntimeDictionary runtime)
+            {
+                foreach (object key in runtime.StoredKeys())
+                {
+                    if (runtime.TryGetStoredValue(key, out var entry))
+                        result.Add(readKey(key), readValue(entry));
+                }
+            }
+            else if (value is IEnumerable<KeyValuePair<object, object?>> pairs)
+            {
+                foreach (var pair in pairs)
+                    result.Add(readKey(pair.Key), readValue(pair.Value));
+            }
+            else if (value is System.Collections.IDictionary dictionary)
+            {
+                foreach (System.Collections.DictionaryEntry pair in dictionary)
+                    result.Add(readKey(pair.Key), readValue(pair.Value));
+            }
+            else
+            {
+                throw new InvalidOperationException("NeoScript returned an invalid Dictionary value.");
+            }
             return result;
         }
 

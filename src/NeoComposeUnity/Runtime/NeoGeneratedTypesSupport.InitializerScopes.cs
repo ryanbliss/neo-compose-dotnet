@@ -259,6 +259,8 @@ namespace NeoCompose.Runtime
                 string? entryId = member is ListMember list ? list.entryMemberId : member is DictionaryMember dict ? dict.entryMemberId : null;
                 if (entryId is not null)
                     index.containerMembers.TryAdd(entryId, member.id);
+                if (member is DictionaryMember { keyMemberId: string keyId })
+                    index.containerMembers.TryAdd(keyId, member.id);
             }
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var member in client.members.Values)
@@ -292,9 +294,9 @@ namespace NeoCompose.Runtime
             }
             void Walk(MemberValue row, Member owner, string lexicalMemberId)
             {
-                if (row is ObjectMemberValue obj && obj.value is not null && (owner is ClassMember || owner is DictionaryMember))
-                    foreach (var pair in obj.value)
-                        Visit(pair.Value, client.TryResolveOwnedChildMember(row, owner, pair.Key), lexicalMemberId);
+                if (row is ObjectMemberValue && owner is ClassMember or DictionaryMember)
+                    foreach (var child in client.EnumerateOwnedChildLinks(row, owner))
+                        Visit(child.valueId, child.member, lexicalMemberId);
                 else if (row is ArrayMemberValue tupleRow && tupleRow.value is not null && owner is TupleMember tuple)
                     for (int position = 0; position < tupleRow.value.Length; position++)
                         Visit(tupleRow.value[position], client.TryResolveTupleElementMember(tuple, row, position), lexicalMemberId);

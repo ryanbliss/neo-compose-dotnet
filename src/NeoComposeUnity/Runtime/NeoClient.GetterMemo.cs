@@ -572,6 +572,7 @@ namespace NeoCompose.Runtime
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void NoteValueRead(string id)
         {
+            SetRemovals?.Observe(id);
             NoteSequenceRow(id);
             if (capturedValueReads is not null || getterValueReadCapture is not null || scriptWriteBatch?.Touches(id) == true)
                 RecordValueRead(id);
@@ -619,6 +620,7 @@ namespace NeoCompose.Runtime
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void NoteRowRead(string rowId)
         {
+            SetRemovals?.Observe(rowId);
             NoteSequenceRow(rowId);
             if (scriptWriteBatch?.Touches(rowId) == true)
                 ObserveScriptWrites(rowId);
@@ -635,6 +637,7 @@ namespace NeoCompose.Runtime
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void NoteRowRead(string rowId, ref long capturedIn)
         {
+            SetRemovals?.Observe(rowId);
             NoteSequenceRow(rowId);
             if (scriptWriteBatch?.Touches(rowId) == true)
                 ObserveScriptWrites(rowId);
@@ -734,7 +737,7 @@ namespace NeoCompose.Runtime
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get
             {
-                return !Random.IsContentScope && candidateReplay is null
+                return !Random.IsContentScope && SetRemovals is null && candidateReplay is null
                     && candidateReadPlan is null
                     && replayAllocationScope is null
                     && !isReplayingVirtualInstance

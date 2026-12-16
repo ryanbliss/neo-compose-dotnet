@@ -166,6 +166,30 @@ regressions remain enabled.
 
 MIT. See [LICENSE](./LICENSE).
 
+### Dictionary and set APIs
+
+Regenerate your C# and project export together. A nullable collection field
+returns null until populated. Writable nullable fields accept a compatible
+collection or null. Required collections keep their existing wrappers.
+
+```csharp
+using System.Collections.Generic;
+
+// counts is a NeoDictionary<int, int> and seen is a NeoSet<int>.
+var view = counts.AsReadOnly();
+if (counts.TryAdd(7, 1) && view.TryGetValue(7, out var count))
+    seen.Add(count);
+if (counts.Remove(7, out var previous))
+    seen.Remove(previous);
+```
+
+Dictionary lookups preserve each key's type and use the dictionary's comparer.
+`TryGetValue` distinguishes a miss from a stored null. Sets support
+`TryGetValue` to recover the actual stored element, `RemoveWhere`, `CopyTo`,
+set operations and membership comparisons. A live `AsReadOnly()` view sees
+later writes. `INeoReadOnlySet<T>` exposes the same queries across profiles
+and implements `IReadOnlySet<T>` where the .NET profile supplies it.
+
 ### NeoScript sequences
 
 Generated `IEnumerable<T>` and `IEnumerator<T>` signatures use
@@ -181,10 +205,12 @@ foreach (var neighbor in world.Neighbors(cell))
 ```
 
 Passing a C# enumerable to a generated sequence parameter does not materialize
-it. SDK collection wrappers retain their existing C# behavior; their NeoScript
-sequence views snapshot membership and enumerate dictionary values. Keep a
-cursor within its owning project client's lifetime. Store lists explicitly;
-cursor interface members cannot have a storage target.
+it. In NeoScript, a concrete dictionary enumerates values. Dictionary
+interfaces enumerate key-value pairs. Adding a key or set element invalidates
+an active NeoScript cursor on its next advance. Removed entries are skipped,
+and an overwrite is visible before the cursor reaches that key.
+Keep a cursor within its owning project client's lifetime. Store lists
+explicitly. Cursor interface members cannot have a storage target.
 
 This version accepts Unity export schema 46. Regenerate exports with the matching
 Neo Compose CLI before upgrading the SDK.

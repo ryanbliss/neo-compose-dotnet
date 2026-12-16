@@ -1,0 +1,28 @@
+/// Exposes collection operations subject to the source write permissions.
+@id("system_cc816caf-7182-408e-af60-3f6cdf27541d")
+@system(kind: .ScriptRuntime)
+interface ICollection<
+  @id("system_0ac5709a-543c-4ce9-a664-9f56f375b88b")
+  T
+> : IEnumerable<T> {
+  @id("system_a31b2a2a-bc71-46b1-8b54-07c387054fbd")
+  int Count { get; }
+
+  @id("system_4e09c1de-5774-4195-9b4d-e4a45d413762")
+  bool IsReadOnly { get; }
+
+  @id("system_5120c310-367d-493a-b0cb-4e9c2babccd5")
+  void Add(T item);
+
+  @id("system_9495834b-8c6e-4a40-a4bf-0abdd5efe793")
+  void Clear();
+
+  @id("system_2cc45351-3501-4474-b20a-e89292cda51d")
+  bool Contains(T item);
+
+  @id("system_dbf8330f-eb33-4fd6-9a91-5bcc5d4ba578")
+  void CopyTo(List<T> array, int arrayIndex);
+
+  @id("system_02e7d5c3-fd8a-46a3-ac91-533befbf5706")
+  bool Remove(T item);
+}

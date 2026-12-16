@@ -17,6 +17,8 @@ namespace NeoCompose.Runtime.NeoScript
             private readonly Dictionary<int, List<(string Id, object? Value)>> buckets = new();
             private readonly Dictionary<string, int> hashes = new(StringComparer.Ordinal);
             private readonly NeoLocalization localization;
+            // For owned keys, keep only the first of each equal group in the runtime view.
+            internal readonly Dictionary<string, object?>? VisibleKeys;
             private readonly long localizationRevision;
             private bool valid = true;
             // Localized values can change equality and hashes without a row write.
@@ -31,23 +33,33 @@ namespace NeoCompose.Runtime.NeoScript
             internal readonly HashSet<string> PendingEntries = new(StringComparer.Ordinal);
             // Whether a write below the entries can stale this index.
             internal readonly bool ReachesDescendants;
-            internal StoredEqualityIndex(BoundEquality equality, NeoLocalization localization, bool reachesDescendants)
+            internal StoredEqualityIndex(BoundEquality equality, NeoLocalization localization, bool reachesDescendants, bool valueKeys = false)
             {
                 this.equality = equality;
                 this.localization = localization;
                 localizationRevision = localization.Revision;
                 ReachesDescendants = reachesDescendants;
+                if (valueKeys)
+                    VisibleKeys = new Dictionary<string, object?>(StringComparer.Ordinal);
             }
-            internal string? Find(object? candidate)
+            internal string? Find(object? candidate, HashSet<string>? matches = null)
             {
                 int hash = candidate is null ? 0 : equality.GetHashCode(candidate);
                 try
                 {
-                    if (buckets.TryGetValue(hash, out var entries))
-                        foreach (var entry in entries)
-                            if (equality.Equals(entry.Value, candidate))
-                                return entry.Id;
-                    return null;
+                    if (!buckets.TryGetValue(hash, out var entries))
+                        return null;
+                    string? first = null;
+                    foreach (var entry in entries)
+                    {
+                        if (!equality.Equals(entry.Value, candidate))
+                            continue;
+                        if (matches is null)
+                            return entry.Id;
+                        first ??= entry.Id;
+                        matches.Add(entry.Id);
+                    }
+                    return first;
                 }
                 finally
                 {
@@ -61,6 +73,23 @@ namespace NeoCompose.Runtime.NeoScript
                 int hash = knownHash ?? (value is null ? 0 : equality.GetHashCode(value));
                 if (!buckets.TryGetValue(hash, out var entries))
                     buckets.Add(hash, entries = new());
+                if (VisibleKeys is not null)
+                {
+                    bool first = true;
+                    if (!knownHash.HasValue)
+                    {
+                        foreach (var existing in entries)
+                        {
+                            if (equality.Equals(existing.Value, value))
+                            {
+                                first = false;
+                                break;
+                            }
+                        }
+                    }
+                    if (first)
+                        VisibleKeys.Add(id, value);
+                }
                 entries.Add((id, value));
                 hashes.Add(id, hash);
             }
@@ -69,14 +98,34 @@ namespace NeoCompose.Runtime.NeoScript
                 if (!hashes.Remove(id, out int hash))
                     return;
                 var entries = buckets[hash];
+                if (VisibleKeys is not null && VisibleKeys.Remove(id) && VisibleKeys.Count != hashes.Count)
+                    Valid = false;
                 entries.RemoveAll(entry => entry.Id == id);
                 if (entries.Count == 0)
                     buckets.Remove(hash);
             }
+            // Compact each affected bucket once, even if a single comparer
+            // key matches many stored ids. Keep surviving hashes intact.
+            internal void RemoveSetEntries(HashSet<string> ids)
+            {
+                var affected = new HashSet<int>();
+                foreach (string id in ids)
+                    if (hashes.Remove(id, out int hash))
+                        affected.Add(hash);
+                foreach (int hash in affected)
+                {
+                    var entries = buckets[hash];
+                    entries.RemoveAll(entry => ids.Contains(entry.Id));
+                    if (entries.Count == 0)
+                        buckets.Remove(hash);
+                }
+            }
+
             internal void Clear()
             {
                 buckets.Clear();
                 hashes.Clear();
+                VisibleKeys?.Clear();
             }
         }
 
@@ -163,14 +212,14 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         internal static StoredEqualityIndex GetStoredEqualityIndex(MemberValue row, TypeBinding type, NeoValueOwnership ownership,
-            Context ctx, IEnumerable<string> ids, Func<string, object?> resolve)
+            Context ctx, IEnumerable<string> ids, Func<string, object?> resolve, bool valueKeys = false)
         {
             var cache = ComparerCache(ctx);
             var key = (ownership, row.id);
             if (cache.StoredIndexes.TryGetValue(key, out var index) && index.Valid)
                 return index;
             index = new StoredEqualityIndex(StoredEquality(row, type, ownership, ctx), ctx.client.Localization,
-                ReachesDescendants(row, type));
+                valueKeys || ReachesDescendants(row, type), valueKeys);
             // Publish only after every entry hashes successfully.
             foreach (string id in ids)
                 index.Add(id, resolve(id));
@@ -181,7 +230,7 @@ namespace NeoCompose.Runtime.NeoScript
             return index;
         }
 
-        // Without an authored comparer row, a dictionary's keys live in its row,
+        // Without an authored comparer row, string and enum keys live in the dictionary,
         // and a set of strings or plain values lives in its row and entries.
         // Any other index can read rows further down.
         private static bool ReachesDescendants(MemberValue row, TypeBinding type)
@@ -189,7 +238,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (row.comparer is { kind: NeoCollectionComparerKind.Value })
                 return true;
             if (row is ObjectMemberValue)
-                return false;
+                return type.Head!.Type is not (MemberKind.String or MemberKind.Enum);
             bool leafEntries = type is { Kind: TypeBindingKind.Closed, Head: { Type: var kind } }
                 && (kind == MemberKind.String || (kind != MemberKind.Tuple && NeoTypeRules.IsValueKind(kind)));
             return !leafEntries;
@@ -246,7 +295,8 @@ namespace NeoCompose.Runtime.NeoScript
                     break;
                 bool valueOnly = child is not null && cache.StoredIndexes.ContainsKey((ownership, current))
                     && client.TryGetValue(ownership, current, out ObjectMemberValue? dictionary)
-                    && dictionary.comparer?.valueId != child;
+                    && dictionary.comparer?.valueId != child
+                    && dictionary.value?.ContainsKey(child) != true;
                 if (!valueOnly && cache.StoredIndexes.TryGetValue((ownership, current), out var index))
                 {
                     bool ownMutation = child is null && index.PendingRow is { } expected
@@ -262,20 +312,44 @@ namespace NeoCompose.Runtime.NeoScript
                 && client.TryFindOwnedParent(ownership, current, out current, out ownership));
         }
 
-        internal static string? StoredDictionaryKey(ObjectMemberValue row, NeoValueOwnership ownership, string key, Context ctx,
+        internal static object? StoredDictionaryRuntimeKey(ObjectMemberValue row, NeoValueOwnership ownership, string slot, Context ctx)
+        {
+            ctx.client.TryInferMemberForValueId(row.id, out var member);
+            if (member is not DictionaryMember { keyMemberId: not null } dictionary)
+                return slot;
+            return DictionaryIndex(row, ownership, dictionary, ctx).VisibleKeys![slot];
+        }
+
+        internal static StoredEqualityIndex DictionaryIndex(ObjectMemberValue row, NeoValueOwnership ownership, DictionaryMember dictionary, Context ctx)
+        {
+            if (CachedStoredEquality(ctx.client, ownership, row.id) is { } cached)
+                return cached;
+            var keyMember = ctx.client.TryResolveDictionaryKeyMember(dictionary, row);
+            object? KeyValue(string item) => keyMember is not null
+                ? ResolveValueIfId(item, ctx, preferredOwnership: ownership, member: keyMember)
+                : dictionary.KeyKind == NeoDictionaryKeyKind.Enum ? MarkEnumValue(new object?[] { item }) : item;
+            var type = keyMember is null ? DictionaryKeyType(dictionary, ctx.client) : DictionaryKeyBinding(keyMember, ctx.client);
+            return GetStoredEqualityIndex(row, type, ownership, ctx,
+                row.value?.Keys ?? (IEnumerable<string>)Array.Empty<string>(), KeyValue, keyMember is not null);
+        }
+
+        internal static string? StoredDictionaryKey(ObjectMemberValue row, NeoValueOwnership ownership, object? key, Context ctx,
             out StoredEqualityIndex? index, DictionaryMember? declared = null)
         {
             index = null;
-            if (row.comparer is null)
-                return row.value?.ContainsKey(key) == true ? key : null;
             if (declared is null && ctx.client.TryInferMemberForValueId(row.id, out var member))
                 declared = member as DictionaryMember;
+            if (row.comparer is null && declared?.keyMemberId is null)
+            {
+                if (key is object?[] { Length: 1 } ids)
+                    key = ids[0];
+                return key is string text && row.value?.ContainsKey(text) == true ? text : null;
+            }
             if (declared is not { } dictionary)
                 throw new NSGetterRuntimeError($"Dictionary '{row.id}' has no declared key type.");
-            object KeyValue(string item) => dictionary.KeyKind == NeoDictionaryKeyKind.Enum ? MarkEnumValue(new object?[] { item }) : item;
-            index = GetStoredEqualityIndex(row, DictionaryKeyType(dictionary), ownership, ctx,
-                row.value?.Keys ?? (IEnumerable<string>)Array.Empty<string>(), item => KeyValue(item));
-            return index.Find(KeyValue(key));
+            index = DictionaryIndex(row, ownership, dictionary, ctx);
+            return index.Find(dictionary.KeyKind == NeoDictionaryKeyKind.Enum && key is string option
+                ? MarkEnumValue(new object?[] { option }) : key);
         }
 
         private static bool TryStoredSetContains(object? collection, object? candidate, BoundEquality requested, Context ctx, out bool contains)

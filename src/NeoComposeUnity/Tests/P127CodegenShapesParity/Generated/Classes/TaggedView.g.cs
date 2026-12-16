@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
     public partial class TaggedView : NeoGeneratedClassValue, IReadOnlyTaggedView
     {
         internal TaggedView(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "21578762-ea6c-43a8-ba7d-11f4997be014", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "f5507833-523f-473a-ad7a-5906f5287737", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "21578762-ea6c-43a8-ba7d-11f4997be014",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Id", "503a8293-8151-4a9a-aacd-3414ac96d8ff", Id)
+                "f5507833-523f-473a-ad7a-5906f5287737",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Id", "3ec18a11-6c45-40e1-90cd-e908121fbddc", Id)
             );
         }
 

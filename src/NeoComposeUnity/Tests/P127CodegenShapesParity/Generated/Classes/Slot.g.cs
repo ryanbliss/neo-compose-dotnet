@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
     public partial class Slot<T> : NeoGeneratedClassValue, IReadOnlySlot<T>
     {
         internal Slot(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "85138ec4-54f4-4e5b-a0b3-7596786e3b1d", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "d76c59ae-6f5a-473f-81c3-5b5cdb63b55d", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -38,7 +38,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "85138ec4-54f4-4e5b-a0b3-7596786e3b1d" => new Slot<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "d76c59ae-6f5a-473f-81c3-5b5cdb63b55d" => new Slot<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'Slot' without a concrete client type id."),
                 };
             });
@@ -51,7 +51,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "85138ec4-54f4-4e5b-a0b3-7596786e3b1d" => new Slot<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "d76c59ae-6f5a-473f-81c3-5b5cdb63b55d" => new Slot<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'Slot' without a concrete client type id."),
                 };
             });

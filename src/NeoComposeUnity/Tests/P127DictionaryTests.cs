@@ -59,6 +59,199 @@ namespace NeoCompose.Tests
         }
         [TearDown] public void TearDown() => client.Dispose();
         private object? Eval(Pointer pointer) => NSGetterEvaluator.EvaluatePointer(pointer, scope, ctx);
+        [Test]
+        public void ValueKeysRetainTheirTypeWhenCopiedAndExported()
+        {
+            var type = Collection(false);
+            type.keyTypeInfo = Type(MemberKind.Int);
+            var literal = new DictLiteralPointer
+            {
+                type = PointerKind.DictLiteral,
+                typeInfo = type,
+                entries = new[]
+                {
+                    new DictLiteralPair { key = Value(1d), value = Value(3d) },
+                    new DictLiteralPair { key = Value(-1d), value = Value(9d) },
+                },
+            };
+            var copy = (RuntimeDictionary)Eval(new DictLiteralPointer
+            {
+                type = PointerKind.DictLiteral,
+                typeInfo = type,
+                copyFrom = literal,
+                entries = Array.Empty<DictLiteralPair>(),
+            })!;
+            Assert.That(copy.TryGetKeyValue(-1d, out var found), Is.True);
+            Assert.That(found, Is.EqualTo(9d));
+            Assert.That(copy.TryAddKey(-1d, 7d), Is.False);
+            Assert.That(copy.TryRemoveKey(1d, out var removed), Is.True);
+            Assert.That(removed, Is.EqualTo(3d));
+            Assert.That(NSGetterEvaluator.ResolveHostCollection(copy, ctx),
+                Is.EqualTo(new[] { new KeyValuePair<object, object?>(-1d, 9d) }));
+        }
+
+        [Test]
+        public void InterfaceCountOnlyIncludesVisibleDictionarySlots()
+        {
+            client.Dispose();
+            const string id = "b6-dict-D";
+            var member = (DictionaryMember)data.members[id];
+            member.KeyKind = NeoDictionaryKeyKind.Value;
+            member.keyMemberId = id + "-key";
+            data.members[member.keyMemberId] = new IntMember
+            {
+                id = member.keyMemberId,
+                name = "Key",
+                kind = MemberKind.Int,
+                Requirement = NeoMemberRequirementKind.Required,
+            };
+            foreach (string key in new[] { "first", "second" })
+            {
+                data.values[key] = new NumberMemberValue { id = key, value = 7 };
+                data.values[key + "-value"] = new NumberMemberValue { id = key + "-value", value = 1 };
+                ((ObjectMemberValue)data.values[id]).value![key] = key + "-value";
+            }
+            Open(NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false));
+            var type = Collection(false);
+            type.keyTypeInfo = Type(MemberKind.Int);
+            var source = Eval(Ref(id))!;
+            foreach (string projection in new[] { "entries", "Keys", "Values" })
+            {
+                var view = new NSGetterEvaluator.CollectionView(client, source, type, true, projection);
+                Assert.That(NSGetterEvaluator.CollectionMember(view, "Count", Array.Empty<object?>(), scope, ctx), Is.EqualTo(1), projection);
+            }
+        }
+
+        private CollectionTypeInfo OpenIntDictionary(string id)
+        {
+            client.Dispose();
+            var member = (DictionaryMember)data.members[id];
+            member.KeyKind = NeoDictionaryKeyKind.Value;
+            member.keyMemberId = id + "-key";
+            data.members[member.keyMemberId] = new IntMember
+            {
+                id = member.keyMemberId,
+                name = "Key",
+                kind = MemberKind.Int,
+                Requirement = NeoMemberRequirementKind.Required,
+            };
+            Open(NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false));
+            var type = Collection(false);
+            type.keyTypeInfo = Type(MemberKind.Int);
+            return type;
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AssignedTypedDictionaryKeepsKeysAfterReplacement(bool isStatic)
+        {
+            const string id = "b6-dict-D";
+            var save = (ClassMember)data.members[data.project.rootSaveFileMemberId!];
+            Pointer destination = KeyOfRow(save.valueId!, "D");
+            if (isStatic)
+            {
+                var member = (DictionaryMember)data.members[id];
+                member.Storage = NeoMemberStorage.Save;
+                member.Modifier = NeoMemberModifierKind.Static;
+                member.valueId = id;
+                ((ObjectMemberValue)data.values[save.valueId!]).value!.Remove("D");
+                destination = new StaticMemberPointer { type = PointerKind.StaticMember, memberId = id };
+            }
+            var type = OpenIntDictionary(id);
+            RuntimeDictionary Local() => (RuntimeDictionary)Eval(new DictLiteralPointer
+            {
+                type = PointerKind.DictLiteral,
+                typeInfo = type,
+                entries = Array.Empty<DictLiteralPair>(),
+            })!;
+            void Store(RuntimeDictionary value)
+            {
+                var assignment = Assignment("D", Value(value));
+                assignment.target.pointer = destination;
+                assignment.target.typeInfo = type;
+                Run(assignment);
+            }
+            KeyOfPointer Entry(Pointer source) => new()
+            {
+                type = PointerKind.KeyOf,
+                keyOf = new KeyOf { pointer = source, key = Value(4d) },
+            };
+            var local = Local();
+            local.AddKey(4d, 7d);
+            Store(local);
+            Assert.That(Eval(Entry(destination)), Is.EqualTo(7d));
+            Assert.That(Eval(Entry(Value(local))), Is.EqualTo(7d));
+            Run(new AssignInstruction
+            {
+                type = InstructionKind.Assign,
+                operatorValue = "=",
+                target = new WriteTarget { pointer = Entry(destination), typeInfo = Type(MemberKind.Int), writability = WritabilityKind.Save },
+                pointer = Value(9d),
+            });
+            Assert.That(Eval(Entry(Value(local))), Is.EqualTo(9d));
+            Store(Local());
+            Assert.That(Eval(Entry(Value(local))), Is.EqualTo(9d));
+            Assert.That(Eval(destination), Is.Empty);
+        }
+
+        [Test]
+        public void ScriptWritesOwnKeyRowsAndReuseEqualKeys()
+        {
+            const string id = "b6-dict-D";
+            var type = OpenIntDictionary(id);
+            var target = new WriteTarget { pointer = Ref(id), typeInfo = type, writability = WritabilityKind.Save };
+            var index = new KeyOfPointer { type = PointerKind.KeyOf, keyOf = new KeyOf { pointer = Ref(id), key = Value(12d) } };
+            Run(new CollectionCallInstruction
+            {
+                type = InstructionKind.CollectionCall,
+                mutation = "Add",
+                target = target,
+                args = new[] { Value(12d), Value(3d) },
+            });
+            Assert.That(Eval(index), Is.EqualTo(3d));
+            Assert.IsTrue(client.TryGetValue(NeoValueOwnership.Save, id, out ObjectMemberValue? row));
+            string slot = row!.value!.Keys.Single();
+            Assert.IsTrue(client.TryGetValue(NeoValueOwnership.Save, slot, out NumberMemberValue? key));
+            Assert.That(key!.value, Is.EqualTo(12d));
+            Run(new AssignInstruction
+            {
+                type = InstructionKind.Assign,
+                operatorValue = "=",
+                target = new WriteTarget { pointer = index, typeInfo = Type(MemberKind.Int), writability = WritabilityKind.Save },
+                pointer = Value(9d),
+            });
+            Assert.That(Eval(index), Is.EqualTo(9d));
+            Assert.IsTrue(client.TryGetValue(NeoValueOwnership.Save, id, out row));
+            Assert.That(row!.value!.Keys.Single(), Is.EqualTo(slot));
+            Run(new CollectionCallInstruction
+            {
+                type = InstructionKind.CollectionCall,
+                mutation = "Remove",
+                target = target,
+                args = new[] { Value(12d) },
+            });
+            Assert.IsTrue(client.TryGetValue(NeoValueOwnership.Save, id, out row));
+            Assert.That(row!.value, Is.Empty);
+            Assert.IsFalse(client.TryGetValue(NeoValueOwnership.Save, slot, out NumberMemberValue? _));
+            Run(new CollectionCallInstruction
+            {
+                type = InstructionKind.CollectionCall,
+                mutation = "Add",
+                target = target,
+                args = new[] { Value(-5d), Value(7d) },
+            });
+            Assert.IsTrue(client.TryGetValue(NeoValueOwnership.Save, id, out row));
+            string secondSlot = row!.value!.Keys.Single();
+            Run(new CollectionCallInstruction
+            {
+                type = InstructionKind.CollectionCall,
+                mutation = "Clear",
+                target = target,
+                args = Array.Empty<Pointer>(),
+            });
+            Assert.IsFalse(client.TryGetValue(NeoValueOwnership.Save, secondSlot, out NumberMemberValue? _));
+        }
+
         private Pointer NewComparer() => new FunctionPointer
         {
             type = PointerKind.Function,
@@ -660,8 +853,8 @@ namespace NeoCompose.Tests
         // calls it zero times. In the mutating shapes the callback, on key
         // "a", overwrites "c", removes "b" and adds a key back: "b" as the same
         // string object or a fresh equal one, or "B" under a case-insensitive
-        // comparer. As in TS, only the same key text reads on: the same object
-        // is found by identity, the others by exact text.
+        // comparer. In all three cases reinsertion invalidates the cursor,
+        // even when the exact key object was reused (#2851).
         [TestCase("counting")]
         [TestCase("nonReflexive")]
         [TestCase("clearNonReflexive")]
@@ -728,7 +921,7 @@ namespace NeoCompose.Tests
             });
             Pointer Read(string id) => new VariablePointer { type = PointerKind.Variable, variableId = id };
             comparer.Calls = 0;
-            object? result = Eval(new FunctionPointer
+            var select = new FunctionPointer
             {
                 type = PointerKind.Function,
                 function = new SelectFunction
@@ -764,14 +957,16 @@ namespace NeoCompose.Tests
                         },
                     },
                 },
-            });
-            Assert.That(result, Is.EqualTo(shape switch
+            };
+            if (mutate || shape == "clearNonReflexive")
             {
-                "sameKey" or "freshKey" => new object[] { 1d, 99d, 30d },
-                "caseInsensitive" => new object[] { 1d, 30d },
-                "clearNonReflexive" => new object[] { 1d, 7d },
-                _ => new object[] { 1d, 2d, 3d },
-            }));
+                var error = Assert.Throws<NSGetterRuntimeError>(() => Eval(select));
+                Assert.That(error!.Message, Is.EqualTo("Collection was modified; enumeration operation may not execute."));
+            }
+            else
+            {
+                Assert.That(Eval(select), Is.EqualTo(new object[] { 1d, 2d, 3d }));
+            }
             Assert.That(comparer.Calls, Is.Zero, "the cursor never calls the authored comparer");
             if (mutate)
                 Assert.That(dictionary.Keys, Is.EqualTo(new[] { "a", "c", shape == "caseInsensitive" ? "B" : "b" }));

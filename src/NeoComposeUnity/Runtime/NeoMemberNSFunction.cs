@@ -1283,9 +1283,16 @@ namespace NeoCompose.Runtime
                 }
                 // C# gets a stored collection's entry values, resolved while
                 // a query result still carries its source's entry member.
-                object? returned = boundary
-                    ? NSGetterEvaluator.ResolveHostCollection(execution.ReturnValue, ctx)
-                    : execution.ReturnValue;
+                // A collection interface needs the original identity and comparer, including
+                // for a concrete list or set returned through ICollection<T>.
+                object? returned = execution.ReturnValue;
+                if (boundary)
+                {
+                    if (effectiveReturnType is InterfaceTypeInfo protocol && NeoCollectionContract.IsCollection(protocol.interfaceId))
+                        returned = NSGetterEvaluator.HostCollectionResult(returned, protocol.interfaceId, ctx);
+                    else
+                        returned = NSGetterEvaluator.ResolveHostCollection(returned, ctx);
+                }
                 object? normalized;
                 try
                 {
@@ -1356,6 +1363,9 @@ namespace NeoCompose.Runtime
                 ReferenceTypeInfo reference => reference.targetTypeInfo,
                 _ => null,
             };
+            if (typeInfo.type == MemberKind.Dictionary && NeoTypeRules.Plain(typeInfo) is CollectionTypeInfo { keyTypeInfo: { } keyType }
+                && ContainsGeneric(keyType))
+                return true;
             if (entryTypeInfo is not null && ContainsGeneric(entryTypeInfo))
             {
                 return true;
@@ -1636,14 +1646,18 @@ namespace NeoCompose.Runtime
                 LookupTypeInfo lookup => lookup.entryTypeInfo,
                 _ => null,
             };
+            TypeInfo? keyType = typeInfo.type == MemberKind.Dictionary
+                ? (NeoTypeRules.Plain(typeInfo) as CollectionTypeInfo)?.keyTypeInfo : null;
             if (typeInfo.type is MemberKind.List or MemberKind.Set or MemberKind.Dictionary
                 && entryTypeInfo is not null
-                && ContainsGeneric(entryTypeInfo))
+                && (ContainsGeneric(entryTypeInfo) || (keyType is not null && ContainsGeneric(keyType))))
             {
                 return new CollectionTypeInfo
                 {
                     type = typeInfo.type,
                     required = typeInfo.required,
+                    keyTypeInfo = keyType is null ? null
+                        : ResolveInvocationTypeInfo(client, keyType, genericEnv, visitingMembers, projection),
                     keyEnumId = typeInfo switch
                     {
                         FunctionArgumentTypeInfo argument => argument.keyEnumId,
@@ -2054,6 +2068,8 @@ namespace NeoCompose.Runtime
                 type = collection.kind,
                 required = collection.Requirement == NeoMemberRequirementKind.Required,
                 keyEnumId = (collection as DictionaryMember)?.keyEnumId,
+                keyTypeInfo = client.TryResolveDictionaryKeyMember(collection) is { } key
+                    ? TypeInfoFromBindingMember(client, key, genericEnv, visitingMembers, projection) : null,
                 listMemberId = collection is ListMember ? collection.id : null,
                 entryTypeInfo = TypeInfoFromBindingMember(
                     client,
@@ -2281,6 +2297,7 @@ namespace NeoCompose.Runtime
                 case MemberKind.Bool or MemberKind.Int or MemberKind.Float or MemberKind.String
                     when value is double or bool or string or int:
                     break;
+                case MemberKind.Class when IsPair(value, typeInfo):
                 case MemberKind.Interface when NSGetterEvaluator.IsIntrinsicSequence(value, typeInfo, ctx):
                     return value;
                 // The usual Class value: a record this context unwrapped from
@@ -2510,6 +2527,7 @@ namespace NeoCompose.Runtime
                 MemberKind.Enum => value is string
                     || value is IEnumerable
                     || EnumOptionId(value) is not null,
+                MemberKind.Class when IsPair(value, typeInfo) => true,
                 MemberKind.Class when value is NeoVariantReference =>
                     NeoReferenceTypes.VariantSelectionMatches(client, value, typeInfo),
                 MemberKind.Class or MemberKind.Interface =>
@@ -2591,6 +2609,10 @@ namespace NeoCompose.Runtime
             in ValueSubject subject) =>
             Normalize(client, ownership, value, typeInfo, ctx, subject, resolvedIdentity: true);
 
+        private static bool IsPair(object? value, TypeInfo type) =>
+            value is NSGetterEvaluator.RuntimePair &&
+            type is ClassTypeInfo { classId: NeoCollectionContract.KeyValuePair } or FunctionArgumentTypeInfo { classId: NeoCollectionContract.KeyValuePair };
+
         private static void ValidateResolvedIdentity(
             NeoClient client,
             object? value,
@@ -2622,7 +2644,7 @@ namespace NeoCompose.Runtime
                             throw new InvalidOperationException(
                                 $"{subject} is missing its declared Class id.");
                         }
-                        if (NeoReferenceTypes.VariantSelectionMatches(client, value, typeInfo))
+                        if (IsPair(value, typeInfo) || NeoReferenceTypes.VariantSelectionMatches(client, value, typeInfo))
                             return;
                         if (!NSGetterEvaluator.RuntimeClassExtends(value, expectedClassId!, ctx))
                         {
@@ -3029,13 +3051,17 @@ namespace NeoCompose.Runtime
                             entryType, ctx, subject.Entry());
                 return rows;
             }
-            var result = new Dictionary<string, object?>();
+            var keyType = (NeoTypeRules.Plain(typeInfo) as CollectionTypeInfo)?.keyTypeInfo;
+            IDictionary<string, object?> result = keyType is null
+                ? new Dictionary<string, object?>()
+                : new RuntimeDictionary(new NSGetterEvaluator.BoundEquality(NeoTypeBindings.FromTypeInfo(keyType), null, ctx));
             if (value is IDictionary dictionary)
             {
                 foreach (DictionaryEntry entry in dictionary)
                 {
                     AddDictionaryEntry(
                         result,
+                        keyType,
                         entry.Key,
                         entry.Value,
                         entryType,
@@ -3062,6 +3088,7 @@ namespace NeoCompose.Runtime
                     }
                     AddDictionaryEntry(
                         result,
+                        keyType,
                         keyProperty.GetValue(entry),
                         valueProperty.GetValue(entry),
                         entryType,
@@ -3077,7 +3104,8 @@ namespace NeoCompose.Runtime
         }
 
         private static void AddDictionaryEntry(
-            Dictionary<string, object?> result,
+            IDictionary<string, object?> result,
+            TypeInfo? keyType,
             object? keyValue,
             object? value,
             TypeInfo? entryType,
@@ -3086,10 +3114,7 @@ namespace NeoCompose.Runtime
             NSGetterEvaluator.Context ctx,
             ValueSubject subject)
         {
-            string key = EnumOptionId(keyValue)
-                ?? keyValue?.ToString()
-                ?? "null";
-            result[key] = entryType is null
+            var normalized = entryType is null
                 ? value
                 : Normalize(
                     client,
@@ -3098,6 +3123,13 @@ namespace NeoCompose.Runtime
                     entryType,
                     ctx,
                     subject.DictionaryValue());
+            if (result is RuntimeDictionary typed)
+            {
+                var key = Normalize(client, ownership, keyValue, keyType!, ctx, subject.Entry());
+                typed.AddKey(key, normalized);
+                return;
+            }
+            result[EnumOptionId(keyValue) ?? throw new ArgumentException("Expected a string or enum dictionary key.")] = normalized;
         }
 
         internal static string? EnumOptionId(object? value)

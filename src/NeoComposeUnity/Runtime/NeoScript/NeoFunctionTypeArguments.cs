@@ -82,6 +82,8 @@ namespace NeoCompose.Runtime.NeoScript
                         yield return element.typeInfo;
                     break;
                 case CollectionTypeInfo collection:
+                    if (collection.keyTypeInfo is not null)
+                        yield return collection.keyTypeInfo;
                     yield return collection.entryTypeInfo;
                     break;
                 case LookupTypeInfo lookup:
@@ -111,6 +113,8 @@ namespace NeoCompose.Runtime.NeoScript
                     if (argument.elements is not null)
                         foreach (TupleElementTypeInfo element in argument.elements)
                             yield return element.typeInfo;
+                    if (argument.keyTypeInfo is not null)
+                        yield return argument.keyTypeInfo;
                     if (argument.entryTypeInfo is not null)
                         yield return argument.entryTypeInfo;
                     if (argument.returnTypeInfo is not null)
@@ -156,9 +160,11 @@ namespace NeoCompose.Runtime.NeoScript
                 case CollectionTypeInfo collection:
                     {
                         TypeInfo entry = Bind(collection.entryTypeInfo, table);
-                        if (ReferenceEquals(entry, collection.entryTypeInfo))
+                        TypeInfo? key = collection.keyTypeInfo is null ? null : Bind(collection.keyTypeInfo, table);
+                        if (ReferenceEquals(entry, collection.entryTypeInfo) && ReferenceEquals(key, collection.keyTypeInfo))
                             return typeInfo;
                         var bound = (CollectionTypeInfo)collection.ShallowClone();
+                        bound.keyTypeInfo = key;
                         bound.entryTypeInfo = entry;
                         return bound;
                     }
@@ -248,6 +254,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return bound;
             }
             TupleElementTypeInfo[]? elements = argument.elements is null ? null : TupleTypeInfo.MapElements(argument.elements, type => Bind(type, table));
+            TypeInfo? key = argument.keyTypeInfo is null ? null : Bind(argument.keyTypeInfo, table);
             TypeInfo? entry = argument.entryTypeInfo is null ? null : Bind(argument.entryTypeInfo, table);
             TypeInfo? returnTypeInfo = argument.returnTypeInfo is null ? null : Bind(argument.returnTypeInfo, table);
             TypeInfo[]? argumentTypes = argument.argumentTypes is null ? null : BindList(argument.argumentTypes, table);
@@ -256,6 +263,7 @@ namespace NeoCompose.Runtime.NeoScript
                 : BindMap(argument.typeArguments, table);
             TypeInfo? target = argument.targetTypeInfo is null ? null : Bind(argument.targetTypeInfo, table);
             if (ReferenceEquals(elements, argument.elements)
+                && ReferenceEquals(key, argument.keyTypeInfo)
                 && ReferenceEquals(entry, argument.entryTypeInfo)
                 && ReferenceEquals(returnTypeInfo, argument.returnTypeInfo)
                 && ReferenceEquals(argumentTypes, argument.argumentTypes)
@@ -266,6 +274,7 @@ namespace NeoCompose.Runtime.NeoScript
             }
             var clone = (FunctionArgumentTypeInfo)argument.ShallowClone();
             clone.elements = elements;
+            clone.keyTypeInfo = key;
             clone.entryTypeInfo = entry;
             clone.returnTypeInfo = returnTypeInfo;
             clone.argumentTypes = argumentTypes;
@@ -309,6 +318,7 @@ namespace NeoCompose.Runtime.NeoScript
                 case CollectionTypeInfo collection:
                     argument.entryTypeInfo = collection.entryTypeInfo;
                     argument.keyEnumId = collection.keyEnumId;
+                    argument.keyTypeInfo = collection.keyTypeInfo;
                     argument.listMemberId = collection.listMemberId;
                     break;
                 case LookupTypeInfo lookup:

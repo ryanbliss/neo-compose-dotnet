@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
-  "codegenRevision": "da7e051bff488db1811e2d3d59f3489329d95e47b72ba8b9c72d9876f1fecd9f",
+  "codegenRevision": "9ee3bee57105af8c55ef8232be70f676b8ee9aa40a44a274c0960652b85f317c",
   "files": [
     {
       "id": "class:11177bd5-0678-4bff-86b8-46718ff1827b",
@@ -551,7 +551,7 @@
     {
       "id": "project:factories",
       "path": "Generated/HelloWorldNeo.Factories.g.cs",
-      "hash": "78a1955469530368be92c988619f8afeaf9268d01c5807d011f525171d6ad3b5"
+      "hash": "6f5b695de855f2cf5bef97a9a2d407a1aaa7740ff20c93f8f524ec805a86ec6e"
     },
     {
       "id": "project:functions",

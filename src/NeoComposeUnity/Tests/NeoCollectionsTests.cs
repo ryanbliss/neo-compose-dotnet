@@ -3,6 +3,7 @@
 
 #nullable enable
 
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
@@ -102,6 +103,8 @@ namespace NeoCompose.Tests
             map.Add("a", new IdentityView(client, NeoGeneratedTypesSupport.CreateWritableClassValue(client, "audit-entry-class")));
             var pair = new KeyValuePair<string, IdentityView>("a", map["a"]);
             Assert.That(map.Contains(pair), Is.True);
+            Assert.IsTrue(map.ContainsValue(pair.Value));
+            Assert.IsFalse(map.ContainsValue(new IdentityView(foreignClient, foreignNode)));
             Assert.That(map.Remove(pair), Is.True);
             Assert.That(map.Count, Is.Zero);
         }
@@ -251,6 +254,8 @@ namespace NeoCompose.Tests
                 NeoGeneratedTypesSupport.Value);
 
             tags.Clear();
+            var view = tags.AsReadOnly();
+            Assert.IsFalse(view.TryWritable(out _));
             int changed = 0;
             using var tagsSubscription = tags.OnChanged((_, _) => changed++);
 
@@ -266,6 +271,7 @@ namespace NeoCompose.Tests
             tags.RemoveAt(0);
             Assert.AreEqual(1, tags.Count);
             Assert.AreEqual("updated", tags[0]);
+            CollectionAssert.AreEqual(new[] { "updated" }, view);
             Assert.GreaterOrEqual(changed, 3);
         }
 
@@ -332,14 +338,78 @@ namespace NeoCompose.Tests
             Assert.AreEqual(2, inventory.Count);
             Assert.IsTrue(inventory.ContainsKey("sword"));
             Assert.AreEqual("Excalibur", inventory["sword"]);
+            Assert.IsTrue(inventory.ContainsValue("Excalibur"));
             Assert.AreEqual("Aegis", inventory["shield"]);
 
             inventory["sword"] = "Caliburn";
             Assert.AreEqual("Caliburn", inventory["sword"]);
+            Assert.IsFalse(inventory.ContainsValue("Excalibur"));
 
             Assert.IsTrue(inventory.Remove("shield"));
             Assert.IsFalse(inventory.ContainsKey("shield"));
             Assert.GreaterOrEqual(changed, 3);
+        }
+
+        [Test]
+        public void ValueKeyedDictionaryProjectsTypedKeysAcrossLiveViews()
+        {
+            using var client = LoadClient(out _);
+            var members = client.ProjectDataForRuntime.members;
+            members["test-int"] = new IntMember
+            {
+                id = "test-int",
+                name = "Number",
+                kind = MemberKind.Int,
+                Requirement = NeoMemberRequirementKind.Required,
+            };
+            var member = new DictionaryMember
+            {
+                id = "test-dictionary",
+                name = "Totals",
+                kind = MemberKind.Dictionary,
+                KeyKind = NeoDictionaryKeyKind.Value,
+                keyMemberId = "test-int",
+                entryMemberId = "test-int",
+                Requirement = NeoMemberRequirementKind.Required,
+            };
+            members[member.id] = member;
+            using var node = new NeoMemberDictionaryWritable(client, member, null, NeoValueOwnership.Session);
+            int Read(NeoClient _, NeoMember child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child)!.Value;
+            var map = new NeoDictionary<int, int>(client, node, Read, value => NeoGeneratedTypesSupport.Value(value));
+            var view = map.AsReadOnly();
+            Assert.IsFalse(view.TryWritable(out _));
+            int changed = 0;
+            using var subscription = view.OnChanged((_, _) => changed++);
+            Assert.IsTrue(map.TryAdd(-7, 123));
+            Assert.IsFalse(map.TryAdd(-7, 456));
+            Assert.Throws<ArgumentException>(() => map.Add(-7, 456));
+            Assert.AreEqual(1, changed);
+            Assert.IsTrue(view.ContainsValue(123));
+            CollectionAssert.AreEqual(new[] { -7 }, view.Keys);
+            string[] slots = new List<string>(node.value!.value!.Keys).ToArray();
+            map[-7] = 789;
+            CollectionAssert.AreEqual(slots, node.value!.value!.Keys);
+            Assert.IsTrue(view.TryGetValue(-7, out var result));
+            Assert.AreEqual(789, result);
+            Assert.AreEqual(789, view.GetValueOrDefault(-7));
+            Assert.AreEqual(456, view.GetValueOrDefault(42, 456));
+            Assert.IsFalse(view.ContainsValue(123));
+            var codec = NeoGenericBindings.Resolve<NeoReadOnlyDictionary<int, int>>(client, node);
+            Assert.AreEqual(789, codec.Read(node)[-7]);
+            var contract = NeoGenericBindings.Resolve<IReadOnlyDictionary<int, int>>(client, node);
+            Assert.AreEqual(789, contract.Read(node)[-7]);
+            Assert.IsTrue(map.Remove(-7, out var removed));
+            Assert.AreEqual(789, removed);
+            Assert.AreEqual(0, view.Count);
+            Assert.AreEqual(3, changed);
+        }
+
+        [Test]
+        public void ScriptDictionaryReadsProjectedPairsWithoutStringifyingKeys()
+        {
+            var pairs = new[] { new KeyValuePair<object, object?>(-7, "a") };
+            var map = NeoGeneratedTypesSupport.ReadScriptDictionary(pairs, key => (int)key!, item => (string)item!);
+            Assert.AreEqual("a", map[-7]);
         }
 
         // Builds a Save-owned writable inventory dictionary whose entries come
@@ -427,6 +497,46 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void DialogueSetReturnsBoundReferencesAndBatchesRemovals()
+        {
+            using var client = LoadClient(out _);
+            var member = new DialogueLookupMember
+            {
+                id = "test-dialogues",
+                name = "Dialogues",
+                kind = MemberKind.DialogueLookup,
+                Selection = NeoMemberSelectionKind.Multi,
+                Requirement = NeoMemberRequirementKind.Required,
+            };
+            client.ProjectDataForRuntime.members[member.id] = member;
+            using var node = new NeoMemberDialogueLookupWritable(client, member, null, NeoValueOwnership.Session);
+            var set = new NeoDialogueReferenceSet(client, node);
+            INeoReadOnlySet<NeoDialogueReference> view = set.AsReadOnly();
+            Assert.IsFalse(view.TryWritable(out _));
+            var a = new NeoDialogueReference("a");
+            var b = new NeoDialogueReference("b");
+            Assert.IsTrue(set.Add(a));
+            Assert.IsFalse(set.Add(new NeoDialogueReference("a")));
+            Assert.IsTrue(view.TryGetValue(a, out var stored));
+            Assert.AreNotSame(a, stored);
+            Assert.AreEqual(a.Id, stored!.Id);
+            Assert.IsTrue(view.Comparer.Equals(a, stored));
+            set.UnionWith(new[] { b, a });
+            Assert.IsTrue(view.SetEquals(new[] { a, b }));
+            Assert.IsTrue(view.IsProperSupersetOf(new[] { b }));
+            int changes = 0;
+            using var subscription = set.OnChanged((_, _) => changes++);
+            long before = client.WriteRevision;
+            Assert.AreEqual(2, set.RemoveWhere(item => view.Count == (item.Id == "a" ? 2 : 1)));
+            Assert.AreEqual(before + 1, client.WriteRevision);
+            Assert.AreEqual(0, set.RemoveWhere(_ => true));
+            Assert.AreEqual(1, changes);
+            Assert.AreEqual(0, view.Count);
+            Assert.IsFalse(view.TryGetValue(a, out var missing));
+            Assert.IsNull(missing);
+        }
+
+        [Test]
         public void NeoLookupSet_AddRemoveClear_TracksUniqueLookupSelections()
         {
             var client = LoadClient(out _);
@@ -450,13 +560,28 @@ namespace NeoCompose.Tests
             var choices = new NeoLookupSet<NeoLookupSelection>(
                 client,
                 choiceNode,
-                child => new NeoLookupSelection(child.value?.id ?? ""));
+                child => new NeoLookupSelection(child.overrideValueId!));
 
             int changed = 0;
             using var choicesSubscription = choices.OnChanged((_, _) => changed++);
 
             Assert.IsTrue(choices.Add("v-a"));
             Assert.IsFalse(choices.Add("v-a"));
+            ISet<NeoLookupSelection> writable = choices;
+            INeoReadOnlySet<NeoLookupSelection> view = choices.AsReadOnly();
+            var a = new NeoLookupSelection("v-a");
+            var b = new NeoLookupSelection("v-b");
+            Assert.IsFalse(writable.Add(a));
+            Assert.IsFalse(view.TryWritable(out _));
+            Assert.IsTrue(view.TryGetValue(a, out var stored));
+            Assert.AreEqual("v-a", stored.valueId);
+            Assert.IsFalse(view.TryGetValue(b, out _));
+            writable.SymmetricExceptWith(new[] { b, b });
+            Assert.IsTrue(view.SetEquals(new[] { a, b }));
+            Assert.AreEqual(1, choices.RemoveWhere(item => item.valueId == "v-b"));
+            int previousChanges = changed;
+            Assert.AreEqual(0, choices.RemoveWhere(item => item.valueId == "v-b"));
+            Assert.AreEqual(previousChanges, changed);
             Assert.IsTrue(choices.Contains("v-a"));
             Assert.AreEqual(1, choices.Count);
             var firstSelected = choiceNode.GetFirstSelected();
@@ -479,6 +604,12 @@ namespace NeoCompose.Tests
             choices.Add("v-b");
             Assert.AreEqual("v-b", choiceNode.GetFirstSelected()!.overrideValueId);
             Assert.AreNotSame(firstSelected, choiceNode.GetFirstSelected());
+            choices.Add("v-a");
+            long before = client.WriteRevision;
+            Assert.AreEqual(2, choices.RemoveWhere(item => view.Count == (item.valueId == "v-b" ? 2 : 1)));
+            Assert.AreEqual(before + 1, client.WriteRevision);
+            Assert.AreEqual(0, view.Count);
+            choices.Add("v-b");
             choices.Clear();
             Assert.IsNull(choiceNode.GetFirstSelected());
             Assert.AreEqual(0, choices.Count);

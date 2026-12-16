@@ -21,7 +21,7 @@ namespace Assets.Scripts.Neo
 
         bool TryWritable(out Root writable);
 
-        NeoReadOnlyList<IReadOnlyHero?> Heroes { get; }
+        NeoReadOnlyList<IReadOnlyHero?>? Heroes { get; }
 
         string Manifest { get; }
 
@@ -45,7 +45,7 @@ namespace Assets.Scripts.Neo
 
         IReadOnlyHero? FavoriteHero { get; }
 
-        NeoReadOnlyLookupSet<IReadOnlyHero> Party { get; }
+        NeoReadOnlyLookupSet<IReadOnlyHero>? Party { get; }
 
         NeoReadOnlySet<int> Lucky { get; }
 
@@ -148,31 +148,40 @@ namespace Assets.Scripts.Neo
             return TryWritable<Root>(out writable);
         }
 
-        public virtual NeoList<Hero?> Heroes
+        public virtual NeoList<Hero?>? Heroes
         {
             get
             {
-                if (TryReadDetached("Heroes", out _))
+                if (TryReadDetached("Heroes", out var detachedValue))
                 {
+                    if (detachedValue is null) return null;
                     if (TryGetDetachedView<NeoList<Hero?>>("Heroes", out var detachedView)) return detachedView;
                     return DetachedList<Hero?>("Heroes", entry => NeoGeneratedTypesSupport.ReadNSPropertyClass(client, entry, false, true, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.Hero.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.Hero.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.Hero.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => ((NeoMemberClass)child).value?.value is null ? null : child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::Assets.Scripts.Neo.Hero.CreateWritable(client, writableChild) : global::Assets.Scripts.Neo.Hero.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("Root.Heroes"), () => IsReadOnly);
                 }
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Heroes");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoList<Hero?>>("Heroes", memberNode, out var cached)) return cached;
                 return CacheStoredView("Heroes", memberNode, new NeoList<Hero?>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Heroes"), (client, child) => ((NeoMemberClass)child).value?.value is null ? null : child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::Assets.Scripts.Neo.Hero.CreateWritable(client, writableChild) : global::Assets.Scripts.Neo.Hero.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("Root.Heroes"), () => IsReadOnly));
             }
+            set
+            {
+                ThrowIfReadOnly("Root.Heroes");
+                NeoGeneratedTypesSupport.SetValue(writableNode, "Heroes", NeoGeneratedTypesSupport.CollectionValue(client, writableNode.Get<NeoMember>("Heroes"), value));
+            }
         }
 
-        NeoReadOnlyList<IReadOnlyHero?> IReadOnlyRoot.Heroes
+        NeoReadOnlyList<IReadOnlyHero?>? IReadOnlyRoot.Heroes
         {
             get
             {
-                if (TryReadDetached("Heroes", out _))
+                if (TryReadDetached("Heroes", out var detachedValue))
                 {
+                    if (detachedValue is null) return null;
                     if (TryGetDetachedView<NeoReadOnlyList<IReadOnlyHero?>>("Heroes", out var detachedView)) return detachedView;
                     return DetachedReadOnlyList<IReadOnlyHero?>("Heroes", entry => NeoGeneratedTypesSupport.ReadNSPropertyClass(client, entry, false, false, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.Hero.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.Hero.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.Hero.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => ((NeoMemberClass)child).value?.value is null ? null : global::Assets.Scripts.Neo.Hero.Create(client, (NeoMemberClass)child));
                 }
                 var memberNode = node.Get<NeoMemberList>("Heroes");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoReadOnlyList<IReadOnlyHero?>>("Heroes", memberNode, out var cached)) return cached;
                 return CacheStoredView("Heroes", memberNode, new NeoReadOnlyList<IReadOnlyHero?>(client, memberNode, (client, child) => ((NeoMemberClass)child).value?.value is null ? null : global::Assets.Scripts.Neo.Hero.Create(client, (NeoMemberClass)child)));
             }
@@ -431,11 +440,12 @@ namespace Assets.Scripts.Neo
             }
         }
 
-        public virtual NeoLookupSet<IReadOnlyHero> Party
+        public virtual NeoLookupSet<IReadOnlyHero>? Party
         {
             get
             {
                 var memberNode = writableNode.Get<NeoMemberLookupWritable>("Party");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoLookupSet<IReadOnlyHero>>("Party", memberNode, out var cached)) return cached;
                 return CacheStoredView("Party", memberNode, new NeoLookupSet<IReadOnlyHero>(client, memberNode, () => writableNode.GetOrCreateLookup("Party"), child => child is NeoMemberClassWritable writableChild ? global::Assets.Scripts.Neo.Hero.CreateWritable(client, writableChild) : global::Assets.Scripts.Neo.Hero.Create(client, (NeoMemberClass)child), () => ThrowIfReadOnly("Root.Party"), () => IsReadOnly));
             }
@@ -447,15 +457,16 @@ namespace Assets.Scripts.Neo
                 {
                     foreach (var selected in value) ids.Add(NeoGeneratedTypesSupport.LookupSelectionId(selected.valueId));
                 }
-                NeoGeneratedTypesSupport.SetValue(writableNode, "Party", NeoGeneratedTypesSupport.Value(ids.ToArray()));
+                NeoGeneratedTypesSupport.SetValue(writableNode, "Party", NeoGeneratedTypesSupport.Value(value is null ? null : ids.ToArray()));
             }
         }
 
-        NeoReadOnlyLookupSet<IReadOnlyHero> IReadOnlyRoot.Party
+        NeoReadOnlyLookupSet<IReadOnlyHero>? IReadOnlyRoot.Party
         {
             get
             {
                 var memberNode = node.Get<NeoMemberLookup>("Party");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoReadOnlyLookupSet<IReadOnlyHero>>("Party", memberNode, out var cached)) return cached;
                 return CacheStoredView("Party", memberNode, new NeoReadOnlyLookupSet<IReadOnlyHero>(client, memberNode, child => child is NeoMemberClassWritable writableChild ? global::Assets.Scripts.Neo.Hero.CreateWritable(client, writableChild) : global::Assets.Scripts.Neo.Hero.Create(client, (NeoMemberClass)child)));
             }
@@ -579,7 +590,7 @@ namespace Assets.Scripts.Neo
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoList<Hero?>> Heroes = new("Heroes");
+            public static readonly NeoField<NeoList<Hero?>?> Heroes = new("Heroes");
 
             public static readonly NeoField<string> Manifest = new("Manifest");
 
@@ -603,7 +614,7 @@ namespace Assets.Scripts.Neo
 
             public static readonly NeoField<IReadOnlyHero?> FavoriteHero = new("FavoriteHero");
 
-            public static readonly NeoField<NeoLookupSet<IReadOnlyHero>> Party = new("Party");
+            public static readonly NeoField<NeoLookupSet<IReadOnlyHero>?> Party = new("Party");
 
             public static readonly NeoField<NeoSet<int>> Lucky = new("Lucky");
 

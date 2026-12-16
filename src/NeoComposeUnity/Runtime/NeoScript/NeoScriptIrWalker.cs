@@ -356,6 +356,8 @@ namespace NeoCompose.Runtime.NeoScript
                 case SelectFunction select:
                     return AnyPointer(select.info.collectionPointer, predicate)
                         || AnyPointer(select.info.function.instructions, predicate);
+                case CollectionBuiltinFunction builtin:
+                    return AnyPointer(builtin.info.target.pointer, predicate) || AnyPointer(builtin.info.args, predicate);
                 case CollectionQueryFunction query:
                     return Optional(query.info.capacity, predicate) || Optional(query.info.equality?.comparer, predicate)
                         || Optional(query.info.ordering?.comparer, predicate) || AnyPointer(query.info.collectionPointer, predicate)

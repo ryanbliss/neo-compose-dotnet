@@ -10118,101 +10118,105 @@ namespace NeoCompose.Tests
         {
           ""type"": ""forEach"",
           ""binding"": {
-            ""id"": ""#foreach117#key"",
+            ""id"": ""__foreach:pair:#foreach117#key"",
             ""typeInfo"": {
-              ""type"": 3,
-              ""required"": true
+              ""type"": 7,
+              ""required"": true,
+              ""classId"": ""system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1"",
+              ""typeArguments"": {
+                ""0"": {
+                  ""type"": 3,
+                  ""required"": true
+                },
+                ""1"": {
+                  ""type"": 6,
+                  ""required"": true,
+                  ""entryTypeInfo"": {
+                    ""type"": 2,
+                    ""required"": true
+                  }
+                }
+              }
             },
             ""readonly"": true,
             ""writability"": ""local""
           },
           ""collectionPointer"": {
-            ""type"": ""function"",
-            ""function"": {
-              ""type"": ""select"",
-              ""info"": {
-                ""collectionPointer"": {
-                  ""type"": ""variable"",
-                  ""variableId"": ""#foreach117#collection""
-                },
-                ""function"": {
-                  ""compilerRevision"": 20,
-                  ""source"": {
-                    ""name"": ""Probe.TypedBindings"",
-                    ""uri"": ""Probe.neo"",
-                    ""coordinateSpace"": ""file""
-                  },
-                  ""parameters"": [
-                    {
-                      ""id"": ""__foreach_key__"",
-                      ""typeInfo"": {
-                        ""type"": 3,
-                        ""required"": true
-                      },
-                      ""pointer"": {
-                        ""type"": ""value"",
-                        ""value"": {
-                          ""typeInfo"": {
-                            ""type"": 3,
-                            ""required"": true
-                          },
-                          ""value"": null
-                        }
-                      }
-                    },
-                    {
-                      ""id"": ""__foreach_value__"",
-                      ""typeInfo"": {
-                        ""type"": 6,
-                        ""required"": true,
-                        ""entryTypeInfo"": {
-                          ""type"": 2,
-                          ""required"": true
-                        }
-                      },
-                      ""pointer"": {
-                        ""type"": ""value"",
-                        ""value"": {
-                          ""typeInfo"": {
-                            ""type"": 6,
-                            ""required"": true,
-                            ""entryTypeInfo"": {
-                              ""type"": 2,
-                              ""required"": true
-                            }
-                          },
-                          ""value"": null
-                        }
-                      }
-                    }
-                  ],
-                  ""instructions"": [
-                    {
-                      ""type"": ""return"",
-                      ""pointer"": {
-                        ""type"": ""variable"",
-                        ""variableId"": ""__foreach_key__""
-                      }
-                    }
-                  ],
-                  ""typeInfo"": {
-                    ""type"": 3,
-                    ""required"": true
-                  }
+            ""type"": ""sequenceConversion"",
+            ""operation"": ""dictionaryPairs"",
+            ""pointer"": {
+              ""type"": ""variable"",
+              ""variableId"": ""#foreach117#collection""
+            },
+            ""collectionType"": {
+              ""type"": 5,
+              ""required"": true,
+              ""entryTypeInfo"": {
+                ""type"": 6,
+                ""required"": true,
+                ""entryTypeInfo"": {
+                  ""type"": 2,
+                  ""required"": true
                 }
               }
             }
           },
           ""collectionTypeInfo"": {
-            ""type"": 6,
+            ""type"": 22,
             ""required"": true,
-            ""entryTypeInfo"": {
-              ""type"": 3,
-              ""required"": true
-            },
-            ""readOnly"": true
+            ""interfaceId"": ""system_d1413390-a2a6-4137-a8f8-e931da847345"",
+            ""typeArguments"": {
+              ""system_b0cbeea1-21c9-4164-b6de-20f4f3fbbfa2"": {
+                ""type"": 7,
+                ""required"": true,
+                ""classId"": ""system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1"",
+                ""typeArguments"": {
+                  ""0"": {
+                    ""type"": 3,
+                    ""required"": true
+                  },
+                  ""1"": {
+                    ""type"": 6,
+                    ""required"": true,
+                    ""entryTypeInfo"": {
+                      ""type"": 2,
+                      ""required"": true
+                    }
+                  }
+                }
+              }
+            }
           },
           ""instructions"": [
+            {
+              ""type"": ""variable"",
+              ""variable"": {
+                ""id"": ""#foreach117#key"",
+                ""typeInfo"": {
+                  ""type"": 3,
+                  ""required"": true
+                },
+                ""pointer"": {
+                  ""type"": ""keyOf"",
+                  ""keyOf"": {
+                    ""pointer"": {
+                      ""type"": ""variable"",
+                      ""variableId"": ""__foreach:pair:#foreach117#key""
+                    },
+                    ""key"": {
+                      ""type"": ""value"",
+                      ""value"": {
+                        ""typeInfo"": {
+                          ""type"": 3,
+                          ""required"": true
+                        },
+                        ""value"": ""Key""
+                      }
+                    }
+                  }
+                }
+              }
+            },
             {
               ""type"": ""variable"",
               ""variable"": {
@@ -10254,13 +10258,18 @@ namespace NeoCompose.Tests
                           ""keyOf"": {
                             ""pointer"": {
                               ""type"": ""variable"",
-                              ""variableId"": ""#foreach117#collection""
+                              ""variableId"": ""__foreach:pair:#foreach117#key""
                             },
                             ""key"": {
-                              ""type"": ""variable"",
-                              ""variableId"": ""#foreach117#key""
-                            },
-                            ""storedKey"": true
+                              ""type"": ""value"",
+                              ""value"": {
+                                ""typeInfo"": {
+                                  ""type"": 3,
+                                  ""required"": true
+                                },
+                                ""value"": ""Value""
+                              }
+                            }
                           }
                         }
                       ],
@@ -11691,6 +11700,7 @@ namespace NeoCompose.Tests
         ""recordIds"": [
           ""builtin:Root"",
           ""pending:class:Probe.neo:Probe"",
+          ""system_7c6a9613-4cbf-4a2e-be67-9e853d6726e1"",
           ""system_d1413390-a2a6-4137-a8f8-e931da847345""
         ],
         ""typeNames"": [""IEnumerable""]

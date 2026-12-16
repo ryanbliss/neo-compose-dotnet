@@ -21,7 +21,7 @@ namespace NeoCompose.Tests.P127TypesParity
 
         bool TryWritable(out NlNest writable);
 
-        NeoReadOnlyList<NeoReadOnlyList<int>> Val { get; }
+        NeoReadOnlyList<NeoReadOnlyList<int>>? Val { get; }
     }
 
     public partial class NlNest : NeoGeneratedClassValue, IReadOnlyNlNest
@@ -100,21 +100,28 @@ namespace NeoCompose.Tests.P127TypesParity
             return TryWritable<NlNest>(out writable);
         }
 
-        public NeoList<NeoList<int>> Val
+        public NeoList<NeoList<int>>? Val
         {
             get
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Val");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoList<NeoList<int>>>("Val", memberNode, out var cached)) return cached;
                 return CacheStoredView("Val", memberNode, new NeoList<NeoList<int>>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Val"), (client, child) => new NeoList<int>(client, (NeoMemberList)child, () => (NeoMemberListWritable)child, (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item), () => ThrowIfReadOnly("Item"), () => IsReadOnly), item => NeoGeneratedTypesSupport.Value(item), () => ThrowIfReadOnly("NlNest.Val"), () => IsReadOnly));
             }
+            set
+            {
+                ThrowIfReadOnly("NlNest.Val");
+                NeoGeneratedTypesSupport.SetValue(writableNode, "Val", NeoGeneratedTypesSupport.CollectionValue(client, writableNode.Get<NeoMember>("Val"), value));
+            }
         }
 
-        NeoReadOnlyList<NeoReadOnlyList<int>> IReadOnlyNlNest.Val
+        NeoReadOnlyList<NeoReadOnlyList<int>>? IReadOnlyNlNest.Val
         {
             get
             {
                 var memberNode = node.Get<NeoMemberList>("Val");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoReadOnlyList<NeoReadOnlyList<int>>>("Val", memberNode, out var cached)) return cached;
                 return CacheStoredView("Val", memberNode, new NeoReadOnlyList<NeoReadOnlyList<int>>(client, memberNode, (client, child) => new NeoReadOnlyList<int>(client, (NeoMemberList)child, (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."))));
             }
@@ -124,7 +131,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoList<NeoList<int>>> Val = new("Val");
+            public static readonly NeoField<NeoList<NeoList<int>>?> Val = new("Val");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()

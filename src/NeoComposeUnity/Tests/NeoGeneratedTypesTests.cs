@@ -619,10 +619,11 @@ namespace NeoCompose.Tests
         {
             var app = LoadGeneratedClient(out _);
 
-            app.Save.Heroes.Add(new Hero(Name: "Ada", Health: 7));
+            app.Client.save.GetOrCreateCollection<NeoMemberListWritable>("Heroes");
+            app.Save.Heroes!.Add(new Hero(Name: "Ada", Health: 7));
 
-            Assert.AreEqual(1, app.Save.Heroes.Count);
-            var hero = app.Save.Heroes[0];
+            Assert.AreEqual(1, app.Save.Heroes!.Count);
+            var hero = app.Save.Heroes![0];
             Assert.IsNotNull(hero);
             Assert.AreEqual("Ada", hero!.Name);
             Assert.AreEqual(7, hero.Health);
@@ -685,7 +686,8 @@ namespace NeoCompose.Tests
         {
             var app = LoadGeneratedClient(out _);
             var hero = new Hero(Path: new[] { new NeoVector3(1, 2, 3) });
-            app.Save.Heroes.Add(hero);
+            app.Client.save.GetOrCreateCollection<NeoMemberListWritable>("Heroes");
+            app.Save.Heroes!.Add(hero);
             var previous = hero.Path;
             var parent = JsonConvert.DeserializeObject<ObjectMemberValue>(
                 JsonConvert.SerializeObject(hero.WritableBackingNode.value))!;
@@ -715,7 +717,8 @@ namespace NeoCompose.Tests
                 Path: new[] { new NeoVector3(4, 5, 6) });
             var sessionPosition = hero.Position;
             var sessionPath = hero.Path;
-            app.Save.Heroes.Add(hero);
+            app.Client.save.GetOrCreateCollection<NeoMemberListWritable>("Heroes");
+            app.Save.Heroes!.Add(hero);
             Assert.AreNotSame(sessionPosition, hero.Position);
             Assert.AreNotSame(sessionPath, hero.Path);
             Assert.AreSame(hero.Path, hero.Path);
@@ -1280,10 +1283,11 @@ namespace NeoCompose.Tests
                 assetRoot.Score = scoreBefore + 1);
             StringAssert.Contains("Root.Score", setterError!.Message);
 
-            Assert.DoesNotThrow(() => Assert.GreaterOrEqual(assetRoot.Heroes.Count, 0));
+            Assert.IsNull(assetRoot.Heroes);
             var collectionError = Assert.Throws<System.InvalidOperationException>(() =>
-                assetRoot.Heroes.Clear());
+                assetRoot.Heroes = null);
             StringAssert.Contains("Root.Heroes", collectionError!.Message);
+            Assert.Throws<System.InvalidOperationException>(() => assetRoot.Lucky.Clear());
 
             Assert.IsFalse(app.Save.IsReadOnly);
             Assert.IsTrue(app.Save.TryWritable(out Root writableRoot));
@@ -1291,7 +1295,12 @@ namespace NeoCompose.Tests
 
             app.Save.Score = scoreBefore + 1;
             Assert.AreEqual(scoreBefore + 1, app.Save.Score);
-            Assert.DoesNotThrow(() => app.Save.Heroes.Clear());
+            Assert.IsNull(app.Save.Heroes);
+            app.Client.save.GetOrCreateCollection<NeoMemberListWritable>("Heroes");
+            Assert.DoesNotThrow(() => app.Save.Heroes!.Clear());
+            Assert.AreEqual(0, app.Save.Heroes!.Count);
+            app.Save.Heroes = null;
+            Assert.IsNull(app.Save.Heroes);
         }
 
         [Test]
@@ -1658,7 +1667,8 @@ namespace NeoCompose.Tests
                 transient.valueId!,
                 out _));
 
-            app.Save.Heroes.Add(transient);
+            app.Client.save.GetOrCreateCollection<NeoMemberListWritable>("Heroes");
+            app.Save.Heroes!.Add(transient);
 
             Assert.IsTrue(app.Client.TryGetValueOwnership(
                 transient.valueId!,
@@ -1674,17 +1684,18 @@ namespace NeoCompose.Tests
             var hero = new Hero(Name: "Session-owned", Health: 4);
             string sourceId = hero.valueId!;
 
-            app.Session.Heroes.Add(hero);
-            Assert.AreEqual(sourceId, app.Session.Heroes[app.Session.Heroes.Count - 1]!.valueId);
+            app.Client.session.GetOrCreateCollection<NeoMemberListWritable>("Heroes");
+            app.Session.Heroes!.Add(hero);
+            Assert.AreEqual(sourceId, app.Session.Heroes![app.Session.Heroes!.Count - 1]!.valueId);
 
-            int index = app.Session.Heroes.Count - 1;
-            Assert.DoesNotThrow(() => app.Session.Heroes[index] = hero);
+            int index = app.Session.Heroes!.Count - 1;
+            Assert.DoesNotThrow(() => app.Session.Heroes![index] = hero);
 
             var ex = Assert.Throws<System.InvalidOperationException>(
-                () => app.Session.Heroes.Add(hero))!;
+                () => app.Session.Heroes!.Add(hero))!;
             StringAssert.Contains("type 'Hero' is already owned by 'Root.Heroes[", ex.Message);
             StringAssert.Contains("Call Clone()", ex.Message);
-            Assert.AreEqual(sourceId, app.Session.Heroes[index]!.valueId);
+            Assert.AreEqual(sourceId, app.Session.Heroes![index]!.valueId);
         }
 
         [Test]
@@ -1694,12 +1705,13 @@ namespace NeoCompose.Tests
             var hero = new Hero(Name: "Save-owned", Health: 7);
             string sourceId = hero.valueId!;
 
-            app.Save.Heroes.Add(hero); // parentless Session -> Save promotion
+            app.Client.save.GetOrCreateCollection<NeoMemberListWritable>("Heroes");
+            app.Save.Heroes!.Add(hero); // parentless Session -> Save promotion
             Assert.IsTrue(app.Client.TryGetValueOwnership(sourceId, out var ownership));
             Assert.AreEqual(NeoValueOwnership.Save, ownership);
 
             var ex = Assert.Throws<System.InvalidOperationException>(
-                () => app.Save.Heroes.Add(hero))!;
+                () => app.Save.Heroes!.Add(hero))!;
             StringAssert.Contains("type 'Hero' is already owned by 'Root.Heroes[", ex.Message);
             StringAssert.Contains("Call Clone()", ex.Message);
         }
@@ -1823,8 +1835,9 @@ namespace NeoCompose.Tests
             clone.Name = "Clone";
             Assert.AreEqual("Original", source.Name);
             Assert.AreEqual("Clone", clone.Name);
-            Assert.DoesNotThrow(() => app.Session.Heroes.Add(clone));
-            Assert.AreEqual(clone.valueId, app.Session.Heroes[app.Session.Heroes.Count - 1]!.valueId);
+            app.Client.session.GetOrCreateCollection<NeoMemberListWritable>("Heroes");
+            Assert.DoesNotThrow(() => app.Session.Heroes!.Add(clone));
+            Assert.AreEqual(clone.valueId, app.Session.Heroes![app.Session.Heroes!.Count - 1]!.valueId);
         }
 
         [Test]

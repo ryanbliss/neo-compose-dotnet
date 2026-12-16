@@ -49,7 +49,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         public void Set(string[]? selectedIds)
         {
-            if (member.Requirement == NeoMemberRequirementKind.Required && (selectedIds is null || selectedIds.Length == 0))
+            if (member.Requirement == NeoMemberRequirementKind.Required && (selectedIds is null || (member.Selection != NeoMemberSelectionKind.Multi && selectedIds.Length == 0)))
             {
                 throw new System.ArgumentNullException(
                     nameof(selectedIds),

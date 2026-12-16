@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.86.0] - 2026-12-16
+
+- Use typed dictionary keys, positional records, read-only collection interfaces, live views and the expanded dictionary and set APIs with the matching Neo Compose CLI. Regenerate the project export and C# together.
+- Generated nullable collections now return null for an absent value. Check for null before reading or mutating them. Writable nullable fields support whole-value assignment and clearing.
+- Replacing a stored entry releases its old value. Whole assignments can move entries within the same collection. NeoScript enumeration observes dictionary overwrites, skips removed dictionary and set entries and detects additions.
+- Generated C# calls retain constructed values returned through out parameters.
+
 ## [0.85.42] - 2026-12-16
 
 - The SDK and HelloWorld now compile in Unity 7000.0.0b1. IDE project files live outside the packages so Unity can restore them. Sprite imports use Unity 7’s physics outline setting while Unity 6 keeps its existing physics shape setting.

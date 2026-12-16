@@ -1,0 +1,33 @@
+/// Looks up values by key and enumerates key-value pairs.
+@id("system_833f0b8c-57db-4925-b776-ffa67187af9b")
+@system(kind: .ScriptRuntime)
+interface IDictionary<
+  @id("system_20ed3b47-effb-4aeb-b028-e51c63235aa8")
+  TKey,
+  @id("system_6f59188a-9cfc-41c0-ab94-07bcea902bbf")
+  TValue
+> : ICollection<KeyValuePair<TKey, TValue>> {
+  @id("system_c3c964bb-6341-483e-b4d3-f86af3008391")
+  ICollection<TKey> Keys { get; }
+
+  @id("system_d9905877-ac75-49d4-bd47-b7d97c57de7f")
+  ICollection<TValue> Values { get; }
+
+  @id("system_67e21816-e9d8-43bf-a3ba-e3fd808e03e3")
+  TValue GetItem(TKey key);
+
+  @id("system_43005e18-1a26-4b94-90ad-61a3c9ecf18f")
+  bool ContainsKey(TKey key);
+
+  @id("system_b4156864-83e0-40fe-9ce8-e6c35d1ebb32")
+  bool TryGetValue(TKey key, @maybeNullWhen(false) out TValue value);
+
+  @id("system_9d3753c3-2c9c-45ae-828d-87bea535f981")
+  void SetItem(TKey key, TValue value);
+
+  @id("system_685ec0f3-2709-480a-8201-ba4df1a4a9f6")
+  void Add(TKey key, TValue value);
+
+  @id("system_8dac4654-e707-4128-9c76-63a4495dbef3")
+  bool Remove(TKey key);
+}
