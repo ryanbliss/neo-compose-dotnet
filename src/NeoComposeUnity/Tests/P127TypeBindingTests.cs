@@ -116,6 +116,21 @@ namespace NeoCompose.Tests
             Assert.That(TypeBindings.PositionViolation(nullableClass, TypeBindingPosition.Stamp), Is.Null);
         }
 
+        [Test]
+        public void ClosedKeepsTheMapItIsGiven()
+        {
+            // The runtime walks a Dictionary of its own. A caller still reads the map it passed.
+            var given = new System.Collections.ObjectModel.ReadOnlyDictionary<string, TypeBinding>(
+                new Dictionary<string, TypeBinding>(System.StringComparer.OrdinalIgnoreCase)
+                {
+                    ["T"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)),
+                });
+            TypeBinding list = TypeBinding.Closed(new TypeHead(MemberKind.List, true), given);
+            Assert.That(list.Bindings, Is.SameAs(given));
+            Assert.That(list.Bindings!.ContainsKey("t"), Is.True);
+            Assert.That(list, Is.EqualTo(TypeBinding.Closed(new TypeHead(MemberKind.List, true), new Dictionary<string, TypeBinding>(given))));
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void ForwardedTypeInfosKeepTheirNullability(bool required)

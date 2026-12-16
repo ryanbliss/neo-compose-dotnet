@@ -41,9 +41,22 @@ namespace NeoCompose.Runtime
             // mutable state, by position. A parameter bound from one is tainted.
             internal readonly Dictionary<object, bool[]> ArgumentTaint =
                 new(NeoScript.NSGetterEvaluator.ReferenceEqualityComparer.Instance);
+
+            /// <summary>Empties the scope for the next root.</summary>
+            internal void Reset()
+            {
+                Parent = null;
+                RootId = null!;
+                OwnRows.Clear();
+                MutableRows.Clear();
+                MutableObjects.Clear();
+                TaintedLocals.Clear();
+                ArgumentTaint.Clear();
+            }
         }
 
         private SavedValueScope? savedValueScope;
+        private SavedValueScope? spareSavedValueScope;
         private ReadFrame? readFrame;
 
         // Script scopes hold no client, so the materializing one is static.
@@ -51,28 +64,51 @@ namespace NeoCompose.Runtime
         private static NeoClient? localTaintClient;
 
         /// <param name="rootOwnership">The store <paramref name="rootId"/>'s expansion installs into.</param>
-        private IDisposable BeginSavedValueScope(string rootId, NeoValueOwnership rootOwnership)
+        private SavedValueCapture BeginSavedValueScope(string rootId, NeoValueOwnership rootOwnership)
         {
-            NeoClient? outerTaintClient = localTaintClient;
-            // Only a Save or User root keeps what a scope measures
-            // (CollectSavedValues). Any other root measures nothing unless a
-            // measured root encloses it, which its own scope shields.
-            if (savedValueScope is null && rootOwnership is not (NeoValueOwnership.Save or NeoValueOwnership.User))
-            {
-                localTaintClient = this;
-                return new NeoDisposableAction(() => localTaintClient = outerTaintClient);
-            }
-            var scope = new SavedValueScope { Parent = savedValueScope, RootId = rootId };
-            var frame = new ReadFrame { Parent = readFrame };
-            savedValueScope = scope;
-            readFrame = frame;
+            var capture = new SavedValueCapture(this);
             localTaintClient = this;
-            return new NeoDisposableAction(() =>
+            // An unmeasured root still shields any measured outer replay.
+            if (savedValueScope is null && rootOwnership is not (NeoValueOwnership.Save or NeoValueOwnership.User))
+                return capture;
+            var scope = spareSavedValueScope ?? new SavedValueScope();
+            spareSavedValueScope = null;
+            scope.Parent = savedValueScope;
+            scope.RootId = rootId;
+            savedValueScope = scope;
+            readFrame = new ReadFrame { Parent = readFrame };
+            return capture;
+        }
+
+        private readonly struct SavedValueCapture : IDisposable
+        {
+            private readonly NeoClient client;
+            private readonly NeoClient? outerTaintClient;
+            private readonly ReadFrame? outerFrame;
+
+            internal SavedValueCapture(NeoClient client)
             {
-                savedValueScope = scope.Parent;
-                readFrame = frame.Parent;
+                this.client = client;
+                outerTaintClient = localTaintClient;
+                outerFrame = client.readFrame;
+            }
+
+            public void Dispose()
+            {
                 localTaintClient = outerTaintClient;
-            });
+                if (client.savedValueScope is not { } scope)
+                    return;
+                client.savedValueScope = scope.Parent;
+                client.readFrame = outerFrame;
+                // The expansion took its own set of saved ids before unwinding.
+                if (!client.isInitializingVirtualInstanceValues || client.spareSavedValueScope is not null
+                    || scope.OwnRows.Count > 64)
+                {
+                    return;
+                }
+                scope.Reset();
+                client.spareSavedValueScope = scope;
+            }
         }
 
         /// <summary>Whether reads are being attributed: a root is materializing.</summary>

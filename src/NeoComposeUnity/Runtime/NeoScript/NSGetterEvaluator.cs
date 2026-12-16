@@ -222,13 +222,23 @@ namespace NeoCompose.Runtime.NeoScript
         /// graph directly instead of rediscovering every parent by scanning the
         /// complete and continually growing Session store.
         /// </summary>
-        internal void RegisterConstructedParents(
+        /// <returns>The empty or consumed table the next construction can reuse.</returns>
+        internal Dictionary<string, string> RegisterConstructedParents(
             Dictionary<string, string> parentByChildId)
         {
+            // The first graph can hand over its index intact. Later graphs
+            // may adopt an escaped or parentless root and must record that.
+            if (parentByChildId.Count != 0 && _constructedParentByChildId is null
+                && _escapedRootIds is not { Count: > 0 } && _parentlessAllocatedRootIds is not { Count: > 0 })
+            {
+                _constructedParentByChildId = parentByChildId;
+                return new Dictionary<string, string>(Math.Min(parentByChildId.Count, 64));
+            }
             foreach (var pair in parentByChildId)
             {
                 RegisterConstructedParent(pair.Key, pair.Value);
             }
+            return parentByChildId;
         }
 
         internal void RegisterConstructedParent(
@@ -12152,7 +12162,8 @@ namespace NeoCompose.Runtime.NeoScript
         private static IDictionary<string, object?> ToObjectDict(
             string rowId,
             NeoValueOwnership ownership,
-            IDictionary<string, string> dict)
+            // The concrete type: enumerating the interface boxes an enumerator per row.
+            Dictionary<string, string> dict)
         {
             var result = new NeoObjectRecord(rowId, ownership, dict.Count) { fields = dict };
             foreach (var kvp in dict)

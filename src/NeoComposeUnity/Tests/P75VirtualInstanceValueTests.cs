@@ -4919,6 +4919,14 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void ReplaysInTestsVerifyTheirPlacementShortcuts()
+        {
+            Assert.IsTrue(
+                NeoClient.VerifiesReplayShortcuts,
+                "VerifyReplayShortcutsDuringTests did not run for this namespace.");
+        }
+
+        [Test]
         public void PersistedNestedSparseRootAtItsVirtualIdReplaysAfterItsParent()
         {
             string nestedId;

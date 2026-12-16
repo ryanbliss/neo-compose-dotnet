@@ -1013,7 +1013,7 @@ namespace NeoCompose.Runtime
                 client,
                 returnTypeInfo,
                 genericEnv,
-                new HashSet<string>());
+                visitingMembers: null);
             // Only a bare class T return admits default(T); nested slots stay strict.
             if (returnTypeInfo.type == MemberKind.Generic && returnType.required
                 && !NeoTypeRules.IsValueKind(returnType.type))
@@ -1028,7 +1028,7 @@ namespace NeoCompose.Runtime
                     client,
                     argumentTypes[i],
                     genericEnv,
-                    new HashSet<string>());
+                    visitingMembers: null);
             }
             argumentTypes = resolved;
             return returnType;
@@ -1454,27 +1454,23 @@ namespace NeoCompose.Runtime
                 client,
                 typeInfo,
                 genericEnv,
-                new HashSet<string>());
+                visitingMembers: null);
         }
 
+        /// <param name="visitingMembers">
+        /// The binding members being resolved above this type, or null when
+        /// there are none: most types reach no binding member, so the set is
+        /// made by the first one that does.
+        /// </param>
         private static TypeInfo ResolveInvocationTypeInfo(
             NeoClient client,
             TypeInfo typeInfo,
             IReadOnlyDictionary<string, NeoGenericEnvEntry> genericEnv,
-            HashSet<string> visitingMembers,
+            HashSet<string>? visitingMembers,
             BindingTypeProjection projection = BindingTypeProjection.Read)
         {
             if (TupleTypeInfo.From(typeInfo) is { } tuple)
-            {
-                TupleElementTypeInfo[] elements = TupleTypeInfo.MapElements(tuple.elements,
-                    element => ResolveInvocationTypeInfo(client, element, genericEnv, visitingMembers, projection));
-                return ReferenceEquals(elements, tuple.elements) ? tuple : new TupleTypeInfo
-                {
-                    type = MemberKind.Tuple,
-                    required = tuple.required,
-                    elements = elements,
-                };
-            }
+                return ResolveInvocationTupleTypeInfo(client, tuple, genericEnv, visitingMembers, projection);
             if (typeInfo.type == MemberKind.Generic)
             {
                 string? genericParamId = typeInfo switch
@@ -1504,7 +1500,7 @@ namespace NeoCompose.Runtime
                     client,
                     bindingMember,
                     NeoGenericResolution.BindingEnv(genericEnv, binding),
-                    visitingMembers, projection);
+                    visitingMembers ?? new HashSet<string>(), projection);
                 resolved.required = NeoGeneratedTypesSupport.ClosedSlotRequired(
                     resolved,
                     declaredNullable: !typeInfo.required,
@@ -1700,12 +1696,31 @@ namespace NeoCompose.Runtime
             return typeInfo;
         }
 
+        // Its own method so only a tuple allocates the lambda's captures.
+        // Written inside ResolveInvocationTypeInfo, every call allocated them.
+        private static TypeInfo ResolveInvocationTupleTypeInfo(
+            NeoClient client,
+            TupleTypeInfo tuple,
+            IReadOnlyDictionary<string, NeoGenericEnvEntry> genericEnv,
+            HashSet<string>? visitingMembers,
+            BindingTypeProjection projection)
+        {
+            TupleElementTypeInfo[] elements = TupleTypeInfo.MapElements(tuple.elements,
+                element => ResolveInvocationTypeInfo(client, element, genericEnv, visitingMembers, projection));
+            return ReferenceEquals(elements, tuple.elements) ? tuple : new TupleTypeInfo
+            {
+                type = MemberKind.Tuple,
+                required = tuple.required,
+                elements = elements,
+            };
+        }
+
         private static Dictionary<string, TypeInfo>?
             ResolveInvocationTypeArguments(
                 NeoClient client,
                 IReadOnlyDictionary<string, TypeInfo>? typeArguments,
                 IReadOnlyDictionary<string, NeoGenericEnvEntry> genericEnv,
-                HashSet<string> visitingMembers,
+                HashSet<string>? visitingMembers,
             BindingTypeProjection projection = BindingTypeProjection.Read)
         {
             if (typeArguments is null)

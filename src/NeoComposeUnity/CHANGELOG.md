@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.85.41] - 2026-12-15
+
+- Constructor replay takes about 27% less time on a project load and 37% less on a later full replay, and a load's replay allocates 38% less memory. On our test export (15,038 stored rows), the replay pass of a load takes 1.17 s in the editor where it took 1.61 s, and a second full replay on the same client takes 0.94 s where it took 1.49 s. That is half the 2.38 s a load's replay took in 0.85.38. Replay installs the same values under the same ids. A root whose rows are all stored now replays once per load where it could replay several times, so the client can hold a few replayed rows in a different internal order.
+
 ## [0.85.40] - 2026-12-15
 
 - Closing a save releases the root and arguments cached in shared NeoScript frames. Clearing or destroying a tile renderer also detaches its neighbor matcher so Unity's cached rule tiles can no longer retain the closed world.

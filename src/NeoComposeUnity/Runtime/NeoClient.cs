@@ -1239,6 +1239,14 @@ namespace NeoCompose.Runtime
         // throwaway graph at deterministic ids, so it gets a private context.
         private NeoScript.NSGetterEvaluator.Context? sharedEvaluationContext;
         internal const int SharedRowCacheLimit = 8192;
+        // Holds the frame stack every replay's private context runs on
+        // during a load, which drops it when it ends. A replay is
+        // synchronous: a nested one finishes before the root that started it
+        // continues, so their frames stack like any other calls.
+        private NeoScript.NSGetterEvaluator.Context? replayFrameFamily;
+        internal NeoScript.NSGetterEvaluator.Context? ReplayFrameFamily => isInitializingVirtualInstanceValues
+            ? replayFrameFamily ??= new NeoScript.NSGetterEvaluator.Context(this, null, null)
+            : null;
 #if NEO_COMPOSE_PROFILING
         private static readonly Unity.Profiling.ProfilerMarker EvaluationRowRefreshMarker = new("NeoCompose.Evaluation.RefreshRow");
 #endif
@@ -1473,6 +1481,15 @@ namespace NeoCompose.Runtime
         }
 
         private HashSet<string>? capturedValueReads;
+        // Stands in for a capture whose ids nothing reads back, such as a
+        // replay root's with no capture around it. It stays empty: it only
+        // keeps a capture open for the code that checks for one.
+        private readonly HashSet<string> unreadValueReads = new();
+
+        /// <summary>The open capture's set, or null when nothing reads its ids back.</summary>
+        private HashSet<string>? ConsumedValueReads =>
+            ReferenceEquals(capturedValueReads, unreadValueReads) ? null : capturedValueReads;
+
         internal ValueReadCapture CaptureValueReads(HashSet<string> reads) => new(this, reads, true);
         internal ValueReadCapture SuppressValueReads() => new(this, null, false);
 
@@ -1495,8 +1512,8 @@ namespace NeoCompose.Runtime
             public void Dispose()
             {
                 client.capturedValueReads = previous;
-                if (propagate && reads is not null)
-                    previous?.UnionWith(reads);
+                if (propagate && reads is not null && client.ConsumedValueReads is { } consumed)
+                    consumed.UnionWith(reads);
                 // Effects a write inside the capture queued run once it ends.
                 client.DrainDeferredEffects();
             }
@@ -1600,6 +1617,27 @@ namespace NeoCompose.Runtime
         // generic body across reference instantiations, so each `as TValue`
         // inside it is a runtime type lookup. Typed callers cast once.
         internal bool TryGetValue(
+            NeoValueOwnership ownership, string id,
+            [NotNullWhen(true)] out MemberValue? value)
+        {
+            // Once published, a Session row wins over the initializer's
+            // staged default. Read it without making a node for a temporary
+            // id. A plan with no rows also falls through to this store.
+            if (isReplayingVirtualInstance && ownership == NeoValueOwnership.Session
+                && candidateReplay is null && (candidateReadPlan is null || candidateReadPlan.Rows.Count == 0)
+                && scriptWriteBatch is null && departedNodes.Count == 0
+                && ActiveSequenceOwners is null && getterValueReadCapture is null
+                && sessionData.values.TryGetValue(id, out value) && !value.IsRemoved)
+            {
+                NoteValueRead(id);
+                if (VerifiesReplayShortcuts && !(TryGetStagedOrCommittedValue(ownership, id, out MemberValue? full) && ReferenceEquals(full, value)))
+                    throw new InvalidOperationException($"Published Session row '{id}' is not the row a full read returns.");
+                return true;
+            }
+            return TryGetStagedOrCommittedValue(ownership, id, out value);
+        }
+
+        private bool TryGetStagedOrCommittedValue(
             NeoValueOwnership ownership, string id,
             [NotNullWhen(true)] out MemberValue? value)
         {
@@ -3557,7 +3595,7 @@ namespace NeoCompose.Runtime
                 sessionData.values.Add(value.id, value);
                 SyncValueNode(value.id);
                 RecordReplayAllocation(value.id);
-                IndexPlacementParent(NeoValueOwnership.Session, value);
+                IndexConstructedParent(value);
                 IndexLookupBindingRow(NeoValueOwnership.Session, value.id, value);
                 if (!string.IsNullOrEmpty(value.containerId))
                 {
@@ -5740,20 +5778,9 @@ namespace NeoCompose.Runtime
             bool readsOwnerParams = NeoGenericResolution.ReadsOwnerParams(this, member);
             if (!NeedsOwnedMemberContext(member) && !readsOwnerParams)
                 return member;
-            if (ResolveClassNode(classId).ResolveClosedOwnedMember(this, member) is { } closed)
-                return closed;
-            if (environments is null || !environments.TryGetValue(row, out var environment))
-            {
-                environment = InstanceEnvironment(row, sourceMember, classId);
-                if (environments is not null)
-                    environments[row] = environment;
-            }
-            // Metadata/template scans can precede a closed owning placement.
-            // Its later contextual walk supplies the binding and classifies the edge.
-            if (member is GenericMember generic
-                && (!environment.TryGetValue(generic.genericParamId, out var binding) || !binding.IsBound))
-                return member;
-            return NeoGenericResolution.SubstituteOwnedMember(this, member, environment, readsOwnerParams);
+            NeoClassNode node = ResolveClassNode(classId);
+            return node.ResolveClosedOwnedMember(this, member)
+                ?? node.ResolvePlacedMember(this, row, sourceMember, member, readsOwnerParams, environments);
         }
 
         /// <summary>
@@ -5974,7 +6001,8 @@ namespace NeoCompose.Runtime
             bool includeMaterializedChildren,
             SettledAggregateParameter parameter,
             [NotNullWhen(true)] out string? childValueId,
-            [NotNullWhen(true)] out Member? member)
+            [NotNullWhen(true)] out Member? member,
+            string? requiredChildId = null)
         {
             childValueId = null;
             member = null;
@@ -5988,8 +6016,10 @@ namespace NeoCompose.Runtime
             {
                 return false;
             }
-            member = ResolveOwnedMemberType(parent, sourceMember, parent.classId!, parameter.member);
             childValueId = token.Value<string>();
+            if (requiredChildId is not null && childValueId != requiredChildId)
+                return false;
+            member = ResolveOwnedMemberType(parent, sourceMember, parent.classId!, parameter.member);
             if (string.IsNullOrWhiteSpace(childValueId)
                 || member is not (ClassMember or ListMember or DictionaryMember or TupleMember))
             {
@@ -6054,21 +6084,16 @@ namespace NeoCompose.Runtime
             [NotNullWhen(true)] out Member? member)
         {
             member = null;
-            // Ordinary stored objects have no constructor-settled placements.
-            // Avoid resolving (and caching) their merged schema here: callers
-            // can extend project metadata before value inference runs.
-            if (string.IsNullOrEmpty(parent.classId)
-                || string.IsNullOrEmpty(parent.instanceConstructorId)
-                || parent.constructorArgs == null)
-            {
+            if (string.IsNullOrEmpty(parent.instanceConstructorId)
+                || SettledAggregateConstructor(parent) is not { } constructor)
                 return false;
-            }
-            foreach (var link in EnumerateConstructorSettledAggregateLinks(parent, sourceMember))
+            // Only close the member type for a link to the requested child.
+            foreach (var parameter in SettledAggregateParameters(constructor))
             {
-                if (link.valueId != childValueId)
-                    continue;
-                member = link.member;
-                return true;
+                if (TryGetSettledAggregateLink(
+                        parent, sourceMember, includeMaterializedChildren: false,
+                        parameter, out _, out member, childValueId))
+                    return true;
             }
             return false;
         }
@@ -6086,6 +6111,55 @@ namespace NeoCompose.Runtime
             if (ownership is NeoValueOwnership scope)
                 return TryGetValue(scope, childId, out MemberValue? child) ? child : null;
             return ResolveValueRow(childId);
+        }
+
+        /// <summary>
+        /// <see cref="ResolveClassChildRow"/> for a clone that reads every key
+        /// of one stored class row in turn. A key the row omits is answered by
+        /// a replay in progress or by the row's own expansion, and a row with
+        /// neither is asked to expand again for each such key, which costs a
+        /// placement inference every time. <paramref name="bare"/> remembers
+        /// that the row had neither for the previous key. It holds only while
+        /// nothing else runs: the caller must do no work between a call that
+        /// returns null and the next call for the same row.
+        /// </summary>
+        internal MemberValue? ResolveClonedClassChildRow(
+            ObjectMemberValue row,
+            string schemaKey,
+            ref bool bare)
+        {
+            if (bare)
+            {
+                string? storedId = null;
+                row.value?.TryGetValue(schemaKey, out storedId);
+                if (string.IsNullOrWhiteSpace(storedId)
+                    && !TryGetConstructorSettledAggregateChildValueId(row, schemaKey, out _))
+                {
+                    if (VerifiesReplayShortcuts && ResolveClassChildRow(row, schemaKey) is not null)
+                    {
+                        throw new System.InvalidOperationException(
+                            $"Class row '{row.id}' gained a child at '{schemaKey}' while a clone read its keys.");
+                    }
+                    return null;
+                }
+            }
+            MemberValue? child = ResolveClassChildRow(row, schemaKey);
+            bare = child is null && HasNoVirtualClassChildren(row.id);
+            return child;
+        }
+
+        /// <summary>Whether no replay in progress and no installed expansion answers any key of a class row.</summary>
+        private bool HasNoVirtualClassChildren(string id)
+        {
+            // A candidate replay prepares its roots by rules of its own.
+            if (candidateReplay is not null)
+                return false;
+            for (var graph = replayDefaultGraph; graph is not null; graph = graph.Parent)
+            {
+                if (graph.Holds(id))
+                    return false;
+            }
+            return !TryResolveVirtualClassChildren(id, out _) && !virtualValues.ContainsKey(id);
         }
 
         /// <summary>The id of the row <paramref name="row"/> holds at <paramref name="schemaKey"/>, stored, settled or virtual.</summary>
@@ -6160,36 +6234,37 @@ namespace NeoCompose.Runtime
         internal bool TryInferMemberForValueId(
             string valueId,
             [NotNullWhen(true)] out Member? member,
-            NeoValueOwnership? ownership = null)
-        {
-            // Most ids are indexed directly; only a walk needs the cycle guard.
-            if (TryInferDirectMemberForValueId(valueId, out member))
-                return true;
-            HashSet<string> visiting = RentIdSet();
-            try
-            {
-                return TryInferMemberForValueId(valueId, visiting, out member, ownership);
-            }
-            finally
-            {
-                ReturnIdSet(visiting);
-            }
-        }
+            NeoValueOwnership? ownership = null) =>
+            TryInferDirectMemberForValueId(valueId, out member)
+            || TryInferMemberForValueId(valueId, null, out member, ownership);
 
         private bool TryInferMemberForValueId(
             string valueId,
-            HashSet<string> visitingValueIds,
+            HashSet<string>? ancestors,
             [NotNullWhen(true)] out Member? member,
-            NeoValueOwnership? ownership = null)
+            NeoValueOwnership? ownership)
         {
-            if (!visitingValueIds.Add(valueId))
+            // A direct slot or a field settled without consulting its owner
+            // never recurses. Start the cycle guard at the first parent walk.
+            HashSet<string>? path = ancestors;
+            HashSet<string> Visiting()
+            {
+                if (path is null)
+                {
+                    path = RentIdSet();
+                    path.Add(valueId);
+                }
+                return path;
+            }
+
+            if (ancestors is not null && !ancestors.Add(valueId))
             {
                 member = null;
                 return false;
             }
             try
             {
-                if (TryInferDirectMemberForValueId(valueId, out member))
+                if (ancestors is not null && TryInferDirectMemberForValueId(valueId, out member))
                     return true;
                 if (VariantGraphs.TryGetValue(valueId, out VariantRecord? variant))
                 {
@@ -6201,9 +6276,9 @@ namespace NeoCompose.Runtime
                     member = virtualPlacement.member;
                     return true;
                 }
-                if (TryGetValue(valueId, out MemberValue? containedValue)
+                if (TryReadInferenceRow(valueId, out MemberValue? containedValue)
                     && !string.IsNullOrEmpty(containedValue.containerId)
-                    && TryInferMemberForValueId(containedValue.containerId!, visitingValueIds, out Member? containerMember, ownership)
+                    && TryInferMemberForValueId(containedValue.containerId!, Visiting(), out Member? containerMember, ownership)
                     && TryResolveCollectionEntryMember(containerMember) is Member containedMember)
                 {
                     member = containedMember;
@@ -6212,14 +6287,14 @@ namespace NeoCompose.Runtime
                 // An entry a held batch added is placed by its pending collection.
                 if (scriptWriteBatch?.TryGetEntryParent(valueId, out string? pendingParent) == true
                     && pendingParent is not null
-                    && TryInferMemberForValueId(pendingParent, visitingValueIds, out Member? pendingMember, ownership)
+                    && TryInferMemberForValueId(pendingParent, Visiting(), out Member? pendingMember, ownership)
                     && TryResolveCollectionEntryMember(pendingMember, ResolveValueRow(pendingParent)) is Member pendingEntry)
                 {
                     member = pendingEntry;
                     return true;
                 }
 
-                foreach (var parent in InferMemberParents(valueId))
+                foreach (var parent in ReplayInferenceParents(valueId))
                 {
                     Member? parentMember = null;
                     bool parentInferred = false;
@@ -6231,7 +6306,7 @@ namespace NeoCompose.Runtime
                             if (parent.Value.valueType is not null)
                                 parentMember = TypeRules.PayloadMemberOf(null, parent.Value);
                             else
-                                TryInferMemberForValueId(parent.Key, visitingValueIds, out parentMember, ownership);
+                                TryInferMemberForValueId(parent.Key, Visiting(), out parentMember, ownership);
                         }
                         return parentMember;
                     }
@@ -6293,6 +6368,13 @@ namespace NeoCompose.Runtime
                     member = constructorEntry;
                     return true;
                 }
+                // The three empty store probes would each record the same
+                // id. A replay capture collects a set and a mutable-read flag.
+                if (InfersWithoutWritableRows && ActiveSequenceOwners is null && getterValueReadCapture is null)
+                {
+                    NoteValueRead(valueId);
+                    return TryRetainedRootMember(valueId, ownership, out member);
+                }
                 // Only its store's binding names a runtime static's row.
                 foreach (NeoValueOwnership store in WritableStores)
                 {
@@ -6304,7 +6386,36 @@ namespace NeoCompose.Runtime
                 }
                 return TryRetainedRootMember(valueId, ownership, out member);
             }
-            finally { visitingValueIds.Remove(valueId); }
+            finally
+            {
+                if (ancestors is not null)
+                    ancestors.Remove(valueId);
+                else if (path is not null)
+                    ReturnIdSet(path);
+            }
+        }
+
+        private bool InfersWithoutWritableRows => isInitializingVirtualInstanceValues && InfersCommittedParents
+            && sessionData.values.Count == 0 && saveData.values.Count == 0 && userSource.userData.values.Count == 0
+            && scriptWriteBatch is null && departedNodes.Count == 0;
+
+        // On a new save the stored rows are already the whole overlay.
+        // They win over projected defaults and virtual rows, and the common
+        // pre-pass needs no value node just to inspect a container stamp.
+        private bool TryReadInferenceRow(string id, [NotNullWhen(true)] out MemberValue? row)
+        {
+            if (InfersWithoutWritableRows && data.values.TryGetValue(id, out row))
+            {
+                if (VerifiesReplayShortcuts)
+                {
+                    if (!TryGetValue(id, out MemberValue? actual) || !ReferenceEquals(actual, row))
+                        throw new System.InvalidOperationException($"Inference read the wrong authored row for '{id}'.");
+                }
+                else
+                    NoteValueRead(id);
+                return true;
+            }
+            return TryGetValue(id, out row);
         }
 
         internal bool TryInferDirectMemberForValueId(
@@ -6486,7 +6597,11 @@ namespace NeoCompose.Runtime
             return true;
         }
 
-        internal static MemberValue CloneValueRow(MemberValue row, bool sharesArrayEntries = false)
+        /// <param name="sharesArgumentTokens">
+        /// The clone holds the row's constructor argument tokens rather than
+        /// copies of them. See <see cref="CopyRowIdentity"/>.
+        /// </param>
+        internal static MemberValue CloneValueRow(MemberValue row, bool sharesArrayEntries = false, bool sharesArgumentTokens = false)
         {
             MemberValue clone = row switch
             {
@@ -6591,7 +6706,7 @@ namespace NeoCompose.Runtime
                 _ => throw new System.InvalidOperationException(
                     $"Unsupported save value row type '{row.GetType().Name}'."),
             };
-            CopyRowIdentity(row, clone);
+            CopyRowIdentity(row, clone, sharesArgumentTokens);
             return clone;
         }
 
@@ -6599,7 +6714,12 @@ namespace NeoCompose.Runtime
         /// Copies everything a row carries besides its value, so a clone or a
         /// retyped row keeps the original's identity, placement and provenance.
         /// </summary>
-        internal static void CopyRowIdentity(MemberValue row, MemberValue clone)
+        /// <param name="sharesArgumentTokens">
+        /// The clone's argument map is its own, but it holds the row's tokens.
+        /// Argument tokens are replaced in the map, never edited in place, so
+        /// this is safe once nothing reads the source row again.
+        /// </param>
+        internal static void CopyRowIdentity(MemberValue row, MemberValue clone, bool sharesArgumentTokens = false)
         {
             clone.id = row.id;
             clone.createdAt = row.createdAt;
@@ -6620,9 +6740,7 @@ namespace NeoCompose.Runtime
             clone.sourceValueId = row.sourceValueId;
             clone.constructorArgs = row.constructorArgs is null
                 ? null
-                : row.constructorArgs.ToDictionary(
-                    pair => pair.Key,
-                    pair => pair.Value?.DeepClone());
+                : CopyConstructorArgs(row.constructorArgs, sharesArgumentTokens);
             if (row.hasInstanceConstructorId)
             {
                 clone.instanceConstructorId = row.instanceConstructorId;
@@ -6656,6 +6774,15 @@ namespace NeoCompose.Runtime
                     valueId = comparer.valueId,
                 };
             clone.mark = row.mark;
+        }
+
+        // Same keys, order and default comparer as the ToDictionary copy it replaces.
+        private static Dictionary<string, JToken?> CopyConstructorArgs(Dictionary<string, JToken?> arguments, bool sharesTokens)
+        {
+            var copy = new Dictionary<string, JToken?>(arguments.Count);
+            foreach (var pair in arguments)
+                copy.Add(pair.Key, sharesTokens ? pair.Value : pair.Value?.DeepClone());
+            return copy;
         }
 
         /// <summary>
@@ -7157,7 +7284,10 @@ namespace NeoCompose.Runtime
             IndexCopiedListeners(ownership, id, null);
             RemoveListenerDefault(ownership, id);
             NoteEffectRowChange(ownership, id, null);
-            SyncValueNode(id);
+            if (ownership == NeoValueOwnership.Session)
+                SyncRemovedSessionValueNode(id);
+            else
+                SyncValueNode(id);
             UnindexPlacementParent(ownership, id);
             IndexLookupBindingRow(ownership, id, null);
             if (ownership == NeoValueOwnership.Session)
@@ -7504,10 +7634,17 @@ namespace NeoCompose.Runtime
                 ?? new HashSet<string>(rowIds);
             if (rowIdSet.Count == 0)
                 return;
+            // Most ids have no wrapper. Collect the few that do without
+            // copying each id's nodes into an array first.
             var staleNodes = new HashSet<NeoMember>();
             foreach (string rowId in rowIdSet)
             {
-                staleNodes.UnionWith(IndexedNodes(rowId));
+                if (!nodesByValueId.TryGetValue(rowId, out object? nodes))
+                    continue;
+                if (nodes is HashSet<NeoMember> set)
+                    staleNodes.UnionWith(set);
+                else
+                    staleNodes.Add((NeoMember)nodes);
             }
             var staleGenerated = new List<NeoGeneratedClassValue>();
             foreach (string rowId in rowIdSet)

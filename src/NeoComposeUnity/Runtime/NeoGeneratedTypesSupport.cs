@@ -3777,12 +3777,14 @@ namespace NeoCompose.Runtime
                     requireCompleteRoot,
                     trustedMaterialization,
                     trustedRootPlan);
+                return NeoTypeSources.PlaceConstructed(
+                    client, root, rows, scratch.stagedById,
+                    trustedMaterialization && client.IsReplayingVirtualInstance && scratch.pending.Count == 0);
             }
             finally
             {
                 ConstructedGraphScratch.Return(scratch);
             }
-            return NeoTypeSources.PlaceConstructed(client, root, rows);
         }
 
         /// <summary>
@@ -3799,7 +3801,7 @@ namespace NeoCompose.Runtime
             internal readonly Dictionary<string, MemberValue> stagedById = new();
             internal readonly HashSet<string> reachableStagedIds = new();
             internal readonly Dictionary<string, string> ownedByPath = new();
-            internal readonly Dictionary<string, string> parentByChildId = new();
+            internal Dictionary<string, string> parentByChildId = new();
             internal readonly List<PendingConstructorReference> pending = new();
             internal readonly HashSet<string> traversal = new();
             internal readonly List<(string valueId, Member member)> attachedRoots = new();
@@ -4054,7 +4056,7 @@ namespace NeoCompose.Runtime
                 }
                 if (scope.ExistingEvaluationContext is { } evaluationContext)
                 {
-                    evaluationContext.allocationTracker
+                    scratch.parentByChildId = evaluationContext.allocationTracker
                         .RegisterConstructedParents(parentByChildId);
                 }
             }
@@ -4354,7 +4356,8 @@ namespace NeoCompose.Runtime
                     throw new InvalidOperationException(
                         $"Constructed field '{path}' references missing aggregate value '{valueId}'.");
                 }
-                ValidateConstructedRowShape(client, member, source!, path, requireNonNull, env);
+                ValidateConstructedRowShape(client, member, source!, path, requireNonNull, env,
+                    trustedReplay: trustedMaterialization && client.IsReplayingVirtualInstance && !NeoClient.VerifiesReplayShortcuts);
                 pending.Add(new PendingConstructorReference
                 {
                     sourceValueId = valueId,
@@ -4432,9 +4435,6 @@ namespace NeoCompose.Runtime
                         // A slot whose arguments name its owner's params
                         // (Box<List<T>> in a Hold<T>) reads them in the
                         // owner's environment, as the owned-member walk does.
-                        IReadOnlyDictionary<string, NeoGenericEnvEntry>? classEnv = classArguments is null
-                            ? null
-                            : NeoGenericResolution.SlotRowEnv(client, classMember, env, classRow.genericBindings, actualClassId);
                         ValidateConstructedClassRow(
                             client,
                             classRow,
@@ -4448,7 +4448,13 @@ namespace NeoCompose.Runtime
                             traversal,
                             referenceOwnershipByPath,
                             trustedMaterialization: trustedMaterialization,
-                            knownClassPlan: ResolveRuntimeClassPlan(client, actualClassId, classEnv, classArguments));
+                            knownClassPlan: ResolveSlotClassPlan(
+                                client,
+                                classMember,
+                                actualClassId,
+                                env,
+                                classRow.genericBindings,
+                                classArguments));
                         break;
                     }
                 case TupleMember tupleMember
@@ -4516,8 +4522,10 @@ namespace NeoCompose.Runtime
                             entryMember,
                             env);
                         bool isUnordered = client.IsUnorderedList(listMember);
-                        var memberIds = new List<string>(listRow.value);
-                        if (isUnordered)
+                        // Pending imports replace entries only after validation.
+                        // An ordered list can therefore read its array in place.
+                        var memberIds = isUnordered ? new List<string>(listRow.value) : null;
+                        if (memberIds is not null)
                         {
                             // A low-level generated constructor may already carry
                             // canonical unordered membership on staged rows. The
@@ -4533,14 +4541,16 @@ namespace NeoCompose.Runtime
                                 }
                             }
                         }
-                        for (int index = 0; index < memberIds.Count; index++)
+                        int count = memberIds?.Count ?? listRow.value.Length;
+                        for (int index = 0; index < count; index++)
                         {
+                            string childId = memberIds is null ? listRow.value[index] : memberIds[index];
                             bool childIsTrustedStaged = trustedMaterialization
-                                && stagedById.ContainsKey(memberIds[index]);
+                                && stagedById.ContainsKey(childId);
                             ValidateConstructedValueLink(
                                 client,
                                 entryMember,
-                                memberIds[index],
+                                childId,
                                 childIsTrustedStaged
                                     ? null
                                     : isUnordered
@@ -4566,7 +4576,7 @@ namespace NeoCompose.Runtime
                                     ? listRow.id
                                     : null);
                         }
-                        if (isUnordered)
+                        if (memberIds is not null)
                         {
                             // Unordered List payload is only the present/null
                             // discriminator; membership lives on entry rows.
@@ -4590,14 +4600,15 @@ namespace NeoCompose.Runtime
                             client,
                             entryMember,
                             env);
-                        foreach (string key in new List<string>(dictionaryRow.value.Keys))
+                        foreach (var pair in dictionaryRow.value)
                         {
+                            string key = pair.Key;
                             bool childIsTrustedStaged = trustedMaterialization
-                                && stagedById.ContainsKey(dictionaryRow.value[key]);
+                                && stagedById.ContainsKey(pair.Value);
                             ValidateConstructedValueLink(
                                 client,
                                 entryMember,
-                                dictionaryRow.value[key],
+                                pair.Value,
                                 childIsTrustedStaged
                                     ? null
                                     : ReplaceFieldValueId(dictionaryRow, key),
@@ -4642,7 +4653,8 @@ namespace NeoCompose.Runtime
             MemberValue row,
             string path,
             bool requireNonNull,
-            IReadOnlyDictionary<string, NeoGenericEnvEntry> env)
+            IReadOnlyDictionary<string, NeoGenericEnvEntry> env,
+            bool trustedReplay = false)
         {
             if (member is ClassMember comparerSlot && row is PayloadMemberValue { value: { } comparerPayload }
                 && row.valueType is { } comparerType && client.TypeRules.Box(comparerType).Kind == NeoBoxFormKind.Comparer)
@@ -4717,9 +4729,9 @@ namespace NeoCompose.Runtime
                     throw new InvalidOperationException(
                         $"Constructed Class field '{path}' has incompatible runtime class '{actualClassId}'.");
                 }
-                // A constructed slot admits the row as the server's
-                // stored-value graph does, which passes a null row.
-                if (classRow.value is not null
+                // A compiled initializer already checked its constructed
+                // arguments. Keep the runtime class and null checks above.
+                if (!trustedReplay && classRow.value is not null
                     && classMember.DeclaredInterfaceId is null
                     && classMember.classArguments is { Count: > 0 })
                 {
@@ -5672,7 +5684,8 @@ namespace NeoCompose.Runtime
             IReadOnlyList<RuntimeConstructorField> fields,
             NeoScript.NSGetterEvaluator.Context ctx,
             Action<NeoScript.NSGetterEvaluator.Context, int>? evaluateFieldValues = null,
-            bool replayDefaultRoot = false)
+            bool replayDefaultRoot = false,
+            IReadOnlyDictionary<string, JToken?>? replayedArguments = null)
         {
             NeoClient client = resolved.client;
             var hostOut = NeoOutArgument.Bind(ref argumentValues, resolved.link.record?.argumentTypes ?? Array.Empty<FunctionArgumentTypeInfo>());
@@ -5774,7 +5787,8 @@ namespace NeoCompose.Runtime
                         argumentValues,
                         root.id,
                         ctx,
-                        scope);
+                        scope,
+                        replayedArguments);
                     ReplayImmutableMembers(client, root, ctx);
                 }
                 catch
@@ -5810,7 +5824,8 @@ namespace NeoCompose.Runtime
             object?[] argumentValues,
             string rootValueId,
             NeoScript.NSGetterEvaluator.Context ctx,
-            NeoConstructionScope scope)
+            NeoConstructionScope scope,
+            IReadOnlyDictionary<string, JToken?>? replayedArguments)
         {
             if (!client.TryGetValue(
                     NeoValueOwnership.Session,
@@ -5826,7 +5841,7 @@ namespace NeoCompose.Runtime
                 SerializeConstructionProvenanceArgs(
                     client,
                     resolved.link.record,
-                    CollectConstructionProvenanceArgs(client, resolved, argumentValues, ctx, deferLiterals: false, scope)));
+                    CollectConstructionProvenanceArgs(client, resolved, argumentValues, ctx, deferLiterals: false, scope, replayedArguments: replayedArguments)));
         }
 
         /// <summary>
@@ -5843,7 +5858,14 @@ namespace NeoCompose.Runtime
         /// or <see cref="OmittedArgument"/>. With
         /// <paramref name="deferLiterals"/>, a local array or tuple of literal
         /// leaves is recorded as a copy, so a construction that never attaches
-        /// never publishes argument rows or serializes its literals.
+        /// never publishes argument rows or serializes its literals. A stored
+        /// replay decoded its arguments from <paramref name="replayedArguments"/>,
+        /// the recipe it replays, so a structured value records as the token
+        /// it was decoded from. Serializing the value would only respell that
+        /// token: a delegate gains the properties decoding derived, and a
+        /// vector's whole numbers gain a fraction. The two recipes share the
+        /// token: a recipe changes by replacing an entry, never by editing a
+        /// token.
         /// </summary>
         private static object?[] CollectConstructionProvenanceArgs(
             NeoClient client,
@@ -5852,7 +5874,8 @@ namespace NeoCompose.Runtime
             NeoScript.NSGetterEvaluator.Context ctx,
             bool deferLiterals,
             NeoConstructionScope? construction = null,
-            NeoScript.NeoScriptObject? detached = null)
+            NeoScript.NeoScriptObject? detached = null,
+            IReadOnlyDictionary<string, JToken?>? replayedArguments = null)
         {
             ConstructorRecord? record = resolved.link.record;
             if (record is null || record.argumentTypes.Length == 0)
@@ -5962,6 +5985,12 @@ namespace NeoCompose.Runtime
                 else if (value is object?[] entries && IsLiteralLeafArray(entries))
                 {
                     recorded[index] = deferLiterals ? CloneLiteralLeafArray(entries) : entries;
+                }
+                else if (replayedArguments is not null
+                    && replayedArguments.TryGetValue(NeoClient.ConstructorParameterId(record, index), out JToken? replayed)
+                    && replayed is not null)
+                {
+                    recorded[index] = replayed;
                 }
                 else
                 {
@@ -6787,7 +6816,8 @@ namespace NeoCompose.Runtime
             string? constructorId,
             NeoDeclaredConstructorArgument[] arguments,
             IReadOnlyDictionary<string, TypeBinding>? classArguments,
-            IReadOnlyDictionary<string, TypeBinding>? storedGenericBindings)
+            IReadOnlyDictionary<string, TypeBinding>? storedGenericBindings,
+            IReadOnlyDictionary<string, JToken?>? replayedArguments = null)
         {
             return EvaluateDeclaredConstructorCore(
                 client,
@@ -6798,7 +6828,8 @@ namespace NeoCompose.Runtime
                 classArguments,
                 storedGenericBindings,
                 out _,
-                replayStoredInstance: true);
+                replayStoredInstance: true,
+                replayedArguments);
         }
 
         /// <summary>
@@ -6845,7 +6876,8 @@ namespace NeoCompose.Runtime
             IReadOnlyDictionary<string, TypeBinding>? classArguments,
             IReadOnlyDictionary<string, TypeBinding>? storedGenericBindings,
             out NeoScript.NSGetterEvaluator.Context ctx,
-            bool replayStoredInstance = false)
+            bool replayStoredInstance = false,
+            IReadOnlyDictionary<string, JToken?>? replayedArguments = null)
         {
             if (client is null)
                 throw new ArgumentNullException(nameof(client));
@@ -6899,7 +6931,12 @@ namespace NeoCompose.Runtime
                 null,
                 null,
                 valueOwnership: NeoValueOwnership.Session);
-            ctx = ctx.WithRoot(NeoScriptValueMarshaller.ResolveRoot(client, ctx));
+            // A replay drops its context with its root. Its frames have all
+            // exited by then, so a load's next root can run on the same stack.
+            if (replayStoredInstance && client.ReplayFrameFamily is { } family)
+                ctx.ShareFrames(family);
+            // No frame has seen the new context, so its root binds in place.
+            ctx.BindRoot(NeoScriptValueMarshaller.ResolveRoot(client, ctx));
 
             object?[] argumentValues = resolved.NewArgumentValues();
             for (int i = 0; i < arguments.Length; i++)
@@ -6918,7 +6955,8 @@ namespace NeoCompose.Runtime
                 argumentValues,
                 callSiteFields,
                 ctx,
-                replayDefaultRoot: replayStoredInstance);
+                replayDefaultRoot: replayStoredInstance,
+                replayedArguments: replayedArguments);
         }
 
         /// <summary>
@@ -9758,7 +9796,7 @@ namespace NeoCompose.Runtime
             return resolved;
         }
 
-        private static IReadOnlyDictionary<string, NeoGenericEnvEntry>
+        internal static IReadOnlyDictionary<string, NeoGenericEnvEntry>
             ResolveRuntimeInstanceEnv(
             NeoClient client,
             string classId,
@@ -9893,6 +9931,44 @@ namespace NeoCompose.Runtime
                     cache.constructedClassPlans[(classId, argumentsKey)] = resolved;
             }
             return resolved;
+        }
+
+        /// <summary>
+        /// <see cref="ResolveRuntimeClassPlan"/> for a class row in
+        /// <paramref name="slot"/>. A plan is cached by its class and
+        /// arguments, and only building one reads the environment the slot's
+        /// row resolves in, so that environment is resolved on a miss alone.
+        /// </summary>
+        private static RuntimeClassPlan ResolveSlotClassPlan(
+            NeoClient client,
+            Member? slot,
+            string classId,
+            IReadOnlyDictionary<string, NeoGenericEnvEntry>? ownerEnv,
+            IReadOnlyDictionary<string, TypeBinding>? stamp,
+            IReadOnlyDictionary<string, TypeBinding>? classArguments)
+        {
+            if (classArguments is null)
+                return ResolveRuntimeClassPlan(client, classId);
+            ConstructorSchemaCache cache = ConstructorSchemaCaches.GetOrCreateValue(client);
+            lock (cache.gate)
+            {
+                if (classArguments.Count == 0)
+                {
+                    if (cache.classPlans.TryGetValue(classId, out RuntimeClassPlan? plain))
+                        return plain;
+                }
+                else if (cache.constructedClassPlans.TryGetValue(
+                    (classId, new GenericBindingsKey(classArguments)),
+                    out RuntimeClassPlan? constructed))
+                {
+                    return constructed;
+                }
+            }
+            return ResolveRuntimeClassPlan(
+                client,
+                classId,
+                NeoGenericResolution.SlotRowEnv(client, slot, ownerEnv, stamp, classId),
+                classArguments);
         }
 
         /// <param name="ownerPath">
@@ -10140,13 +10216,13 @@ namespace NeoCompose.Runtime
             Dictionary<string, TypeBinding>? stamp = (member.defaultValue as ObjectMemberValueBase)?.genericBindings;
             IReadOnlyDictionary<string, TypeBinding>? classArguments =
                 client.SlotClassArguments(member, effectiveClassId, stamp);
-            RuntimeClassPlan classPlan = classArguments is null
-                ? ResolveRuntimeClassPlan(client, effectiveClassId)
-                : ResolveRuntimeClassPlan(
-                    client,
-                    effectiveClassId,
-                    NeoGenericResolution.SlotRowEnv(client, member, env, stamp, effectiveClassId),
-                    classArguments);
+            RuntimeClassPlan classPlan = ResolveSlotClassPlan(
+                client,
+                member,
+                effectiveClassId,
+                env,
+                stamp,
+                classArguments);
             // A constructed slot admits the default's class as the server's
             // default construction does, once its params are known bound.
             if (member.DeclaredInterfaceId is null && member.classArguments is { Count: > 0 })
@@ -10274,11 +10350,15 @@ namespace NeoCompose.Runtime
             // The clone takes this dictionary and adds its defaulted members.
             var result = new Dictionary<string, string>((source.value?.Count ?? 0) + plan.defaultedMemberCount);
             IReadOnlyDictionary<string, NeoGenericEnvEntry> env = plan.genericEnv;
+            // Nothing runs between two keys the source omits, so a source
+            // that could not answer one is not asked again for the next.
+            bool sourceIsBare = false;
             foreach (MergedSchemaEntry entry in plan.schema)
             {
-                MemberValue? sourceRow = client.ResolveClassChildRow(
+                MemberValue? sourceRow = client.ResolveClonedClassChildRow(
                     source,
-                    entry.schemaKey);
+                    entry.schemaKey,
+                    ref sourceIsBare);
                 if (sourceRow is null && source.value?.TryGetValue(entry.schemaKey, out string sourceValueId) == true)
                     throw new InvalidOperationException($"Class default '{path}.{entry.schemaKey}' references missing value '{sourceValueId}'.");
                 if (sourceRow is null || sourceRow.IsRemoved)
@@ -10611,13 +10691,13 @@ namespace NeoCompose.Runtime
                         var classArguments = client.SlotClassArguments(classMember, classId, sourceValue.genericBindings);
                         // The clone's environment reads the slot's arguments
                         // in the owner's (env), as the server clone does.
-                        RuntimeClassPlan classPlan = classArguments is null
-                            ? ResolveRuntimeClassPlan(client, classId)
-                            : ResolveRuntimeClassPlan(
-                                client,
-                                classId,
-                                NeoGenericResolution.SlotRowEnv(client, classMember, env, sourceValue.genericBindings, classId),
-                                classArguments);
+                        RuntimeClassPlan classPlan = ResolveSlotClassPlan(
+                            client,
+                            classMember,
+                            classId,
+                            env,
+                            sourceValue.genericBindings,
+                            classArguments);
                         ObjectMemberValue clone = CreateWritableClassValueRow(
                             client,
                             classId,

@@ -67,6 +67,21 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
+        /// Clears a node's Session row after the Session store removed
+        /// <paramref name="id"/>. Only that store's slot changed, so the
+        /// node's other slots still hold and need no second lookup.
+        /// </summary>
+        private void SyncRemovedSessionValueNode(string id)
+        {
+            if (!valueNodes.TryGetValue(id, out NeoValueNode node))
+                return;
+            node.session = null;
+            node.retainedRoot = null;
+            if (node.save is null && node.user is null && node.virtualRow is null && node.Asset(data) is null)
+                DropValueNode(node);
+        }
+
+        /// <summary>
         /// Points a node at the row a store write just set. Only that
         /// store's slot changed, so the node's other slots still hold.
         /// </summary>

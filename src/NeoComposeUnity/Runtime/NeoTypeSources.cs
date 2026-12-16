@@ -933,14 +933,14 @@ namespace NeoCompose.Runtime
                         return false;
                 }
             }
-            IReadOnlyDictionary<string, TypeBinding>? leftArguments = left.Bindings;
-            IReadOnlyDictionary<string, TypeBinding>? rightArguments = right.Bindings;
+            Dictionary<string, TypeBinding>? leftArguments = left.BindingMap;
+            Dictionary<string, TypeBinding>? rightArguments = right.BindingMap;
             if (ReferenceEquals(leftArguments, rightArguments))
                 return true;
             // Equality reads a missing map as an empty one.
             if (leftArguments is null || rightArguments is null)
                 return false;
-            using IEnumerator<KeyValuePair<string, TypeBinding>> others = rightArguments.GetEnumerator();
+            using Dictionary<string, TypeBinding>.Enumerator others = rightArguments.GetEnumerator();
             foreach (KeyValuePair<string, TypeBinding> pair in leftArguments)
             {
                 if (!others.MoveNext() || others.Current.Key != pair.Key || !SpelledAlike(pair.Value, others.Current.Value))
@@ -1041,6 +1041,53 @@ namespace NeoCompose.Runtime
                 && concrete.Bindings is { Count: > 0 }
                 && ClosedClassId(concrete) != node.Id;
             return !spellsArgument && !NamesSource(position.Sourced, position.TemplateClassId);
+        }
+
+        /// <summary>
+        /// Whether a replay's <paramref name="rows"/> already sit as their
+        /// instance <paramref name="root"/> places them. The replay placed
+        /// them under a temporary root of the root's class that read no
+        /// param, so they do when all three hold. The root reads no param at
+        /// <paramref name="position"/>, so it types its rows as the temporary
+        /// root did. No row's typeSource names a row, which would be one of
+        /// the replay's temporary ones. No stored object or boxed row sits
+        /// among them at an id of its own, where its own stamp or type would
+        /// type the rows under it.
+        /// </summary>
+        private static bool SitsAsReplayed(
+            NeoClient client,
+            MemberValue root,
+            NeoTypeSourcePosition position,
+            IReadOnlyDictionary<string, MemberValue> rows,
+            HashSet<string> footprint)
+        {
+            if (position.TemplateClassId is not null
+                || root.classId is not string classId
+                || !ReadsNoParam(
+                    client.ResolveClassNode(classId),
+                    root,
+                    root.genericBindings,
+                    position,
+                    IsBindingNodePlacement(client, position.Placement)))
+            {
+                return false;
+            }
+            foreach (MemberValue row in rows.Values)
+            {
+                if (row.typeSource?.ValueId is not null)
+                    return false;
+            }
+            foreach (string id in footprint)
+            {
+                if (id != root.id
+                    && !rows.ContainsKey(id)
+                    && client.TryGetValue(id, out MemberValue? stored)
+                    && (stored is ObjectMemberValue || stored.valueType is not null))
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         /// <summary>
@@ -1217,8 +1264,8 @@ namespace NeoCompose.Runtime
         private static Dictionary<string, TypeBinding> ConcreteClassEnv(NeoClient client, string classId, TypeBinding concrete)
         {
             var slotArguments = new Dictionary<string, TypeBinding>(StringComparer.Ordinal);
-            if (concrete.Kind == TypeBindingKind.Closed && concrete.Bindings is not null)
-                foreach (KeyValuePair<string, TypeBinding> pair in concrete.Bindings)
+            if (concrete.Kind == TypeBindingKind.Closed && concrete.BindingMap is not null)
+                foreach (KeyValuePair<string, TypeBinding> pair in concrete.BindingMap)
                     if (pair.Value.Kind != TypeBindingKind.Definition)
                         slotArguments[pair.Key] = pair.Value;
             if (ClosedClassId(concrete) == classId)
@@ -1532,8 +1579,12 @@ namespace NeoCompose.Runtime
             NeoTypeSource? typeSource = row.typeSource;
             if (typeSource is null)
             {
-                return ArgumentOfMember(client, member, paramId =>
-                    throw new InvalidOperationException($"Value \"{rowId}\" under member \"{member.id}\" is missing typeSource."));
+                // The memoized declared type is the member's own type when it
+                // names no param, without rebuilding it on every read.
+                DeclaredType declared = Declared(client, member);
+                if (declared.namesParam)
+                    throw new InvalidOperationException($"Value \"{rowId}\" under member \"{member.id}\" is missing typeSource.");
+                return declared.type;
             }
             return TypeSourceType(rowId, typeSource, typeSource.ValueId is string targetId ? lookup(targetId) : null);
         }
@@ -1775,9 +1826,9 @@ namespace NeoCompose.Runtime
             }
             if (type.Kind != TypeBindingKind.Closed)
                 throw new InvalidOperationException($"Value \"{rowId}\" resolves to an open type where its member declares {Key(declared)}.");
-            if (declared.Bindings is null)
+            if (declared.BindingMap is null)
                 return;
-            foreach (KeyValuePair<string, TypeBinding> pair in declared.Bindings)
+            foreach (KeyValuePair<string, TypeBinding> pair in declared.BindingMap)
             {
                 if (pair.Value.Kind == TypeBindingKind.Definition)
                     continue;
@@ -1903,9 +1954,9 @@ namespace NeoCompose.Runtime
         {
             if (type.Kind == TypeBindingKind.Open)
                 return type.Definition!.ClassId;
-            if (type.Bindings is not null)
-                foreach (TypeBinding inner in type.Bindings.Values)
-                    if (inner.Kind != TypeBindingKind.Definition && TemplateClassOf(inner) is string classId)
+            if (type.BindingMap is not null)
+                foreach (KeyValuePair<string, TypeBinding> pair in type.BindingMap)
+                    if (pair.Value.Kind != TypeBindingKind.Definition && TemplateClassOf(pair.Value) is string classId)
                         return classId;
             return null;
         }
@@ -2072,6 +2123,8 @@ namespace NeoCompose.Runtime
         /// by another replayed row or by a stored row the expansion overlaid,
         /// so no row outside the footprint leads to one. A nested root left
         /// outside it places its own rows when it replays.
+        /// Rows that already <see cref="SitsAsReplayed">sit as the replay
+        /// placed them</see> are left as they are.
         /// </summary>
         internal static void PlaceVirtual(
             NeoClient client,
@@ -2083,6 +2136,15 @@ namespace NeoCompose.Runtime
             NeoValueOwnership ownership,
             HashSet<string> footprint)
         {
+            Func<string, MemberValueBase?> lookup = id =>
+                id == root.id ? root
+                : rows.TryGetValue(id, out MemberValue? row) ? row
+                : client.TryGetValue(id, out MemberValue? stored) ? stored
+                : null;
+            NeoTypeSourcePosition? position = PlacedRowPosition(client, root.id, root, member, lookup);
+            bool asReplayed = position is not null && SitsAsReplayed(client, root, position, rows, footprint);
+            if (asReplayed && !NeoClient.VerifiesReplayShortcuts)
+                return;
             // Every replayed row is in the footprint.
             Func<string, bool> within = id => id == root.id || footprint.Contains(id);
             Dictionary<string, List<string>>? unordered = null;
@@ -2095,11 +2157,6 @@ namespace NeoCompose.Runtime
                     unordered[containerId] = entries = new List<string>();
                 entries.Add(row.id);
             }
-            Func<string, MemberValueBase?> lookup = id =>
-                id == root.id ? root
-                : rows.TryGetValue(id, out MemberValue? row) ? row
-                : client.TryGetValue(id, out MemberValue? stored) ? stored
-                : null;
             var graph = new RowsGraph(
                 id => rows.TryGetValue(id, out MemberValue? row) ? row : Linked(lookup(id), id),
                 id => unordered is not null && unordered.TryGetValue(id, out List<string>? entries)
@@ -2112,10 +2169,13 @@ namespace NeoCompose.Runtime
                 if (!rows.ContainsKey(requirement.RowId))
                     return;
                 placed.Add(requirement.RowId);
-                if (requirement.RowId != root.id)
-                    Apply(requirement);
+                if (requirement.RowId == root.id)
+                    return;
+                if (asReplayed && Changes(requirement))
+                    throw new InvalidOperationException($"Replayed value \"{requirement.RowId}\" sits differently under its root \"{root.id}\" than the replay placed it.");
+                Apply(requirement);
             };
-            Walk(client, graph, PlacedRowPosition(client, root.id, root, member, lookup), visit, within);
+            Walk(client, graph, position, visit, within);
             IReadOnlyDictionary<string, (string ParentId, Member ParentMember)>? replayParents = null;
             foreach (string rowId in rows.Keys)
                 PlaceDropped(rowId);
@@ -2182,8 +2242,66 @@ namespace NeoCompose.Runtime
         /// commit once the construction publishes: its typeSource may name
         /// a staged row.
         /// </summary>
-        internal static List<MemberValue>? PlaceConstructed(NeoClient client, ObjectMemberValue root, IReadOnlyList<MemberValue> rows) =>
-            PlaceConstructedRows(client, rows, new[] { OwnerlessPosition(root.id) });
+        /// <param name="staged">The rows by id, when preparing the graph already indexed them.</param>
+        /// <param name="localReplay">Whether a replay built every row here, so the rows may already sit as placed.</param>
+        internal static List<MemberValue>? PlaceConstructed(
+            NeoClient client, ObjectMemberValue root, IReadOnlyList<MemberValue> rows,
+            Dictionary<string, MemberValue>? staged = null, bool localReplay = false)
+        {
+            bool alreadyPlaced = localReplay && staged is not null && NeedsNoConstructionPlacement(client, root, staged);
+            if (alreadyPlaced && !NeoClient.VerifiesReplayShortcuts)
+                return null;
+            // Binding delegates added imported rows. An import must be read
+            // after commit and copied on change, never treated as staged.
+            if (staged is not null && staged.Count != rows.Count)
+            {
+                staged.Clear();
+                for (int i = 0; i < rows.Count; i++)
+                    staged.Add(rows[i].id, rows[i]);
+            }
+            return PlaceConstructedRows(client, rows, new[] { OwnerlessPosition(root.id) }, staged, alreadyPlaced);
+        }
+
+        // Without imports, boxes or recipes, the staged rows cover the
+        // whole construction. No class parameter can type a container if
+        // every class is non-generic. A stamped generic root is also fine
+        // when all its children are untyped leaves.
+        private static bool NeedsNoConstructionPlacement(
+            NeoClient client, ObjectMemberValue root, Dictionary<string, MemberValue> staged)
+        {
+            NeoClassNode owner = client.ResolveClassNode(root.classId!);
+            if ((owner.OwnParamIds.Length == 0) != (root.genericBindings is null))
+                return false;
+            foreach (MemberValue row in staged.Values)
+            {
+                if (row.typeSource is not null || row.valueType is not null || row.constructorArgs is not null)
+                    return false;
+                if (!ReferenceEquals(root, row))
+                {
+                    if (row.genericBindings is not null)
+                        return false;
+                    if (IsUntyped(row))
+                        continue;
+                    if (owner.DeclaresParam)
+                        return false;
+                    if (row is ObjectMemberValue && (row.classId is not string id || client.ResolveClassNode(id).DeclaresParam))
+                        return false;
+                }
+                if (row is ObjectMemberValue { value: { } fields })
+                {
+                    foreach (var field in fields)
+                        if (field.Value is not null && !staged.ContainsKey(field.Value))
+                            return false;
+                }
+                if (row is ArrayMemberValue { value: { } entries })
+                {
+                    foreach (string child in entries)
+                        if (child is not null && !staged.ContainsKey(child))
+                            return false;
+                }
+            }
+            return true;
+        }
 
         internal static List<MemberValue>? PlaceConstructedArgument(
             NeoClient client, string rootId, Member member, IReadOnlyList<MemberValue> rows) =>
@@ -2194,9 +2312,42 @@ namespace NeoCompose.Runtime
         {
             if (root.instanceConstructorId is not string constructorId
                 || root.constructorArgs is not { Count: > 0 }
-                || !client.TryGetConstructor(constructorId, out ConstructorRecord? constructor)
-                || !constructor.argumentTypes.Any(parameter =>
-                    parameter.type == MemberKind.Generic || ConstructorArgumentStoresRow(parameter)))
+                || !client.TryGetConstructor(constructorId, out ConstructorRecord? constructor))
+                return null;
+            // Only a recorded row can need placement. During replay, an
+            // argument borrowed from an immutable class or one of the root's
+            // own fields already has the placement ArgumentRow would keep.
+            bool replay = client.IsReplayingVirtualInstance;
+            bool needsPlacement = false;
+            bool scannedFields = false;
+            HashSet<string>? fieldIds = null;
+            for (int i = 0; i < constructor.argumentTypes.Length; i++)
+            {
+                FunctionArgumentTypeInfo parameter = constructor.argumentTypes[i];
+                if (parameter.type != MemberKind.Generic && !ConstructorArgumentStoresRow(parameter))
+                    continue;
+                if (replay)
+                {
+                    root.constructorArgs.TryGetValue(NeoClient.ConstructorParameterId(constructor, i), out JToken? token);
+                    if (NeoClient.ConstructorArgumentRowId(token) is not string id
+                        || client.IsAuthoredClassOwnedBy(id, NeoValueOwnership.Asset))
+                        continue;
+                    if (client.InfersCommittedParents && root.value is { } fields)
+                    {
+                        // One argument scans the fields. A second indexes
+                        // them, so a wide constructor stays linear.
+                        if (scannedFields)
+                            fieldIds ??= new HashSet<string>(fields.Values, StringComparer.Ordinal);
+                        scannedFields = true;
+                        if (fieldIds?.Contains(id) ?? fields.ContainsValue(id))
+                            continue;
+                    }
+                }
+                needsPlacement = true;
+                break;
+            }
+            // Tests place a replay's arguments anyway, and no row may change.
+            if (!needsPlacement && !(replay && NeoClient.VerifiesReplayShortcuts))
                 return null;
 
             MemberValueBase? Lookup(string id) => client.TryGetValue(NeoValueOwnership.Session, id, out MemberValue? row) ? row : null;
@@ -2217,17 +2368,22 @@ namespace NeoCompose.Runtime
                         root.typeSource.ValueId is string originId ? Lookup(originId) : null)), Lookup)!;
             PlaceClassRow(client, root, constructor.classId, position, root.typeSource is null,
                 null, (argument, _) => positions.Add(argument), Lookup, constructorArguments: true, fields: false, argumentRows: ArgumentRow);
-            return positions.Count == 0 ? null : PlaceConstructedRows(client, Array.Empty<MemberValue>(), positions);
+            return positions.Count == 0
+                ? null
+                : PlaceConstructedRows(client, Array.Empty<MemberValue>(), positions, alreadyPlaced: !needsPlacement);
         }
 
         private static List<MemberValue>? PlaceConstructedRows(
-            NeoClient client, IReadOnlyList<MemberValue> rows, IEnumerable<NeoTypeSourcePosition> positions)
+            NeoClient client, IReadOnlyList<MemberValue> rows, IEnumerable<NeoTypeSourcePosition> positions,
+            Dictionary<string, MemberValue>? index = null, bool alreadyPlaced = false)
         {
-            var staged = new Dictionary<string, MemberValue>(rows.Count, StringComparer.Ordinal);
+            var staged = index ?? new Dictionary<string, MemberValue>(rows.Count, StringComparer.Ordinal);
             Dictionary<string, List<string>>? unordered = null;
-            foreach (MemberValue row in rows)
+            for (int i = 0; i < rows.Count; i++)
             {
-                staged[row.id] = row;
+                MemberValue row = rows[i];
+                if (index is null)
+                    staged[row.id] = row;
                 if (row.containerId is not string containerId)
                     continue;
                 unordered ??= new Dictionary<string, List<string>>(StringComparer.Ordinal);
@@ -2236,15 +2392,29 @@ namespace NeoCompose.Runtime
                 entries.Add(row.id);
             }
             Dictionary<string, MemberValue>? imports = null;
+            MemberValue? Lookup(string id)
+            {
+                if (!staged.TryGetValue(id, out MemberValue? row)
+                    && (imports is null || !imports.TryGetValue(id, out row))
+                    && !client.TryGetValue(NeoValueOwnership.Session, id, out row))
+                    return null;
+                // Place never descends into an untyped leaf. A clean leaf
+                // needs neither a visit nor a place on the pending stack.
+                return !NeoClient.VerifiesReplayShortcuts && IsCleanReplayedLeaf(row) ? null : row;
+            }
+            bool IsCleanReplayedLeaf(MemberValue row) =>
+                client.IsReplayingVirtualInstance && row.typeSource is null
+                && row.genericBindings is null && row.valueType is null && IsUntyped(row);
             var graph = new RowsGraph(
-                id => staged.TryGetValue(id, out MemberValue? row) ? row
-                    : imports is not null && imports.TryGetValue(id, out MemberValue? copy) ? copy
-                    : client.TryGetValue(NeoValueOwnership.Session, id, out MemberValue? imported) ? imported : null,
+                Lookup,
                 id => unordered is not null && unordered.TryGetValue(id, out List<string>? entries)
                     ? entries
                     : client.EnumerateContainerMemberValueIds(NeoValueOwnership.Session, id));
             Walk(client, graph, positions, placed =>
             {
+                // Tests visit what a game skips, and none of it may change.
+                if ((alreadyPlaced || (placed.Row is MemberValue leaf && IsCleanReplayedLeaf(leaf))) && Changes(placed))
+                    throw new InvalidOperationException($"Constructed row '{placed.RowId}' still needs placement.");
                 if (staged.ContainsKey(placed.RowId) || !Changes(placed))
                 {
                     Apply(placed);
@@ -2441,10 +2611,10 @@ namespace NeoCompose.Runtime
 
         /// <summary>A declared type that names a param, read in <paramref name="env"/>: its open arms mark each param it names.</summary>
         private static TypeBinding InEnv(Member member, DeclaredType declared, IReadOnlyDictionary<string, TypeBinding> env) =>
-            Substitute(declared.type, open =>
-                env.TryGetValue(open.Param!, out TypeBinding? bound)
+            Substitute(declared.type, (member, env), static (read, open) =>
+                read.env.TryGetValue(open.Param!, out TypeBinding? bound)
                     ? bound
-                    : throw new InvalidOperationException($"Member '{member.id}' names param '{open.Param}', which its placement leaves unbound."));
+                    : throw new InvalidOperationException($"Member '{read.member.id}' names param '{open.Param}', which its placement leaves unbound."));
 
         /// <summary>
         /// The type <paramref name="member"/> declares, each param it names
@@ -2583,10 +2753,10 @@ namespace NeoCompose.Runtime
                     return false;
                 throw new InvalidOperationException($"A placed row's type names param '{type.Param}', which no owner binds.");
             }
-            if (type.Bindings is null)
+            if (type.BindingMap is null)
                 return false;
-            foreach (TypeBinding inner in type.Bindings.Values)
-                if (inner.Kind != TypeBindingKind.Definition && NamesSource(inner, templateClassId))
+            foreach (KeyValuePair<string, TypeBinding> pair in type.BindingMap)
+                if (pair.Value.Kind != TypeBindingKind.Definition && NamesSource(pair.Value, templateClassId))
                     return true;
             return false;
         }
@@ -2760,21 +2930,29 @@ namespace NeoCompose.Runtime
         // ------------------------------------------------------------------
 
         /// <summary><paramref name="binding"/> with each open arm <paramref name="resolve"/> answers replaced.</summary>
-        internal static TypeBinding Substitute(TypeBinding binding, Func<TypeBinding, TypeBinding?> resolve)
+        internal static TypeBinding Substitute(TypeBinding binding, Func<TypeBinding, TypeBinding?> resolve) =>
+            Substitute(binding, resolve, static (resolve, open) => resolve(open));
+
+        /// <summary>
+        /// <see cref="Substitute(TypeBinding, Func{TypeBinding, TypeBinding?})"/>
+        /// with what the resolver reads passed as <paramref name="state"/>, so
+        /// a caller on a per-row path allocates no closure.
+        /// </summary>
+        private static TypeBinding Substitute<TState>(TypeBinding binding, TState state, Func<TState, TypeBinding, TypeBinding?> resolve)
         {
             if (binding.Kind == TypeBindingKind.Open)
-                return resolve(binding) ?? binding;
-            if (binding.Kind != TypeBindingKind.Closed || binding.Bindings is null)
+                return resolve(state, binding) ?? binding;
+            if (binding.Kind != TypeBindingKind.Closed || binding.BindingMap is null)
                 return binding;
             Dictionary<string, TypeBinding>? bindings = null;
-            foreach (KeyValuePair<string, TypeBinding> pair in binding.Bindings)
+            foreach (KeyValuePair<string, TypeBinding> pair in binding.BindingMap)
             {
                 if (pair.Value.Kind == TypeBindingKind.Definition)
                     continue;
-                TypeBinding next = Substitute(pair.Value, resolve);
+                TypeBinding next = Substitute(pair.Value, state, resolve);
                 if (ReferenceEquals(next, pair.Value))
                     continue;
-                bindings ??= new Dictionary<string, TypeBinding>(binding.Bindings, StringComparer.Ordinal);
+                bindings ??= new Dictionary<string, TypeBinding>(binding.BindingMap, StringComparer.Ordinal);
                 bindings[pair.Key] = next;
             }
             return bindings is null ? binding : TypeBinding.Closed(binding.Head!, bindings);
@@ -2785,9 +2963,9 @@ namespace NeoCompose.Runtime
         {
             if (binding.Kind != TypeBindingKind.Closed)
                 return false;
-            if (binding.Bindings is not null)
-                foreach (TypeBinding inner in binding.Bindings.Values)
-                    if (inner.Kind != TypeBindingKind.Definition && !IsFullyClosed(inner))
+            if (binding.BindingMap is not null)
+                foreach (KeyValuePair<string, TypeBinding> pair in binding.BindingMap)
+                    if (pair.Value.Kind != TypeBindingKind.Definition && !IsFullyClosed(pair.Value))
                         return false;
             return true;
         }
@@ -2797,9 +2975,9 @@ namespace NeoCompose.Runtime
         {
             if (binding.Kind == TypeBindingKind.Open)
                 return true;
-            if (binding.Bindings is not null)
-                foreach (TypeBinding inner in binding.Bindings.Values)
-                    if (HasOpenArm(inner))
+            if (binding.BindingMap is not null)
+                foreach (KeyValuePair<string, TypeBinding> pair in binding.BindingMap)
+                    if (HasOpenArm(pair.Value))
                         return true;
             return false;
         }
