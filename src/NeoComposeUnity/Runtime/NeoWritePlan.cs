@@ -155,9 +155,6 @@ namespace NeoCompose.Runtime
 
         internal NeoWritePlan(NeoClient client, int? requiredSaveFormatRevision = null)
         {
-            // A predicate can write or replace the filtered set. Commit its
-            // earlier matches before the new plan captures a base revision.
-            client.SetRemovals?.Flush();
             Client = client;
             RequiredSaveFormatRevision = requiredSaveFormatRevision;
             BaseRevision = client.WriteRevision;
@@ -330,6 +327,18 @@ namespace NeoCompose.Runtime
             }
         }
 
+        // A predicate can replace the filtered set without reading it.
+        // Flush only overlapping writes, and never revive a stale plan.
+        private void ObserveSetRemoval(string id)
+        {
+            if (Client.SetRemovals is not { } pending || !pending.Touches(id))
+                return;
+            bool current = BaseRevision == Client.WriteRevision;
+            pending.Flush();
+            if (current)
+                Rebase();
+        }
+
         internal void Set(NeoValueOwnership ownership, MemberValue row, string? changedField = null, bool silent = false, bool explicitPartition = false)
         {
             if (ownership == NeoValueOwnership.Asset)
@@ -338,6 +347,8 @@ namespace NeoCompose.Runtime
             Client.CheckDelegateRow(ownership, row);
             Client.ThrowIfDepartedWrite(row.id);
             Client.ThrowIfConstantWrite(row.id);
+            if (Client.SetRemovals is not null)
+                ObserveSetRemoval(row.id);
             if (!silent)
                 NeoScript.NSGetterEvaluator.InvalidateStoredEquality(Client, ownership, row.id, row);
             var key = (ownership, row.id);
@@ -405,6 +416,8 @@ namespace NeoCompose.Runtime
             Client.ThrowIfUserWrite(ownership);
             Client.ThrowIfDepartedWrite(id);
             Client.ThrowIfConstantWrite(id);
+            if (Client.SetRemovals is not null)
+                ObserveSetRemoval(id);
             var key = (ownership, id);
             Record(key);
             Restage(key, null);

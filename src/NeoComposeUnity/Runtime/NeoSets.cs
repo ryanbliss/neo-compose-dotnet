@@ -161,9 +161,11 @@ namespace NeoCompose.Runtime
         internal int? CountFor(NeoValueOwnership owner, string? id) =>
             owner == ownership && id == rowId ? indexedIds.Length - removed.Count : null;
 
+        internal bool Touches(string? id) => id == rowId || (ownsEntries && id is not null && removed.Contains(id));
+
         internal void Observe(string? id)
         {
-            if (id == rowId || (ownsEntries && id is not null && removed.Contains(id)))
+            if (Touches(id))
                 Flush();
         }
 
@@ -241,7 +243,7 @@ namespace NeoCompose.Runtime
                 {
                     string[]? indexed = null;
                     Func<T, string?>? find = null;
-                    (long Writes, long Locale) indexedAt = default;
+                    NeoScript.NSGetterEvaluator.StoredEqualityIndex? equality = null;
                     HashSet<string>? live = null;
                     for (int i = 0; i < items.Count; i++)
                     {
@@ -250,7 +252,7 @@ namespace NeoCompose.Runtime
                             continue;
                         // A field edit or a locale switch can change equality
                         // without replacing the array of physical ids.
-                        if (find is not null && indexedAt != (client.WriteRevision, client.Localization.Revision))
+                        if (equality is { Valid: false })
                         {
                             pending.Flush();
                             indexed = null;
@@ -263,11 +265,13 @@ namespace NeoCompose.Runtime
                             // Owned values may be reinserted with new row ids.
                             bool replaced = !ReferenceEquals(current, ids);
                             if (set is NeoSet<T> owned)
-                                find = replaced || owned.UsesSetEquality() ? RemovalLookup(owned, current) : null;
+                            {
+                                equality = owned.StoredSetIndex();
+                                find = replaced || equality is not null ? RemovalLookup(owned, current) : null;
+                            }
                             else if (replaced)
                                 live = new HashSet<string>(current, StringComparer.Ordinal);
                             indexed = current;
-                            indexedAt = (client.WriteRevision, client.Localization.Revision);
                         }
                         if (live?.Contains(ids[i]) == false)
                             continue;
@@ -641,7 +645,7 @@ namespace NeoCompose.Runtime
             WritableNode().ClearSerialized();
         }
 
-        internal bool UsesSetEquality() => node.UsesSetEquality();
+        internal NeoScript.NSGetterEvaluator.StoredEqualityIndex? StoredSetIndex() => node.StoredSetIndex()?.Index;
 
         public int RemoveWhere(Predicate<T> match) =>
             NeoSetAlgebra.RemoveWhere(this, match, ids => WritableNode().RemoveByIds(ids), beforeWrite);

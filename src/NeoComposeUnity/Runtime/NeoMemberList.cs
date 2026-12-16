@@ -305,24 +305,34 @@ namespace NeoCompose.Runtime
 
         internal bool TrySetEquality(object? item, out NSGetterEvaluator.StoredEqualityIndex? index, out object? candidate, out string? found, HashSet<string>? matches = null)
         {
-            ObserveChildren();
-            index = null;
-            candidate = null;
-            found = null;
-            if (member is not SetMember || value is not { } row || entryMember is GenericMember)
+            if (StoredSetIndex() is not { } lookup)
+            {
+                index = null;
+                candidate = null;
+                found = null;
                 return false;
+            }
+            index = lookup.Index;
+            candidate = NeoScriptValueMarshaller.Normalize(client, ownership, item, lookup.Type, lookup.Context, "set lookup");
+            found = index.Find(candidate, matches);
+            return true;
+        }
+
+        internal (NSGetterEvaluator.StoredEqualityIndex Index, TypeInfo Type, NSGetterEvaluator.Context Context)? StoredSetIndex()
+        {
+            ObserveChildren();
+            if (member is not SetMember || value is not { } row || entryMember is GenericMember)
+                return null;
             var context = client.CreateGetterContext(ownership);
             var type = NeoNSFunctionRuntime.TypeInfoFromBindingMember(client, entryMember,
                 entryMember.ownerEnvironment ?? NeoGenericResolution.EmptyEnv, new HashSet<string>(StringComparer.Ordinal), NeoNSFunctionRuntime.BindingTypeProjection.Stored);
             var binding = NeoTypeBindings.FromTypeInfo(type);
             if (!NSGetterEvaluator.UsesStoredEquality(row, binding, context))
-                return false;
+                return null;
             context.BindRoot(NeoScriptValueMarshaller.ResolveRoot(client, context));
-            candidate = NeoScriptValueMarshaller.Normalize(client, ownership, item, type, context, "set lookup");
-            index = NSGetterEvaluator.GetStoredEqualityIndex(row, binding, ownership, context, row.value ?? Array.Empty<string>(),
+            var index = NSGetterEvaluator.GetStoredEqualityIndex(row, binding, ownership, context, row.value ?? Array.Empty<string>(),
                 id => NSGetterEvaluator.ResolveValueIfId(id, context, preferredOwnership: ownership, member: entryMember));
-            found = index.Find(candidate, matches);
-            return true;
+            return (index, type, context);
         }
 
         internal string? FindSetEntry(string key)
@@ -1111,9 +1121,21 @@ namespace NeoCompose.Runtime
             }
             parentRow.value = kept.ToArray();
             parentRow.updatedAt = nowIso;
-            plan.Set(ownership, parentRow);
-            client.StageUnlinkedRemovals(plan, client.ChildOwnership(entryMember, ownership), removedValueIds, entryMember);
-            CommitOwnChange(plan);
+            var equality = NSGetterEvaluator.CachedStoredEquality(client, ownership, parentRow.id);
+            try
+            {
+                equality?.RemoveSetEntries(entryValueIds);
+                NSGetterEvaluator.PreserveStoredEquality(equality, parentRow, plan);
+                plan.Set(ownership, parentRow);
+                client.StageUnlinkedRemovals(plan, client.ChildOwnership(entryMember, ownership), removedValueIds, entryMember);
+                CommitOwnChange(plan);
+            }
+            catch
+            {
+                if (equality is not null)
+                    equality.Valid = false;
+                throw;
+            }
             value = parentRow;
 
             RefreshCommittedValue();

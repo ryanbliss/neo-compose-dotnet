@@ -898,11 +898,45 @@ namespace NeoCompose.Tests
             return script;
         }
 
-        [TestCase("ExceptWith", false)]
-        [TestCase("SymmetricExceptWith", false)]
-        [TestCase("ExceptWith", true)]
-        [TestCase("SymmetricExceptWith", true)]
-        public void SetDifferenceProbesOnlyTheArgumentAgainstAWarmIndex(string operation, bool generated)
+        [Test]
+        public void RemoveWhereKeepsItsComparerIndexAcrossUnrelatedWrites()
+        {
+            int hashes = 0;
+            var data = BuildProjectData();
+            data.values["tally"] = new NumberMemberValue { id = "tally", value = 0 };
+            var ids = new string[32];
+            for (int i = 0; i < ids.Length; i++)
+            {
+                string id = ids[i] = $"lucky-{i}";
+                data.values[id] = new NumberMemberValue { id = id, value = i };
+            }
+            ((ArrayMemberValue)data.values[LuckyValueId]).value = ids;
+            using var script = ModuloSetScript(data, () => hashes++);
+            using var node = new NeoMemberListWritable(script.client, "lucky-member", LuckyValueId, NeoValueOwnership.Save);
+            var host = new NeoSet<int>(script.client, node,
+                (_, child) => Convert.ToInt32(((NumberMemberValue)child.value!).value), value => NeoValueWritePayload.FromValue(value));
+            long before = script.client.WriteRevision;
+            int tally = 0;
+            int removed = host.RemoveWhere(_ =>
+            {
+                var plan = new NeoWritePlan(script.client);
+                plan.Set(NeoValueOwnership.Save, new NumberMemberValue { id = "tally", value = ++tally });
+                plan.Commit();
+                return true;
+            });
+            Assert.AreEqual(ids.Length, removed);
+            Assert.IsEmpty(host);
+            Assert.LessOrEqual(hashes, 5 * ids.Length);
+            Assert.AreEqual(before + ids.Length + 1, script.client.WriteRevision, "One tally write per predicate and one set write.");
+        }
+
+        [TestCase("ExceptWith", false, false)]
+        [TestCase("SymmetricExceptWith", false, false)]
+        [TestCase("ExceptWith", true, false)]
+        [TestCase("ExceptWith", true, true)]
+        [TestCase("SymmetricExceptWith", true, false)]
+        [TestCase("SymmetricExceptWith", true, true)]
+        public void SetDifferenceProbesOnlyTheArgumentAgainstAWarmIndex(string operation, bool generated, bool mixed)
         {
             int hashes = 0;
             var data = BuildProjectData();
@@ -910,7 +944,7 @@ namespace NeoCompose.Tests
             for (int i = 0; i < ids.Length; i++)
             {
                 string id = ids[i] = $"lucky-{i}";
-                data.values[id] = new NumberMemberValue { id = id, value = i * 10 };
+                data.values[id] = new NumberMemberValue { id = id, value = mixed && i == 0 ? 1 : i * 10 };
             }
             ((ArrayMemberValue)data.values[LuckyValueId]).value = ids;
             using var script = ModuloSetScript(data, () => hashes++);
@@ -940,12 +974,27 @@ namespace NeoCompose.Tests
             hashes = 0;
             if (!generated)
                 Apply(operation);
-            else if (operation == "ExceptWith")
-                host.ExceptWith(new[] { 5 });
             else
-                host.SymmetricExceptWith(new[] { 5 });
-            Assert.LessOrEqual(hashes, 5, "A one-item difference must not hash the entire receiver again.");
-            Assert.AreEqual(operation == "ExceptWith" ? ids.Length : ids.Length + 1, script.EntryIds(LuckyValueId).Length);
+            {
+                int[] other = mixed ? new[] { 1, 5 } : new[] { 5 };
+                if (operation == "ExceptWith")
+                    host.ExceptWith(other);
+                else
+                    host.SymmetricExceptWith(other);
+            }
+            Assert.LessOrEqual(hashes, mixed ? 8 : 5, "A difference must not hash the entire receiver again.");
+            int expected = ids.Length - (mixed ? 1 : 0);
+            if (operation == "SymmetricExceptWith")
+                expected++;
+            Assert.AreEqual(expected, script.EntryIds(LuckyValueId).Length);
+            if (mixed)
+            {
+                hashes = 0;
+                Assert.IsTrue(host.Contains(10));
+                Assert.IsFalse(host.Contains(1));
+                Assert.AreEqual(operation == "SymmetricExceptWith", host.Contains(5));
+                Assert.AreEqual(3, hashes, "Survivors retain their cached hashes after a batch.");
+            }
         }
 
         [TestCase("IntersectWith")]

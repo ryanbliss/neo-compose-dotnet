@@ -104,6 +104,23 @@ namespace NeoCompose.Runtime.NeoScript
                 if (entries.Count == 0)
                     buckets.Remove(hash);
             }
+            // Compact each affected bucket once, even if a single comparer
+            // key matches many stored ids. Keep surviving hashes intact.
+            internal void RemoveSetEntries(HashSet<string> ids)
+            {
+                var affected = new HashSet<int>();
+                foreach (string id in ids)
+                    if (hashes.Remove(id, out int hash))
+                        affected.Add(hash);
+                foreach (int hash in affected)
+                {
+                    var entries = buckets[hash];
+                    entries.RemoveAll(entry => ids.Contains(entry.Id));
+                    if (entries.Count == 0)
+                        buckets.Remove(hash);
+                }
+            }
+
             internal void Clear()
             {
                 buckets.Clear();
