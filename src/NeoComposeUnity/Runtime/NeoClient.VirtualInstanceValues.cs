@@ -797,31 +797,34 @@ namespace NeoCompose.Runtime
             var parentByValueId = new Dictionary<string, string>(allRows.Length, StringComparer.Ordinal);
             foreach (var step in BuildParentByValueIdSteps(allRows, parentByValueId))
                 yield return step;
-            ObjectMemberValue[] roots = allRows
-                .OfType<ObjectMemberValue>()
-                .Where(row => row.classId is not null)
-                .Where(IsStoredClassDefaultRoot)
-                .Where(ReplaysVirtualRootHere)
-                // A containing replay may index the nested root using its
-                // outer-root virtual scope. Replaying shallow-to-deep lets the
-                // nested root's own durable recipe overwrite that provisional
-                // mapping with the authoritative nested-root scope.
-                .OrderBy(row => VariantGraphs.ContainsKey(row.id) ? 0 : 1)
-                .ThenBy(row => AuthoredContainmentDepth(row.id, parentByValueId))
-                .ThenBy(row => row.id, StringComparer.Ordinal)
-                .ToArray();
+            var roots = new List<(ObjectMemberValue root, bool variant, int depth)>();
+            foreach (MemberValue row in allRows)
+            {
+                if (row is ObjectMemberValue { classId: not null } root
+                    && IsStoredClassDefaultRoot(root) && ReplaysVirtualRootHere(root))
+                    roots.Add((root, VariantGraphs.ContainsKey(root.id), AuthoredContainmentDepth(root.id, parentByValueId)));
+            }
+            // A nested root must overwrite the provisional placement its
+            // containing replay installs. SnapshotVirtualRows makes ids unique,
+            // so the final key breaks every tie.
+            roots.Sort((a, b) =>
+            {
+                if (a.variant != b.variant)
+                    return a.variant ? -1 : 1;
+                return a.depth != b.depth
+                    ? a.depth.CompareTo(b.depth)
+                    : string.CompareOrdinal(a.root.id, b.root.id);
+            });
 
-            var pendingRoots = roots.ToDictionary(
-                root => root.id,
-                StringComparer.Ordinal);
-            var readyRoots = new Queue<ObjectMemberValue>();
-            foreach (ObjectMemberValue root in roots)
+            var pendingRoots = new Dictionary<string, ObjectMemberValue>(StringComparer.Ordinal);
+            var readyRoots = new Queue<ObjectMemberValue>(roots.Count);
+            foreach (var item in roots)
             {
                 yield return 0;
-                if (!CanReplayVirtualInstanceRoot(root))
-                    continue;
-                pendingRoots.Remove(root.id);
-                readyRoots.Enqueue(root);
+                if (CanReplayVirtualInstanceRoot(item.root))
+                    readyRoots.Enqueue(item.root);
+                else
+                    pendingRoots.Add(item.root.id, item.root);
             }
             // Saved unordered entries can move beneath a constructor-created
             // list. Its replay exposes the container, not the added entry.
@@ -840,7 +843,7 @@ namespace NeoCompose.Runtime
                 ObjectMemberValue root = readyRoots.Dequeue();
                 if (!virtualValueIdsByRoot.ContainsKey(root.id))
                     ExpandVirtualInstanceRootOrReport(root, failClosed);
-                if (!virtualClassChildIdsByRoot.TryGetValue(
+                if (pendingRoots.Count == 0 || !virtualClassChildIdsByRoot.TryGetValue(
                         root.id,
                         out HashSet<string>? classChildIds))
                 {
@@ -880,6 +883,21 @@ namespace NeoCompose.Runtime
 
         private MemberValue[] SnapshotVirtualRows()
         {
+            // A lone authored store is already unique by id. Keep the
+            // grouping path for malformed rows whose ids differ from their keys.
+            if (!IsUserClient && PersistedData.values.Count == 0 && sessionData.values.Count == 0)
+            {
+                var authored = new MemberValue[data.values.Count];
+                int index = 0;
+                foreach (var pair in data.values)
+                {
+                    if (pair.Key != pair.Value.id)
+                        break;
+                    authored[index++] = pair.Value;
+                }
+                if (index == authored.Length)
+                    return authored;
+            }
             MemberValue[] rows = (IsUserClient ? AuthoredUserRows() : data.values.Values)
                 .Concat(PersistedData.values.Values)
                 .Concat(sessionData.values.Values)
@@ -1223,8 +1241,6 @@ namespace NeoCompose.Runtime
             MemberValue[] snapshot, Dictionary<string, string> parentByValueId)
         {
             var arrayById = new Dictionary<string, ArrayMemberValue>(StringComparer.Ordinal);
-            foreach (ArrayMemberValue array in snapshot.OfType<ArrayMemberValue>())
-                arrayById.TryAdd(array.id, array);
             var lookupByConflictingArrayId =
                 new Dictionary<string, bool?>(StringComparer.Ordinal);
             // Object and explicit container edges identify the owning graph
@@ -1253,24 +1269,25 @@ namespace NeoCompose.Runtime
                         }
                     }
                 }
+                else if (row is ArrayMemberValue array)
+                    arrayById.TryAdd(array.id, array);
                 if (row.containerId is not null)
                     parentByValueId.TryAdd(row.id, row.containerId);
             }
-            foreach (ArrayMemberValue arrayRow in snapshot.OfType<ArrayMemberValue>())
+            foreach (MemberValue row in snapshot)
             {
+                if (row is not ArrayMemberValue arrayRow)
+                    continue;
                 yield return 0;
-                if (arrayRow.value is null)
+                // An earlier conflict may already have identified this array
+                // as a lookup. A new conflict below ends its scan immediately.
+                if (arrayRow.value is null
+                    || lookupByConflictingArrayId.TryGetValue(arrayRow.id, out bool? knownCurrent) && knownCurrent == true)
                     continue;
                 foreach (string childId in arrayRow.value)
                 {
-                    if (childId is null
-                        || lookupByConflictingArrayId.TryGetValue(
-                            arrayRow.id,
-                            out bool? knownCurrent)
-                        && knownCurrent == true)
-                    {
+                    if (childId is null)
                         continue;
-                    }
                     if (parentByValueId.TryAdd(childId, arrayRow.id))
                         continue;
                     if (!parentByValueId.TryGetValue(
@@ -1289,7 +1306,10 @@ namespace NeoCompose.Runtime
                     if (priorLookup == true)
                         RemoveTentativeEdges(priorArray!);
                     if (currentLookup == true)
+                    {
                         RemoveTentativeEdges(arrayRow);
+                        break;
+                    }
                     if (priorLookup == true && currentLookup == false)
                         parentByValueId[childId] = arrayRow.id;
                 }
@@ -1330,8 +1350,19 @@ namespace NeoCompose.Runtime
             string valueId,
             IReadOnlyDictionary<string, string> parentByValueId)
         {
+            // A short chain that ends cannot contain a cycle. Restart
+            // longer walks with the original cycle guard and depth rule.
             int depth = 0;
             string cursor = valueId;
+            while (depth < 8)
+            {
+                if (!parentByValueId.TryGetValue(cursor, out string? parent))
+                    return depth;
+                cursor = parent;
+                depth++;
+            }
+            depth = 0;
+            cursor = valueId;
             var seen = RentIdSet();
             while (seen.Add(cursor)
                 && parentByValueId.TryGetValue(cursor, out string? parentId))

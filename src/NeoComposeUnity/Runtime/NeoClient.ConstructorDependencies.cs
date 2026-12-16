@@ -423,7 +423,7 @@ namespace NeoCompose.Runtime
                     continue;
                 if (TryGetValue(id, out MemberValue? row) && !string.IsNullOrEmpty(row.containerId))
                     pending.Enqueue(row.containerId!);
-                foreach (var parent in InferMemberParents(id))
+                foreach (var parent in ReplayInferenceParents(id))
                 {
                     if (parent.Value is ObjectMemberValue obj
                         && TryResolveConstructorReferenceMember(obj, valueId, out member))

@@ -107,6 +107,41 @@ namespace NeoCompose.Runtime
                     || parent is ArrayMemberValue { value: { } entries } && Array.IndexOf(entries, childId) >= 0);
         }
 
+        // During a full replay most children have only authored parents.
+        // Check the live stores before building a candidate set. A writable
+        // overlay can also name a child through a variant argument, which
+        // the writable reverse index does not include.
+        private IEnumerable<KeyValuePair<string, MemberValue>> ReplayInferenceParents(string childId)
+        {
+            if (!isInitializingVirtualInstanceValues || !InfersCommittedParents)
+                return InferMemberParents(childId);
+
+            // Keep the same point of first indexing and flush any held
+            // replay parent before inspecting the reverse edges.
+            EnsureWritablePlacementParents();
+            if (!ReferenceEquals(userSource, this))
+                userSource.EnsureWritablePlacementParents();
+            ValueInferenceIndex.Parents.TryGetValue(childId, out var parents);
+            if (sessionData.values.Count != 0 || saveData.values.Count != 0 || userSource.userData.values.Count != 0)
+            {
+                if (sessionData.values.Count != 0 && writablePlacementParents!.ContainsKey((NeoValueOwnership.Session, childId))
+                    || saveData.values.Count != 0 && writablePlacementParents!.ContainsKey((NeoValueOwnership.Save, childId))
+                    || userSource.userData.values.Count != 0 && userSource.writablePlacementParents!.ContainsKey((NeoValueOwnership.User, childId))
+                    || TryResolveVirtualPlacement(childId, out _))
+                    return InferMemberParents(childId);
+                if (parents is not null)
+                    foreach (var parent in parents)
+                        if (sessionData.values.ContainsKey(parent.Key) || saveData.values.ContainsKey(parent.Key)
+                            || userSource.userData.values.ContainsKey(parent.Key))
+                            return InferMemberParents(childId);
+            }
+            IEnumerable<KeyValuePair<string, MemberValue>> result =
+                parents is null ? Array.Empty<KeyValuePair<string, MemberValue>>() : parents;
+            if (VerifiesReplayShortcuts && !System.Linq.Enumerable.SequenceEqual(result, InferMemberParents(childId)))
+                throw new InvalidOperationException($"Authored inference missed a parent of '{childId}'.");
+            return result;
+        }
+
         internal IEnumerable<KeyValuePair<string, MemberValue>> InferMemberParents(string childId)
         {
             HashSet<string> candidates = RentIdSet();
@@ -323,13 +358,13 @@ namespace NeoCompose.Runtime
             internal readonly Dictionary<string, Member> Members = new(StringComparer.Ordinal);
             internal readonly Dictionary<string, bool> Partials = new(StringComparer.Ordinal);
             internal readonly Dictionary<string, List<Member>> MembersByValueId = new(StringComparer.Ordinal);
-            internal readonly Dictionary<string, List<KeyValuePair<string, MemberValue>>> Parents =
-                new(StringComparer.Ordinal);
+            internal readonly Dictionary<string, List<KeyValuePair<string, MemberValue>>> Parents;
             // Each asked child's authored owner, or null when only references name it.
             internal readonly Dictionary<string, string?> Owners = new(StringComparer.Ordinal);
 
             internal AuthoredValueInferenceIndex(ProjectData data)
             {
+                Parents = new(data.values.Count, StringComparer.Ordinal);
                 foreach (var schemaClass in data.classes.Values)
                     foreach (var field in schemaClass.schema)
                     {

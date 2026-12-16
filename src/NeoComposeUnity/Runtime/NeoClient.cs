@@ -5985,7 +5985,8 @@ namespace NeoCompose.Runtime
             bool includeMaterializedChildren,
             SettledAggregateParameter parameter,
             [NotNullWhen(true)] out string? childValueId,
-            [NotNullWhen(true)] out Member? member)
+            [NotNullWhen(true)] out Member? member,
+            string? requiredChildId = null)
         {
             childValueId = null;
             member = null;
@@ -5999,8 +6000,10 @@ namespace NeoCompose.Runtime
             {
                 return false;
             }
-            member = ResolveOwnedMemberType(parent, sourceMember, parent.classId!, parameter.member);
             childValueId = token.Value<string>();
+            if (requiredChildId is not null && childValueId != requiredChildId)
+                return false;
+            member = ResolveOwnedMemberType(parent, sourceMember, parent.classId!, parameter.member);
             if (string.IsNullOrWhiteSpace(childValueId)
                 || member is not (ClassMember or ListMember or DictionaryMember or TupleMember))
             {
@@ -6065,21 +6068,16 @@ namespace NeoCompose.Runtime
             [NotNullWhen(true)] out Member? member)
         {
             member = null;
-            // Ordinary stored objects have no constructor-settled placements.
-            // Avoid resolving (and caching) their merged schema here: callers
-            // can extend project metadata before value inference runs.
-            if (string.IsNullOrEmpty(parent.classId)
-                || string.IsNullOrEmpty(parent.instanceConstructorId)
-                || parent.constructorArgs == null)
-            {
+            if (string.IsNullOrEmpty(parent.instanceConstructorId)
+                || SettledAggregateConstructor(parent) is not { } constructor)
                 return false;
-            }
-            foreach (var link in EnumerateConstructorSettledAggregateLinks(parent, sourceMember))
+            // Only close the member type for a link to the requested child.
+            foreach (var parameter in SettledAggregateParameters(constructor))
             {
-                if (link.valueId != childValueId)
-                    continue;
-                member = link.member;
-                return true;
+                if (TryGetSettledAggregateLink(
+                        parent, sourceMember, includeMaterializedChildren: false,
+                        parameter, out _, out member, childValueId))
+                    return true;
             }
             return false;
         }
@@ -6171,36 +6169,37 @@ namespace NeoCompose.Runtime
         internal bool TryInferMemberForValueId(
             string valueId,
             [NotNullWhen(true)] out Member? member,
-            NeoValueOwnership? ownership = null)
-        {
-            // Most ids are indexed directly; only a walk needs the cycle guard.
-            if (TryInferDirectMemberForValueId(valueId, out member))
-                return true;
-            HashSet<string> visiting = RentIdSet();
-            try
-            {
-                return TryInferMemberForValueId(valueId, visiting, out member, ownership);
-            }
-            finally
-            {
-                ReturnIdSet(visiting);
-            }
-        }
+            NeoValueOwnership? ownership = null) =>
+            TryInferDirectMemberForValueId(valueId, out member)
+            || TryInferMemberForValueId(valueId, null, out member, ownership);
 
         private bool TryInferMemberForValueId(
             string valueId,
-            HashSet<string> visitingValueIds,
+            HashSet<string>? ancestors,
             [NotNullWhen(true)] out Member? member,
-            NeoValueOwnership? ownership = null)
+            NeoValueOwnership? ownership)
         {
-            if (!visitingValueIds.Add(valueId))
+            // A direct slot or a field settled without consulting its owner
+            // never recurses. Start the cycle guard at the first parent walk.
+            HashSet<string>? path = ancestors;
+            HashSet<string> Visiting()
+            {
+                if (path is null)
+                {
+                    path = RentIdSet();
+                    path.Add(valueId);
+                }
+                return path;
+            }
+
+            if (ancestors is not null && !ancestors.Add(valueId))
             {
                 member = null;
                 return false;
             }
             try
             {
-                if (TryInferDirectMemberForValueId(valueId, out member))
+                if (ancestors is not null && TryInferDirectMemberForValueId(valueId, out member))
                     return true;
                 if (VariantGraphs.TryGetValue(valueId, out VariantRecord? variant))
                 {
@@ -6212,9 +6211,9 @@ namespace NeoCompose.Runtime
                     member = virtualPlacement.member;
                     return true;
                 }
-                if (TryGetValue(valueId, out MemberValue? containedValue)
+                if (TryReadInferenceRow(valueId, out MemberValue? containedValue)
                     && !string.IsNullOrEmpty(containedValue.containerId)
-                    && TryInferMemberForValueId(containedValue.containerId!, visitingValueIds, out Member? containerMember, ownership)
+                    && TryInferMemberForValueId(containedValue.containerId!, Visiting(), out Member? containerMember, ownership)
                     && TryResolveCollectionEntryMember(containerMember) is Member containedMember)
                 {
                     member = containedMember;
@@ -6223,14 +6222,14 @@ namespace NeoCompose.Runtime
                 // An entry a held batch added is placed by its pending collection.
                 if (scriptWriteBatch?.TryGetEntryParent(valueId, out string? pendingParent) == true
                     && pendingParent is not null
-                    && TryInferMemberForValueId(pendingParent, visitingValueIds, out Member? pendingMember, ownership)
+                    && TryInferMemberForValueId(pendingParent, Visiting(), out Member? pendingMember, ownership)
                     && TryResolveCollectionEntryMember(pendingMember, ResolveValueRow(pendingParent)) is Member pendingEntry)
                 {
                     member = pendingEntry;
                     return true;
                 }
 
-                foreach (var parent in InferMemberParents(valueId))
+                foreach (var parent in ReplayInferenceParents(valueId))
                 {
                     Member? parentMember = null;
                     bool parentInferred = false;
@@ -6242,7 +6241,7 @@ namespace NeoCompose.Runtime
                             if (parent.Value.valueType is not null)
                                 parentMember = TypeRules.PayloadMemberOf(null, parent.Value);
                             else
-                                TryInferMemberForValueId(parent.Key, visitingValueIds, out parentMember, ownership);
+                                TryInferMemberForValueId(parent.Key, Visiting(), out parentMember, ownership);
                         }
                         return parentMember;
                     }
@@ -6304,6 +6303,13 @@ namespace NeoCompose.Runtime
                     member = constructorEntry;
                     return true;
                 }
+                // The three empty store probes would each record the same
+                // id. A replay capture collects a set and a mutable-read flag.
+                if (InfersWithoutWritableRows && ActiveSequenceOwners is null && getterValueReadCapture is null)
+                {
+                    NoteValueRead(valueId);
+                    return TryRetainedRootMember(valueId, ownership, out member);
+                }
                 // Only its store's binding names a runtime static's row.
                 foreach (NeoValueOwnership store in WritableStores)
                 {
@@ -6315,7 +6321,36 @@ namespace NeoCompose.Runtime
                 }
                 return TryRetainedRootMember(valueId, ownership, out member);
             }
-            finally { visitingValueIds.Remove(valueId); }
+            finally
+            {
+                if (ancestors is not null)
+                    ancestors.Remove(valueId);
+                else if (path is not null)
+                    ReturnIdSet(path);
+            }
+        }
+
+        private bool InfersWithoutWritableRows => isInitializingVirtualInstanceValues && InfersCommittedParents
+            && sessionData.values.Count == 0 && saveData.values.Count == 0 && userSource.userData.values.Count == 0
+            && scriptWriteBatch is null && departedNodes.Count == 0;
+
+        // On a new save the stored rows are already the whole overlay.
+        // They win over projected defaults and virtual rows, and the common
+        // pre-pass needs no value node just to inspect a container stamp.
+        private bool TryReadInferenceRow(string id, [NotNullWhen(true)] out MemberValue? row)
+        {
+            if (InfersWithoutWritableRows && data.values.TryGetValue(id, out row))
+            {
+                if (VerifiesReplayShortcuts)
+                {
+                    if (!TryGetValue(id, out MemberValue? actual) || !ReferenceEquals(actual, row))
+                        throw new System.InvalidOperationException($"Inference read the wrong authored row for '{id}'.");
+                }
+                else
+                    NoteValueRead(id);
+                return true;
+            }
+            return TryGetValue(id, out row);
         }
 
         internal bool TryInferDirectMemberForValueId(
