@@ -25,17 +25,6 @@ namespace NeoCompose.Runtime
         public NeoMemberVariant(NeoClient client, VariantMember member, string? overrideValueId, NeoValueOwnership ownership = NeoValueOwnership.Asset)
             : base(client, member, overrideValueId, ownership) { }
 
-        /// <summary>
-        /// The client this node reads through.
-        ///
-        /// <para>Exposed so a variant member property resolves its handle from
-        /// the node rather than through <c>RequireInstance()</c>. The generated
-        /// `Variants` static tree has no node to start from and must go through
-        /// the singleton (§7.1); a member read does have one, and inheriting a
-        /// singleton-mode constraint it does not need would make variant
-        /// members unusable in multi-client hosts.</para>
-        /// </summary>
-        internal NeoClient Client => client;
     }
 
     /// <summary>Writeable variant of <see cref="NeoMemberVariant"/>.</summary>

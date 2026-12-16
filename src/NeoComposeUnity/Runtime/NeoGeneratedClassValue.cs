@@ -108,7 +108,6 @@ namespace NeoCompose.Runtime
         {
             get;
         }
-        internal NeoClient Client => client;
         internal NeoValueOwnership ValueOwnership => node.ownership;
         internal NeoMemberClass BackingNode => node;
         internal NeoMemberClassWritable WritableBackingNode => writableNode;

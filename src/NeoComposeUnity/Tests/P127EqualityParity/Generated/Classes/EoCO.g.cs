@@ -99,7 +99,7 @@ namespace NeoCompose.Tests.P127EqualityParity
             return Convert.ToInt32(result);
         }
 
-        int global::System.Collections.Generic.IComparer<object>.Compare(object x, object y)
+        int global::System.Collections.Generic.IComparer<object>.Compare(object? x, object? y)
         {
             return ((EoCO)this).Compare((object?)(object)x!, (object?)(object)y!);
         }

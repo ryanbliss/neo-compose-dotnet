@@ -176,7 +176,7 @@ namespace NeoCompose.Runtime
         {
         }
 
-        public bool Equals(T x, T y) => Convert.ToBoolean(Invoke(0, x, y), System.Globalization.CultureInfo.InvariantCulture);
+        public bool Equals(T? x, T? y) => Convert.ToBoolean(Invoke(0, x, y), System.Globalization.CultureInfo.InvariantCulture);
 
         public int GetHashCode(T obj)
         {
@@ -215,7 +215,7 @@ namespace NeoCompose.Runtime
         {
         }
 
-        public int Compare(T x, T y) => Convert.ToInt32(Invoke(0, x, y), System.Globalization.CultureInfo.InvariantCulture);
+        public int Compare(T? x, T? y) => Convert.ToInt32(Invoke(0, x, y), System.Globalization.CultureInfo.InvariantCulture);
 
         int IComparer.Compare(object? x, object? y)
         {

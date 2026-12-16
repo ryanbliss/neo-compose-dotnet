@@ -75,7 +75,7 @@ namespace NeoCompose.Runtime
         {
             if (string.IsNullOrEmpty(variableId)
                 || variables == null
-                || !variables.TryGetValue(variableId, out DialogueTextVariable variable))
+                || !variables.TryGetValue(variableId, out var variable))
             {
                 throw new KeyNotFoundException(
                     $"Dialogue {ownerKind} '{ownerId}' references missing text variable '{variableId}'.");

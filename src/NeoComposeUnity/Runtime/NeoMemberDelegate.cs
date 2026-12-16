@@ -149,7 +149,7 @@ namespace NeoCompose.Runtime
             source = null;
             if (value is null)
                 return null;
-            if (!PersistedBindings.TryGetValue(value, out PersistedBinding binding))
+            if (!PersistedBindings.TryGetValue(value, out var binding))
             {
                 throw new ArgumentException(
                     "This delegate was not loaded from a NeoDelegate member and cannot be serialized. Assign a delegate obtained from generated Neo data, or author the binding in Neo Compose.",

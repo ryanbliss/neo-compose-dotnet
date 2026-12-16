@@ -4,7 +4,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
+using System.Diagnostics.CodeAnalysis;
 using NeoCompose.Runtime.Json;
 
 namespace NeoCompose.Runtime
@@ -187,8 +187,8 @@ namespace NeoCompose.Runtime
                     return false;
                 if (row is ObjectMemberValue { classId: null, value: not null } && member is ClassMember)
                     return false;
-                if (row is ObjectMemberValue { classId: not null, value: not null } obj)
-                    foreach (var field in ResolveInstanceSurfaceSchema(obj.classId))
+                if (row is ObjectMemberValue { classId: { } objectClassId, value: not null } obj)
+                    foreach (var field in ResolveInstanceSurfaceSchema(objectClassId))
                         if (TryGetMember(field.memberId, out Member? fieldMember)
                             && NeoGeneratedTypesSupport.IsStoredConstructorMember(fieldMember)
                             && !obj.value.ContainsKey(field.schemaKey))
@@ -219,8 +219,7 @@ namespace NeoCompose.Runtime
                     if (id == rootId && !touched.Contains(link.valueId) && virtualFootprintByRoot.ContainsKey(rootId)
                         && previous is ObjectMemberValue { value: not null } prior
                         && row is ObjectMemberValue { value: not null } current
-                        && current.value.Any(field => field.Value == link.valueId
-                            && prior.value.TryGetValue(field.Key, out string? oldId) && oldId == link.valueId))
+                        && UnchangedField(current.value, prior.value, link.valueId))
                         continue;
                     if (!Complete(link.valueId, link.member, ChildOwnership(link.member, ownership)))
                         return false;
@@ -246,10 +245,20 @@ namespace NeoCompose.Runtime
             _ => false,
         };
 
+        private static bool UnchangedField(Dictionary<string, string> current, Dictionary<string, string> prior, string id)
+        {
+            foreach (var field in current)
+                if (field.Value == id && prior.TryGetValue(field.Key, out var oldId) && oldId == id)
+                    return true;
+            return false;
+        }
+
         private HashSet<string> ChangedReplayPaths(NeoWritePlan plan)
         {
             var paths = new HashSet<string>();
-            var pending = new Queue<string>(plan.Rows.Keys.Select(key => key.id));
+            var pending = new Queue<string>(plan.Rows.Count);
+            foreach (var key in plan.Rows.Keys)
+                pending.Enqueue(key.id);
             foreach (var write in plan.Rows)
             {
                 if (write.Value?.containerId is string next)
@@ -517,7 +526,7 @@ namespace NeoCompose.Runtime
             HashSet<string> visited = RentIdSet();
             try
             {
-                foreach (string root in roots.OrderBy(id => id, StringComparer.Ordinal))
+                foreach (string root in NeoCollections.SortedKeys(roots))
                 {
                     string current = root;
                     while (visited.Add(current))
@@ -607,10 +616,10 @@ namespace NeoCompose.Runtime
                     && TryInferMemberForValueId(id, out Member? selectionMember)
                     && selectionMember is LookupMember or DialogueLookupMember or EnumMember)
                     continue;
-                if (candidate.Values.TryGetValue(id, out MemberValue next)
+                if (candidate.Values.TryGetValue(id, out var next)
                     && candidate.Ownership.TryGetValue(id, out var nextOwnership)
                     && oldOwnership == nextOwnership
-                    && virtualValues.TryGetValue(id, out MemberValue previous)
+                    && virtualValues.TryGetValue(id, out var previous)
                     && NeoSemanticJson.MemberRowsEqual(previous, next))
                     continue;
                 changed.Add((oldOwnership, id));
@@ -657,7 +666,7 @@ namespace NeoCompose.Runtime
 
         internal bool HasVirtualValue(string id) => TryResolveVirtualValue(id, out _);
 
-        private bool TryResolveVirtualValue(string id, out MemberValue value)
+        private bool TryResolveVirtualValue(string id, [NotNullWhen(true)] out MemberValue? value)
         {
             for (var graph = replayDefaultGraph; graph is not null; graph = graph.Parent)
                 if (graph.TryGetVirtualRow(id, out value))
@@ -697,7 +706,7 @@ namespace NeoCompose.Runtime
                 || AttachedUserClient?.virtualValueOwnership.TryGetValue(id, out ownership) == true;
         }
 
-        private bool TryResolveVirtualPlacement(string id, out VirtualClassPlacement placement)
+        private bool TryResolveVirtualPlacement(string id, [NotNullWhen(true)] out VirtualClassPlacement? placement)
         {
             if (candidateReplay is not null)
             {
@@ -715,7 +724,7 @@ namespace NeoCompose.Runtime
                 || AttachedUserClient?.virtualClassPlacementByChildId.TryGetValue(id, out placement) == true;
         }
 
-        private bool TryResolveVirtualClassChildren(string parentId, out Dictionary<string, string> children)
+        private bool TryResolveVirtualClassChildren(string parentId, [NotNullWhen(true)] out Dictionary<string, string>? children)
         {
             if (ReadsDepartedRows(parentId))
                 return departedClassChildren.TryGetValue(parentId, out children);
@@ -723,7 +732,7 @@ namespace NeoCompose.Runtime
             {
                 if (candidateReplay.ClassChildren.TryGetValue(parentId, out children))
                     return true;
-                if (virtualRootByFootprintId.TryGetValue(parentId, out string rootId)
+                if (virtualRootByFootprintId.TryGetValue(parentId, out var rootId)
                     && candidateReplay.AffectedRoots.Contains(rootId)
                     && !candidateReplay.RetainedRoots.Contains(rootId))
                 {
@@ -906,7 +915,7 @@ namespace NeoCompose.Runtime
                     foreach (var binding in plan.NodeBindings)
                         Plan.BindNode(binding.Key, binding.Value);
                     plan.NotifyCommitted();
-                    foreach (NeoMember node in Nodes.Values.ToArray())
+                    foreach (NeoMember node in NeoCollections.Snapshot(Nodes.Values))
                         if (!node.isDisposed && (node.overrideValueId ?? node.value?.id) is string id && plan.Rows.ContainsKey((node.ownership, id)))
                             node.RefreshCommittedValue();
                     plan.NotifyCompleted();
@@ -931,10 +940,10 @@ namespace NeoCompose.Runtime
 
             public void Dispose()
             {
-                foreach (NeoGeneratedClassValue value in GeneratedValues.Values.ToArray())
+                foreach (NeoGeneratedClassValue value in NeoCollections.Snapshot(GeneratedValues.Values))
                     value.Dispose();
                 GeneratedValues.Clear();
-                foreach (NeoMember node in Nodes.Values.ToArray())
+                foreach (NeoMember node in NeoCollections.Snapshot(Nodes.Values))
                     node.Dispose();
                 Nodes.Clear();
                 Allocations.Clear();
@@ -953,7 +962,7 @@ namespace NeoCompose.Runtime
                 foreach (var child in EnumerateOwnedChildLinks(row, member))
                     Remove(child.valueId, child.member);
                 if (candidateReplay.ContainerMembers.TryGetValue(id, out var members))
-                    foreach (string child in members.ToArray())
+                    foreach (string child in NeoCollections.Snapshot(members))
                         Remove(child, null);
                 candidateReplay.SetAllocation(id, null);
             }
@@ -971,11 +980,34 @@ namespace NeoCompose.Runtime
                 this.plan = plan;
             }
             public MemberValue this[string key] => TryGetValue(key, out var row) ? row : throw new KeyNotFoundException(key);
-            public IEnumerable<string> Keys => this.Select(pair => pair.Key);
-            public IEnumerable<MemberValue> Values => this.Select(pair => pair.Value);
-            public int Count => this.Count();
+            public IEnumerable<string> Keys
+            {
+                get
+                {
+                    foreach (var pair in this)
+                        yield return pair.Key;
+                }
+            }
+            public IEnumerable<MemberValue> Values
+            {
+                get
+                {
+                    foreach (var pair in this)
+                        yield return pair.Value;
+                }
+            }
+            public int Count
+            {
+                get
+                {
+                    int count = 0;
+                    foreach (var pair in this)
+                        count++;
+                    return count;
+                }
+            }
             public bool ContainsKey(string key) => TryGetValue(key, out _);
-            public bool TryGetValue(string key, out MemberValue value)
+            public bool TryGetValue(string key, [NotNullWhen(true)] out MemberValue? value)
             {
                 if (allocated.TryGetValue(key, out value))
                     return true;

@@ -22,12 +22,14 @@ namespace NeoCompose.Runtime.NeoScript
                 throw new NeoScriptPreExecutionValidationError($"Runtime error class '{payload.ClassId}' is missing. Synchronize the project schema.");
             var fields = Array.Empty<NeoGeneratedTypesSupport.RuntimeConstructorField>();
             object? inner = payload.InnerError is null ? null : ErrorValue(payload.InnerError, ctx);
-            bool hasInner = Array.Exists(ctx.client.ProjectDataForRuntime.constructors[schemaClass!.constructorIds[0]].argumentTypes, argument => argument.name == "innerError");
+            if (schemaClass.constructorIds is not { Length: > 0 } ids)
+                throw new NeoScriptPreExecutionValidationError($"Runtime error class '{payload.ClassId}' has no constructor.");
+            bool hasInner = Array.Exists(ctx.client.ProjectDataForRuntime.constructors[ids[0]].argumentTypes, argument => argument.name == "innerError");
             var parameterNames = hasInner ? new[] { "message", "innerError" } : new[] { "message" };
             var arguments = hasInner ? new object?[] { payload.Message, inner } : new object?[] { payload.Message };
             var resolved = NeoGeneratedTypesSupport.ResolveDeclaredConstructor(ctx.client,
                 new ClassTypeInfo { type = MemberKind.Class, required = true, classId = payload.ClassId },
-                schemaClass!.constructorIds[0], parameterNames, fields);
+                ids[0], parameterNames, fields);
             return payload.Value = ConstructDeclared(resolved, arguments, fields, ctx, null, false)!;
         }
 
@@ -112,7 +114,7 @@ namespace NeoCompose.Runtime.NeoScript
             var env = NeoGenericResolution.ResolveInstanceEnv(ctx.client, candidate.classId, null);
             foreach (var pair in expected.typeArguments)
             {
-                if (!env.TryGetValue(pair.Key, out NeoGenericEnvEntry entry))
+                if (!env.TryGetValue(pair.Key, out var entry))
                     return false;
                 TypeInfo? actual;
                 if (!entry.IsBound)

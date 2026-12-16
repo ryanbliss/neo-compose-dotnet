@@ -186,7 +186,7 @@ namespace NeoCompose.Runtime
                 _ => null,
             };
             string key = id == NeoSequenceContract.Enumerable ? NeoSequenceContract.EnumerableElement : NeoSequenceContract.EnumeratorElement;
-            if (arguments is null || !arguments.TryGetValue(key, out TypeInfo element))
+            if (arguments is null || !arguments.TryGetValue(key, out var element))
                 return value;
             if (id == NeoSequenceContract.Enumerable && value is IEnumerable enumerable)
                 return new BoxedEnumerable(client, enumerable, element, KnownSource(client, value));

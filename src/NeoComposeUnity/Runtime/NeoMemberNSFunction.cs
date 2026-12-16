@@ -1484,7 +1484,7 @@ namespace NeoCompose.Runtime
             ResolveReceiverGenericEnv(client, receiver, ctx, $"NSFunction '{function.Member.name}'");
 
         internal static IReadOnlyDictionary<string, NeoGenericEnvEntry> ResolveReceiverGenericEnv(
-            NeoClient client, object receiver, NSGetterEvaluator.Context ctx, string subject)
+            NeoClient client, object? receiver, NSGetterEvaluator.Context ctx, string subject)
         {
             string? runtimeClassId = NSGetterEvaluator.FindRowClassIdByReference(
                 receiver,
@@ -2896,8 +2896,8 @@ namespace NeoCompose.Runtime
             if (IsNumberStyles(typeInfo))
             {
                 int bits = 0;
-                foreach (string option in optionIds)
-                    bits |= NeoScript.Hashing.NeoNumberStyles.OptionValue(option) ?? throw new InvalidOperationException($"{subject} contains an unknown NumberStyles option.");
+                foreach (var option in optionIds)
+                    bits |= (option is string id ? NeoScript.Hashing.NeoNumberStyles.OptionValue(id) : null) ?? throw new InvalidOperationException($"{subject} contains an unknown NumberStyles option.");
                 return bits;
             }
             if (typeInfo.required && optionIds.Length == 0)
@@ -3329,7 +3329,7 @@ namespace NeoCompose.Runtime
         /// Whether <paramref name="value"/> is a float: any number, since a
         /// float holds NaN and both infinities (P127 §12.1).
         /// </summary>
-        private static bool IsNumber(object value) =>
+        private static bool IsNumber(object? value) =>
             value is double or float or int or long or short;
 
         private static bool IsNonFinite(object? value) => value switch

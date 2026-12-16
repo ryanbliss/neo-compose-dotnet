@@ -711,7 +711,7 @@ namespace NeoCompose.Runtime.Json
                 && IsValidBooleanExpression(next);
         }
 
-        private static bool IsComparisonOperator(JToken token)
+        private static bool IsComparisonOperator(JToken? token)
         {
             if (token?.Type != JTokenType.String)
                 return false;

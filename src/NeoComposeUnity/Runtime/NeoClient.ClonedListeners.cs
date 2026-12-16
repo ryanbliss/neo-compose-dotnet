@@ -122,7 +122,7 @@ namespace NeoCompose.Runtime
                     var ownerScope = carrier.scope;
                     if (!plan.TryGetWritable(ownerScope, entry.Key, out _))
                         plan.TryGetOwnership(entry.Key, out ownerScope);
-                    if (plan.Resolve(ownerScope, entry.Key) is not ObjectMemberValue { classId: not null } owner)
+                    if (plan.Resolve(ownerScope, entry.Key) is not ObjectMemberValue { classId: { } ownerClassId } owner)
                         continue;
                     string rootId = ListenerBindingRoot(owner.id, ownerScope, roots);
                     var key = (PersistedOwnership, ownerScope, rootId, owner.id);
@@ -137,7 +137,7 @@ namespace NeoCompose.Runtime
                             continue;
                         if (!TryGetMember(slot.Key, out Member? declaration))
                             continue;
-                        Member member = ResolveOwnedMemberType(owner, null, owner.classId, declaration);
+                        Member member = ResolveOwnedMemberType(owner, null, ownerClassId, declaration);
                         var observedLifetime = ChildOwnership(member, ownerScope);
                         if (observedLifetime != PersistedOwnership)
                             continue;
@@ -217,7 +217,7 @@ namespace NeoCompose.Runtime
                                 && occurrence.Values.TryGetValue((scope, copy.Key.id), out var preferred)
                                     ? preferred.id : copy.Value.id;
                     }
-                    if (occurrence.identities.TryGetValue(id, out string mapped))
+                    if (occurrence.identities.TryGetValue(id, out var mapped))
                         return mapped;
                 }
                 return null;

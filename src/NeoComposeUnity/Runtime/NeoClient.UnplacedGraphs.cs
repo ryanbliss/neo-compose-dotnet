@@ -571,9 +571,16 @@ namespace NeoCompose.Runtime
                 }
                 else
                 {
-                    using var links = EnumerateOwnedChildLinks(row, member).GetEnumerator();
-                    while (links.MoveNext())
-                        children.Add((links.Current.valueId, links.Current.member, links.CurrentFieldKey, links.CurrentEntryIndex));
+                    var links = EnumerateOwnedChildLinks(row, member).GetEnumerator();
+                    try
+                    {
+                        while (links.MoveNext())
+                            children.Add((links.Current.valueId, links.Current.member, links.CurrentFieldKey, links.CurrentEntryIndex));
+                    }
+                    finally
+                    {
+                        links.Dispose();
+                    }
                 }
                 for (int i = children.Count - 1; i >= 0; i--)
                 {

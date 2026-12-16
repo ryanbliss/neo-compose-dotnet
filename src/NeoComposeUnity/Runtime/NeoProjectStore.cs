@@ -840,14 +840,13 @@ namespace NeoCompose.Runtime
             var core = RequireReady();
             ThrowIfUserFile(customId, "archived");
             bool existsRemotely = core.TryGetEntry(customId, out var entry) && entry.existsRemotely;
-            bool canArchiveRemotely = core.ApiClient != null
+            if (core.ApiClient is { } apiClient
                 && existsRemotely
-                && (core.Authentication == null || core.Authentication.IsSignedIn);
-            if (canArchiveRemotely)
+                && (core.Authentication == null || core.Authentication.IsSignedIn))
             {
                 try
                 {
-                    await core.ApiClient.ArchiveSaveAsync(customId);
+                    await apiClient.ArchiveSaveAsync(customId);
                 }
                 catch (NeoComposeNotFoundException)
                 {

@@ -3,7 +3,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript.Hashing;
 namespace NeoCompose.Runtime.NeoScript
@@ -50,9 +49,22 @@ namespace NeoCompose.Runtime.NeoScript
             return $"System.ValueTuple`{names.Length}[{string.Join(",", names)}]";
         }
 
-        private static object?[] TupleObjectElements(RuntimeTuple tuple, TypeBinding type) =>
-            tuple.Select((value, index) => value is null or NeoBox ? value
-                : TypeBindings.IsValueType(type.At(index).Head!) ? NeoBox.Of(type.At(index).WithRequired(true), value) : value).ToArray();
+        private static object?[] TupleObjectElements(RuntimeTuple tuple, TypeBinding type)
+        {
+            var elements = new object?[tuple.Count];
+            for (int i = 0; i < elements.Length; i++)
+            {
+                var value = tuple[i];
+                if (value is not null and not NeoBox)
+                {
+                    var binding = type.At(i);
+                    if (TypeBindings.IsValueType(binding.Head!))
+                        value = NeoBox.Of(binding.WithRequired(true), value);
+                }
+                elements[i] = value;
+            }
+            return elements;
+        }
 
         private static object InvokeTupleStructural(string member, RuntimeTuple tuple, TypeBinding type, object?[] args, Context ctx)
         {
@@ -87,19 +99,20 @@ namespace NeoCompose.Runtime.NeoScript
                 string memberId = ctx.client.ProjectDataForRuntime.interfaces[id].members[name].id!;
                 return InvokeMappedInterface(receiver, construction, memberId, args, ctx);
             }
-            public bool Equals(object? a, object? b) => Call("IEqualityComparer", "Equals", a, b) is true;
+            public new bool Equals(object? a, object? b) => Call("IEqualityComparer", "Equals", a, b) is true;
             public int Hash(object? value) => (int)Number(Call("IEqualityComparer", "GetHashCode", value)!);
             public int Compare(object? a, object? b) => (int)Number(Call("IComparer", "Compare", a, b)!);
             public object Rest(IReadOnlyList<object?> elements, int start)
             {
-                var restType = new TupleTypeInfo
+                var types = new TupleElementTypeInfo[elements.Count - start];
+                var values = new object?[types.Length];
+                for (int i = 0; i < values.Length; i++)
                 {
-                    type = MemberKind.Tuple,
-                    required = true,
-                    elements = Enumerable.Range(start, elements.Count - start)
-                    .Select(index => new TupleElementTypeInfo { typeInfo = NeoTypeBindings.ToTypeInfo(type.At(index)) }).ToArray()
-                };
-                var values = elements.Skip(start).Select(value => value is NeoBox box ? box.Payload : value).ToArray();
+                    types[i] = new TupleElementTypeInfo { typeInfo = NeoTypeBindings.ToTypeInfo(type.At(start + i)) };
+                    var value = elements[start + i];
+                    values[i] = value is NeoBox box ? box.Payload : value;
+                }
+                var restType = new TupleTypeInfo { type = MemberKind.Tuple, required = true, elements = types };
                 return NeoBox.Of(RuntimeTypeOf(restType), new RuntimeTuple(values, restType, structuralRest: true));
             }
         }

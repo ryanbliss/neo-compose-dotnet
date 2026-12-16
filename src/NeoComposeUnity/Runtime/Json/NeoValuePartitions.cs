@@ -60,7 +60,7 @@ namespace NeoCompose.Runtime.Json
         /// </summary>
         internal NeoLoadedValuePartition Load(string mapKey)
         {
-            if (loaded.TryGetValue(mapKey, out NeoLoadedValuePartition partition))
+            if (loaded.TryGetValue(mapKey, out var partition))
                 return partition;
 
             string file = fileByKey[mapKey];

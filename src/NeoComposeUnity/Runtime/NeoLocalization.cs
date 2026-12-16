@@ -5,7 +5,6 @@
 
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Threading.Tasks;
 using NeoCompose.Runtime.Json;
 using UnityEngine;
@@ -56,6 +55,7 @@ namespace NeoCompose.Runtime
             streamingAssetsRelativePath =
                 options?.streamingAssetsRelativePath ?? NeoComposeDefaults.LocalizationStreamingAssetsRelativePath;
             MainLocale = export?.mainLocale ?? "en-US";
+            var supported = new List<string>();
             foreach (var locale in export?.supportedLocales ?? System.Array.Empty<ProjectLocalizationLocale>())
             {
                 if (string.IsNullOrEmpty(locale.locale))
@@ -63,12 +63,9 @@ namespace NeoCompose.Runtime
                 if (!string.IsNullOrEmpty(locale.archivedAt))
                     continue;
                 localeConfigByLocale[locale.locale] = locale;
+                supported.Add(locale.locale);
             }
-            SupportedLocales = export?.supportedLocales
-                .Where(locale => string.IsNullOrEmpty(locale.archivedAt))
-                .Select(locale => locale.locale)
-                .Where(locale => !string.IsNullOrEmpty(locale))
-                .ToArray() ?? System.Array.Empty<string>();
+            SupportedLocales = supported.ToArray();
             CurrentLocale = ResolveInitialLocale(options);
         }
 
@@ -238,28 +235,28 @@ namespace NeoCompose.Runtime
         {
             if (SupportedLocales.Count == 0)
                 return MainLocale;
-            var exact = SupportedLocales.FirstOrDefault(candidate =>
-                string.Equals(candidate, locale, System.StringComparison.OrdinalIgnoreCase));
-            if (exact != null)
-                return exact;
-
-            var language = LocaleLanguage(locale);
-            if (!string.IsNullOrEmpty(language))
+            System.ReadOnlySpan<char> language = LocaleLanguage(locale);
+            string? languageMatch = null;
+            string? fallback = null;
+            for (int i = 0; i < SupportedLocales.Count; i++)
             {
-                var languageMatch = SupportedLocales.FirstOrDefault(candidate =>
-                    string.Equals(LocaleLanguage(candidate), language, System.StringComparison.OrdinalIgnoreCase));
-                if (languageMatch != null)
-                    return languageMatch;
+                var candidate = SupportedLocales[i];
+                if (string.Equals(candidate, locale, System.StringComparison.OrdinalIgnoreCase))
+                    return candidate;
+                if (languageMatch is null && !language.IsEmpty && System.MemoryExtensions.Equals(LocaleLanguage(candidate), language, System.StringComparison.OrdinalIgnoreCase))
+                    languageMatch = candidate;
+                if (fallback is null && string.Equals(candidate, MainLocale, System.StringComparison.OrdinalIgnoreCase))
+                    fallback = candidate;
             }
-
-            return SupportedLocales.FirstOrDefault(candidate =>
-                string.Equals(candidate, MainLocale, System.StringComparison.OrdinalIgnoreCase)) ?? MainLocale;
+            return languageMatch ?? fallback ?? MainLocale;
         }
 
-        private static string LocaleLanguage(string locale)
+        private static System.ReadOnlySpan<char> LocaleLanguage(string locale)
         {
-            var separator = locale.IndexOfAny(new[] { '-', '_' });
-            return separator < 0 ? locale : locale.Substring(0, separator);
+            for (int i = 0; i < locale.Length; i++)
+                if (locale[i] is '-' or '_')
+                    return System.MemoryExtensions.AsSpan(locale, 0, i);
+            return locale;
         }
 
         private IEnumerable<string> BuildLocaleFallbackChain(string locale)

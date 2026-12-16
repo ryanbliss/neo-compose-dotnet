@@ -94,14 +94,14 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             return TryWritable<ReBE>(out writable);
         }
 
-        bool global::System.IEquatable<ReAE>.Equals(ReAE otherArgument)
+        bool global::System.IEquatable<ReAE>.Equals(ReAE? otherArgument)
         {
             var o = (IReadOnlyReAE?)(object)otherArgument!;
             var result = InvokeFunction("Equals#84661af3-3b8d-44d3-b6a3-149ea664985c", (object?)(o));
             return (bool)result!;
         }
 
-        bool global::System.IEquatable<IReadOnlyReAE>.Equals(IReadOnlyReAE other)
+        bool global::System.IEquatable<IReadOnlyReAE>.Equals(IReadOnlyReAE? other)
         {
             return ((global::System.IEquatable<ReAE>)this).Equals((ReAE)(object)other!);
         }

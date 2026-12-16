@@ -207,7 +207,7 @@ namespace NeoCompose.Runtime
                 next.value = new NeoVector3Value { x = cell.x, y = cell.y, z = (prior as Vector3MemberValue)?.value?.z ?? 0 };
                 coordinate = next;
             }
-            if (prior is null || !source.value!.TryGetValue(key, out string ownedCoordinateId) || ownedCoordinateId != prior.id)
+            if (prior is null || !source.value!.TryGetValue(key, out var ownedCoordinateId) || ownedCoordinateId != prior.id)
                 coordinate.id = Guid.NewGuid().ToString();
             coordinate.updatedAt = NeoTimestamp.Now();
             coordinate.mapKey = source.mapKey;
@@ -378,7 +378,7 @@ namespace NeoCompose.Runtime
                     foreach (var cell in primitive.ReadObjectFootprint(node.Row, node.Cell, null))
                     {
                         var key = (layer, cell);
-                        if (occupied.TryGetValue(key, out string previous) && previous != node.Row.id)
+                        if (occupied.TryGetValue(key, out var previous) && previous != node.Row.id)
                             throw PlacementError("tile-grid-object-cell-occupied", $"Detached content has objects '{previous}' and '{node.Row.id}' at {cell} in layer '{layer}'.");
                         occupied[key] = node.Row.id;
                     }

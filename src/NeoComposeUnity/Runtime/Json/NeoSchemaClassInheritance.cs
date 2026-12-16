@@ -178,7 +178,7 @@ namespace NeoCompose.Runtime.Json
             }
             List<MergedSchemaEntry> result = new(order.Count);
             foreach (string key in order)
-                if (map.TryGetValue(key, out MergedSchemaEntry entry))
+                if (map.TryGetValue(key, out var entry))
                     result.Add(entry);
             return result;
         }

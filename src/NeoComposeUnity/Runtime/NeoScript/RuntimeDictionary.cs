@@ -30,7 +30,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (!HasValueKeys)
                 return StoredKeyText(key);
-            if (slots is not null && slots.TryGetValue(key, out string slot))
+            if (slots is not null && slots.TryGetValue(key, out var slot))
                 return slot;
             slot = $"k{nextSlot++}";
             BindSlot(key, slot);
@@ -151,7 +151,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (entries.TryGetValue(removed!, out var entry))
                 value = entry.Value;
             entries.Remove(removed!);
-            if (slots is not null && slots.TryGetValue(removed!, out string slot))
+            if (slots is not null && slots.TryGetValue(removed!, out var slot))
             {
                 slots.Remove(removed!);
                 runtimeKeys!.Remove(slot);
@@ -208,7 +208,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (!HasValueKeys)
                 return TryGetKeyValue(key, out value);
-            if (runtimeKeys is not null && runtimeKeys.TryGetValue(key, out object stored))
+            if (runtimeKeys is not null && runtimeKeys.TryGetValue(key, out var stored))
                 return TryGetStoredValue(stored, out value);
             value = null;
             return false;

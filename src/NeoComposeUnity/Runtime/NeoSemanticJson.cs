@@ -4,7 +4,6 @@
 #nullable enable
 
 using System;
-using System.Linq;
 using System.Collections.Generic;
 using NeoCompose.Runtime.Json;
 using Newtonsoft.Json.Linq;
@@ -19,13 +18,8 @@ namespace NeoCompose.Runtime
     /// </summary>
     internal static class NeoSemanticJson
     {
-        private static readonly string[] ServerManagedRecordFields =
-        {
-            "_id",
-            "projectId",
-            "createdAt",
-            "updatedAt",
-        };
+        private static bool IsServerManagedField(string name) =>
+            name is "_id" or "projectId" or "createdAt" or "updatedAt";
 
         // Runtime replay compares thousands of already typed rows. Keep the
         // JSON fallback for uncommon payloads while avoiding serialization of
@@ -181,9 +175,7 @@ namespace NeoCompose.Runtime
             }
 
             var semantic = new JObject();
-            foreach (var property in record.Properties()
-                         .Where(property => !ServerManagedRecordFields.Contains(property.Name))
-                         .OrderBy(property => property.Name, StringComparer.Ordinal))
+            foreach (var property in SortedProperties(record, true))
             {
                 semantic[property.Name] = Canonicalize(property.Value);
             }
@@ -204,15 +196,12 @@ namespace NeoCompose.Runtime
             }
 
             var semantic = new JObject();
-            foreach (var property in envelope.Properties()
-                         .Where(property => !ServerManagedRecordFields.Contains(property.Name))
-                         .OrderBy(property => property.Name, StringComparer.Ordinal))
+            foreach (var property in SortedProperties(envelope, true))
             {
                 if (property.Name == "values" && property.Value is JObject values)
                 {
                     var semanticValues = new JObject();
-                    foreach (var row in values.Properties()
-                                 .OrderBy(row => row.Name, StringComparer.Ordinal))
+                    foreach (var row in SortedProperties(values))
                     {
                         semanticValues[row.Name] = ProjectRecord(row.Value);
                     }
@@ -224,13 +213,22 @@ namespace NeoCompose.Runtime
             return semantic;
         }
 
+        internal static List<JProperty> SortedProperties(JObject obj, bool skipMetadata = false)
+        {
+            var properties = new List<JProperty>(obj.Count);
+            foreach (var property in obj.Properties())
+                if (!skipMetadata || !IsServerManagedField(property.Name))
+                    properties.Add(property);
+            properties.Sort((left, right) => string.CompareOrdinal(left.Name, right.Name));
+            return properties;
+        }
+
         internal static JToken Canonicalize(JToken value)
         {
             if (value is JObject obj)
             {
                 var canonical = new JObject();
-                foreach (var property in obj.Properties()
-                             .OrderBy(property => property.Name, StringComparer.Ordinal))
+                foreach (var property in SortedProperties(obj))
                 {
                     canonical[property.Name] = Canonicalize(property.Value);
                 }
@@ -238,7 +236,10 @@ namespace NeoCompose.Runtime
             }
             if (value is JArray array)
             {
-                return new JArray(array.Select(Canonicalize));
+                var result = new JArray();
+                foreach (var item in array)
+                    result.Add(Canonicalize(item));
+                return result;
             }
             return value.DeepClone();
         }

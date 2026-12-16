@@ -555,7 +555,7 @@ namespace NeoCompose.Convex
         /// wrong shapes onto the wire (a <c>JsonElement</c> arrives as
         /// <c>{"valueKind":…}</c>). Plain dictionaries are its lingua franca.
         /// </summary>
-        internal static object? ToWireArgs(object value)
+        internal static object? ToWireArgs(object? value)
         {
             return value is null ? null : ToPlainGraph(JToken.FromObject(value));
         }

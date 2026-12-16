@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript.Globalization;
 using NeoCompose.Runtime.NeoScript.Hashing;
@@ -90,8 +89,15 @@ namespace NeoCompose.Runtime.NeoScript
                 typeArguments: typeArguments);
         }
 
-        private static readonly Dictionary<string, NeoNumberPredicate> NumberPredicates =
-            System.Enum.GetValues(typeof(NeoNumberPredicate)).Cast<NeoNumberPredicate>().ToDictionary(value => value.ToString());
+        private static readonly Dictionary<string, NeoNumberPredicate> NumberPredicates = IndexNumberPredicates();
+
+        private static Dictionary<string, NeoNumberPredicate> IndexNumberPredicates()
+        {
+            var predicates = new Dictionary<string, NeoNumberPredicate>();
+            foreach (var value in (NeoNumberPredicate[])System.Enum.GetValues(typeof(NeoNumberPredicate)))
+                predicates.Add(value.ToString(), value);
+            return predicates;
+        }
 
         private static object? EvalPrimitiveMember(PrimitiveMemberPointer pointer, NeoScriptScope scope, Context ctx)
         {

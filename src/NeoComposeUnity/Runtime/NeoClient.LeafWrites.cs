@@ -322,11 +322,8 @@ namespace NeoCompose.Runtime
                 || !ReplacesStoredLeaf(ownership, next, out MemberValue? previous))
                 return false;
             // A leaf row owns nothing its replacement would release.
-            using (var owned = EnumerateOwnedChildLinks(previous, member).GetEnumerator())
-            {
-                if (owned.MoveNext())
-                    return false;
-            }
+            foreach (var _ in EnumerateOwnedChildLinks(previous, member))
+                return false;
             CheckLeafWrite(ownership, next);
             if (next.genericBindings is null && next.typeSource is null)
             {
@@ -703,7 +700,7 @@ namespace NeoCompose.Runtime
             (BoolMemberValue a, BoolMemberValue b) => a.value == b.value,
             (StringMemberValue a, StringMemberValue b) => a.value == b.value && a.neoLocalizationMode == b.neoLocalizationMode,
             (ArrayMemberValue a, ArrayMemberValue b) => a.value is null ? b.value is null
-                : b.value is not null && System.Linq.Enumerable.SequenceEqual(a.value, b.value),
+                : b.value is not null && NeoCollections.SameItems(a.value, b.value),
             (Vector3MemberValue a, Vector3MemberValue b) => a.value is null ? b.value is null
                 : b.value is not null && a.value.x == b.value.x && a.value.y == b.value.y && a.value.z == b.value.z,
             (Vector2MemberValue a, Vector2MemberValue b) => a.value is null ? b.value is null

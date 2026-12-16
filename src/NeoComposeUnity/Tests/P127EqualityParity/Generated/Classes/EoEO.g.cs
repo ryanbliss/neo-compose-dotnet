@@ -114,7 +114,7 @@ namespace NeoCompose.Tests.P127EqualityParity
             return Convert.ToInt32(result);
         }
 
-        bool global::System.Collections.Generic.IEqualityComparer<object>.Equals(object x, object y)
+        bool global::System.Collections.Generic.IEqualityComparer<object>.Equals(object? x, object? y)
         {
             return ((EoEO)this).Equals((object?)(object)x!, (object?)(object)y!);
         }

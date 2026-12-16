@@ -5,7 +5,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 using Newtonsoft.Json.Linq;
 
@@ -204,7 +203,7 @@ namespace NeoCompose.Runtime
             out Vector2MemberValue? cell)
         {
             cell = null;
-            if (tile.value?.TryGetValue("Cell", out string? cellId) != true)
+            if (tile.value is null || !tile.value.TryGetValue("Cell", out var cellId))
                 return false;
             if (!TryGetCommittedOverlaidValue(
                     ownership,
@@ -256,8 +255,8 @@ namespace NeoCompose.Runtime
                     if (parent != containerId && IsPlacementEdge(plan, scratch, parent, id))
                         pending.Enqueue(parent);
             }
-            gridValueId = grids.Count == 1 ? grids.First() : null;
-            string? linkValueId = links.Count == 1 ? links.First() : null;
+            gridValueId = grids.Count == 1 ? NeoCollections.Only(grids) : null;
+            string? linkValueId = links.Count == 1 ? NeoCollections.Only(links) : null;
             NeoReadOnlyTileGridPrimitive? primitive = gridValueId is not null && scratch.primitives.TryGetValue(gridValueId, out var found)
                 ? found
                 : null;

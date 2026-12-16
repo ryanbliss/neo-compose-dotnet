@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.2] - 2026-12-16
+
+- Fixed Unity 7 nullable warnings for optional device and platform metadata when forking a live save.
+
 ## [0.7.1] - 2026-12-16
 
 - Moved IDE projects outside the package so Unity 7 can restore the runtime and test assemblies.

@@ -60,7 +60,7 @@ namespace NeoCompose.Runtime.NeoScript
             object IHostComparer.Value => value;
             private object? Argument(object? item) => item is null ? null : NeoScriptValueMarshaller.Normalize(
                 context.client, context.valueOwnership, item, NeoTypeBindings.ToTypeInfo(value.Type!), context, "comparer argument");
-            public int Compare(T x, T y) => comparison.Compare(Argument(x), Argument(y));
+            public int Compare(T? x, T? y) => comparison.Compare(Argument(x), Argument(y));
             int IComparer.Compare(object? x, object? y) => comparison.Compare(Argument(x), Argument(y));
         }
     }

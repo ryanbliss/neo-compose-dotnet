@@ -5,7 +5,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using PropertyInfo = System.Reflection.PropertyInfo;
 using NeoCompose.Runtime.NeoScript.Numerics;
 using System.Runtime.CompilerServices;
@@ -42,16 +41,25 @@ namespace NeoCompose.Runtime.NeoScript
             return result is null ? null : NeoGeneratedTypesSupport.BoxClrArgument(ctx.client, NeoValueOwnership.Session, result, ctx, "IFormatProvider.GetFormat return");
         }
 
-        private static readonly Dictionary<string, PropertyInfo> numberFormatProperties =
-            NeoStorablePayloads.NumberFormatKeys.Select(NeoStorablePayloads.NumberFormatProperty)
-                .ToDictionary(property => property.Name, StringComparer.Ordinal);
+        private static readonly Dictionary<string, PropertyInfo> numberFormatProperties = IndexNumberFormatProperties();
 
-        private static readonly HashSet<string> cultureMembers = new(StringComparer.Ordinal)
+        private static Dictionary<string, PropertyInfo> IndexNumberFormatProperties()
+        {
+            var properties = new Dictionary<string, PropertyInfo>(NeoStorablePayloads.NumberFormatKeys.Length, StringComparer.Ordinal);
+            foreach (var key in NeoStorablePayloads.NumberFormatKeys)
+            {
+                var property = NeoStorablePayloads.NumberFormatProperty(key);
+                properties.Add(property.Name, property);
+            }
+            return properties;
+        }
+
+        private static readonly HashSet<string> cultureMembers = new(new[]
         {
             ".ctor", "InvariantCulture", "CurrentCulture", "CurrentUICulture", "GetCultureInfo", "ReadOnly",
             "Name", "DisplayName", "EnglishName", "NativeName", "TwoLetterISOLanguageName", "ThreeLetterISOLanguageName",
             "ThreeLetterWindowsLanguageName", "LCID", "Parent", "IsNeutralCulture", "IsReadOnly", "NumberFormat", "GetFormat", "Clone",
-        };
+        }, StringComparer.Ordinal);
 
         internal static bool IsGlobalizationMember(string? owner, string? member) => member is not null && (owner switch
         {
@@ -141,10 +149,10 @@ namespace NeoCompose.Runtime.NeoScript
                 case "DigitSubstitution":
                     return EnumOfNumber((int)info.DigitSubstitution, NeoPrimitiveConformance.DigitShapesEnumId, ctx);
             }
-            if (!numberFormatProperties.TryGetValue(pointer.member, out PropertyInfo property))
+            if (!numberFormatProperties.TryGetValue(pointer.member, out var property))
                 throw new NeoScriptPreExecutionValidationError($"Unknown NumberFormatInfo member '{pointer.member}'.");
             object value = property.GetValue(info)!;
-            return value is int[] sizes ? sizes.Select(size => (object?)(double)size).ToArray() : value;
+            return value is int[] sizes ? Array.ConvertAll(sizes, size => (object?)(double)size) : value;
         }
 
         private static bool IsNumberFormatType(object? value) => value is NeoTypeValue type
@@ -158,7 +166,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (pointer.owner == "CultureInfo" && pointer.member == "NumberFormat" && receiver is CultureInfo culture)
                 NeoCultures.SetNumberFormat(culture, (NumberFormatInfo?)value);
             else if (pointer.owner == "NumberFormatInfo" && receiver is NumberFormatInfo info
-                && numberFormatProperties.TryGetValue(pointer.member, out PropertyInfo property))
+                && numberFormatProperties.TryGetValue(pointer.member, out var property))
             {
                 object? retainedList = pointer.member == "NativeDigits" ? value : null;
                 if (pointer.member == "DigitSubstitution")
@@ -206,7 +214,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return;
             // Publication replaces a row and registers it again; snapshot the
             // small set of slots holding this instance before publishing.
-            foreach (var origin in origins.ToArray())
+            foreach (var origin in NeoCollections.Snapshot(origins))
             {
                 bool retainedHere = false;
                 foreach (NeoValueOwnership ownership in new[] { NeoValueOwnership.Save, NeoValueOwnership.Session, NeoValueOwnership.User })

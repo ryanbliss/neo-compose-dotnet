@@ -4,7 +4,6 @@
 #nullable enable
 
 using System;
-using System.Linq;
 using System.Collections.Generic;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -650,8 +649,8 @@ namespace NeoCompose.Runtime.Json
             ValidateMembers(root["members"]);
             NeoOperatorRecords.ValidateProject(root);
             if (root["members"] is JObject callableMembers)
-                foreach (JObject member in callableMembers.Properties().Select(p => p.Value).OfType<JObject>())
-                    if (member["kind"]?.Value<int>() == (int)MemberKind.Function
+                foreach (var property in callableMembers.Properties())
+                    if (property.Value is JObject member && member["kind"]?.Value<int>() == (int)MemberKind.Function
                         && member["extendsMemberId"]?.Value<string>() is string parentId
                         && callableMembers[parentId] is JObject parent && parent["kind"]?.Value<int>() == (int)MemberKind.NSFunction)
                         throw new JsonSerializationException($"Callable override \"{member["id"]}\" must keep member kind {MemberKind.NSFunction}; found {MemberKind.Function}.");

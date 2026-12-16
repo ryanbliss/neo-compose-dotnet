@@ -4,6 +4,7 @@
 #nullable enable
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using NeoCompose.Runtime.Json;
 using JsonMember = NeoCompose.Runtime.Json.Member;
@@ -481,7 +482,7 @@ namespace NeoCompose.Runtime.NeoScript
                     result = NeoGeneratedTypesSupport.SetDetachedArray(
                         value,
                         index,
-                        new object?[0]);
+                        NewCollectionEntries(0));
                     break;
                 case DetachedSlotKind.Leaf:
                     result = ReadDefaultLeaf(value, slot, ctx!);
@@ -560,7 +561,7 @@ namespace NeoCompose.Runtime.NeoScript
             object leaf,
             NeoScriptObject owner,
             Context ctx,
-            out RowReference rowRef)
+            [NotNullWhen(true)] out RowReference? rowRef)
         {
             rowRef = null!;
             DetachedSlot[] slots = owner.plan.slots;

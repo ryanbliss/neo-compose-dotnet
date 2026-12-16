@@ -614,7 +614,7 @@ namespace NeoCompose.Runtime.Json
                     break;
                 chain.Add(current);
                 if (string.IsNullOrEmpty(current.extendsMemberId)
-                    || !members.TryGetValue(current.extendsMemberId!, out Member parent))
+                    || !members.TryGetValue(current.extendsMemberId!, out var parent))
                 {
                     current = null;
                     break;

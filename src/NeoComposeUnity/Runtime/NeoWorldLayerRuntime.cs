@@ -4,7 +4,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
 using UnityEngine;
@@ -85,7 +84,7 @@ namespace NeoCompose.Runtime
                 throw new NSGetterRuntimeError($"Grid '{gridId}' has no stored object value.");
             string gridClass = NeoGeneratedTypesSupport.ResolveClassValueClassId(ctx.client, gridId, gridRow)
                 ?? throw new NSGetterRuntimeError($"Grid '{gridId}' has no class.");
-            if (!ctx.client.InternalRecordRelations.ResolveTargetIds(relation, gridClass).Contains(layerId))
+            if (!NeoCollections.Includes(ctx.client.InternalRecordRelations.ResolveTargetIds(relation, gridClass), layerId))
                 throw new NSGetterRuntimeError($"Grid '{gridClass}' has no declared layer '{layerId}'.");
             var content = ctx.client.ScriptGridQueries.ResolveContent(gridId);
             foreach (var layer in content.TileLayersInOrder)
@@ -150,7 +149,12 @@ namespace NeoCompose.Runtime
                 finally { cursor.Dispose(ctx); }
             }
             else if (op == "GetCount")
-                result = (long)rows.Count();
+            {
+                int count = 0;
+                foreach (var row in rows)
+                    count = checked(count + 1);
+                result = (long)count;
+            }
             else if (op is "Contains" or "IndexOf" or "Remove")
             {
                 string? id = NSGetterEvaluator.FindRowIdByReference(args[0], ctx) ?? (args[0] as INeoValueReference)?.valueId;
@@ -174,7 +178,14 @@ namespace NeoCompose.Runtime
                 int index = checked(Convert.ToInt32(args[0]));
                 if (index < 0)
                     throw new NSGetterRuntimeError("Layer index must be nonnegative.");
-                string? id = rows.Skip(index).FirstOrDefault();
+                string? id = null;
+                foreach (var row in rows)
+                {
+                    if (index-- != 0)
+                        continue;
+                    id = row;
+                    break;
+                }
                 if (id is null)
                     throw new NSGetterRuntimeError("Layer index is out of range.");
                 scope.Remove(id, ctx);
@@ -295,7 +306,7 @@ namespace NeoCompose.Runtime
                     else
                     {
                         var dependencies = new HashSet<string>();
-                        bool found = primitive.ReadObjectFootprint(row, primitive.ReadObjectOrigin(row, dependencies), dependencies).Contains(cell);
+                        bool found = NeoCollections.Includes(primitive.ReadObjectFootprint(row, primitive.ReadObjectOrigin(row, dependencies), dependencies), cell);
                         foreach (string dependency in dependencies)
                             client.NoteRowRead(dependency);
                         if (found)

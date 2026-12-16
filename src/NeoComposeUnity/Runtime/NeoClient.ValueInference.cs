@@ -139,9 +139,19 @@ namespace NeoCompose.Runtime
             }
             IEnumerable<KeyValuePair<string, MemberValue>> result =
                 parents is null ? Array.Empty<KeyValuePair<string, MemberValue>>() : parents;
-            if (VerifiesReplayShortcuts && !System.Linq.Enumerable.SequenceEqual(result, InferMemberParents(childId)))
+            if (VerifiesReplayShortcuts && !SameParents(result, InferMemberParents(childId)))
                 throw new InvalidOperationException($"Authored inference missed a parent of '{childId}'.");
             return result;
+        }
+
+        private static bool SameParents(IEnumerable<KeyValuePair<string, MemberValue>> expected,
+            IEnumerable<KeyValuePair<string, MemberValue>> actual)
+        {
+            using var cursor = actual.GetEnumerator();
+            foreach (var pair in expected)
+                if (!cursor.MoveNext() || !pair.Equals(cursor.Current))
+                    return false;
+            return !cursor.MoveNext();
         }
 
         internal IEnumerable<KeyValuePair<string, MemberValue>> InferMemberParents(string childId)

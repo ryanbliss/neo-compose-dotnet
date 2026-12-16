@@ -209,6 +209,25 @@ namespace NeoCompose.Tests
             Assert.AreEqual("dialogue-priority-high", root.LastPresented.Id);
         }
 
+        [TestCase(null, 7, "dialogue-visit-b")]
+        [TestCase(7, null, "dialogue-visit-a")]
+        [TestCase(7, 3, "dialogue-visit-b")]
+        [TestCase(3, 7, "dialogue-visit-a")]
+        public void RankedGroupPrefersTheLowestExplicitOrder(int? first, int? second, string expected)
+        {
+            using var client = CreateClient(data =>
+            {
+                data.dialogues["dialogue-visit-a"].triggerNode!.dialogueGroupSettings!.priority!.relativeOrder = first;
+                data.dialogues["dialogue-visit-b"].triggerNode!.dialogueGroupSettings!.priority!.relativeOrder = second;
+            });
+            var root = new TestDialogues(client);
+            var group = new TestStandardDialogueGroup(root, "group-visits");
+
+            Assert.IsTrue(group.TryTrigger());
+            Assert.AreEqual(expected, root.LastPresented.Id);
+            root.LastPresented.Dispose();
+        }
+
         [Test]
         public void StandardGroupTryTrigger_PrefersLowerVisitCount()
         {

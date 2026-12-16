@@ -103,12 +103,12 @@ namespace NeoCompose.Tests.P127OrderingParity
             return Convert.ToInt32(result);
         }
 
-        int global::System.Collections.Generic.IComparer<SrnM>.Compare(SrnM x, SrnM y)
+        int global::System.Collections.Generic.IComparer<SrnM>.Compare(SrnM? x, SrnM? y)
         {
             return ((SrnLM)this).Compare((IReadOnlySrnM?)(object)x!, (IReadOnlySrnM?)(object)y!);
         }
 
-        int global::System.Collections.Generic.IComparer<IReadOnlySrnM>.Compare(IReadOnlySrnM x, IReadOnlySrnM y)
+        int global::System.Collections.Generic.IComparer<IReadOnlySrnM>.Compare(IReadOnlySrnM? x, IReadOnlySrnM? y)
         {
             return ((SrnLM)this).Compare((IReadOnlySrnM?)(object)x!, (IReadOnlySrnM?)(object)y!);
         }

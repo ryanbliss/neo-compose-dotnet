@@ -4,7 +4,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Runtime.CompilerServices;
 using NeoCompose.Runtime.Json;
 
@@ -423,7 +422,7 @@ namespace NeoCompose.Runtime
                     if (ExistingValueNode(valueId)?.sharedGetterResult == true)
                         return true;
                 } while (visited.Add(valueId)
-                    && TryFindOwnedParent(NeoValueOwnership.Session, valueId, out valueId));
+                    && TryFindOwnedParent(NeoValueOwnership.Session, valueId, out valueId!));
                 return false;
             }
             finally
@@ -803,7 +802,7 @@ namespace NeoCompose.Runtime
             // The batch forgets the getters that read what it touches, but a
             // grid query reads through indexes it can't name.
             CommitScriptWritesForGrid();
-            return getterMemo.TryGetValue(key, out entry) && !entry.forgotten && !entry.valueless ? entry : null;
+            return getterMemo.TryGetValue(key, out var refreshed) && !refreshed.forgotten && !refreshed.valueless ? refreshed : null;
         }
 
         /// <summary>
@@ -1373,7 +1372,7 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private void IndexGridReader<TRead>(Dictionary<TRead, List<GridMemoReader>> index, TRead read, GridMemoReader reader)
+        private void IndexGridReader<TRead>(Dictionary<TRead, List<GridMemoReader>> index, TRead read, GridMemoReader reader) where TRead : notnull
         {
             if (!index.TryGetValue(read, out List<GridMemoReader>? readers))
                 index[read] = readers = gridMemoReaderListPool.Count != 0
@@ -1490,7 +1489,7 @@ namespace NeoCompose.Runtime
             Dictionary<TRead, List<TReader>> index,
             HashSet<TRead> dirty,
             Func<List<TReader>, int> removeDead,
-            Stack<List<TReader>> pool)
+            Stack<List<TReader>> pool) where TRead : notnull
         {
             foreach (TRead read in dirty)
             {
@@ -1615,7 +1614,7 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private void CollectGridReaders<TRead>(Dictionary<TRead, List<GridMemoReader>> index, HashSet<TRead> dirty, TRead read)
+        private void CollectGridReaders<TRead>(Dictionary<TRead, List<GridMemoReader>> index, HashSet<TRead> dirty, TRead read) where TRead : notnull
         {
             dirty.Remove(read);
             if (!index.Remove(read, out List<GridMemoReader>? readers))
@@ -1641,7 +1640,7 @@ namespace NeoCompose.Runtime
             TRead read,
             List<TReader> readers,
             int kept,
-            Stack<List<TReader>> pool)
+            Stack<List<TReader>> pool) where TRead : notnull
         {
             if (kept != 0)
             {

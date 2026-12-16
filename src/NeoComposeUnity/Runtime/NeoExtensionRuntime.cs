@@ -212,7 +212,7 @@ namespace NeoCompose.Runtime
             };
             if (constraint is InterfaceTypeInfo { interfaceId: NeoSequenceContract.Enumerable } enumerable && collectionElement is not null)
                 return enumerable.typeArguments is { Count: 1 }
-                    && enumerable.typeArguments.TryGetValue(NeoSequenceContract.EnumerableElement, out TypeInfo expectedElement)
+                    && enumerable.typeArguments.TryGetValue(NeoSequenceContract.EnumerableElement, out var expectedElement)
                     && NeoReferenceTypes.InvariantlyEqual(collectionElement, expectedElement);
             return client.TypeRules.Assignable(client, argument, constraint);
         }

@@ -55,7 +55,7 @@ namespace NeoCompose.Runtime
                 case (EnumMember or LookupMember or DialogueLookupMember, ArrayMemberValue row):
                     var array = Cast<string[]?>(payload, member);
                     return row.value is null ? array is null
-                        : array is not null && System.Linq.Enumerable.SequenceEqual(row.value, array);
+                        : array is not null && NeoCollections.SameItems(row.value, array);
                 case (SpriteMember, SpriteMemberValue row):
                     var sprite = Cast<SpriteValue?>(payload, member);
                     return row.value is null ? sprite is null : sprite is not null
@@ -406,7 +406,7 @@ namespace NeoCompose.Runtime
                 return (MemberValueBase)JObject.FromObject(source).ToObject(carrierType, NeoInterningJsonReader.ProjectSerializer)!;
             System.Type concreteType = TypedHierarchyMap.ResolveByContext(carrierType, typeof(MemberValueBase<>))
                 ?? throw new System.InvalidOperationException($"No default carrier exists for '{carrierType}'.");
-            var result = (MemberValueBase)System.Activator.CreateInstance(concreteType);
+            var result = (MemberValueBase)System.Activator.CreateInstance(concreteType)!;
             result.init = source.init;
             result.changeListeners = source.changeListeners?.Copy();
             result.changeListenerEndpoints = source.changeListenerEndpoints?.Copy();

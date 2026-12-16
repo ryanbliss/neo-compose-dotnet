@@ -4278,7 +4278,7 @@ namespace NeoCompose.Tests
             var stopwatch = Stopwatch.StartNew();
             var parents = (Dictionary<string, string>)build.Invoke(
                 client,
-                new object[] { data.values.Values })!;
+                new object[] { data.values.Values.ToArray() })!;
             stopwatch.Stop();
 
             Assert.AreEqual(
@@ -4346,7 +4346,7 @@ namespace NeoCompose.Tests
             stopwatch.Restart();
             parents = (Dictionary<string, string>)build.Invoke(
                 client,
-                new object[] { data.values.Values })!;
+                new object[] { data.values.Values.ToArray() })!;
             stopwatch.Stop();
             Assert.AreEqual("list-after-values", parents["lookup-first-child"]);
             Assert.AreEqual("list-before-values", parents["list-first-child"]);

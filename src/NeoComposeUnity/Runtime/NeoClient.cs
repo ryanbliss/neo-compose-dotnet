@@ -6,7 +6,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
@@ -122,11 +121,16 @@ namespace NeoCompose.Runtime
         private readonly Dictionary<string, object> variantHandles = new();
         private Dictionary<string, VariantRecord>? variantsByValueId;
 
-        private Dictionary<string, VariantRecord> VariantGraphs =>
-            variantsByValueId ??= data.variants.Values
-                .Where(record => !string.IsNullOrEmpty(record.valueId))
-                .GroupBy(record => record.valueId)
-                .ToDictionary(group => group.Key, group => group.First());
+        private Dictionary<string, VariantRecord> VariantGraphs => variantsByValueId ??= IndexVariants();
+
+        private Dictionary<string, VariantRecord> IndexVariants()
+        {
+            var result = new Dictionary<string, VariantRecord>(System.StringComparer.Ordinal);
+            foreach (var record in data.variants.Values)
+                if (!string.IsNullOrEmpty(record.valueId))
+                    result.TryAdd(record.valueId, record);
+            return result;
+        }
 
         /// <summary>
         /// P127 §4.9. The type a variant's <c>TObject</c> binds to: its
@@ -213,7 +217,7 @@ namespace NeoCompose.Runtime
             {
                 if (resolvedNSFunctions.TryGetValue(
                         function.MemberId,
-                        out NeoResolvedNSFunction existing))
+                        out var existing))
                 {
                     return existing;
                 }
@@ -319,7 +323,7 @@ namespace NeoCompose.Runtime
                     $"Variant '{variantId}' is not in this project export. Run `neo pull` and `neo export`.");
             }
             string key = $"lookup\u001f{variantId}\u001f{typeof(T).FullName}\u001f{typeof(TValue).FullName}";
-            if (variantHandles.TryGetValue(key, out object existing))
+            if (variantHandles.TryGetValue(key, out var existing))
             {
                 if (existing is NeoLookupVariant<T, TValue> match)
                     return match;
@@ -346,7 +350,7 @@ namespace NeoCompose.Runtime
             // per-(record, T) and the key has to be too; keying by record
             // alone made whichever surface asked second throw.
             string typedKey = $"{cacheKey}{typeof(T).FullName}";
-            if (variantHandles.TryGetValue(typedKey, out object existing))
+            if (variantHandles.TryGetValue(typedKey, out var existing))
             {
                 if (existing is NeoVariant<T> match)
                     return match;
@@ -372,7 +376,7 @@ namespace NeoCompose.Runtime
         {
             EnsureNotDisposed();
             string cacheKey = $"{target.AnimationInstanceIdentity}\u001f{schemaKey}";
-            if (animationClips.TryGetValue(cacheKey, out object existing))
+            if (animationClips.TryGetValue(cacheKey, out var existing))
             {
                 if (existing is NeoAnimationClip<T> match)
                     return match;
@@ -467,7 +471,7 @@ namespace NeoCompose.Runtime
                 animationClips.Remove(key);
                 if (animationDefinitions.TryGetValue(
                         key,
-                        out NeoAnimationDefinition definition))
+                        out var definition))
                 {
                     animationDefinitions.Remove(key);
                     definition.Dispose();
@@ -1085,7 +1089,7 @@ namespace NeoCompose.Runtime
 
         internal bool TryGetMember<TMember>(string id, [NotNullWhen(true)] out TMember? member) where TMember : Member
         {
-            if (data.members.TryGetValue(id, out Member idMatch))
+            if (data.members.TryGetValue(id, out var idMatch))
             {
                 member = idMatch as TMember;
                 return member is not null;
@@ -1110,7 +1114,7 @@ namespace NeoCompose.Runtime
 
         internal bool TryGetClass(string id, [NotNullWhen(true)] out NeoSchemaClass? schemaClass)
         {
-            if (data.classes.TryGetValue(id, out NeoSchemaClass idMatch))
+            if (data.classes.TryGetValue(id, out var idMatch))
             {
                 schemaClass = idMatch;
                 return true;
@@ -1127,7 +1131,7 @@ namespace NeoCompose.Runtime
             [NotNullWhen(true)] out ConstructorRecord? record)
         {
             if (data.constructors is not null
-                && data.constructors.TryGetValue(id, out ConstructorRecord idMatch))
+                && data.constructors.TryGetValue(id, out var idMatch))
             {
                 record = idMatch;
                 return true;
@@ -1144,7 +1148,7 @@ namespace NeoCompose.Runtime
             [NotNullWhen(true)] out VariantRecord? record)
         {
             if (data.variants is not null
-                && data.variants.TryGetValue(id, out VariantRecord idMatch))
+                && data.variants.TryGetValue(id, out var idMatch))
             {
                 record = idMatch;
                 return true;
@@ -1157,7 +1161,7 @@ namespace NeoCompose.Runtime
             string id,
             [NotNullWhen(true)] out Interface? declaration)
         {
-            if (data.interfaces.TryGetValue(id, out Interface idMatch))
+            if (data.interfaces.TryGetValue(id, out var idMatch))
             {
                 declaration = idMatch;
                 return true;
@@ -1628,8 +1632,8 @@ namespace NeoCompose.Runtime
         private MemberValue? CommittedVirtualRow(string id, NeoValueNode? node)
         {
             if (candidateReplay is not null)
-                return TryResolveVirtualValue(id, out MemberValue row) ? row : null;
-            return TryGetReplayDefaultVirtualRow(id, out MemberValue projected) ? projected : node?.virtualRow;
+                return TryResolveVirtualValue(id, out var row) ? row : null;
+            return TryGetReplayDefaultVirtualRow(id, out var projected) ? projected : node?.virtualRow;
         }
 
         internal bool TryGetValue<TValue>(
@@ -1874,7 +1878,7 @@ namespace NeoCompose.Runtime
             NeoValueOwnership ownership,
             HashSet<string> visited)
         {
-            if (!data.members.TryGetValue(rootMemberId, out Member rootMember)
+            if (!data.members.TryGetValue(rootMemberId, out var rootMember)
                 || rootMember.valueId is null)
             {
                 return;
@@ -1894,7 +1898,7 @@ namespace NeoCompose.Runtime
         {
             NeoValueOwnership effective =
                 ChildOwnership(member, inherited);
-            if (!data.values.TryGetValue(valueId, out MemberValue row))
+            if (!data.values.TryGetValue(valueId, out var row))
                 return;
             // P127 §12.1: a stored float's symbol string reads as a string
             // row. Only the slot tells a float from a decimal or a string.
@@ -2065,10 +2069,21 @@ namespace NeoCompose.Runtime
             return NormalizeMapKey(declaration);
         }
 
-        // Its own method: a closure in the callers would allocate on every
-        // static read and write.
-        private bool ImplementsStaticInterfaceMember(string memberId) =>
-            data.interfaces.Values.Any(owner => owner.members.Values.Any(declaration => declaration.IsStatic && declaration.implementationMemberId == memberId));
+        private bool ImplementsStaticInterfaceMember(string memberId)
+        {
+            foreach (var owner in data.interfaces.Values)
+                if (HasInterfaceImplementation(owner, memberId, staticOnly: true))
+                    return true;
+            return false;
+        }
+
+        private static bool HasInterfaceImplementation(Interface owner, string memberId, bool staticOnly)
+        {
+            foreach (var declaration in owner.members.Values)
+                if ((!staticOnly || declaration.IsStatic) && declaration.implementationMemberId == memberId)
+                    return true;
+            return false;
+        }
 
         internal string? ResolveStaticMapKey(Member member)
         {
@@ -2337,20 +2352,6 @@ namespace NeoCompose.Runtime
                     $"Project export schema version {NeoProjectExportContract.CurrentSchemaVersion} is missing the required 'internalRecordRelations' collection. Run `neo pull` and `neo export`.");
             }
 
-            var knownKinds = new HashSet<string>(System.StringComparer.Ordinal)
-            {
-                InternalRecordRelationKinds.WorldGridTileImport,
-                InternalRecordRelationKinds.WorldGridObjectImport,
-                InternalRecordRelationKinds.WorldGridTileLayer,
-                InternalRecordRelationKinds.WorldGridObjectLayer,
-                InternalRecordRelationKinds.WorldTileCompatibleLayer,
-                InternalRecordRelationKinds.WorldTileDefaultLayer,
-                InternalRecordRelationKinds.WorldObjectCompatibleLayer,
-                InternalRecordRelationKinds.WorldObjectDefaultLayer,
-                InternalRecordRelationKinds.WorldTileLayerLinkTarget,
-                InternalRecordRelationKinds.WorldObjectLayerLinkTarget,
-                InternalRecordRelationKinds.WorldSmartTileNeighborTile,
-            };
             var edgeKeys = new HashSet<string>(System.StringComparer.Ordinal);
             foreach (var pair in data.internalRecordRelations)
             {
@@ -2362,7 +2363,17 @@ namespace NeoCompose.Runtime
                     throw new System.InvalidOperationException(
                         $"Internal record relation dictionary key '{pair.Key}' does not match row id '{relation.id}'.");
                 }
-                if (!knownKinds.Contains(relation.relationKind))
+                if (relation.relationKind is not (InternalRecordRelationKinds.WorldGridTileImport
+                    or InternalRecordRelationKinds.WorldGridObjectImport
+                    or InternalRecordRelationKinds.WorldGridTileLayer
+                    or InternalRecordRelationKinds.WorldGridObjectLayer
+                    or InternalRecordRelationKinds.WorldTileCompatibleLayer
+                    or InternalRecordRelationKinds.WorldTileDefaultLayer
+                    or InternalRecordRelationKinds.WorldObjectCompatibleLayer
+                    or InternalRecordRelationKinds.WorldObjectDefaultLayer
+                    or InternalRecordRelationKinds.WorldTileLayerLinkTarget
+                    or InternalRecordRelationKinds.WorldObjectLayerLinkTarget
+                    or InternalRecordRelationKinds.WorldSmartTileNeighborTile))
                 {
                     throw new System.InvalidOperationException(
                         $"Internal record relation '{relation.id}' uses unsupported relation kind '{relation.relationKind}'. Update the NeoCompose SDK.");
@@ -2473,7 +2484,7 @@ namespace NeoCompose.Runtime
             {
                 var chain = NeoSchemaClassInheritance.ResolveChain(
                     classId,
-                    id => data.classes.TryGetValue(id, out NeoSchemaClass match)
+                    id => data.classes.TryGetValue(id, out var match)
                         ? match
                         : null);
                 node = new NeoClassNode(this, classId, chain, data.members, ClassHooks(chain));
@@ -2700,7 +2711,7 @@ namespace NeoCompose.Runtime
             {
                 if (!(visited ??= new HashSet<(string, string)>()).Add((slot.id, id)))
                     return;
-                if (staged?.TryGetValue(id, out MemberValue? row) != true && !TryGetValue(id, out row))
+                if ((staged is null || !staged.TryGetValue(id, out MemberValue? row)) && !TryGetValue(id, out row))
                     return;
                 if (row.valueType is not null)
                     return;
@@ -2877,7 +2888,14 @@ namespace NeoCompose.Runtime
         /// </summary>
         private void ValidateReadOnlyMembers()
         {
-            if (!data.members.Values.Any(member => member.Mutability == NeoMemberMutabilityKind.ReadOnly))
+            bool hasReadOnly = false;
+            foreach (var member in data.members.Values)
+                if (member.Mutability == NeoMemberMutabilityKind.ReadOnly)
+                {
+                    hasReadOnly = true;
+                    break;
+                }
+            if (!hasReadOnly)
                 return;
 
             var placed = new HashSet<string>();
@@ -3027,9 +3045,7 @@ namespace NeoCompose.Runtime
             if (readOnlyKeys.Count == 0)
                 return;
 
-            var receiver = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: schemaClass.id),
-                schemaClass.genericParams?.ToDictionary(parameter => parameter.id,
-                    parameter => TypeBinding.Open(new TypeDefinition(MemberKind.Class, classId: schemaClass.id), parameter.id)));
+            var receiver = TypeBindings.OpenClass(schemaClass.id, schemaClass.genericParams);
             foreach (var construction in dispatch.Closure(receiver))
             {
                 var contract = data.interfaces[construction.Head!.InterfaceId!];
@@ -3344,7 +3360,7 @@ namespace NeoCompose.Runtime
             if (ownership != NeoValueOwnership.Asset)
             {
                 var store = GetWritableStore(ownership);
-                if (store.values.TryGetValue(id, out MemberValue ownedRow))
+                if (store.values.TryGetValue(id, out var ownedRow))
                 {
                     if (ownedRow.IsRemoved)
                         return false;
@@ -3353,19 +3369,19 @@ namespace NeoCompose.Runtime
                 }
             }
             if (ownership == NeoValueOwnership.Session
-                && saveData.values.TryGetValue(id, out MemberValue saveRow))
+                && saveData.values.TryGetValue(id, out var saveRow))
             {
                 if (saveRow.IsRemoved)
                     return false;
                 value = saveRow as TValue;
                 return value is not null;
             }
-            if (data.values.TryGetValue(id, out MemberValue authoredRow))
+            if (data.values.TryGetValue(id, out var authoredRow))
             {
                 value = authoredRow as TValue;
                 return value is not null;
             }
-            if (TryResolveVirtualValue(id, out MemberValue virtualRow))
+            if (TryResolveVirtualValue(id, out var virtualRow))
             {
                 value = virtualRow as TValue;
                 return value is not null;
@@ -4261,7 +4277,7 @@ namespace NeoCompose.Runtime
             string sourceValueId,
             Member? sourceMember)
         {
-            if (!plan.Rows.TryGetValue((ownership, copyId), out MemberValue? root) || root.classId is not string classId)
+            if (!plan.Rows.TryGetValue((ownership, copyId), out MemberValue? root) || root?.classId is not string classId)
                 return;
             if (root.genericBindings is null && root.typeSource is not null)
             {
@@ -4699,7 +4715,7 @@ namespace NeoCompose.Runtime
             {
                 yield break;
             }
-            if (!data.values.TryGetValue(containerId, out MemberValue authoredContainer)
+            if (!data.values.TryGetValue(containerId, out var authoredContainer)
                 || ResolveAuthoredOwnership(containerId, authoredContainer) != sourceOwnership)
             {
                 yield break;
@@ -4756,7 +4772,7 @@ namespace NeoCompose.Runtime
                 _ => GetWritableStore(childOwnership).values,
             };
             if (childRows?.TryGetValue(childValueId, out child) != true
-                && data.values.TryGetValue(childValueId, out MemberValue authoredChild)
+                && data.values.TryGetValue(childValueId, out var authoredChild)
                 && ResolveAuthoredOwnership(childValueId, authoredChild) == childOwnership)
             {
                 child = authoredChild;
@@ -4838,7 +4854,7 @@ namespace NeoCompose.Runtime
                     {
                         effective = declared;
                     }
-                    else if (data.values.TryGetValue(childValueId, out MemberValue authoredRoot))
+                    else if (data.values.TryGetValue(childValueId, out var authoredRoot))
                     {
                         effective = ResolveAuthoredOwnership(childValueId, authoredRoot);
                     }
@@ -4909,7 +4925,7 @@ namespace NeoCompose.Runtime
                 ownership = NeoValueOwnership.User;
                 return true;
             }
-            if (data.values.TryGetValue(id, out MemberValue authored))
+            if (data.values.TryGetValue(id, out var authored))
             {
                 NeoValueOwnership authoredScope = ResolveAuthoredOwnership(id, authored);
                 if (Matches(authoredScope, authored))
@@ -5283,10 +5299,10 @@ namespace NeoCompose.Runtime
                 return false;
             // A concrete Class field states its own ownership. Infer the
             // parent's placement only for generic fields and aggregate rows.
-            if (parent is ObjectMemberValue { classId: not null, value: not null } obj)
+            if (parent is ObjectMemberValue { classId: { } objectClassId, value: not null } obj)
                 foreach (var field in obj.value)
                     if (field.Value == childValueId
-                        && ResolveInstanceSurfaceMember(obj.classId, field.Key)?.member is Member fieldMember
+                        && ResolveInstanceSurfaceMember(objectClassId, field.Key)?.member is Member fieldMember
                         && !NeedsOwnedMemberContext(fieldMember)
                         && ChildOwnership(fieldMember, parentOwnership) == childOwnership)
                         return true;
@@ -5339,7 +5355,7 @@ namespace NeoCompose.Runtime
         /// <summary>The store an authored row belongs to; false when no authored row has <paramref name="valueId"/>.</summary>
         internal bool TryGetAuthoredRowOwnership(string valueId, out NeoValueOwnership ownership)
         {
-            if (data.values.TryGetValue(valueId, out MemberValue row))
+            if (data.values.TryGetValue(valueId, out var row))
             {
                 ownership = ResolveAuthoredOwnership(valueId, row);
                 return true;
@@ -5459,7 +5475,7 @@ namespace NeoCompose.Runtime
                 return false;
             ProjectSaveData targetStore = GetWritableStore(targetOwnership);
             bool targetHit = targetStore.values.ContainsKey(valueId)
-                || data.values.TryGetValue(valueId, out MemberValue authored)
+                || data.values.TryGetValue(valueId, out var authored)
                     && ResolveAuthoredOwnership(valueId, authored) == targetOwnership;
             bool parentHit = !targetHit && TryFindOwnedParent(targetOwnership, valueId, out string? owner)
                     && !visited.Contains(owner!);
@@ -5521,7 +5537,7 @@ namespace NeoCompose.Runtime
             Dictionary<string, string> remappedIds,
             Member? sourceMember = null)
         {
-            if (remappedIds.TryGetValue(sourceValueId, out string existingId))
+            if (remappedIds.TryGetValue(sourceValueId, out var existingId))
                 return existingId;
             MemberValue? pendingRow = plan.HeldBy is { } held && plan.TryGetOwnership(sourceValueId, out NeoValueOwnership pendingOwnership)
                 ? held.PendingRow(pendingOwnership, sourceValueId)
@@ -5717,13 +5733,13 @@ namespace NeoCompose.Runtime
                     }
                 }
 
-                public (string valueId, Member? member) Current => current;
+                public readonly (string valueId, Member? member) Current => current;
 
                 // A duplicate child id alone does not identify the conflicting slots.
-                internal string? CurrentFieldKey => stage == FieldsStage ? fields.Current.Key : null;
-                internal int? CurrentEntryIndex => stage == EntriesStage ? index - 1 : null;
+                internal readonly string? CurrentFieldKey => stage == FieldsStage ? fields.Current.Key : null;
+                internal readonly int? CurrentEntryIndex => stage == EntriesStage ? index - 1 : null;
 
-                object IEnumerator.Current => current;
+                readonly object IEnumerator.Current => current;
 
                 public bool MoveNext()
                 {
@@ -5816,9 +5832,9 @@ namespace NeoCompose.Runtime
                     }
                 }
 
-                public void Reset() => throw new System.NotSupportedException();
+                public readonly void Reset() => throw new System.NotSupportedException();
 
-                public void Dispose()
+                public readonly void Dispose()
                 {
                 }
             }
@@ -5913,8 +5929,14 @@ namespace NeoCompose.Runtime
             MemberValue row, Member? sourceMember, string classId) =>
             NeoGenericResolution.SlotRowEnv(this, sourceMember, sourceMember?.ownerEnvironment, row.genericBindings, classId);
 
-        internal static bool NeedsOwnedMemberContext(Member member) => member is GenericMember
-            || member is ClassMember constructed && constructed.TypeArguments?.Values.Any(argument => argument.IsOpen) == true;
+        internal static bool NeedsOwnedMemberContext(Member member)
+        {
+            if (member is ClassMember { TypeArguments: { } arguments })
+                foreach (var argument in arguments.Values)
+                    if (argument.IsOpen)
+                        return true;
+            return member is GenericMember;
+        }
 
         internal Member? TryResolveDictionaryKeyMember(Member? collectionMember, MemberValue? row = null)
         {
@@ -6018,12 +6040,13 @@ namespace NeoCompose.Runtime
             {
                 if (field.code?.Trim() != parameterName)
                     continue;
-                MergedSchemaEntry? baseEntry = ResolveInstanceSurfaceSchema(baseClass.id)
-                    .FirstOrDefault(entry => entry.schemaKey == field.name);
-                if (baseEntry is null)
-                    continue;
-                settled = baseEntry;
-                return true;
+                foreach (var entry in ResolveInstanceSurfaceSchema(baseClass.id))
+                {
+                    if (entry.schemaKey != field.name)
+                        continue;
+                    settled = entry;
+                    return true;
+                }
             }
 
             ConstructorRecord? baseConstructor = link.baseLink?.record;
@@ -6612,7 +6635,7 @@ namespace NeoCompose.Runtime
                     pair.Value,
                     ResolveAuthoredOwnership(pair.Key, pair.Value)));
             }
-            if (!rows.Any(entry => entry.valueId == receiverValueId))
+            if (!rows.Exists(entry => entry.valueId == receiverValueId))
             {
                 value = null;
                 ownership = receiverOwnership;
@@ -7048,7 +7071,7 @@ namespace NeoCompose.Runtime
                 return;
             ThrowIfUserWrite(ownership);
             var store = GetWritableStore(ownership);
-            if (!store.values.TryGetValue(valueId, out MemberValue val))
+            if (!store.values.TryGetValue(valueId, out var val))
                 return;
             // Follow only authoritative owned edges. Lookup selections and
             // other reference payloads deliberately survive deletion. A
@@ -7180,7 +7203,7 @@ namespace NeoCompose.Runtime
                 return;
             ThrowIfUserWrite(ownership);
             var store = GetWritableStore(ownership);
-            if (!store.values.TryGetValue(valueId, out MemberValue val))
+            if (!store.values.TryGetValue(valueId, out var val))
                 return;
 
             foreach (var child in EnumerateOwnedChildLinks(val, sourceMember))
@@ -7414,7 +7437,7 @@ namespace NeoCompose.Runtime
             IndexPlacementParent(ownership, value);
             IndexLookupBindingRow(ownership, value.id, value);
             var (byContainer, byRow) = MembershipMaps(ownership);
-            if (byRow.TryGetValue(value.id, out string previousContainerId)
+            if (byRow.TryGetValue(value.id, out var previousContainerId)
                 && previousContainerId != value.containerId)
             {
                 if (byContainer.TryGetValue(previousContainerId, out var previousMembers))
@@ -7446,7 +7469,7 @@ namespace NeoCompose.Runtime
             if (ownership == NeoValueOwnership.Session)
                 sharedValueIds.Remove(id);
             var (byContainer, byRow) = MembershipMaps(ownership);
-            if (byRow.TryGetValue(id, out string containerId))
+            if (byRow.TryGetValue(id, out var containerId))
             {
                 if (byContainer.TryGetValue(containerId, out var members))
                 {
@@ -7507,7 +7530,7 @@ namespace NeoCompose.Runtime
         private void RaiseValuePartitionChanged(string mapKey)
         {
             OnValuePartitionChanged?.Invoke(mapKey);
-            foreach (NeoMemberList list in partitionWatchingLists.ToArray())
+            foreach (NeoMemberList list in NeoCollections.Snapshot(partitionWatchingLists))
                 list.HandleValuePartitionChanged();
         }
 
@@ -7707,7 +7730,7 @@ namespace NeoCompose.Runtime
         private void UnloadValuePartitionRows(string mapKey, bool rollback = false)
         {
             EnsureNotDisposed();
-            if (!loadedPartitionRowIds.TryGetValue(mapKey, out HashSet<string> rowIds))
+            if (!loadedPartitionRowIds.TryGetValue(mapKey, out var rowIds))
             {
                 throw new System.InvalidOperationException(
                     $"Value partition '{mapKey}' is not loaded. Loaded partitions: [{string.Join(", ", loadedPartitionRowIds.Keys)}].");
@@ -7722,12 +7745,14 @@ namespace NeoCompose.Runtime
                 NoteDeparture(rowId, RowLayer.Asset, null);
             IReadOnlyCollection<string> virtualRowIds =
                 ClearVirtualInstanceValuesForAuthoredRows(rowIds);
-            DisposeWrappersTouchingRows(rowIds.Concat(virtualRowIds));
+            var departing = new HashSet<string>(rowIds);
+            departing.UnionWith(virtualRowIds);
+            DisposeWrappersTouchingRows(departing);
             foreach (var rowId in rowIds)
             {
-                if (data.values.TryGetValue(rowId, out MemberValue unloaded))
+                if (data.values.TryGetValue(rowId, out var unloaded))
                     NoteEffectPartitionRow(unloaded);
-                if (authoredContainerByRow.TryGetValue(rowId, out string containerId))
+                if (authoredContainerByRow.TryGetValue(rowId, out var containerId))
                 {
                     if (authoredEntriesByContainer.TryGetValue(containerId, out var members))
                     {
@@ -7875,27 +7900,27 @@ namespace NeoCompose.Runtime
             string valueId,
             [NotNullWhen(true)] out string? containerId)
         {
-            if (sessionContainerByRow.TryGetValue(valueId, out string sessionContainer))
+            if (sessionContainerByRow.TryGetValue(valueId, out var sessionContainer))
             {
                 containerId = sessionContainer;
                 return true;
             }
-            if (saveContainerByRow.TryGetValue(valueId, out string saveContainer))
+            if (saveContainerByRow.TryGetValue(valueId, out var saveContainer))
             {
                 containerId = saveContainer;
                 return true;
             }
-            if (userSource.userContainerByRow.TryGetValue(valueId, out string userContainer))
+            if (userSource.userContainerByRow.TryGetValue(valueId, out var userContainer))
             {
                 containerId = userContainer;
                 return true;
             }
-            if (authoredContainerByRow.TryGetValue(valueId, out string authoredContainer))
+            if (authoredContainerByRow.TryGetValue(valueId, out var authoredContainer))
             {
                 containerId = authoredContainer;
                 return true;
             }
-            if (virtualContainerByRow.TryGetValue(valueId, out string virtualContainer)
+            if (virtualContainerByRow.TryGetValue(valueId, out var virtualContainer)
                 || AttachedUserClient?.virtualContainerByRow.TryGetValue(valueId, out virtualContainer) == true)
             {
                 containerId = virtualContainer;
@@ -8286,7 +8311,7 @@ namespace NeoCompose.Runtime
                     continue;
                 foreach (var key in schemaKeys)
                 {
-                    if (obj.value.TryGetValue(key, out string childValueId)
+                    if (obj.value.TryGetValue(key, out var childValueId)
                         && !candidates.Contains(childValueId))
                     {
                         candidates.Add(childValueId);
@@ -8388,7 +8413,7 @@ namespace NeoCompose.Runtime
                 candidateReplay.Nodes[key] = node;
                 return;
             }
-            if (nodesInternal.TryGetValue(key, out NeoMember previous))
+            if (nodesInternal.TryGetValue(key, out var previous))
                 UnindexNode(previous);
             nodesInternal[key] = node;
             IndexNode(node);
@@ -8413,7 +8438,7 @@ namespace NeoCompose.Runtime
             // unregistering — guards against the "I disposed an
             // instance that was already replaced in the registry by a
             // newer ctor call for the same key" race.
-            if (nodesInternal.TryGetValue(key, out NeoMember existing) && existing == node)
+            if (nodesInternal.TryGetValue(key, out var existing) && existing == node)
             {
                 nodesInternal.Remove(key);
                 UnindexNode(node);
@@ -8468,7 +8493,7 @@ namespace NeoCompose.Runtime
             NeoNodeKey key = node.RegistryKey;
             var registry = candidateReplay?.GeneratedValues ?? generatedValuesInternal;
             bool committed = ReferenceEquals(registry, generatedValuesInternal);
-            if (registry.TryGetValue(key, out NeoGeneratedClassValue existing))
+            if (registry.TryGetValue(key, out var existing))
             {
                 if (existing is TGenerated match)
                 {
@@ -8504,7 +8529,7 @@ namespace NeoCompose.Runtime
             else if (wrappers is HashSet<NeoGeneratedClassValue> set)
                 set.Add(generated);
             else if (!ReferenceEquals(wrappers, generated))
-                generatedValuesByValueId[valueId] = new HashSet<NeoGeneratedClassValue>(NeoScript.NSGetterEvaluator.ReferenceEqualityComparer.Instance) { (NeoGeneratedClassValue)wrappers, generated };
+                generatedValuesByValueId[valueId] = NeoCollections.Pair<NeoGeneratedClassValue>((NeoGeneratedClassValue)wrappers, generated, NeoScript.NSGetterEvaluator.ReferenceEqualityComparer.Instance);
         }
 
         private void UnindexGeneratedClassValue(NeoGeneratedClassValue generated)
@@ -8534,7 +8559,7 @@ namespace NeoCompose.Runtime
             NeoNodeKey key)
         {
             var registry = candidateReplay?.GeneratedValues ?? generatedValuesInternal;
-            if (registry.TryGetValue(key, out NeoGeneratedClassValue existing)
+            if (registry.TryGetValue(key, out var existing)
                 && !ReferenceEquals(existing, generated))
             {
                 existing.Dispose();
@@ -8567,7 +8592,7 @@ namespace NeoCompose.Runtime
         internal void UnregisterGeneratedClassValue(NeoGeneratedClassValue generated, NeoNodeKey key)
         {
             var registry = candidateReplay?.GeneratedValues ?? generatedValuesInternal;
-            if (registry.TryGetValue(key, out NeoGeneratedClassValue existing)
+            if (registry.TryGetValue(key, out var existing)
                 && ReferenceEquals(existing, generated))
             {
                 registry.Remove(key);
@@ -9598,7 +9623,7 @@ namespace NeoCompose.Runtime
         private void ValidateVariantTypeArguments()
         {
             var folders = new Dictionary<(string classId, string path), VariantFolderRecord>();
-            foreach (VariantFolderRecord folder in data.variantFolders?.Values ?? Enumerable.Empty<VariantFolderRecord>())
+            foreach (VariantFolderRecord folder in data.variantFolders?.Values ?? (IEnumerable<VariantFolderRecord>)System.Array.Empty<VariantFolderRecord>())
             {
                 if (VariantTypeArgumentsViolation(folder.classId, folder.typeArguments) is string violation)
                     throw new InvalidOperationException($"Variant folder '{folder.id}' {violation} {NeoProjectExportContract.RegenerateAction}");
@@ -9972,7 +9997,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         private static string ConstructorPositionalTypeKey(Json.TypeInfo typeInfo)
         {
-            string discriminator = string.Empty;
+            string? discriminator = string.Empty;
             string keyDiscriminator = string.Empty;
             Json.TypeInfo? entryTypeInfo = null;
             Dictionary<string, Json.TypeInfo>? typeArguments = null;
@@ -9990,7 +10015,7 @@ namespace NeoCompose.Runtime
                         ?? argument.collectionMemberId
                         ?? string.Empty;
                     if (argument.type == MemberKind.Tuple && argument.elements is { } elements)
-                        discriminator = string.Join(",", elements.Select(element => ConstructorPositionalTypeKey(element.typeInfo)));
+                        discriminator = string.Join(",", System.Array.ConvertAll(elements, element => ConstructorPositionalTypeKey(element.typeInfo)));
                     if (argument.type == MemberKind.Dictionary)
                         keyDiscriminator = ConstructorPositionalTypeKey(NeoScript.NeoCollectionContract.Key((CollectionTypeInfo)NeoTypeRules.Plain(argument)));
                     entryTypeInfo = argument.entryTypeInfo;
@@ -10021,7 +10046,7 @@ namespace NeoCompose.Runtime
                     entryTypeInfo = lookupTypeInfo.entryTypeInfo;
                     break;
                 case TupleTypeInfo tuple:
-                    discriminator = string.Join(",", tuple.elements.Select(element => ConstructorPositionalTypeKey(element.typeInfo)));
+                    discriminator = string.Join(",", System.Array.ConvertAll(tuple.elements, element => ConstructorPositionalTypeKey(element.typeInfo)));
                     break;
                 case ReferenceTypeInfo referenceTypeInfo:
                     entryTypeInfo = referenceTypeInfo.targetTypeInfo;
@@ -10161,11 +10186,9 @@ namespace NeoCompose.Runtime
                 throw new System.InvalidOperationException(
                     $"NSDelegate member '{member.id}' closure must begin with __this__ and __root__ parameters.");
             }
-            var parameterIds = new HashSet<string>(System.StringComparer.Ordinal)
-            {
-                "__this__",
-                "__root__",
-            };
+            var parameterIds = new HashSet<string>(expectedParameters, System.StringComparer.Ordinal);
+            parameterIds.Add("__this__");
+            parameterIds.Add("__root__");
             // Delegate invocation is position-aligned. Revision-12 lambdas
             // deliberately use closure-unique ids so nested frames cannot
             // collide; load validation therefore checks uniqueness and type,
@@ -10381,7 +10404,7 @@ namespace NeoCompose.Runtime
                 var environment = NeoGenericResolution.ResolveEnv(chain);
                 var parameterOwners = new Dictionary<string, string>();
                 foreach (var owner in chain)
-                    foreach (var parameter in owner.genericParams ?? Enumerable.Empty<GenericParamDeclaration>())
+                    foreach (var parameter in owner.genericParams ?? (IEnumerable<GenericParamDeclaration>)System.Array.Empty<GenericParamDeclaration>())
                         parameterOwners.Add(parameter.id, owner.id);
                 genericForwards = new();
                 foreach (var entry in environment)
@@ -10658,7 +10681,7 @@ namespace NeoCompose.Runtime
 
         internal bool TryGetEnum<TEnum>(string id, [NotNullWhen(true)] out TEnum? enumInfo) where TEnum : Enum
         {
-            if (data.enums.TryGetValue(id, out Enum idMatch))
+            if (data.enums.TryGetValue(id, out var idMatch))
             {
                 if (idMatch is TEnum match)
                 {
@@ -10794,8 +10817,11 @@ namespace NeoCompose.Runtime
             var reachable = HasUnplacedPersistedRecipe()
                 ? BuildReachableWritableValueIds(PersistedOwnership, includeOtherStoreInputs: false)
                 : null;
-            var omitted = reachable is null ? new HashSet<string>()
-                : new HashSet<string>(snapshot.values.Keys.Where(id => !reachable.Contains(id)));
+            var omitted = new HashSet<string>();
+            if (reachable is not null)
+                foreach (var id in snapshot.values.Keys)
+                    if (!reachable.Contains(id))
+                        omitted.Add(id);
             foreach (string id in omitted)
             {
                 snapshot.values.Remove(id);
@@ -10806,7 +10832,7 @@ namespace NeoCompose.Runtime
                 // Include every surviving endpoint if filtering changes a map,
                 // even when its owner was not among the caller's dirty records.
                 listenerOwners = null;
-                foreach (var root in snapshot.changeListeners.ToArray())
+                foreach (var root in NeoCollections.Snapshot(snapshot.changeListeners))
                 {
                     var map = new NeoChangeListenerMap();
                     foreach (var owner in root.Value)
@@ -10819,7 +10845,7 @@ namespace NeoCompose.Runtime
                         var slots = new Dictionary<string, NeoDelegateValue[]>();
                         foreach (var slot in owner.Value)
                         {
-                            var targets = slot.Value.Where(target => target.valueId is null || DurableEndpoint(target.valueId)).ToArray();
+                            var targets = System.Array.FindAll(slot.Value, target => target.valueId is null || DurableEndpoint(target.valueId));
                             slots[slot.Key] = targets;
                             if (targets.Length != slot.Value.Length)
                                 targetedDirty?.MarkListener(root.Key, owner.Key);
@@ -10831,8 +10857,9 @@ namespace NeoCompose.Runtime
             }
             var endpoints = captureListenerEndpoints ? CaptureListenerEndpoints(listenerOwners) : null;
             if (endpoints is not null && reachable is not null)
-                foreach (string id in endpoints.Keys.Where(id => !DurableEndpoint(id)).ToArray())
-                    endpoints.Remove(id);
+                foreach (string id in NeoCollections.Snapshot(endpoints.Keys))
+                    if (!DurableEndpoint(id))
+                        endpoints.Remove(id);
             return new SaveCapture(snapshot, sessionKeysByClass, endpoints);
 
             bool DurableEndpoint(string id) => reachable is null
@@ -11038,7 +11065,7 @@ namespace NeoCompose.Runtime
                 }
                 foreach (MemberValue row in rows.Values)
                 {
-                    if (persistedValues.TryGetValue(row.id, out MemberValue existing)
+                    if (persistedValues.TryGetValue(row.id, out var existing)
                         && JsonConvert.SerializeObject(existing) == JsonConvert.SerializeObject(row))
                         continue;
                     plan.Set(PersistedOwnership, row);
@@ -11313,7 +11340,10 @@ namespace NeoCompose.Runtime
         public int RunGarbageCollector()
         {
             var reachable = BuildReachableSaveValueIds();
-            var unlinkedValueIds = PersistedData.values.Keys.Where(valueId => !reachable.Contains(valueId)).ToList();
+            var unlinkedValueIds = new List<string>();
+            foreach (var valueId in PersistedData.values.Keys)
+                if (!reachable.Contains(valueId))
+                    unlinkedValueIds.Add(valueId);
             // An unlinked row can own a row that is still reachable, such as
             // a recipe's constructor argument, so only unlinked rows go.
             var removed = new HashSet<string>();
@@ -11450,7 +11480,7 @@ namespace NeoCompose.Runtime
                         // A reference outside this slot still needs the full walk.
                         foreach (var proposed in candidateReplay.Values)
                             if (proposed.Key != proposedPlacement.parentValueId
-                                && PlacementChildIds(proposed.Value).Contains(id))
+                                && NeoCollections.ContainsId(PlacementChildIds(proposed.Value), id))
                                 return false;
                         foreach (var proposed in candidateReplay.ClassChildren)
                             if (proposed.Key != proposedPlacement.parentValueId && proposed.Value.ContainsValue(id))
@@ -11570,7 +11600,7 @@ namespace NeoCompose.Runtime
             // root member's authored value id (a write shadows that id in
             // place), then walks the overlaid graph. There is no override map.
             var reachable = new HashSet<string>();
-            if (data.members.TryGetValue(RootMemberId(ownership), out Member rootMember)
+            if (data.members.TryGetValue(RootMemberId(ownership), out var rootMember)
                 && rootMember.valueId is not null)
             {
                 MarkReachableValue(ownership, rootMember.valueId, reachable);
@@ -11677,7 +11707,7 @@ namespace NeoCompose.Runtime
                     continue;
                 if (!authoredEntriesByContainer.ContainsKey(containerId)
                     && !storeByContainer.ContainsKey(containerId)
-                    && candidateReadPlan?.ContainerCandidates(containerId).Any() != true)
+                    && (candidateReadPlan is null || !NeoCollections.HasItems(candidateReadPlan.ContainerCandidates(containerId))))
                 {
                     continue;
                 }
@@ -11691,7 +11721,7 @@ namespace NeoCompose.Runtime
                 foreach (string memberId in memberIds)
                 {
                     bool isTombstone =
-                        store.values.TryGetValue(memberId, out MemberValue overlayRow)
+                        store.values.TryGetValue(memberId, out var overlayRow)
                         && overlayRow.IsRemoved;
                     if (isTombstone)
                     {
@@ -11724,7 +11754,7 @@ namespace NeoCompose.Runtime
             {
                 foreach (var id in authoredMembers)
                 {
-                    if (store.values.TryGetValue(id, out MemberValue overlayRow))
+                    if (store.values.TryGetValue(id, out var overlayRow))
                     {
                         // A removal marker remains reachable containment state
                         // for this authored membership. Any live overlay row

@@ -296,7 +296,7 @@ namespace NeoCompose.Runtime
             NeoValueOwnership? ownership = null)
         {
             graph.Dependencies.Add(id);
-            if (client.ResolveValueRow(id) is not ObjectMemberValue { classId: not null } row || row.IsRemoved)
+            if (client.ResolveValueRow(id) is not ObjectMemberValue { classId: { } linkClassId } row || row.IsRemoved)
                 return null;
             if (depth > MaxCompositionDepth || !visiting.Add(id))
                 throw new NeoPlacementValidationException("placement-containment-cycle", $"World composition at '{id}' is cyclic or exceeds {MaxCompositionDepth} levels.");
@@ -316,16 +316,16 @@ namespace NeoCompose.Runtime
                 node.RootObjectId = id;
             }
 
-            bool tileLink = client.HasWorldKind(row.classId, "tileLayerLink");
-            bool objectLink = client.HasWorldKind(row.classId, "objectLayerLink");
+            bool tileLink = client.HasWorldKind(linkClassId, "tileLayerLink");
+            bool objectLink = client.HasWorldKind(linkClassId, "objectLayerLink");
             if (tileLink || objectLink)
             {
                 string key = tileLink ? "Tiles" : "Objects";
                 if (client.ResolveClassChildRow(row, key) is ArrayMemberValue list)
                 {
                     graph.Dependencies.Add(list.id);
-                    string target = NeoWorldLayerLinkResolver.ResolveTargetLayerClassId(client, id, row.classId, tileLink);
-                    node.Link = new NeoGridLayerLinkModel(id, row.classId, target, null, list.id, tileLink);
+                    string target = NeoWorldLayerLinkResolver.ResolveTargetLayerClassId(client, id, linkClassId, tileLink);
+                    node.Link = new NeoGridLayerLinkModel(id, linkClassId, target, null, list.id, tileLink);
                 }
             }
 

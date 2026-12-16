@@ -137,7 +137,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         private void ValidateInGroup(string dialogueId, string groupId)
         {
-            if (!client.dialogues.TryGetValue(dialogueId, out DialogueModel dialogue))
+            if (!client.dialogues.TryGetValue(dialogueId, out var dialogue))
             {
                 throw new System.InvalidOperationException(
                     $"DialogueLookup '{member.id}': dialogue '{dialogueId}' not found.");

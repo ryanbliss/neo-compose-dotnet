@@ -112,7 +112,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             return Convert.ToInt32(result);
         }
 
-        bool global::System.IEquatable<ById>.Equals(ById other)
+        bool global::System.IEquatable<ById>.Equals([global::System.Diagnostics.CodeAnalysis.AllowNull] ById other)
         {
             return ((ById)this).Equals((IReadOnlyById?)(object)other!);
         }

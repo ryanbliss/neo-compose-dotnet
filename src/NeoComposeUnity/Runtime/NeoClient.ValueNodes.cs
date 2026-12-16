@@ -47,7 +47,7 @@ namespace NeoCompose.Runtime
         /// <summary>The node for <paramref name="id"/>, or null when no store holds it.</summary>
         internal NeoValueNode? ValueNode(string id)
         {
-            if (valueNodes.TryGetValue(id, out NeoValueNode node))
+            if (valueNodes.TryGetValue(id, out var node))
                 return departedReads == DepartedReads.Prefer && !node.live ? departedNodes[id] : node;
             return departedNodes.Count == 0 ? CreateValueNode(id) : DepartedValueNode(id);
         }
@@ -87,13 +87,13 @@ namespace NeoCompose.Runtime
 
         /// <summary>The node for <paramref name="id"/> if one was already made.</summary>
         internal NeoValueNode? ExistingValueNode(string id) =>
-            valueNodes.TryGetValue(id, out NeoValueNode node) ? node : null;
+            valueNodes.TryGetValue(id, out var node) ? node : null;
 
         /// <summary>Re-reads a node's rows after a store changed <paramref name="id"/>.</summary>
         private void SyncValueNode(string id)
         {
             NodeRevision++;
-            if (valueNodes.TryGetValue(id, out NeoValueNode node) && !FillValueNode(node))
+            if (valueNodes.TryGetValue(id, out var node) && !FillValueNode(node))
                 DropValueNode(node);
         }
 
@@ -105,7 +105,7 @@ namespace NeoCompose.Runtime
         private void SyncRemovedSessionValueNode(string id)
         {
             NodeRevision++;
-            if (!valueNodes.TryGetValue(id, out NeoValueNode node))
+            if (!valueNodes.TryGetValue(id, out var node))
                 return;
             node.session = null;
             node.retainedRoot = null;

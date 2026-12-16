@@ -163,12 +163,12 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             return (string)result!;
         }
 
-        bool global::System.IEquatable<ShapePoint>.Equals(ShapePoint other)
+        bool global::System.IEquatable<ShapePoint>.Equals(ShapePoint? other)
         {
             return ((ShapePoint)this).Equals((IReadOnlyShapePoint?)(object)other!);
         }
 
-        bool global::System.IEquatable<IReadOnlyShapePoint>.Equals(IReadOnlyShapePoint other)
+        bool global::System.IEquatable<IReadOnlyShapePoint>.Equals(IReadOnlyShapePoint? other)
         {
             return ((ShapePoint)this).Equals((IReadOnlyShapePoint?)(object)other!);
         }

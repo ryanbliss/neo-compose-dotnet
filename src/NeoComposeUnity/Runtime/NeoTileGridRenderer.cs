@@ -1709,7 +1709,7 @@ namespace NeoCompose.Runtime
                 this.sortPoint = sortPoint;
                 writable = worldObject is not null && !value.IsReadOnly;
                 var graph = primitive?.LookupCache.Primitive.PlacementGraph;
-                if (value.valueId is string id && graph?.Nodes.TryGetValue(id, out var node) == true)
+                if (primitive is not null && value.valueId is string id && graph?.Nodes.TryGetValue(id, out var node) == true)
                     for (var ancestor = node.Parent; ancestor is not null; ancestor = ancestor.Parent)
                         if (primitive.ResolveGeneratedClassValue(ancestor.Row.id) is { } generated)
                             ancestors.Add(generated);

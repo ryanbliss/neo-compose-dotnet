@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
 
@@ -347,7 +348,7 @@ namespace NeoCompose.Runtime
         internal PendingCollection? PendingAttachment(object? value, NSGetterEvaluator.Context context)
         {
             if (value is null || pendingAttachments is null
-                || !pendingAttachments.TryGetValue(NSGetterEvaluator.SequenceCollectionIdentity(value), out Attachment attachment)
+                || !pendingAttachments.TryGetValue(NSGetterEvaluator.SequenceCollectionIdentity(value), out var attachment)
                 || !CurrentAttachment(attachment))
                 return null;
             if (Collection(attachment.Ownership, attachment.Row!.id) is { } existing)
@@ -1581,7 +1582,7 @@ namespace NeoCompose.Runtime
         }
 
         internal bool TryFindRemovalParent(NeoWriteBatch batch, NeoValueOwnership scope, string id,
-            out string? parent, out NeoValueOwnership parentScope) =>
+            [NotNullWhen(true)] out string? parent, out NeoValueOwnership parentScope) =>
             TryFindOwningParentRow(scope, id, out parent, out parentScope, batch);
 
         internal bool CommitRemovedScriptReference(NeoValueOwnership ownership, string id)

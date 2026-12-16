@@ -3,7 +3,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 using Member = NeoCompose.Runtime.Json.Member;
 
@@ -104,8 +103,7 @@ namespace NeoCompose.Runtime
                     // Compiled IR is immutable. Inspect each constructor once
                     // through its typed graph, without serializing a second
                     // JSON tree or mistaking object-shaped literal data for IR.
-                    readsThis = (record.compiledBaseArguments ?? Array.Empty<FunctionWithReturnType>())
-                        .Any(body => body.parameters is { Length: > 0 }
+                    readsThis = Array.Exists(record.compiledBaseArguments ?? Array.Empty<FunctionWithReturnType>(), body => body.parameters is { Length: > 0 }
                             && NeoScript.NeoScriptIrWalker.AnyPointer(
                                 body.instructions,
                                 pointer => pointer is VariablePointer variable
@@ -230,8 +228,9 @@ namespace NeoCompose.Runtime
             {
                 if (index.membersByActionValue.TryGetValue(row.id, out string? scope))
                     lexicalMember = scope;
-                if (row.sourceValueId is not string source || !client.values.TryGetValue(source, out row))
+                if (row.sourceValueId is not string source || !client.values.TryGetValue(source, out var sourceRow))
                     break;
+                row = sourceRow;
             }
             if (lexicalMember is null || !client.TryGetMember(lexicalMember, out Member? member)
                 || member.Modifier == NeoMemberModifierKind.Static)

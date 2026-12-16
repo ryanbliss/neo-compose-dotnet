@@ -21,7 +21,7 @@ namespace NeoCompose.Runtime
         {
             if (isDisposed)
                 throw new ObjectDisposedException(nameof(NeoAnimationCoordinator));
-            playersByInstance.TryGetValue(player.InstanceIdentity, out INeoAnimationPlayer existing);
+            playersByInstance.TryGetValue(player.InstanceIdentity, out var existing);
             playersByInstance[player.InstanceIdentity] = player;
             activePlayers.Add(player);
             EnsureRunner();
@@ -34,7 +34,7 @@ namespace NeoCompose.Runtime
             activePlayers.Remove(player);
             if (playersByInstance.TryGetValue(
                     player.InstanceIdentity,
-                    out INeoAnimationPlayer existing)
+                    out var existing)
                 && ReferenceEquals(existing, player))
             {
                 playersByInstance.Remove(player.InstanceIdentity);
@@ -77,7 +77,7 @@ namespace NeoCompose.Runtime
         {
             if (playersByInstance.TryGetValue(
                     instanceIdentity,
-                    out INeoAnimationPlayer player))
+                    out var player))
             {
                 player.StopFromCoordinator();
             }

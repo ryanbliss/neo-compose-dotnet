@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 #nullable enable
 using System;
-using System.Linq;
 using System.Collections.Generic;
 using UnityEngine;
 using NeoCompose.Runtime.Json;
@@ -99,9 +98,11 @@ namespace NeoCompose.Runtime
             string valueId, NeoValueOwnership ownership)
         {
             CandidateReplay? candidate = candidateReplay;
-            if (candidate?.PreparingVariant != true
-                || candidate.Nodes.Values.Any(node => ReferenceEquals(node, value.BackingNode)))
+            if (candidate?.PreparingVariant != true)
                 return false;
+            foreach (var node in candidate.Nodes.Values)
+                if (ReferenceEquals(node, value.BackingNode))
+                    return false;
             candidate.Plan.AfterCommit(() => value.RetargetWritableReference(member, valueId, ownership));
             return true;
         }
@@ -148,7 +149,13 @@ namespace NeoCompose.Runtime
             internal readonly string? MapKey;
             internal readonly Dictionary<string, (ObjectMemberValue root, string? mapKey)> NestedRoots = new();
 
-            internal bool NestedMapKeysMatch() => NestedRoots.Values.All(entry => entry.root.mapKey == entry.mapKey);
+            internal bool NestedMapKeysMatch()
+            {
+                foreach (var entry in NestedRoots.Values)
+                    if (entry.root.mapKey != entry.mapKey)
+                        return false;
+                return true;
+            }
 
             internal PreparedVariant(NeoWritePlan plan, int version, long writeRevision, PreparedVirtualExpansion expansion)
             {

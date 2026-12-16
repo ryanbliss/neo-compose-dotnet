@@ -609,7 +609,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (ctx.client.SequenceCollectionTypes.Find(CollectionTypeKey(value)) is not null)
                 return value;
             if (value is object?[] { Length: 0 } empty && ReferenceEquals(empty, Array.Empty<object?>()))
-                value = (T)(object)new object?[0];
+                value = (T)(object)NewCollectionEntries(0);
             // Type metadata needs stable identity even for a fresh literal.
             // Only bindings/captures mark it shared with another holder.
             if (value is object?[] list)
@@ -748,7 +748,7 @@ namespace NeoCompose.Runtime.NeoScript
             else
                 return false;
             return element is not null && arguments is { Count: 1 }
-                && arguments.TryGetValue(key, out TypeInfo expected)
+                && arguments.TryGetValue(key, out var expected)
                 && SequenceElementConverts(HeldEntryType(element), HeldEntryType(CloseContextType(expected, ctx)), ctx);
         }
 
@@ -887,7 +887,7 @@ namespace NeoCompose.Runtime.NeoScript
                     var sorted = order.Sort(ctx, null, collect: true);
                     for (int i = 0; i < sorted.Length; i++)
                         sorted[i] = CoerceNumericBinding(sorted[i], conversion.elementType, "sequence entry", ctx);
-                    return CreatedCollection(KeepDerived(sorted.Length == 0 ? new object?[0] : sorted, null, true),
+                    return CreatedCollection(KeepDerived(sorted.Length == 0 ? NewCollectionEntries(0) : sorted, null, true),
                         MemberKind.List, conversion.elementType, ctx);
                 }
                 finally
@@ -917,7 +917,7 @@ namespace NeoCompose.Runtime.NeoScript
                 else if (cursor is ScriptCursor runtime)
                     runtime.Abandon();
             }
-            return CreatedCollection(KeepDerived(values.Count == 0 ? new object?[0] : values.ToArray(), null, true),
+            return CreatedCollection(KeepDerived(values.Count == 0 ? NewCollectionEntries(0) : values.ToArray(), null, true),
                 MemberKind.List, conversion.elementType, ctx);
         }
 

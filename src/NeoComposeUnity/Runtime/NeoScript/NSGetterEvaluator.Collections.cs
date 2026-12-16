@@ -338,7 +338,7 @@ namespace NeoCompose.Runtime.NeoScript
                     continue;
                 // The local keeps its entries: a held inner list stays the one
                 // its own handles name, which keeps its contents when released.
-                object? snapshot = CopiedCollectionContents(UnwrapCached(row, ctx, ownership, member, reference.node), ctx, shallow: true);
+                object? snapshot = CopiedCollectionContents(UnwrapCached(row, ctx, ownership, member, reference.node)!, ctx, shallow: true);
                 if (ctx.allocationTracker.LocalSelections?.Find(previous.origin) is { } outgoingSelection)
                 {
                     (plan.LocalSelections ??= new LocalCollectionSelections.Publication(plan))
@@ -741,7 +741,7 @@ namespace NeoCompose.Runtime.NeoScript
                 CollectionIsList(other);
             }
             if (info.op == "Take" && count <= 0)
-                return new object?[0];
+                return NewCollectionEntries(0);
             bool projection = info.op is not ("Any" or "All" or "Last" or "LastOrDefault" or "Single" or "SingleOrDefault" or "SkipWhile" or "TakeWhile");
             bool required = info.op is "SelectMany" or "OrderBy" or "OrderByDescending" or "ThenBy" or "ThenByDescending" or "MinBy" or "MaxBy" or "GroupBy" or "ToDictionary" or "All" or "SkipWhile" or "TakeWhile";
             if (required && info.function is null)
@@ -935,7 +935,7 @@ namespace NeoCompose.Runtime.NeoScript
                             break;
                     }
                     if (info.op == "ToSet" && result is object?[] setEntries)
-                        return MakeRuntimeSet(setEntries.Length == 0 ? new object?[0] : setEntries, info.reference, info.enumEntries == true, ctx, decimalEntries: info.decimalEntries);
+                        return MakeRuntimeSet(setEntries.Length == 0 ? NewCollectionEntries(0) : setEntries, info.reference, info.enumEntries == true, ctx, decimalEntries: info.decimalEntries);
                     return result;
                 }
                 catch (Exception error) when (cursor.CaptureFailure(error)) { throw; }

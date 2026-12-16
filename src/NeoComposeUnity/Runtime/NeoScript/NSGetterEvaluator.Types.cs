@@ -384,7 +384,7 @@ namespace NeoCompose.Runtime.NeoScript
         private static List<TypeBinding> InterfacesOf(TypeBinding type, Context ctx)
         {
             InterfaceClosures cache = interfaceClosures.GetOrCreateValue(ctx.client.SchemaResolution);
-            if (cache.Ordered.TryGetValue(type, out List<TypeBinding> cached))
+            if (cache.Ordered.TryGetValue(type, out var cached))
                 return cached;
             var found = new List<TypeBinding>();
             var visited = new HashSet<TypeBinding>();

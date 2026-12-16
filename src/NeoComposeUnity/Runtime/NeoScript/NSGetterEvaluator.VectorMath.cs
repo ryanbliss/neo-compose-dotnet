@@ -629,7 +629,7 @@ namespace NeoCompose.Runtime.NeoScript
         private struct VectorComponents
         {
             internal double x, y, z, w;
-            internal double Get(int index) => index == 0 ? x : index == 1 ? y : index == 2 ? z : w;
+            internal readonly double Get(int index) => index == 0 ? x : index == 1 ? y : index == 2 ? z : w;
             internal void Set(int index, double value)
             {
                 if (index == 0)

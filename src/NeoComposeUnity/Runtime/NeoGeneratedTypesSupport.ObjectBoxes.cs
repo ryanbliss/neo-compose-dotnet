@@ -342,7 +342,7 @@ namespace NeoCompose.Runtime
             CollectionInsertion? insertion = null,
             string? destinationId = null)
         {
-            if (insertion is not null && value is NeoBox box && insertion.TryBox(value, out string existing))
+            if (insertion is not null && value is NeoBox box && insertion.TryBox(value, out var existing))
             {
                 if (box.ReleasedCollection)
                     throw new NSGetterRuntimeError("Collection value is already owned by another entry. Use .Clone() to attach a separate value.");
@@ -938,7 +938,7 @@ namespace NeoCompose.Runtime
                     ?? throw new NotSupportedException($"{subject} is typeof({CSharpTypeName(type)}), which names no NeoScript type."));
             }
             ClrBoxIdentities identities = clrBoxIdentities.GetOrCreateValue(client);
-            if (identities.ToNeo.TryGetValue(value, out NeoBox cached))
+            if (identities.ToNeo.TryGetValue(value, out var cached))
                 return cached;
             if (value is INeoCollectionView { CollectionNode: { value: { } row } node })
             {
@@ -978,7 +978,7 @@ namespace NeoCompose.Runtime
             NSGetterEvaluator.Context? context = null)
         {
             ClrBoxIdentities identities = clrBoxIdentities.GetOrCreateValue(client);
-            if (identities.ToClr.TryGetValue(box, out object cached))
+            if (identities.ToClr.TryGetValue(box, out var cached))
                 return cached;
             object converted;
             if (box.Payload is null)
@@ -991,7 +991,7 @@ namespace NeoCompose.Runtime
                 {
                     var reference = NSGetterEvaluator.FindRowReference(box, context)
                         ?? NSGetterEvaluator.FindRowReference(box.Payload, context);
-                    if (reference is not null && client.TryGetReplayReference(reference.valueId, out MemberValue row, reference.ownership))
+                    if (reference is not null && client.TryGetReplayReference(reference.valueId, out var row, reference.ownership))
                     {
                         Member held = client.TypeRules.Box(box.ValueType).Member!;
                         NeoMember node = NeoMember.CreateWritable(client, held, row.id, reference.ownership);

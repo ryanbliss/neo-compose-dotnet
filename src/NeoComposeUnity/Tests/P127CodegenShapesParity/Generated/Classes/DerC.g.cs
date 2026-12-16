@@ -98,14 +98,14 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             return TryWritable<DerC>(out writable);
         }
 
-        int global::System.IComparable<DerC>.CompareTo(DerC otherArgument)
+        int global::System.IComparable<DerC>.CompareTo(DerC? otherArgument)
         {
             var other = (IReadOnlyDerC?)(object)otherArgument!;
             var result = InvokeFunction("CompareTo#a8329c09-8f03-445a-9372-814072455655", (object?)(other));
             return Convert.ToInt32(result);
         }
 
-        int global::System.IComparable<IReadOnlyDerC>.CompareTo(IReadOnlyDerC other)
+        int global::System.IComparable<IReadOnlyDerC>.CompareTo(IReadOnlyDerC? other)
         {
             return ((global::System.IComparable<DerC>)this).CompareTo((DerC)(object)other!);
         }

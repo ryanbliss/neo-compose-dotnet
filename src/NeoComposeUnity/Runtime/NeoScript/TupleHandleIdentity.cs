@@ -21,17 +21,17 @@ namespace NeoCompose.Runtime.NeoScript
             }
             internal string Key(object? value, string? rowId)
             {
-                if (value is not null && objects.TryGetValue(value, out Identity known))
+                if (value is not null && objects.TryGetValue(value, out var known))
                     return known.key;
                 string key = rowId is null ? "object:" + ++nextId
-                    : rows.TryGetValue(rowId, out string mapped) ? mapped : "row:" + rowId;
+                    : rows.TryGetValue(rowId, out var mapped) ? mapped : "row:" + rowId;
                 if (value is not null)
                     objects.Add(value, new Identity(key));
                 return key;
             }
             internal void Attach(object value, string rowId)
             {
-                if (objects.TryGetValue(value, out Identity known))
+                if (objects.TryGetValue(value, out var known))
                     rows[rowId] = known.key;
             }
         }
@@ -71,7 +71,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal static void AttachTupleHandle(NeoClient client, object value, string rowId)
         {
-            if (tupleIdentities.TryGetValue(client, out TupleIdentityRegistry registry))
+            if (tupleIdentities.TryGetValue(client, out var registry))
                 registry.Attach(TupleIdentityObject(value), rowId);
         }
     }

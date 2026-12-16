@@ -4,7 +4,6 @@
 #nullable enable
 
 using System;
-using System.Linq;
 using System.Reflection;
 using System.Threading;
 using UnityEngine;
@@ -346,25 +345,26 @@ namespace NeoCompose.Runtime
         private static Type? FindGeneratedProjectType()
         {
             var configuredNamespace = NeoComposeConfig.LoadDefault()?.namespaceForGeneratedTypes;
-            var candidates = AppDomain.CurrentDomain.GetAssemblies()
-                .SelectMany(SafeGetTypes)
-                .Where(type => !type.IsAbstract && typeof(NeoProjectClient).IsAssignableFrom(type))
-                .ToArray();
-            if (!string.IsNullOrWhiteSpace(configuredNamespace))
-            {
-                var configured = candidates.FirstOrDefault(type =>
-                    type.Namespace == configuredNamespace ||
-                    (type.FullName?.StartsWith(
-                        configuredNamespace + ".",
-                        StringComparison.Ordinal) ?? false));
-                if (configured != null)
-                    return configured;
-            }
-
-            return candidates.FirstOrDefault();
+            Type? first = null;
+#if UNITY_7000_0_OR_NEWER
+            var assemblies = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies();
+#else
+            var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+#endif
+            foreach (var assembly in assemblies)
+                foreach (var type in SafeGetTypes(assembly))
+                {
+                    if (type is null || type.IsAbstract || !typeof(NeoProjectClient).IsAssignableFrom(type))
+                        continue;
+                    first ??= type;
+                    if (string.IsNullOrWhiteSpace(configuredNamespace) || type.Namespace == configuredNamespace
+                        || type.FullName?.StartsWith(configuredNamespace + ".", StringComparison.Ordinal) == true)
+                        return type;
+                }
+            return first;
         }
 
-        private static Type[] SafeGetTypes(Assembly assembly)
+        private static Type?[] SafeGetTypes(Assembly assembly)
         {
             try
             {
@@ -372,7 +372,7 @@ namespace NeoCompose.Runtime
             }
             catch (ReflectionTypeLoadException exception)
             {
-                return exception.Types.Where(type => type != null).Cast<Type>().ToArray();
+                return exception.Types;
             }
         }
 
@@ -383,17 +383,14 @@ namespace NeoCompose.Runtime
             var grid = generatedProject.ResolveValue(gridValueId)
                 ?? throw new InvalidOperationException(
                     $"Generated project could not resolve TileGrid value '{gridValueId}'.");
+            foreach (var type in grid.GetType().GetInterfaces())
+            {
+                var property = type.GetProperty("Content", BindingFlags.Instance | BindingFlags.Public);
+                if (property is not null && typeof(INeoTileGridContent).IsAssignableFrom(property.PropertyType)
+                    && property.GetValue(grid) is INeoTileGridContent generated)
+                    return generated;
+            }
             object? content = grid.GetType()
-                .GetInterfaces()
-                .Select(type => type.GetProperty(
-                    "Content",
-                    BindingFlags.Instance | BindingFlags.Public))
-                .Where(property => property != null)
-                .Where(property => typeof(INeoTileGridContent).IsAssignableFrom(
-                    property!.PropertyType))
-                .Select(property => property!.GetValue(grid))
-                .FirstOrDefault(value => value is INeoTileGridContent);
-            content ??= grid.GetType()
                 .GetProperty("Content", BindingFlags.Instance | BindingFlags.Public)
                 ?.GetValue(grid);
             if (content is not INeoTileGridContent tileGridContent)

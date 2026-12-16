@@ -23,6 +23,21 @@ namespace NeoCompose.Tests
             "Packages/com.ryanbliss.neocompose/Tests/synth-example.json";
 
         [Test]
+        public void LeafArraysCompareNullEntriesWithoutConflatingMissingAndEmptyRows()
+        {
+            var row = new ArrayMemberValue { value = new string[] { null!, "x" } };
+            var same = new ArrayMemberValue { value = new string[] { null!, "x" } };
+            var other = new ArrayMemberValue { value = new[] { "x", "x" } };
+
+            Assert.IsTrue(NeoClient.SameLeafValue(row, same));
+            Assert.IsFalse(NeoClient.SameLeafValue(row, other));
+            Assert.IsFalse(NeoClient.SameLeafValue(other, row));
+            Assert.IsFalse(NeoClient.SameLeafValue(
+                new ArrayMemberValue { value = null },
+                new ArrayMemberValue { value = Array.Empty<string>() }));
+        }
+
+        [Test]
         public void AllocationExperiment_ChangedScalarPreservesPreviousRow()
         {
             using var client = NeoTestSaveStack.LoadClient(File.ReadAllText(ProjectFixture));

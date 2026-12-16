@@ -108,7 +108,7 @@ namespace NeoCompose.Runtime
         /// The primitives, the non-generic runtime names among
         /// <c>NEOSCRIPT_BUILTIN_ANNOTATION_TYPES</c>, and P127's built-ins.
         /// </summary>
-        private static readonly HashSet<string> NonGenericBuiltins = new HashSet<string>(StringComparer.Ordinal)
+        private static readonly HashSet<string> NonGenericBuiltins = new(new[]
         {
             "int",
             "float",
@@ -129,21 +129,11 @@ namespace NeoCompose.Runtime
             "Type",
             "CultureInfo",
             "NumberFormatInfo",
-        };
+        }, StringComparer.Ordinal);
 
         /// <summary>Built-in value types: the only built-ins a <c>?</c> may follow.</summary>
-        private static readonly HashSet<string> BuiltinValueTypes = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "int",
-            "float",
-            "decimal",
-            "bool",
-            "Vector2",
-            "Vector2Int",
-            "Vector3",
-            "Vector3Int",
-            "Color",
-        };
+        internal static bool IsBuiltinValueType(string name) =>
+            name is "int" or "float" or "decimal" or "bool" or "Vector2" or "Vector2Int" or "Vector3" or "Vector3Int" or "Color";
 
         /// <summary>Reads one runtime type key under §5.3's grammar.</summary>
         internal static bool TryParse(string text, out NeoRuntimeTypeKey key, out string error)
@@ -427,7 +417,7 @@ namespace NeoCompose.Runtime
 
         private static bool IsValueType(NeoRuntimeTypeKey key) => key.Kind switch
         {
-            NeoRuntimeTypeKeyKind.Builtin => BuiltinValueTypes.Contains(key.Name!),
+            NeoRuntimeTypeKeyKind.Builtin => IsBuiltinValueType(key.Name!),
             NeoRuntimeTypeKeyKind.Enum => true,
             NeoRuntimeTypeKeyKind.Tuple => true,
             NeoRuntimeTypeKeyKind.ValueTuple => true,

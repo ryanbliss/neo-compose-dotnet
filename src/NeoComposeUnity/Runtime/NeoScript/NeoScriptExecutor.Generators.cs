@@ -24,7 +24,7 @@ namespace NeoCompose.Runtime
                 if (id.Length == 0 || marker.elementType is null
                     || body.typeInfo is not InterfaceTypeInfo { required: true } result
                     || result.interfaceId != id || result.typeArguments is not { Count: 1 }
-                    || !result.typeArguments.TryGetValue(parameter, out TypeInfo element)
+                    || !result.typeArguments.TryGetValue(parameter, out var element)
                     || !NeoClient.TypeInfoMatches(element, marker.elementType))
                     throw new NeoScriptPreExecutionValidationError("Malformed generator return type or element metadata.");
             }

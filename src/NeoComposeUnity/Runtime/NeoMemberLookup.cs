@@ -5,7 +5,6 @@
 
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 
 namespace NeoCompose.Runtime
@@ -218,7 +217,7 @@ namespace NeoCompose.Runtime
                 return IsUnboundSelectable(valueId);
             Member targetMember = ResolveTargetMember(client, member);
             MemberValue targetValue = ResolveTargetValue(client, member, targetMember, out _);
-            return ResolveCollectionEntryIds(client, targetMember, targetValue).Contains(valueId);
+            return NeoCollections.ContainsId(ResolveCollectionEntryIds(client, targetMember, targetValue), valueId);
         }
 
         /// <summary>
@@ -288,7 +287,7 @@ namespace NeoCompose.Runtime
                 case ClassTypeInfo classType:
                     return classType.classId;
                 case GenericTypeInfo generic:
-                    if (!client.TryGetClass(generic.ownerClassId, out NeoSchemaClass? owner))
+                    if (generic.ownerClassId is null || !client.TryGetClass(generic.ownerClassId, out NeoSchemaClass? owner))
                     {
                         throw new System.InvalidOperationException(
                             $"Unbound lookup '{member.name}' is typed by a parameter of missing class '{generic.ownerClassId}'.");

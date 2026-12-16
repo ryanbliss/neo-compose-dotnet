@@ -135,12 +135,12 @@ namespace NeoCompose.Tests.P127OperatorsParity
             return Convert.ToInt32(result);
         }
 
-        bool global::System.IEquatable<TEq>.Equals(TEq other)
+        bool global::System.IEquatable<TEq>.Equals(TEq? other)
         {
             return ((TEq)this).Equals((IReadOnlyTEq?)(object)other!);
         }
 
-        bool global::System.IEquatable<IReadOnlyTEq>.Equals(IReadOnlyTEq other)
+        bool global::System.IEquatable<IReadOnlyTEq>.Equals(IReadOnlyTEq? other)
         {
             return ((TEq)this).Equals((IReadOnlyTEq?)(object)other!);
         }

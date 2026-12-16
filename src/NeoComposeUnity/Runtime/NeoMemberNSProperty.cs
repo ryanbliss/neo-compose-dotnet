@@ -220,7 +220,7 @@ namespace NeoCompose.Runtime
                 if (hit is null && (hit = client.FindMemoizedGetter(MemoKey(thisRow!), out holdsValuelessReads)) is not null)
                 {
                     memoEntry = hit;
-                    memoRowId = thisRow.id;
+                    memoRowId = thisRow!.id;
                 }
                 if (hit is not null)
                 {

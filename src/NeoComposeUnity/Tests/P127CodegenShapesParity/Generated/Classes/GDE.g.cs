@@ -73,7 +73,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             return TryWritable<GDE<T>>(out writable);
         }
 
-        int global::System.IComparable<GDE<T>>.CompareTo(GDE<T> otherArgument)
+        int global::System.IComparable<GDE<T>>.CompareTo(GDE<T>? otherArgument)
         {
             var o = (IReadOnlyGDE<T>?)(object)otherArgument!;
             var result = InvokeFunction("CompareTo#ebba2973-2da3-4585-bbb3-8b6e619734a1", (object?)(o));
@@ -87,7 +87,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             return Convert.ToInt32(result);
         }
 
-        int global::System.IComparable<IReadOnlyGDE<T>>.CompareTo(IReadOnlyGDE<T> other)
+        int global::System.IComparable<IReadOnlyGDE<T>>.CompareTo(IReadOnlyGDE<T>? other)
         {
             return ((global::System.IComparable<GDE<T>>)this).CompareTo((GDE<T>)(object)other!);
         }

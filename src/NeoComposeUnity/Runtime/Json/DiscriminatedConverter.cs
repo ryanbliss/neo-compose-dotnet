@@ -109,7 +109,8 @@ namespace NeoCompose.Runtime.Json
             // exactly what we want, so an inner discriminated-union
             // field still flows through its own converter.
             var creator = serializer.ContractResolver.ResolveContract(concrete).DefaultCreator;
-            var instance = creator is null ? Activator.CreateInstance(concrete) : creator();
+            var instance = (creator is null ? Activator.CreateInstance(concrete) : creator())
+                ?? throw new JsonSerializationException($"Could not create {concrete}.");
             NeoJsonObjectReader.Populate(reader, obj, serializer, instance);
             var typedInstance = (TBase)instance;
             OnPopulated(obj, typedInstance);

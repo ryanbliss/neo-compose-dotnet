@@ -110,12 +110,12 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             return (bool)result!;
         }
 
-        bool global::System.IEquatable<ReAE>.Equals(ReAE other)
+        bool global::System.IEquatable<ReAE>.Equals(ReAE? other)
         {
             return ((ReAE)this).Equals((IReadOnlyReAE?)(object)other!);
         }
 
-        bool global::System.IEquatable<IReadOnlyReAE>.Equals(IReadOnlyReAE other)
+        bool global::System.IEquatable<IReadOnlyReAE>.Equals(IReadOnlyReAE? other)
         {
             return ((ReAE)this).Equals((IReadOnlyReAE?)(object)other!);
         }

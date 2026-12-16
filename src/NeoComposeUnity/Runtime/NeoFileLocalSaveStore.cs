@@ -5,7 +5,6 @@
 
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using UnityEngine;
 
 namespace NeoCompose.Runtime
@@ -73,14 +72,16 @@ namespace NeoCompose.Runtime
             {
                 IEnumerable<string> written = Directory.Exists(directory)
                     ? Directory.GetFiles(directory, $"{FilePrefix}*{FileExtension}")
-                    : Enumerable.Empty<string>();
-                IReadOnlyList<string> ids = written
-                    .Union(pendingWrites.Keys)
-                    .Select(SaveIdFor)
-                    .OfType<string>()
-                    .Distinct()
-                    .ToList();
-                return NeoAwaitable.FromResult(ids);
+                    : System.Array.Empty<string>();
+                var ids = new List<string>();
+                var seen = new HashSet<string>(System.StringComparer.Ordinal);
+                foreach (var path in written)
+                    if (SaveIdFor(path) is string id && seen.Add(id))
+                        ids.Add(id);
+                foreach (var path in pendingWrites.Keys)
+                    if (SaveIdFor(path) is string id && seen.Add(id))
+                        ids.Add(id);
+                return NeoAwaitable.FromResult<IReadOnlyList<string>>(ids);
             }
         }
 

@@ -3,7 +3,6 @@
 
 #nullable enable
 
-using System.Linq;
 using System.Runtime.CompilerServices;
 using NeoCompose.Runtime.Json;
 
@@ -74,7 +73,7 @@ namespace NeoCompose.Runtime
                     return false;
                 if (typeSource.Path is null || current.Path is null)
                     return typeSource.Path is null && current.Path is null;
-                return typeSource.Path.SequenceEqual(current.Path, System.StringComparer.Ordinal);
+                return NeoTypeSource.SamePath(typeSource.Path, current.Path);
             }
         }
         /// <summary>The evaluator's canonical unwraps of this row.</summary>

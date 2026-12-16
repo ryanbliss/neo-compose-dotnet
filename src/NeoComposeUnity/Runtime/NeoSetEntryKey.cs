@@ -4,6 +4,7 @@
 #nullable enable
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Collections.Generic;
 using NeoCompose.Runtime.NeoScript;
@@ -24,7 +25,7 @@ namespace NeoCompose.Runtime
 
         internal NeoSetEntryIndex(int capacity) => firstByKey = new(capacity, StringComparer.Ordinal);
 
-        internal bool TryGetValue(string key, out string value) => firstByKey.TryGetValue(key, out value);
+        internal bool TryGetValue(string key, [NotNullWhen(true)] out string? value) => firstByKey.TryGetValue(key, out value);
 
         internal void Add(string key, string id)
         {
@@ -54,7 +55,7 @@ namespace NeoCompose.Runtime
                 if (entries.Count == 1)
                     collisions.Remove(key);
             }
-            else if (firstByKey.TryGetValue(key, out string holder) && holder == id)
+            else if (firstByKey.TryGetValue(key, out var holder) && holder == id)
                 firstByKey.Remove(key);
         }
 
@@ -209,7 +210,7 @@ namespace NeoCompose.Runtime
             var rows = new Dictionary<string, MemberValue>(StringComparer.Ordinal);
             foreach (MemberValue row in wrapped.valueRows)
                 rows[row.id] = row;
-            return id => rows.TryGetValue(id, out MemberValue row) ? row : fallback is null ? client.ResolveValueRow(id) : fallback(id);
+            return id => rows.TryGetValue(id, out var row) ? row : fallback is null ? client.ResolveValueRow(id) : fallback(id);
         }
 
         /// <summary>Row ids and box keys (which hold <c>|</c>) never take this form.</summary>

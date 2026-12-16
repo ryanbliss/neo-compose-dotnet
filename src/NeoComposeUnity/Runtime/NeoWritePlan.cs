@@ -5,7 +5,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 
 namespace NeoCompose.Runtime
@@ -503,14 +502,14 @@ namespace NeoCompose.Runtime
         private bool Removes(NeoValueOwnership ownership, string id) =>
             Rows.TryGetValue((ownership, id), out MemberValue? row) && row is null or { IsRemoved: true };
 
-        internal bool TryGetWritable(NeoValueOwnership ownership, string id, out MemberValue? row)
+        internal bool TryGetWritable(NeoValueOwnership ownership, string id, [NotNullWhen(true)] out MemberValue? row)
         {
             if (Rows.TryGetValue((ownership, id), out row))
                 return row is not null;
             return Client.TryGetWritableValueBeneath(this, ownership, id, out row);
         }
 
-        internal bool TryGetWritable<T>(NeoValueOwnership ownership, string id, out T? row) where T : MemberValue
+        internal bool TryGetWritable<T>(NeoValueOwnership ownership, string id, [NotNullWhen(true)] out T? row) where T : MemberValue
         {
             bool found = TryGetWritable(ownership, id, out MemberValue? value);
             row = value as T;
@@ -528,13 +527,13 @@ namespace NeoCompose.Runtime
             return Client.ResolveWritePlanGlobalFallback(this, id);
         }
 
-        internal bool TryGet<T>(NeoValueOwnership ownership, string id, out T? row) where T : MemberValue
+        internal bool TryGet<T>(NeoValueOwnership ownership, string id, [NotNullWhen(true)] out T? row) where T : MemberValue
         {
             row = Resolve(ownership, id) as T;
             return row is not null;
         }
 
-        internal bool TryGet<T>(string id, out T? row) where T : MemberValue
+        internal bool TryGet<T>(string id, [NotNullWhen(true)] out T? row) where T : MemberValue
         {
             row = Resolve(id) as T;
             return row is not null;
@@ -678,7 +677,7 @@ namespace NeoCompose.Runtime
                     else if (!string.Equals((string)parents, row.id, StringComparison.Ordinal))
                     {
                         if (add)
-                            parentCandidates[child] = new HashSet<string>(StringComparer.Ordinal) { (string)parents, row.id };
+                            parentCandidates[child] = NeoCollections.Pair((string)parents, row.id, StringComparer.Ordinal);
                     }
                     else if (!add)
                         parentCandidates.Remove(child);
@@ -872,7 +871,7 @@ namespace NeoCompose.Runtime
             }
             private Entry first;
             private List<Entry>? rest;
-            internal int Count => first.IsEmpty ? 0 : 1 + (rest?.Count ?? 0);
+            internal readonly int Count => first.IsEmpty ? 0 : 1 + (rest?.Count ?? 0);
             internal void Truncate(int count)
             {
                 if (count == 0)
@@ -892,7 +891,7 @@ namespace NeoCompose.Runtime
             }
             internal void Add(object callback) => Add(new Entry(callback));
             internal void AddReplacement(NeoValueOwnership scope, string id) => Add(new Entry(scope, id));
-            internal void Run(NeoClient client)
+            internal readonly void Run(NeoClient client)
             {
                 // Constructor/default installation may add the first listeners
                 // after an earlier replacement was staged. Capture replacement
@@ -951,9 +950,9 @@ namespace NeoCompose.Runtime
         {
             if (candidateReadPlan is not null && !ReferenceEquals(candidateReadPlan, plan))
                 return candidateReadPlan.Resolve(id);
-            if (data.values.TryGetValue(id, out MemberValue asset))
+            if (data.values.TryGetValue(id, out var asset))
                 return asset;
-            return TryResolveVirtualValue(id, out MemberValue virtualRow) ? virtualRow : null;
+            return TryResolveVirtualValue(id, out var virtualRow) ? virtualRow : null;
         }
 
         internal MemberValue? ResolveWritePlanFallback(NeoWritePlan plan, NeoValueOwnership ownership, string id)
@@ -1123,7 +1122,7 @@ namespace NeoCompose.Runtime
                 throw new ArgumentException("Write plan belongs to another client.", nameof(plan));
             // Staging adds rows, so it walks a snapshot, taken only when a persisted row needs one.
             if (HasPersistedRow(plan))
-                foreach (var pair in plan.Rows.ToArray())
+                foreach (var pair in NeoCollections.Snapshot(plan.Rows))
                     if (pair.Key.ownership == PersistedOwnership && pair.Value is not null)
                         StageConstructorDependencies(plan, pair.Value);
             foreach (var pair in plan.Rows)
@@ -1346,7 +1345,14 @@ namespace NeoCompose.Runtime
     {
         internal void StageUnlinkedRemovals(
             NeoWritePlan plan, NeoValueOwnership ownership, IEnumerable<string> valueIds, Member? member)
-            => StageUnlinkedRemovals(plan, ownership, valueIds.Select(id => (id, member)));
+        {
+            IEnumerable<(string, Member?)> Roots()
+            {
+                foreach (var id in valueIds)
+                    yield return (id, member);
+            }
+            StageUnlinkedRemovals(plan, ownership, Roots());
+        }
 
         internal void StageUnlinkedRemovals(NeoWritePlan plan, NeoValueOwnership ownership,
             IEnumerable<(string valueId, Member? member)> roots,
@@ -1483,7 +1489,9 @@ namespace NeoCompose.Runtime
                     (released ??= new()).Add(child);
             if (released is null)
                 return null;
-            var kept = new HashSet<string>(EnumerateOwnedChildLinks(next, member).Select(child => child.valueId));
+            var kept = new HashSet<string>();
+            foreach (var child in EnumerateOwnedChildLinks(next, member))
+                kept.Add(child.valueId);
             released.RemoveAll(child => kept.Contains(child.valueId));
             if (released.Count == 0)
                 return null;

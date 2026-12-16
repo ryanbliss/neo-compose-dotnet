@@ -5,7 +5,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using NeoCompose.Runtime.Json;
 using Newtonsoft.Json;
@@ -216,6 +215,14 @@ namespace NeoCompose.Runtime
     /// </summary>
     internal static class NeoTypeSources
     {
+        private static string[] ExtendPath(string[] path, string key)
+        {
+            var result = new string[path.Length + 1];
+            path.CopyTo(result, 0);
+            result[path.Length] = key;
+            return result;
+        }
+
         private const string SourceOwnerClassId = "$type-source";
         private const string DeclaredOwnerClassId = "$declared";
         private const string DependentParam = "*";
@@ -1289,7 +1296,7 @@ namespace NeoCompose.Runtime
                 env[pair.Key] = NeoTypeBindings.ArgumentOfEntry(client, pair.Value, resolved);
             }
             // A base param whose binding wraps a forwarded param closes over the chain.
-            foreach (string paramId in env.Keys.ToArray())
+            foreach (string paramId in NeoCollections.Snapshot(env.Keys))
                 if (!slotArguments.ContainsKey(paramId))
                     env[paramId] = Substitute(env[paramId], open => env.TryGetValue(open.Param!, out TypeBinding? bound) ? bound : null);
             return env;
@@ -1437,8 +1444,8 @@ namespace NeoCompose.Runtime
             {
                 if (stamp is null)
                     return $"{label} is a binding node and stores no stamp.";
-                string stampedKeys = string.Join(", ", stamp.Keys.OrderBy(key => key, StringComparer.Ordinal));
-                string paramKeys = string.Join(", ", stampParams.OrderBy(key => key, StringComparer.Ordinal));
+                string stampedKeys = string.Join(", ", NeoCollections.SortedKeys(stamp.Keys));
+                string paramKeys = string.Join(", ", NeoCollections.SortedKeys(stampParams));
                 if (stampedKeys != paramKeys)
                     return $"{label} stamps [{stampedKeys}], but its class closes [{paramKeys}].";
             }
@@ -1466,7 +1473,7 @@ namespace NeoCompose.Runtime
             {
                 if (stored.Path is null)
                     return $"{label} typeSource stores a type where its placement derives path {PathJson(expected.Path)}.";
-                if (!stored.Path.SequenceEqual(expected.Path, StringComparer.Ordinal))
+                if (!NeoTypeSource.SamePath(stored.Path, expected.Path))
                     return $"{label} typeSource.path {PathJson(stored.Path)} is stale; its placement derives {PathJson(expected.Path)}.";
                 return null;
             }
@@ -1552,13 +1559,16 @@ namespace NeoCompose.Runtime
                 case JObject obj:
                     bool unlabeled = !labels && obj["type"] is JValue { Type: JTokenType.Integer } type
                         && type.Value<int>() == (int)MemberKind.Tuple;
-                    return "{" + string.Join(",", obj.Properties()
-                        .Where(property => property.Value.Type != JTokenType.Undefined)
-                        .Where(property => !unlabeled || property.Name != "names")
-                        .OrderBy(property => property.Name, StringComparer.Ordinal)
-                        .Select(property => NeoJsonString.Quote(property.Name) + ":" + Canonical(property.Value, labels))) + "}";
+                    var fields = new List<string>(obj.Count);
+                    foreach (var property in NeoSemanticJson.SortedProperties(obj))
+                        if (property.Value.Type != JTokenType.Undefined && (!unlabeled || property.Name != "names"))
+                            fields.Add(NeoJsonString.Quote(property.Name) + ":" + Canonical(property.Value, labels));
+                    return "{" + string.Join(",", fields) + "}";
                 case JArray array:
-                    return "[" + string.Join(",", array.Select(item => Canonical(item, labels))) + "]";
+                    var items = new string[array.Count];
+                    for (int i = 0; i < items.Length; i++)
+                        items[i] = Canonical(array[i], labels);
+                    return "[" + string.Join(",", items) + "]";
                 case JValue { Type: JTokenType.String } text:
                     return NeoJsonString.Quote((string)text.Value!);
                 default:
@@ -2601,7 +2611,7 @@ namespace NeoCompose.Runtime
             bool sameClass = positionClassId == classId;
             string[]? path = SourcePathOf(position);
             if (sameClass && path is not null)
-                return ClassSourcedEnv(client, classId, paramId => SourcePathType(path.Append(paramId).ToArray()));
+                return ClassSourcedEnv(client, classId, paramId => SourcePathType(ExtendPath(path, paramId)));
             if (sameClass && position.Kind == TypeBindingKind.Closed && position.Head!.Type == MemberKind.Class)
             {
                 IReadOnlyDictionary<string, TypeBinding>? bindings = position.Bindings;
@@ -2676,7 +2686,7 @@ namespace NeoCompose.Runtime
             if (IsSourceOwned(container))
             {
                 string[]? path = SourcePathOf(container);
-                return path is null ? SourceDependent : SourcePathType(path.Append(key).ToArray());
+                return path is null ? SourceDependent : SourcePathType(ExtendPath(path, key));
             }
             if (container.Kind != TypeBindingKind.Closed)
                 throw new InvalidOperationException($"A container typed by param '{container.Param}' has no entry type.");
@@ -2891,7 +2901,7 @@ namespace NeoCompose.Runtime
                 case TupleMember tuple:
                     return Positional(
                         new TypeHead(MemberKind.Tuple, required),
-                        tuple.elementMemberIds.Select(id => Of(id, "tuple element")).ToArray());
+                        Array.ConvertAll(tuple.elementMemberIds, id => Of(id, "tuple element")));
                 case DelegateMember delegateMember:
                     return FromTypeInfo(new DelegateTypeInfo
                     {

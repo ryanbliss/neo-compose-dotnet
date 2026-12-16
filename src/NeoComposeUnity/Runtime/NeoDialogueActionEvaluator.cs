@@ -7,7 +7,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Linq;
 using System.Runtime.CompilerServices;
 using NeoCompose.Runtime.Json;
 using Unity.Collections.LowLevel.Unsafe;
@@ -5352,7 +5351,7 @@ namespace NeoCompose.Runtime
             NSGetterEvaluator.Context ctx)
         {
             if (entryMember is ListMember or DictionaryMember && TryGetValueReferenceId(value, ctx, out _))
-                value = NSGetterEvaluator.CopiedCollectionContents(value, ctx);
+                value = NSGetterEvaluator.CopiedCollectionContents(value!, ctx);
             string id = NeoGeneratedTypesSupport.NewRowId();
             NeoTimestamp now = NeoTimestamp.Now();
             plan.Set(ownership, CreateValueRow(
@@ -6827,7 +6826,7 @@ namespace NeoCompose.Runtime
             {
                 boundChildId = string.Empty;
                 if (parent.value is not null
-                    && parent.value.TryGetValue(key, out string bodyChildId)
+                    && parent.value.TryGetValue(key, out var bodyChildId)
                     && TryReadChild(client, bodyChildId, out boundChild, out storedChild))
                 {
                     boundChildId = bodyChildId;
@@ -7548,7 +7547,7 @@ namespace NeoCompose.Runtime
                 if (!client.TryGetValue(ownership, parentRowId, out ObjectMemberValue? parent)
                     || parent.value == null
                     || NSGetterEvaluator.StoredDictionaryKey(parent, ownership, key, ctx, out _) is not { } canonicalKey
-                    || !parent.value.TryGetValue(canonicalKey, out string childId)
+                    || !parent.value.TryGetValue(canonicalKey, out var childId)
                     || !client.TryGetValue(ownership, childId, out MemberValue? child))
                 {
                     return null;
@@ -7674,7 +7673,7 @@ namespace NeoCompose.Runtime
                         var targetEnv = CollectionRowEnv(client, listRow);
                         var assignedCollection = value;
                         if (sourceId is not null)
-                            value = NSGetterEvaluator.CopiedCollectionContents(value, ctx);
+                            value = NSGetterEvaluator.CopiedCollectionContents(value!, ctx);
                         var next = CreateValueRow(
                             plan, client,
                             ownership,
@@ -7912,7 +7911,7 @@ namespace NeoCompose.Runtime
                     // The closed entry member decides: a generic bound to a
                     // Class imports the referenced value like a Class entry.
                     referenceId = id;
-                    if (inserts)
+                    if (inserts && entryMember is not null)
                         RequireInterfaceSlotAdmits(client, entryMember, id!, rowId, null);
                 }
                 // Resolve the copied payload before staging, while source writes can commit.
@@ -8324,7 +8323,7 @@ namespace NeoCompose.Runtime
                     string? existingId = client.TryGetValue(ownership, rowId, out ObjectMemberValue? parent)
                         && parent.value is { } entries
                         && NSGetterEvaluator.StoredDictionaryKey(parent, ownership, candidate, ctx, out _) is { } canonicalKey
-                        && entries.TryGetValue(canonicalKey, out string entryId) ? entryId : null;
+                        && entries.TryGetValue(canonicalKey, out var entryId) ? entryId : null;
                     NeoGeneratedTypesSupport.RefuseOwnedTupleCollections(client, tuple, ctx, ownership, existingId, rowId);
                     value = NSGetterEvaluator.ResolveStoredCollection(value, ctx);
                 }
@@ -8335,7 +8334,7 @@ namespace NeoCompose.Runtime
                 if (client.HasPendingScriptWrites && IsCollectionWrite(entryTypeInfo, ctx)
                     && client.TryGetValue(ownership, rowId, out ObjectMemberValue? previous)
                     && NSGetterEvaluator.StoredDictionaryKey(previous, ownership, candidate, ctx, out _) is { } previousKey
-                    && previous.value?.TryGetValue(previousKey, out string previousId) == true)
+                    && previous.value?.TryGetValue(previousKey, out var previousId) == true)
                     client.ObserveScriptWrites(previousId);
                 WriteCollection(client, rowId, preparedPlan, batch =>
                 {
@@ -8370,7 +8369,7 @@ namespace NeoCompose.Runtime
                     string? referenceId = entryMember is LookupMember ? null : candidateId;
                     if (referenceId is not null)
                         RequireInterfaceSlotAdmits(client, entryMember, referenceId, rowId, null);
-                    string? existingId = ((ObjectMemberValue)current!).value?.TryGetValue(key, out string boundId) == true ? boundId : null;
+                    string? existingId = ((ObjectMemberValue)current!).value?.TryGetValue(key, out var boundId) == true ? boundId : null;
                     // P127 §8.1. An entry takes an unplaced graph's collection, or lets
                     // go of a row another slot holds, as a field does.
                     if (referenceId is null && entryMember is not LookupMember)
@@ -8400,7 +8399,7 @@ namespace NeoCompose.Runtime
                             var targetEnv = CollectionRowEnv(client, current);
                             var assignedCollection = value;
                             if (sourceId is not null)
-                                value = NSGetterEvaluator.CopiedCollectionContents(value, ctx);
+                                value = NSGetterEvaluator.CopiedCollectionContents(value!, ctx);
                             var next = CreateValueRow(
                                 plan, client,
                                 ownership,
@@ -8513,7 +8512,7 @@ namespace NeoCompose.Runtime
                     if (matched is null)
                         return;
                     string key = matched;
-                    if (!row.value!.TryGetValue(key, out string removedId))
+                    if (!row.value!.TryGetValue(key, out var removedId))
                         return;
                     batch.Release(ownership, removedId, entryMember ?? EntryMember(batch, dictionary, entryTypeInfo), rowId);
                     if (client.TryResolveDictionaryKeyMember(dictionary.CollectionMember, row) is { } keyMember)
@@ -8608,7 +8607,7 @@ namespace NeoCompose.Runtime
                     hadPreviousBinding = bindingId is not null && scope.TryGetValue(bindingId, out previousBinding);
                 this.readOnly = readOnly;
                 bindingRestored = false;
-                if (readOnly)
+                if (readOnly && bindingId is not null)
                 {
                     MarkReadOnlyBinding(
                         scope,
@@ -8671,7 +8670,7 @@ namespace NeoCompose.Runtime
                     bodyLayout!.ReturnScope(bodyScope);
                     bodyScope = null;
                 }
-                if (readOnly)
+                if (readOnly && bindingId is not null)
                 {
                     UnmarkReadOnlyBinding(scope, bindingId);
                 }
@@ -8718,6 +8717,7 @@ namespace NeoCompose.Runtime
                 Start(options);
             }
 
+            [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(ExpressionState))]
             private void Start(NeoScriptExecutionOptions? options)
             {
                 this.options = options;
@@ -8790,6 +8790,7 @@ namespace NeoCompose.Runtime
                 Start(options);
             }
 
+            [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(ExpressionState))]
             private void Start(NeoScriptExecutionOptions? options)
             {
                 this.options = options;

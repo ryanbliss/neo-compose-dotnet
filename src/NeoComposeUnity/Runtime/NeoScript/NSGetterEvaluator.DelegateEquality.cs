@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 #nullable enable
 using System;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript.Hashing;
 
@@ -142,7 +141,7 @@ namespace NeoCompose.Runtime.NeoScript
                     return false;
                 return left.site == right.site && left.code == right.code
                     && Equals(left.declaringConstruction, right.declaringConstruction)
-                    && (left.typeArguments ?? Array.Empty<TypeBinding>()).SequenceEqual(right.typeArguments ?? Array.Empty<TypeBinding>())
+                    && NeoCollections.SameItems(left.typeArguments ?? Array.Empty<TypeBinding>(), right.typeArguments ?? Array.Empty<TypeBinding>())
                     && SameObject(DelegateIdentityTarget(left, ctx), DelegateIdentityTarget(right, ctx), ctx);
             }
             if (left.builtIn is { } builtIn)
@@ -152,7 +151,7 @@ namespace NeoCompose.Runtime.NeoScript
             var a = DelegateImplementationOf(left, ctx);
             var b = DelegateImplementationOf(right, ctx);
             return a.Member == b.Member && Equals(a.Construction, b.Construction)
-                && (left.typeArguments ?? Array.Empty<TypeBinding>()).SequenceEqual(right.typeArguments ?? Array.Empty<TypeBinding>());
+                && NeoCollections.SameItems(left.typeArguments ?? Array.Empty<TypeBinding>(), right.typeArguments ?? Array.Empty<TypeBinding>());
         }
 
         private static int CombineDelegateHash(int hash, int value) => unchecked(hash * 31 + value);

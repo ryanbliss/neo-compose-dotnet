@@ -3,7 +3,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using NeoCompose.Runtime.Json;
 
@@ -210,7 +210,7 @@ namespace NeoCompose.Runtime
                 Member? declaration = member?.Member ?? client.TryResolveOwnedChildMember(current, null, key);
                 if (declaration is null)
                     return false;
-                if (current.value!.TryGetValue(key, out string sourceId))
+                if (current.value!.TryGetValue(key, out var sourceId))
                     row = client.ResolveValueRow(sourceId);
                 if (row is null)
                     return false;
@@ -247,7 +247,7 @@ namespace NeoCompose.Runtime
                 return true;
             }
 
-            internal bool TryGetVirtualRow(string id, out MemberValue row)
+            internal bool TryGetVirtualRow(string id, [NotNullWhen(true)] out MemberValue? row)
             {
                 // Candidate replay hides the prior nested boundary's root.
                 // Keep its logical handle resolvable while its fields rebuild.
@@ -294,7 +294,7 @@ namespace NeoCompose.Runtime
                         // The authored index is already a stable snapshot.
                         // Finish any live store walk before projection recurses.
                         var inferred = client.ReplayInferenceParents(id);
-                        parents = inferred as IReadOnlyList<KeyValuePair<string, MemberValue>> ?? inferred.ToArray();
+                        parents = inferred as IReadOnlyList<KeyValuePair<string, MemberValue>> ?? new List<KeyValuePair<string, MemberValue>>(inferred);
                     }
                     for (int index = 0; index < parents.Count; index++)
                     {
@@ -387,7 +387,7 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private bool TryGetReplayDefaultRow(string id, out MemberValue? row)
+        private bool TryGetReplayDefaultRow(string id, [NotNullWhen(true)] out MemberValue? row)
         {
             // Construction allocates Session rows before publishing the whole
             // graph. Once published, writes replace those rows, so the store
@@ -423,12 +423,12 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private bool TryGetReplayDefaultVirtualRow(string id, out MemberValue row)
+        private bool TryGetReplayDefaultVirtualRow(string id, [NotNullWhen(true)] out MemberValue? row)
         {
             for (var graph = replayDefaultGraph; graph is not null; graph = graph.Parent)
                 if (graph.TryGetVirtualRow(id, out row))
                     return true;
-            row = null!;
+            row = null;
             return false;
         }
 

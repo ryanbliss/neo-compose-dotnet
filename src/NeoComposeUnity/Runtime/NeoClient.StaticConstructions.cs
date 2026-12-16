@@ -3,7 +3,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
 
@@ -56,7 +55,9 @@ namespace NeoCompose.Runtime
                 index.Source = source;
                 index.Entries.Clear();
                 index.ByValue.Clear();
-                foreach (var entry in source ?? Enumerable.Empty<NeoStaticConstruction>())
+                if (source is null)
+                    return index;
+                foreach (var entry in source)
                 {
                     index.Entries.Add((entry.memberId, NeoInterfaceDispatch.Identity(entry.construction)), entry);
                     index.AddValue(entry);
@@ -73,7 +74,13 @@ namespace NeoCompose.Runtime
         private IEnumerable<(string memberId, TypeBinding construction, string valueId)> ConstructionRoots(NeoValueOwnership ownership)
         {
             HashSet<(string memberId, TypeBinding construction)>? rebound = null;
-            foreach (var plan in staticInitializationPlans.Append(candidateReadPlan))
+            IEnumerable<NeoWritePlan?> PendingPlans()
+            {
+                foreach (var plan in staticInitializationPlans)
+                    yield return plan;
+                yield return candidateReadPlan;
+            }
+            foreach (var plan in PendingPlans())
                 if (plan?.ConstructionBindings is not null)
                     foreach (var pair in plan.ConstructionBindings)
                     {
@@ -139,23 +146,30 @@ namespace NeoCompose.Runtime
             try
             {
                 var environment = NeoInterfaceDispatch.Of(this).Environment(construction);
-                IEnumerable<string> ids;
+                var fields = new List<Member>();
+                var seen = new HashSet<string>();
+                void AddField(string id)
+                {
+                    if (!seen.Add(id))
+                        return;
+                    var member = data.members[id];
+                    if (member.Modifier == NeoMemberModifierKind.Static && member is not NSFunctionMember and not FunctionMember and not NSPropertyMember)
+                        fields.Add(member);
+                }
                 if (construction.Head!.ClassId is string classId)
                 {
                     var owner = data.classes[classId];
-                    ids = (owner.schemaKeyOrder ?? Array.Empty<string>()).Concat(owner.schema.Keys).Distinct()
-                        .Where(owner.schema.ContainsKey).Select(key => owner.schema[key]);
+                    foreach (var key in NeoCollections.OrderedKeys(owner.schemaKeyOrder, owner.schema.Keys))
+                        if (owner.schema.TryGetValue(key, out var id))
+                            AddField(id);
                 }
                 else
                 {
                     var owner = data.interfaces[construction.Head.InterfaceId!];
-                    ids = (owner.memberKeyOrder ?? new List<string>()).Concat(owner.members.Keys).Distinct()
-                        .Where(owner.members.ContainsKey).Select(key => owner.members[key])
-                        .Where(member => member.IsStatic && member.implementationMemberId is not null)
-                        .Select(member => member.implementationMemberId!);
+                    foreach (var key in NeoCollections.OrderedKeys(owner.memberKeyOrder, owner.members.Keys))
+                        if (owner.members.TryGetValue(key, out var member) && member.IsStatic && member.implementationMemberId is string id)
+                            AddField(id);
                 }
-                var fields = ids.Distinct().Select(id => data.members[id])
-                    .Where(member => member.Modifier == NeoMemberModifierKind.Static && member is not NSFunctionMember and not FunctionMember and not NSPropertyMember).ToList();
                 foreach (var member in fields)
                 {
                     var resolved = NeoGenericResolution.SubstituteMember(this, member, environment);
@@ -163,8 +177,10 @@ namespace NeoCompose.Runtime
                 }
                 // Only bindings present before initialization are restored values. A sibling's
                 // initializer may write this field, but that does not replace its initializer.
-                var restored = fields.Where(member => ConstructionEntry(ResolveStaticOwnership(member), member.id, construction) is not null)
-                    .Select(member => member.id).ToHashSet();
+                var restored = new HashSet<string>();
+                foreach (var member in fields)
+                    if (ConstructionEntry(ResolveStaticOwnership(member), member.id, construction) is not null)
+                        restored.Add(member.id);
                 if (restored.Count != fields.Count)
                 {
                     var plan = new NeoWritePlan(this, requiredSaveFormatRevision: 3);
@@ -374,7 +390,7 @@ namespace NeoCompose.Runtime
             return null;
         }
 
-        internal bool TryResolveConstructionBinding(Member member, NeoValueOwnership ownership, TypeBinding construction, out string? valueId)
+        internal bool TryResolveConstructionBinding(Member member, NeoValueOwnership ownership, TypeBinding construction, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? valueId)
         {
             NoteValueRead(StaticReadKey(member.id, ownership));
             if (candidateReadPlan?.ConstructionBindings?.TryGetValue((ownership, member.id, construction), out valueId) == true)

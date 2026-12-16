@@ -193,7 +193,7 @@ namespace NeoCompose.Runtime.Json
             "delegateType",
         };
 
-        private static readonly HashSet<string> SiteBodies = new HashSet<string>(StringComparer.Ordinal)
+        private static readonly HashSet<string> SiteBodies = new(new[]
         {
             "getter",
             "setter",
@@ -204,7 +204,7 @@ namespace NeoCompose.Runtime.Json
             "initializerExpression",
             "constructor",
             "dialogue",
-        };
+        }, StringComparer.Ordinal);
 
         /// <summary>How many of <paramref name="keys"/> <paramref name="record"/> carries.</summary>
         internal static int CountPresent(JObject record, string[] keys)

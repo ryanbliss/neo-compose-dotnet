@@ -3,7 +3,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Runtime.CompilerServices;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
@@ -59,12 +58,12 @@ namespace NeoCompose.Runtime
                     var head = binding.Head!.WithoutNames();
                     if (!TypeBindings.IsValueType(head))
                         head = head.WithRequired(true);
-                    return TypeBinding.Closed(head, binding.Bindings?.ToDictionary(p => p.Key, p => Signature(p.Value)));
+                    return TypeBinding.Closed(head, TypeBindings.Map(binding.BindingMap, Signature));
                 }
                 foreach (var entry in client.ProjectDataForRuntime.interfaces[owner.Head!.InterfaceId!].members)
                 {
                     var member = entry.Value;
-                    if (member.kind != NeoInterfaceMemberKind.Function || !member.IsStatic || member.IsOperator || member.argumentTypes!.Any(a => a.mode == NeoParameterModeKind.Out))
+                    if (member.kind != NeoInterfaceMemberKind.Function || !member.IsStatic || member.IsOperator || member.argumentTypes!.Exists(a => a.mode == NeoParameterModeKind.Out))
                         continue;
                     string name = NeoCallableSignature.Name(entry.Key);
                     if (kind is MemberKind.Int or MemberKind.Decimal && name is "ClampNative" or "MaxNative" or "MinNative")
@@ -72,8 +71,11 @@ namespace NeoCompose.Runtime
                     bool isPublic = kind is MemberKind.Int or MemberKind.Float or MemberKind.Decimal && NumberPublic.Contains(name)
                         || kind == MemberKind.Float && FloatPublic.Contains(name)
                         || kind == MemberKind.Decimal && name is "IsCanonical" or "IsInteger";
+                    var arguments = new TypeBinding[member.argumentTypes.Count];
+                    for (int i = 0; i < arguments.Length; i++)
+                        arguments[i] = Signature(NeoTypeBindings.SignatureOf(member.argumentTypes[i]));
                     var target = new NeoBuiltInTarget(self, null, name, member.genericParams?.Length ?? 0,
-                        member.argumentTypes.Select(a => Signature(NeoTypeBindings.SignatureOf(a))).ToArray(), isPublic ? null : NeoInterfaceDispatch.Identity(owner));
+                        arguments, isPublic ? null : NeoInterfaceDispatch.Identity(owner));
                     byTarget[target] = (owner, member.id!);
                     byMember[(kind, member.id!)] = target;
                 }

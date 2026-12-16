@@ -4,7 +4,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
 
@@ -121,7 +120,7 @@ namespace NeoCompose.Runtime
                     continue;
                 changed ??= new(entry, StringComparer.Ordinal);
                 var seen = new HashSet<string>(StringComparer.Ordinal);
-                changed[slot.Key] = targets.Where(target => seen.Add(NeoActionValue.ListenerIdentity(target))).ToArray();
+                changed[slot.Key] = Array.FindAll(targets, target => seen.Add(NeoActionValue.ListenerIdentity(target)));
             }
             return changed ?? entry;
         }
@@ -249,7 +248,7 @@ namespace NeoCompose.Runtime
             PrepareVirtualListenerRenames(plan);
             var roots = new Dictionary<(NeoValueOwnership scope, string id), string>();
             var renames = ListenerRenames(plan);
-            foreach (var key in plan.ListenerMoves.Keys.ToArray())
+            foreach (var key in NeoCollections.Snapshot(plan.ListenerMoves.Keys))
                 PrepareListenerMove(plan, key.scope, key.id, roots, renames);
             if (renames.Count != 0)
             {
