@@ -142,9 +142,9 @@ namespace NeoCompose.Runtime
             private readonly NeoClient client;
             private readonly HashSet<string>? previousReads;
             internal readonly NestedConstructorCapture? Parent;
-            internal readonly HashSet<string> Reads = new();
-            internal readonly HashSet<string> Allocations = new();
-            internal readonly HashSet<string> Fields = new();
+            internal readonly HashSet<string> Reads;
+            internal readonly HashSet<string> Allocations;
+            internal HashSet<string>? Fields;
             internal ObjectMemberValue? Root;
             internal bool HasExternalWrites;
             internal bool HasExternalReads;
@@ -154,6 +154,8 @@ namespace NeoCompose.Runtime
             internal NestedConstructorCapture(NeoClient client)
             {
                 this.client = client;
+                Reads = client.RentIdSet();
+                Allocations = client.RentIdSet();
                 Parent = client.nestedConstructorCapture;
                 if (Parent is not null)
                     Parent.hasNestedConstructor = true;
@@ -172,20 +174,36 @@ namespace NeoCompose.Runtime
                 IReadOnlyList<NeoGeneratedTypesSupport.RuntimeConstructorField> fields)
             {
                 Root = root;
-                foreach (var field in fields)
-                    Fields.Add(field.schemaKey);
+                // Only a nested construction can keep its own reads. The outer
+                // one filters its reads as it hands them back to the replay.
+                if (Parent is null)
+                {
+                    if (previousReads is not null && Allocations.Count > 0)
+                    {
+                        foreach (string read in Reads)
+                        {
+                            if (!Allocations.Contains(DependencyValueId(read)))
+                                previousReads.Add(read);
+                        }
+                        // Dispose also forwards reads that arrive after Complete.
+                        Reads.Clear();
+                    }
+                    return;
+                }
                 // Only independent leaf constructions can be replayed here.
                 // Compound call-site fields need their original evaluator and
                 // retain the enclosing replay instead.
                 if (Allocations.Count > 0)
                     Reads.RemoveWhere(id => Allocations.Contains(DependencyValueId(id)));
-                complete = Reads.Count > 0 && Parent is not null && !hasNestedConstructor && !HasExternalWrites
+                complete = Reads.Count > 0 && !hasNestedConstructor && !HasExternalWrites
                     && root.value is not null
                     && root.value.Values.All(id => client.ResolveValueRow(id) is not ObjectMemberValue { classId: not null })
                     && fields.All(field => root.value.TryGetValue(field.schemaKey, out var id)
                         && client.ResolveValueRow(id) is not ObjectMemberValue);
                 if (!complete)
                     return;
+                foreach (var field in fields)
+                    (Fields ??= new()).Add(field.schemaKey);
                 client.nestedConstructedRoots![root.id] = this;
                 foreach (string id in Allocations)
                     client.nestedConstructedRows![id] = this;
@@ -195,8 +213,11 @@ namespace NeoCompose.Runtime
             {
                 client.nestedConstructorCapture = Parent;
                 client.capturedValueReads = previousReads;
-                if (!complete)
-                    previousReads?.UnionWith(Reads);
+                if (complete)
+                    return;
+                previousReads?.UnionWith(Reads);
+                client.ReturnIdSet(Reads);
+                client.ReturnIdSet(Allocations);
             }
         }
 
@@ -290,10 +311,13 @@ namespace NeoCompose.Runtime
                     };
                     foreach (var child in node.classChildren.Values)
                         boundary.Ids[child.path] = child.virtualId;
-                    foreach (string field in capture.Fields)
-                        if (node.classChildren.TryGetValue(field, out var child)
-                            && child.effectiveId is string fieldId && expansion.Values.TryGetValue(fieldId, out var fieldRow))
-                            boundary.Fields[field] = new NestedCallSiteField(fieldRow, child.member, child.path);
+                    if (capture.Fields is not null)
+                    {
+                        foreach (string field in capture.Fields)
+                            if (node.classChildren.TryGetValue(field, out var child)
+                                && child.effectiveId is string fieldId && expansion.Values.TryGetValue(fieldId, out var fieldRow))
+                                boundary.Fields[field] = new NestedCallSiteField(fieldRow, child.member, child.path);
+                    }
                     var nested = new PreparedVirtualExpansion(root) { Boundary = boundary };
                     nested.Dependencies.UnionWith(capture.Reads);
                     Move(node, nested, isRoot: true);

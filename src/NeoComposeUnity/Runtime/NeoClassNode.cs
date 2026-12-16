@@ -5,6 +5,7 @@
 
 using System.Collections.Generic;
 using NeoCompose.Runtime.Json;
+using GenericBindingsKey = NeoCompose.Runtime.NeoGeneratedTypesSupport.GenericBindingsKey;
 
 namespace NeoCompose.Runtime
 {
@@ -58,6 +59,38 @@ namespace NeoCompose.Runtime
             }
             resolved = bound ? NeoGenericResolution.SubstituteOwnedMember(client, member, closedEnvironment) : null;
             closedOwnedMembers[member] = resolved;
+            return resolved;
+        }
+
+        // A slot and a stamp can close an open class the same way on many
+        // rows. Keep only a bounded set of those substitutions per schema.
+        private Dictionary<(Member, GenericBindingsKey, IReadOnlyDictionary<string, NeoGenericEnvEntry>?), Member>? placedMembers;
+
+        internal Member ResolvePlacedMember(
+            NeoClient client, MemberValue row, Member? slot, Member member, bool readsOwnerParams,
+            Dictionary<MemberValue, IReadOnlyDictionary<string, NeoGenericEnvEntry>>? environments)
+        {
+            var arguments = client.SlotClassArguments(slot as ClassMember, Id, row.genericBindings);
+            var key = new GenericBindingsKey(arguments);
+            var owner = slot?.ownerEnvironment;
+            if (placedMembers is not null && placedMembers.TryGetValue((member, key, owner), out var cached))
+                return cached;
+            if (environments is null || !environments.TryGetValue(row, out var environment))
+            {
+                environment = NeoGenericResolution.ResolveInstanceEnv(Chain, arguments, client, owner);
+                if (environments is not null)
+                    environments[row] = environment;
+            }
+            // Metadata scans can precede a closed owning placement.
+            if (member is GenericMember generic
+                && (!environment.TryGetValue(generic.genericParamId, out var binding) || !binding.IsBound))
+                return member;
+            Member resolved = NeoGenericResolution.SubstituteOwnedMember(client, member, environment, readsOwnerParams);
+            if ((placedMembers is null || placedMembers.Count < 64)
+                && client.members.TryGetValue(member.id, out var canonical) && ReferenceEquals(member, canonical))
+            {
+                (placedMembers ??= new())[(member, key.Snapshot(), owner)] = resolved;
+            }
             return resolved;
         }
 

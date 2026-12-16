@@ -60,10 +60,43 @@ namespace NeoCompose.Runtime
                 into.Add(comparer);
         }
 
+        // A replay publishes its temporary root last and often reclaims it
+        // before anyone asks for its children. Keep that one parent until
+        // the first index read or the next parent, preserving insertion order.
+        private MemberValue? pendingReplayParent;
+
+        private void IndexConstructedParent(MemberValue row)
+        {
+            if (writablePlacementParents is null || (row is not (ObjectMemberValue or ArrayMemberValue) && row.comparer is null))
+                return;
+            if (!isReplayingVirtualInstance || replayAllocationScope is null)
+            {
+                IndexPlacementParent(NeoValueOwnership.Session, row);
+                return;
+            }
+            FlushReplayParent();
+            pendingReplayParent = row;
+        }
+
+        private void FlushReplayParent()
+        {
+            if (pendingReplayParent is not { } pending)
+                return;
+            pendingReplayParent = null;
+            IndexPlacementParent(NeoValueOwnership.Session, pending);
+        }
+
         private void IndexPlacementParent(NeoValueOwnership ownership, MemberValue row)
         {
             if (writablePlacementParents is null)
                 return;
+            if (pendingReplayParent is not null)
+            {
+                // Stamping the recipe in place only appends its argument links.
+                if (ownership == NeoValueOwnership.Session && ReferenceEquals(row, pendingReplayParent))
+                    return;
+                FlushReplayParent();
+            }
             // An array row's ids are its children; only a record's, or a
             // Set's with an owned comparer, are collected.
             string[]? ids = row.comparer is null ? (row as ArrayMemberValue)?.value : null;
@@ -199,6 +232,11 @@ namespace NeoCompose.Runtime
 
         private void UnindexPlacementParent(NeoValueOwnership ownership, string id)
         {
+            if (ownership == NeoValueOwnership.Session && pendingReplayParent?.id == id)
+            {
+                pendingReplayParent = null;
+                return;
+            }
             if (writablePlacementParents is null
                 || !writablePlacementChildren.Remove((ownership, id), out string[]? children))
                 return;
@@ -227,6 +265,7 @@ namespace NeoCompose.Runtime
 
         private void EnsureWritablePlacementParents()
         {
+            FlushReplayParent();
             if (writablePlacementParents is not null)
                 return;
             writablePlacementParents = new();

@@ -1603,6 +1603,19 @@ namespace NeoCompose.Runtime
             NeoValueOwnership ownership, string id,
             [NotNullWhen(true)] out MemberValue? value)
         {
+            // Once published, a Session row wins over the initializer's
+            // staged default. Read it without making a node for a temporary
+            // id. A plan with no rows also falls through to this store.
+            if (isReplayingVirtualInstance && ownership == NeoValueOwnership.Session
+                && candidateReplay is null && (candidateReadPlan is null || candidateReadPlan.Rows.Count == 0)
+                && scriptWriteBatch is null && departedNodes.Count == 0
+                && ActiveSequenceOwners is null && getterValueReadCapture is null
+                && sessionData.values.TryGetValue(id, out value) && !value.IsRemoved)
+            {
+                NoteValueRead(id);
+                return true;
+            }
+
             if (TryGetReplayDefaultRow(id, out value))
                 return true;
 
@@ -3557,7 +3570,7 @@ namespace NeoCompose.Runtime
                 sessionData.values.Add(value.id, value);
                 SyncValueNode(value.id);
                 RecordReplayAllocation(value.id);
-                IndexPlacementParent(NeoValueOwnership.Session, value);
+                IndexConstructedParent(value);
                 IndexLookupBindingRow(NeoValueOwnership.Session, value.id, value);
                 if (!string.IsNullOrEmpty(value.containerId))
                 {
@@ -5740,20 +5753,9 @@ namespace NeoCompose.Runtime
             bool readsOwnerParams = NeoGenericResolution.ReadsOwnerParams(this, member);
             if (!NeedsOwnedMemberContext(member) && !readsOwnerParams)
                 return member;
-            if (ResolveClassNode(classId).ResolveClosedOwnedMember(this, member) is { } closed)
-                return closed;
-            if (environments is null || !environments.TryGetValue(row, out var environment))
-            {
-                environment = InstanceEnvironment(row, sourceMember, classId);
-                if (environments is not null)
-                    environments[row] = environment;
-            }
-            // Metadata/template scans can precede a closed owning placement.
-            // Its later contextual walk supplies the binding and classifies the edge.
-            if (member is GenericMember generic
-                && (!environment.TryGetValue(generic.genericParamId, out var binding) || !binding.IsBound))
-                return member;
-            return NeoGenericResolution.SubstituteOwnedMember(this, member, environment, readsOwnerParams);
+            NeoClassNode node = ResolveClassNode(classId);
+            return node.ResolveClosedOwnedMember(this, member)
+                ?? node.ResolvePlacedMember(this, row, sourceMember, member, readsOwnerParams, environments);
         }
 
         /// <summary>

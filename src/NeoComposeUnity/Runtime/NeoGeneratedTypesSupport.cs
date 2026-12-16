@@ -3777,12 +3777,14 @@ namespace NeoCompose.Runtime
                     requireCompleteRoot,
                     trustedMaterialization,
                     trustedRootPlan);
+                return NeoTypeSources.PlaceConstructed(
+                    client, root, rows, scratch.stagedById,
+                    trustedMaterialization && client.IsReplayingVirtualInstance && scratch.pending.Count == 0);
             }
             finally
             {
                 ConstructedGraphScratch.Return(scratch);
             }
-            return NeoTypeSources.PlaceConstructed(client, root, rows);
         }
 
         /// <summary>
@@ -3799,7 +3801,7 @@ namespace NeoCompose.Runtime
             internal readonly Dictionary<string, MemberValue> stagedById = new();
             internal readonly HashSet<string> reachableStagedIds = new();
             internal readonly Dictionary<string, string> ownedByPath = new();
-            internal readonly Dictionary<string, string> parentByChildId = new();
+            internal Dictionary<string, string> parentByChildId = new();
             internal readonly List<PendingConstructorReference> pending = new();
             internal readonly HashSet<string> traversal = new();
             internal readonly List<(string valueId, Member member)> attachedRoots = new();
@@ -4054,7 +4056,7 @@ namespace NeoCompose.Runtime
                 }
                 if (scope.ExistingEvaluationContext is { } evaluationContext)
                 {
-                    evaluationContext.allocationTracker
+                    scratch.parentByChildId = evaluationContext.allocationTracker
                         .RegisterConstructedParents(parentByChildId);
                 }
             }
@@ -4354,7 +4356,8 @@ namespace NeoCompose.Runtime
                     throw new InvalidOperationException(
                         $"Constructed field '{path}' references missing aggregate value '{valueId}'.");
                 }
-                ValidateConstructedRowShape(client, member, source!, path, requireNonNull, env);
+                ValidateConstructedRowShape(client, member, source!, path, requireNonNull, env,
+                    trustedReplay: trustedMaterialization && client.IsReplayingVirtualInstance && !NeoClient.VerifiesReplayShortcuts);
                 pending.Add(new PendingConstructorReference
                 {
                     sourceValueId = valueId,
@@ -4516,8 +4519,10 @@ namespace NeoCompose.Runtime
                             entryMember,
                             env);
                         bool isUnordered = client.IsUnorderedList(listMember);
-                        var memberIds = new List<string>(listRow.value);
-                        if (isUnordered)
+                        // Pending imports replace entries only after validation.
+                        // An ordered list can therefore read its array in place.
+                        var memberIds = isUnordered ? new List<string>(listRow.value) : null;
+                        if (memberIds is not null)
                         {
                             // A low-level generated constructor may already carry
                             // canonical unordered membership on staged rows. The
@@ -4533,14 +4538,16 @@ namespace NeoCompose.Runtime
                                 }
                             }
                         }
-                        for (int index = 0; index < memberIds.Count; index++)
+                        int count = memberIds?.Count ?? listRow.value.Length;
+                        for (int index = 0; index < count; index++)
                         {
+                            string childId = memberIds is null ? listRow.value[index] : memberIds[index];
                             bool childIsTrustedStaged = trustedMaterialization
-                                && stagedById.ContainsKey(memberIds[index]);
+                                && stagedById.ContainsKey(childId);
                             ValidateConstructedValueLink(
                                 client,
                                 entryMember,
-                                memberIds[index],
+                                childId,
                                 childIsTrustedStaged
                                     ? null
                                     : isUnordered
@@ -4566,7 +4573,7 @@ namespace NeoCompose.Runtime
                                     ? listRow.id
                                     : null);
                         }
-                        if (isUnordered)
+                        if (memberIds is not null)
                         {
                             // Unordered List payload is only the present/null
                             // discriminator; membership lives on entry rows.
@@ -4590,14 +4597,15 @@ namespace NeoCompose.Runtime
                             client,
                             entryMember,
                             env);
-                        foreach (string key in new List<string>(dictionaryRow.value.Keys))
+                        foreach (var pair in dictionaryRow.value)
                         {
+                            string key = pair.Key;
                             bool childIsTrustedStaged = trustedMaterialization
-                                && stagedById.ContainsKey(dictionaryRow.value[key]);
+                                && stagedById.ContainsKey(pair.Value);
                             ValidateConstructedValueLink(
                                 client,
                                 entryMember,
-                                dictionaryRow.value[key],
+                                pair.Value,
                                 childIsTrustedStaged
                                     ? null
                                     : ReplaceFieldValueId(dictionaryRow, key),
@@ -4642,7 +4650,8 @@ namespace NeoCompose.Runtime
             MemberValue row,
             string path,
             bool requireNonNull,
-            IReadOnlyDictionary<string, NeoGenericEnvEntry> env)
+            IReadOnlyDictionary<string, NeoGenericEnvEntry> env,
+            bool trustedReplay = false)
         {
             if (member is ClassMember comparerSlot && row is PayloadMemberValue { value: { } comparerPayload }
                 && row.valueType is { } comparerType && client.TypeRules.Box(comparerType).Kind == NeoBoxFormKind.Comparer)
@@ -4717,9 +4726,9 @@ namespace NeoCompose.Runtime
                     throw new InvalidOperationException(
                         $"Constructed Class field '{path}' has incompatible runtime class '{actualClassId}'.");
                 }
-                // A constructed slot admits the row as the server's
-                // stored-value graph does, which passes a null row.
-                if (classRow.value is not null
+                // A compiled initializer already checked its constructed
+                // arguments. Keep the runtime class and null checks above.
+                if (!trustedReplay && classRow.value is not null
                     && classMember.DeclaredInterfaceId is null
                     && classMember.classArguments is { Count: > 0 })
                 {

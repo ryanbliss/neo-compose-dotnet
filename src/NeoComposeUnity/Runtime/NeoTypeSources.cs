@@ -2241,6 +2241,66 @@ namespace NeoCompose.Runtime
         internal static List<MemberValue>? PlaceConstructed(NeoClient client, ObjectMemberValue root, IReadOnlyList<MemberValue> rows) =>
             PlaceConstructedRows(client, rows, new[] { OwnerlessPosition(root.id) });
 
+        /// <summary>Places a graph using the index preparation already built.</summary>
+        internal static List<MemberValue>? PlaceConstructed(
+            NeoClient client, ObjectMemberValue root, List<MemberValue> rows,
+            Dictionary<string, MemberValue> staged, bool localReplay)
+        {
+            bool alreadyPlaced = localReplay && NeedsNoConstructionPlacement(client, root, staged);
+            if (alreadyPlaced && !NeoClient.VerifiesReplayShortcuts)
+                return null;
+            // Binding delegates added imported rows. An import must be read
+            // after commit and copied on change, never treated as staged.
+            if (staged.Count != rows.Count)
+            {
+                staged.Clear();
+                foreach (MemberValue row in rows)
+                    staged.Add(row.id, row);
+            }
+            return PlaceConstructedRows(client, rows, new[] { OwnerlessPosition(root.id) }, staged, alreadyPlaced);
+        }
+
+        // Without imports, boxes or recipes, the staged rows cover the
+        // whole construction. No class parameter can type a container if
+        // every class is non-generic. A stamped generic root is also fine
+        // when all its children are untyped leaves.
+        private static bool NeedsNoConstructionPlacement(
+            NeoClient client, ObjectMemberValue root, Dictionary<string, MemberValue> staged)
+        {
+            NeoClassNode owner = client.ResolveClassNode(root.classId!);
+            if ((owner.OwnParamIds.Length == 0) != (root.genericBindings is null))
+                return false;
+            foreach (MemberValue row in staged.Values)
+            {
+                if (row.typeSource is not null || row.valueType is not null || row.constructorArgs is not null)
+                    return false;
+                if (!ReferenceEquals(root, row))
+                {
+                    if (row.genericBindings is not null)
+                        return false;
+                    if (IsUntyped(row))
+                        continue;
+                    if (owner.DeclaresParam)
+                        return false;
+                    if (row is ObjectMemberValue && (row.classId is not string id || client.ResolveClassNode(id).DeclaresParam))
+                        return false;
+                }
+                if (row is ObjectMemberValue { value: { } fields })
+                {
+                    foreach (var field in fields)
+                        if (field.Value is not null && !staged.ContainsKey(field.Value))
+                            return false;
+                }
+                if (row is ArrayMemberValue { value: { } entries })
+                {
+                    foreach (string child in entries)
+                        if (child is not null && !staged.ContainsKey(child))
+                            return false;
+                }
+            }
+            return true;
+        }
+
         internal static List<MemberValue>? PlaceConstructedArgument(
             NeoClient client, string rootId, Member member, IReadOnlyList<MemberValue> rows) =>
             PlaceConstructedRows(client, rows, new[] { RootPosition(client, rootId, member)! });
@@ -2250,9 +2310,30 @@ namespace NeoCompose.Runtime
         {
             if (root.instanceConstructorId is not string constructorId
                 || root.constructorArgs is not { Count: > 0 }
-                || !client.TryGetConstructor(constructorId, out ConstructorRecord? constructor)
-                || !constructor.argumentTypes.Any(parameter =>
-                    parameter.type == MemberKind.Generic || ConstructorArgumentStoresRow(parameter)))
+                || !client.TryGetConstructor(constructorId, out ConstructorRecord? constructor))
+                return null;
+            // Only a recorded row can need placement. During replay, an
+            // argument borrowed from an immutable class or one of the root's
+            // own fields already has the placement ArgumentRow would keep.
+            bool replay = client.IsReplayingVirtualInstance && !NeoClient.VerifiesReplayShortcuts;
+            bool needsPlacement = false;
+            for (int i = 0; i < constructor.argumentTypes.Length; i++)
+            {
+                FunctionArgumentTypeInfo parameter = constructor.argumentTypes[i];
+                if (parameter.type != MemberKind.Generic && !ConstructorArgumentStoresRow(parameter))
+                    continue;
+                if (replay)
+                {
+                    root.constructorArgs.TryGetValue(NeoClient.ConstructorParameterId(constructor, i), out JToken? token);
+                    if (NeoClient.ConstructorArgumentRowId(token) is not string id
+                        || client.IsAuthoredClassOwnedBy(id, NeoValueOwnership.Asset)
+                        || (client.InfersCommittedParents && root.value?.ContainsValue(id) == true))
+                        continue;
+                }
+                needsPlacement = true;
+                break;
+            }
+            if (!needsPlacement)
                 return null;
 
             MemberValueBase? Lookup(string id) => client.TryGetValue(NeoValueOwnership.Session, id, out MemberValue? row) ? row : null;
@@ -2277,13 +2358,16 @@ namespace NeoCompose.Runtime
         }
 
         private static List<MemberValue>? PlaceConstructedRows(
-            NeoClient client, IReadOnlyList<MemberValue> rows, IEnumerable<NeoTypeSourcePosition> positions)
+            NeoClient client, IReadOnlyList<MemberValue> rows, IEnumerable<NeoTypeSourcePosition> positions,
+            Dictionary<string, MemberValue>? index = null, bool alreadyPlaced = false)
         {
-            var staged = new Dictionary<string, MemberValue>(rows.Count, StringComparer.Ordinal);
+            var staged = index ?? new Dictionary<string, MemberValue>(rows.Count, StringComparer.Ordinal);
             Dictionary<string, List<string>>? unordered = null;
-            foreach (MemberValue row in rows)
+            for (int i = 0; i < rows.Count; i++)
             {
-                staged[row.id] = row;
+                MemberValue row = rows[i];
+                if (index is null)
+                    staged[row.id] = row;
                 if (row.containerId is not string containerId)
                     continue;
                 unordered ??= new Dictionary<string, List<string>>(StringComparer.Ordinal);
@@ -2292,15 +2376,27 @@ namespace NeoCompose.Runtime
                 entries.Add(row.id);
             }
             Dictionary<string, MemberValue>? imports = null;
+            MemberValue? Lookup(string id)
+            {
+                if (!staged.TryGetValue(id, out MemberValue? row)
+                    && (imports is null || !imports.TryGetValue(id, out row))
+                    && !client.TryGetValue(NeoValueOwnership.Session, id, out row))
+                    return null;
+                // Place never descends into an untyped leaf. A clean leaf
+                // needs neither a visit nor a place on the pending stack.
+                return client.IsReplayingVirtualInstance && !NeoClient.VerifiesReplayShortcuts && row.typeSource is null
+                    && row.genericBindings is null && row.valueType is null && IsUntyped(row)
+                    ? null : row;
+            }
             var graph = new RowsGraph(
-                id => staged.TryGetValue(id, out MemberValue? row) ? row
-                    : imports is not null && imports.TryGetValue(id, out MemberValue? copy) ? copy
-                    : client.TryGetValue(NeoValueOwnership.Session, id, out MemberValue? imported) ? imported : null,
+                Lookup,
                 id => unordered is not null && unordered.TryGetValue(id, out List<string>? entries)
                     ? entries
                     : client.EnumerateContainerMemberValueIds(NeoValueOwnership.Session, id));
             Walk(client, graph, positions, placed =>
             {
+                if (alreadyPlaced && Changes(placed))
+                    throw new InvalidOperationException($"Constructed row '{placed.RowId}' still needs placement.");
                 if (staged.ContainsKey(placed.RowId) || !Changes(placed))
                 {
                     Apply(placed);

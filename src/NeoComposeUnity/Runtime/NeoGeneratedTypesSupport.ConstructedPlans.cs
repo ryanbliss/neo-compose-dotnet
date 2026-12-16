@@ -11,7 +11,7 @@ namespace NeoCompose.Runtime
     {
         // A lookup borrows the arguments; a cache entry owns a snapshot so a
         // caller changing its map or a binding cannot change the cache key.
-        private readonly struct GenericBindingsKey : IEquatable<GenericBindingsKey>
+        internal readonly struct GenericBindingsKey : IEquatable<GenericBindingsKey>
         {
             internal readonly IReadOnlyDictionary<string, TypeBinding>? Bindings;
             internal GenericBindingsKey(IReadOnlyDictionary<string, TypeBinding>? bindings) => Bindings = bindings;
