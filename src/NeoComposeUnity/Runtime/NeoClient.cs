@@ -6532,7 +6532,11 @@ namespace NeoCompose.Runtime
             return true;
         }
 
-        internal static MemberValue CloneValueRow(MemberValue row, bool sharesArrayEntries = false)
+        /// <param name="sharesArgumentTokens">
+        /// The clone holds the row's constructor argument tokens rather than
+        /// copies of them. See <see cref="CopyRowIdentity"/>.
+        /// </param>
+        internal static MemberValue CloneValueRow(MemberValue row, bool sharesArrayEntries = false, bool sharesArgumentTokens = false)
         {
             MemberValue clone = row switch
             {
@@ -6637,7 +6641,7 @@ namespace NeoCompose.Runtime
                 _ => throw new System.InvalidOperationException(
                     $"Unsupported save value row type '{row.GetType().Name}'."),
             };
-            CopyRowIdentity(row, clone);
+            CopyRowIdentity(row, clone, sharesArgumentTokens);
             return clone;
         }
 
@@ -6645,7 +6649,12 @@ namespace NeoCompose.Runtime
         /// Copies everything a row carries besides its value, so a clone or a
         /// retyped row keeps the original's identity, placement and provenance.
         /// </summary>
-        internal static void CopyRowIdentity(MemberValue row, MemberValue clone)
+        /// <param name="sharesArgumentTokens">
+        /// The clone's argument map is its own, but it holds the row's tokens.
+        /// Argument tokens are replaced in the map, never edited in place, so
+        /// this is safe once nothing reads the source row again.
+        /// </param>
+        internal static void CopyRowIdentity(MemberValue row, MemberValue clone, bool sharesArgumentTokens = false)
         {
             clone.id = row.id;
             clone.createdAt = row.createdAt;
@@ -6666,9 +6675,7 @@ namespace NeoCompose.Runtime
             clone.sourceValueId = row.sourceValueId;
             clone.constructorArgs = row.constructorArgs is null
                 ? null
-                : row.constructorArgs.ToDictionary(
-                    pair => pair.Key,
-                    pair => pair.Value?.DeepClone());
+                : CopyConstructorArgs(row.constructorArgs, sharesArgumentTokens);
             if (row.hasInstanceConstructorId)
             {
                 clone.instanceConstructorId = row.instanceConstructorId;
@@ -6702,6 +6709,15 @@ namespace NeoCompose.Runtime
                     valueId = comparer.valueId,
                 };
             clone.mark = row.mark;
+        }
+
+        // Same keys, order and default comparer as the ToDictionary copy it replaces.
+        private static Dictionary<string, JToken?> CopyConstructorArgs(Dictionary<string, JToken?> arguments, bool sharesTokens)
+        {
+            var copy = new Dictionary<string, JToken?>(arguments.Count);
+            foreach (var pair in arguments)
+                copy.Add(pair.Key, sharesTokens ? pair.Value : pair.Value?.DeepClone());
+            return copy;
         }
 
         /// <summary>

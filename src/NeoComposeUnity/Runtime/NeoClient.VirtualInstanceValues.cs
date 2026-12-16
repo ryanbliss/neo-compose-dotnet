@@ -1589,7 +1589,7 @@ namespace NeoCompose.Runtime
                     foreach (string id in Ids)
                         client.candidateReplay.SetAllocation(id, null);
                 }
-                else
+                else if (client.KeepsDepartedRows)
                 {
                     foreach (string id in Ids)
                     {
@@ -1601,6 +1601,26 @@ namespace NeoCompose.Runtime
                         // graph and member types for each discarded row.
                         client.NoteDeparture(NeoValueOwnership.Session, id, null);
                         client.sessionData.values.Remove(id);
+                        client.IndexStoreRemove(NeoValueOwnership.Session, id);
+                    }
+                }
+                else
+                {
+                    // The held parent is usually this scope's last root. Its
+                    // removal below would only drop it, unindexed, so drop it
+                    // now, and each removal skips comparing its id. Nothing
+                    // in this loop reads the placement index in between.
+                    if (client.pendingReplayParent is { } pending
+                        && Ids.Contains(pending.id)
+                        && client.sessionData.values.ContainsKey(pending.id))
+                        client.pendingReplayParent = null;
+                    foreach (string id in Ids)
+                    {
+                        client.EvictSharedEvaluationRow(id);
+                        // No departure to note, so one lookup both checks
+                        // and removes the row.
+                        if (!client.sessionData.values.Remove(id))
+                            continue;
                         client.IndexStoreRemove(NeoValueOwnership.Session, id);
                     }
                 }
@@ -2498,17 +2518,22 @@ namespace NeoCompose.Runtime
             ObjectMemberValue instanceRoot)
         {
             // The index holds this row's replacement links, so only its
-            // identity is copied.
+            // identity is copied. An ordered list or tuple gets a new entry
+            // array below, so the clone need not copy the old one. The clone
+            // gets its own argument map but the same tokens: argument tokens
+            // are replaced, never edited in place, so a deep copy buys nothing.
+            bool rewritesEntries = node.row is ArrayMemberValue { value: not null }
+                && (node.payloadMember is TupleMember || node.payloadMember is ListMember ordered && !IsUnorderedList(ordered));
             MemberValue clone;
             if (node.row is ObjectMemberValue { value: not null }
                 && node.payloadMember is ClassMember or DictionaryMember)
             {
                 var children = node.payloadMember is ClassMember ? node.classChildren : node.dictionaryChildren;
                 clone = new ObjectMemberValue { value = new Dictionary<string, string>(children.Count) };
-                CopyRowIdentity(node.row, clone);
+                CopyRowIdentity(node.row, clone, sharesArgumentTokens: true);
             }
             else
-                clone = CloneValueRow(node.row);
+                clone = CloneValueRow(node.row, sharesArrayEntries: rewritesEntries, sharesArgumentTokens: true);
             clone.id = node.virtualId;
             clone.createdAt = instanceRoot.createdAt;
             clone.updatedAt = instanceRoot.updatedAt;
@@ -2550,16 +2575,15 @@ namespace NeoCompose.Runtime
                         }
                     }
                     break;
-                case ArrayMemberValue array when array.value is not null:
-                    if (node.payloadMember is TupleMember || node.payloadMember is ListMember list && !IsUnorderedList(list))
+                case ArrayMemberValue array when rewritesEntries:
                     {
+                        // The clone still shares the temporary row's array,
+                        // which the placement index keeps, so never write into it.
                         int count = node.listChildren.Count;
-                        if (count == 0)
-                            array.value = Array.Empty<string>();
-                        else if (array.value.Length != count)
-                            array.value = new string[count];
+                        string[] entries = count == 0 ? Array.Empty<string>() : new string[count];
                         for (int i = 0; i < count; i++)
-                            array.value[i] = node.listChildren[i].virtualId;
+                            entries[i] = node.listChildren[i].virtualId;
+                        array.value = entries;
                     }
                     break;
             }

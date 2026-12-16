@@ -232,7 +232,7 @@ namespace NeoCompose.Runtime
 
         private void UnindexPlacementParent(NeoValueOwnership ownership, string id)
         {
-            if (ownership == NeoValueOwnership.Session && pendingReplayParent?.id == id)
+            if (ownership == NeoValueOwnership.Session && pendingReplayParent is { } pending && pending.id == id)
             {
                 pendingReplayParent = null;
                 return;
