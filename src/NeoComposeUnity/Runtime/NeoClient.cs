@@ -1473,6 +1473,15 @@ namespace NeoCompose.Runtime
         }
 
         private HashSet<string>? capturedValueReads;
+        // Stands in for a capture whose ids nothing reads back, such as a
+        // replay root's with no capture around it. It stays empty: it only
+        // keeps a capture open for the code that checks for one.
+        private readonly HashSet<string> unreadValueReads = new();
+
+        /// <summary>The open capture's set, or null when nothing reads its ids back.</summary>
+        private HashSet<string>? ConsumedValueReads =>
+            ReferenceEquals(capturedValueReads, unreadValueReads) ? null : capturedValueReads;
+
         internal ValueReadCapture CaptureValueReads(HashSet<string> reads) => new(this, reads, true);
         internal ValueReadCapture SuppressValueReads() => new(this, null, false);
 
@@ -1495,8 +1504,8 @@ namespace NeoCompose.Runtime
             public void Dispose()
             {
                 client.capturedValueReads = previous;
-                if (propagate && reads is not null)
-                    previous?.UnionWith(reads);
+                if (propagate && reads is not null && client.ConsumedValueReads is { } consumed)
+                    consumed.UnionWith(reads);
                 // Effects a write inside the capture queued run once it ends.
                 client.DrainDeferredEffects();
             }
@@ -3568,7 +3577,7 @@ namespace NeoCompose.Runtime
             foreach (MemberValue value in values)
             {
                 sessionData.values.Add(value.id, value);
-                SyncValueNode(value.id);
+                SeedConstructedValueNode(value);
                 RecordReplayAllocation(value.id);
                 IndexConstructedParent(value);
                 IndexLookupBindingRow(NeoValueOwnership.Session, value.id, value);
@@ -7159,7 +7168,10 @@ namespace NeoCompose.Runtime
             IndexCopiedListeners(ownership, id, null);
             RemoveListenerDefault(ownership, id);
             NoteEffectRowChange(ownership, id, null);
-            SyncValueNode(id);
+            if (ownership == NeoValueOwnership.Session)
+                SyncRemovedSessionValueNode(id);
+            else
+                SyncValueNode(id);
             UnindexPlacementParent(ownership, id);
             IndexLookupBindingRow(ownership, id, null);
             if (ownership == NeoValueOwnership.Session)

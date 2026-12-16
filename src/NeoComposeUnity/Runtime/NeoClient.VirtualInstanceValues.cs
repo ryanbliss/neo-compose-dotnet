@@ -1612,7 +1612,6 @@ namespace NeoCompose.Runtime
                     Ownership = replayOwnership ?? replayBoundary.Ownership,
                 };
             }
-            var dependencyIds = RentIdSet();
             NeoValueOwnership ownership = replayOwnership ?? replayBoundary?.Ownership ?? (TryGetValueOwnership(
                 instanceRoot.id,
                 out NeoValueOwnership resolvedOwnership)
@@ -1656,6 +1655,9 @@ namespace NeoCompose.Runtime
             if (!wasReplaying)
                 replayingVirtualInstanceAllocatedSessionValueIds = allocations.Ids;
             using var savedValues = BeginSavedValueScope(instanceRoot.id, ownership);
+            // A root's reads go to the capture around it. With none there,
+            // or one nothing reads back, they are not collected at all.
+            HashSet<string> dependencyIds = ConsumedValueReads is null ? unreadValueReads : RentIdSet();
             var captureReads = CaptureValueReads(dependencyIds);
             var replayDefaults = new ReplayDefaultGraph(this, instanceRoot,
                 replayBoundary?.NamespaceRoot ?? instanceRoot, replayBoundary?.Path ?? "$", ownership);
@@ -1748,21 +1750,10 @@ namespace NeoCompose.Runtime
                 RestoreNestedCallSiteFields(graph, replayBoundary);
             }
             var expansion = new PreparedVirtualExpansion(instanceRoot, index.Ids.Count) { RootOwnership = ownership, Construction = snapshot };
-            foreach (string dependency in dependencyIds)
-                if (dependency.StartsWith("static:", StringComparison.Ordinal)
-                    || dependency.StartsWith("identity:", StringComparison.Ordinal)
-                    || dependency.StartsWith("field:", StringComparison.Ordinal)
-                    || (candidateReplay?.Allocations.ContainsKey(dependency) == true && !allocations.Ids.Contains(dependency))
-                    || sessionData.values.ContainsKey(dependency)
-                    || data.values.ContainsKey(dependency) || saveData.values.ContainsKey(dependency)
-                    || userSource.userData.values.ContainsKey(dependency)
-                    // A first-load projected leaf is just as live a dependency
-                    // as an already-installed virtual or saved leaf.
-                    || replayDefaults.ProjectsInScope(dependency)
-                    || virtualValues.ContainsKey(dependency)
-                    || candidateReplay?.Values.ContainsKey(dependency) == true)
-                    expansion.Dependencies.Add(dependency);
-            ReturnIdSet(dependencyIds);
+            if (!ReferenceEquals(dependencyIds, unreadValueReads))
+                ReturnIdSet(dependencyIds);
+            if (unreadValueReads.Count != 0)
+                throw new InvalidOperationException("A replay recorded reads into the set that stands for an unread capture.");
 #if NEO_COMPOSE_PROFILING
             using (ReplayOverlayMarker.Auto())
 #endif
@@ -2052,7 +2043,7 @@ namespace NeoCompose.Runtime
                 && NeoTypeSources.ConstructorArgumentStoresRow(typeInfo))
             {
                 string valueId = token.Value<string>()!;
-                var reads = capturedValueReads;
+                var reads = ConsumedValueReads;
                 using var metadataReads = SuppressValueReads();
                 EnsureVirtualReplayArgumentReady(valueId);
                 if (!TryGetValue(valueId, out MemberValue? row))
@@ -2121,7 +2112,7 @@ namespace NeoCompose.Runtime
 
         private object UnwrapVirtualReplayRow(string valueId)
         {
-            var referenceReads = capturedValueReads;
+            var referenceReads = ConsumedValueReads;
             using var wrapperReads = SuppressValueReads();
             EnsureVirtualReplayArgumentReady(valueId);
             if (!TryGetValue(valueId, out MemberValue? row))
@@ -2554,7 +2545,6 @@ namespace NeoCompose.Runtime
             internal readonly Dictionary<(NeoValueOwnership scope, string ownerId), Dictionary<string, NeoDelegateValue[]>> ListenerDefaults = new();
             internal readonly Dictionary<string, VirtualClassPlacement> Placements = new();
             internal readonly HashSet<string> Footprint = new(StringComparer.Ordinal);
-            internal readonly HashSet<string> Dependencies = new();
             internal HashSet<string>? SavedValues;
             internal ConstructionSnapshot? Construction;
             internal readonly List<PreparedVirtualExpansion> Nested = new();

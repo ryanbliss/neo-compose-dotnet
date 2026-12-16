@@ -581,7 +581,7 @@ namespace NeoCompose.Runtime
         {
             if (scriptWriteBatch?.Touches(id) == true)
                 ObserveScriptWrites(id);
-            capturedValueReads?.Add(id);
+            ConsumedValueReads?.Add(id);
             getterValueReadCapture?.Add(id);
             if (readFrame is not null)
                 NoteMutableRead(id);
@@ -594,7 +594,7 @@ namespace NeoCompose.Runtime
         internal void NotePendingRead(string id)
         {
             NoteSequenceRow(id);
-            capturedValueReads?.Add(id);
+            ConsumedValueReads?.Add(id);
             getterValueReadCapture?.Add(id);
             if (readFrame is not null)
                 NoteMutableRead(id);
@@ -609,7 +609,7 @@ namespace NeoCompose.Runtime
             if (ActiveSequenceOwners is not null)
                 foreach (string id in ids)
                     NoteSequenceRow(id);
-            capturedValueReads?.UnionWith(ids);
+            ConsumedValueReads?.UnionWith(ids);
             getterValueReadCapture?.AddRange(ids);
             if (readFrame is not null)
                 foreach (string id in ids)

@@ -83,16 +83,6 @@ namespace NeoCompose.Runtime
 
             internal bool Projects(string id) => projection?.Ids.Contains(id) == true;
 
-            internal bool ProjectsInScope(string id)
-            {
-                // An inner replay can read an earlier default from any
-                // enclosing replay before that default is installed.
-                for (ReplayDefaultGraph? graph = this; graph is not null; graph = graph.Parent)
-                    if (graph.Projects(id))
-                        return true;
-                return false;
-            }
-
             internal void Invalidate(string id)
             {
                 if (projection?.Readers.TryGetValue(id, out var readers) == true)

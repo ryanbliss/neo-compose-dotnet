@@ -48,6 +48,35 @@ namespace NeoCompose.Runtime
             return node;
         }
 
+        /// <summary>
+        /// The node of a Session row published under a new id. No other
+        /// store holds a new id, so the node needs none of the lookups
+        /// <see cref="CreateValueNode"/> makes on the row's first read.
+        /// </summary>
+        private void SeedConstructedValueNode(MemberValue row)
+        {
+            if (VerifiesReplayShortcuts
+                && (saveData.values.ContainsKey(row.id)
+                    || userSource.userData.values.ContainsKey(row.id)
+                    || TryGetVirtualRow(row.id, out _, out _)
+                    || data.values.ContainsKey(row.id)))
+            {
+                throw new System.InvalidOperationException(
+                    $"Constructed row '{row.id}' reuses an id another store holds.");
+            }
+            var node = new NeoValueNode(row.id)
+            {
+                session = row,
+            };
+            // A later authored row under this id moves the epoch, and the
+            // node reads it then.
+            node.SeedAsset(null, data.valuesEpoch);
+            writableValueSubscriptions.TryGetValue(row.id, out node.subscribers);
+            // A node already there means the id was not new: re-read it.
+            if (!valueNodes.TryAdd(row.id, node))
+                SyncValueNode(row.id);
+        }
+
         private bool HoldsRow(string id) =>
             sessionData.values.ContainsKey(id)
             || saveData.values.ContainsKey(id)
@@ -63,6 +92,21 @@ namespace NeoCompose.Runtime
         private void SyncValueNode(string id)
         {
             if (valueNodes.TryGetValue(id, out NeoValueNode node) && !FillValueNode(node))
+                DropValueNode(node);
+        }
+
+        /// <summary>
+        /// Clears a node's Session row after the Session store removed
+        /// <paramref name="id"/>. Only that store's slot changed, so the
+        /// node's other slots still hold and need no second lookup.
+        /// </summary>
+        private void SyncRemovedSessionValueNode(string id)
+        {
+            if (!valueNodes.TryGetValue(id, out NeoValueNode node))
+                return;
+            node.session = null;
+            node.retainedRoot = null;
+            if (node.save is null && node.user is null && node.virtualRow is null && node.Asset(data) is null)
                 DropValueNode(node);
         }
 
