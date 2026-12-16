@@ -9775,9 +9775,12 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException(
                     $"Cannot create default class value for open generic class '{schemaClass.name}': generic param '{unboundParamId}' is unbound — every generic param must be bound before instantiation (specs/class-generics.md Decision 6).");
             }
-            // The class node merged this chain into the same instance surface
-            // when it was built, so the plan shares that list.
-            IList<MergedSchemaEntry> resolved = client.ResolveInstanceSurfaceSchema(classId);
+            IList<MergedSchemaEntry> resolved =
+                NeoSchemaClassInheritance.MergeInstanceSchema(
+                client.ResolveClassInheritanceChain(classId),
+                id => client.TryGetMember(id, out Member? member)
+                    ? member
+                    : null);
             if (classArguments is null)
             {
                 lock (cache.gate)

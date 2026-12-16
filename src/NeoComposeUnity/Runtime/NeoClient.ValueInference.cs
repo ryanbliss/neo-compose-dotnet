@@ -352,8 +352,11 @@ namespace NeoCompose.Runtime
 
         private sealed class AuthoredValueInferenceIndex
         {
-            internal readonly Dictionary<string, HashSet<string>> SchemaKeysByMember = new(StringComparer.Ordinal);
-            internal readonly Dictionary<string, List<ObjectMemberValue>> ObjectRowsByField = new(StringComparer.Ordinal);
+            // Only a lookup binding reads the next two, so a load that
+            // resolves none does not build them.
+            private readonly ProjectData data;
+            private Dictionary<string, HashSet<string>>? schemaKeysByMember;
+            private Dictionary<string, List<ObjectMemberValue>>? objectRowsByField;
             internal readonly List<Member> StaticMembers = new();
             internal readonly Dictionary<string, Member> Members = new(StringComparer.Ordinal);
             internal readonly Dictionary<string, bool> Partials = new(StringComparer.Ordinal);
@@ -362,16 +365,52 @@ namespace NeoCompose.Runtime
             // Each asked child's authored owner, or null when only references name it.
             internal readonly Dictionary<string, string?> Owners = new(StringComparer.Ordinal);
 
+            internal Dictionary<string, HashSet<string>> SchemaKeysByMember
+            {
+                get
+                {
+                    if (schemaKeysByMember is null)
+                    {
+                        schemaKeysByMember = new(StringComparer.Ordinal);
+                        foreach (var schemaClass in data.classes.Values)
+                            foreach (var field in schemaClass.schema)
+                            {
+                                if (!schemaKeysByMember.TryGetValue(field.Value, out var keys))
+                                    schemaKeysByMember[field.Value] = keys = new(StringComparer.Ordinal);
+                                keys.Add(field.Key);
+                            }
+                    }
+                    return schemaKeysByMember;
+                }
+            }
+
+            internal Dictionary<string, List<ObjectMemberValue>> ObjectRowsByField
+            {
+                get
+                {
+                    if (objectRowsByField is null)
+                    {
+                        objectRowsByField = new(StringComparer.Ordinal);
+                        foreach (MemberValue row in data.values.Values)
+                        {
+                            if (row is not ObjectMemberValue { value: { } fields } obj)
+                                continue;
+                            foreach (string key in fields.Keys)
+                            {
+                                if (!objectRowsByField.TryGetValue(key, out var rows))
+                                    objectRowsByField[key] = rows = new();
+                                rows.Add(obj);
+                            }
+                        }
+                    }
+                    return objectRowsByField;
+                }
+            }
+
             internal AuthoredValueInferenceIndex(ProjectData data)
             {
+                this.data = data;
                 Parents = new(data.values.Count, StringComparer.Ordinal);
-                foreach (var schemaClass in data.classes.Values)
-                    foreach (var field in schemaClass.schema)
-                    {
-                        if (!SchemaKeysByMember.TryGetValue(field.Value, out var keys))
-                            SchemaKeysByMember[field.Value] = keys = new(StringComparer.Ordinal);
-                        keys.Add(field.Key);
-                    }
                 // Preserve the first declaration and parent iteration order used
                 // by the ordinary inference path, including ambiguous references.
                 foreach (Member member in data.members.Values)
@@ -392,12 +431,7 @@ namespace NeoCompose.Runtime
                     {
                         if (obj.value != null)
                             foreach (var field in obj.value)
-                            {
                                 Add(field.Value, pair);
-                                if (!ObjectRowsByField.TryGetValue(field.Key, out var rows))
-                                    ObjectRowsByField[field.Key] = rows = new();
-                                rows.Add(obj);
-                            }
                         if (obj.constructorArgs != null)
                             foreach (JToken? argument in obj.constructorArgs.Values)
                                 if (ConstructorArgumentRowId(argument) is string argumentId)

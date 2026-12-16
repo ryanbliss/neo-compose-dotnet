@@ -3577,7 +3577,7 @@ namespace NeoCompose.Runtime
             foreach (MemberValue value in values)
             {
                 sessionData.values.Add(value.id, value);
-                SeedConstructedValueNode(value);
+                SyncValueNode(value.id);
                 RecordReplayAllocation(value.id);
                 IndexConstructedParent(value);
                 IndexLookupBindingRow(NeoValueOwnership.Session, value.id, value);

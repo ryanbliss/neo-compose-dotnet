@@ -43,6 +43,114 @@ namespace NeoCompose.Runtime
         /// </summary>
         private bool isInitializingVirtualInstanceValues;
         private bool isReplayingVirtualInstance;
+
+        // P130 §2. What each root this load replayed installed, for a root
+        // that left no virtual row, as one whose rows are all stored does.
+        // Nothing else records that such a root ran, so it would replay again
+        // for every constructor that reads it, and once more in its own turn.
+        private readonly Dictionary<string, PreparedVirtualExpansion> replayedEmptyRoots = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// P130 §2. Whether a root's expansion is installed, or this load
+        /// replayed it, it has none, and the client still holds what that
+        /// replay placed. A containing root that replayed since may have
+        /// placed the root's children provisionally, and then the root
+        /// replays again to place them itself. With
+        /// <see cref="VerifiesReplayShortcuts"/> it always replays again,
+        /// and must leave what the client held.
+        /// </summary>
+        private bool HasReplayedVirtualRoot(ObjectMemberValue root) =>
+            virtualValueIdsByRoot.ContainsKey(root.id)
+            || (!VerifiesReplayShortcuts && StillHoldsReplay(root));
+
+        private bool StillHoldsReplay(ObjectMemberValue root) =>
+            replayedEmptyRoots.TryGetValue(root.id, out PreparedVirtualExpansion? expansion)
+            && ReferenceEquals(expansion.Root, root)
+            && StillHolds(expansion);
+
+        /// <summary>Whether a replay that installs only links and placements can stand for every later replay of its root.</summary>
+        private static bool InstallsOnlyPlacements(PreparedVirtualExpansion expansion)
+        {
+            if (expansion.Values.Count != 0 || expansion.Nested.Count != 0 || expansion.Boundary is not null
+                || expansion.ListenerDefaults.Count != 0 || expansion.SavedValues is not null || expansion.IdentitySensitive)
+            {
+                return false;
+            }
+            foreach (VirtualClassPlacement placement in expansion.Placements.Values)
+            {
+                if (placement.rootId != expansion.Root.id)
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Whether the client holds exactly what an expansion installed, so
+        /// that clearing its root and installing it again would change nothing.
+        /// </summary>
+        private bool StillHolds(PreparedVirtualExpansion expansion)
+        {
+            string rootId = expansion.Root.id;
+            virtualClassParentIdsByRoot.TryGetValue(rootId, out Dictionary<string, NeoValueOwnership>? parentIds);
+            if ((parentIds?.Count ?? 0) != expansion.ClassChildren.Count)
+                return false;
+            foreach (var pair in expansion.ClassChildren)
+            {
+                if (!virtualClassChildren.TryGetValue(pair.Key, out Dictionary<string, string>? held)
+                    || (!ReferenceEquals(held, pair.Value) && !SameChildren(held, pair.Value)))
+                {
+                    return false;
+                }
+            }
+            virtualClassChildIdsByRoot.TryGetValue(rootId, out HashSet<string>? childIds);
+            if ((childIds?.Count ?? 0) != expansion.Placements.Count)
+                return false;
+            foreach (var pair in expansion.Placements)
+            {
+                if (!virtualClassPlacementByChildId.TryGetValue(pair.Key, out VirtualClassPlacement? held)
+                    || (!ReferenceEquals(held, pair.Value) && !SamePlacement(held, pair.Value)))
+                {
+                    return false;
+                }
+            }
+            if (!virtualFootprintByRoot.TryGetValue(rootId, out HashSet<string>? footprint))
+                return expansion.Footprint.Count == 0;
+            if (!ReferenceEquals(footprint, expansion.Footprint) && !footprint.SetEquals(expansion.Footprint))
+                return false;
+            foreach (string id in footprint)
+            {
+                // InstallVirtualFootprint maps an id to this root unless the
+                // id is a root with a footprint of its own.
+                bool owns = virtualRootByFootprintId.TryGetValue(id, out string? owner) && owner == rootId;
+                if (owns != (id == rootId || !virtualFootprintByRoot.ContainsKey(id)))
+                    return false;
+            }
+            return true;
+
+            static bool SameChildren(Dictionary<string, string> held, Dictionary<string, string> installed)
+            {
+                if (held.Count != installed.Count)
+                    return false;
+                foreach (var pair in installed)
+                {
+                    if (!held.TryGetValue(pair.Key, out string? id) || id != pair.Value)
+                        return false;
+                }
+                return true;
+            }
+
+            static bool SamePlacement(VirtualClassPlacement held, VirtualClassPlacement installed) =>
+                held.rootId == installed.rootId
+                && held.path == installed.path
+                && held.parentValueId == installed.parentValueId
+                && held.identity == installed.identity
+                && held.identityRoot == installed.identityRoot
+                && held.schemaKey == installed.schemaKey
+                && ReferenceEquals(held.member, installed.member)
+                && held.ownership == installed.ownership
+                && held.parentOwnership == installed.parentOwnership;
+        }
+
         private readonly ConstructionStack replayingVirtualRootIds = new();
 
         /// <summary>
@@ -741,6 +849,7 @@ namespace NeoCompose.Runtime
             finally
             {
                 isInitializingVirtualInstanceValues = false;
+                replayedEmptyRoots.Clear();
                 replayChildPaths = null;
                 replayPositions = null;
                 replaySurfaceDeclarations = null;
@@ -841,7 +950,7 @@ namespace NeoCompose.Runtime
             {
                 yield return 0;
                 ObjectMemberValue root = readyRoots.Dequeue();
-                if (!virtualValueIdsByRoot.ContainsKey(root.id))
+                if (!HasReplayedVirtualRoot(root))
                     ExpandVirtualInstanceRootOrReport(root, failClosed);
                 if (pendingRoots.Count == 0 || !virtualClassChildIdsByRoot.TryGetValue(
                         root.id,
@@ -981,6 +1090,10 @@ namespace NeoCompose.Runtime
             return true;
         }
 
+        /// <summary>Whether a root is a materialized spine, which the root that owns it overlays.</summary>
+        private bool IsOverlaidSpine(ObjectMemberValue root) =>
+            virtualRootByFootprintId.TryGetValue(root.id, out string? spineOwner) && spineOwner != root.id;
+
         private static bool IsStoredClassDefaultRoot(ObjectMemberValue root) =>
             IsVirtualInstanceRoot(root) || (root.classId is not null && root.constructorArgs is null && root.value is not null);
 
@@ -998,10 +1111,7 @@ namespace NeoCompose.Runtime
         {
             try
             {
-                // A materialized spine is overlaid by the root that owns it.
-                if (IsVirtualInstanceRoot(root)
-                    && virtualRootByFootprintId.TryGetValue(root.id, out string? spineOwner)
-                    && spineOwner != root.id)
+                if (IsVirtualInstanceRoot(root) && IsOverlaidSpine(root))
                     return;
                 // Nothing between here and the replay moves the root, so its
                 // placement is inferred once.
@@ -1451,12 +1561,26 @@ namespace NeoCompose.Runtime
         /// <param name="placement">The root's placement when the caller has just inferred it.</param>
         private void ExpandVirtualInstanceRoot(ObjectMemberValue instanceRoot, ClassMember? placement = null)
         {
+            bool repeats = VerifiesReplayShortcuts && StillHoldsReplay(instanceRoot);
+            PreparedVirtualExpansion? held = repeats ? replayedEmptyRoots[instanceRoot.id] : null;
+            PreparedVirtualExpansion expansion;
             replayingVirtualRootIds.Enter(this, instanceRoot);
             try
             {
-                ExpandVirtualInstanceRootCore(instanceRoot, placement: placement);
+                expansion = ExpandVirtualInstanceRootCore(instanceRoot, placement: placement);
             }
             finally { replayingVirtualRootIds.Remove(instanceRoot.id); }
+            if (isInitializingVirtualInstanceValues)
+            {
+                bool placesOnly = InstallsOnlyPlacements(expansion);
+                if (held is not null && (!placesOnly || !StillHolds(held)))
+                {
+                    throw new InvalidOperationException(
+                        $"P130 root '{instanceRoot.id}' installed different state when this load replayed it again.");
+                }
+                if (placesOnly)
+                    replayedEmptyRoots[instanceRoot.id] = expansion;
+            }
             // Effects its constructors' writes queued run once no replay encloses them.
             DrainDeferredEffects();
         }
@@ -1475,8 +1599,11 @@ namespace NeoCompose.Runtime
             if ((data.values.ContainsKey(valueId) || PersistedData.values.ContainsKey(valueId))
                 && ResolveValueRow(valueId) is ObjectMemberValue root
                 && IsStoredClassDefaultRoot(root)
-                && !virtualValueIdsByRoot.ContainsKey(root.id)
-                && !StoresEveryField(root))
+                && !HasReplayedVirtualRoot(root)
+                && !StoresEveryField(root)
+                // The expansion refuses these roots wherever they are placed,
+                // so ask before inferring a placement.
+                && !(IsVirtualInstanceRoot(root) ? IsOverlaidSpine(root) : IsAuthoredPartialValue(root.id)))
             {
                 ClassMember? placement = null;
                 if (sessionData.values.ContainsKey(root.id) || TryInferClassPlacement(root, out placement))
@@ -1606,14 +1733,6 @@ namespace NeoCompose.Runtime
                 }
                 else
                 {
-                    // The held parent is usually this scope's last root. Its
-                    // removal below would only drop it, unindexed, so drop it
-                    // now, and each removal skips comparing its id. Nothing
-                    // in this loop reads the placement index in between.
-                    if (client.pendingReplayParent is { } pending
-                        && Ids.Contains(pending.id)
-                        && client.sessionData.values.ContainsKey(pending.id))
-                        client.pendingReplayParent = null;
                     foreach (string id in Ids)
                     {
                         client.EvictSharedEvaluationRow(id);
@@ -3434,6 +3553,7 @@ namespace NeoCompose.Runtime
 
         private void ClearVirtualInstanceRoot(string rootId)
         {
+            replayedEmptyRoots.Remove(rootId);
             identitySensitiveExpansionRoots.Remove(rootId);
             constructionSnapshots.Remove(rootId);
             ClearListenerDefaults(rootId);

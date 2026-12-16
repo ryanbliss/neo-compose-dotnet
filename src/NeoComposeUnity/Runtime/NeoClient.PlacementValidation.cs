@@ -60,10 +60,12 @@ namespace NeoCompose.Runtime
                 into.Add(comparer);
         }
 
-        // A replay publishes its temporary root last and often reclaims it
-        // before anyone asks for its children. Keep that one parent until
-        // the first index read or the next parent, preserving insertion order.
-        private MemberValue? pendingReplayParent;
+        // A replay publishes temporary rows and reclaims most of them before
+        // anyone asks for their children. Hold them, in the order published,
+        // until the first index read or the next write of another row. A
+        // reclaimed row leaves an empty place.
+        private readonly List<MemberValue?> heldReplayParents = new();
+        private readonly Dictionary<string, int> heldReplayParentAt = new(StringComparer.Ordinal);
 
         private void IndexConstructedParent(MemberValue row)
         {
@@ -74,29 +76,46 @@ namespace NeoCompose.Runtime
                 IndexPlacementParent(NeoValueOwnership.Session, row);
                 return;
             }
-            FlushReplayParent();
-            pendingReplayParent = row;
+            if (heldReplayParentAt.Count == 0)
+                heldReplayParents.Clear();
+            heldReplayParentAt.Add(row.id, heldReplayParents.Count);
+            heldReplayParents.Add(row);
         }
 
-        private void FlushReplayParent()
+        private void FlushReplayParents()
         {
-            if (pendingReplayParent is not { } pending)
+            if (heldReplayParentAt.Count == 0)
                 return;
-            pendingReplayParent = null;
-            IndexPlacementParent(NeoValueOwnership.Session, pending);
+            // Emptied first: linking a row must not ask for this flush again.
+            heldReplayParentAt.Clear();
+            foreach (MemberValue? held in heldReplayParents)
+            {
+                if (held is not null)
+                    LinkPlacementParent(NeoValueOwnership.Session, held);
+            }
+            heldReplayParents.Clear();
         }
 
         private void IndexPlacementParent(NeoValueOwnership ownership, MemberValue row)
         {
             if (writablePlacementParents is null)
                 return;
-            if (pendingReplayParent is not null)
+            if (heldReplayParentAt.Count != 0)
             {
                 // Stamping the recipe in place only appends its argument links.
-                if (ownership == NeoValueOwnership.Session && ReferenceEquals(row, pendingReplayParent))
+                if (ownership == NeoValueOwnership.Session
+                    && heldReplayParentAt.TryGetValue(row.id, out int at)
+                    && ReferenceEquals(row, heldReplayParents[at]))
+                {
                     return;
-                FlushReplayParent();
+                }
+                FlushReplayParents();
             }
+            LinkPlacementParent(ownership, row);
+        }
+
+        private void LinkPlacementParent(NeoValueOwnership ownership, MemberValue row)
+        {
             // An array row's ids are its children; only a record's, or a
             // Set's with an owned comparer, are collected.
             string[]? ids = row.comparer is null ? (row as ArrayMemberValue)?.value : null;
@@ -232,9 +251,9 @@ namespace NeoCompose.Runtime
 
         private void UnindexPlacementParent(NeoValueOwnership ownership, string id)
         {
-            if (ownership == NeoValueOwnership.Session && pendingReplayParent is { } pending && pending.id == id)
+            if (ownership == NeoValueOwnership.Session && heldReplayParentAt.Count != 0 && heldReplayParentAt.Remove(id, out int at))
             {
-                pendingReplayParent = null;
+                heldReplayParents[at] = null;
                 return;
             }
             if (writablePlacementParents is null
@@ -265,7 +284,7 @@ namespace NeoCompose.Runtime
 
         private void EnsureWritablePlacementParents()
         {
-            FlushReplayParent();
+            FlushReplayParents();
             if (writablePlacementParents is not null)
                 return;
             writablePlacementParents = new();
