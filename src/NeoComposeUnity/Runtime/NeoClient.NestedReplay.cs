@@ -279,6 +279,10 @@ namespace NeoCompose.Runtime
         private void PartitionNestedReplay(VirtualExpansionNode graph, PreparedVirtualExpansion expansion,
             ObjectMemberValue instanceRoot, HashSet<string> temporaries)
         {
+            // Only a captured nested construction can become a boundary, and
+            // only captures add dependencies below. Most roots have none.
+            if (nestedConstructedRoots!.Count == 0)
+                return;
             var partitioned = new HashSet<string>();
             Visit(graph);
             // A produced value may be replaced or cloned before it is attached.
@@ -325,6 +329,8 @@ namespace NeoCompose.Runtime
                     partitioned.Add(node.row.id);
                     return;
                 }
+                if (!node.HasChildren)
+                    return;
                 foreach (var child in node.classChildren.Values)
                     Visit(child);
                 foreach (var child in node.listChildren)

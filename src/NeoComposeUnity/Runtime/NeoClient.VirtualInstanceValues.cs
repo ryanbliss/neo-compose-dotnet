@@ -357,6 +357,14 @@ namespace NeoCompose.Runtime
             internal List<VirtualExpansionNode> listChildren = EmptyList;
             internal Dictionary<string, VirtualExpansionNode> dictionaryChildren = EmptyMap;
 
+            // Most nodes are leaves. A walk skips them rather than enumerate
+            // three empty collections.
+            internal bool HasChildren =>
+                classChildren.Count != 0
+                || listChildren.Count != 0
+                || dictionaryChildren.Count != 0
+                || comparerChild is not null;
+
             internal void EnsureClassChildren(int capacity)
             {
                 if (classChildren == EmptyMap)
@@ -733,8 +741,9 @@ namespace NeoCompose.Runtime
             finally
             {
                 isInitializingVirtualInstanceValues = false;
-                replayClassPaths = null;
+                replayChildPaths = null;
                 replayPositions = null;
+                replaySurfaceDeclarations = null;
                 spareReplayIndex?.Hash.Dispose();
                 spareReplayIndex = null;
             }
@@ -2150,10 +2159,11 @@ namespace NeoCompose.Runtime
             Dictionary<string, string> claimedVirtualIds,
             SHA1 replayIdHash,
             Dictionary<MemberValue, IReadOnlyDictionary<string, NeoGenericEnvEntry>> environments,
-            IReadOnlyDictionary<string, MemberValue>? identitySources = null)
+            IReadOnlyDictionary<string, MemberValue>? identitySources = null,
+            ReplayChildPath? cachedPath = null)
         {
             MemberValue identityRow = identitySources?.GetValueOrDefault(row.id) ?? row;
-            string sourceIdentity = IndexedSourceIdentity(identityRow, member, path);
+            string sourceIdentity = IndexedSourceIdentity(identityRow, member, path, cachedPath);
             string virtualId = path == "$"
                 ? instanceRoot.id
                 : VirtualValueId(instanceRoot.id, sourceIdentity, replayIdHash);
@@ -2179,18 +2189,25 @@ namespace NeoCompose.Runtime
                 identityRoot = instanceRoot.id,
             };
 
+            ReplayChildPaths? childPaths = null;
             // Replay rows live in temporary Session storage, including immutable
             // members. Read the constructed graph directly: read-only wrappers
             // select Asset storage and can omit those temporary children.
             if (payloadMember is ClassMember classMember && row is ObjectMemberValue { value: not null } classRow)
             {
                 string classId = classMember.RowClassId(classRow.classId);
-                foreach (var entry in ResolveInstanceSurfaceSchema(classId))
+                IList<MergedSchemaEntry> surface = ResolveInstanceSurfaceSchema(classId);
+                Member?[]? declarations = SurfaceDeclarations(surface);
+                for (int index = 0; index < surface.Count; index++)
                 {
+                    MergedSchemaEntry entry = surface[index];
                     bool constructed = classRow.value.TryGetValue(entry.schemaKey, out string childId);
                     if (!constructed && classMember.Payload == NeoMemberPayloadKind.Partial)
                         continue;
-                    if (!TryGetMember(entry.memberId, out Member? declaration)
+                    Member? declaration = declarations?[index];
+                    if (declaration is null && TryGetMember(entry.memberId, out declaration) && declarations is not null)
+                        declarations[index] = declaration;
+                    if (declaration is null
                         || TryResolveOwnedChildMember(classRow, classMember, entry.schemaKey, environments, declaration) is not Member childMember)
                         continue;
                     // A null Class default is the one declared default a
@@ -2202,10 +2219,12 @@ namespace NeoCompose.Runtime
                     // links its writes, and an immutable one rejects them.
                     if (!constructed && !CanHoldOverlayClassValue(childMember))
                         continue;
-                    string childPath = IndexedClassPath(path, entry.schemaKey);
+                    childPaths ??= IndexedChildPaths(path);
+                    ReplayChildPath? cached = childPaths?.Class(entry.schemaKey);
+                    string childPath = cached?.Path ?? AppendVirtualPath(path, "class", "schemaKey", entry.schemaKey);
                     VirtualExpansionNode child = constructed
-                        ? Child(childId, childMember, childPath)
-                        : NullClassChild(childMember, childPath);
+                        ? Child(childId, childMember, childPath, cached)
+                        : NullClassChild(childMember, childPath, cached);
                     child.schemaKey = entry.schemaKey;
                     node.EnsureClassChildren(classRow.value.Count);
                     node.classChildren[entry.schemaKey] = child;
@@ -2214,13 +2233,15 @@ namespace NeoCompose.Runtime
             else if (payloadMember is TupleMember tuple && row is ArrayMemberValue tupleRow && tupleRow.value is not null)
             {
                 if (tupleRow.value.Length > 0)
+                {
                     node.listChildren = new List<VirtualExpansionNode>(tupleRow.value.Length);
+                    childPaths = IndexedChildPaths(path);
+                }
                 for (int index = 0; index < tupleRow.value.Length; index++)
                 {
                     Member element = TryResolveTupleElementMember(tuple, row, index)
                         ?? throw new InvalidOperationException($"Missing tuple element declaration at {index}.");
-                    node.listChildren.Add(Child(tupleRow.value[index], element, AppendVirtualPath(path, "list", "index",
-                        index.ToString(System.Globalization.CultureInfo.InvariantCulture), numericValue: true)));
+                    node.listChildren.Add(IndexedChild(tupleRow.value[index], element, index));
                 }
             }
             else if (payloadMember is ListMember list && row is ArrayMemberValue array)
@@ -2230,10 +2251,12 @@ namespace NeoCompose.Runtime
                 IReadOnlyList<string> ids = IsUnorderedList(list) ? GetUnorderedListEntryIds(row.id,
                     replayAllocationScope?.UnorderedEntryOrder is null ? null : replayAllocationScope) : array.value ?? Array.Empty<string>();
                 if (ids.Count > 0)
+                {
                     node.listChildren = new List<VirtualExpansionNode>(ids.Count);
+                    childPaths = IndexedChildPaths(path);
+                }
                 for (int index = 0; index < ids.Count; index++)
-                    node.listChildren.Add(Child(ids[index], entry, AppendVirtualPath(path, "list", "index",
-                        index.ToString(System.Globalization.CultureInfo.InvariantCulture), numericValue: true)));
+                    node.listChildren.Add(IndexedChild(ids[index], entry, index));
             }
             else if (payloadMember is DictionaryMember dictionary && row is ObjectMemberValue entries)
             {
@@ -2252,29 +2275,60 @@ namespace NeoCompose.Runtime
                 if (ResolveValueRow(comparerId) is not ObjectMemberValue { classId: { } comparerClass } comparerRow)
                     throw new InvalidOperationException($"Replay lost comparer '{comparerId}' at '{path}'.");
                 var comparerMember = NeoGeneratedTypesSupport.UnplacedClassMember(this, comparerClass, null, comparerRow);
-                node.comparerChild = Child(comparerId, comparerMember, IndexedClassPath(path, "@comparer"));
+                childPaths ??= IndexedChildPaths(path);
+                ReplayChildPath? cached = childPaths?.Class("@comparer");
+                node.comparerChild = Child(comparerId, comparerMember,
+                    cached?.Path ?? AppendVirtualPath(path, "class", "schemaKey", "@comparer"), cached);
             }
-            VirtualExpansionNode Child(string id, Member childMember, string childPath)
+            VirtualExpansionNode IndexedChild(string id, Member childMember, int index)
+            {
+                ReplayChildPath? cached = childPaths?.Index(index);
+                return Child(id, childMember, cached?.Path ?? AppendVirtualPath(path, "list", "index",
+                    index.ToString(System.Globalization.CultureInfo.InvariantCulture), numericValue: true), cached);
+            }
+            VirtualExpansionNode Child(string id, Member childMember, string childPath, ReplayChildPath? cached = null)
             {
                 var child = IndexVirtualExpansion(instanceRoot,
-                    ResolveValueRow(id) ?? throw new InvalidOperationException($"Replay lost child '{id}' at '{childPath}'."),
-                    childMember, childPath, claimedVirtualIds, replayIdHash, environments, identitySources);
+                    ReplayTemporaryRow(id) ?? ResolveValueRow(id) ?? throw new InvalidOperationException($"Replay lost child '{id}' at '{childPath}'."),
+                    childMember, childPath, claimedVirtualIds, replayIdHash, environments, identitySources, cached);
                 child.parent = node;
                 return child;
             }
-            VirtualExpansionNode NullClassChild(Member childMember, string childPath)
+            VirtualExpansionNode NullClassChild(Member childMember, string childPath, ReplayChildPath? cached)
             {
                 // The null row has no replay identity of its own, so its id is
                 // positional, and it takes that id once indexing derives it.
                 MemberValue nullRow = MemberValueFactory.CreateFromDefault(
                     childMember, string.Empty, instanceRoot.createdAt, instanceRoot.updatedAt)!;
                 var child = IndexVirtualExpansion(instanceRoot, nullRow, childMember, childPath,
-                    claimedVirtualIds, replayIdHash, environments, identitySources);
+                    claimedVirtualIds, replayIdHash, environments, identitySources, cached);
                 nullRow.id = child.virtualId;
                 child.parent = node;
                 return child;
             }
             return node;
+        }
+
+        /// <summary>
+        /// A row the active replay allocated, read straight from the Session
+        /// store. The scope removes it right after indexing, so a read through
+        /// <see cref="ValueNode"/> would make a node only to drop it again.
+        /// Every other case takes <see cref="ResolveValueRow(string)"/>.
+        /// </summary>
+        private MemberValue? ReplayTemporaryRow(string id)
+        {
+            // A candidate, a read plan or a departed node can answer for the
+            // id instead of the store. A published row always wins over a
+            // staged default, so those need no check.
+            if (candidateReplay is not null
+                || candidateReadPlan is not null
+                || departedNodes.Count != 0
+                || replayAllocationScope is not { } scope
+                || !scope.Ids.Contains(id)
+                || !sessionData.values.TryGetValue(id, out MemberValue? row))
+                return null;
+            NoteValueRead(id);
+            return row;
         }
 
         /// <summary>
@@ -2330,6 +2384,8 @@ namespace NeoCompose.Runtime
                     else if (node.payloadMember is LookupMember && row is ArrayMemberValue { value: not null } selection)
                         (selections ??= new()).Add(selection);
                 }
+                if (!node.HasChildren)
+                    continue;
                 foreach (var child in node.classChildren.Values)
                     pending.Push(child);
                 foreach (var child in node.listChildren)
@@ -2553,6 +2609,8 @@ namespace NeoCompose.Runtime
             while (pending.Count > 0)
             {
                 VirtualExpansionNode node = pending.Pop();
+                if (!node.HasChildren)
+                    continue;
                 string nodeId = node.effectiveId ?? node.virtualId;
                 Member nodeMember = nodeId == rootId ? rootMember : node.member;
                 foreach (VirtualExpansionNode child in node.classChildren.Values)
@@ -2578,8 +2636,16 @@ namespace NeoCompose.Runtime
             string rootId = expansion.Root.id;
             if (expansion.IdentitySensitive)
                 identitySensitiveExpansionRoots.Add(rootId);
-            foreach (var pair in expansion.Values)
-                NoteDeparture(pair.Key, RowLayer.Virtual, pair.Value);
+            // Departures are kept only while departure hooks can run.
+            if (KeepsDepartedRows)
+            {
+                foreach (var pair in expansion.Values)
+                    NoteDeparture(pair.Key, RowLayer.Virtual, pair.Value);
+            }
+            // Every row and placement below belongs to this root, so its sets
+            // are found once rather than once per id.
+            HashSet<string>? valueIds = null;
+            HashSet<string>? childIds = null;
             foreach (var pair in expansion.Values)
             {
                 virtualValues[pair.Key] = pair.Value;
@@ -2589,7 +2655,8 @@ namespace NeoCompose.Runtime
                 EvictSharedEvaluationRow(pair.Key);
                 virtualValueOwnership[pair.Key] = ownership;
                 SyncValueNode(pair.Key);
-                TrackVirtualValue(rootId, pair.Key, expansion.Values.Count);
+                valueIds ??= VirtualValueIds(rootId, expansion.Values.Count);
+                valueIds.Add(pair.Key);
                 if (!string.IsNullOrEmpty(pair.Value.containerId))
                     AddMembership(virtualEntriesByContainer, virtualContainerByRow, pair.Key, pair.Value.containerId!);
             }
@@ -2605,7 +2672,11 @@ namespace NeoCompose.Runtime
             {
                 // Partitioning has finished. The prepared placement is final.
                 if (pair.Value.rootId == rootId)
-                    InstallVirtualClassPlacement(pair.Key, pair.Value, expansion.Placements.Count);
+                {
+                    PlaceVirtualClassChild(pair.Key, pair.Value);
+                    childIds ??= VirtualClassChildIds(rootId, expansion.Placements.Count);
+                    childIds.Add(pair.Key);
+                }
                 else
                     TrackVirtualClassPlacement(rootId, pair.Value.parentValueId, pair.Key, pair.Value.member, pair.Value.ownership, pair.Value.parentOwnership, pair.Value.path, pair.Value.schemaKey, pair.Value.identity, pair.Value.identityRoot);
                 // An authored row at a writable root's virtual id is that root's
@@ -2902,6 +2973,8 @@ namespace NeoCompose.Runtime
                 virtualRow.containerId = unorderedContainerId;
             expansion.Values[node.virtualId] = virtualRow;
             expansion.Ownership[node.virtualId] = ownership;
+            if (!node.HasChildren)
+                return;
             foreach (VirtualExpansionNode child in node.classChildren.Values)
             {
                 // Ownership switches at declared member boundaries, exactly as
@@ -3180,14 +3253,17 @@ namespace NeoCompose.Runtime
                 && parentOwnership != ownership;
         }
 
-        private void TrackVirtualValue(string rootId, string valueId, int capacity = 0)
+        private void TrackVirtualValue(string rootId, string valueId, int capacity = 0) =>
+            VirtualValueIds(rootId, capacity).Add(valueId);
+
+        private HashSet<string> VirtualValueIds(string rootId, int capacity)
         {
             if (!virtualValueIdsByRoot.TryGetValue(rootId, out HashSet<string>? ids))
             {
                 ids = new HashSet<string>(capacity, StringComparer.Ordinal);
                 virtualValueIdsByRoot[rootId] = ids;
             }
-            ids.Add(valueId);
+            return ids;
         }
 
         private void TrackVirtualClassParent(string rootId, string parentId, NeoValueOwnership ownership)
@@ -3223,7 +3299,12 @@ namespace NeoCompose.Runtime
 
         private void InstallVirtualClassPlacement(string childValueId, VirtualClassPlacement placement, int capacity)
         {
-            string rootId = placement.rootId;
+            PlaceVirtualClassChild(childValueId, placement);
+            VirtualClassChildIds(placement.rootId, capacity).Add(childValueId);
+        }
+
+        private void PlaceVirtualClassChild(string childValueId, VirtualClassPlacement placement)
+        {
             Member member = placement.member;
             if (virtualClassPlacementByChildId.TryGetValue(childValueId, out var previousPlacement))
                 RemoveVirtualLookupBinding(previousPlacement.member.id, childValueId);
@@ -3232,6 +3313,10 @@ namespace NeoCompose.Runtime
             bindings.Add(childValueId);
             virtualPlacementsVersion++;
             virtualClassPlacementByChildId[childValueId] = placement;
+        }
+
+        private HashSet<string> VirtualClassChildIds(string rootId, int capacity)
+        {
             if (!virtualClassChildIdsByRoot.TryGetValue(
                     rootId,
                     out HashSet<string>? ids))
@@ -3239,7 +3324,7 @@ namespace NeoCompose.Runtime
                 ids = new HashSet<string>(capacity, StringComparer.Ordinal);
                 virtualClassChildIdsByRoot[rootId] = ids;
             }
-            ids.Add(childValueId);
+            return ids;
         }
 
         private void InstallVirtualFootprint(string rootId, HashSet<string> footprint)
@@ -3386,24 +3471,91 @@ namespace NeoCompose.Runtime
 
         // Repeated class shapes share paths and positional names for this load.
         // Always resolve binding views before looking up a position.
-        private Dictionary<(string parent, string key), string>? replayClassPaths;
+        private Dictionary<string, ReplayChildPaths>? replayChildPaths;
         private Dictionary<(string memberId, string path), string>? replayPositions;
+        // Each surface entry's declaration, by position, for this load.
+        // Members don't change while it runs, so a class looks them up once.
+        private Dictionary<IList<MergedSchemaEntry>, Member?[]>? replaySurfaceDeclarations;
 
-        private string IndexedClassPath(string parent, string key)
+        private Member?[]? SurfaceDeclarations(IList<MergedSchemaEntry> surface)
         {
             if (!isInitializingVirtualInstanceValues)
-                return AppendVirtualPath(parent, "class", "schemaKey", key);
-            replayClassPaths ??= new();
-            if (!replayClassPaths.TryGetValue((parent, key), out string path))
-                replayClassPaths[(parent, key)] = path = AppendVirtualPath(parent, "class", "schemaKey", key);
-            return path;
+                return null;
+            replaySurfaceDeclarations ??= new();
+            if (!replaySurfaceDeclarations.TryGetValue(surface, out Member?[]? declarations))
+                replaySurfaceDeclarations[surface] = declarations = new Member?[surface.Count];
+            return declarations;
         }
 
-        private string IndexedSourceIdentity(MemberValue row, Member member, string path)
+        /// <summary>
+        /// The cached paths under one parent path. Paths grow with depth, so
+        /// hashing the parent once per row, not once per child, matters.
+        /// </summary>
+        private sealed class ReplayChildPaths
+        {
+            private readonly string parent;
+            private Dictionary<string, ReplayChildPath>? byKey;
+            private List<ReplayChildPath?>? byIndex;
+
+            internal ReplayChildPaths(string parent) => this.parent = parent;
+
+            internal ReplayChildPath Class(string key)
+            {
+                byKey ??= new();
+                if (!byKey.TryGetValue(key, out ReplayChildPath? path))
+                    byKey[key] = path = new ReplayChildPath(AppendVirtualPath(parent, "class", "schemaKey", key));
+                return path;
+            }
+
+            internal ReplayChildPath Index(int index)
+            {
+                byIndex ??= new();
+                while (byIndex.Count <= index)
+                    byIndex.Add(null);
+                return byIndex[index] ??= new ReplayChildPath(AppendVirtualPath(parent, "list", "index",
+                    index.ToString(System.Globalization.CultureInfo.InvariantCulture), numericValue: true));
+            }
+        }
+
+        /// <summary>One cached child path and the position name its member last gave it.</summary>
+        private sealed class ReplayChildPath
+        {
+            internal readonly string Path;
+            private string? memberId;
+            private string? position;
+
+            internal ReplayChildPath(string path) => Path = path;
+
+            // Roots of different classes reuse the same paths under other
+            // members, so the name is kept only for the member that made it.
+            internal string Position(string stableMemberId)
+            {
+                if (position is null || memberId != stableMemberId)
+                {
+                    memberId = stableMemberId;
+                    position = PositionName(stableMemberId, Path);
+                }
+                return position;
+            }
+        }
+
+        private ReplayChildPaths? IndexedChildPaths(string parent)
+        {
+            if (!isInitializingVirtualInstanceValues)
+                return null;
+            replayChildPaths ??= new();
+            if (!replayChildPaths.TryGetValue(parent, out ReplayChildPaths? paths))
+                replayChildPaths[parent] = paths = new ReplayChildPaths(parent);
+            return paths;
+        }
+
+        private string IndexedSourceIdentity(MemberValue row, Member member, string path, ReplayChildPath? cached)
         {
             if (!isInitializingVirtualInstanceValues || !string.IsNullOrEmpty(row.sourceValueId))
                 return VirtualSourceIdentity(row, member, path);
             string memberId = StablePositionMemberId(member.id);
+            if (cached is not null)
+                return cached.Position(memberId);
             replayPositions ??= new();
             if (!replayPositions.TryGetValue((memberId, path), out string identity))
                 replayPositions[(memberId, path)] = identity = PositionName(memberId, path);

@@ -7506,10 +7506,17 @@ namespace NeoCompose.Runtime
                 ?? new HashSet<string>(rowIds);
             if (rowIdSet.Count == 0)
                 return;
+            // Most ids have no wrapper. Collect the few that do without
+            // copying each id's nodes into an array first.
             var staleNodes = new HashSet<NeoMember>();
             foreach (string rowId in rowIdSet)
             {
-                staleNodes.UnionWith(IndexedNodes(rowId));
+                if (!nodesByValueId.TryGetValue(rowId, out object? nodes))
+                    continue;
+                if (nodes is HashSet<NeoMember> set)
+                    staleNodes.UnionWith(set);
+                else
+                    staleNodes.Add((NeoMember)nodes);
             }
             var staleGenerated = new List<NeoGeneratedClassValue>();
             foreach (string rowId in rowIdSet)
