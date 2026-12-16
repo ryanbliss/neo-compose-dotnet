@@ -8,8 +8,7 @@
 
   <ItemGroup>
     <!-- Only compile Editor files -->
-    <Compile Remove="**\*.cs" />
-    <Compile Include="Editor\*.cs" />
+    <Compile Include="../NeoComposeUnity/Editor/**/*.cs" />
   </ItemGroup>
 
   <ItemGroup>

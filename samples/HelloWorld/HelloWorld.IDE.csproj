@@ -28,13 +28,13 @@
          to this sample's ScriptAssemblies, so no AdditionalProperties are
          needed (and passing them would fork it into a second build instance
          alongside the Convex shim's reference below). -->
-    <ProjectReference Include="..\..\src\NeoComposeUnity\NeoComposeUnity.csproj" />
+    <ProjectReference Include="..\..\src\IDE\NeoComposeUnity.csproj" />
     <!-- The sample registers the Convex realtime provider (`using
          NeoCompose.Convex`). The package's compiled `NeoCompose.Unity.Convex.dll`
          is excluded from the ScriptAssemblies glob below (the `NeoCompose.Unity*`
          exclude), so the namespace resolves through this source shim instead —
          giving go-to-definition into the package source, not a decompiled DLL. -->
-    <ProjectReference Include="..\..\src\NeoComposeConvex\NeoComposeConvex.csproj" />
+    <ProjectReference Include="..\..\src\IDE\NeoComposeConvex.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -51,7 +51,7 @@
     </Reference>
     <Reference
       Include="$(UnityScriptAssembliesDir)/*.dll"
-      Exclude="$(UnityScriptAssembliesDir)/HelloWorld.dll;$(UnityScriptAssembliesDir)/Tests.dll;$(UnityScriptAssembliesDir)/NeoCompose.Unity*.dll"
+      Exclude="$(UnityScriptAssembliesDir)/HelloWorld.dll;$(UnityScriptAssembliesDir)/Tests.dll;$(UnityScriptAssembliesDir)/HelloWorld.PlayMode.Tests.dll;$(UnityScriptAssembliesDir)/NeoCompose.Unity*.dll"
       Private="false" />
   </ItemGroup>
 </Project>

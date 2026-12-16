@@ -1,6 +1,6 @@
 <!-- BEGIN:code-style -->
 
-NeoCompose is a Unity 6 C# package. Package source in `/src/NeoComposeUnity` (Runtime, Editor, and Tests folders), and a local-path-referenced sample in `/samples/HelloWorld`. There is no raw .NET library — the package ships scripts directly, no precompiled `.dll`.
+NeoCompose supports Unity 6000.0 and later. HelloWorld uses Unity 7000.0.0b1. Package source in `/src/NeoComposeUnity` (Runtime, Editor, and Tests folders), and a local-path-referenced sample in `/samples/HelloWorld`. There is no raw .NET library — the package ships scripts directly, no precompiled `.dll`.
 
 <!-- END:project-info -->
 
@@ -14,7 +14,7 @@ NeoCompose is a Unity 6 C# package. Package source in `/src/NeoComposeUnity` (Ru
 <!-- BEGIN:testing -->
 
 - Test your changes. Fix root causes of failures, even if not yours.
-- Tests live in `src/NeoComposeUnity/Tests/` (package) and `samples/HelloWorld/Assets/Tests/` (sample). Both run from the sample's Unity Test Runner. `dotnet build` doesn't work due to Unity dependencies.
+- Tests live in `src/NeoComposeUnity/Tests/` (package) and `samples/HelloWorld/Assets/Tests/` (sample). Both run from the sample's Unity Test Runner. The IDE solution needs an imported sample. Its build does not run Unity tests.
 - Run the fixtures that cover your change in one call from `samples/HelloWorld`: `unity test --filter "FixtureA;FixtureB"`. Each call spends ~30 s starting the editor. With Unity open (e.g., after `unity open`), use MCP `run_tests` with `test_names`.
 - Don't run the full suite unless asked; the nightly run covers it.
 - Full suite, from `samples/HelloWorld`: `unity test -o editmode-results.xml`, then `unity test --mode PlayMode -o playmode-results.xml`. EditMode takes ~25 min and peaks near 8 GB, so run one Unity editor at a time.

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="HelloWorld.Tests.IDE.props" />
+  <PropertyGroup>
+    <AssemblyName>HelloWorld.PlayMode.Tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Assets/Tests/PlayMode/**/*.cs" />
+  </ItemGroup>
+</Project>

@@ -314,12 +314,12 @@ namespace HelloWorld.Assets.Scripts.Neo
 
 
         [NeoMemberMethod("system_1a3fe1f5-4ee8-5934-9fc6-0a40a8aa106e")]
-        public virtual void Clear()
+        public void Clear()
         {
             InvokeFunction("Clear");
         }
 
-        public virtual bool Contains(IReadOnlyNeoObjectBase obj)
+        public bool Contains(IReadOnlyNeoObjectBase obj)
         {
             var result = InvokeFunction("Contains", (object?)(obj));
             return (bool)result!;
@@ -332,7 +332,7 @@ namespace HelloWorld.Assets.Scripts.Neo
             return resolvedVector ?? throw new InvalidOperationException("NSFunction returned null for a required Vector2Int value.");
         }
 
-        public virtual global::System.Collections.Generic.IEnumerator<IReadOnlyNeoObjectBase> GetEnumerator()
+        public global::System.Collections.Generic.IEnumerator<IReadOnlyNeoObjectBase> GetEnumerator()
         {
             var result = InvokeFunction("GetEnumerator");
             return NeoSequences.ReadEnumerator<IReadOnlyNeoObjectBase>(client, result, NeoSequences.ElementType<IReadOnlyNeoObjectBase>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObjectBase.CreateWritable(factoryClient, factoryNode), source: "NSFunction"); }) ?? throw new InvalidOperationException("Required sequence returned null.");
@@ -349,7 +349,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// <summary>
         /// Objects of type T at the cells around this placement, shifted by offset, in pattern order. A repeated footprint can appear more than once.
         /// </summary>
-        public virtual global::System.Collections.Generic.IEnumerable<T> GetObjects<T>(IReadOnlyNeoCellPattern pattern, Vector2Int? offset = null) where T : class, IReadOnlyNeoObject
+        public global::System.Collections.Generic.IEnumerable<T> GetObjects<T>(IReadOnlyNeoCellPattern pattern, Vector2Int? offset = null) where T : class, IReadOnlyNeoObject
         {
             var result = client.ScriptGridQueries.Invoke("system_f5ca386c-990c-54a1-8473-2d49d2cd887d", this, new object?[] { pattern, offset }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return NeoSequences.ReadEnumerable<T>(client, result, NeoSequences.ElementType<T>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoObject.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObject.CreateWritable(factoryClient, factoryNode), source: "NSFunction"), "T", HelloWorldNeo.NeoReadOnlyValueFactories, HelloWorldNeo.NeoWritableValueFactories); }) ?? throw new InvalidOperationException("Required sequence returned null.");
@@ -364,7 +364,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// <summary>
         /// The first tile of type T found in pattern order around this placement, shifted by offset, or null. Each cell uses the grid layer precedence.
         /// </summary>
-        public virtual T? GetTile<T>(IReadOnlyNeoCellPattern pattern, Vector2Int? offset = null) where T : class, IReadOnlyNeoTile
+        public T? GetTile<T>(IReadOnlyNeoCellPattern pattern, Vector2Int? offset = null) where T : class, IReadOnlyNeoTile
         {
             var result = client.ScriptGridQueries.Invoke("system_593e6208-e2ca-505e-9933-04b17102b6d2", this, new object?[] { pattern, offset }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return result is null ? null : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoTile.CreateWritable(factoryClient, factoryNode), source: "NSFunction"), "T", HelloWorldNeo.NeoReadOnlyValueFactories, HelloWorldNeo.NeoWritableValueFactories);
@@ -379,7 +379,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// <summary>
         /// The tiles of type T at the cells around this placement, shifted by offset, in pattern order. Each cell uses the grid layer precedence and empty cells are skipped.
         /// </summary>
-        public virtual global::System.Collections.Generic.IEnumerable<T> GetTiles<T>(IReadOnlyNeoCellPattern pattern, Vector2Int? offset = null) where T : class, IReadOnlyNeoTile
+        public global::System.Collections.Generic.IEnumerable<T> GetTiles<T>(IReadOnlyNeoCellPattern pattern, Vector2Int? offset = null) where T : class, IReadOnlyNeoTile
         {
             var result = client.ScriptGridQueries.Invoke("system_5a41d36a-bcd9-4867-9e46-d743f6e09582", this, new object?[] { pattern, offset }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return NeoSequences.ReadEnumerable<T>(client, result, NeoSequences.ElementType<T>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoTile.CreateWritable(factoryClient, factoryNode), source: "NSFunction"), "T", HelloWorldNeo.NeoReadOnlyValueFactories, HelloWorldNeo.NeoWritableValueFactories); }) ?? throw new InvalidOperationException("Required sequence returned null.");
@@ -391,20 +391,20 @@ namespace HelloWorld.Assets.Scripts.Neo
         public global::System.Collections.Generic.IEnumerable<IReadOnlyNeoTile> GetTiles(IReadOnlyNeoCellPattern pattern, Vector2Int? offset = null)
             => GetTiles<IReadOnlyNeoTile>(pattern, offset);
 
-        public virtual int IndexOf(IReadOnlyNeoObjectBase obj)
+        public int IndexOf(IReadOnlyNeoObjectBase obj)
         {
             var result = InvokeFunction("IndexOf", (object?)(obj));
             return Convert.ToInt32(result);
         }
 
-        public virtual bool Remove(IReadOnlyNeoObjectBase obj)
+        public bool Remove(IReadOnlyNeoObjectBase obj)
         {
             var result = InvokeFunction("Remove", (object?)(obj));
             return (bool)result!;
         }
 
         [NeoMemberMethod("system_544d7482-d735-5752-ae2c-b6ce9ee4348c")]
-        public virtual void RemoveAt(int index)
+        public void RemoveAt(int index)
         {
             InvokeFunction("RemoveAt", (object?)(index));
         }
@@ -412,7 +412,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         /// <summary>
         /// Adds a composition child with no placement tiles. Cells are grid-relative when attached and local when detached; failure leaves both objects unchanged.
         /// </summary>
-        public virtual IReadOnlyNeoPlacementResult TrySpawn(Vector2Int cell, IReadOnlyNeoObjectBase obj)
+        public IReadOnlyNeoPlacementResult TrySpawn(Vector2Int cell, IReadOnlyNeoObjectBase obj)
         {
             var result = client.ScriptGridQueries.Invoke("system_767acaf4-4f8c-5fdf-b562-a2e910ad489e", this, new object?[] { cell, obj });
             return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoPlacementResult.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoPlacementResult.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoPlacementResult.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction");

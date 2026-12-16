@@ -355,6 +355,13 @@ namespace NeoCompose.Tests
             var importer = (TextureImporter)AssetImporter.GetAtPath(assetPath);
             Assert.AreEqual(SpriteImportMode.Multiple, importer.spriteImportMode);
             Assert.AreEqual(16, importer.spritePixelsPerUnit);
+            var settings = new TextureImporterSettings();
+            importer.ReadTextureSettings(settings);
+#if UNITY_7000_0_OR_NEWER
+            Assert.IsTrue(settings.spriteGenerateFallbackPhysicsOutline);
+#else
+            Assert.IsTrue(settings.spriteGenerateFallbackPhysicsShape);
+#endif
             var sprites = AssetDatabase.LoadAllAssetRepresentationsAtPath(assetPath)
                 .OfType<Sprite>()
                 .ToArray();

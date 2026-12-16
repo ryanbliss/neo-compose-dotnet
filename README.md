@@ -6,9 +6,10 @@ A Unity C# package — `com.ryanbliss.neocompose`.
 
 ```
 src/
+  IDE/                    IDE projects kept outside Unity 7 package imports
   NeoComposeUnity/        Unity package (Runtime + Editor + Tests)
 samples/
-  HelloWorld/             Unity 6000.6.4f1 project consuming the package
+  HelloWorld/             Unity 7000.0.0b1 project consuming the package
                           via a local file: dependency
     neo/                  format-4 Neo Compose workspace for the sample
 ```
@@ -19,7 +20,7 @@ separate raw-.NET library or precompiled `.dll`.
 
 ## Setup
 
-1. Open `samples/HelloWorld/` in Unity 6000.6.4f1.
+1. Open `samples/HelloWorld/` in Unity 7000.0.0b1.
 2. The `com.ryanbliss.neocompose` package is referenced via a local path
    in `Packages/manifest.json`, so edits in `src/NeoComposeUnity/` are
    picked up live.

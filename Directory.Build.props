@@ -9,7 +9,7 @@
       shims cannot drift apart during Unity upgrades. Any property can still
       be overridden from the environment or command line for another install.
     -->
-    <UnityEditorVersion Condition="'$(UnityEditorVersion)' == ''">6000.6.4f1</UnityEditorVersion>
+    <UnityEditorVersion Condition="'$(UnityEditorVersion)' == ''">7000.0.0b1</UnityEditorVersion>
     <UnityEditorContentsDir Condition="'$(UnityEditorContentsDir)' == ''">/Applications/Unity/Hub/Editor/$(UnityEditorVersion)/Unity.app/Contents</UnityEditorContentsDir>
     <UnityManagedDir Condition="'$(UnityManagedDir)' == ''">$(UnityEditorContentsDir)/Resources/Scripting/Managed/UnityEngine</UnityManagedDir>
 
@@ -17,8 +17,8 @@
       Two layers of output redirection, both critical:
 
       1. **NuGet restore isolation** — multiple csprojs share a single
-         directory in this monorepo (`src/NeoComposeUnity/` puts
-         Runtime / Editor / Tests csprojs at the package root, and
+         directory in this monorepo (`src/IDE/` puts
+         Runtime / Editor / Tests csprojs outside Unity packages, and
          `samples/HelloWorld/` does the same). NuGet restore by
          default writes a single `obj/project.assets.json` per
          directory, and the last restore wins — dropping any
@@ -43,4 +43,21 @@
     <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)build/$(MSBuildProjectName)/obj/</BaseIntermediateOutputPath>
     <BaseOutputPath>$(MSBuildThisFileDirectory)build/$(MSBuildProjectName)/bin/</BaseOutputPath>
   </PropertyGroup>
+
+  <!-- Match Unity 7's references while retaining the repository's .NET 9 tooling.
+       Unity's own generated projects select their references per build target. -->
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.IDE')) or '$(MSBuildProjectDirectory)' == '$([System.IO.Path]::Combine($(MSBuildThisFileDirectory), src, IDE))'">
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);UNITY_EDITOR;UNITY_6000_3_OR_NEWER</DefineConstants>
+    <Unity7Ide Condition="Exists('$(UnityManagedDir)/UnityEngine.TypeRegistryModule.dll')">true</Unity7Ide>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Unity7Ide)' == 'true'">
+    <DefineConstants>$(DefineConstants);UNITY_7000_0_OR_NEWER</DefineConstants>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Unity7Ide)' == 'true'">
+    <Reference Include="$(UnityEditorContentsDir)/Resources/Scripting/DotNetSdk/packs/Microsoft.NETCore.App.Ref/*/ref/net10.0/*.dll" Private="false" />
+    <Reference Include="$(UnityManagedDir)/UnityEngine.ManagedKernelModule.dll" Private="false" />
+    <Reference Include="$(UnityManagedDir)/UnityEngine.TypeRegistryModule.dll" Private="false" />
+  </ItemGroup>
 </Project>

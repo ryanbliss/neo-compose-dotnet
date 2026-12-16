@@ -142,18 +142,18 @@ namespace HelloWorld.Assets.Scripts.Neo
 
 
         [NeoMemberMethod("system_a71f3e71-0cab-587d-9c57-32e69cf8cd48")]
-        public virtual void Clear()
+        public void Clear()
         {
             InvokeFunction("Clear");
         }
 
-        public virtual bool Contains(IReadOnlyNeoTile obj)
+        public bool Contains(IReadOnlyNeoTile obj)
         {
             var result = InvokeFunction("Contains", (object?)(obj));
             return (bool)result!;
         }
 
-        public virtual global::System.Collections.Generic.IEnumerator<IReadOnlyNeoTile> GetEnumerator()
+        public global::System.Collections.Generic.IEnumerator<IReadOnlyNeoTile> GetEnumerator()
         {
             var result = InvokeFunction("GetEnumerator");
             return NeoSequences.ReadEnumerator<IReadOnlyNeoTile>(client, result, NeoSequences.ElementType<IReadOnlyNeoTile>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoTile.CreateWritable(factoryClient, factoryNode), source: "NSFunction"); }) ?? throw new InvalidOperationException("Required sequence returned null.");
@@ -177,7 +177,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         public IReadOnlyNeoTile? GetTile(string instanceId)
             => GetTile<IReadOnlyNeoTile>(instanceId);
 
-        public virtual global::System.Collections.Generic.IEnumerable<T> GetTiles<T>(IReadOnlyNeoCellPattern pattern, Vector2Int cell) where T : class, IReadOnlyNeoTile
+        public global::System.Collections.Generic.IEnumerable<T> GetTiles<T>(IReadOnlyNeoCellPattern pattern, Vector2Int cell) where T : class, IReadOnlyNeoTile
         {
             var result = client.ScriptGridQueries.Invoke("system_87bc5708-4c9f-5263-91c2-c83cb76f9357", this, new object?[] { pattern, cell }, client.TypeArguments.Table<System.ValueTuple<T>>());
             return NeoSequences.ReadEnumerable<T>(client, result, NeoSequences.ElementType<T>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoTile.CreateWritable(factoryClient, factoryNode), source: "NSFunction"), "T", HelloWorldNeo.NeoReadOnlyValueFactories, HelloWorldNeo.NeoWritableValueFactories); }) ?? throw new InvalidOperationException("Required sequence returned null.");
@@ -186,20 +186,20 @@ namespace HelloWorld.Assets.Scripts.Neo
         public global::System.Collections.Generic.IEnumerable<IReadOnlyNeoTile> GetTiles(IReadOnlyNeoCellPattern pattern, Vector2Int cell)
             => GetTiles<IReadOnlyNeoTile>(pattern, cell);
 
-        public virtual int IndexOf(IReadOnlyNeoTile obj)
+        public int IndexOf(IReadOnlyNeoTile obj)
         {
             var result = InvokeFunction("IndexOf", (object?)(obj));
             return Convert.ToInt32(result);
         }
 
-        public virtual bool Remove(IReadOnlyNeoTile obj)
+        public bool Remove(IReadOnlyNeoTile obj)
         {
             var result = InvokeFunction("Remove", (object?)(obj));
             return (bool)result!;
         }
 
         [NeoMemberMethod("system_0fee15ff-d775-5740-a1ea-feda8a4836db")]
-        public virtual void RemoveAt(int index)
+        public void RemoveAt(int index)
         {
             InvokeFunction("RemoveAt", (object?)(index));
         }

@@ -244,7 +244,11 @@ namespace NeoCompose.Unity.Editor
             textureSettings.spriteMeshType = MapSpriteMeshType(settings.meshType);
             textureSettings.spriteExtrude = (uint)Math.Max(0, settings.extrudeEdges);
             textureSettings.spriteAlignment = MapSpriteAlignment(settings.pivotAlignment);
+#if UNITY_7000_0_OR_NEWER
+            textureSettings.spriteGenerateFallbackPhysicsOutline = settings.generatePhysicsShape;
+#else
             textureSettings.spriteGenerateFallbackPhysicsShape = settings.generatePhysicsShape;
+#endif
             importer.SetTextureSettings(textureSettings);
 
             var slice = settings.spriteEditor?.slice;
