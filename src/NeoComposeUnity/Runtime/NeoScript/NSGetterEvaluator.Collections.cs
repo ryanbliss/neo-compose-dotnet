@@ -189,8 +189,11 @@ namespace NeoCompose.Runtime.NeoScript
                         && snapshot is IDictionary<string, object?> values)
                     {
                         dictionary.Clear();
-                        foreach (var pair in values)
-                            dictionary.Add(pair.Key, pair.Value);
+                        if (values is RuntimeDictionary typed && dictionary is RuntimeDictionary local)
+                            typed.CopyEntriesTo(local);
+                        else
+                            foreach (var pair in values)
+                                dictionary.Add(pair.Key, pair.Value);
                         KeepDerived(dictionary, null, values: true);
                     }
                     else if (outgoing is RuntimeSet set && snapshot is object?[] entries)

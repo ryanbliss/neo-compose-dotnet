@@ -30,13 +30,31 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (!HasValueKeys)
                 return StoredKeyText(key);
-            slots ??= new Dictionary<object, string>(NeoReferenceEqualityComparer.Instance);
-            if (slots.TryGetValue(key, out string slot))
+            if (slots is not null && slots.TryGetValue(key, out string slot))
                 return slot;
             slot = $"k{nextSlot++}";
-            slots.Add(key, slot);
-            (runtimeKeys ??= new Dictionary<string, object>(StringComparer.Ordinal)).Add(slot, key);
+            BindSlot(key, slot);
             return slot;
+        }
+
+        private void BindSlot(object key, string slot)
+        {
+            (slots ??= new Dictionary<object, string>(NeoReferenceEqualityComparer.Instance)).Add(key, slot);
+            (runtimeKeys ??= new Dictionary<string, object>(StringComparer.Ordinal)).Add(slot, key);
+        }
+
+        // Stored lookups use the key row id. Local lookups use the same key
+        // object through the comparer, even while this alias names a saved row.
+        internal void AddStoredEntry(string slot, object key, string valueId)
+        {
+            AddKey(key, valueId);
+            BindSlot(key, slot);
+        }
+
+        internal void CopyEntriesTo(RuntimeDictionary target)
+        {
+            foreach (var entry in entries.Values)
+                target.AddKey(entry.Key, entry.Value);
         }
 
         internal object RuntimeKey(string slot) => HasValueKeys ? runtimeKeys![slot] : slot;

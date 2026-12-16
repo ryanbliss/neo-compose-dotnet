@@ -122,11 +122,9 @@ namespace NeoCompose.Tests
             }
         }
 
-        [Test]
-        public void ScriptWritesOwnKeyRowsAndReuseEqualKeys()
+        private CollectionTypeInfo OpenIntDictionary(string id)
         {
             client.Dispose();
-            const string id = "b6-dict-D";
             var member = (DictionaryMember)data.members[id];
             member.KeyKind = NeoDictionaryKeyKind.Value;
             member.keyMemberId = id + "-key";
@@ -140,6 +138,67 @@ namespace NeoCompose.Tests
             Open(NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false));
             var type = Collection(false);
             type.keyTypeInfo = Type(MemberKind.Int);
+            return type;
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AssignedTypedDictionaryKeepsKeysAfterReplacement(bool isStatic)
+        {
+            const string id = "b6-dict-D";
+            var save = (ClassMember)data.members[data.project.rootSaveFileMemberId!];
+            Pointer destination = KeyOfRow(save.valueId!, "D");
+            if (isStatic)
+            {
+                var member = (DictionaryMember)data.members[id];
+                member.Storage = NeoMemberStorage.Save;
+                member.Modifier = NeoMemberModifierKind.Static;
+                member.valueId = id;
+                ((ObjectMemberValue)data.values[save.valueId!]).value!.Remove("D");
+                destination = new StaticMemberPointer { type = PointerKind.StaticMember, memberId = id };
+            }
+            var type = OpenIntDictionary(id);
+            RuntimeDictionary Local() => (RuntimeDictionary)Eval(new DictLiteralPointer
+            {
+                type = PointerKind.DictLiteral,
+                typeInfo = type,
+                entries = Array.Empty<DictLiteralPair>(),
+            })!;
+            void Store(RuntimeDictionary value)
+            {
+                var assignment = Assignment("D", Value(value));
+                assignment.target.pointer = destination;
+                assignment.target.typeInfo = type;
+                Run(assignment);
+            }
+            KeyOfPointer Entry(Pointer source) => new()
+            {
+                type = PointerKind.KeyOf,
+                keyOf = new KeyOf { pointer = source, key = Value(4d) },
+            };
+            var local = Local();
+            local.AddKey(4d, 7d);
+            Store(local);
+            Assert.That(Eval(Entry(destination)), Is.EqualTo(7d));
+            Assert.That(Eval(Entry(Value(local))), Is.EqualTo(7d));
+            Run(new AssignInstruction
+            {
+                type = InstructionKind.Assign,
+                operatorValue = "=",
+                target = new WriteTarget { pointer = Entry(destination), typeInfo = Type(MemberKind.Int), writability = WritabilityKind.Save },
+                pointer = Value(9d),
+            });
+            Assert.That(Eval(Entry(Value(local))), Is.EqualTo(9d));
+            Store(Local());
+            Assert.That(Eval(Entry(Value(local))), Is.EqualTo(9d));
+            Assert.That(Eval(destination), Is.Empty);
+        }
+
+        [Test]
+        public void ScriptWritesOwnKeyRowsAndReuseEqualKeys()
+        {
+            const string id = "b6-dict-D";
+            var type = OpenIntDictionary(id);
             var target = new WriteTarget { pointer = Ref(id), typeInfo = type, writability = WritabilityKind.Save };
             var index = new KeyOfPointer { type = PointerKind.KeyOf, keyOf = new KeyOf { pointer = Ref(id), key = Value(12d) } };
             Run(new CollectionCallInstruction

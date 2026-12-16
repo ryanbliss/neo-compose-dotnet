@@ -11650,6 +11650,18 @@ namespace NeoCompose.Runtime.NeoScript
             if (row is ObjectMemberValue { value: not null } objectRow
                 && cached is IDictionary<string, object?> record)
             {
+                if (record is RuntimeDictionary { HasValueKeys: true } typed)
+                {
+                    if (FindRowReference(typed, ctx) is not { } dictionaryReference
+                        || dictionaryReference.CollectionMember(ctx.client) is not DictionaryMember member)
+                        return false;
+                    var keys = DictionaryIndex(objectRow, dictionaryReference.ownership, member, ctx).VisibleKeys!;
+                    typed.Clear();
+                    foreach (var pair in objectRow.value)
+                        if (keys.TryGetValue(pair.Key, out var key))
+                            typed.AddStoredEntry(pair.Key, key!, pair.Value);
+                    return true;
+                }
                 if (record is NeoObjectRecord objectRecord)
                     objectRecord.fields = objectRow.value;
                 record.Clear();
