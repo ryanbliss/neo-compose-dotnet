@@ -12,9 +12,11 @@ namespace NeoCompose.Runtime.NeoScript
         private readonly Dictionary<TKey, (LinkedListNode<TValue> node, long order)> keys;
         private readonly LinkedList<TValue> entries = new();
         private TValue[]? snapshot;
+        private LinkedListNode<TValue>[]? nodes;
         private long nextOrder;
         internal OrderedMap(IEqualityComparer<TKey> comparer) => keys = new(comparer);
         internal int Count => keys.Count;
+        internal long Insertions => nextOrder;
         internal IEnumerable<TValue> Values => entries;
         internal bool Contains(TKey key) => keys.ContainsKey(key);
         internal bool Add(TKey key, TValue value)
@@ -22,6 +24,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (keys.ContainsKey(key))
                 return false;
             keys.Add(key, (entries.AddLast(value), nextOrder++));
+            nodes = null;
             snapshot = null;
             return true;
         }
@@ -41,6 +44,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return false;
             keys.Remove(key);
             entries.Remove(node.node);
+            nodes = null;
             snapshot = null;
             return true;
         }
@@ -75,8 +79,20 @@ namespace NeoCompose.Runtime.NeoScript
         {
             keys.Clear();
             entries.Clear();
-            nextOrder = 0;
+            nodes = null;
             snapshot = null;
+        }
+        // A removed node loses its List, so a cursor skips it without
+        // invoking the key's equality comparer a second time.
+        internal LinkedListNode<TValue>[] SnapshotNodes()
+        {
+            if (nodes is not null)
+                return nodes;
+            nodes = new LinkedListNode<TValue>[Count];
+            int index = 0;
+            for (var node = entries.First; node is not null; node = node.Next)
+                nodes[index++] = node;
+            return nodes;
         }
         internal TValue[] Snapshot()
         {

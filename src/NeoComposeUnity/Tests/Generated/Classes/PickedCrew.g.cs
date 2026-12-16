@@ -157,9 +157,9 @@ namespace Assets.Scripts.Neo
             }
         }
 
-        INeoReadOnlySet<IReadOnlyHero> ICrew.Crew => (INeoReadOnlySet<IReadOnlyHero>)(object)Crew!;
+        INeoReadOnlySet<IReadOnlyHero> ICrew.Crew => ((IReadOnlyPickedCrew)this).Crew;
 
-        INeoReadOnlySet<Element> ICrew.Tags => (INeoReadOnlySet<Element>)(object)Tags!;
+        INeoReadOnlySet<Element> ICrew.Tags => ((IReadOnlyPickedCrew)this).Tags;
 
         public sealed class Fields
         {

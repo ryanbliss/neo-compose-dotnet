@@ -152,6 +152,8 @@ namespace NeoCompose.Runtime.Json
     {
         public TypeInfo entryTypeInfo = null!;
         public string? keyEnumId;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public TypeInfo? keyTypeInfo;
         public string? listMemberId;
     }
 

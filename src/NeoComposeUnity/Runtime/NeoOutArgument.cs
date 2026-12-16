@@ -58,6 +58,10 @@ namespace NeoCompose.Runtime
             var values = new object?[bindings.Count];
             for (int i = 0; i < bindings.Count; i++)
                 values[i] = NeoGeneratedTypesSupport.GeneratedResult(bindings[i].Reference.Read(), NSGetterEvaluator.CloseContextType(bindings[i].Type, ctx), ctx);
+            // The terminal result only retains the return value. An out slot
+            // can be the sole remaining reference to a constructed graph.
+            foreach (Binding binding in bindings)
+                ctx.allocationTracker.MarkEscaped(binding.Reference.Read(), ctx);
             for (int i = 0; i < bindings.Count; i++)
                 bindings[i].Host.Value = values[i];
         }

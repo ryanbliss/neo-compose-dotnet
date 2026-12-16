@@ -20417,10 +20417,10 @@ namespace NeoCompose.Tests
       }
     },
     {
-      ""name"": ""dictionary select reads a key removed and added back"",
+      ""name"": ""dictionary select rejects removing and adding a key back"",
       ""source"": ""enum Tone { Red, Blue } class Query { public List<int> Result { get { Dictionary<string, int> d = { \""1\"": 1, \""2\"": 2, \""b\"": 3 }; return d.Select((k, v) => { if (k == \""1\"") { d.Remove(\""2\""); d[\""2\""] = 7; } return v; }); } } }"",
-      ""expected"": [1, 7, 3],
-      ""expectedError"": null,
+      ""expected"": null,
+      ""expectedError"": ""Collection was modified"",
       ""getter"": {
         ""compilerRevision"": 20,
         ""source"": {

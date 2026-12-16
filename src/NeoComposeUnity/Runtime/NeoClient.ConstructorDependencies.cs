@@ -113,7 +113,7 @@ namespace NeoCompose.Runtime
                         TryInferMemberForValueId(parentId, out var member);
                         if (member is ListMember or DictionaryMember)
                         {
-                            if (TryResolveCollectionEntryMember(member, parent) is Member entry
+                            if (IndexedCollectionChild(member, parent, row.id) is Member entry
                                 && ChildOwnership(entry, PersistedOwnership) == PersistedOwnership
                                 && HasCollectionEntryLink(PersistedOwnership, parentId, row.id, parent))
                             {
@@ -188,12 +188,16 @@ namespace NeoCompose.Runtime
                             parents.Add(container);
                     foreach (string parentId in parents)
                     {
-                        if (removing.Contains(parentId) || !seen.Add(parentId))
+                        if (removing.Contains(parentId) || seen.Contains(parentId))
                             continue;
                         bool stored = false;
                         foreach (NeoValueOwnership store in WritableStores)
                         {
                             if (!plan.TryGetWritable(store, parentId, out MemberValue? parent) || parent!.IsRemoved)
+                                continue;
+                            if (parent is ObjectMemberValue { classId: null, value: { } pairs }
+                                && pairs.ContainsKey(id) && !pairs.ContainsValue(id)
+                                && PlannedMember(plan, parentId) is DictionaryMember { KeyKind: not NeoDictionaryKeyKind.Value })
                                 continue;
                             stored = true;
                             // A recipe reads its own store's copy first.
@@ -204,7 +208,7 @@ namespace NeoCompose.Runtime
                         }
                         // What an input owns is an input too: a collection
                         // argument's entries, and a Class argument's fields.
-                        if (stored && Named(parentId))
+                        if (stored && seen.Add(parentId) && Named(parentId))
                             return true;
                     }
                     return false;
@@ -372,8 +376,14 @@ namespace NeoCompose.Runtime
                     else if (type.type == MemberKind.Dictionary && argumentRow is ObjectMemberValue dictionary
                         && dictionary.value is not null)
                     {
-                        foreach (var childId in dictionary.value.Values)
-                            pending.Enqueue((childId, entryType));
+                        TypeInfo? keyType = type is FunctionArgumentTypeInfo argumentType
+                            ? argumentType.keyTypeInfo : (type as CollectionTypeInfo)?.keyTypeInfo;
+                        foreach (var pair in dictionary.value)
+                        {
+                            if (keyType is not null)
+                                pending.Enqueue((pair.Key, keyType));
+                            pending.Enqueue((pair.Value, entryType));
+                        }
                     }
                 }
             }

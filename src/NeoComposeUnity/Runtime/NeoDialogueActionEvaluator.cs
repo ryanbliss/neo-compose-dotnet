@@ -1398,12 +1398,12 @@ namespace NeoCompose.Runtime
                         state.CursorAcquired = true;
                     }
                     else
-                        state.Snapshot.Take(collection, ctx);
+                        state.Snapshot.Begin(collection, ctx);
                     if (!state.CursorAcquired && state.Instruction.collectionPointer is CallGetterPointer getterCall)
                         NSGetterEvaluator.RecycleMemoizedList(collection, getterCall.memberId);
                 }
 
-                if (state.CursorAcquired ? !NSGetterEvaluator.AdvanceSequenceCursor(state.Cursor, ctx) : state.Index >= state.Snapshot.Count)
+                if (state.CursorAcquired ? !NSGetterEvaluator.AdvanceSequenceCursor(state.Cursor, ctx) : !state.Snapshot.MoveNext(ref state.Index))
                 {
                     state.RestoreBinding(scope);
                     return NeoScriptExecutionResult.Completed(
@@ -2386,7 +2386,7 @@ namespace NeoCompose.Runtime
                         object? entryKey = Eval(keyOfPointer.keyOf.key, scope, ctx);
                         if (pending is not NeoWriteBatch.PendingList)
                             PendingDictionaryTarget(pending, writeTarget.typeInfo)
-                                .Set(client, ToStringKey(entryKey, "Dictionary/class assignment key"), assigned, ctx);
+                                .Set(client, entryKey, assigned, ctx);
                         else if (entryKey is string)
                             throw new NSGetterRuntimeError(ListIdAssignmentError);
                         else
@@ -2429,6 +2429,13 @@ namespace NeoCompose.Runtime
             string? unboundChildId = null,
             bool copiesConstructorArgument = false)
         {
+            if (receiver is NeoSequences.IHostCollection host)
+            {
+                host.Invoke("SetItem", new[] { Eval(keyOfPointer.keyOf.key, scope, ctx), assigned }, ctx);
+                return;
+            }
+            if (receiver is NSGetterEvaluator.CollectionView view)
+                receiver = view.Source(ctx, write: true);
             NSGetterEvaluator.ObserveReleasedClass(assigned, ctx);
             // A constructing detached object stores its own copy of a local
             // list in a List slot, so that write copies nothing first.
@@ -2469,6 +2476,7 @@ namespace NeoCompose.Runtime
                 if (writeTarget.typeInfo.type == MemberKind.List && assigned is object?[] list)
                     NSGetterEvaluator.CaptureRuntimeList(list);
                 local[index] = assigned;
+                NSGetterEvaluator.InvalidateCollectionEnumeration(local, ctx);
                 // A getter that read the list hears the write, as it hears an Add.
                 origin?.owner.MarkWritten(origin.index);
                 return;
@@ -2491,6 +2499,7 @@ namespace NeoCompose.Runtime
                 if (index < 0 || index >= array.Length)
                     throw NeoCollectionErrors.ListIndexRange();
                 array[index] = assigned;
+                NSGetterEvaluator.InvalidateCollectionEnumeration(array, ctx);
                 return;
             }
             if ((writeTarget.writability is WritabilityKind.Local or WritabilityKind.Runtime || detachedCollection)
@@ -2500,10 +2509,18 @@ namespace NeoCompose.Runtime
             {
                 if (writeTarget.writability is WritabilityKind.ReadOnly or WritabilityKind.Immutable)
                     throw new NSGetterRuntimeError("Cannot assign an entry of a read-only collection.");
-                string dictionaryKey = ToStringKey(Eval(keyOfPointer.keyOf.key, scope, ctx), "Dictionary assignment key");
+                object? dictionaryKey = Eval(keyOfPointer.keyOf.key, scope, ctx);
                 if (writeTarget.typeInfo.type == MemberKind.List && assigned is object?[] list)
                     NSGetterEvaluator.CaptureRuntimeList(list);
-                dictionary[dictionaryKey] = assigned;
+                if (dictionary is RuntimeDictionary typed)
+                    typed.SetKey(dictionaryKey, assigned);
+                else
+                {
+                    int count = dictionary.Count;
+                    dictionary[ToStringKey(dictionaryKey, "Dictionary assignment key")] = assigned;
+                    if (dictionary.Count != count)
+                        NSGetterEvaluator.InvalidateCollectionEnumeration(dictionary, ctx);
+                }
                 return;
             }
             if (receiver is NeoScriptObject { attachedId: null } detached
@@ -2780,6 +2797,7 @@ namespace NeoCompose.Runtime
                 {
                     Array.Copy(reordered, local, reordered.Length);
                     NSGetterEvaluator.CommitRuntimeListSnapshot(local);
+                    NSGetterEvaluator.InvalidateCollectionEnumeration(local, ctx);
                     if (CollectionVariable(instruction.target.pointer) is { } variable)
                         scope.Assign(variable, local);
                 }
@@ -2945,12 +2963,16 @@ namespace NeoCompose.Runtime
                                 else
                                     held = new LocalList(list, args[0], NSGetterEvaluator.CollectionEntryMember(list, ctx), NSGetterEvaluator.HoldsValues(list));
                                 NSGetterEvaluator.AdvanceRuntimeList(list, held);
+                                NSGetterEvaluator.InvalidateCollectionEnumeration(list, ctx);
                                 if (variable is not null)
                                     StoreLocalList(scope, variable, held);
                                 return;
                             }
                             object? mutated = MutateLocalCollection(
                                 local, instruction.target.typeInfo, instruction.mutation, args, instruction.reference, ctx);
+                            if (local is object?[] before && mutated is object?[] after
+                                && (before.Length != after.Length || instruction.mutation == CollectionMutationKind.Clear))
+                                NSGetterEvaluator.InvalidateCollectionEnumeration(before, ctx);
                             NSGetterEvaluator.ReplaceRuntimeList(local, mutated);
                             if (variable is not null)
                                 scope.Assign(variable, mutated);
@@ -3094,6 +3116,29 @@ namespace NeoCompose.Runtime
                     TargetOwnership(client, instruction.target, scope, ctx)).ValueId is null)
                 return CollectionMutation.UnboundStatic();
             return CollectionMutation.Target(ResolveCollectionTarget(client, instruction.target, scope, ctx));
+        }
+
+        internal static void ApplyCollectionBuiltin(
+            object? collection,
+            WriteTarget target,
+            string mutation,
+            object?[] args,
+            bool reference,
+            NeoScriptScope scope,
+            NSGetterEvaluator.Context ctx,
+            object? receiver)
+        {
+            var instruction = new CollectionCallInstruction
+            {
+                target = target,
+                mutation = mutation,
+                reference = reference,
+                args = Array.Empty<Pointer>(),
+            };
+            var resolved = target.pointer is StaticMemberPointer
+                ? ResolveCollectionMutation(ctx.client, instruction, scope, ctx)
+                : ResolveCollectionValueMutation(ctx.client, instruction, scope, ctx, collection, receiver);
+            resolved.Apply(ctx.client, instruction, scope, ctx, args);
         }
 
         private static CollectionMutation ResolveCollectionValueMutation(
@@ -3528,6 +3573,8 @@ namespace NeoCompose.Runtime
             }
             if (NSGetterEvaluator.TryComparerPointer(pointer, receiver, scope, ctx, out object? comparerResult))
                 return comparerResult;
+            if (NSGetterEvaluator.TryCollectionCall(pointer.interfaceMember, receiver, pointer.args, scope, ctx, out object? collectionResult))
+                return collectionResult;
             if (NSGetterEvaluator.TrySequenceCall(pointer, receiver, ctx, out object? sequenceResult))
                 return sequenceResult;
             if (NSGetterEvaluator.TryPrimitiveInterfaceCall(pointer, receiver, scope, ctx, out object? primitiveResult))
@@ -4090,6 +4137,12 @@ namespace NeoCompose.Runtime
             }
             if (row is ObjectMemberValue objectRow)
             {
+                if (string.IsNullOrEmpty(objectRow.classId))
+                {
+                    EnsureWritableRow(client, receiverRowId, ownership);
+                    return new NeoDictionaryEntryWriteTarget(receiverRowId, key, targetType,
+                        client.TryResolveCollectionEntryMember(receiverRef?.member, row), ownership);
+                }
                 string keyString = ToStringKey(key, "Dictionary/class assignment key");
                 if (!string.IsNullOrEmpty(objectRow.classId)
                     && NSGetterEvaluator.TryResolveSurfaceMember(
@@ -4715,9 +4768,10 @@ namespace NeoCompose.Runtime
                         id = id,
                         kind = MemberKind.Dictionary,
                         entryMemberId = id,
-                        KeyKind = collectionTypeInfo.keyEnumId is null
-                            ? NeoDictionaryKeyKind.String
-                            : NeoDictionaryKeyKind.Enum,
+                        KeyKind = collectionTypeInfo.keyTypeInfo is not null ? NeoDictionaryKeyKind.Value
+                            : collectionTypeInfo.keyEnumId is null ? NeoDictionaryKeyKind.String : NeoDictionaryKeyKind.Enum,
+                        keyMemberId = collectionTypeInfo.keyTypeInfo is { } keyType
+                            ? NeoTypeBindingViews.Id(NeoTypeBindings.FromTypeInfo(keyType)) : null,
                         keyEnumId = collectionTypeInfo.keyEnumId,
                     };
                 case MemberKind.Enum:
@@ -5154,6 +5208,9 @@ namespace NeoCompose.Runtime
                 }
                 var arrayList = new List<object?>(array);
                 MutateLocalList(arrayList, collectionType.type, mutation, args, reference, values ? null : entryMember, EntryTypeInfo(collectionType).type == MemberKind.Decimal, ctx);
+                // A missing Remove leaves the same array and its active cursors in place.
+                if (mutation == CollectionMutationKind.Remove && arrayList.Count == array.Length)
+                    return array;
                 var mutated = new object?[arrayList.Count];
                 arrayList.CopyTo(mutated);
                 return NSGetterEvaluator.KeepDerived(mutated, entryMember, values);
@@ -5246,13 +5303,22 @@ namespace NeoCompose.Runtime
             switch (mutation)
             {
                 case CollectionMutationKind.Add:
+                    if (dict is RuntimeDictionary typed)
+                    {
+                        typed.AddKey(args[0], args[1]);
+                        return;
+                    }
                     string key = ToStringKey(args[0], "Dictionary Add key");
-                    if (dict is not RuntimeDictionary && dict.ContainsKey(key))
+                    if (dict.ContainsKey(key))
                         throw NeoHashingErrors.DuplicateKey(NSGetterEvaluator.DictionaryKeyText(keyEnumId, key, ctx));
                     dict.Add(key, args[1]);
+                    NSGetterEvaluator.InvalidateCollectionEnumeration(dict, ctx);
                     return;
                 case CollectionMutationKind.Remove:
-                    dict.Remove(ToStringKey(args[0], "Dictionary Remove key"));
+                    if (dict is RuntimeDictionary runtime)
+                        runtime.RemoveKey(args[0]);
+                    else
+                        dict.Remove(ToStringKey(args[0], "Dictionary Remove key"));
                     return;
                 case CollectionMutationKind.Clear:
                     dict.Clear();
@@ -6621,14 +6687,14 @@ namespace NeoCompose.Runtime
         private sealed class NeoDictionaryEntryWriteTarget : NeoResolvedWriteTarget
         {
             private readonly string parentRowId;
-            private readonly string key;
+            private readonly object? key;
             private readonly TypeInfo typeInfo;
             private readonly JsonMember? entryMember;
             private readonly NeoValueOwnership ownership;
 
             public NeoDictionaryEntryWriteTarget(
                 string parentRowId,
-                string key,
+                object? key,
                 TypeInfo typeInfo,
                 JsonMember? entryMember,
                 NeoValueOwnership ownership)
@@ -6771,7 +6837,7 @@ namespace NeoCompose.Runtime
                             && TryGetValueReferenceId(value, ctx, out sourceId) && sourceId == childId)
                             return;
                         var targetEnv = CollectionRowEnv(client, listRow);
-                        NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, childId, entryMember, value, targetEnv);
+                        NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, childId, entryMember, value, targetEnv, replacesEntry: true);
                         if (sourceId is not null)
                             value = NSGetterEvaluator.CopiedCollectionContents(value, ctx);
                         var next = CreateValueRow(
@@ -6808,6 +6874,7 @@ namespace NeoCompose.Runtime
                         parentRowId));
                     batch.Release(ownership, list.Set(index, importedId, NeoTimestamp.Now()), entryMember, parentRowId);
                 });
+                NSGetterEvaluator.InvalidateStoredEnumeration(parentRowId, ctx);
             }
         }
 
@@ -6879,9 +6946,12 @@ namespace NeoCompose.Runtime
                                 // unplaced graph holds is copied.
                                 if (list.EntryMember is ListMember or DictionaryMember
                                     && NSGetterEvaluator.FindRowReference(value, ctx, observe: false) is { ownership: NeoValueOwnership.Session } held
-                                    && client.TryFindOwnedParent(NeoValueOwnership.Session, held.valueId, out string? holder, out NeoValueOwnership holderOwnership)
-                                    && !client.IsPlacedValue(holderOwnership, holder))
+                                    && client.TryFindOwnedParent(NeoValueOwnership.Session, held.valueId, out string? holder, out NeoValueOwnership holderOwnership))
+                                {
+                                    if (client.IsPlacedValue(holderOwnership, holder))
+                                        throw new NSGetterRuntimeError(client.OwnershipError(held.valueId, holder, client.DeclaredSlotName(member.id)));
                                     value = NSGetterEvaluator.CopiedCollectionContents(value!, ctx);
+                                }
                                 // A literal's local collections become the entry's rows, and
                                 // a stored one inside it shares or refuses by ownership. A
                                 // stored collection added directly keeps its untracked path.
@@ -6918,6 +6988,7 @@ namespace NeoCompose.Runtime
                                     && NSGetterEvaluator.CollectionValueEqual(ReadEntryValue(entry, list.EntryMember, ctx, ownership), args[0], list.EntryMember is DecimalMember, ctx)))
                             {
                                 WriteCollection(client, rowId, preparedPlan, batch => list.PrepareRemoveUnorderedEntry(batch.Plan, entryId), unordered: true);
+                                NSGetterEvaluator.InvalidateStoredEnumeration(rowId, ctx);
                                 break;
                             }
                         }
@@ -6940,6 +7011,8 @@ namespace NeoCompose.Runtime
                     default:
                         throw new NSGetterRuntimeError($"Unsupported unordered list mutation '{mutation}'.");
                 }
+                if (mutation != CollectionMutationKind.Remove)
+                    NSGetterEvaluator.InvalidateStoredEnumeration(rowId, ctx);
                 if (preparedPlan is null)
                     NSGetterEvaluator.InvalidateCachedCollection(rowId, ownership, ctx);
                 else
@@ -7024,6 +7097,7 @@ namespace NeoCompose.Runtime
                             for (int index = 0; index < order.Length; index++)
                                 order[index] = args[index] as string ?? throw new NSGetterRuntimeError($"{mutation} stored entry must retain its value id.");
                             list.Reorder(order, now);
+                            NSGetterEvaluator.InvalidateStoredEnumeration(rowId, ctx);
                             return;
                         case CollectionMutationKind.Insert:
                         case CollectionMutationKind.Add:
@@ -7077,6 +7151,7 @@ namespace NeoCompose.Runtime
                                 else
                                     list.Insert(insertionIndex, childId, now);
                                 batch.Gain(ownership, childId, rowId);
+                                NSGetterEvaluator.InvalidateStoredEnumeration(rowId, ctx);
                                 return;
                             }
                         case CollectionMutationKind.RemoveAt:
@@ -7085,13 +7160,17 @@ namespace NeoCompose.Runtime
                                 if (index < 0 || index >= list.Count)
                                     throw NeoCollectionErrors.ListIndexRange();
                                 batch.Release(ownership, list.RemoveAt(index, now), entryMember ?? EntryMember(batch, list, entryTypeInfo), rowId);
+                                NSGetterEvaluator.InvalidateStoredEnumeration(rowId, ctx);
                                 return;
                             }
                         case CollectionMutationKind.Remove:
                             if (isSet)
                             {
                                 if (FindSetEntry(batch, list, args[0], referenceId, ctx) is { } match && list.RemoveSetEntry(match, now))
+                                {
                                     batch.Release(ownership, match, entryMember ?? EntryMember(batch, list, entryTypeInfo), rowId);
+                                    NSGetterEvaluator.StoredSetRemoval(rowId, ctx, match);
+                                }
                                 return;
                             }
                             JsonMember removeMember = entryMember ?? EntryMember(batch, list, entryTypeInfo);
@@ -7110,6 +7189,7 @@ namespace NeoCompose.Runtime
                                 if (!match)
                                     continue;
                                 batch.Release(ownership, list.RemoveAt(i, now), removeMember, rowId);
+                                NSGetterEvaluator.InvalidateStoredEnumeration(rowId, ctx);
                                 return;
                             }
                             return;
@@ -7118,6 +7198,10 @@ namespace NeoCompose.Runtime
                                 JsonMember releaseMember = entryMember ?? EntryMember(batch, list, entryTypeInfo);
                                 foreach (string clearedId in list.Clear(now))
                                     batch.Release(ownership, clearedId, releaseMember, rowId);
+                                if (isSet)
+                                    NSGetterEvaluator.StoredSetRemoval(rowId, ctx, null);
+                                else
+                                    NSGetterEvaluator.InvalidateStoredEnumeration(rowId, ctx);
                                 return;
                             }
                         default:
@@ -7185,17 +7269,22 @@ namespace NeoCompose.Runtime
                         case CollectionMutationKind.Add:
                             {
                                 string selectionId = ResolveLookupSelectionId(client, typeInfo, args[0], ctx);
+                                int count = list.Count;
                                 list.AddSetEntry(selectionId, now);
+                                if (list.Count != count)
+                                    NSGetterEvaluator.InvalidateStoredEnumeration(rowId, ctx);
                                 return;
                             }
                         case CollectionMutationKind.Remove:
                             {
                                 string selectionId = ResolveLookupSelectionId(client, typeInfo, args[0], ctx);
-                                list.RemoveSetEntry(selectionId, now);
+                                if (list.RemoveSetEntry(selectionId, now))
+                                    NSGetterEvaluator.StoredSetRemoval(rowId, ctx, selectionId);
                                 return;
                             }
                         case CollectionMutationKind.Clear:
                             list.Clear(now);
+                            NSGetterEvaluator.StoredSetRemoval(rowId, ctx, null);
                             return;
                         default:
                             throw new NSGetterRuntimeError($"Unsupported lookup set mutation '{mutation}'.");
@@ -7233,14 +7322,14 @@ namespace NeoCompose.Runtime
                     case CollectionMutationKind.Add:
                         Set(
                             client,
-                            ToStringKey(args[0], "Dictionary Add key"),
+                            args[0],
                             args[1],
                             ctx, add: true);
                         return;
                     case CollectionMutationKind.Remove:
                         Remove(
                             client,
-                            ToStringKey(args[0], "Dictionary Remove key"),
+                            args[0],
                             ctx);
                         return;
                     case CollectionMutationKind.Clear:
@@ -7253,7 +7342,7 @@ namespace NeoCompose.Runtime
 
             public void Set(
                 NeoClient client,
-                string key,
+                object? candidate,
                 object? value,
                 NSGetterEvaluator.Context ctx, bool add = false)
             {
@@ -7262,7 +7351,7 @@ namespace NeoCompose.Runtime
                     // P223. The entry's own tuple keeps its lists (neo-compose#3257).
                     string? existingId = client.TryGetValue(ownership, rowId, out ObjectMemberValue? parent)
                         && parent.value is { } entries
-                        && NSGetterEvaluator.StoredDictionaryKey(parent, ownership, key, ctx, out _) is { } canonicalKey
+                        && NSGetterEvaluator.StoredDictionaryKey(parent, ownership, candidate, ctx, out _) is { } canonicalKey
                         && entries.TryGetValue(canonicalKey, out string entryId) ? entryId : null;
                     NeoGeneratedTypesSupport.RefuseOwnedTupleCollections(client, tuple, ctx, ownership, existingId, rowId);
                     value = NSGetterEvaluator.ResolveStoredCollection(value, ctx);
@@ -7273,7 +7362,8 @@ namespace NeoCompose.Runtime
                     value = NSGetterEvaluator.AttachDetachedArray(value, ctx);
                 if (client.HasPendingScriptWrites && IsCollectionWrite(entryTypeInfo, ctx)
                     && client.TryGetValue(ownership, rowId, out ObjectMemberValue? previous)
-                    && previous.value?.TryGetValue(key, out string previousId) == true)
+                    && NSGetterEvaluator.StoredDictionaryKey(previous, ownership, candidate, ctx, out _) is { } previousKey
+                    && previous.value?.TryGetValue(previousKey, out string previousId) == true)
                     client.ObserveScriptWrites(previousId);
                 WriteCollection(client, rowId, preparedPlan, batch =>
                 {
@@ -7288,14 +7378,22 @@ namespace NeoCompose.Runtime
                         throw new NSGetterRuntimeError($"Missing dictionary row '{rowId}'.");
                     JsonMember entryMember = this.entryMember
                         ?? (pending is not null ? EntryMember(batch, pending, entryTypeInfo) : EntryMember(client, current!, entryTypeInfo));
-                    string? existingKey = NSGetterEvaluator.StoredDictionaryKey((ObjectMemberValue)current!, ownership, key, ctx, out var equalityIndex);
+                    var row = (ObjectMemberValue)current!;
+                    var declaration = pending?.CollectionMember as DictionaryMember;
+                    if (declaration is null && client.TryInferMemberForValueId(rowId, out var placedMember))
+                        declaration = placedMember as DictionaryMember;
+                    string? existingKey = NSGetterEvaluator.StoredDictionaryKey(row, ownership, candidate, ctx, out var equalityIndex, declaration);
                     if (add && existingKey is not null)
                     {
-                        client.TryInferMemberForValueId(rowId, out JsonMember? placedMember);
-                        throw NeoHashingErrors.DuplicateKey(NSGetterEvaluator.DictionaryKeyText((placedMember as DictionaryMember)?.keyEnumId, key, ctx));
+                        if (declaration?.keyMemberId is not null)
+                            throw NeoHashingErrors.DuplicateKey(NSGetterEvaluator.PayloadText(candidate, NSGetterEvaluator.DictionaryKeyType(declaration, client, row), ctx));
+                        throw NeoHashingErrors.DuplicateKey(NSGetterEvaluator.DictionaryKeyText(declaration?.keyEnumId, ToStringKey(candidate, "Dictionary Add key"), ctx));
                     }
                     int? candidateHash = equalityIndex?.ProbeHash;
-                    key = existingKey ?? key;
+                    object? candidateValue = equalityIndex?.ProbeValue;
+                    string key = existingKey ?? (declaration?.keyMemberId is not null
+                        ? NeoGeneratedTypesSupport.MaterializeDictionaryKey(plan, ownership, row, declaration, candidate, ctx)
+                        : ToStringKey(candidate, "Dictionary assignment key"));
                     // A reference entry selects its target; only an owned one adopts it.
                     string? referenceId = entryMember is LookupMember ? null : candidateId;
                     if (referenceId is not null)
@@ -7328,7 +7426,7 @@ namespace NeoCompose.Runtime
                                 && TryGetValueReferenceId(value, ctx, out sourceId) && sourceId == existingId)
                                 return;
                             var targetEnv = CollectionRowEnv(client, current);
-                            NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, existingId, entryMember, value, targetEnv);
+                            NSGetterEvaluator.PrepareAssignedCollectionAlias(plan, ctx, ownership, existingId, entryMember, value, targetEnv, replacesEntry: true);
                             if (sourceId is not null)
                                 value = NSGetterEvaluator.CopiedCollectionContents(value, ctx);
                             var next = CreateValueRow(
@@ -7344,6 +7442,7 @@ namespace NeoCompose.Runtime
                             next.classId = next.valueType is null ? existing.classId : null;
                             ShadowAuthoredRow(plan, client, ownership, rowId);
                             StoreReplacedRow(plan, client, ownership, next, entryMember, ctx, batch, pending);
+                            NSGetterEvaluator.StoredDictionaryChanged(rowId, ctx);
                             return;
                         }
                         string replacementId = ImportClassValueReference(
@@ -7366,6 +7465,7 @@ namespace NeoCompose.Runtime
                         // The pending row changes in place, which a failed
                         // mutation can't undo, so it changes last.
                         Change(replaced, key, replacementId, now);
+                        NSGetterEvaluator.StoredDictionaryChanged(rowId, ctx);
                         return;
                     }
                     string childId;
@@ -7405,9 +7505,16 @@ namespace NeoCompose.Runtime
                     PlaceEntry(batch, dictionary, childId);
                     batch.Gain(ownership, childId, rowId);
                     Change(dictionary, key, childId, now);
+                    if (declaration?.keyMemberId is not null)
+                    {
+                        NeoTypeSources.PlaceCreatedUnder(client, plan, rowId, dictionary.Row, declaration, key);
+                        batch.Gain(ownership, key, rowId);
+                        equalityIndex?.PendingEntries.Add(key);
+                    }
+                    NSGetterEvaluator.InvalidateStoredEnumeration(rowId, ctx);
                     if (equalityIndex is { Valid: true })
                     {
-                        equalityIndex.Add(key, equalityIndex.ProbeValue, candidateHash);
+                        equalityIndex.Add(key, candidateValue, candidateHash);
                         NSGetterEvaluator.PreserveStoredEquality(equalityIndex, dictionary.Row, plan);
                     }
                 });
@@ -7417,22 +7524,28 @@ namespace NeoCompose.Runtime
 
             private void Remove(
                 NeoClient client,
-                string key,
+                object? candidate,
                 NSGetterEvaluator.Context ctx)
             {
                 WriteCollection(client, rowId, preparedPlan, batch =>
                 {
                     EnsureWritableRow(client, rowId, ownership);
                     NeoWriteBatch.PendingDictionary dictionary = batch.Dictionary(ownership, rowId, ctx, this);
+                    // A target can supply its entry member without resolving the
+                    // pending collection. Releasing a key needs the owner too.
+                    batch.ResolveMembers(dictionary);
                     var row = (ObjectMemberValue)dictionary.Row;
-                    string? matched = NSGetterEvaluator.StoredDictionaryKey(row, ownership, key, ctx, out var equalityIndex);
+                    string? matched = NSGetterEvaluator.StoredDictionaryKey(row, ownership, candidate, ctx, out var equalityIndex, dictionary.CollectionMember as DictionaryMember);
                     if (matched is null)
                         return;
-                    key = matched;
+                    string key = matched;
                     if (!row.value!.TryGetValue(key, out string removedId))
                         return;
                     batch.Release(ownership, removedId, entryMember ?? EntryMember(batch, dictionary, entryTypeInfo), rowId);
+                    if (client.TryResolveDictionaryKeyMember(dictionary.CollectionMember, row) is { } keyMember)
+                        batch.Release(ownership, key, keyMember, rowId);
                     dictionary.Remove(key, NeoTimestamp.Now());
+                    NSGetterEvaluator.StoredDictionaryChanged(rowId, ctx);
                     equalityIndex?.Remove(key);
                     NSGetterEvaluator.PreserveStoredEquality(equalityIndex, row, batch.Plan);
                 });
@@ -7446,11 +7559,20 @@ namespace NeoCompose.Runtime
                 {
                     EnsureWritableRow(client, rowId, ownership);
                     NeoWriteBatch.PendingDictionary dictionary = batch.Dictionary(ownership, rowId, ctx, this);
+                    // A target can supply its entry member without resolving the
+                    // pending collection. Releasing a key needs the owner too.
+                    batch.ResolveMembers(dictionary);
                     var row = (ObjectMemberValue)dictionary.Row;
                     JsonMember releaseMember = entryMember ?? EntryMember(batch, dictionary, entryTypeInfo);
                     foreach (string removedId in row.value!.Values)
                         batch.Release(ownership, removedId, releaseMember, rowId);
+                    if (client.TryResolveDictionaryKeyMember(dictionary.CollectionMember, row) is { } keyMember)
+                    {
+                        foreach (string removedKey in row.value.Keys)
+                            batch.Release(ownership, removedKey, keyMember, rowId);
+                    }
                     dictionary.Clear(NeoTimestamp.Now());
+                    NSGetterEvaluator.StoredDictionaryChanged(rowId, ctx);
                     NSGetterEvaluator.InvalidateStoredEquality(client, ownership, rowId);
                 });
             }
@@ -7737,10 +7859,7 @@ namespace NeoCompose.Runtime
                 Snapshot.Clear();
                 ExpressionState = ExpressionResumeState.Immediate;
             }
-            internal int Index
-            {
-                get; set;
-            }
+            internal int Index;
         }
 
         private sealed class ExpressionResumeState

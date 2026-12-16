@@ -396,7 +396,7 @@ namespace NeoCompose.Runtime
                     {
                         if (!TryGetValue(slot.Storage, parentId, out MemberValue? parent))
                             continue;
-                        Member? entry = TryResolveCollectionEntryMember(slot.Member, parent);
+                        Member? entry = IndexedCollectionChild(slot.Member, parent, changed.id);
                         if (entry is null || ChildOwnership(entry, slot.Storage) != changed.scope
                             || (!replacement && entry is ClassMember or ListMember or DictionaryMember))
                             continue;

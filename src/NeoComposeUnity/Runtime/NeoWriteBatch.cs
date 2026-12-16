@@ -812,6 +812,9 @@ namespace NeoCompose.Runtime
                 || !collections.TryGetValue((collection.Ownership, parentId), out PendingCollection? parent))
                 return null;
             ResolveMembers(parent);
+            if (parent.Row is ObjectMemberValue { value: { } pairs } && pairs.ContainsKey(collection.Row.id)
+                && Plan.Client.TryResolveDictionaryKeyMember(parent.CollectionMember, parent.Row) is { } keyMember)
+                return keyMember;
             return parent.EntryMember;
         }
 

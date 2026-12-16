@@ -126,11 +126,11 @@ namespace NeoCompose.Runtime.NeoScript
         internal static void PrepareAssignedCollectionAlias(
             NeoWritePlan plan, Context ctx, NeoValueOwnership ownership,
             string valueId, Member member, object? assigned,
-            IReadOnlyDictionary<string, NeoGenericEnvEntry>? targetEnv = null)
+            IReadOnlyDictionary<string, NeoGenericEnvEntry>? targetEnv = null, bool replacesEntry = false)
         {
-            // A released owner lets go of the collection it replaces, so its
-            // aliases keep the old contents as a released row of their own.
-            if (member is ListMember or DictionaryMember && ctx.client.HeldByReleasedRoot(valueId, ownership))
+            // An overwritten entry (including one read back from a save) or a
+            // released owner's slot leaves its old contents with its aliases.
+            if (member is ListMember or DictionaryMember && (replacesEntry || ctx.client.HeldByReleasedRoot(valueId, ownership)))
                 RetainOwnedAliases(plan, ctx, ownership, valueId, member, null);
             if (member is ListMember list)
                 PrepareAssignedListAlias(plan, ctx, ownership, valueId, list, assigned, targetEnv);
@@ -369,6 +369,8 @@ namespace NeoCompose.Runtime.NeoScript
                 || identity.growing is not { } growing)
                 return false;
             ctx.allocationTracker.ActiveGeneratorRetention?.Mutation(growing, entry);
+            if (growing.Read)
+                InvalidateEnumeration(growing.Snapshot());
             growing.Add(entry);
             return true;
         }

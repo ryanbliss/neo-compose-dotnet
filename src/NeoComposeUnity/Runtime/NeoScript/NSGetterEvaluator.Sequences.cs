@@ -70,7 +70,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (owner is null)
                 return;
-            if (value is GeneratorSequence or RangeSequence or QuerySequence && value is ScriptSequence sequence)
+            if (value is GeneratorSequence or RangeSequence or QuerySequence or CollectionView && value is ScriptSequence sequence)
                 (sequence.Dependencies ??= new()).Attach(owner);
             else if (value is GeneratorCursor or QueryCursor && value is ScriptCursor cursor)
                 (cursor.Dependencies ??= new()).Attach(owner);
@@ -453,13 +453,13 @@ namespace NeoCompose.Runtime.NeoScript
             internal object? Raw => snapshot.Raw(index - 1);
             internal ScriptCollectionCursor(object? collection, TypeInfo elementType, Context ctx) : base(ctx.client, elementType)
             {
-                snapshot.Take(collection, ctx);
+                snapshot.Begin(collection, ctx);
                 // A query reads a Lookup of slot references as a direct query does.
                 slotTarget = SlotSelection(FindRowReference(collection, ctx), ctx, out slotLookup);
             }
             protected override bool Advance(Context ctx, out object? value)
             {
-                if (index >= snapshot.Count)
+                if (!snapshot.MoveNext(ref index))
                 {
                     value = null;
                     return false;
@@ -550,10 +550,10 @@ namespace NeoCompose.Runtime.NeoScript
         /// A collection the runtime builds keeps its type from birth, as a
         /// literal does, so a later variance conversion has a record to keep.
         /// </summary>
-        private static T CreatedCollection<T>(T value, MemberKind kind, TypeInfo? entry, Context ctx, string? keyEnumId = null) where T : class =>
+        private static T CreatedCollection<T>(T value, MemberKind kind, TypeInfo? entry, Context ctx, string? keyEnumId = null, TypeInfo? keyTypeInfo = null) where T : class =>
             entry is null or UnknownTypeInfo
                 ? value
-                : TagSequenceCollectionType(value, new CollectionTypeInfo { type = kind, required = true, keyEnumId = keyEnumId, entryTypeInfo = entry }, ctx);
+                : TagSequenceCollectionType(value, new CollectionTypeInfo { type = kind, required = true, keyEnumId = keyEnumId, keyTypeInfo = keyTypeInfo, entryTypeInfo = entry }, ctx);
 
         /// <summary>A query source's element type; null when it has none.</summary>
         private static TypeInfo? QueryElementType(object? source, Context ctx) => source switch
@@ -585,6 +585,7 @@ namespace NeoCompose.Runtime.NeoScript
                 type = collection.type,
                 required = true,
                 keyEnumId = collection.keyEnumId,
+                keyTypeInfo = collection.keyTypeInfo,
                 entryTypeInfo = collection.entryTypeInfo,
             },
             LookupTypeInfo lookup => new CollectionTypeInfo { type = MemberKind.Set, required = true, entryTypeInfo = lookup.entryTypeInfo },
@@ -698,6 +699,9 @@ namespace NeoCompose.Runtime.NeoScript
                         type = member.kind,
                         required = true,
                         keyEnumId = (member as DictionaryMember)?.keyEnumId,
+                        keyTypeInfo = member is DictionaryMember { keyMemberId: not null } dictionary
+                            ? NeoTypeBindings.ToTypeInfo(DictionaryKeyType(dictionary, client,
+                                client.ReadValue(row.ownership, row.valueId, ref row.node))) : null,
                         entryTypeInfo = entryType,
                     };
                 default:
@@ -729,6 +733,8 @@ namespace NeoCompose.Runtime.NeoScript
             };
             string key;
             TypeInfo? element;
+            if (value is not null && interfaceId is not null && arguments is not null && NeoCollectionContract.IsCollection(interfaceId))
+                return CollectionMatches(value, interfaceId, arguments, ctx);
             if (interfaceId == NeoSequenceContract.Enumerable)
             {
                 key = NeoSequenceContract.EnumerableElement;
@@ -853,8 +859,19 @@ namespace NeoCompose.Runtime.NeoScript
             object? source = EvalPointer(conversion.pointer, scope, ctx);
             if (conversion.optional && source is null)
                 return null;
-            if (conversion.operation == "retainCollectionType")
-                return RetainSequenceCollectionType(source, conversion.collectionType!, ctx);
+            if (conversion.operation is "retainCollectionType" or "readOnlyView" or "mutableView" or "dictionaryPairs")
+            {
+                source = RetainSequenceCollectionType(source, conversion.collectionType!, ctx);
+                if (source is null || conversion.operation == "retainCollectionType")
+                    return source;
+                if (HeldCollectionType(source, ctx) is not CollectionTypeInfo collection)
+                    throw new NSGetterRuntimeError("Expected a collection for a live view.");
+                bool writable = conversion.operation == "mutableView";
+                if (writable && (CollectionRuntimeType(CloseContextType(conversion.collectionType!, ctx)) is not { } declared
+                    || !RuntimeTypesEqual(collection, declared)))
+                    throw new NSGetterRuntimeError("A mutable view requires the collection's exact type.", NeoErrorContract.NeoInvalidCastError);
+                return new CollectionView(ctx.client, source, collection, !writable);
+            }
             if (conversion.operation == "queryEnumerable")
                 return new EnumerableQuery(source, CloseContextType(conversion.elementType, ctx));
             if (conversion.operation == "collectEnumerable" && source is QuerySequence { Order: { } order, Window: null } query)

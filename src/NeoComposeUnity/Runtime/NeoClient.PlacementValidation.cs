@@ -21,8 +21,14 @@ namespace NeoCompose.Runtime
         internal static IEnumerable<string> PlacementChildIds(MemberValue row)
         {
             if (row is ObjectMemberValue { value: not null } obj)
-                foreach (string child in obj.value.Values)
-                    yield return child;
+                foreach (var pair in obj.value)
+                {
+                    // The index only nominates parents. Ownership is confirmed
+                    // against the declaration, including for text matching a row id.
+                    if (obj.classId is null)
+                        yield return pair.Key;
+                    yield return pair.Value;
+                }
             else if (row is ArrayMemberValue { value: not null } array)
                 foreach (string child in array.value)
                     yield return child;
@@ -48,7 +54,11 @@ namespace NeoCompose.Runtime
             {
                 if (objectRow.value is not null)
                     foreach (var pair in objectRow.value)
+                    {
+                        if (objectRow.classId is null)
+                            into.Add(pair.Key);
                         into.Add(pair.Value);
+                    }
                 if (objectRow.constructorArgs is not null)
                     foreach (var pair in objectRow.constructorArgs)
                         if (pair.Value?.Type == JTokenType.String && (string?)pair.Value is string child)
@@ -809,7 +819,9 @@ namespace NeoCompose.Runtime
             bool Owns(MemberValue? row)
             {
                 if (row is ObjectMemberValue obj)
-                    return obj.value is not null && scratch.children.Holds(obj.value, childId);
+                    return obj.value is not null && (scratch.children.Holds(obj.value, childId)
+                        || obj.classId is null && obj.value.ContainsKey(childId)
+                            && TryResolveDictionaryKeyMember(PlannedMember(plan, parentId), obj) is not null);
                 if (row is not ArrayMemberValue { value: not null } array
                     || !scratch.children.Holds(array.value, childId))
                     return false;

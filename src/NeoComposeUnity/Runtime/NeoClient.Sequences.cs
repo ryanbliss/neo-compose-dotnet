@@ -75,7 +75,8 @@ namespace NeoCompose.Runtime
                         ClassMember { DeclaredInterfaceId: { } id } when cursors.Contains(id) => true,
                         ClassMember { TypeArguments: { } arguments } => HasCursorArgument(arguments),
                         ListMember list => ChildContainsCursor(list.entryMemberId),
-                        DictionaryMember dictionary => ChildContainsCursor(dictionary.entryMemberId),
+                        DictionaryMember dictionary => dictionary.keyMemberId is string keyId && ChildContainsCursor(keyId)
+                            || ChildContainsCursor(dictionary.entryMemberId),
                         TupleMember tuple => TupleContainsCursor(tuple),
                         _ => false,
                     };

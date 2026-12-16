@@ -19,7 +19,7 @@ namespace NeoCompose.Tests.P127TypesParity
 
         bool TryWritable<TWritable>(out TWritable writable) where TWritable : class, INeoValueReference;
 
-        NeoReadOnlyList<T> Items { get; }
+        NeoReadOnlyList<T>? Items { get; }
     }
 
     public partial class NlBox<T> : NeoGeneratedClassValue, IReadOnlyNlBox<T>
@@ -75,21 +75,28 @@ namespace NeoCompose.Tests.P127TypesParity
             return TryWritable<NlBox<T>>(out writable);
         }
 
-        public NeoList<T> Items
+        public NeoList<T>? Items
         {
             get
             {
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Items");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoList<T>>("Items", memberNode, out var cached)) return cached;
                 return CacheStoredView("Items", memberNode, new NeoList<T>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Items"), (client, child) => NeoGenericBindings.Resolve<T>(client, (NeoMember)child).Read((NeoMember)child), item => NeoGenericBindings.Resolve<T>(client, writableNode.Get<NeoMemberListWritable>("Items")).Serialize(item), () => ThrowIfReadOnly("NlBox.Items"), () => IsReadOnly));
             }
+            set
+            {
+                ThrowIfReadOnly("NlBox.Items");
+                NeoGeneratedTypesSupport.SetValue(writableNode, "Items", NeoGeneratedTypesSupport.CollectionValue(client, writableNode.Get<NeoMember>("Items"), value));
+            }
         }
 
-        NeoReadOnlyList<T> IReadOnlyNlBox<T>.Items
+        NeoReadOnlyList<T>? IReadOnlyNlBox<T>.Items
         {
             get
             {
                 var memberNode = node.Get<NeoMemberList>("Items");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoReadOnlyList<T>>("Items", memberNode, out var cached)) return cached;
                 return CacheStoredView("Items", memberNode, new NeoReadOnlyList<T>(client, memberNode, (client, child) => NeoGenericBindings.Resolve<T>(client, (NeoMember)child).Read((NeoMember)child)));
             }
@@ -99,7 +106,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoList<T>> Items = new("Items");
+            public static readonly NeoField<NeoList<T>?> Items = new("Items");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()

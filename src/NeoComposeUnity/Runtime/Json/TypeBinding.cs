@@ -619,8 +619,6 @@ namespace NeoCompose.Runtime.Json
         {
             if (methodArity is not int arity)
                 throw new JsonSerializationException($"{subject} is a method type parameter; only a built-in target's parameterTypes hold one.");
-            if (place == Place.DictionaryKey)
-                throw new JsonSerializationException($"{subject} keys a Dictionary by a method type parameter; Dictionary keys are string or an enum.");
             RequireOnly(obj, subject, "kind", "index");
             if (obj["index"] is not JValue { Type: JTokenType.Integer } indexToken)
                 throw new JsonSerializationException($"{subject} needs an integer 'index'.");
@@ -651,8 +649,6 @@ namespace NeoCompose.Runtime.Json
                 throw new JsonSerializationException($"{subject} {violation}.");
             if (head.Names is { } names && names.Count != bindings!.Count)
                 throw new JsonSerializationException($"{subject} labels {names.Count} of its {bindings.Count} elements; a tuple labels each element, \"\" for none.");
-            if (place == Place.DictionaryKey && head.Type is not MemberKind.String and not MemberKind.Enum)
-                throw new JsonSerializationException($"{subject} keys a Dictionary by {NeoTypeNames.Of(TypeBinding.Closed(head, bindings))}; Dictionary keys are string or an enum.");
             if (place == Place.DictionaryKey && !head.Required)
                 throw new JsonSerializationException($"{subject} keys a Dictionary by a nullable type.");
             return TypeBinding.Closed(head, bindings);

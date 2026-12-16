@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "projectId": "project-id",
-  "codegenRevision": "da7e051bff488db1811e2d3d59f3489329d95e47b72ba8b9c72d9876f1fecd9f",
+  "codegenRevision": "9ee3bee57105af8c55ef8232be70f676b8ee9aa40a44a274c0960652b85f317c",
   "files": [
     {
       "id": "class:root-assets-class-id",
@@ -11,7 +11,7 @@
     {
       "id": "class:7c65c604-6d90-4517-b648-b047a2feadec",
       "path": "Generated/Classes/Ci.g.cs",
-      "hash": "c43698570fddedf180fcb9d84d530604e20a3a140d7ae64b403f1d0df243040f"
+      "hash": "0c1dcd82bdcbb884edbdb8e86e902822454df91193533b6df0029fa52dda1c55"
     },
     {
       "id": "class:8205e3cb-ff3d-45c1-ac0c-cae29b6759c7",
@@ -431,7 +431,7 @@
     {
       "id": "project:factories",
       "path": "Generated/TestProjectNeo.Factories.g.cs",
-      "hash": "aee08fec72975455de2ab5e0d2cab59c3d5b7b3d15b2a0382b3ec9856c3ec4d1"
+      "hash": "fcd32557f2432e2b53a55a0ffe29552523b6575f2900f26dcd0a09f7047b8bb4"
     },
     {
       "id": "project:functions",

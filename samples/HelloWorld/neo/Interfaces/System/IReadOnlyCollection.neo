@@ -1,0 +1,10 @@
+/// Counts and enumerates a collection.
+@id("system_ad6eae46-7c2e-4916-bc6d-94dc7aaedc88")
+@system(kind: .ScriptRuntime)
+interface IReadOnlyCollection<
+  @id("system_5f0a2efb-acfb-4c9a-bb23-cd86eecfb963")
+  out T
+> : IEnumerable<T> {
+  @id("system_52e75668-72dd-4320-880b-4dfaa35bc9d3")
+  int Count { get; }
+}

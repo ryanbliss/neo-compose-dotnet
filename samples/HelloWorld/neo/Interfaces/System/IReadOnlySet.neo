@@ -1,0 +1,28 @@
+/// Tests membership and compares sets using the source comparer.
+@id("system_c9a6d7bb-4cc5-404e-8097-a164d09c9d86")
+@system(kind: .ScriptRuntime)
+interface IReadOnlySet<
+  @id("system_a70b7cde-5a77-420f-b3b5-714a63e3e5b5")
+  T
+> : IReadOnlyCollection<T> {
+  @id("system_4c837835-204b-4a38-a9ef-e8eef5bcbbd5")
+  bool Contains(T item);
+
+  @id("system_1abf9574-8c10-4129-a9b7-c791ce209cce")
+  bool IsSubsetOf(IEnumerable<T> other);
+
+  @id("system_f2f77209-f734-40c7-a25d-b85715ef961e")
+  bool IsProperSubsetOf(IEnumerable<T> other);
+
+  @id("system_5e2a5d0f-d891-4dcf-ab0d-4aa050861130")
+  bool IsSupersetOf(IEnumerable<T> other);
+
+  @id("system_c20bce56-d219-4d3c-aba6-b31aa178c26f")
+  bool IsProperSupersetOf(IEnumerable<T> other);
+
+  @id("system_ed831d9d-c6d3-4acc-81a4-0b30f40f878b")
+  bool Overlaps(IEnumerable<T> other);
+
+  @id("system_c26c4244-634a-4906-8a26-85ce9c084893")
+  bool SetEquals(IEnumerable<T> other);
+}

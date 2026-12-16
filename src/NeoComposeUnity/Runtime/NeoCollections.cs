@@ -18,8 +18,12 @@ namespace NeoCompose.Runtime
         internal static bool Equal(T left, T right)
         {
             if (CanHaveClassIdentity && left is NeoGeneratedClassValue a && right is NeoGeneratedClassValue b)
-                return ReferenceEquals(a, b)
-                    || (ReferenceEquals(a.Client, b.Client) && a.valueId is { } id && id == b.valueId);
+            {
+                if (!ReferenceEquals(a.Client, b.Client))
+                    return false;
+                if (ReferenceEquals(a, b) || (a.valueId is { } id && id == b.valueId))
+                    return true;
+            }
             return EqualityComparer<T>.Default.Equals(left, right);
         }
     }
@@ -143,6 +147,7 @@ namespace NeoCompose.Runtime
     {
         protected readonly NeoClient client;
         private NeoMemberList? nodeStore;
+        private protected NeoReadOnlyList<T>? readOnlyView;
         protected readonly Func<NeoClient, NeoMember, T> createItem;
         /// <summary>The pending view whose List slot this list reads until it attaches.</summary>
         private readonly NeoGeneratedClassValue? detachedOwner;
@@ -181,7 +186,13 @@ namespace NeoCompose.Runtime
         protected NeoMemberList node
         {
             get => nodeStore ??= detachedOwner!.WritableBackingNode.Get<NeoMemberListWritable>(detachedKey!);
-            set => nodeStore = value;
+            set
+            {
+                nodeStore = value;
+                // The first write can bind an initially absent member to a new node.
+                if (readOnlyView is not null)
+                    readOnlyView.nodeStore = value;
+            }
         }
 
         private object?[]? DetachedEntries() =>
@@ -265,7 +276,7 @@ namespace NeoCompose.Runtime
             return -1;
         }
 
-        public int Count => DetachedEntries() is { } entries ? entries.Length : node.Count;
+        public int Count => DetachedEntries() is { } entries ? entries.Length : node.PendingSetCount ?? node.Count;
 
         NeoClient INeoCollectionView.CollectionClient => client;
         NeoMember? INeoCollectionView.CollectionNode => node;
@@ -424,6 +435,9 @@ namespace NeoCompose.Runtime
 
         public bool IsReadOnly => isReadOnly?.Invoke() ?? false;
 
+        public NeoReadOnlyList<T> AsReadOnly() =>
+            readOnlyView ??= new NeoReadOnlyList<T>(client, node, createItem);
+
         public void Add(T item) => RequireWritableNode().AddSerialized(serializeItem(item));
 
         public void Clear()
@@ -466,6 +480,7 @@ namespace NeoCompose.Runtime
     {
         protected readonly NeoClient client;
         protected NeoMemberDictionary node;
+        private NeoReadOnlyDictionary<T>? readOnlyView;
         protected readonly Func<NeoClient, NeoMember, T> createItem;
 
         public NeoReadOnlyDictionary(
@@ -476,6 +491,16 @@ namespace NeoCompose.Runtime
             this.client = client;
             this.node = node;
             this.createItem = createItem;
+        }
+
+        public NeoReadOnlyDictionary<T> AsReadOnly() =>
+            readOnlyView ??= new NeoReadOnlyDictionary<T>(client, node, createItem);
+
+        private protected void BindWritableNode(NeoMemberDictionary writable)
+        {
+            node = writable;
+            if (readOnlyView is not null)
+                readOnlyView.node = writable;
         }
 
         /// <summary>
@@ -491,7 +516,7 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// Attaches a change subscription for an outer collection that
-        /// delegates its storage to this one (the enum-keyed two-arity
+        /// delegates its storage to this one (the typed two-arity
         /// wrappers), so the outer surface can offer the same
         /// <c>OnChanged</c> shape without reaching into the node.
         /// </summary>
@@ -505,6 +530,14 @@ namespace NeoCompose.Runtime
         public IEqualityComparer<string> Comparer => node.DictionaryComparer<string>();
 
         internal IEqualityComparer<TKey> KeyComparer<TKey>() => node.DictionaryComparer<TKey>();
+
+        internal TKey ReadKey<TKey>(string slot)
+        {
+            var child = node.KeyNode(slot);
+            return NeoGenericBindings.ResolveForMember<TKey>(client, child.member, child).Read(child);
+        }
+
+        internal bool HasKey(object key) => node.TryGetByKey(key, out _);
 
         public T this[string key] => createItem(client, node[key]);
 
@@ -552,14 +585,26 @@ namespace NeoCompose.Runtime
 
         public bool ContainsKey(string key) => node.ContainsKey(key);
 
+        public bool ContainsValue(T value)
+        {
+            foreach (var pair in this)
+            {
+                if (NeoCollectionValueEquality<T>.Equal(pair.Value, value))
+                    return true;
+            }
+            return false;
+        }
+
         public Enumerator GetEnumerator() => new(this, node.ChildEnumerator());
 
         IEnumerator<KeyValuePair<string, T>> IEnumerable<KeyValuePair<string, T>>.GetEnumerator() =>
             GetEnumerator();
 
-        public bool TryGetValue(string key, out T value)
+        public bool TryGetValue(string key, [MaybeNullWhen(false)] out T value) => TryRead(key, out value);
+
+        internal bool TryRead(object key, [MaybeNullWhen(false)] out T value)
         {
-            if (node.TryGet<NeoMember>(key, out NeoMember? child))
+            if (node.TryGetByKey(key, out NeoMember? child))
             {
                 value = createItem(client, child);
                 return true;
@@ -660,7 +705,7 @@ namespace NeoCompose.Runtime
         {
             beforeWrite?.Invoke();
             var writableNode = getWritableNode();
-            node = writableNode;
+            BindWritableNode(writableNode);
             return writableNode;
         }
 
@@ -694,7 +739,12 @@ namespace NeoCompose.Runtime
 
         public bool IsReadOnly => isReadOnly?.Invoke() ?? false;
 
-        public void Add(string key, T value) => RequireWritableNode().SetSerialized(key, serializeItem(value), addOnly: true);
+        public void Add(string key, T value) => SetKey(key, value, addOnly: true);
+
+        internal void SetKey(object key, T value, bool addOnly = false) =>
+            RequireWritableNode().SetSerialized(key, serializeItem(value), addOnly);
+
+        internal bool RemoveKey(object key) => RequireWritableNode().RemoveSerialized(key);
 
         public void Add(KeyValuePair<string, T> item) => Add(item.Key, item.Value);
 
@@ -702,7 +752,7 @@ namespace NeoCompose.Runtime
 
         public bool Contains(KeyValuePair<string, T> item)
         {
-            if (!TryGetValue(item.Key, out T existing))
+            if (!TryGetValue(item.Key, out var existing))
                 return false;
             return NeoCollectionValueEquality<T>.Equal(existing, item.Value);
         }
@@ -728,28 +778,15 @@ namespace NeoCompose.Runtime
     }
 
     /// <summary>
-    /// Read-only view over an enum-keyed Dictionary member
-    /// (specs/dictionary-key-classes.md §9). Same-name two-arity sibling of
-    /// <see cref="NeoReadOnlyDictionary{T}"/> (the
-    /// <c>System.Collections.Generic</c> arity precedent):
-    /// <typeparamref name="TKey"/> is a generated enum and every key crosses
-    /// the boundary through the codec supplied at construction
-    /// (<c>fromOptionId</c> / <c>toOptionId</c>). Storage is NOT forked — all
-    /// reads delegate to a single-arity <see cref="NeoReadOnlyDictionary{T}"/>
-    /// over the same node, whose keys are the option-id strings on the wire.
-    /// <see cref="Keys"/> and enumeration materialize keys via
-    /// <c>fromOptionId</c>, so stale option ids (option deleted with "keep
-    /// orphaned") become undeclared enum values exactly like dangling Enum
-    /// values do.
-    /// Enumeration order is the underlying record order (the web UI's
-    /// enum-option-order sort is display-only).
+    /// A typed dictionary. Enum keys use their option ids, other keys use
+    /// owned key rows. Both share the string dictionary's value storage.
     /// </summary>
     public class NeoReadOnlyDictionary<TKey, TValue> : IReadOnlyDictionary<TKey, TValue>, INeoCollectionView
-        where TKey : struct, System.Enum
+        where TKey : notnull
     {
         protected readonly NeoReadOnlyDictionary<TValue> entries;
         protected readonly Func<string, TKey> fromOptionId;
-        protected readonly Func<TKey, string> toOptionId;
+        protected readonly Func<TKey, string>? toOptionId;
 
         public IEqualityComparer<TKey> Comparer => entries.KeyComparer<TKey>();
 
@@ -757,8 +794,8 @@ namespace NeoCompose.Runtime
             NeoClient client,
             NeoMemberDictionary node,
             Func<NeoClient, NeoMember, TValue> createItem,
-            Func<string, TKey> fromOptionId,
-            Func<TKey, string> toOptionId)
+            Func<string, TKey>? fromOptionId = null,
+            Func<TKey, string>? toOptionId = null)
             : this(
                 new NeoReadOnlyDictionary<TValue>(client, node, createItem),
                 fromOptionId,
@@ -768,12 +805,14 @@ namespace NeoCompose.Runtime
 
         protected NeoReadOnlyDictionary(
             NeoReadOnlyDictionary<TValue> entries,
-            Func<string, TKey> fromOptionId,
-            Func<TKey, string> toOptionId)
+            Func<string, TKey>? fromOptionId = null,
+            Func<TKey, string>? toOptionId = null)
         {
             this.entries = entries ?? throw new ArgumentNullException(nameof(entries));
-            this.fromOptionId = fromOptionId ?? throw new ArgumentNullException(nameof(fromOptionId));
-            this.toOptionId = toOptionId ?? throw new ArgumentNullException(nameof(toOptionId));
+            if ((fromOptionId is null) != (toOptionId is null))
+                throw new ArgumentException("Both enum key conversions must be supplied together.");
+            this.fromOptionId = fromOptionId ?? entries.ReadKey<TKey>;
+            this.toOptionId = toOptionId;
         }
 
         /// <summary>
@@ -788,7 +827,10 @@ namespace NeoCompose.Runtime
             return entries.WatchNode(this, handler);
         }
 
-        public TValue this[TKey key] => entries[toOptionId(key)];
+        protected object LookupKey(TKey key) => toOptionId is null ? key : toOptionId(key);
+
+        public TValue this[TKey key] => TryGetValue(key, out var value)
+            ? value : throw new KeyNotFoundException();
 
         public IEnumerable<TKey> Keys
         {
@@ -823,10 +865,15 @@ namespace NeoCompose.Runtime
             return false;
         }
 
-        public bool ContainsKey(TKey key) => entries.ContainsKey(toOptionId(key));
+        public NeoReadOnlyDictionary<TKey, TValue> AsReadOnly() =>
+            new(entries.AsReadOnly(), toOptionId is null ? null : fromOptionId, toOptionId);
 
-        public bool TryGetValue(TKey key, out TValue value) =>
-            entries.TryGetValue(toOptionId(key), out value);
+        public bool ContainsValue(TValue value) => entries.ContainsValue(value);
+
+        public bool ContainsKey(TKey key) => entries.HasKey(LookupKey(key));
+
+        public bool TryGetValue(TKey key, [MaybeNullWhen(false)] out TValue value) =>
+            entries.TryRead(LookupKey(key), out value);
 
         public Enumerator GetEnumerator() => new(entries.GetEnumerator(), fromOptionId);
 
@@ -876,15 +923,12 @@ namespace NeoCompose.Runtime
     }
 
     /// <summary>
-    /// Writable enum-keyed Dictionary wrapper — the two-arity sibling of
-    /// <see cref="NeoDictionary{T}"/>. All mutations delegate key-wise
-    /// (via the key codec) to a single-arity <see cref="NeoDictionary{T}"/>
-    /// over the same node; see <see cref="NeoReadOnlyDictionary{TKey, TValue}"/>
-    /// for the delegation and stale-key semantics.
+    /// Writable typed dictionary. Its underlying node owns lookup, key
+    /// materialization and change notifications for both key encodings.
     /// </summary>
     public class NeoDictionary<TKey, TValue>
         : NeoReadOnlyDictionary<TKey, TValue>, IDictionary<TKey, TValue>
-        where TKey : struct, System.Enum
+        where TKey : notnull
     {
         private readonly NeoDictionary<TValue> writableEntries;
 
@@ -893,8 +937,8 @@ namespace NeoCompose.Runtime
             NeoMemberDictionaryWritable node,
             Func<NeoClient, NeoMember, TValue> createItem,
             Func<TValue, NeoValueWritePayload?> serializeItem,
-            Func<string, TKey> fromOptionId,
-            Func<TKey, string> toOptionId)
+            Func<string, TKey>? fromOptionId = null,
+            Func<TKey, string>? toOptionId = null)
             : this(
                 new NeoDictionary<TValue>(client, node, createItem, serializeItem),
                 fromOptionId,
@@ -908,8 +952,8 @@ namespace NeoCompose.Runtime
             Func<NeoMemberDictionaryWritable> getWritableNode,
             Func<NeoClient, NeoMember, TValue> createItem,
             Func<TValue, NeoValueWritePayload?> serializeItem,
-            Func<string, TKey> fromOptionId,
-            Func<TKey, string> toOptionId,
+            Func<string, TKey>? fromOptionId = null,
+            Func<TKey, string>? toOptionId = null,
             Action? beforeWrite = null,
             Func<bool>? isReadOnly = null)
             : this(
@@ -928,8 +972,8 @@ namespace NeoCompose.Runtime
 
         private NeoDictionary(
             NeoDictionary<TValue> entries,
-            Func<string, TKey> fromOptionId,
-            Func<TKey, string> toOptionId)
+            Func<string, TKey>? fromOptionId = null,
+            Func<TKey, string>? toOptionId = null)
             : base(entries, fromOptionId, toOptionId)
         {
             writableEntries = entries;
@@ -938,7 +982,7 @@ namespace NeoCompose.Runtime
         public new TValue this[TKey key]
         {
             get => base[key];
-            set => writableEntries[toOptionId(key)] = value;
+            set => writableEntries.SetKey(LookupKey(key), value);
         }
 
         public new ICollection<TKey> Keys
@@ -957,15 +1001,14 @@ namespace NeoCompose.Runtime
         public bool IsReadOnly => writableEntries.IsReadOnly;
 
         public void Add(TKey key, TValue value) =>
-            writableEntries.Add(toOptionId(key), value);
+            writableEntries.SetKey(LookupKey(key), value, addOnly: true);
 
         public void Add(KeyValuePair<TKey, TValue> item) => Add(item.Key, item.Value);
 
         public void Clear() => writableEntries.Clear();
 
         public bool Contains(KeyValuePair<TKey, TValue> item) =>
-            writableEntries.Contains(
-                new KeyValuePair<string, TValue>(toOptionId(item.Key), item.Value));
+            TryGetValue(item.Key, out var existing) && NeoCollectionValueEquality<TValue>.Equal(existing, item.Value);
 
         public void CopyTo(KeyValuePair<TKey, TValue>[] array, int arrayIndex)
         {
@@ -977,7 +1020,7 @@ namespace NeoCompose.Runtime
             }
         }
 
-        public bool Remove(TKey key) => writableEntries.Remove(toOptionId(key));
+        public bool Remove(TKey key) => writableEntries.RemoveKey(LookupKey(key));
 
         public bool Remove(KeyValuePair<TKey, TValue> item)
         {
@@ -987,10 +1030,21 @@ namespace NeoCompose.Runtime
         }
     }
 
-    public class NeoReadOnlyLookupSet<T> : INeoReadOnlySet<T>, INeoCollectionView
+    internal sealed class NeoSelectionComparer<T> : IEqualityComparer<T>
+    {
+        internal static readonly NeoSelectionComparer<T> Instance = new();
+
+        public bool Equals(T? x, T? y) =>
+            ReferenceEquals(x, y) || (NeoGeneratedTypesSupport.ValueId(x) is { } id && id == NeoGeneratedTypesSupport.ValueId(y));
+
+        public int GetHashCode(T item) => NeoGeneratedTypesSupport.ValueId(item)?.GetHashCode() ?? 0;
+    }
+
+    public class NeoReadOnlyLookupSet<T> : INeoReadOnlySet<T>, INeoCollectionView, INeoKeyedSet<T>
     {
         protected readonly NeoClient client;
         protected NeoMemberLookup node;
+        private NeoReadOnlyLookupSet<T>? readOnlyView;
         private readonly Func<NeoMember, T>? createItem;
         // P112 §8. A value slot has no node to resolve, so its item is made from the id.
         private readonly Func<string, T>? createFromId;
@@ -1015,6 +1069,18 @@ namespace NeoCompose.Runtime
             this.createFromId = createFromId;
         }
 
+        public NeoReadOnlyLookupSet<T> AsReadOnly() =>
+            readOnlyView ??= createFromId is not null
+                ? new NeoReadOnlyLookupSet<T>(client, node, createFromId)
+                : new NeoReadOnlyLookupSet<T>(client, node, createItem!);
+
+        private protected void BindWritableNode(NeoMemberLookup writable)
+        {
+            node = writable;
+            if (readOnlyView is not null)
+                readOnlyView.node = writable;
+        }
+
         /// <summary>
         /// Subscribes to any change to this lookup set's selection. Mirrors
         /// the generated field subscription shape: the handler receives the
@@ -1026,7 +1092,7 @@ namespace NeoCompose.Runtime
             return NeoCollectionSubscription.Watch(node, client, this, handler);
         }
 
-        public int Count => node.Selected().Length;
+        public int Count => node.PendingSetCount ?? node.Selected().Length;
 
         NeoClient INeoCollectionView.CollectionClient => client;
         NeoMember? INeoCollectionView.CollectionNode => node;
@@ -1063,6 +1129,41 @@ namespace NeoCompose.Runtime
             string? valueId = NeoGeneratedTypesSupport.ValueId(item);
             return valueId is not null && Contains(valueId);
         }
+
+        public IEqualityComparer<T> Comparer => NeoSelectionComparer<T>.Instance;
+
+        public bool TryGetValue(T equalValue, [MaybeNullWhen(false)] out T actualValue)
+        {
+            var ids = node.Selected();
+            int index = NeoGeneratedTypesSupport.ValueId(equalValue) is { } id ? Array.IndexOf(ids, id) : -1;
+            if (index >= 0)
+            {
+                actualValue = createFromId is { } fromId
+                    ? fromId(ids[index])
+                    : createItem!(node.ResolveSelectedAt(index, ids[index], node.ResolveSelectionScope(out var ownership), ownership));
+                return true;
+            }
+            actualValue = default;
+            return false;
+        }
+
+        string? INeoKeyedSet<T>.KeyOf(T item) => NeoGeneratedTypesSupport.ValueId(item);
+
+        bool INeoKeyedSet<T>.HoldsKey(string key) => Contains(key);
+
+        List<string> INeoKeyedSet<T>.EntryKeys() => new(node.Selected());
+
+        public bool IsSubsetOf(IEnumerable<T> other) => NeoSetAlgebra.IsSubsetOf(this, other);
+
+        public bool IsProperSubsetOf(IEnumerable<T> other) => NeoSetAlgebra.IsProperSubsetOf(this, other);
+
+        public bool IsSupersetOf(IEnumerable<T> other) => NeoSetAlgebra.IsSupersetOf(this, other);
+
+        public bool IsProperSupersetOf(IEnumerable<T> other) => NeoSetAlgebra.IsProperSupersetOf(this, other);
+
+        public bool Overlaps(IEnumerable<T> other) => NeoSetAlgebra.Overlaps(this, other);
+
+        public bool SetEquals(IEnumerable<T> other) => NeoSetAlgebra.SetEquals(this, other);
 
         public Enumerator GetEnumerator() => new(this, node.Selected());
 
@@ -1118,7 +1219,7 @@ namespace NeoCompose.Runtime
         }
     }
 
-    public class NeoLookupSet<T> : NeoReadOnlyLookupSet<T>, ICollection<T>
+    public class NeoLookupSet<T> : NeoReadOnlyLookupSet<T>, ISet<T>, INeoMutableKeyedSet<T>
     {
         private readonly Func<NeoMemberLookupWritable> getWritableNode;
         private readonly Action? beforeWrite;
@@ -1164,18 +1265,17 @@ namespace NeoCompose.Runtime
         {
             beforeWrite?.Invoke();
             var writableNode = getWritableNode();
-            node = writableNode;
+            BindWritableNode(writableNode);
             return writableNode;
         }
 
         public bool IsReadOnly => isReadOnly?.Invoke() ?? false;
 
-        public void Add(T item)
+        public bool Add(T item)
         {
             if (item is NeoReference reference)
             {
-                RequireWritableNode().Add(reference);
-                return;
+                return RequireWritableNode().Add(reference);
             }
             string? valueId = NeoGeneratedTypesSupport.ValueId(item);
             if (valueId is null)
@@ -1183,21 +1283,33 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException(
                     "Lookup set item must be a generated Neo value reference.");
             }
-            RequireWritableNode().Add(valueId);
+            return RequireWritableNode().Add(valueId);
         }
+
+        void ICollection<T>.Add(T item) => Add(item);
 
         public bool Add(string valueId) => RequireWritableNode().Add(valueId);
 
         public void Clear() => RequireWritableNode().Clear();
 
-        public void CopyTo(T[] array, int arrayIndex)
+        public void CopyTo(T[] array, int arrayIndex) => this.CopyTo(array, arrayIndex, Count);
+
+        public int RemoveWhere(Predicate<T> match) => NeoSetAlgebra.RemoveWhere(this, match);
+
+        public void UnionWith(IEnumerable<T> other) => NeoSetAlgebra.UnionWith(this, other);
+
+        public void ExceptWith(IEnumerable<T> other) => NeoSetAlgebra.ExceptWith(this, other);
+
+        public void IntersectWith(IEnumerable<T> other) => NeoSetAlgebra.IntersectWith(this, other);
+
+        public void SymmetricExceptWith(IEnumerable<T> other) => NeoSetAlgebra.SymmetricExceptWith(this, other);
+
+        void INeoMutableKeyedSet<T>.RemoveKeys(IEnumerable<string> keys)
         {
-            if (array is null)
-                throw new ArgumentNullException(nameof(array));
-            foreach (var item in this)
-            {
-                array[arrayIndex++] = item;
-            }
+            var ids = node.Selected();
+            var next = NeoSetAlgebra.Excluding(ids, keys);
+            if (next.Length < ids.Length)
+                RequireWritableNode().Set(next);
         }
 
         public bool Remove(T item)
@@ -1215,15 +1327,26 @@ namespace NeoCompose.Runtime
     /// non-generic and resolves the stored <c>dialogueId</c>s directly (no
     /// collection <c>GetSelected()</c> walk). See spec §5.3.
     /// </summary>
-    public class NeoReadOnlyDialogueReferenceSet : INeoReadOnlySet<NeoDialogueReference>, INeoCollectionView
+    public class NeoReadOnlyDialogueReferenceSet : INeoReadOnlySet<NeoDialogueReference>, INeoCollectionView, INeoKeyedSet<NeoDialogueReference>
     {
         protected readonly NeoClient client;
         protected NeoMemberDialogueLookup node;
+        private NeoReadOnlyDialogueReferenceSet? readOnlyView;
 
         public NeoReadOnlyDialogueReferenceSet(NeoClient client, NeoMemberDialogueLookup node)
         {
             this.client = client;
             this.node = node;
+        }
+
+        public NeoReadOnlyDialogueReferenceSet AsReadOnly() =>
+            readOnlyView ??= new NeoReadOnlyDialogueReferenceSet(client, node);
+
+        private protected void BindWritableNode(NeoMemberDialogueLookup writable)
+        {
+            node = writable;
+            if (readOnlyView is not null)
+                readOnlyView.node = writable;
         }
 
         /// <summary>
@@ -1235,7 +1358,7 @@ namespace NeoCompose.Runtime
             return NeoCollectionSubscription.Watch(node, client, this, handler);
         }
 
-        public int Count => node.Selected().Length;
+        public int Count => node.PendingSetCount ?? node.Selected().Length;
 
         NeoClient INeoCollectionView.CollectionClient => client;
         NeoMember? INeoCollectionView.CollectionNode => node;
@@ -1269,6 +1392,39 @@ namespace NeoCompose.Runtime
 
         public bool Contains(NeoDialogueReference item) =>
             item is not null && Contains(item.Id);
+
+        public IEqualityComparer<NeoDialogueReference> Comparer => NeoSelectionComparer<NeoDialogueReference>.Instance;
+
+        public bool TryGetValue(NeoDialogueReference equalValue, [MaybeNullWhen(false)] out NeoDialogueReference actualValue)
+        {
+            var ids = node.Selected();
+            int index = NeoGeneratedTypesSupport.ValueId(equalValue) is { } id ? Array.IndexOf(ids, id) : -1;
+            if (index >= 0)
+            {
+                actualValue = new NeoDialogueReference(client, ids[index]);
+                return true;
+            }
+            actualValue = default;
+            return false;
+        }
+
+        string? INeoKeyedSet<NeoDialogueReference>.KeyOf(NeoDialogueReference item) => NeoGeneratedTypesSupport.ValueId(item);
+
+        bool INeoKeyedSet<NeoDialogueReference>.HoldsKey(string key) => Contains(key);
+
+        List<string> INeoKeyedSet<NeoDialogueReference>.EntryKeys() => new(node.Selected());
+
+        public bool IsSubsetOf(IEnumerable<NeoDialogueReference> other) => NeoSetAlgebra.IsSubsetOf(this, other);
+
+        public bool IsProperSubsetOf(IEnumerable<NeoDialogueReference> other) => NeoSetAlgebra.IsProperSubsetOf(this, other);
+
+        public bool IsSupersetOf(IEnumerable<NeoDialogueReference> other) => NeoSetAlgebra.IsSupersetOf(this, other);
+
+        public bool IsProperSupersetOf(IEnumerable<NeoDialogueReference> other) => NeoSetAlgebra.IsProperSupersetOf(this, other);
+
+        public bool Overlaps(IEnumerable<NeoDialogueReference> other) => NeoSetAlgebra.Overlaps(this, other);
+
+        public bool SetEquals(IEnumerable<NeoDialogueReference> other) => NeoSetAlgebra.SetEquals(this, other);
 
         public Enumerator GetEnumerator() => new(client, node.Selected());
 
@@ -1317,7 +1473,7 @@ namespace NeoCompose.Runtime
     }
 
     public class NeoDialogueReferenceSet
-        : NeoReadOnlyDialogueReferenceSet, ICollection<NeoDialogueReference>
+        : NeoReadOnlyDialogueReferenceSet, ISet<NeoDialogueReference>, INeoMutableKeyedSet<NeoDialogueReference>
     {
         private readonly Func<NeoMemberDialogueLookupWritable> getWritableNode;
         private readonly Action? beforeWrite;
@@ -1347,32 +1503,44 @@ namespace NeoCompose.Runtime
         {
             beforeWrite?.Invoke();
             var writableNode = getWritableNode();
-            node = writableNode;
+            BindWritableNode(writableNode);
             return writableNode;
         }
 
         public bool IsReadOnly => isReadOnly?.Invoke() ?? false;
 
-        public void Add(NeoDialogueReference item)
+        public bool Add(NeoDialogueReference item)
         {
             if (item is null)
                 throw new ArgumentNullException(nameof(item));
             // The writable node enforces the dialogueGroupId scope.
-            RequireWritableNode().Add(item.Id);
+            return RequireWritableNode().Add(item.Id);
         }
+
+        void ICollection<NeoDialogueReference>.Add(NeoDialogueReference item) => Add(item);
 
         public bool Add(string dialogueId) => RequireWritableNode().Add(dialogueId);
 
         public void Clear() => RequireWritableNode().Clear();
 
-        public void CopyTo(NeoDialogueReference[] array, int arrayIndex)
+        public void CopyTo(NeoDialogueReference[] array, int arrayIndex) => this.CopyTo(array, arrayIndex, Count);
+
+        public int RemoveWhere(Predicate<NeoDialogueReference> match) => NeoSetAlgebra.RemoveWhere(this, match);
+
+        public void UnionWith(IEnumerable<NeoDialogueReference> other) => NeoSetAlgebra.UnionWith(this, other);
+
+        public void ExceptWith(IEnumerable<NeoDialogueReference> other) => NeoSetAlgebra.ExceptWith(this, other);
+
+        public void IntersectWith(IEnumerable<NeoDialogueReference> other) => NeoSetAlgebra.IntersectWith(this, other);
+
+        public void SymmetricExceptWith(IEnumerable<NeoDialogueReference> other) => NeoSetAlgebra.SymmetricExceptWith(this, other);
+
+        void INeoMutableKeyedSet<NeoDialogueReference>.RemoveKeys(IEnumerable<string> keys)
         {
-            if (array is null)
-                throw new ArgumentNullException(nameof(array));
-            foreach (var item in this)
-            {
-                array[arrayIndex++] = item;
-            }
+            var ids = node.Selected();
+            var next = NeoSetAlgebra.Excluding(ids, keys);
+            if (next.Length < ids.Length)
+                RequireWritableNode().Set(next);
         }
 
         public bool Remove(NeoDialogueReference item) =>

@@ -15,7 +15,7 @@ namespace NeoCompose.Runtime.Json
     // omitted by exporters.
     public enum NeoClassModifierKind
     {
-        Open = 0, Abstract = 1, Sealed = 2, Closed = 3
+        Open = 0, Abstract = 1, Sealed = 2, Closed = 3, Record = 4
     }
     public enum NeoClassVisibilityKind
     {
@@ -44,7 +44,7 @@ namespace NeoCompose.Runtime.Json
     }
     public enum NeoDictionaryKeyKind
     {
-        String = 0, Enum = 1
+        String = 0, Enum = 1, Value = 2
     }
     public enum NeoListKind
     {
@@ -403,6 +403,7 @@ namespace NeoCompose.Runtime.Json
             "collectionMemberId",
             "entryMemberId",
             "keyEnumId",
+            "keyMemberId",
             "classId",
             "interfaceId",
             "interfaceArguments",

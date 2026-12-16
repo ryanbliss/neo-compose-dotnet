@@ -34,7 +34,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "3a442658-28bc-45d7-97bd-451dd447829a" => new GDE<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "ae1425d3-3cff-4673-abf3-5bf678dc06ee" => new GDE<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GDE' without a concrete client type id."),
                 };
             });
@@ -47,7 +47,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "3a442658-28bc-45d7-97bd-451dd447829a" => new GDE<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "ae1425d3-3cff-4673-abf3-5bf678dc06ee" => new GDE<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GDE' without a concrete client type id."),
                 };
             });
@@ -76,14 +76,14 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         int global::System.IComparable<GDE<T>>.CompareTo(GDE<T> otherArgument)
         {
             var o = (IReadOnlyGDE<T>?)(object)otherArgument!;
-            var result = InvokeFunction("CompareTo#8c2c6ef0-5ea4-4ed9-b445-07f93c4911e2", (object?)(o));
+            var result = InvokeFunction("CompareTo#ebba2973-2da3-4585-bbb3-8b6e619734a1", (object?)(o));
             return Convert.ToInt32(result);
         }
 
         int IX<GDE<T>>.X(GDE<T> oArgument)
         {
             var o = (IReadOnlyGDE<T>)(object)oArgument!;
-            var result = InvokeFunction("X#85c7cdb4-cf6b-4600-b87e-b42c617ef70f", (object?)(o));
+            var result = InvokeFunction("X#14649e7e-e509-4079-89e5-c1d8c31d4667", (object?)(o));
             return Convert.ToInt32(result);
         }
 

@@ -54,7 +54,7 @@ namespace NeoCompose.Tests.InterfaceParity
         }
 
         internal Player(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "ffcdc931-aa45-44d7-86e1-f4225f5573e8", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "112b9483-3eef-449b-a068-791f96bf4a1d", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -73,18 +73,18 @@ namespace NeoCompose.Tests.InterfaceParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "ffcdc931-aa45-44d7-86e1-f4225f5573e8",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pouch", "863bb975-842b-4093-9239-cafc0e1094ba", Pouch),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Racks", "fb6577f9-13e9-4db4-a449-74dc6ca16ecd", Racks),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("ByName", "82b644a1-4e04-489a-abf6-3db4f11041d2", ByName),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Boxed", "5d2dbbed-db17-4542-9b2e-6a7ed6f959e6", Boxed),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Favorite", "4fd2e0f4-fd26-4826-b494-c0145923116c", Favorite),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("SeedShelf", "33e3725a-6024-4539-b203-9334724749df", SeedShelf),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Tools", "2052b8d1-9bd7-4eb1-89c3-ba5709843927", Tools),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("ToolFrames", "e5fcb4fa-f236-4e9d-bb4d-d05ecd70b84d", ToolFrames),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("VectorFrames", "e279590c-b754-4e52-ad5a-aeb35a1b1549", VectorFrames),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Sack", "55a947f1-3473-42f2-a5a1-5c99b0d23789", Sack),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Stocked", "423a3f8c-77bf-4856-a2a6-b299084ac593", Stocked)
+                "112b9483-3eef-449b-a068-791f96bf4a1d",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Pouch", "f9f9f820-4b2b-4549-81cd-1b365dbde747", Pouch),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Racks", "cd9ae9e4-dabf-4b4b-a140-9c3527c1b36f", Racks),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("ByName", "2b9ed377-fc02-493b-b276-fd88c8181cbb", ByName),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Boxed", "dcafe80a-f6fd-4462-9c55-415224ae4a84", Boxed),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Favorite", "7789ac06-99ab-44c7-99f2-5def24812b6f", Favorite),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("SeedShelf", "87515377-ba04-4f12-a40f-de5fc919f2f2", SeedShelf),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Tools", "74df23e6-4e3c-4fa7-b1e5-e76a608e814c", Tools),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("ToolFrames", "ec3040cc-56ba-4f53-bde8-d9deb21d326b", ToolFrames),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("VectorFrames", "ebfc90d3-379c-45fe-bdb8-38faf66d882b", VectorFrames),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Sack", "d5a7b35a-47fd-4f45-8a21-5d2c55d2d751", Sack),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Stocked", "95b57ac0-4b08-451e-9ede-f933e62a90d9", Stocked)
             );
         }
 

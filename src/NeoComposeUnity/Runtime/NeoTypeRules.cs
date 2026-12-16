@@ -679,6 +679,8 @@ namespace NeoCompose.Runtime
         {
             if (ClosedKey(from) is not NeoRuntimeTypeKey fromKey || ClosedKey(to) is not NeoRuntimeTypeKey toKey)
                 return null;
+            if (from.type is MemberKind.List or MemberKind.Set or MemberKind.Dictionary && to.type == MemberKind.Interface)
+                return (from.required || !to.required) && ConstructionKeepsNullability(client, from, to);
             return Assignable(fromKey, toKey, new NeoSlotContext(client), depth: 0) && KeepsNullability(client, from, to);
         }
 
@@ -771,7 +773,8 @@ namespace NeoCompose.Runtime
             if (parameter?.variance is not { } variance)
                 return false;
             // An open param has no head: an unknown converts to nothing.
-            if (NeoTypeBindings.ArgumentOf(actual).Head is not { } actualHead || TypeBindings.IsValueType(actualHead))
+            if (NeoTypeBindings.ArgumentOf(actual).Head is not { } actualHead || TypeBindings.IsValueType(actualHead)
+                || actualHead.ClassId == NeoScript.NeoCollectionContract.KeyValuePair)
                 return false;
             if (NeoTypeBindings.ArgumentOf(expected).Head is not { } expectedHead || TypeBindings.IsValueType(expectedHead))
                 return false;
@@ -1195,10 +1198,12 @@ namespace NeoCompose.Runtime
                 case CollectionTypeInfo collection:
                     {
                         TypeInfo entry = Declared(collection.entryTypeInfo);
-                        if (ReferenceEquals(entry, collection.entryTypeInfo))
+                        TypeInfo? key = collection.keyTypeInfo is null ? null : Declared(collection.keyTypeInfo);
+                        if (ReferenceEquals(entry, collection.entryTypeInfo) && ReferenceEquals(key, collection.keyTypeInfo))
                             return typeInfo;
                         var copy = (CollectionTypeInfo)collection.ShallowClone();
                         copy.entryTypeInfo = entry;
+                        copy.keyTypeInfo = key;
                         return copy;
                     }
                 case ReferenceTypeInfo reference:
@@ -1305,7 +1310,11 @@ namespace NeoCompose.Runtime
                     return;
                 case CollectionTypeInfo collection:
                     if (target is CollectionTypeInfo otherCollection && otherCollection.type == collection.type)
+                    {
+                        if (collection.keyTypeInfo is { } key)
+                            BindRowParams(key, NeoScript.NeoCollectionContract.Key(otherCollection), rowClassId, bound);
                         BindRowParams(collection.entryTypeInfo, otherCollection.entryTypeInfo, rowClassId, bound);
+                    }
                     return;
                 case LookupTypeInfo lookup:
                     if (target is LookupTypeInfo otherLookup)
@@ -1378,6 +1387,8 @@ namespace NeoCompose.Runtime
                 case CollectionTypeInfo collection:
                     {
                         var substituted = (CollectionTypeInfo)collection.ShallowClone();
+                        if (collection.keyTypeInfo is { } key)
+                            substituted.keyTypeInfo = SubstituteParams(key, ownerClassId, arguments);
                         substituted.entryTypeInfo = SubstituteParams(collection.entryTypeInfo, ownerClassId, arguments);
                         return substituted;
                     }
@@ -1733,6 +1744,12 @@ namespace NeoCompose.Runtime
                 case DictionaryMember dictionary:
                     {
                         SlotType entry = Nested(dictionary.entryMemberId);
+                        if (dictionary.keyMemberId is string keyId)
+                        {
+                            SlotType dictionaryKey = Nested(keyId);
+                            return Reference(Join("Dictionary<", new[] { dictionaryKey.Key, entry.Key }, ">"),
+                                $"Dictionary<{dictionaryKey.Text}, {entry.Text}>");
+                        }
                         bool enumKey = dictionary.KeyKind == NeoDictionaryKeyKind.Enum;
                         string keyKey = enumKey ? "e:" + dictionary.keyEnumId : "string";
                         string keyText = enumKey ? EnumName(dictionary.keyEnumId!) : "string";
@@ -1836,6 +1853,7 @@ namespace NeoCompose.Runtime
                 {
                     entryTypeInfo = argument.entryTypeInfo!,
                     keyEnumId = argument.keyEnumId,
+                    keyTypeInfo = argument.keyTypeInfo,
                 },
                 MemberKind.Lookup => new LookupTypeInfo { entryTypeInfo = argument.entryTypeInfo! },
                 MemberKind.Generic when argument.ownerMemberId is not null => new FunctionGenericTypeInfo { ownerMemberId = argument.ownerMemberId, index = argument.index ?? throw new OpenTypeException() },
@@ -1893,6 +1911,12 @@ namespace NeoCompose.Runtime
                                 return Reference(Join("Set<", new[] { entry.Key }, ">"), $"Set<{entry.Text}>");
                             default:
                                 {
+                                    if (collection.keyTypeInfo is { } keyType)
+                                    {
+                                        SlotType dictionaryKey = Nested(keyType);
+                                        return Reference(Join("Dictionary<", new[] { dictionaryKey.Key, entry.Key }, ">"),
+                                            $"Dictionary<{dictionaryKey.Text}, {entry.Text}>");
+                                    }
                                     string keyKey = collection.keyEnumId is string keyEnumId ? "e:" + keyEnumId : "string";
                                     string keyText = collection.keyEnumId is string enumId ? EnumName(enumId) : "string";
                                     return Reference(Join($"Dictionary<{keyKey},", new[] { entry.Key }, ">"), $"Dictionary<{keyText}, {entry.Text}>");

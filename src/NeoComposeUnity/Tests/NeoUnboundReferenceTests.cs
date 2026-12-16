@@ -38,7 +38,8 @@ namespace NeoCompose.Tests
         private static Hero SavedHero(TestProjectNeo app, string name)
         {
             var hero = new Hero(Name: name, Health: 3);
-            app.Save.Heroes.Add(hero);
+            app.Client.save.GetOrCreateCollection<NeoMemberListWritable>("Heroes");
+            app.Save.Heroes!.Add(hero);
             return hero;
         }
 
@@ -67,12 +68,15 @@ namespace NeoCompose.Tests
             using var app = LoadApp();
             var saved = SavedHero(app, "Saved");
 
-            app.Save.Party.Add(saved);
-            app.Save.Party.Add(AssetHero(app));
+            Assert.IsNull(app.Save.Party);
+            app.Client.save.GetOrCreateLookup("Party");
+            var party = app.Save.Party!;
+            Assert.IsTrue(party.Add(saved));
+            Assert.IsTrue(party.Add(AssetHero(app)));
 
             CollectionAssert.AreEqual(
                 new[] { true, false },
-                app.Save.Party.Select(hero => hero.TryWritable(out Hero _)).ToArray());
+                party.Select(hero => hero.TryWritable(out Hero _)).ToArray());
             var node = app.Client.save.Get<NeoMemberLookup>("Party");
             CollectionAssert.AreEqual(
                 new[] { NeoValueOwnership.Save, NeoValueOwnership.Asset },

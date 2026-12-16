@@ -21,7 +21,7 @@ namespace NeoCompose.Tests.P127EqualityParity
 
         bool TryWritable(out KeyMk writable);
 
-        new bool Equals(IReadOnlyKeyN x, IReadOnlyKeyN y);
+        new bool Equals(IReadOnlyKeyN? x, IReadOnlyKeyN? y);
 
         new int GetHashCode([global::System.Diagnostics.CodeAnalysis.DisallowNull] IReadOnlyKeyN obj);
     }
@@ -90,7 +90,7 @@ namespace NeoCompose.Tests.P127EqualityParity
 
 
 
-        public virtual bool Equals(KeyN x, KeyN y)
+        public virtual bool Equals(KeyN? x, KeyN? y)
         {
             var result = InvokeFunction("Equals", x, y);
             return (bool)result!;
@@ -114,9 +114,9 @@ namespace NeoCompose.Tests.P127EqualityParity
             return Convert.ToInt32(result);
         }
 
-        bool IReadOnlyKeyMk.Equals(IReadOnlyKeyN x, IReadOnlyKeyN y)
+        bool IReadOnlyKeyMk.Equals(IReadOnlyKeyN? x, IReadOnlyKeyN? y)
         {
-            return ((KeyMk)this).Equals((KeyN)(object)x!, (KeyN)(object)y!);
+            return ((KeyMk)this).Equals((KeyN?)(object)x!, (KeyN?)(object)y!);
         }
 
         int IReadOnlyKeyMk.GetHashCode([global::System.Diagnostics.CodeAnalysis.DisallowNull] IReadOnlyKeyN obj)
@@ -124,9 +124,14 @@ namespace NeoCompose.Tests.P127EqualityParity
             return ((KeyMk)this).GetHashCode((KeyN)(object)obj!);
         }
 
+        bool global::System.Collections.Generic.IEqualityComparer<KeyN>.Equals(KeyN x, KeyN y)
+        {
+            return ((KeyMk)this).Equals((KeyN?)(object)x!, (KeyN?)(object)y!);
+        }
+
         bool global::System.Collections.Generic.IEqualityComparer<IReadOnlyKeyN>.Equals(IReadOnlyKeyN x, IReadOnlyKeyN y)
         {
-            return ((KeyMk)this).Equals((KeyN)(object)x!, (KeyN)(object)y!);
+            return ((KeyMk)this).Equals((KeyN?)(object)x!, (KeyN?)(object)y!);
         }
 
         int global::System.Collections.Generic.IEqualityComparer<IReadOnlyKeyN>.GetHashCode([global::System.Diagnostics.CodeAnalysis.DisallowNull] IReadOnlyKeyN obj)

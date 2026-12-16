@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "projectId": "test-project",
-  "codegenRevision": "f03e30f3bb152fd9f036d6f7dda532c33a0ab73cb21104a53c5c534eb559247f",
+  "codegenRevision": "9ee3bee57105af8c55ef8232be70f676b8ee9aa40a44a274c0960652b85f317c",
   "files": [
     {
       "id": "class:class-abstract-readonly-stats",
@@ -91,7 +91,7 @@
     {
       "id": "class:class-generic-contract",
       "path": "Generated/Classes/GenericContract.g.cs",
-      "hash": "504b6cadb596b4d38fbfcf82bd10ce0f2e7fd4c90fdf3f6e068338bd98d6fa37"
+      "hash": "18ceaab9d0910d8125d90598945a4595050cfddc9bf639b2141e99c79c5d9f19"
     },
     {
       "id": "class:class-generic-dog",
@@ -106,12 +106,12 @@
     {
       "id": "class:class-generic-float-contract",
       "path": "Generated/Classes/GenericFloatContract.g.cs",
-      "hash": "9db8fdec25a0fc3a4acb0ea5a85046ac29e2882949ea36582dad3a0cfe325a74"
+      "hash": "9a9da6104900611cc3e48355b5b863c971a326cb3112e2e7ad6f43bcfcbfdc1b"
     },
     {
       "id": "class:class-generic-float-payload",
       "path": "Generated/Classes/GenericFloatPayload.g.cs",
-      "hash": "d978c743d318b24955869c4d75e808e2f01c0c969736e5e9db1ab4dd6a2aea7c"
+      "hash": "66c3a2fb9d8c24187dde24a9cae87d179863ebaeb27b6524904c60b410634994"
     },
     {
       "id": "class:class-generic-function-box",
@@ -136,12 +136,12 @@
     {
       "id": "class:class-generic-probe",
       "path": "Generated/Classes/GenericProbe.g.cs",
-      "hash": "9361e9648d8c10707e7d69d42d6bcdd88d488fdcf7aa48b6e3e7e95949e7450a"
+      "hash": "6e3b0bfffd6779f2186174bcee73593fbc2ef9258d6894c91ba8ff86699ab2ec"
     },
     {
       "id": "class:class-generic-string-contract",
       "path": "Generated/Classes/GenericStringContract.g.cs",
-      "hash": "18ad4ab200caa27b40ed01eda555779e8aa247de60cd4661f2955b68978899fc"
+      "hash": "6388eeec43b6613ef70a92e9b65c048be94eb5143824abcf2c90b81482e9d1a9"
     },
     {
       "id": "class:class-generic-string-payload",
@@ -151,7 +151,7 @@
     {
       "id": "class:class-hero",
       "path": "Generated/Classes/Hero.g.cs",
-      "hash": "56c3375c240573bfdc12c7375e3841050b656a8a7027915f62e85cc120981fe3"
+      "hash": "6abe846fa95ab0cf9a52df4e103de00c7499cce75b077ec1aadb5a48a68ba584"
     },
     {
       "id": "class:system_6529416a-f68b-49a3-b3d2-2af8fda60cb4",
@@ -241,22 +241,22 @@
     {
       "id": "class:class-owned-crew",
       "path": "Generated/Classes/OwnedCrew.g.cs",
-      "hash": "6a6d093941e8c7a99c9c855e1531968596a4e6ff87fe512ab78d8220d1d2169b"
+      "hash": "7aa35482412982f3cb0a754e46da7918dce7731833857560006d07396aad893d"
     },
     {
       "id": "class:class-picked-crew",
       "path": "Generated/Classes/PickedCrew.g.cs",
-      "hash": "0551c90722af82bd65201454a0dc7ee63c1da1fdd0ec15f4894d0a8d3e33f9d2"
+      "hash": "6960fd38e28e89e9cb5b055bbc53a5ee6c9fd5a21ce95c63e9f17c50ae40f7dd"
     },
     {
       "id": "class:class-root",
       "path": "Generated/Classes/Root.g.cs",
-      "hash": "133b6f9142c504019e486e28ee53e632476048165519efad2b504e2fdbb4b1df"
+      "hash": "9217d5499d142cc0171b9b2c9c331582a0d5007eb0f2b9897519b8d2a28eed48"
     },
     {
       "id": "class:class-sample-blocked-path",
       "path": "Generated/Classes/SampleBlockedPath.g.cs",
-      "hash": "74a5eeb006f0dbd186a99469566e017222875b3d1e63f0e8dc9d2d9e28dfc95b"
+      "hash": "84fa141d8b022b3d4407ea7466952d210ebf3c7bb50c1d0e07769b2cc2390d8f"
     },
     {
       "id": "class:class-sample-layer-group-base",
@@ -266,12 +266,12 @@
     {
       "id": "class:class-sample-tile-instance",
       "path": "Generated/Classes/SampleTileInstance.g.cs",
-      "hash": "55f262a3ab3c6e163c6cb7a05d90162c67c9f87c8921c77f6f5ddb7405c0dda1"
+      "hash": "70ae954f289cf92b4218abaa8ae1af3a284507f9ae4f36301599dbbd9fe6b62b"
     },
     {
       "id": "class:class-sample-tile-layer-link",
       "path": "Generated/Classes/SampleTileLayerLink.g.cs",
-      "hash": "7e6871c917f391a82268bb64633cd4a4c83cbf00481aff1b1e044f4a3de5e124"
+      "hash": "9ea3bc76241037767764554f42c2c02ee2ec86a002d073d2bf7d3fbd195ae261"
     },
     {
       "id": "class:class-storage-a",

@@ -1403,9 +1403,10 @@ namespace NeoCompose.Tests
         {
             var (store, _, realtime, flushScheduler, app, autoCommitScheduler) = await LiveAppAsync();
 
-            app.Save.Heroes.Add(new global::Assets.Scripts.Neo.Hero(
+            Assert.IsNull(app.Save.Heroes);
+            var heroesNode = app.Client.save.GetOrCreateCollection<NeoMemberListWritable>("Heroes");
+            app.Save.Heroes!.Add(new global::Assets.Scripts.Neo.Hero(
                 Name: "Ada", Health: 7));
-            var heroesNode = app.Client.save.Get<NeoMemberListWritable>("Heroes");
             string ownerValueId = heroesNode.overrideValueId!;
             var firstValues = (JObject)JObject.Parse(
                 app.SerializeSaveData())["values"]!;
@@ -1418,7 +1419,7 @@ namespace NeoCompose.Tests
             await SettleCommits(app.Client);
             await flushScheduler.AdvanceAsync(0.5);
 
-            app.Save.Heroes.Add(new global::Assets.Scripts.Neo.Hero(
+            app.Save.Heroes!.Add(new global::Assets.Scripts.Neo.Hero(
                 Name: "Grace", Health: 9));
             realtime.livePatchResults.Enqueue(Patched("snap-live", 2));
             autoCommitScheduler.Advance(0.3);

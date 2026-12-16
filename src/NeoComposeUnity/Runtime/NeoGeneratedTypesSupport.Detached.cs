@@ -542,7 +542,10 @@ namespace NeoCompose.Runtime
             {
                 buffer = ListBuffers.Rent();
                 if (value is object?[] entries)
+                {
+                    NeoScript.NSGetterEvaluator.InvalidateEnumeration(entries);
                     buffer.AddRange(entries);
+                }
                 value = buffer;
                 target.tracker.NoteListBuffer(target);
             }

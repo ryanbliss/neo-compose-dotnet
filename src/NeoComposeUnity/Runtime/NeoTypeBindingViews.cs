@@ -292,8 +292,8 @@ namespace NeoCompose.Runtime
                         }
                         else if (key.Kind != TypeBindingKind.Closed || key.Head!.Type != MemberKind.String)
                         {
-                            throw new InvalidBindingException(
-                                $"Dictionary keys must be string or an enum type, not '{NeoTypeNames.Of(key)}'");
+                            member.KeyKind = NeoDictionaryKeyKind.Value;
+                            member.keyMemberId = Nested(key, family).id;
                         }
                         return member;
                     }

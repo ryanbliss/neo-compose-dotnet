@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
     public partial class Box : NeoGeneratedClassValue, IReadOnlyBox
     {
         internal Box(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "75c73a29-9c13-4151-9148-be883becd0d2", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "e4ad0897-dbb5-43ba-a353-41835ff27a05", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "75c73a29-9c13-4151-9148-be883becd0d2",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("A", "6eab7cd2-000d-4b29-98da-c4bf8e282cc9", A)
+                "e4ad0897-dbb5-43ba-a353-41835ff27a05",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("A", "31083da1-ccb4-4d92-8abc-e86fb12d8d84", A)
             );
         }
 

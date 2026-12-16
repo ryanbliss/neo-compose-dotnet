@@ -155,6 +155,9 @@ namespace NeoCompose.Runtime
 
         internal NeoWritePlan(NeoClient client, int? requiredSaveFormatRevision = null)
         {
+            // A predicate can write or replace the filtered set. Commit its
+            // earlier matches before the new plan captures a base revision.
+            client.SetRemovals?.Flush();
             Client = client;
             RequiredSaveFormatRevision = requiredSaveFormatRevision;
             BaseRevision = client.WriteRevision;

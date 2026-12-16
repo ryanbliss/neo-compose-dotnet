@@ -44,6 +44,15 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal int Count => Table?.Count ?? entries.Count;
         internal bool Contains(object? key) => Table?.Contains(key) ?? entries.Contains(key ?? NullKey);
+        internal bool TryGetValue(object? key, out object? value)
+        {
+            if (Table is null)
+                return entries.TryGetValue(key ?? NullKey, out value);
+            int slot = Table.IndexOf(key);
+            value = slot < 0 ? null : Table.KeyAt(slot);
+            return slot >= 0;
+        }
+
         internal void Add(object? key, object? value)
         {
             if (Table is not null)
@@ -91,6 +100,8 @@ namespace NeoCompose.Runtime.NeoScript
                 validate(entry);
             validations.Add(type, validate);
         }
+        internal long Insertions => entries.Insertions;
+        internal LinkedListNode<object?>[] SnapshotNodes() => entries.SnapshotNodes();
         internal object?[] Snapshot() => entries.Snapshot();
         public IEnumerator<object?> GetEnumerator() => entries.Values.GetEnumerator();
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();

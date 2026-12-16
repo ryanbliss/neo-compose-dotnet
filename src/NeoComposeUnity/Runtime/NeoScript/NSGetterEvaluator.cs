@@ -311,6 +311,13 @@ namespace NeoCompose.Runtime.NeoScript
             NeoScriptExecutor.GeneratorRetention? retention = null,
             Dictionary<string, NeoScriptAllocationTracker>? retainedOwners = null)
         {
+            // Either component of a projected pair can own rows.
+            if (value is NSGetterEvaluator.RuntimePair pair)
+            {
+                MarkEscaped(pair.Key, ctx, visited, ownedChildren, retention, retainedOwners);
+                MarkEscaped(pair.Value, ctx, visited, ownedChildren, retention, retainedOwners);
+                return;
+            }
             if (value is null || value is string || value.GetType().IsValueType)
             {
                 return;
@@ -330,6 +337,13 @@ namespace NeoCompose.Runtime.NeoScript
                 return;
             if (!(retention is null ? visited!.Add(value) : retention.Visit(value)))
                 return;
+            // The source (including an authored comparer) must outlive the call
+            // that returns its view. Never enumerate a lazy or foreign sequence here.
+            if (value is NSGetterEvaluator.CollectionView view)
+            {
+                MarkEscaped(view.Source(ctx), ctx, visited, ownedChildren, retention, retainedOwners);
+                return;
+            }
             if (value is LocalList list)
             {
                 list.MarkRetained(ctx, visited, ownedChildren, retention, retainedOwners);
@@ -355,6 +369,11 @@ namespace NeoCompose.Runtime.NeoScript
             if (value is RuntimeDictionary runtimeDictionary)
             {
                 MarkEscaped(runtimeDictionary.Equality.Comparer, ctx, visited, ownedChildren, retention, retainedOwners);
+                if (runtimeDictionary.HasValueKeys)
+                {
+                    foreach (var key in runtimeDictionary.StoredKeys())
+                        MarkEscaped(key, ctx, visited, ownedChildren, retention, retainedOwners);
+                }
                 foreach (var entry in runtimeDictionary)
                     MarkEscaped(entry.Value, ctx, visited, ownedChildren, retention, retainedOwners);
                 return;
@@ -2844,7 +2863,7 @@ namespace NeoCompose.Runtime.NeoScript
             int capacity = dlp.capacity is null ? 0 : NeoCompose.Runtime.NeoScript.Numerics.NeoInt32.Wrap(Number(EvalPointer(dlp.capacity, scope, ctx)!));
             BoundEquality equality = BindEquality(dlp.equality ?? new EqualitySite
             {
-                type = new PrimitiveTypeInfo { type = MemberKind.String, required = true },
+                type = dlp.typeInfo?.keyTypeInfo ?? new PrimitiveTypeInfo { type = MemberKind.String, required = true },
             }, scope, ctx);
             if (capacity < 0)
                 throw NeoCompose.Runtime.NeoScript.Hashing.NeoHashingErrors.CapacityRange();
@@ -2856,15 +2875,37 @@ namespace NeoCompose.Runtime.NeoScript
                     original.Equality.Comparer ?? DefaultComparer(original.Equality.Default.Type, NeoComparerFamilyKind.Equality, ctx), ctx))
                 return CreatedCollection(KeepDerived(new RuntimeDictionary(equality,
                     NeoCompose.Runtime.NeoScript.Hashing.NeoHashTable<object?, object?>.CopyDictionary(original.Table, equality, equality.KeyText, sameComparer: true), original),
-                    null, HoldsStringValues(dlp.typeInfo?.entryTypeInfo)), MemberKind.Dictionary, dlp.typeInfo?.entryTypeInfo, ctx, dlp.typeInfo?.keyEnumId);
-            IDictionary<string, object?> dict = new RuntimeDictionary(equality, capacity);
-            if (source is not null)
+                    null, HoldsStringValues(dlp.typeInfo?.entryTypeInfo)), MemberKind.Dictionary, dlp.typeInfo?.entryTypeInfo, ctx, dlp.typeInfo?.keyEnumId, dlp.typeInfo?.keyTypeInfo);
+            var dict = new RuntimeDictionary(equality, capacity);
+            if (source is not null && (source is ScriptSequence or object?[] || FindRowClassIdByReference(source, ctx) is not null))
+            {
+                var pairs = new CollectionCursor(QueryEnumerable(source, ctx), ctx);
+                try
+                {
+                    while (pairs.MoveNextUnresolved())
+                    {
+                        var pair = PairFields(pairs.ResolveEntry(ctx), ctx);
+                        if (pair.Key is null)
+                            throw new NSGetterRuntimeError("Value cannot be null. (Parameter 'key')", NeoErrorContract.NeoArgumentNullError);
+                        dict.AddKey(dlp.typeInfo?.keyEnumId is not null && pair.Key is object?[] option ? option[0] : pair.Key, pair.Value);
+                    }
+                }
+                catch (Exception error) when (pairs.CaptureFailure(error))
+                {
+                    throw;
+                }
+                finally
+                {
+                    pairs.Dispose();
+                }
+            }
+            else if (source is not null)
             {
                 var cursor = new CollectionCursor(source, ctx);
                 try
                 {
                     while (cursor.MoveNextUnresolved())
-                        dict.Add((string)cursor.Key, cursor.ResolveEntry(ctx));
+                        dict.AddKey(cursor.Key, cursor.ResolveEntry(ctx));
                 }
                 catch (Exception error) when (cursor.CaptureFailure(error)) { throw; }
                 finally { cursor.Dispose(); }
@@ -2873,12 +2914,12 @@ namespace NeoCompose.Runtime.NeoScript
             foreach (var entry in dlp.entries)
             {
                 var k = EvalPointer(entry.key, scope, ctx);
-                string key = k is object?[] { Length: 1 } options ? (string)options[0]! : k?.ToString() ?? "null";
+                object? key = dict.HasValueKeys ? k : k is object?[] { Length: 1 } options ? (string)options[0]! : k;
                 object? value = CoerceNumericBinding(EvalPointer(entry.value, scope, ctx), dlp.typeInfo?.entryTypeInfo, "dictionary entry", ctx);
-                dict[key] = value;
+                dict.SetKey(key, value);
                 strings |= value is string;
             }
-            return CreatedCollection(KeepDerived(dict, null, strings), MemberKind.Dictionary, dlp.typeInfo?.entryTypeInfo, ctx, dlp.typeInfo?.keyEnumId);
+            return CreatedCollection(KeepDerived(dict, null, strings), MemberKind.Dictionary, dlp.typeInfo?.entryTypeInfo, ctx, dlp.typeInfo?.keyEnumId, dlp.typeInfo?.keyTypeInfo);
         }
 
         /// <summary>A force-unwrapped value, which must not be null.</summary>
@@ -3284,6 +3325,8 @@ namespace NeoCompose.Runtime.NeoScript
             }
             if (TryComparerPointer(pointer, receiver, scope, ctx, out object? comparerResult))
                 return comparerResult;
+            if (TryCollectionCall(pointer.interfaceMember, receiver, pointer.args, scope, ctx, out object? collectionResult))
+                return collectionResult;
             if (TrySequenceCall(pointer, receiver, ctx, out object? sequenceResult))
                 return sequenceResult;
             if (TryPrimitiveInterfaceCall(pointer, receiver, scope, ctx, out object? primitiveResult))
@@ -4968,6 +5011,19 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (optional && receiver is null)
                 return null;
+            if (receiver is NeoSequences.IHostCollection host)
+                return host.Invoke("GetItem", new[] { EvalPointer(keyOf.key, scope, ctx) }, ctx);
+            if (receiver is CollectionView view)
+                receiver = view.Source(ctx);
+            if (receiver is RuntimePair pair)
+            {
+                return EvalPointer(keyOf.key, scope, ctx) switch
+                {
+                    "Key" => pair.Key,
+                    "Value" => pair.Value,
+                    _ => throw new NSGetterRuntimeError("Unknown KeyValuePair member.")
+                };
+            }
             // A list unwraps to itself.
             if (receiver is object?[] list)
             {
@@ -5059,11 +5115,21 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 // A deconstructed value already has the stored key. An explicit
                 // dictionary index, even inside the same loop, still resolves equality.
-                if (!keyOf.storedKey
-                    && FindRowReference(receiver, ctx) is { } dictionaryReference
-                    && dictionaryReference.CollectionMember(ctx.client) is DictionaryMember
-                    && ctx.client.ReadValue(dictionaryReference.ownership, dictionaryReference.valueId, ref dictionaryReference.node) is ObjectMemberValue { comparer: not null } dictionaryRow)
-                    k = StoredDictionaryKey(dictionaryRow, dictionaryReference.ownership, k, ctx, out _) ?? k;
+                if (FindRowReference(receiver, ctx) is { } dictionaryReference
+                    && dictionaryReference.CollectionMember(ctx.client) is DictionaryMember declaration
+                    && (!keyOf.storedKey || declaration.keyMemberId is not null)
+                    && ctx.client.ReadValue(dictionaryReference.ownership, dictionaryReference.valueId, ref dictionaryReference.node) is ObjectMemberValue dictionaryRow
+                    && (dictionaryRow.comparer is not null || declaration.keyMemberId is not null))
+                {
+                    string? matched = StoredDictionaryKey(dictionaryRow, dictionaryReference.ownership, key, ctx, out _, declaration);
+                    if (matched is null && declaration.keyMemberId is not null)
+                    {
+                        if (missingAsNull)
+                            return null;
+                        throw NeoCollectionErrors.KeyNotFound(PayloadText(key, DictionaryKeyType(declaration, ctx.client, dictionaryRow), ctx));
+                    }
+                    k = matched ?? k;
+                }
                 // Schema-dispatch if the receiver is a tracked Class row.
                 object? dispatched = DispatchSchemaMember(
                     receiver,
@@ -5073,8 +5139,11 @@ namespace NeoCompose.Runtime.NeoScript
                     receiverRow);
                 if (Dispatched(dispatched))
                     return dispatched;
-                bool found = keyOf.storedKey && record is RuntimeDictionary runtime
-                    ? runtime.TryGetStoredValue(k, out var at)
+                object? at;
+                bool found = record is RuntimeDictionary runtime
+                    ? keyOf.storedKey && !runtime.HasValueKeys
+                        ? runtime.TryGetStoredValue(k, out at)
+                        : runtime.TryGetKeyValue(key, out at)
                     : record.TryGetValue(k, out at);
                 if (found)
                 {
@@ -5097,6 +5166,8 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 if (missingAsNull)
                     return null;
+                if (record is RuntimeDictionary { HasValueKeys: true } typed)
+                    throw NeoCollectionErrors.KeyNotFound(typed.Equality.KeyText(key));
                 if (!declaredMember && FindRowClassIdByReference(receiver, ctx, receiverRow) is null)
                     throw KeyNotFound((HeldCollectionType(record, ctx) as CollectionTypeInfo)?.keyEnumId, k, ctx);
                 throw new NSGetterRuntimeError($"Missing key '{k}' on object", NeoErrorContract.NeoKeyNotFoundError);
@@ -5495,15 +5566,19 @@ namespace NeoCompose.Runtime.NeoScript
                 else if (row is ArrayMemberValue array)
                     pending = new NeoWriteBatch.PendingList(array, pending.Ownership, null);
                 else
-                    return ObjectEntryId(row, key, member, ctx);
+                    return ObjectEntryId(row, key, member, pending.Ownership, ctx);
             }
-            return pending is NeoWriteBatch.PendingList list ? PendingListEntry(list, key) : ObjectEntryId(pending.Row, key, member, ctx);
+            return pending is NeoWriteBatch.PendingList list ? PendingListEntry(list, key) : ObjectEntryId(pending.Row, key, member, pending.Ownership, ctx);
         }
 
-        private static string ObjectEntryId(MemberValue row, object? key, Member? member, Context ctx)
+        private static string ObjectEntryId(MemberValue row, object? key, Member? member, NeoValueOwnership ownership, Context ctx)
         {
-            string k = key as string ?? key?.ToString() ?? "null";
-            if (!((ObjectMemberValue)row).value!.TryGetValue(k, out string? entryId))
+            var dictionary = (ObjectMemberValue)row;
+            string? slot = StoredDictionaryKey(dictionary, ownership, key, ctx, out _, member as DictionaryMember);
+            if (slot is null && member is DictionaryMember { keyMemberId: not null } typed)
+                throw NeoCollectionErrors.KeyNotFound(PayloadText(key, DictionaryKeyType(typed, ctx.client, dictionary), ctx));
+            string k = slot ?? key as string ?? key?.ToString() ?? "null";
+            if (!dictionary.value!.TryGetValue(k, out string? entryId))
                 throw KeyNotFound((member as DictionaryMember)?.keyEnumId, k, ctx);
             return entryId;
         }
@@ -6961,16 +7036,16 @@ namespace NeoCompose.Runtime.NeoScript
                 return CopiedRuntimeDictionary(dictionary, entryType, type, ctx);
             if (collection is IDictionary<string, object?> source)
             {
-                var entries = new Dictionary<string, object?>(source.Count);
+                var entries = DictionaryCopyTarget(collection, source.Count, ctx);
                 var cursor = new CollectionCursor(collection, ctx);
                 try
                 {
                     while (cursor.MoveNextUnresolved())
-                        entries[cursor.Key.ToString()!] = CopiedConstructorArgument(cursor.ResolveEntry(ctx), entryType, ctx);
+                        AddProjectedEntry(entries, cursor.Key, CopiedConstructorArgument(cursor.ResolveEntry(ctx), entryType, ctx));
                 }
                 catch (Exception error) when (cursor.CaptureFailure(error)) { throw; }
                 finally { cursor.Dispose(); }
-                return CreatedCollection(KeepDerived(entries, null, values: true), MemberKind.Dictionary, entryType, ctx, KeyEnumIdOf(type));
+                return CreatedCollection(KeepDerived(entries, null, values: true), MemberKind.Dictionary, entryType, ctx, KeyEnumIdOf(type), (NeoTypeRules.Plain(type) as CollectionTypeInfo)?.keyTypeInfo);
             }
             if (collection is not object?[] array)
                 return value;
@@ -7068,12 +7143,12 @@ namespace NeoCompose.Runtime.NeoScript
                 try
                 {
                     while (cursor.MoveNextUnresolved())
-                        copy.Add((string)cursor.Key, CopiedConstructorArgument(cursor.ResolveEntry(ctx), entryType, ctx));
+                        copy.AddKey(cursor.Key, CopiedConstructorArgument(cursor.ResolveEntry(ctx), entryType, ctx));
                 }
                 catch (Exception error) when (cursor.CaptureFailure(error)) { throw; }
                 finally { cursor.Dispose(); }
             }
-            return CreatedCollection(KeepDerivedOf(dictionary, copy, entryType), MemberKind.Dictionary, entryType, ctx, KeyEnumIdOf(type));
+            return CreatedCollection(KeepDerivedOf(dictionary, copy, entryType), MemberKind.Dictionary, entryType, ctx, KeyEnumIdOf(type), (NeoTypeRules.Plain(type) as CollectionTypeInfo)?.keyTypeInfo);
         }
 
         /// <summary>
@@ -7356,6 +7431,8 @@ namespace NeoCompose.Runtime.NeoScript
                     return EvalFirst(fn, scope, ctx);
                 case SelectFunction sf:
                     return EvalSelect(sf, scope, ctx);
+                case CollectionBuiltinFunction builtin:
+                    return EvalCollectionBuiltin(builtin.info, scope, ctx);
                 case CollectionQueryFunction query:
                     return EvalCollectionQuery(query.info, scope, ctx);
                 case MathOpFunction mof:
@@ -7782,6 +7859,8 @@ namespace NeoCompose.Runtime.NeoScript
                 if (EvalPendingCollection(cf.info.collectionPointer, PendingRead.Count, scope, ctx, out c) is { } pending)
                 {
                     ctx.client.NotePendingRead(pending.Row.id);
+                    if (pending.CollectionMember is DictionaryMember { keyMemberId: not null } typed)
+                        return Box(DictionaryIndex((ObjectMemberValue)pending.Row, pending.Ownership, typed, ctx).VisibleKeys!.Count);
                     return Box(pending is NeoWriteBatch.PendingList list
                         ? list.Count
                         : ((ObjectMemberValue)pending.Row).value!.Count);
@@ -7792,7 +7871,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (inner is null)
             {
                 if (c is not EnumerableQuery query)
-                    return Box(CollectionLength(c));
+                    return Box(VisibleCollectionLength(c, ctx));
                 return Box(QuerySize(query, false, ctx)!.Value);
             }
 
@@ -7902,11 +7981,13 @@ namespace NeoCompose.Runtime.NeoScript
                 object? candidate = EvalPointer(cnf.info.valuePointer, scope, ctx);
                 if (dictionary is null)
                     throw new NSGetterRuntimeError(NullReferenceMessage, NeoErrorContract.NeoNullReferenceError);
+                if (dictionary is RuntimeDictionary typed)
+                    return Box(typed.ContainsRuntimeKey(candidate));
+                if (FindRowReference(dictionary, ctx) is { } storedReference
+                    && ctx.client.ReadValue(storedReference.ownership, storedReference.valueId, ref storedReference.node) is ObjectMemberValue dictionaryRow)
+                    return Box(StoredDictionaryKey(dictionaryRow, storedReference.ownership, candidate, ctx, out _) is not null);
                 string key = candidate is object?[] { Length: 1 } option ? (string)option[0]!
                     : candidate as string ?? throw new NSGetterRuntimeError("Value cannot be null. (Parameter 'key')", NeoErrorContract.NeoArgumentNullError);
-                if (FindRowReference(dictionary, ctx) is { } reference
-                    && ctx.client.ReadValue(reference.ownership, reference.valueId, ref reference.node) is ObjectMemberValue row)
-                    return Box(StoredDictionaryKey(row, reference.ownership, key, ctx, out _) is not null);
                 return Box(dictionary is IDictionary<string, object?> values && values.ContainsKey(key));
             }
             if (cnf.info.equality is { } equalitySite)
@@ -8310,9 +8391,7 @@ namespace NeoCompose.Runtime.NeoScript
                 ? inPlace ? (object?[])c! : new object?[capacity]
                 : null;
             int matchCount = 0;
-            Dictionary<string, object?>? matchedEntries = isList
-                ? null
-                : new Dictionary<string, object?>(capacity);
+            var matchedEntries = isList ? null : DictionaryCopyTarget(c, capacity, ctx);
             var callback = new PreparedCollectionCallback(
                 inner,
                 scope,
@@ -8339,7 +8418,7 @@ namespace NeoCompose.Runtime.NeoScript
                             if (matches is not null)
                                 AppendResult(ref matches, ref matchCount, emit);
                             else
-                                matchedEntries![cursor.Key.ToString()!] = emit;
+                                AddProjectedEntry(matchedEntries!, cursor.Key, emit);
                         }
                     }
                     object result;
@@ -8775,7 +8854,7 @@ namespace NeoCompose.Runtime.NeoScript
                 scope.ResetInvocationLocals(parameterCount);
                 // Parameter i is layout slot i: (key, entry) or (entry).
                 if (parameterCount == 2)
-                    scope.SetParameter(0, isList ? Box(cursor.Index) : cursor.Key.ToString());
+                    scope.SetParameter(0, isList ? Box(cursor.Index) : cursor.Key);
                 scope.SetParameter(parameterCount - 1, entry);
             }
 
@@ -8932,6 +9011,15 @@ namespace NeoCompose.Runtime.NeoScript
                 throw new NSGetterRuntimeError(
                     $"List index '{info.schemaKey}' is stale: {error.Message}");
             }
+        }
+
+        private static int VisibleCollectionLength(object? c, Context ctx)
+        {
+            if (c is IDictionary<string, object?> && FindRowReference(c, ctx) is { } reference
+                && reference.CollectionMember(ctx.client) is DictionaryMember { keyMemberId: not null } dictionary
+                && ctx.client.ReadValue(reference.ownership, reference.valueId, ref reference.node) is ObjectMemberValue row)
+                return DictionaryIndex(row, reference.ownership, dictionary, ctx).VisibleKeys!.Count;
+            return CollectionLength(c);
         }
 
         private static int CollectionLength(object? c)
@@ -9967,13 +10055,6 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         /// <summary>
-        /// The ordered raw memberships retained at <c>foreach</c> entry. A
-        /// removed Save/Session child row is retained by reference so the
-        /// original entry can still be resolved later in the invocation;
-        /// this is a membership snapshot, never a deep value clone. A reused
-        /// snapshot keeps its buffers.
-        /// </summary>
-        /// <summary>
         /// The slot target of a multi-select Lookup of slot references
         /// (P112 §1.1), whose ids read as references to their rows; else null.
         /// </summary>
@@ -9985,6 +10066,78 @@ namespace NeoCompose.Runtime.NeoScript
             return LookupSlotTarget(lookup, ctx, collectionRef!.valueId);
         }
 
+        // Only observed collections need a stamp. A stored collection's node
+        // survives replacement of its CLR array and is shared by its aliases.
+        private static readonly ConditionalWeakTable<object, CollectionVersion> CollectionVersions = new();
+
+        private sealed class CollectionVersion
+        {
+            internal bool Invalid;
+            internal bool Cleared;
+            internal HashSet<string>? Removed;
+            internal bool DictionaryChanged;
+
+            internal void Check()
+            {
+                if (Invalid)
+                    throw ModifiedCollection();
+            }
+
+            internal bool Skip(object? raw) => Cleared || (Removed is not null && raw is string id && Removed.Contains(id));
+        }
+
+        private static NSGetterRuntimeError ModifiedCollection() =>
+            new("Collection was modified; enumeration operation may not execute.", NeoErrorContract.NeoInvalidOperationError);
+
+        private static CollectionVersion ObserveEnumeration(object collection, RowReference? row, Context ctx)
+        {
+            object identity = row is null ? collection : ctx.client.ValueNode(row.valueId) ?? collection;
+            return CollectionVersions.GetOrCreateValue(identity);
+        }
+
+        internal static void InvalidateEnumeration(object? identity)
+        {
+            if (identity is not null && CollectionVersions.TryGetValue(identity, out var version))
+            {
+                version.Invalid = true;
+                CollectionVersions.Remove(identity);
+            }
+        }
+
+        internal static void InvalidateStoredEnumeration(string rowId, Context ctx) =>
+            InvalidateEnumeration(ctx.client.ExistingValueNode(rowId));
+
+        internal static void InvalidateCollectionEnumeration(object? collection, Context ctx)
+        {
+            if (FindRowReference(collection, ctx, observe: false) is { } row)
+                InvalidateStoredEnumeration(row.valueId, ctx);
+            InvalidateEnumeration(collection);
+        }
+
+        internal static void StoredSetRemoval(string rowId, Context ctx, string? removedId)
+        {
+            if (ctx.client.ExistingValueNode(rowId) is not { } node || !CollectionVersions.TryGetValue(node, out var version))
+                return;
+            if (removedId is null)
+            {
+                version.Cleared = true;
+                version.Removed = null;
+            }
+            else
+                (version.Removed ??= new()).Add(removedId);
+        }
+
+        internal static void StoredDictionaryChanged(string rowId, Context ctx)
+        {
+            if (ctx.client.ExistingValueNode(rowId) is { } node && CollectionVersions.TryGetValue(node, out var version))
+                version.DictionaryChanged = true;
+        }
+
+        /// <summary>
+        /// Reusable buffers for raw list entries and their saved rows.
+        /// Foreach and sequence cursors use Begin to check for mutations on
+        /// each advance and to read dictionaries and local sets live.
+        /// </summary>
         internal sealed class CollectionSnapshot
         {
             // The raw entries, copied in one block. Only a row id entry has a
@@ -10003,7 +10156,39 @@ namespace NeoCompose.Runtime.NeoScript
             /// <summary>The entries in use; -1 when no snapshot is taken.</summary>
             internal int Count { get; private set; } = -1;
             internal bool Values => values;
-            internal object? Raw(int index) => raws[index];
+            private CollectionVersion? version;
+            private CollectionCursor live;
+            private bool useLive;
+
+            internal object? Raw(int index) => useLive ? live.Raw : raws[index];
+
+            // Reusable list snapshots retain row reads and allow the caller to
+            // recycle temporary arrays. Dictionary and set removals need a live cursor.
+            internal void Begin(object? collection, Context ctx)
+            {
+                if (collection is RuntimeSet or IDictionary<string, object?>)
+                {
+                    live = new CollectionCursor(collection, ctx);
+                    useLive = true;
+                    values = live.Values;
+                    enumEntries = collection is RuntimeSet { EnumEntries: true };
+                    Count = 0;
+                    return;
+                }
+                Take(collection, ctx);
+            }
+
+            internal bool MoveNext(ref int index)
+            {
+                if (useLive)
+                    return live.MoveNextUnresolved();
+                version!.Check();
+                while (index < Count && version.Skip(raws[index]))
+                    index++;
+                return index < Count;
+            }
+
+            internal void CheckVersion() => version?.Check();
 
             internal void Take(object? collection, Context ctx)
             {
@@ -10020,6 +10205,7 @@ namespace NeoCompose.Runtime.NeoScript
                 }
 
                 RowReference? collectionRef = FindRowReference(collection, ctx);
+                version = ObserveEnumeration(collection, collectionRef, ctx);
                 values |= collectionRef is null && HoldsValues(collection);
                 JsonMember? collectionMember = collectionRef?.CollectionMember(ctx.client);
                 enumEntries |= collectionMember is EnumMember;
@@ -10083,6 +10269,8 @@ namespace NeoCompose.Runtime.NeoScript
 
             internal object? Resolve(int index, Context ctx)
             {
+                if (useLive)
+                    return QueryEntry(live.ResolveEntry(ctx), enumEntries);
                 if (raws[index] is not string id)
                     return raws[index];
                 if (values)
@@ -10116,6 +10304,9 @@ namespace NeoCompose.Runtime.NeoScript
                 entryMember = null;
                 slotLookup = null;
                 slotTarget = null;
+                version = null;
+                useLive = false;
+                live = default;
                 Count = -1;
             }
         }
@@ -10141,9 +10332,12 @@ namespace NeoCompose.Runtime.NeoScript
             // A dictionary's keys, taken up front; each value is read live
             // and a removed key is skipped, as .NET's enumerator does. A
             // RuntimeDictionary's are its stored keys, read back by identity.
-            // Only a key removed mid-enumeration calls the scripted comparer,
-            // once, and reads on only if the same key text was added back.
             private readonly IDictionary<string, object?>? dictionary;
+            private readonly NeoClient? dictionaryClient;
+            private readonly CollectionVersion? version;
+            private readonly RuntimeSet? localSet;
+            private readonly LinkedListNode<object?>[]? setNodes;
+            private readonly long insertions;
             private readonly object[]? keys;
             private readonly Context? sequenceContext;
             private object? sequenceCursor;
@@ -10178,7 +10372,14 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 RowReference? collectionRef = FindRowReference(collection, ctx);
                 if (collectionRef is not null)
+                {
                     this.collectionRef = collectionRef;
+                    // Publication rebuilds an attached local's hash tables, even
+                    // after a Remove. Enumerate its row so a rebuild isn't an Add.
+                    if (collection is RuntimeSet or RuntimeDictionary
+                        && ctx.client.ReadValue(collectionRef.ownership, collectionRef.valueId, ref collectionRef.node) is { } row)
+                        collection = UnwrapCached(row, ctx, collectionRef.ownership, collectionRef.member, collectionRef.node);
+                }
                 if (CollectionEntryMember(collectionRef, collection, ctx) is { } entryMember)
                 {
                     this.entryMember = entryMember;
@@ -10192,7 +10393,15 @@ namespace NeoCompose.Runtime.NeoScript
                 // A Set keeps its entries' values.
                 values = collection is RuntimeSet || collectionRef is null && HoldsValues(collection);
                 if (collection is RuntimeSet set)
-                    collection = set.Snapshot();
+                {
+                    localSet = set;
+                    setNodes = set.SnapshotNodes();
+                    count = setNodes.Length;
+                    insertions = set.Insertions;
+                    return;
+                }
+                if (collection is not null and not RuntimeDictionary)
+                    version = ObserveEnumeration(collection, collectionRef, ctx);
                 if (collection is object?[] array)
                 {
                     this.array = array;
@@ -10201,16 +10410,34 @@ namespace NeoCompose.Runtime.NeoScript
                 else if (collection is RuntimeDictionary runtime)
                 {
                     this.dictionary = runtime;
+                    insertions = runtime.Insertions;
                     keys = runtime.StoredKeys();
                     count = keys.Length;
                 }
                 else if (collection is IDictionary<string, object?> dictionary)
                 {
                     this.dictionary = dictionary;
+                    if (collectionRef is not null)
+                        dictionaryClient = ctx.client;
                     var text = new string[dictionary.Count];
                     dictionary.Keys.CopyTo(text, 0);
                     keys = text;
                     count = text.Length;
+                    if (collectionRef?.CollectionMember(ctx.client) is DictionaryMember { keyMemberId: not null } declaration
+                        && ctx.client.ReadValue(collectionRef.ownership, collectionRef.valueId, ref collectionRef.node) is ObjectMemberValue row)
+                    {
+                        var visible = DictionaryIndex(row, collectionRef.ownership, declaration, ctx).VisibleKeys!;
+                        projectedKeys = new object[visible.Count];
+                        int written = 0;
+                        foreach (string slot in text)
+                        {
+                            if (!visible.TryGetValue(slot, out object? value))
+                                continue;
+                            text[written] = slot;
+                            projectedKeys[written++] = value!;
+                        }
+                        count = written;
+                    }
                 }
                 Index = -1;
             }
@@ -10219,7 +10446,10 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 get; private set;
             }
-            internal readonly object Key => keys is null ? Index : RuntimeDictionary.StoredKeyText(keys[Index]);
+            internal readonly object Key => keys is null ? Index
+                : dictionary is RuntimeDictionary runtime ? runtime.ProjectKey(keys[Index])
+                : projectedKeys is null ? keys[Index] : projectedKeys[Index];
+            private readonly object[]? projectedKeys;
             internal readonly string? ValueId => values ? null : Raw as string;
 
             /// <summary>Whether the collection holds values rather than value ids.</summary>
@@ -10235,9 +10465,33 @@ namespace NeoCompose.Runtime.NeoScript
             /// </summary>
             internal bool MoveNextUnresolved()
             {
+                version?.Check();
                 ++Index;
+                if (localSet is not null)
+                {
+                    if (insertions != localSet.Insertions)
+                        throw ModifiedCollection();
+                    while (Index < count && setNodes![Index].List is null)
+                        ++Index;
+                    if (Index >= count)
+                        return false;
+                    current = setNodes![Index].Value;
+                    return true;
+                }
+                if (array is not null && version is not null)
+                {
+                    while (Index < count && version.Skip(array[Index]))
+                        ++Index;
+                }
                 if (keys is not null)
                 {
+                    if (dictionary is RuntimeDictionary runtime && insertions != runtime.Insertions)
+                        throw ModifiedCollection();
+                    if (version is { DictionaryChanged: true } && dictionaryClient is not null)
+                    {
+                        dictionaryClient.ObserveScriptWrites(collectionRef!.valueId);
+                        version.DictionaryChanged = false;
+                    }
                     while (Index < count && !TryReadEntry(keys[Index], out current))
                     {
                         ++Index;
@@ -11366,6 +11620,22 @@ namespace NeoCompose.Runtime.NeoScript
                 var cursor = new CollectionCursor(contents, ctx);
                 try
                 {
+                    // Assigning a local Set to a field can publish that same
+                    // Set from its own callback. Keep existing nodes when the
+                    // stored values already match, without probing its comparer.
+                    if (contents is object?[] rows && rows.Length == set.Count)
+                    {
+                        var current = set.GetEnumerator();
+                        using (current)
+                        {
+                            while (cursor.MoveNextUnresolved() && current.MoveNext())
+                                if (!JsEqual(current.Current, cursor.ResolveEntry(ctx), ctx))
+                                    break;
+                            if (cursor.Index == rows.Length)
+                                return true;
+                        }
+                        cursor = new CollectionCursor(contents, ctx);
+                    }
                     set.Clear();
                     while (cursor.MoveNextUnresolved())
                     {
@@ -13002,6 +13272,26 @@ namespace NeoCompose.Runtime.NeoScript
                 return provider.Source;
             if (!exportDictionaries && value is RuntimeDictionary)
                 return value;
+            // A detached class also implements IDictionary. Looking it up as
+            // a stored dictionary would materialize it on the host boundary.
+            if (value is NeoScriptObject)
+                return value;
+            if (exportDictionaries && value is IDictionary<string, object?> dictionary
+                && (value is RuntimeDictionary { HasValueKeys: true }
+                    || FindRowReference(value, ctx)?.CollectionMember(ctx.client) is DictionaryMember { keyMemberId: not null }))
+            {
+                // A host projection must keep equal hashes, reference keys, and insertion order.
+                var pairs = new List<KeyValuePair<object, object?>>(dictionary.Count);
+                var cursor = new CollectionCursor(dictionary, ctx);
+                try
+                {
+                    while (cursor.MoveNextUnresolved())
+                        pairs.Add(new KeyValuePair<object, object?>(cursor.Key, ResolveCollectionValues(cursor.ResolveEntry(ctx), ctx, true)));
+                }
+                catch (Exception error) when (cursor.CaptureFailure(error)) { throw; }
+                finally { cursor.Dispose(); }
+                return pairs;
+            }
             if (value is RuntimeTuple tuple)
             {
                 var elements = new object?[tuple.Count];
@@ -13023,7 +13313,7 @@ namespace NeoCompose.Runtime.NeoScript
                     exported[index++] = ResolveCollectionValues(entry, ctx, exportDictionaries);
                 return exported;
             }
-            if (value is not (object?[] or IDictionary<string, object?>) || value is NeoScriptObject)
+            if (value is not (object?[] or IDictionary<string, object?>))
                 return value;
             RowReference? rowRef = FindRowReference(value, ctx);
             JsonMember? entryMember;
@@ -13248,7 +13538,7 @@ namespace NeoCompose.Runtime.NeoScript
                 {
                     // Rebuilding string/enum keys with their default equality is safe;
                     // an authored comparer must not acquire extra calls on cache hits.
-                    if (!typedDictionary.Equality.UsesDefault)
+                    if (typedDictionary.HasValueKeys || !typedDictionary.Equality.UsesDefault)
                         return null;
                     memo.dictionaryKeyType = typedDictionary.Equality.Default.Type;
                     memo.dictionaryComparer = typedDictionary.Equality.Comparer;

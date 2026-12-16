@@ -253,6 +253,7 @@ namespace NeoCompose.Runtime
                             type = MemberKind.Dictionary,
                             required = required,
                             entryTypeInfo = entry,
+                            keyTypeInfo = dictionary.keyMemberId is { } keyId ? NestedSlotTypeInfo(client, keyId, env, seen) : null,
                             keyEnumId = string.IsNullOrEmpty(dictionary.keyEnumId) ? null : dictionary.keyEnumId,
                         };
                     }
@@ -930,6 +931,8 @@ namespace NeoCompose.Runtime
                 case MemberKind.List:
                 case MemberKind.Set:
                 case MemberKind.Dictionary:
+                    if (!BothNullOrEqual(KeyTypeOf(left), KeyTypeOf(right)))
+                        return false;
                     if (KeyEnumIdOf(left) != KeyEnumIdOf(right))
                         return false;
                     return EntriesEqual(left, right);
@@ -1074,6 +1077,8 @@ namespace NeoCompose.Runtime
                     {
                         string? keyEnumId = KeyEnumIdOf(typeInfo);
                         string key = keyEnumId is null ? "string" : EnumName(client, keyEnumId);
+                        if (KeyTypeOf(typeInfo) is { } keyType)
+                            key = Format(client, keyType);
                         AppendWrapped(client, $"Dictionary<{key}, ", EntryOf(typeInfo), text);
                         break;
                     }
@@ -1218,6 +1223,13 @@ namespace NeoCompose.Runtime
             CollectionTypeInfo collection => collection.entryTypeInfo,
             LookupTypeInfo lookup => lookup.entryTypeInfo,
             FunctionArgumentTypeInfo argument => argument.entryTypeInfo,
+            _ => null,
+        };
+
+        private static TypeInfo? KeyTypeOf(TypeInfo typeInfo) => typeInfo switch
+        {
+            CollectionTypeInfo collection => collection.keyTypeInfo,
+            FunctionArgumentTypeInfo argument => argument.keyTypeInfo,
             _ => null,
         };
 

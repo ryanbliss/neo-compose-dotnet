@@ -21,7 +21,7 @@ namespace NeoCompose.Tests.P127EqualityParity
 
         bool TryWritable(out EoEO writable);
 
-        new bool Equals(object x, object y);
+        new bool Equals(object? x, object? y);
 
         new int GetHashCode([global::System.Diagnostics.CodeAnalysis.DisallowNull] object obj);
     }
@@ -90,7 +90,7 @@ namespace NeoCompose.Tests.P127EqualityParity
 
 
 
-        public new virtual bool Equals(object x, object y)
+        public new virtual bool Equals(object? x, object? y)
         {
             var result = InvokeFunction("Equals", x, y);
             return (bool)result!;
@@ -112,6 +112,11 @@ namespace NeoCompose.Tests.P127EqualityParity
         {
             var result = InvokeFunction("GetHashCode#system_954562aa-03c7-46bf-be0e-bd0a58e88337", (object?)(obj));
             return Convert.ToInt32(result);
+        }
+
+        bool global::System.Collections.Generic.IEqualityComparer<object>.Equals(object x, object y)
+        {
+            return ((EoEO)this).Equals((object?)(object)x!, (object?)(object)y!);
         }
 
         public sealed class Fields

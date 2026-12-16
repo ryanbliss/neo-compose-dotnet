@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "projectId": "project-id",
-  "codegenRevision": "da7e051bff488db1811e2d3d59f3489329d95e47b72ba8b9c72d9876f1fecd9f",
+  "codegenRevision": "9ee3bee57105af8c55ef8232be70f676b8ee9aa40a44a274c0960652b85f317c",
   "files": [
     {
       "id": "class:root-assets-class-id",
@@ -351,7 +351,7 @@
     {
       "id": "project:factories",
       "path": "Generated/TestProjectNeo.Factories.g.cs",
-      "hash": "42b99a8dafa181fe44e5245a113408713d1db883906216c550d3bd6b1832fa6c"
+      "hash": "7a320d09136c42133ff00374fd07ab4800f27d7567ec910812843b5208816ca6"
     },
     {
       "id": "project:functions",

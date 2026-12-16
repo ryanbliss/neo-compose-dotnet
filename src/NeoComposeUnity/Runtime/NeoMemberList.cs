@@ -332,7 +332,7 @@ namespace NeoCompose.Runtime
             ObserveChildren();
             if (childMembers.Count == 0)
                 return null;
-            if (entryMember is ClassMember)
+            if (entryMember is ClassMember && key != NeoSetEntryKey.NullEntryKey)
             {
                 EnsureIdentityIndex();
                 return childrenByValueId!.ContainsKey(key) ? key : null;
@@ -349,7 +349,7 @@ namespace NeoCompose.Runtime
         /// <summary>The P108 §3 key of one of this list's entries.</summary>
         internal string SetEntryKeyOfEntry(NeoMember child)
         {
-            if (entryMember is ClassMember)
+            if (entryMember is ClassMember { Requirement: NeoMemberRequirementKind.Required })
                 return EntryValueId(child);
             MemberValue row = child.value ?? throw new InvalidOperationException(
                 $"Entry '{EntryValueId(child)}' of Set member '{member.id}' has no value row.");

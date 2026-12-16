@@ -146,6 +146,9 @@ namespace NeoCompose.Runtime
         /// <summary>Dictionary only — set iff <see cref="keyKind"/> is Enum.</summary>
         public string? keyEnumId;
 
+        /// <summary>Dictionary only — the declared type of a key stored in its own row.</summary>
+        public NeoClassArgumentSignature? key;
+
         /// <summary>List / Set / Dictionary only — recursive entry signature.</summary>
         public NeoClassArgumentSignature? entry;
         public NeoClassArgumentSignature[]? elements;
@@ -783,6 +786,12 @@ namespace NeoCompose.Runtime
                     WalkWrapped(client, patternList.entryMemberId, argumentList.entryMemberId, env, inner, seen);
                     return;
                 case DictionaryMember patternDictionary when argumentMember is DictionaryMember argumentDictionary:
+                    if (patternDictionary.keyMemberId is string patternKey)
+                    {
+                        string argumentKey = argumentDictionary.keyMemberId
+                            ?? NeoTypeBindingViews.Id(NeoScript.NSGetterEvaluator.DictionaryKeyType(argumentDictionary, client));
+                        WalkWrapped(client, patternKey, argumentKey, env, inner, seen);
+                    }
                     WalkWrapped(client, patternDictionary.entryMemberId, argumentDictionary.entryMemberId, env, inner, seen);
                     return;
             }
@@ -1012,6 +1021,8 @@ namespace NeoCompose.Runtime
                         CollectReferencedGenericParams(client, element, seen, result);
                 return;
             }
+            if (member is DictionaryMember { keyMemberId: string keyId } && client.TryGetMember(keyId, out Member? key))
+                CollectReferencedGenericParams(client, key, seen, result);
             string? entryMemberId = member switch
             {
                 ListMember list => list.entryMemberId,
@@ -1506,13 +1517,15 @@ namespace NeoCompose.Runtime
                     argument.entryTypeInfo!,
                     env,
                     read);
-                if (ReferenceEquals(entryTypeInfo, argument.entryTypeInfo))
+                TypeInfo? keyTypeInfo = argument.keyTypeInfo is { } key ? SubstituteNestedTypeInfo(client, key, env, read) : null;
+                if (ReferenceEquals(entryTypeInfo, argument.entryTypeInfo) && ReferenceEquals(keyTypeInfo, argument.keyTypeInfo))
                 {
                     return argument;
                 }
                 var substituted =
                     (FunctionArgumentTypeInfo)argument.ShallowClone();
                 substituted.entryTypeInfo = entryTypeInfo;
+                substituted.keyTypeInfo = keyTypeInfo;
                 return substituted;
             }
             if (argument.type is MemberKind.Class or MemberKind.Interface)
@@ -1643,13 +1656,15 @@ namespace NeoCompose.Runtime
                     collection.entryTypeInfo,
                     env,
                     read);
-                if (ReferenceEquals(entryTypeInfo, collection.entryTypeInfo))
+                TypeInfo? keyTypeInfo = collection.keyTypeInfo is { } key ? SubstituteNestedTypeInfo(client, key, env, read) : null;
+                if (ReferenceEquals(entryTypeInfo, collection.entryTypeInfo) && ReferenceEquals(keyTypeInfo, collection.keyTypeInfo))
                 {
                     return typeInfo;
                 }
                 var substituted =
                     (CollectionTypeInfo)collection.ShallowClone();
                 substituted.entryTypeInfo = entryTypeInfo;
+                substituted.keyTypeInfo = keyTypeInfo;
                 return substituted;
             }
             if (typeInfo is LookupTypeInfo lookup)
@@ -1902,6 +1917,7 @@ namespace NeoCompose.Runtime
                     entryTypeInfo = TypeInfoFromArgumentSignature(
                         signature.entry!),
                     keyEnumId = signature.keyEnumId,
+                    keyTypeInfo = signature.key is null ? null : TypeInfoFromArgumentSignature(signature.key),
                 };
             }
             if (signature.type == MemberKind.Lookup)
@@ -1965,7 +1981,16 @@ namespace NeoCompose.Runtime
                 case LookupTypeInfo lookup:
                     return WithEntry(lookup, lookup.entryTypeInfo, (copy, entry) => ((LookupTypeInfo)copy).entryTypeInfo = entry);
                 case CollectionTypeInfo collection:
-                    return WithEntry(collection, collection.entryTypeInfo, (copy, entry) => ((CollectionTypeInfo)copy).entryTypeInfo = entry);
+                    {
+                        TypeInfo entry = ReadDialogueSets(collection.entryTypeInfo);
+                        TypeInfo? key = collection.keyTypeInfo is null ? null : ReadDialogueSets(collection.keyTypeInfo);
+                        if (ReferenceEquals(entry, collection.entryTypeInfo) && ReferenceEquals(key, collection.keyTypeInfo))
+                            return type;
+                        var copy = (CollectionTypeInfo)collection.ShallowClone();
+                        copy.entryTypeInfo = entry;
+                        copy.keyTypeInfo = key;
+                        return copy;
+                    }
                 case ReferenceTypeInfo reference:
                     return WithEntry(reference, reference.targetTypeInfo, (copy, entry) => ((ReferenceTypeInfo)copy).targetTypeInfo = entry);
                 case TupleTypeInfo tuple:
@@ -2019,6 +2044,7 @@ namespace NeoCompose.Runtime
                     {
                         // A substituted argument carries every arm's fields on one shape.
                         TypeInfo? entry = argument.entryTypeInfo;
+                        TypeInfo? readKey = argument.keyTypeInfo is null ? null : ReadDialogueSets(argument.keyTypeInfo);
                         TypeInfo? readEntry = entry is null ? null
                             : argument.type == MemberKind.Lookup && entry is PrimitiveTypeInfo { type: MemberKind.DialogueLookup } && argument.collectionMemberId is null && argument.collectionValueId is null
                                 ? new PrimitiveTypeInfo { type = MemberKind.String, required = entry.required }
@@ -2028,12 +2054,14 @@ namespace NeoCompose.Runtime
                         TypeInfo? target = argument.targetTypeInfo is { } refTarget ? ReadDialogueSets(refTarget) : null;
                         TypeInfo? result = argument.returnTypeInfo is { } callableResult ? ReadDialogueSets(callableResult) : null;
                         TypeInfo[]? parameters = argument.argumentTypes is { } args ? ReadDialogueSets(args) : null;
-                        if (ReferenceEquals(readEntry, entry) && readArguments is null && ReferenceEquals(readElements, argument.elements)
+                        if (ReferenceEquals(readEntry, entry) && ReferenceEquals(readKey, argument.keyTypeInfo)
+                            && readArguments is null && ReferenceEquals(readElements, argument.elements)
                             && ReferenceEquals(target, argument.targetTypeInfo) && ReferenceEquals(result, argument.returnTypeInfo)
                             && ReferenceEquals(parameters, argument.argumentTypes))
                             return type;
                         var copy = (FunctionArgumentTypeInfo)argument.ShallowClone();
                         copy.entryTypeInfo = readEntry;
+                        copy.keyTypeInfo = readKey;
                         copy.typeArguments = readArguments ?? argument.typeArguments;
                         copy.elements = readElements;
                         copy.targetTypeInfo = target;
@@ -2214,6 +2242,7 @@ namespace NeoCompose.Runtime
                 argument.entryTypeInfo =
                     TypeInfoFromArgumentSignature(signature.entry!);
                 argument.keyEnumId = signature.keyEnumId;
+                argument.keyTypeInfo = signature.key is null ? null : TypeInfoFromArgumentSignature(signature.key);
             }
             else if (signature.type == MemberKind.Lookup)
             {
@@ -2364,6 +2393,7 @@ namespace NeoCompose.Runtime
                         required = required,
                         keyKind = dictionaryMember.KeyKind,
                         keyEnumId = dictionaryMember.keyEnumId,
+                        key = dictionaryMember.keyMemberId is string keyId ? EntrySignature(client, keyId, env, seen) : null,
                         entry = EntrySignature(client, dictionaryMember.entryMemberId, env, seen),
                     };
                 }
@@ -2585,6 +2615,8 @@ namespace NeoCompose.Runtime
                 if (a.keyKind != b.keyKind)
                     return false;
                 if (a.keyEnumId != b.keyEnumId)
+                    return false;
+                if (a.key is null ? b.key is not null : b.key is null || !SignaturesEqual(a.key, b.key))
                     return false;
                 return SignaturesEqual(a.entry!, b.entry!);
             }

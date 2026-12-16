@@ -25,7 +25,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
     public partial class Kv : NeoGeneratedClassValue, IReadOnlyKv
     {
         internal Kv(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "606e4017-9379-4f99-8819-4aa0ee12ce37", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "7f3f58b9-e7bf-4181-b7d6-34512bdbfe0e", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "606e4017-9379-4f99-8819-4aa0ee12ce37");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "7f3f58b9-e7bf-4181-b7d6-34512bdbfe0e");
         }
 
         internal static Kv Create(NeoClient client, NeoMemberClass node)

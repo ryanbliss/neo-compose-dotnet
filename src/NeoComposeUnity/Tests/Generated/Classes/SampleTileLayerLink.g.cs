@@ -21,7 +21,7 @@ namespace Assets.Scripts.Neo
 
         bool TryWritable(out SampleTileLayerLink writable);
 
-        NeoReadOnlyList<IReadOnlySampleTileInstance> Tiles { get; }
+        NeoReadOnlyList<IReadOnlySampleTileInstance>? Tiles { get; }
     }
 
     public abstract partial class SampleTileLayerLink : SampleLayerGroupBase, IReadOnlySampleTileLayerLink
@@ -91,31 +91,40 @@ namespace Assets.Scripts.Neo
             return TryWritable<SampleTileLayerLink>(out writable);
         }
 
-        public virtual NeoList<SampleTileInstance> Tiles
+        public virtual NeoList<SampleTileInstance>? Tiles
         {
             get
             {
-                if (TryReadDetached("Tiles", out _))
+                if (TryReadDetached("Tiles", out var detachedValue))
                 {
+                    if (detachedValue is null) return null;
                     if (TryGetDetachedView<NeoList<SampleTileInstance>>("Tiles", out var detachedView)) return detachedView;
                     return DetachedList<SampleTileInstance>("Tiles", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, true, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.SampleTileInstance.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.SampleTileInstance.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.SampleTileInstance.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::Assets.Scripts.Neo.SampleTileInstance.CreateWritable(client, writableChild) : global::Assets.Scripts.Neo.SampleTileInstance.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("SampleTileLayerLink.Tiles"), () => IsReadOnly);
                 }
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Tiles");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoList<SampleTileInstance>>("Tiles", memberNode, out var cached)) return cached;
                 return CacheStoredView("Tiles", memberNode, new NeoList<SampleTileInstance>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Tiles"), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::Assets.Scripts.Neo.SampleTileInstance.CreateWritable(client, writableChild) : global::Assets.Scripts.Neo.SampleTileInstance.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("SampleTileLayerLink.Tiles"), () => IsReadOnly));
             }
+            set
+            {
+                ThrowIfReadOnly("SampleTileLayerLink.Tiles");
+                NeoGeneratedTypesSupport.SetValue(writableNode, "Tiles", NeoGeneratedTypesSupport.CollectionValue(client, writableNode.Get<NeoMember>("Tiles"), value));
+            }
         }
 
-        NeoReadOnlyList<IReadOnlySampleTileInstance> IReadOnlySampleTileLayerLink.Tiles
+        NeoReadOnlyList<IReadOnlySampleTileInstance>? IReadOnlySampleTileLayerLink.Tiles
         {
             get
             {
-                if (TryReadDetached("Tiles", out _))
+                if (TryReadDetached("Tiles", out var detachedValue))
                 {
+                    if (detachedValue is null) return null;
                     if (TryGetDetachedView<NeoReadOnlyList<IReadOnlySampleTileInstance>>("Tiles", out var detachedView)) return detachedView;
                     return DetachedReadOnlyList<IReadOnlySampleTileInstance>("Tiles", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, false, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.SampleTileInstance.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.SampleTileInstance.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.SampleTileInstance.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => global::Assets.Scripts.Neo.SampleTileInstance.Create(client, (NeoMemberClass)child));
                 }
                 var memberNode = node.Get<NeoMemberList>("Tiles");
+                if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoReadOnlyList<IReadOnlySampleTileInstance>>("Tiles", memberNode, out var cached)) return cached;
                 return CacheStoredView("Tiles", memberNode, new NeoReadOnlyList<IReadOnlySampleTileInstance>(client, memberNode, (client, child) => global::Assets.Scripts.Neo.SampleTileInstance.Create(client, (NeoMemberClass)child)));
             }
@@ -125,7 +134,7 @@ namespace Assets.Scripts.Neo
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoList<SampleTileInstance>> Tiles = new("Tiles");
+            public static readonly NeoField<NeoList<SampleTileInstance>?> Tiles = new("Tiles");
         }
 
         private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()

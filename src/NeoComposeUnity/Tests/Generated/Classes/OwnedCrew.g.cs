@@ -149,7 +149,7 @@ namespace Assets.Scripts.Neo
 
         INeoReadOnlySet<IReadOnlyHero> ICrew.Crew => ((IReadOnlyOwnedCrew)this).Crew;
 
-        INeoReadOnlySet<Element> ICrew.Tags => (INeoReadOnlySet<Element>)(object)Tags!;
+        INeoReadOnlySet<Element> ICrew.Tags => ((IReadOnlyOwnedCrew)this).Tags;
 
         public sealed class Fields
         {

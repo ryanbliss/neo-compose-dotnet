@@ -441,7 +441,10 @@ namespace NeoCompose.Runtime
             int slots = 0;
             switch (scriptWriteBatch?.PendingRow(ownership, slotOwnerId) ?? owner)
             {
-                case ObjectMemberValue { value: { } fields }:
+                case ObjectMemberValue { value: { } fields } map:
+                    if (fields.ContainsKey(valueId) && TryInferMemberForValueId(slotOwnerId, out Member? member)
+                        && TryResolveDictionaryKeyMember(member, map) is not null)
+                        slots++;
                     foreach (string id in fields.Values)
                         if (id == valueId)
                             slots++;
@@ -656,6 +659,10 @@ namespace NeoCompose.Runtime
                         ? DeclaredSlotName(field.id) ?? $"{type.name}.{key}"
                         : null;
                 }
+                if (childId is not null && fields.ContainsKey(childId)
+                    && TryInferMemberForValueId(parentId, out Member? dictionary)
+                    && TryResolveDictionaryKeyMember(dictionary, obj) is not null)
+                    return RowPath(parentId, visited) is { } owner ? $"{owner}.Keys" : null;
                 if (key is null && childId is not null)
                     foreach (var field in fields)
                         if (field.Value == childId)

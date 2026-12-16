@@ -45,7 +45,7 @@ namespace NeoCompose.Runtime
                 {
                     if (conversion.pointer is null)
                         throw new NeoScriptPreExecutionValidationError("Sequence conversion requires an operand.");
-                    if (conversion.operation == "retainCollectionType")
+                    if (conversion.operation is "retainCollectionType" or "readOnlyView" or "mutableView" or "dictionaryPairs")
                     {
                         if (conversion.collectionType is null)
                             throw new NeoScriptPreExecutionValidationError("Collection type retention requires its source type.");

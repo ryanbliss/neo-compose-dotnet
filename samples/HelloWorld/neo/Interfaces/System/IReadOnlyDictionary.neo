@@ -1,0 +1,24 @@
+/// Looks up values by key and enumerates key-value pairs.
+@id("system_dad82beb-8fc9-45a4-b1e2-784e957827c1")
+@system(kind: .ScriptRuntime)
+interface IReadOnlyDictionary<
+  @id("system_03a8fbe7-6467-4dd3-a239-82272470a1ac")
+  TKey,
+  @id("system_fcae2087-782e-47e9-94b3-2e326009bb97")
+  TValue
+> : IReadOnlyCollection<KeyValuePair<TKey, TValue>> {
+  @id("system_13c0ffc3-efb7-431e-88e5-ed8bb95a4668")
+  IEnumerable<TKey> Keys { get; }
+
+  @id("system_c6bf0da0-89b0-4619-9bfd-c291daced0aa")
+  IEnumerable<TValue> Values { get; }
+
+  @id("system_3c0133c3-0723-42c1-a108-31215cfdc9e8")
+  TValue GetItem(TKey key);
+
+  @id("system_caa109ff-1016-43cf-b575-c0c1787fdf61")
+  bool ContainsKey(TKey key);
+
+  @id("system_1b2c5561-529a-4fae-9d6b-c7d5a997009f")
+  bool TryGetValue(TKey key, @maybeNullWhen(false) out TValue value);
+}

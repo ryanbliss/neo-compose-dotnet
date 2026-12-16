@@ -6,25 +6,80 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using NeoCompose.Runtime.Json;
 
 namespace NeoCompose.Runtime
 {
     /// <summary>
     /// The read side every P108 set shares: owned Sets, multi-select Enums,
-    /// and multi-select Lookups. Unity's .NET profile has no
-    /// <c>IReadOnlySet&lt;T&gt;</c>, so generated interface members typed
-    /// <c>Set&lt;T&gt;</c> return this.
+    /// and multi-select Lookups. This extends the BCL read-only set on
+    /// modern profiles and supplies its queries on Unity 6.
     /// </summary>
-    public interface INeoReadOnlySet<T> : IReadOnlyCollection<T>
+    public interface INeoReadOnlySet<T>
+#if NET5_0_OR_GREATER || NET10_0_OR_GREATER
+        : IReadOnlySet<T>
+    {
+#else
+        : IReadOnlyCollection<T>
     {
         bool Contains(T item);
+
+        bool IsSubsetOf(IEnumerable<T> other);
+
+        bool IsProperSubsetOf(IEnumerable<T> other);
+
+        bool IsSupersetOf(IEnumerable<T> other);
+
+        bool IsProperSupersetOf(IEnumerable<T> other);
+
+        bool Overlaps(IEnumerable<T> other);
+
+        bool SetEquals(IEnumerable<T> other);
+#endif
+
+        IEqualityComparer<T> Comparer
+        {
+            get;
+        }
+
+        bool TryGetValue(T equalValue, [MaybeNullWhen(false)] out T actualValue);
 
         /// <summary>
         /// P112 §8. The writable view of this set, when its store takes
         /// writes and its member isn't readonly.
         /// </summary>
         bool TryWritable(out ICollection<T> writable);
+    }
+
+    public static class NeoSetExtensions
+    {
+        public static void CopyTo<T>(this INeoReadOnlySet<T> set, T[] array) =>
+            set.CopyTo(array, 0, set.Count);
+
+        public static void CopyTo<T>(this INeoReadOnlySet<T> set, T[] array, int arrayIndex) =>
+            set.CopyTo(array, arrayIndex, set.Count);
+
+        public static void CopyTo<T>(this INeoReadOnlySet<T> set, T[] array, int arrayIndex, int count)
+        {
+            if (array is null)
+                throw new ArgumentNullException(nameof(array));
+            if (arrayIndex < 0)
+                throw new ArgumentOutOfRangeException(nameof(arrayIndex));
+            if (count < 0)
+                throw new ArgumentOutOfRangeException(nameof(count));
+            if (arrayIndex > array.Length - count)
+                throw new ArgumentException("The destination array has insufficient space.", nameof(array));
+            if (count == 0)
+                return;
+            foreach (T item in set)
+            {
+                array[arrayIndex++] = item;
+                if (--count == 0)
+                    break;
+            }
+        }
     }
 
     /// <summary>
@@ -43,13 +98,83 @@ namespace NeoCompose.Runtime
         bool HoldsKey(string key);
 
         List<string> EntryKeys();
+    }
 
+    internal interface INeoMutableKeyedSet<T> : INeoKeyedSet<T>, IEnumerable<T>, INeoCollectionView
+    {
         bool Add(T item);
 
         bool Remove(T item);
 
         /// <summary>Removes the entries holding <paramref name="keys"/> with one write.</summary>
         void RemoveKeys(IEnumerable<string> keys);
+    }
+
+    public partial class NeoClient
+    {
+        // Predicate callbacks can reach this row through another view. Keep
+        // at most one pending filter per client, and detach it before writing
+        // so the write's own reads cannot recursively flush it.
+        internal PendingSetRemovals? SetRemovals;
+    }
+
+    internal sealed class PendingSetRemovals
+    {
+        private readonly NeoClient client;
+        private readonly Action<HashSet<string>> apply;
+        private readonly bool ownsEntries;
+        private readonly HashSet<string> removed = new(StringComparer.Ordinal);
+        private string[] indexedIds;
+        private string? rowId;
+        private NeoValueOwnership ownership;
+
+        internal PendingSetRemovals(NeoClient client, string[] snapshot, Action<HashSet<string>> apply, bool ownsEntries)
+        {
+            this.client = client;
+            indexedIds = snapshot;
+            this.apply = apply;
+            this.ownsEntries = ownsEntries;
+        }
+
+        internal string[]? CurrentIds(INeoCollectionView set)
+        {
+            if (client.SetRemovals == this)
+                return indexedIds;
+            client.SetRemovals?.Flush();
+            var node = set.CollectionNode!;
+            if (node.value is not ArrayMemberValue { value: { } ids } row)
+                return null;
+            rowId = row.id;
+            ownership = node.ownership;
+            indexedIds = ids;
+            return ids;
+        }
+
+        internal bool Remove(string? id)
+        {
+            if (id is null || !removed.Add(id))
+                return false;
+            client.SetRemovals = this;
+            return true;
+        }
+
+        internal int? CountFor(NeoValueOwnership owner, string? id) =>
+            owner == ownership && id == rowId ? indexedIds.Length - removed.Count : null;
+
+        internal void Observe(string? id)
+        {
+            if (id == rowId || (ownsEntries && id is not null && removed.Contains(id)))
+                Flush();
+        }
+
+        internal void Flush()
+        {
+            if (client.SetRemovals != this)
+                return;
+            client.SetRemovals = null;
+            apply(removed);
+            removed.Clear();
+        }
     }
 
     /// <summary>
@@ -85,20 +210,88 @@ namespace NeoCompose.Runtime
             internal int DistinctCount => Keys.Count + Unkeyed;
         }
 
-        internal static void UnionWith<T>(INeoKeyedSet<T> set, IEnumerable<T> other)
+        // A comparer can put several stored rows in one bucket. Consume
+        // them in storage order, as repeated calls to Remove(item) would.
+        // Lookup also supports a null item.
+        private static Func<T, string?> RemovalLookup<T>(NeoSet<T> set, string[] ids)
+        {
+            var comparer = set.Comparer;
+            var buckets = set.Select((item, index) => (item, id: ids[index]))
+                .GroupBy(pair => pair.item, pair => pair.id, comparer)
+                .ToLookup(group => group.Key, group => new Queue<string>(group), comparer);
+            return item => buckets[item].FirstOrDefault() is { Count: > 0 } queue ? queue.Dequeue() : null;
+        }
+
+        internal static int RemoveWhere<T>(INeoMutableKeyedSet<T> set, Predicate<T> match, Action<HashSet<string>>? removeOwned = null, Action? beforeWrite = null)
+        {
+            if (match is null)
+                throw new ArgumentNullException(nameof(match));
+            beforeWrite?.Invoke();
+            int removed = 0;
+            var client = set.CollectionClient!;
+            // Stored arrays are immutable. Pair each snapshot item with its
+            // physical id, even when multiple owned values compare equal.
+            client.RunTransaction(() =>
+            {
+                if (set.CollectionNode!.value is not ArrayMemberValue { value: { Length: > 0 } ids })
+                    return;
+                var items = new List<T>(set);
+                var pending = new PendingSetRemovals(client, ids, removeOwned ?? (keys => set.RemoveKeys(keys)), removeOwned is not null);
+                try
+                {
+                    string[]? indexed = null;
+                    Func<T, string?>? find = null;
+                    HashSet<string>? live = null;
+                    for (int i = 0; i < items.Count; i++)
+                    {
+                        T item = items[i];
+                        if (!match(item) || pending.CurrentIds(set) is not { } current)
+                            continue;
+                        if (!ReferenceEquals(indexed, current))
+                        {
+                            // Only nested writes can replace the immutable array.
+                            // Owned values may be reinserted with new row ids.
+                            bool replaced = !ReferenceEquals(current, ids);
+                            if (set is NeoSet<T> owned)
+                                find = replaced || owned.UsesSetEquality() ? RemovalLookup(owned, current) : null;
+                            else if (replaced)
+                                live = new HashSet<string>(current, StringComparer.Ordinal);
+                            indexed = current;
+                        }
+                        if (live?.Contains(ids[i]) == false)
+                            continue;
+                        if (pending.Remove(find is null ? ids[i] : find(item)))
+                            removed++;
+                    }
+                }
+                finally
+                {
+                    pending.Flush();
+                }
+            });
+            return removed;
+        }
+
+        internal static string[] Excluding(string[] ids, IEnumerable<string> keys)
+        {
+            var removed = new HashSet<string>(keys, StringComparer.Ordinal);
+            return Array.FindAll(ids, id => !removed.Contains(id));
+        }
+
+        internal static void UnionWith<T>(INeoMutableKeyedSet<T> set, IEnumerable<T> other)
         {
             foreach (T item in new Snapshot<T>(set, other).Items)
                 set.Add(item);
         }
 
-        internal static void ExceptWith<T>(INeoKeyedSet<T> set, IEnumerable<T> other)
+        internal static void ExceptWith<T>(INeoMutableKeyedSet<T> set, IEnumerable<T> other)
         {
             var snapshot = new Snapshot<T>(set, other);
             if (snapshot.Keys.Count > 0)
                 set.RemoveKeys(snapshot.Keys);
         }
 
-        internal static void IntersectWith<T>(INeoKeyedSet<T> set, IEnumerable<T> other)
+        internal static void IntersectWith<T>(INeoMutableKeyedSet<T> set, IEnumerable<T> other)
         {
             var snapshot = new Snapshot<T>(set, other);
             var removed = new List<string>();
@@ -111,7 +304,7 @@ namespace NeoCompose.Runtime
                 set.RemoveKeys(removed);
         }
 
-        internal static void SymmetricExceptWith<T>(INeoKeyedSet<T> set, IEnumerable<T> other)
+        internal static void SymmetricExceptWith<T>(INeoMutableKeyedSet<T> set, IEnumerable<T> other)
         {
             var snapshot = new Snapshot<T>(set, other);
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -144,8 +337,16 @@ namespace NeoCompose.Runtime
             return snapshot.DistinctCount > set.Count && IsSubsetOf(set, snapshot);
         }
 
-        internal static bool IsSupersetOf<T>(INeoKeyedSet<T> set, IEnumerable<T> other) =>
-            IsSupersetOf(set, new Snapshot<T>(set, other));
+        internal static bool IsSupersetOf<T>(INeoKeyedSet<T> set, IEnumerable<T> other)
+        {
+            if (other is null)
+                throw new ArgumentNullException(nameof(other));
+            var keys = new HashSet<string>(set.EntryKeys(), StringComparer.Ordinal);
+            foreach (T item in other)
+                if (set.KeyOf(item) is not { } key || !keys.Contains(key))
+                    return false;
+            return true;
+        }
 
         internal static bool IsProperSupersetOf<T>(INeoKeyedSet<T> set, IEnumerable<T> other)
         {
@@ -155,18 +356,21 @@ namespace NeoCompose.Runtime
 
         internal static bool Overlaps<T>(INeoKeyedSet<T> set, IEnumerable<T> other)
         {
-            foreach (string key in new Snapshot<T>(set, other).Keys)
-            {
-                if (set.HoldsKey(key))
+            if (other is null)
+                throw new ArgumentNullException(nameof(other));
+            if (set.Count == 0)
+                return false;
+            var keys = new HashSet<string>(set.EntryKeys(), StringComparer.Ordinal);
+            foreach (T item in other)
+                if (set.KeyOf(item) is { } key && keys.Contains(key))
                     return true;
-            }
             return false;
         }
 
         internal static bool SetEquals<T>(INeoKeyedSet<T> set, IEnumerable<T> other)
         {
             var snapshot = new Snapshot<T>(set, other);
-            return snapshot.DistinctCount == set.Count && IsSupersetOf(set, snapshot);
+            return snapshot.DistinctCount == set.Count && IsSubsetOf(set, snapshot);
         }
 
         private static bool IsSubsetOf<T>(INeoKeyedSet<T> set, Snapshot<T> snapshot)
@@ -183,12 +387,7 @@ namespace NeoCompose.Runtime
         {
             if (snapshot.Unkeyed > 0)
                 return false;
-            foreach (string key in snapshot.Keys)
-            {
-                if (!set.HoldsKey(key))
-                    return false;
-            }
-            return true;
+            return snapshot.Keys.IsSubsetOf(set.EntryKeys());
         }
     }
 
@@ -197,7 +396,7 @@ namespace NeoCompose.Runtime
     /// §3 key. Enumeration follows stored order, and indexed wrappers reuse
     /// the List's index accessors.
     /// </summary>
-    public class NeoReadOnlySet<T> : NeoReadOnlyList<T>, INeoReadOnlySet<T>
+    public class NeoReadOnlySet<T> : NeoReadOnlyList<T>, INeoReadOnlySet<T>, INeoKeyedSet<T>
     {
         private protected readonly Func<T, NeoValueWritePayload?> serializeItem;
 
@@ -222,207 +421,6 @@ namespace NeoCompose.Runtime
         }
 
         public IEqualityComparer<T> Comparer => node.SetComparer<T>();
-
-        public bool Contains(T item) => node.TrySetEquality(item, out _, out _, out string? found)
-            ? found is not null : KeyOf(serializeItem(item)) is { } key && node.FindSetEntry(key) is not null;
-
-        /// <summary>
-        /// P112 §8. The writable view of this set, when its store takes writes and its member isn't readonly.
-        /// </summary>
-        public bool TryWritable(out ICollection<T> writable)
-        {
-            if (this is NeoSet<T> match && !match.IsReadOnly)
-            {
-                writable = match;
-                return true;
-            }
-
-            writable = null!;
-            return false;
-        }
-
-        /// <summary>
-        /// The key an entry written from <paramref name="payload"/> would
-        /// hold: the referenced value id for a Class entry, or null when it
-        /// can equal no entry (null, or a new Class value).
-        /// </summary>
-        private protected string? KeyOf(NeoValueWritePayload? payload)
-        {
-            if (payload is { isValueReference: true })
-                return payload.valueId;
-            // An empty generic Set has no stamp, so its entry member is
-            // still the unbound slot; nothing can match an empty Set anyway.
-            if (node.Count == 0 && node.EntryMember is GenericMember)
-                return null;
-            if (node.EntryMember is ClassMember)
-                return null;
-            // P127 §9.5: every null is one key, so a Set holds at most one null.
-            if (payload is null || payload.isNull)
-                return NeoSetEntryKey.NullEntryKey;
-            return node.SetEntryKeyOf(payload);
-        }
-    }
-
-    /// <summary>
-    /// Writable <see cref="NeoReadOnlySet{T}"/>. <see cref="Add"/> returns
-    /// false and writes nothing when an equal entry exists.
-    /// </summary>
-    public class NeoSet<T> : NeoReadOnlySet<T>, ISet<T>, INeoKeyedSet<T>
-    {
-        private readonly Func<NeoMemberListWritable> getWritableNode;
-        private readonly Action? beforeWrite;
-        private readonly Func<bool>? isReadOnly;
-
-        public NeoSet(
-            NeoClient client,
-            NeoMemberListWritable node,
-            Func<NeoClient, NeoMember, T> createItem,
-            Func<T, NeoValueWritePayload?> serializeItem)
-            : this(client, node, () => node, createItem, serializeItem)
-        {
-        }
-
-        public NeoSet(
-            NeoClient client,
-            NeoMemberList node,
-            Func<NeoMemberListWritable> getWritableNode,
-            Func<NeoClient, NeoMember, T> createItem,
-            Func<T, NeoValueWritePayload?> serializeItem,
-            Action? beforeWrite = null,
-            Func<bool>? isReadOnly = null)
-            : base(client, node, createItem, serializeItem)
-        {
-            this.getWritableNode = getWritableNode ?? throw new ArgumentNullException(nameof(getWritableNode));
-            this.beforeWrite = beforeWrite;
-            this.isReadOnly = isReadOnly;
-        }
-
-        private NeoMemberListWritable WritableNode()
-        {
-            var writableNode = getWritableNode();
-            node = writableNode;
-            return writableNode;
-        }
-
-        public bool IsReadOnly => isReadOnly?.Invoke() ?? false;
-
-        /// <summary>
-        /// Appends <paramref name="item"/> unless an equal entry exists.
-        /// Returns false, writing nothing, when one does.
-        /// </summary>
-        public bool Add(T item)
-        {
-            beforeWrite?.Invoke();
-            var writable = WritableNode();
-            if (writable.TrySetEquality(item, out var equality, out var candidate, out string? found))
-            {
-                if (found is not null)
-                    return false;
-                int hash = equality!.ProbeHash;
-                writable.AddSerialized(serializeItem(item), equality, candidate, hash);
-                return true;
-            }
-            NeoValueWritePayload? payload = serializeItem(item);
-            if (KeyOf(payload) is { } key && node.FindSetEntry(key) is not null)
-                return false;
-            WritableNode().AddSerialized(payload);
-            return true;
-        }
-
-        void ICollection<T>.Add(T item) => Add(item);
-
-        public bool Remove(T item)
-        {
-            beforeWrite?.Invoke();
-            if (node.TrySetEquality(item, out var equality, out _, out string? found))
-            {
-                if (found is null)
-                    return false;
-                try
-                {
-                    WritableNode().RemoveById(found, equality);
-                }
-                catch { NeoScript.NSGetterEvaluator.DiscardStoredEquality(client); throw; }
-                return true;
-            }
-            if (KeyOf(serializeItem(item)) is not { } key)
-                return false;
-            if (node.FindSetEntry(key) is not { } valueId)
-                return false;
-            WritableNode().RemoveById(valueId);
-            return true;
-        }
-
-        public void Clear()
-        {
-            beforeWrite?.Invoke();
-            WritableNode().ClearSerialized();
-        }
-
-        public void CopyTo(T[] array, int arrayIndex)
-        {
-            if (array is null)
-                throw new ArgumentNullException(nameof(array));
-            foreach (T item in this)
-                array[arrayIndex++] = item;
-        }
-
-        public void UnionWith(IEnumerable<T> other)
-        {
-            if (!node.UsesSetEquality())
-            {
-                NeoSetAlgebra.UnionWith(this, other);
-                return;
-            }
-            if (other is null)
-                throw new ArgumentNullException(nameof(other));
-            foreach (T item in new List<T>(other))
-                Add(item);
-        }
-
-        public void ExceptWith(IEnumerable<T> other)
-        {
-            if (!node.UsesSetEquality())
-            {
-                NeoSetAlgebra.ExceptWith(this, other);
-                return;
-            }
-            if (other is null)
-                throw new ArgumentNullException(nameof(other));
-            if (ReferenceEquals(this, other))
-            {
-                Clear();
-                return;
-            }
-            foreach (T item in new List<T>(other))
-                Remove(item);
-        }
-
-        public void IntersectWith(IEnumerable<T> other)
-        {
-            if (!node.UsesSetEquality())
-            {
-                NeoSetAlgebra.IntersectWith(this, other);
-                return;
-            }
-            var keep = new HashSet<T>(other ?? throw new ArgumentNullException(nameof(other)), Comparer);
-            foreach (T item in new List<T>(this))
-                if (!keep.Contains(item))
-                    Remove(item);
-        }
-
-        public void SymmetricExceptWith(IEnumerable<T> other)
-        {
-            if (!node.UsesSetEquality())
-            {
-                NeoSetAlgebra.SymmetricExceptWith(this, other);
-                return;
-            }
-            var items = new HashSet<T>(other ?? throw new ArgumentNullException(nameof(other)), Comparer);
-            foreach (T item in items)
-                if (!Remove(item))
-                    Add(item);
-        }
 
         public bool IsSubsetOf(IEnumerable<T> other) => node.UsesSetEquality()
             ? new HashSet<T>(this, Comparer).IsSubsetOf(other) : NeoSetAlgebra.IsSubsetOf(this, other);
@@ -472,7 +470,248 @@ namespace NeoCompose.Runtime
             return keys;
         }
 
-        void INeoKeyedSet<T>.RemoveKeys(IEnumerable<string> keys)
+        private string? FindEntry(T item)
+        {
+            if (node.TrySetEquality(item, out _, out _, out string? found))
+                return found;
+            return KeyOf(serializeItem(item)) is { } key ? node.FindSetEntry(key) : null;
+        }
+
+        public new bool Contains(T item) => FindEntry(item) is not null;
+
+        public bool TryGetValue(T equalValue, [MaybeNullWhen(false)] out T actualValue)
+        {
+            if (FindEntry(equalValue) is { } id && node.TryGetChildById(id, out var child))
+            {
+                actualValue = createItem(client, child);
+                return true;
+            }
+            actualValue = default;
+            return false;
+        }
+
+        /// <summary>
+        /// P112 §8. The writable view of this set, when its store takes writes and its member isn't readonly.
+        /// </summary>
+        public bool TryWritable(out ICollection<T> writable)
+        {
+            if (this is NeoSet<T> match && !match.IsReadOnly)
+            {
+                writable = match;
+                return true;
+            }
+
+            writable = null!;
+            return false;
+        }
+
+        /// <summary>
+        /// The key an entry written from <paramref name="payload"/> would
+        /// hold, or null when it cannot equal a stored entry. A stored
+        /// null uses the same key for every reference type.
+        /// </summary>
+        private protected string? KeyOf(NeoValueWritePayload? payload)
+        {
+            if (payload is { isValueReference: true })
+                return payload.valueId;
+            // An empty generic Set has no stamp, so its entry member is
+            // still the unbound slot; nothing can match an empty Set anyway.
+            if (node.Count == 0 && node.EntryMember is GenericMember)
+                return null;
+            if (payload is null || payload.isNull)
+                return NeoSetEntryKey.NullEntryKey;
+            if (node.EntryMember is ClassMember)
+                return null;
+            return node.SetEntryKeyOf(payload);
+        }
+    }
+
+    /// <summary>
+    /// Writable <see cref="NeoReadOnlySet{T}"/>. <see cref="Add"/> returns
+    /// false and writes nothing when an equal entry exists.
+    /// </summary>
+    public class NeoSet<T> : NeoReadOnlySet<T>, ISet<T>, INeoMutableKeyedSet<T>
+    {
+        private readonly Func<NeoMemberListWritable> getWritableNode;
+        private readonly Action? beforeWrite;
+        private readonly Func<bool>? isReadOnly;
+
+        public NeoSet(
+            NeoClient client,
+            NeoMemberListWritable node,
+            Func<NeoClient, NeoMember, T> createItem,
+            Func<T, NeoValueWritePayload?> serializeItem)
+            : this(client, node, () => node, createItem, serializeItem)
+        {
+        }
+
+        public NeoSet(
+            NeoClient client,
+            NeoMemberList node,
+            Func<NeoMemberListWritable> getWritableNode,
+            Func<NeoClient, NeoMember, T> createItem,
+            Func<T, NeoValueWritePayload?> serializeItem,
+            Action? beforeWrite = null,
+            Func<bool>? isReadOnly = null)
+            : base(client, node, createItem, serializeItem)
+        {
+            this.getWritableNode = getWritableNode ?? throw new ArgumentNullException(nameof(getWritableNode));
+            this.beforeWrite = beforeWrite;
+            this.isReadOnly = isReadOnly;
+        }
+
+        private NeoMemberListWritable WritableNode()
+        {
+            var writableNode = getWritableNode();
+            node = writableNode;
+            return writableNode;
+        }
+
+        public bool IsReadOnly => isReadOnly?.Invoke() ?? false;
+
+        public NeoReadOnlySet<T> AsReadOnly() =>
+            (NeoReadOnlySet<T>)(readOnlyView ??= new NeoReadOnlySet<T>(client, node, createItem, serializeItem));
+
+        /// <summary>
+        /// Appends <paramref name="item"/> unless an equal entry exists.
+        /// Returns false, writing nothing, when one does.
+        /// </summary>
+        public bool Add(T item)
+        {
+            beforeWrite?.Invoke();
+            var writable = WritableNode();
+            if (writable.TrySetEquality(item, out var equality, out var candidate, out string? found))
+            {
+                if (found is not null)
+                    return false;
+                int hash = equality!.ProbeHash;
+                writable.AddSerialized(serializeItem(item), equality, candidate, hash);
+                return true;
+            }
+            NeoValueWritePayload? payload = serializeItem(item);
+            if (KeyOf(payload) is { } key && node.FindSetEntry(key) is not null)
+                return false;
+            writable.AddSerialized(payload);
+            return true;
+        }
+
+        void ICollection<T>.Add(T item) => Add(item);
+
+        public bool Remove(T item)
+        {
+            beforeWrite?.Invoke();
+            return RemoveItem(item);
+        }
+
+        private bool RemoveItem(T item)
+        {
+            if (node.TrySetEquality(item, out var equality, out _, out string? found))
+            {
+                if (found is null)
+                    return false;
+                try
+                {
+                    WritableNode().RemoveById(found, equality);
+                }
+                catch { NeoScript.NSGetterEvaluator.DiscardStoredEquality(client); throw; }
+                return true;
+            }
+            if (KeyOf(serializeItem(item)) is not { } key)
+                return false;
+            if (node.FindSetEntry(key) is not { } valueId)
+                return false;
+            WritableNode().RemoveById(valueId);
+            return true;
+        }
+
+        public void Clear()
+        {
+            beforeWrite?.Invoke();
+            WritableNode().ClearSerialized();
+        }
+
+        internal bool UsesSetEquality() => node.UsesSetEquality();
+
+        public int RemoveWhere(Predicate<T> match) =>
+            NeoSetAlgebra.RemoveWhere(this, match, ids => WritableNode().RemoveByIds(ids), beforeWrite);
+
+        public void CopyTo(T[] array, int arrayIndex) => this.CopyTo(array, arrayIndex, Count);
+
+        public void UnionWith(IEnumerable<T> other)
+        {
+            if (!node.UsesSetEquality())
+            {
+                NeoSetAlgebra.UnionWith(this, other);
+                return;
+            }
+            if (other is null)
+                throw new ArgumentNullException(nameof(other));
+            foreach (T item in new List<T>(other))
+                Add(item);
+        }
+
+        public void ExceptWith(IEnumerable<T> other)
+        {
+            if (!node.UsesSetEquality())
+            {
+                NeoSetAlgebra.ExceptWith(this, other);
+                return;
+            }
+            if (other is null)
+                throw new ArgumentNullException(nameof(other));
+            if (ReferenceEquals(this, other))
+            {
+                Clear();
+                return;
+            }
+            var excluded = new HashSet<T>(other, Comparer);
+            RemoveMatching(excluded.Contains);
+        }
+
+        public void IntersectWith(IEnumerable<T> other)
+        {
+            if (!node.UsesSetEquality())
+            {
+                NeoSetAlgebra.IntersectWith(this, other);
+                return;
+            }
+            var keep = new HashSet<T>(other ?? throw new ArgumentNullException(nameof(other)), Comparer);
+            RemoveMatching(item => !keep.Contains(item));
+        }
+
+        public void SymmetricExceptWith(IEnumerable<T> other)
+        {
+            if (!node.UsesSetEquality())
+            {
+                NeoSetAlgebra.SymmetricExceptWith(this, other);
+                return;
+            }
+            var items = new HashSet<T>(other ?? throw new ArgumentNullException(nameof(other)), Comparer);
+            var additions = new HashSet<T>(items, Comparer);
+            RemoveMatching(item =>
+            {
+                additions.Remove(item);
+                return items.Contains(item);
+            });
+            foreach (T item in additions)
+                Add(item);
+        }
+
+        // Unlike RemoveWhere, the membership predicate depends only on the
+        // snapshot of the other set. Unlink the selected rows in one write.
+        private void RemoveMatching(Predicate<T> matches)
+        {
+            var removed = new HashSet<string>(StringComparer.Ordinal);
+            foreach (NeoMember child in node)
+                if (matches(createItem(client, child)))
+                    removed.Add(node.EntryValueId(child));
+            if (removed.Count == 0)
+                return;
+            beforeWrite?.Invoke();
+            WritableNode().RemoveByIds(removed);
+        }
+
+        void INeoMutableKeyedSet<T>.RemoveKeys(IEnumerable<string> keys)
         {
             beforeWrite?.Invoke();
             var valueIds = new HashSet<string>(StringComparer.Ordinal);
@@ -509,8 +748,26 @@ namespace NeoCompose.Runtime
             return false;
         }
 
-        public bool Contains(T item) =>
-            (lookup ??= new HashSet<T>(entries, IdentityComparer.Instance)).Contains(item);
+        public IEqualityComparer<T> Comparer => IdentityComparer.Instance;
+
+        private HashSet<T> Lookup => lookup ??= new HashSet<T>(entries, Comparer);
+
+        public bool Contains(T item) => Lookup.Contains(item);
+
+        public bool TryGetValue(T equalValue, [MaybeNullWhen(false)] out T actualValue) =>
+            Lookup.TryGetValue(equalValue, out actualValue);
+
+        public bool IsSubsetOf(IEnumerable<T> other) => Lookup.IsSubsetOf(other);
+
+        public bool IsProperSubsetOf(IEnumerable<T> other) => Lookup.IsProperSubsetOf(other);
+
+        public bool IsSupersetOf(IEnumerable<T> other) => Lookup.IsSupersetOf(other);
+
+        public bool IsProperSupersetOf(IEnumerable<T> other) => Lookup.IsProperSupersetOf(other);
+
+        public bool Overlaps(IEnumerable<T> other) => Lookup.Overlaps(other);
+
+        public bool SetEquals(IEnumerable<T> other) => Lookup.SetEquals(other);
 
         public IEnumerator<T> GetEnumerator() => ((IEnumerable<T>)entries).GetEnumerator();
 
@@ -520,7 +777,7 @@ namespace NeoCompose.Runtime
         {
             internal static readonly IdentityComparer Instance = new();
 
-            public bool Equals(T x, T y)
+            public bool Equals(T? x, T? y)
             {
                 if (x is INeoValueReference left && y is INeoValueReference right)
                     return left.valueId is not null && left.valueId == right.valueId;
@@ -541,11 +798,12 @@ namespace NeoCompose.Runtime
     /// follows stored order; stale option ids read through
     /// <c>fromOptionId</c> exactly like dangling Enum values do.
     /// </summary>
-    public class NeoReadOnlyEnumSet<TEnum> : INeoReadOnlySet<TEnum>, INeoCollectionView
+    public class NeoReadOnlyEnumSet<TEnum> : INeoReadOnlySet<TEnum>, INeoCollectionView, INeoKeyedSet<TEnum>
         where TEnum : struct, System.Enum
     {
         protected readonly NeoClient? client;
         protected NeoMemberEnum? node;
+        private NeoReadOnlyEnumSet<TEnum>? readOnlyView;
         private readonly string[]? detachedOptionIds;
         protected readonly Func<string, TEnum> fromOptionId;
         protected readonly Func<TEnum, string> toOptionId;
@@ -577,6 +835,16 @@ namespace NeoCompose.Runtime
             this.toOptionId = toOptionId ?? throw new ArgumentNullException(nameof(toOptionId));
         }
 
+        public NeoReadOnlyEnumSet<TEnum> AsReadOnly() =>
+            node is null ? this : readOnlyView ??= new NeoReadOnlyEnumSet<TEnum>(client!, node, fromOptionId, toOptionId);
+
+        private protected void BindWritableNode(NeoMemberEnumWritable writable)
+        {
+            node = writable;
+            if (readOnlyView is not null)
+                readOnlyView.node = writable;
+        }
+
         private protected string[] OptionIds => node?.Selected() ?? detachedOptionIds!;
 
         /// <summary>
@@ -594,7 +862,7 @@ namespace NeoCompose.Runtime
             return NeoCollectionSubscription.Watch(node, client!, this, handler);
         }
 
-        public int Count => OptionIds.Length;
+        public int Count => node?.PendingSetCount ?? OptionIds.Length;
 
         NeoClient? INeoCollectionView.CollectionClient => client;
         NeoMember? INeoCollectionView.CollectionNode => node;
@@ -612,6 +880,33 @@ namespace NeoCompose.Runtime
 
             writable = null!;
             return false;
+        }
+
+        public bool IsSubsetOf(IEnumerable<TEnum> other) => NeoSetAlgebra.IsSubsetOf(this, other);
+
+        public bool IsProperSubsetOf(IEnumerable<TEnum> other) => NeoSetAlgebra.IsProperSubsetOf(this, other);
+
+        public bool IsSupersetOf(IEnumerable<TEnum> other) => NeoSetAlgebra.IsSupersetOf(this, other);
+
+        public bool IsProperSupersetOf(IEnumerable<TEnum> other) => NeoSetAlgebra.IsProperSupersetOf(this, other);
+
+        public bool Overlaps(IEnumerable<TEnum> other) => NeoSetAlgebra.Overlaps(this, other);
+
+        public bool SetEquals(IEnumerable<TEnum> other) => NeoSetAlgebra.SetEquals(this, other);
+
+        string? INeoKeyedSet<TEnum>.KeyOf(TEnum item) => toOptionId(item);
+
+        bool INeoKeyedSet<TEnum>.HoldsKey(string key) => Array.IndexOf(OptionIds, key) >= 0;
+
+        List<string> INeoKeyedSet<TEnum>.EntryKeys() => new(OptionIds);
+
+        public IEqualityComparer<TEnum> Comparer => EqualityComparer<TEnum>.Default;
+
+        public bool TryGetValue(TEnum equalValue, out TEnum actualValue)
+        {
+            int index = Array.IndexOf(OptionIds, toOptionId(equalValue));
+            actualValue = index >= 0 ? fromOptionId(OptionIds[index]) : default;
+            return index >= 0;
         }
 
         public bool Contains(TEnum item) => Array.IndexOf(OptionIds, toOptionId(item)) >= 0;
@@ -666,7 +961,7 @@ namespace NeoCompose.Runtime
     /// replace the stored option-id array; <see cref="Add"/> returns false
     /// and writes nothing when the option is already selected.
     /// </summary>
-    public class NeoEnumSet<TEnum> : NeoReadOnlyEnumSet<TEnum>, ISet<TEnum>, INeoKeyedSet<TEnum>
+    public class NeoEnumSet<TEnum> : NeoReadOnlyEnumSet<TEnum>, ISet<TEnum>, INeoMutableKeyedSet<TEnum>
         where TEnum : struct, System.Enum
     {
         private readonly Func<NeoMemberEnumWritable> getWritableNode;
@@ -700,7 +995,7 @@ namespace NeoCompose.Runtime
         private void Write(string[] optionIds)
         {
             var writableNode = getWritableNode();
-            node = writableNode;
+            BindWritableNode(writableNode);
             writableNode.Set(optionIds);
         }
 
@@ -744,13 +1039,9 @@ namespace NeoCompose.Runtime
             Write(Array.Empty<string>());
         }
 
-        public void CopyTo(TEnum[] array, int arrayIndex)
-        {
-            if (array is null)
-                throw new ArgumentNullException(nameof(array));
-            foreach (TEnum item in this)
-                array[arrayIndex++] = item;
-        }
+        public int RemoveWhere(Predicate<TEnum> match) => NeoSetAlgebra.RemoveWhere(this, match);
+
+        public void CopyTo(TEnum[] array, int arrayIndex) => this.CopyTo(array, arrayIndex, Count);
 
         public void UnionWith(IEnumerable<TEnum> other) => NeoSetAlgebra.UnionWith(this, other);
 
@@ -760,36 +1051,12 @@ namespace NeoCompose.Runtime
 
         public void SymmetricExceptWith(IEnumerable<TEnum> other) => NeoSetAlgebra.SymmetricExceptWith(this, other);
 
-        public bool IsSubsetOf(IEnumerable<TEnum> other) => NeoSetAlgebra.IsSubsetOf(this, other);
-
-        public bool IsProperSubsetOf(IEnumerable<TEnum> other) => NeoSetAlgebra.IsProperSubsetOf(this, other);
-
-        public bool IsSupersetOf(IEnumerable<TEnum> other) => NeoSetAlgebra.IsSupersetOf(this, other);
-
-        public bool IsProperSupersetOf(IEnumerable<TEnum> other) => NeoSetAlgebra.IsProperSupersetOf(this, other);
-
-        public bool Overlaps(IEnumerable<TEnum> other) => NeoSetAlgebra.Overlaps(this, other);
-
-        public bool SetEquals(IEnumerable<TEnum> other) => NeoSetAlgebra.SetEquals(this, other);
-
-        string? INeoKeyedSet<TEnum>.KeyOf(TEnum item) => toOptionId(item);
-
-        bool INeoKeyedSet<TEnum>.HoldsKey(string key) => Array.IndexOf(OptionIds, key) >= 0;
-
-        List<string> INeoKeyedSet<TEnum>.EntryKeys() => new(OptionIds);
-
-        void INeoKeyedSet<TEnum>.RemoveKeys(IEnumerable<string> keys)
+        void INeoMutableKeyedSet<TEnum>.RemoveKeys(IEnumerable<string> keys)
         {
             beforeWrite?.Invoke();
-            var removed = new HashSet<string>(keys, StringComparer.Ordinal);
-            var next = new List<string>(OptionIds.Length);
-            foreach (string optionId in OptionIds)
-            {
-                if (!removed.Contains(optionId))
-                    next.Add(optionId);
-            }
-            if (next.Count < OptionIds.Length)
-                Write(next.ToArray());
+            var next = NeoSetAlgebra.Excluding(OptionIds, keys);
+            if (next.Length < OptionIds.Length)
+                Write(next);
         }
     }
 }

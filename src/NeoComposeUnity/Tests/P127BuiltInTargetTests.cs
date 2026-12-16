@@ -35,6 +35,7 @@ namespace NeoCompose.Tests
         [TestCase("{\"kind\":0,\"declaring\":" + Int + ",\"name\":\"IsZero\",\"arity\":0,\"parameterTypes\":[" + Int + "],\"explicitInterface\":" + NumberBaseOfInt + "}")]
         // Math.Max(int, int)
         [TestCase("{\"kind\":0,\"declaring\":\"Math\",\"name\":\"Max\",\"arity\":0,\"parameterTypes\":[" + Int + "," + Int + "]}")]
+        [TestCase("{\"kind\":0,\"declaring\":" + Int + ",\"name\":\"M\",\"arity\":1,\"parameterTypes\":[{\"kind\":0,\"type\":{\"type\":5,\"required\":true},\"bindings\":{\"0\":" + MethodParam0 + ",\"1\":" + Int + "}}],\"typeArguments\":[" + Float + "]}")]
         public void BuiltInTargetsRoundTrip(string json)
         {
             NeoDelegateValue value = JsonConvert.DeserializeObject<NeoDelegateValue>(json)!;
@@ -50,7 +51,6 @@ namespace NeoCompose.Tests
         [TestCase("\"parameterTypes\":[{\"kind\":3,\"index\":-1}],\"typeArguments\":[" + Float + "]", 1, "index -1")]
         [TestCase("\"parameterTypes\":[{\"kind\":3}],\"typeArguments\":[" + Float + "]", 1, "needs an integer 'index'")]
         [TestCase("\"parameterTypes\":[{\"kind\":3,\"index\":0,\"param\":\"t\"}],\"typeArguments\":[" + Float + "]", 1, "has 'param'")]
-        [TestCase("\"parameterTypes\":[{\"kind\":0,\"type\":{\"type\":5,\"required\":true},\"bindings\":{\"0\":" + MethodParam0 + ",\"1\":" + Int + "}}],\"typeArguments\":[" + Float + "]", 1, "keys a Dictionary by a method type parameter")]
         [TestCase("\"parameterTypes\":[" + Int + "],\"typeArguments\":[" + MethodParam0 + "]", 1, "typeArguments[0] is a method type parameter")]
         [TestCase("\"parameterTypes\":[" + Int + "],\"explicitInterface\":{\"kind\":0,\"type\":{\"type\":22,\"required\":true,\"interfaceId\":\"i\"},\"bindings\":{\"t\":" + MethodParam0 + "}}", 0, "is a method type parameter")]
         public void MethodParamsAreLegalOnlyInParameterTypesWithinArity(string fields, int arity, string message)
@@ -117,10 +117,13 @@ namespace NeoCompose.Tests
             string single = "{\"listeners\":[" + target + ",{\"memberId\":\"m\",\"valueId\":null}]}";
             NeoActionValue action = JsonConvert.DeserializeObject<NeoActionValue>(single)!;
             Assert.That(action.listeners[0].IsBuiltInTarget, Is.True);
-            Assert.That(JsonConvert.SerializeObject(action), Is.EqualTo(single));
+            string serialized = JsonConvert.SerializeObject(action);
+            Assert.That(serialized, Is.EqualTo(single));
             // The listener identity is an in-memory key; nothing writes it.
-            Assert.That(NeoActionValue.ListenerIdentity(action.listeners[0]), Does.StartWith("\u0000"));
-            Assert.That(JsonConvert.SerializeObject(action), Does.Not.Contain("\u0000").And.Not.Contain("\\u0000"));
+            // A culture-sensitive string comparison can ignore a NUL on CoreCLR.
+            Assert.That(NeoActionValue.ListenerIdentity(action.listeners[0])[0], Is.EqualTo('\0'));
+            Assert.That(serialized.IndexOf('\0'), Is.EqualTo(-1));
+            Assert.That(serialized.IndexOf("\\u0000", System.StringComparison.Ordinal), Is.EqualTo(-1));
 
             const string dictionary = "{\"kind\":0,\"type\":{\"type\":5,\"required\":true},\"bindings\":{\"0\":" + StringType + ",\"1\":" + Int + "}}";
             const string reordered = "{\"kind\":0,\"type\":{\"type\":5,\"required\":true},\"bindings\":{\"1\":" + Int + ",\"0\":" + StringType + "}}";

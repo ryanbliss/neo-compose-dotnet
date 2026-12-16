@@ -176,7 +176,7 @@ namespace NeoCompose.Tests
 
         [TestCase(false)]
         [TestCase(true)]
-        public void QueryMutationSnapshotsOldAndNewIr(bool oldQueryIr)
+        public void QueryMutationInvalidatesOldAndNewIr(bool oldQueryIr)
         {
             var body = (JObject)bodies["QueryMutation"]!.DeepClone();
             if (oldQueryIr)
@@ -187,8 +187,8 @@ namespace NeoCompose.Tests
                     .Where(value => (string?)value["operation"] == "queryEnumerable").ToArray())
                     pointer.Replace(pointer["pointer"]!.DeepClone());
             }
-            Assert.That(NSGetterEvaluator.Evaluate(body.ToObject<FunctionWithReturnType>()!, context),
-                Is.EqualTo(new[] { 1d, 2d, 3d }));
+            Assert.That(() => NSGetterEvaluator.Evaluate(body.ToObject<FunctionWithReturnType>()!, context),
+                Throws.Exception.With.Message.Contains("Collection was modified; enumeration operation may not execute."));
         }
 
         [Test]

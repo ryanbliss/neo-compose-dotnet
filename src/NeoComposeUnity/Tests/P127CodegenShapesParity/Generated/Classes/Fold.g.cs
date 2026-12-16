@@ -21,7 +21,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
 
         bool TryWritable(out Fold writable);
 
-        new bool Equals(string x, string y);
+        new bool Equals(string? x, string? y);
 
         new int GetHashCode([global::System.Diagnostics.CodeAnalysis.DisallowNull] string obj);
     }
@@ -29,7 +29,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
     public partial class Fold : NeoGeneratedClassValue, IReadOnlyFold
     {
         internal Fold(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "a854a7f1-8c46-4575-aa8c-24ff05584ae2", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "012fd02e-46c4-40fb-9b16-bf9c8fb0381a", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -41,7 +41,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         private static NeoMemberClassWritable CreateFactoryNode()
         {
             var client = TestProjectNeo.RequireInstance().Client;
-            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "a854a7f1-8c46-4575-aa8c-24ff05584ae2");
+            return NeoGeneratedTypesSupport.CreateWritableClassValue(client, "012fd02e-46c4-40fb-9b16-bf9c8fb0381a");
         }
 
         internal static Fold Create(NeoClient client, NeoMemberClass node)
@@ -90,7 +90,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
 
 
 
-        public virtual bool Equals(string x, string y)
+        public virtual bool Equals(string? x, string? y)
         {
             var result = InvokeFunction("Equals", x, y);
             return (bool)result!;
@@ -112,6 +112,11 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         {
             var result = InvokeFunction("GetHashCode#system_954562aa-03c7-46bf-be0e-bd0a58e88337", (object?)(obj));
             return Convert.ToInt32(result);
+        }
+
+        bool global::System.Collections.Generic.IEqualityComparer<string>.Equals(string x, string y)
+        {
+            return ((Fold)this).Equals((string?)(object)x!, (string?)(object)y!);
         }
 
         public sealed class Fields

@@ -488,6 +488,20 @@ namespace NeoCompose.Runtime.Json
         public FunctionCollectionSelectInfo info = null!;
     }
 
+    public sealed class CollectionBuiltinFunction : Function
+    {
+        public FunctionCollectionBuiltinInfo info = null!;
+    }
+
+    public sealed class FunctionCollectionBuiltinInfo
+    {
+        public string op = null!;
+        public WriteTarget target = null!;
+        public Pointer[] args = null!;
+        public WriteTarget? destination;
+        public bool reference;
+    }
+
     public sealed class CollectionQueryFunction : Function
     {
         public FunctionCollectionQueryInfo info = null!;
@@ -765,6 +779,8 @@ namespace NeoCompose.Runtime.Json
                     return typeof(DeclaredConstructorFunction);
                 case FunctionKind.Select:
                     return typeof(SelectFunction);
+                case FunctionKind.CollectionBuiltin:
+                    return typeof(CollectionBuiltinFunction);
                 case FunctionKind.CollectionQuery:
                     return typeof(CollectionQueryFunction);
                 case FunctionKind.First:

@@ -217,6 +217,8 @@ namespace NeoCompose.Runtime
             }
             if (type.Head!.Type == MemberKind.Interface)
                 Visit(type);
+            else if (type.Head.Type is MemberKind.List or MemberKind.Set or MemberKind.Dictionary)
+                NeoCollectionContract.VisitInterfaces(type, client, Visit);
             else
                 foreach (var owner in ClassChain(type))
                     foreach (var declared in client.ProjectDataForRuntime.classes[owner.Head!.ClassId!].implementsInterfaces ?? new List<InterfaceConstruction>())
@@ -261,7 +263,10 @@ namespace NeoCompose.Runtime
                 }
                 active.Remove(id);
             }
-            Visit(type);
+            if (type.Head!.Type is MemberKind.List or MemberKind.Set or MemberKind.Dictionary)
+                NeoCollectionContract.VisitInterfaces(type, client, Visit);
+            else
+                Visit(type);
             return annotatedClosures[type] = result;
         }
 
@@ -361,10 +366,15 @@ namespace NeoCompose.Runtime
                 && SequenceElementKey(to.Head.InterfaceId) is { } key
                 && SequenceElement(from, to.Head.InterfaceId!, key) is { } element)
             {
-                return to.Bindings?.TryGetValue(key, out var expected) == true
-                    && ArgumentConvertsIdentity(NeoGenericParamVarianceKind.Out, element, expected);
+                if (to.Bindings?.TryGetValue(key, out var expected) == true
+                    && ArgumentConvertsIdentity(NeoGenericParamVarianceKind.Out, element, expected))
+                    return true;
+                // A dictionary also enumerates its key-value pairs.
+                if (from.Head!.Type != MemberKind.Dictionary)
+                    return false;
             }
-            if (to.Head.Type != MemberKind.Interface || from.Head!.Type is not (MemberKind.Class or MemberKind.Interface))
+            if (to.Head.Type != MemberKind.Interface || from.Head!.Type is not
+                (MemberKind.Class or MemberKind.Interface or MemberKind.List or MemberKind.Dictionary or MemberKind.Set))
                 return false;
             foreach (var actual in Constructions(from, to.Head.InterfaceId!))
                 if (InterfaceArgumentsConvert(actual, to))
@@ -434,7 +444,8 @@ namespace NeoCompose.Runtime
             };
         }
 
-        private static bool IsReference(TypeBinding type) => type.Head is { } head && !TypeBindings.IsValueType(head);
+        private static bool IsReference(TypeBinding type) =>
+            type.Head is { } head && head.ClassId != NeoCollectionContract.KeyValuePair && !TypeBindings.IsValueType(head);
 
         private static string? SequenceElementKey(string? interfaceId) => interfaceId switch
         {

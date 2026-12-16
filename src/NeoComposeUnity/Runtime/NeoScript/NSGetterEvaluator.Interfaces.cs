@@ -75,6 +75,8 @@ namespace NeoCompose.Runtime.NeoScript
                 throw new NSGetterRuntimeError(NullReferenceMessage, NeoErrorContract.NeoNullReferenceError);
             }
             var reference = pointer.interfaceMember!;
+            if (TryCollectionCall(reference, receiver, Array.Empty<Pointer>(), scope, ctx, out object? value))
+                return value;
             var target = NeoInterfaceDispatch.Of(ctx.client).Resolve(InterfaceReceiverType(receiver, ctx),
                 InterfaceConstruction(reference, ctx), reference.memberId, "get", pointer.direct);
             return ReadImplementation(target, receiver, ctx);

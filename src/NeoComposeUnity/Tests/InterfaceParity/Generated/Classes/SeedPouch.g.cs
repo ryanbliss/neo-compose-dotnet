@@ -27,7 +27,7 @@ namespace NeoCompose.Tests.InterfaceParity
     public partial class SeedPouch : NeoGeneratedClassValue, IReadOnlySeedPouch
     {
         internal SeedPouch(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
-            : base(client, node, "7a6a5e21-7856-4eee-9eaa-2baaafee06d0", isReadOnly, inheritedStorageOwnership)
+            : base(client, node, "f6a2de84-0768-45bf-a223-ec1f43593dd0", isReadOnly, inheritedStorageOwnership)
         {
         }
 
@@ -46,8 +46,8 @@ namespace NeoCompose.Tests.InterfaceParity
             var client = TestProjectNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
                 client,
-                "7a6a5e21-7856-4eee-9eaa-2baaafee06d0",
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Contents", "a2739fc8-4c72-48b9-9344-2bf2f90e01b8", Contents)
+                "f6a2de84-0768-45bf-a223-ec1f43593dd0",
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Contents", "8603d822-8872-4681-b926-3e6784145699", Contents)
             );
         }
 

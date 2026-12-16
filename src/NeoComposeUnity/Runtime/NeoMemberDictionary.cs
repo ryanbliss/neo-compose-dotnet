@@ -24,6 +24,7 @@ namespace NeoCompose.Runtime
     {
         protected Member entryMember;
         protected Dictionary<string, NeoMember> childMembers = new();
+        private Dictionary<string, NeoMember>? keyNodes;
         private bool childrenNeedRefresh;
         private System.Action<NeoMember>? childDisposedHandler;
 
@@ -48,7 +49,13 @@ namespace NeoCompose.Runtime
 
         private void ChildDisposed(NeoMember child) => childrenNeedRefresh = true;
 
-        protected internal override void HandleChildChanged(NeoMember changed, NeoMember child) => NotifyChanged();
+        protected internal override void HandleChildChanged(NeoMember changed, NeoMember child)
+        {
+            // A map mutation stages both its own row and the changed entry.
+            // The mutator raises one change once all keys and values are current.
+            if (client.PublishingPlan?.IsReportingOwnChange(this) != true)
+                NotifyChanged();
+        }
 
         /// <summary>
         /// The (stamp-substituted) entry member children are constructed
@@ -84,48 +91,108 @@ namespace NeoCompose.Runtime
             ObserveChildren();
             var context = client.CreateGetterContext(ownership);
             context.BindRoot(NeoScriptValueMarshaller.ResolveRoot(client, context));
-            return NSGetterEvaluator.HostComparer<T>(value, NSGetterEvaluator.DictionaryKeyType(member), ownership, context);
+            return NSGetterEvaluator.HostComparer<T>(value, NSGetterEvaluator.DictionaryKeyType(member, client, value), ownership, context);
         }
 
-        private protected string? EqualityKey(string key, out NSGetterEvaluator.StoredEqualityIndex? index)
+        internal NeoMember KeyNode(string slot)
         {
+            ObserveChildren();
+            keyNodes ??= new Dictionary<string, NeoMember>();
+            if (keyNodes.TryGetValue(slot, out NeoMember? node) && !node.isDisposed)
+                return node;
+            var keyMember = client.TryResolveDictionaryKeyMember(member, value)
+                ?? throw new System.InvalidOperationException($"Dictionary '{member.id}' does not store key rows.");
+            // Read through the same storage family as the value. Forcing the
+            // asset family loses keys created in Session or Save.
+            node = CreateChild(client, keyMember, slot);
+            HoldChild(node);
+            keyNodes[slot] = node;
+            return node;
+        }
+
+        private protected void ReleaseKey(string slot)
+        {
+            if (keyNodes is not null && keyNodes.Remove(slot, out var key))
+                ReleaseChild(key);
+        }
+
+        private protected string? EqualityKey(object key, out NSGetterEvaluator.StoredEqualityIndex? index,
+            out NSGetterEvaluator.Context? context, out object candidate)
+        {
+            if (key is null)
+                throw new System.ArgumentNullException(nameof(key));
             index = null;
-            if (value is not { comparer: not null } row)
-                return childMembers.ContainsKey(key) ? key : null;
-            var context = client.CreateGetterContext(ownership);
+            context = null;
+            candidate = key;
+            if (member.KeyKind != NeoDictionaryKeyKind.Value && value?.comparer is null)
+                return key is string text && childMembers.ContainsKey(text) ? text : null;
+            context = client.CreateGetterContext(ownership);
             context.BindRoot(NeoScriptValueMarshaller.ResolveRoot(client, context));
-            return NSGetterEvaluator.StoredDictionaryKey(row, ownership, key, context, out index, member);
+            if (client.TryResolveDictionaryKeyMember(member, value) is { } keyMember)
+            {
+                var type = NeoNSFunctionRuntime.TypeInfoFromBindingMember(client, keyMember,
+                    keyMember.ownerEnvironment ?? NeoGenericResolution.EmptyEnv, new HashSet<string>(),
+                    NeoNSFunctionRuntime.BindingTypeProjection.Stored);
+                candidate = NeoScriptValueMarshaller.Normalize(client, ownership, key, type, context, "dictionary key")
+                    ?? throw new System.ArgumentNullException(nameof(key));
+            }
+            return value is { } row
+                ? NSGetterEvaluator.StoredDictionaryKey(row, ownership, candidate, context, out index, member)
+                : null;
+        }
+
+        internal bool TryGetByKey(object key, [NotNullWhen(true)] out NeoMember? child)
+        {
+            ObserveChildren();
+            if (EqualityKey(key, out _, out _, out _) is { } slot)
+                return childMembers.TryGetValue(slot, out child);
+            child = null;
+            return false;
         }
 
         public NeoMember this[string key]
         {
             get
             {
-                ObserveChildren();
-                return childMembers[EqualityKey(key, out _) ?? key];
+                return TryGetByKey(key, out var child) ? child : throw new KeyNotFoundException();
             }
         }
 
-        public int Count
+        private Dictionary<string, NeoMember> VisibleChildren()
         {
-            get
+            ObserveChildren();
+            if (member.KeyKind != NeoDictionaryKeyKind.Value || value is not { } row)
+                return childMembers;
+            var index = NSGetterEvaluator.CachedStoredEquality(client, ownership, row.id);
+            if (index is null)
             {
-                ObserveChildren();
-                return childMembers.Count;
+                var context = client.CreateGetterContext(ownership);
+                context.BindRoot(NeoScriptValueMarshaller.ResolveRoot(client, context));
+                index = NSGetterEvaluator.DictionaryIndex(row, ownership, member, context);
             }
+            if (index.VisibleKeys is not { } visible || visible.Count == childMembers.Count)
+                return childMembers;
+            var result = new Dictionary<string, NeoMember>(visible.Count);
+            foreach (var pair in childMembers)
+            {
+                if (visible.ContainsKey(pair.Key))
+                    result.Add(pair.Key, pair.Value);
+            }
+            return result;
         }
+
+        public int Count => VisibleChildren().Count;
 
         public bool ContainsKey(string key)
         {
             ObserveChildren();
-            return EqualityKey(key, out _) is not null;
+            return EqualityKey(key, out _, out _, out _) is not null;
         }
 
         public bool TryGet<TNeoMember>(string key, [NotNullWhen(true)] out TNeoMember? outMember)
             where TNeoMember : NeoMember
         {
-            ObserveChildren();
-            if (EqualityKey(key, out _) is { } canonical && childMembers.TryGetValue(canonical, out NeoMember? check) && check is TNeoMember match)
+            if (TryGetByKey(key, out var check) && check is TNeoMember match)
             {
                 outMember = match;
                 return true;
@@ -136,14 +203,12 @@ namespace NeoCompose.Runtime
 
         public IEnumerator<KeyValuePair<string, NeoMember>> GetEnumerator()
         {
-            ObserveChildren();
-            return childMembers.GetEnumerator();
+            return VisibleChildren().GetEnumerator();
         }
 
         internal Dictionary<string, NeoMember>.Enumerator ChildEnumerator()
         {
-            ObserveChildren();
-            return childMembers.GetEnumerator();
+            return VisibleChildren().GetEnumerator();
         }
 
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
@@ -172,6 +237,8 @@ namespace NeoCompose.Runtime
         {
             if (!BeginDisposeChildren())
                 return;
+            if (keyNodes is not null)
+                DisposeChildren(keyNodes);
             DisposeChildren(childMembers);
             childMembers.Clear();
             base.Dispose();
@@ -180,6 +247,14 @@ namespace NeoCompose.Runtime
         protected void ReinitializeChildren()
         {
             childrenNeedRefresh = false;
+            if (keyNodes is not null)
+            {
+                foreach (string slot in new List<string>(keyNodes.Keys))
+                {
+                    if (value?.value?.ContainsKey(slot) != true || keyNodes[slot].isDisposed)
+                        ReleaseKey(slot);
+                }
+            }
             var previousChildren = childMembers;
             childMembers = new();
             if (value?.value is null)
@@ -260,28 +335,31 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// Sets the dictionary entry under <paramref name="key"/>.
+        /// Sets the dictionary entry under <paramref name="suppliedKey"/>.
         /// Updates an existing entry in place; otherwise creates a
         /// fresh entry value, links it under the parent's value-map,
         /// and re-saves the parent. If the parent itself has no
         /// stored value yet, materialises one first.
         /// </summary>
-        internal void SetSerialized(string key, NeoValueWritePayload? setValue, bool addOnly = false)
+        internal void SetSerialized(object suppliedKey, NeoValueWritePayload? setValue, bool addOnly = false)
         {
             ObserveChildren();
-            string? existingKey = EqualityKey(key, out var equality);
+            string? existingKey = EqualityKey(suppliedKey, out var equality, out var context, out object candidate);
             if (addOnly && existingKey is not null)
-                throw new System.ArgumentException($"An item with the same key has already been added. Key: {key}");
+                throw new System.ArgumentException($"An item with the same key has already been added. Key: {suppliedKey}");
             int candidateHash = equality?.ProbeHash ?? 0;
-            object? candidate = equality?.ProbeValue ?? key;
-            key = existingKey ?? key;
-            client.RequireStoredValue(entryMember, setValue, $"[{key}]", pathContainerId: valueId, pathContainerMember: member);
+            candidate = equality?.ProbeValue ?? candidate;
+            client.RequireStoredValue(entryMember, setValue, $"[{suppliedKey}]", pathContainerId: valueId, pathContainerMember: member);
             client.RequireSlotAdmits(entryMember, null, member.name, setValue, entryMember.ownerEnvironment ?? NeoGenericResolution.EmptyEnv);
             client.RequireNoGenericStaticTargets(entryMember, null, member.name, setValue);
             var plan = new NeoWritePlan(client);
             NeoTimestamp nowIso = NeoTimestamp.Now();
             NeoValueOwnership entryOwnership = client.ChildOwnership(entryMember, ownership);
             ObjectMemberValue parentRow = EnsureWritableObject(plan, nowIso);
+            bool createKey = existingKey is null && member.KeyKind == NeoDictionaryKeyKind.Value;
+            string key = existingKey ?? (createKey
+                ? NeoGeneratedTypesSupport.MaterializeDictionaryKey(plan, ownership, parentRow, member, candidate, context!)
+                : (string)suppliedKey);
             parentRow.value!.TryGetValue(key, out string? previousId);
             MemberValue? previous = previousId is null ? null : plan.Resolve(entryOwnership, previousId);
             string nextId;
@@ -315,6 +393,8 @@ namespace NeoCompose.Runtime
                 }
                 plan.Set(ownership, parentRow);
                 NeoTypeSources.PlaceCreatedUnder(client, plan, parentRow.id, parentRow, member, nextId);
+                if (createKey)
+                    NeoTypeSources.PlaceCreatedUnder(client, plan, parentRow.id, parentRow, member, key);
                 if (previousId is not null && previousId != nextId)
                     client.StageUnlinkedRemovals(plan, entryOwnership, previousId, entryMember);
                 CommitOwnChange(plan);
@@ -335,14 +415,11 @@ namespace NeoCompose.Runtime
 
         public void Remove(string key) => RemoveSerialized(key);
 
-        internal bool RemoveSerialized(string key)
+        internal bool RemoveSerialized(object suppliedKey)
         {
             ObserveChildren();
-            if (value?.value is null)
+            if (EqualityKey(suppliedKey, out var equality, out _, out _) is not { } key)
                 return false;
-            if (EqualityKey(key, out var equality) is not { } matched)
-                return false;
-            key = matched;
             NeoTimestamp nowIso = NeoTimestamp.Now();
 
             // Clone-on-write the dict row (shadowing the authored default at
@@ -359,6 +436,8 @@ namespace NeoCompose.Runtime
                 plan.Set(ownership, parentRow);
                 NeoValueOwnership entryOwnership = client.ChildOwnership(entryMember, ownership);
                 client.StageUnlinkedRemovals(plan, entryOwnership, removedValueId, entryMember);
+                if (client.TryResolveDictionaryKeyMember(member, parentRow) is { } keyMember)
+                    client.StageUnlinkedRemovals(plan, client.ChildOwnership(keyMember, ownership), key, keyMember);
                 CommitOwnChange(plan);
             }
             catch
@@ -368,6 +447,7 @@ namespace NeoCompose.Runtime
             }
             value = parentRow;
 
+            ReleaseKey(key);
             // Dispose the child node (recursive — its own Dispose
             // disposes any grandchildren) and drop our reference.
             if (childMembers.TryGetValue(key, out NeoMember? child))
@@ -388,8 +468,12 @@ namespace NeoCompose.Runtime
             var plan = new NeoWritePlan(client);
             var parentRow = EnsureWritableObject(plan, NeoTimestamp.Now());
             var removed = new List<string>(parentRow.value!.Values);
+            var keyMember = client.TryResolveDictionaryKeyMember(member, parentRow);
+            var removedKeys = keyMember is null ? null : new List<string>(parentRow.value.Keys);
             parentRow.value.Clear();
             plan.Set(ownership, parentRow);
+            if (removedKeys is not null)
+                client.StageUnlinkedRemovals(plan, client.ChildOwnership(keyMember!, ownership), removedKeys, keyMember!);
             foreach (string id in removed)
                 client.StageUnlinkedRemovals(plan, client.ChildOwnership(entryMember, ownership), id, entryMember);
             CommitOwnChange(plan);

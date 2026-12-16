@@ -38,7 +38,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "b8028991-ddc4-457f-b70b-efebf4ec70e5" => new GDP<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
+                    "4c60e9e9-039d-4bd4-a018-3479b98cb30f" => new GDP<T>(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GDP' without a concrete client type id."),
                 };
             });
@@ -51,7 +51,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
                 var clientClassId = factoryNode.ClassId;
                 return clientClassId switch
                 {
-                    "b8028991-ddc4-457f-b70b-efebf4ec70e5" => new GDP<T>(factoryClient, factoryNode, false, factoryNode.ownership),
+                    "4c60e9e9-039d-4bd4-a018-3479b98cb30f" => new GDP<T>(factoryClient, factoryNode, false, factoryNode.ownership),
                     _ => throw new InvalidOperationException("Cannot instantiate open generic generated type 'GDP' without a concrete client type id."),
                 };
             });

@@ -560,6 +560,27 @@ namespace NeoCompose.Runtime.NeoScript
             return target;
         }
 
+        // A cursor projects the actual key. Preserve its equality when a stored
+        // collection becomes a local, including copies made for constructors.
+        private static IDictionary<string, object?> DictionaryCopyTarget(object? collection, int capacity, Context ctx)
+        {
+            if (collection is RuntimeDictionary { HasValueKeys: true } typed)
+                return new RuntimeDictionary(typed.Equality, capacity);
+            if (FindRowReference(collection, ctx) is { } source
+                && source.CollectionMember(ctx.client) is DictionaryMember { keyMemberId: not null } declaration
+                && ctx.client.ReadValue(source.ownership, source.valueId, ref source.node) is ObjectMemberValue row)
+                return new RuntimeDictionary(StoredEquality(row, DictionaryKeyType(declaration, ctx.client, row), source.ownership, ctx), capacity);
+            return new Dictionary<string, object?>(capacity);
+        }
+
+        private static void AddProjectedEntry(IDictionary<string, object?> result, object key, object? value)
+        {
+            if (result is RuntimeDictionary runtime)
+                runtime.SetKey(key, value);
+            else
+                result[(string)key] = value;
+        }
+
         /// <summary>
         /// §4.1. <paramref name="collection"/>'s contents as a local value, so a
         /// slot assigned another collection row keeps its own and shares no
@@ -575,9 +596,9 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 if (collection is not (object?[] or RuntimeSet))
                 {
-                    var dictionary = new Dictionary<string, object?>();
+                    var dictionary = DictionaryCopyTarget(collection, 0, ctx);
                     while (cursor.MoveNextUnresolved())
-                        dictionary[cursor.Key.ToString()!] = CopiedEntry(cursor.ResolveEntry(ctx), nested, ctx);
+                        AddProjectedEntry(dictionary, cursor.Key, CopiedEntry(cursor.ResolveEntry(ctx), nested, ctx));
                     return RememberOrigin(KeepDerived(dictionary, null, values: true));
                 }
                 var entries = new List<object?>();

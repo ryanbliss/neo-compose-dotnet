@@ -31,7 +31,7 @@ namespace NeoCompose.Tests
         {
             Assert.That(File.Exists(Export), Is.True, "The shared export is required; missing delivery must fail.");
             var fixture = JObject.Parse(File.ReadAllText(Fixture));
-            Assert.That(fixture["returns"]!.Children().Count(), Is.EqualTo(51));
+            Assert.That(fixture["returns"]!.Children().Count(), Is.EqualTo(55));
             Assert.That(fixture["csharpBridges"]!.Children().Count(), Is.EqualTo(39));
         }
 
@@ -96,6 +96,10 @@ namespace NeoCompose.Tests
                     "DeclaredIdStored" => G.Probe.DeclaredIdStored(),
                     "DeclaredIdInherited" => G.Probe.DeclaredIdInherited(),
                     "DeclaredIdInterface" => G.Probe.DeclaredIdInterface(),
+                    "RecordEquality" => G.Probe.RecordEquality(),
+                    "RecordHash" => G.Probe.RecordHash(),
+                    "CollectionEquality" => G.Probe.CollectionEquality(),
+                    "RecordCopy" => G.Probe.RecordCopy(),
                     _ => throw new InvalidOperationException("Unconsumed shared case: " + name),
                 };
             else
@@ -108,6 +112,61 @@ namespace NeoCompose.Tests
             else
                 Assert.That(JToken.DeepEquals(actual is null ? JValue.CreateNull() : JToken.FromObject(actual), expected), Is.True,
                     $"{name}: expected {expected}, got {actual}");
+        }
+
+        [Test]
+        public void RecordEqualitySupportsClrHashSets()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var project = new G.TestProjectNeo(client);
+            var a = new G.ShapePoint(1, 2);
+            var b = new G.ShapePoint(1, 2);
+            Assert.That(a == b, Is.True);
+            Assert.That(a != new G.ShapePoint(1, 3), Is.True);
+            Assert.That(a.GetHashCode(), Is.EqualTo(16370));
+            Assert.That(new HashSet<G.ShapePoint> { a, b }.Count, Is.EqualTo(1));
+            Assert.IsTrue(NeoCollectionValueEquality<G.ShapePoint>.Equal(a, b));
+            Assert.IsFalse(NeoCollectionValueEquality<G.ShapePoint>.Equal(a, new G.ShapePoint(2, 1)));
+        }
+
+        [Test]
+        public void CollectionInterfacesRoundTripThroughGeneratedCalls()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(NeoTestExport.Read(File.ReadAllText(Export)), assumeCurrentSchema: false);
+            using var project = new G.TestProjectNeo(client);
+            IReadOnlyList<int> ids = G.Probe.ReadIds();
+            Assert.That(ids, Is.EqualTo(new[] { 1, 2 }));
+            Assert.That(ids, Is.Not.InstanceOf<ICollection<int>>());
+            Assert.That(G.Probe.FirstId(new[] { 5 }), Is.EqualTo(5));
+            Assert.That(G.Probe.CountIds(ids), Is.EqualTo(2));
+            Assert.That(G.Probe.NestedValue(new IReadOnlyDictionary<string, int>[] { new Dictionary<string, int> { ["n"] = 42 } }), Is.EqualTo(42));
+            var list = new List<int>();
+            G.Probe.AppendId(list);
+            Assert.That(list, Is.EqualTo(new[] { 8 }));
+            IReadOnlyDictionary<string, int> read = G.Probe.ReadDictionary();
+            Assert.That(read["A"], Is.EqualTo(9));
+            Assert.That(read.TryGetValue("A", out int found), Is.True);
+            Assert.That(found, Is.EqualTo(9));
+            Assert.That(read.Keys.Single(), Is.EqualTo("a"));
+            Assert.That(read.Values.Single(), Is.EqualTo(9));
+            Assert.That(read.Single().Key, Is.EqualTo("a"));
+            Assert.That(read, Is.Not.InstanceOf<IDictionary<string, int>>());
+            var dictionary = new Dictionary<string, int>();
+            Assert.That(G.Probe.UpdateDictionary(dictionary), Is.EqualTo(8));
+            Assert.That(dictionary["b"], Is.EqualTo(8));
+            KeyValuePair<string, int> pair = G.Probe.ReadEntry();
+            Assert.That(pair.Key, Is.EqualTo("a"));
+            Assert.That(G.Probe.EntryValue(pair), Is.EqualTo(7));
+            Assert.That(G.Probe.PairEquality(pair), Is.True);
+            INeoReadOnlySet<int> set = G.Probe.ReadSet();
+            Assert.That(set.SetEquals(ids), Is.True);
+            Assert.That(set.TryGetValue(2, out int actual), Is.True);
+            Assert.That(actual, Is.EqualTo(2));
+#if NET5_0_OR_GREATER || NET10_0_OR_GREATER
+            IReadOnlySet<int> modern = set;
+            Assert.That(modern.IsSupersetOf(ids), Is.True);
+#endif
+            Assert.That(set.TryWritable(out _), Is.False);
         }
 
         public static IEnumerable<TestCaseData> Bridges()
@@ -220,6 +279,7 @@ namespace NeoCompose.Tests
             Assert.That(parsed.V, Is.EqualTo(1));
             Assert.That(G.Parsed.TryFind("bad", out var notFound), Is.False);
             Assert.That(notFound, Is.Null);
+            Assert.That(parsed.V, Is.EqualTo(1), "An earlier out result must survive context reuse.");
             Assert.That(G.Parsed.TryFirst(Array.Empty<string>(), out var first), Is.False);
             Assert.That(first, Is.Null);
             Assert.That(G.Parsed.TryFirst(new[] { "found" }, out first), Is.True);

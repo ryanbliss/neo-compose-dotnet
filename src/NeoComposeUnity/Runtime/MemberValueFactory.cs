@@ -491,6 +491,7 @@ namespace NeoCompose.Runtime
                 },
                 DictionaryMember member => member.defaultValue is null ? null : new ObjectMemberValue
                 {
+                    comparer = NeoClient.CopyCollectionComparer(member.defaultValue.comparer),
                     id = id,
                     createdAt = createdAt,
                     updatedAt = updatedAt,

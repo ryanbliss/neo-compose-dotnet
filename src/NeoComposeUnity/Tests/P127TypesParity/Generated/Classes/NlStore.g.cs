@@ -68,14 +68,21 @@ namespace NeoCompose.Tests.P127TypesParity
             }
         }
 
-        public static NeoList<int> Plain
+        public static NeoList<int>? Plain
         {
             get
             {
                 var client = TestProjectNeo.RequireInstance().Client;
                 var binding = NeoGeneratedTypesSupport.StaticBinding(client, "c3d3bfeb-eafb-4faa-88cb-6eba6c72ac67", NeoValueOwnership.Session);
                 var child = binding.GetNodeOrEmpty<NeoMemberListWritable>();
+                if (child.value?.value is null) return null;
                 return new NeoList<int>(client, child, () => binding.GetOrCreateWritableNode<NeoMemberListWritable>(Array.Empty<string>()), (client, child) => NeoGeneratedTypesSupport.ReadInt((NeoMemberInt)child) ?? throw new InvalidOperationException("Required int 'Item' has no value."), item => NeoGeneratedTypesSupport.Value(item));
+            }
+            set
+            {
+                var client = TestProjectNeo.RequireInstance().Client;
+                var binding = NeoGeneratedTypesSupport.StaticBinding(client, "c3d3bfeb-eafb-4faa-88cb-6eba6c72ac67", NeoValueOwnership.Session);
+                binding.SetValue(NeoGeneratedTypesSupport.CollectionValue(client, binding.GetNodeOrEmpty<NeoMember>(), value));
             }
         }
 

@@ -541,6 +541,8 @@ namespace NeoCompose.Runtime
                         {
                             foreach (KeyValuePair<string, string> field in objectRow.value)
                             {
+                                if (objectRow.classId is null && store.ContainsKey(field.Key))
+                                    AddParent(field.Key, new ParentLink(row.id, null));
                                 if (field.Value is not null)
                                     AddParent(field.Value, new ParentLink(row.id, field.Key));
                             }
