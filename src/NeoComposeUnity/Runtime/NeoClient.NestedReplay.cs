@@ -98,31 +98,48 @@ namespace NeoCompose.Runtime
                 && NeoSemanticJson.MapsEqual(left.genericBindings, right.genericBindings)
                 && (left is not ObjectMemberValue a || right is ObjectMemberValue b && (a.value is null) == (b.value is null));
 
-        private IDisposable BeginNestedReplay()
+        private NestedReplayScope BeginNestedReplay()
         {
-            var answers = declarativeReplayWrites;
-            var receiver = declarativeReplayReceiver;
+            var scope = new NestedReplayScope(this);
             declarativeReplayWrites = new();
             declarativeReplayReceiver = null;
-            var roots = nestedConstructedRoots;
-            var rows = nestedConstructedRows;
-            var scope = nestedConstructorCapture;
-            nestedConstructedRoots = new();
-            nestedConstructedRows = new();
+            nestedConstructedRoots = null;
+            nestedConstructedRows = null;
             nestedConstructorCapture = null;
-            return new NeoDisposableAction(() =>
+            return scope;
+        }
+
+        private readonly struct NestedReplayScope : IDisposable
+        {
+            private readonly NeoClient client;
+            private readonly List<DeclarativeReplayWrite>? answers;
+            private readonly string? receiver;
+            private readonly Dictionary<string, NestedConstructorCapture>? roots;
+            private readonly Dictionary<string, NestedConstructorCapture>? rows;
+            private readonly NestedConstructorCapture? capture;
+
+            internal NestedReplayScope(NeoClient client)
             {
-                declarativeReplayWrites = answers;
-                declarativeReplayReceiver = receiver;
-                nestedConstructedRoots = roots;
-                nestedConstructedRows = rows;
-                nestedConstructorCapture = scope;
-            });
+                this.client = client;
+                answers = client.declarativeReplayWrites;
+                receiver = client.declarativeReplayReceiver;
+                roots = client.nestedConstructedRoots;
+                rows = client.nestedConstructedRows;
+                capture = client.nestedConstructorCapture;
+            }
+
+            public void Dispose()
+            {
+                client.declarativeReplayWrites = answers;
+                client.declarativeReplayReceiver = receiver;
+                client.nestedConstructedRoots = roots;
+                client.nestedConstructedRows = rows;
+                client.nestedConstructorCapture = capture;
+            }
         }
 
         internal NestedConstructorCapture? BeginNestedConstructorCapture()
-            => isReplayingVirtualInstance && nestedConstructedRoots is not null
-                ? new NestedConstructorCapture(this) : null;
+            => isReplayingVirtualInstance ? new NestedConstructorCapture(this) : null;
 
         // Passing a newly constructed class as an owned child does not consume
         // its contents. Reading one of its fields does: the enclosing replay
@@ -211,9 +228,10 @@ namespace NeoCompose.Runtime
                     return;
                 foreach (var field in fields)
                     (Fields ??= new()).Add(field.schemaKey);
-                client.nestedConstructedRoots![root.id] = this;
+                // Most roots never complete an independent nested construction.
+                (client.nestedConstructedRoots ??= new())[root.id] = this;
                 foreach (string id in Allocations)
-                    client.nestedConstructedRows![id] = this;
+                    (client.nestedConstructedRows ??= new())[id] = this;
             }
 
             public void Dispose()
@@ -291,7 +309,7 @@ namespace NeoCompose.Runtime
         {
             // Only a captured nested construction can become a boundary. Most
             // roots have none.
-            if (nestedConstructedRoots!.Count == 0)
+            if (nestedConstructedRoots is null)
                 return;
             Visit(graph);
 

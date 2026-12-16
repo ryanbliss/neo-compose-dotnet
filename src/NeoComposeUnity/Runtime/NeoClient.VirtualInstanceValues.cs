@@ -473,6 +473,42 @@ namespace NeoCompose.Runtime
                 || dictionaryChildren.Count != 0
                 || comparerChild is not null;
 
+            internal void Reset()
+            {
+                row = null!;
+                member = null!;
+                payloadMember = null!;
+                path = null!;
+                identity = null!;
+                identityId = null!;
+                identityRoot = null!;
+                virtualId = null!;
+                schemaKey = null;
+                effectiveId = null;
+                effectiveOwnership = default;
+                parent = null;
+                comparerChild = null;
+                independentRoot = null;
+                if (classChildren.Count != 0)
+                    classChildren.Clear();
+                if (listChildren.Count != 0)
+                    listChildren.Clear();
+                if (dictionaryChildren.Count != 0)
+                    dictionaryChildren.Clear();
+            }
+
+            internal void EnsureListChildren(int capacity)
+            {
+                if (listChildren == EmptyList)
+                    listChildren = new List<VirtualExpansionNode>(capacity);
+            }
+
+            internal void EnsureDictionaryChildren(int capacity)
+            {
+                if (dictionaryChildren == EmptyMap)
+                    dictionaryChildren = new Dictionary<string, VirtualExpansionNode>(capacity);
+            }
+
             internal void EnsureClassChildren(int capacity)
             {
                 if (classChildren == EmptyMap)
@@ -849,10 +885,12 @@ namespace NeoCompose.Runtime
             finally
             {
                 isInitializingVirtualInstanceValues = false;
+                spareExpansion = null;
                 replayedEmptyRoots.Clear();
                 replayChildPaths = null;
                 replayPositions = null;
                 replaySurfaceDeclarations = null;
+                spareDefaultGraph = null;
                 spareReplayIndex?.Hash.Dispose();
                 spareReplayIndex = null;
             }
@@ -1580,6 +1618,12 @@ namespace NeoCompose.Runtime
                 }
                 if (placesOnly)
                     replayedEmptyRoots[instanceRoot.id] = expansion;
+                else if (spareExpansion is null && expansion.Placements.EnsureCapacity(0) <= 128
+                    && expansion.Values.EnsureCapacity(0) <= 128)
+                {
+                    expansion.ReleaseInstalledState();
+                    spareExpansion = expansion;
+                }
             }
             // Effects its constructors' writes queued run once no replay encloses them.
             DrainDeferredEffects();
@@ -1630,6 +1674,17 @@ namespace NeoCompose.Runtime
             internal readonly Dictionary<MemberValue, IReadOnlyDictionary<string, NeoGenericEnvEntry>> Environments = new();
             internal readonly Stack<VirtualExpansionNode> Pending = new();
             internal bool Indexed;
+            private readonly List<VirtualExpansionNode> nodes = new();
+            private int used;
+
+            // The graph is local to this replay. Installation keeps the rows,
+            // placements and links themselves, never their traversal nodes.
+            internal VirtualExpansionNode NextNode()
+            {
+                if (used == nodes.Count)
+                    nodes.Add(new VirtualExpansionNode());
+                return nodes[used++];
+            }
 
             internal ReplayIndex(NeoClient client) => this.client = client;
 
@@ -1638,7 +1693,7 @@ namespace NeoCompose.Runtime
                 // Clear walks every bucket, so an index a large graph grew is
                 // dropped: EnsureCapacity(0) reads the capacity without growing it.
                 if (!Indexed || !client.isInitializingVirtualInstanceValues || client.spareReplayIndex is not null
-                    || Ids.EnsureCapacity(0) > 128 || Environments.Count > 64)
+                    || used > 128 || Ids.EnsureCapacity(0) > 128 || Environments.Count > 64)
                 {
                     Hash.Dispose();
                     return;
@@ -1647,6 +1702,8 @@ namespace NeoCompose.Runtime
                 Ids.Clear();
                 Environments.Clear();
                 Pending.Clear();
+                while (used > 0)
+                    nodes[--used].Reset();
                 client.spareReplayIndex = this;
             }
         }
@@ -1829,7 +1886,7 @@ namespace NeoCompose.Runtime
             // or one nothing reads back, they are not collected at all.
             HashSet<string> dependencyIds = ConsumedValueReads is null ? unreadValueReads : RentIdSet();
             var captureReads = CaptureValueReads(dependencyIds);
-            var replayDefaults = new ReplayDefaultGraph(this, instanceRoot,
+            var replayDefaults = ReplayDefaultGraph.Begin(this, instanceRoot,
                 replayBoundary?.NamespaceRoot ?? instanceRoot, replayBoundary?.Path ?? "$", ownership);
             try
             {
@@ -1911,7 +1968,8 @@ namespace NeoCompose.Runtime
                     replayBoundary?.Path ?? "$",
                     index.Ids,
                     index.Hash,
-                    index.Environments);
+                    index.Environments,
+                    replayIndex: isInitializingVirtualInstanceValues ? index : null);
                 index.Indexed = true;
             }
             if (replayBoundary is not null)
@@ -1919,7 +1977,18 @@ namespace NeoCompose.Runtime
                 graph.virtualId = instanceRoot.id;
                 RestoreNestedCallSiteFields(graph, replayBoundary);
             }
-            var expansion = new PreparedVirtualExpansion(instanceRoot, index.Ids.Count) { RootOwnership = ownership, Construction = snapshot };
+            PreparedVirtualExpansion expansion;
+            if (!prepareOnly && isInitializingVirtualInstanceValues && spareExpansion is { } spare)
+            {
+                spareExpansion = null;
+                expansion = spare;
+                expansion.Root = instanceRoot;
+            }
+            else
+                expansion = new PreparedVirtualExpansion(instanceRoot);
+            expansion.Reserve(index.Ids.Count);
+            expansion.RootOwnership = ownership;
+            expansion.Construction = snapshot;
             if (!ReferenceEquals(dependencyIds, unreadValueReads))
                 ReturnIdSet(dependencyIds);
             if (unreadValueReads.Count != 0)
@@ -2323,7 +2392,8 @@ namespace NeoCompose.Runtime
             SHA1 replayIdHash,
             Dictionary<MemberValue, IReadOnlyDictionary<string, NeoGenericEnvEntry>> environments,
             IReadOnlyDictionary<string, MemberValue>? identitySources = null,
-            ReplayChildPath? cachedPath = null)
+            ReplayChildPath? cachedPath = null,
+            ReplayIndex? replayIndex = null)
         {
             MemberValue identityRow = identitySources?.GetValueOrDefault(row.id) ?? row;
             string sourceIdentity = IndexedSourceIdentity(identityRow, member, path, cachedPath);
@@ -2340,17 +2410,15 @@ namespace NeoCompose.Runtime
                 claimedVirtualIds[virtualId] = path;
             }
             Member payloadMember = ExpansionPayloadMember(row, member);
-            var node = new VirtualExpansionNode
-            {
-                row = row,
-                member = member,
-                payloadMember = payloadMember,
-                path = path,
-                virtualId = virtualId,
-                identityId = virtualId,
-                identity = sourceIdentity,
-                identityRoot = instanceRoot.id,
-            };
+            var node = replayIndex?.NextNode() ?? new VirtualExpansionNode();
+            node.row = row;
+            node.member = member;
+            node.payloadMember = payloadMember;
+            node.path = path;
+            node.virtualId = virtualId;
+            node.identityId = virtualId;
+            node.identity = sourceIdentity;
+            node.identityRoot = instanceRoot.id;
 
             ReplayChildPaths? childPaths = null;
             // Replay rows live in temporary Session storage, including immutable
@@ -2397,7 +2465,7 @@ namespace NeoCompose.Runtime
             {
                 if (tupleRow.value.Length > 0)
                 {
-                    node.listChildren = new List<VirtualExpansionNode>(tupleRow.value.Length);
+                    node.EnsureListChildren(tupleRow.value.Length);
                     childPaths = IndexedChildPaths(path);
                 }
                 for (int index = 0; index < tupleRow.value.Length; index++)
@@ -2415,7 +2483,7 @@ namespace NeoCompose.Runtime
                     replayAllocationScope?.UnorderedEntryOrder is null ? null : replayAllocationScope) : array.value ?? Array.Empty<string>();
                 if (ids.Count > 0)
                 {
-                    node.listChildren = new List<VirtualExpansionNode>(ids.Count);
+                    node.EnsureListChildren(ids.Count);
                     childPaths = IndexedChildPaths(path);
                 }
                 for (int index = 0; index < ids.Count; index++)
@@ -2427,7 +2495,7 @@ namespace NeoCompose.Runtime
                     throw new InvalidOperationException($"Missing dictionary entry declaration '{dictionary.entryMemberId}'.");
                 if (entries.value is { Count: > 0 } values)
                 {
-                    node.dictionaryChildren = new Dictionary<string, VirtualExpansionNode>(values.Count);
+                    node.EnsureDictionaryChildren(values.Count);
                     foreach (var pair in values)
                         node.dictionaryChildren[pair.Key] = Child(pair.Value, entry,
                             AppendVirtualPath(path, "dictionary", "key", pair.Key));
@@ -2453,7 +2521,7 @@ namespace NeoCompose.Runtime
             {
                 var child = IndexVirtualExpansion(instanceRoot,
                     ReplayTemporaryRow(id) ?? ResolveValueRow(id) ?? throw new InvalidOperationException($"Replay lost child '{id}' at '{childPath}'."),
-                    childMember, childPath, claimedVirtualIds, replayIdHash, environments, identitySources, cached);
+                    childMember, childPath, claimedVirtualIds, replayIdHash, environments, identitySources, cached, replayIndex);
                 child.parent = node;
                 return child;
             }
@@ -2464,7 +2532,7 @@ namespace NeoCompose.Runtime
                 MemberValue nullRow = MemberValueFactory.CreateFromDefault(
                     childMember, string.Empty, instanceRoot.createdAt, instanceRoot.updatedAt)!;
                 var child = IndexVirtualExpansion(instanceRoot, nullRow, childMember, childPath,
-                    claimedVirtualIds, replayIdHash, environments, identitySources, cached);
+                    claimedVirtualIds, replayIdHash, environments, identitySources, cached, replayIndex);
                 nullRow.id = child.virtualId;
                 child.parent = node;
                 return child;
@@ -2711,16 +2779,18 @@ namespace NeoCompose.Runtime
             return clone;
         }
 
+        private PreparedVirtualExpansion? spareExpansion;
+
         private sealed class PreparedVirtualExpansion
         {
-            internal readonly ObjectMemberValue Root;
+            internal ObjectMemberValue Root;
             internal readonly Dictionary<string, MemberValue> Values = new();
             internal readonly Dictionary<string, NeoValueOwnership> Ownership = new();
             internal readonly Dictionary<string, Dictionary<string, string>> ClassChildren = new();
             internal readonly Dictionary<string, NeoValueOwnership> ClassParentOwnership = new();
             internal readonly Dictionary<(NeoValueOwnership scope, string ownerId), Dictionary<string, NeoDelegateValue[]>> ListenerDefaults = new();
             internal readonly Dictionary<string, VirtualClassPlacement> Placements = new();
-            internal readonly HashSet<string> Footprint = new(StringComparer.Ordinal);
+            internal HashSet<string> Footprint = new(StringComparer.Ordinal);
             internal HashSet<string>? SavedValues;
             internal ConstructionSnapshot? Construction;
             internal readonly List<PreparedVirtualExpansion> Nested = new();
@@ -2730,9 +2800,30 @@ namespace NeoCompose.Runtime
             // The ownership a root expansion replayed under.
             internal NeoValueOwnership RootOwnership;
 
-            internal PreparedVirtualExpansion(ObjectMemberValue root, int indexedCount = 0)
+            internal PreparedVirtualExpansion(ObjectMemberValue root) => Root = root;
+
+            // Installation publishes the footprint itself, but only the
+            // contents of the tables. Keep the tables and leave their entries
+            // and the footprint with the installed root.
+            internal void ReleaseInstalledState()
             {
-                Root = root;
+                Root = null!;
+                Footprint = new(StringComparer.Ordinal);
+                Values.Clear();
+                Ownership.Clear();
+                ClassChildren.Clear();
+                ClassParentOwnership.Clear();
+                ListenerDefaults.Clear();
+                Placements.Clear();
+                Nested.Clear();
+                SavedValues = null;
+                Construction = null;
+                Boundary = null;
+                IdentitySensitive = false;
+            }
+
+            internal void Reserve(int indexedCount)
+            {
                 // Every child can have a placement, but a stored link often
                 // answers for the row itself. Reserve rows for sparse graphs.
                 if (indexedCount > 3)
@@ -2740,7 +2831,7 @@ namespace NeoCompose.Runtime
                 if (indexedCount > 4)
                 {
                     Placements.EnsureCapacity(indexedCount - 1);
-                    if (root.value is { Count: 0 })
+                    if (Root.value is { Count: 0 })
                     {
                         Values.EnsureCapacity(indexedCount - 1);
                         Ownership.EnsureCapacity(indexedCount - 1);

@@ -250,7 +250,12 @@ namespace NeoCompose.Runtime.Json
         {
             Kind = kind;
             Head = head;
-            Bindings = bindings;
+            // Callers pass a Dictionary, kept as is. Holding the concrete
+            // type lets hot walks enumerate it without boxing an enumerator.
+            BindingMap = bindings is null
+                ? null
+                : bindings as Dictionary<string, TypeBinding>
+                    ?? new Dictionary<string, TypeBinding>(bindings, StringComparer.Ordinal);
             Definition = definition;
             Param = param;
             Index = index;
@@ -284,7 +289,10 @@ namespace NeoCompose.Runtime.Json
         }
 
         /// <summary>A closed generic head's argument per parameter key; null for a non-generic head.</summary>
-        public IReadOnlyDictionary<string, TypeBinding>? Bindings
+        public IReadOnlyDictionary<string, TypeBinding>? Bindings => BindingMap;
+
+        /// <summary><see cref="Bindings"/> as the Dictionary it is.</summary>
+        internal Dictionary<string, TypeBinding>? BindingMap
         {
             get;
         }
@@ -386,11 +394,11 @@ namespace NeoCompose.Runtime.Json
             if (hash != 0)
                 return hash;
             int combined = HashCode.Combine(Kind, Head, Definition, Param, Index, Nullable);
-            if (Bindings is not null)
+            if (BindingMap is not null)
             {
                 // Order-independent, as Bindings is a map.
                 int entries = 0;
-                foreach (KeyValuePair<string, TypeBinding> pair in Bindings)
+                foreach (KeyValuePair<string, TypeBinding> pair in BindingMap)
                     entries ^= HashCode.Combine(pair.Key, pair.Value.GetHashCode());
                 combined = HashCode.Combine(combined, entries);
             }
@@ -1022,11 +1030,11 @@ namespace NeoCompose.Runtime.Json
         {
             if (binding.Head?.Names is not null)
                 return true;
-            if (binding.Bindings is null)
+            if (binding.BindingMap is null)
                 return false;
-            foreach (TypeBinding nested in binding.Bindings.Values)
+            foreach (KeyValuePair<string, TypeBinding> pair in binding.BindingMap)
             {
-                if (NamesIn(nested))
+                if (NamesIn(pair.Value))
                     return true;
             }
             return false;

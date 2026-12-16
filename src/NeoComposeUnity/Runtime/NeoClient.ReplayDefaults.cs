@@ -12,6 +12,7 @@ namespace NeoCompose.Runtime
     public partial class NeoClient
     {
         private ReplayDefaultGraph? replayDefaultGraph;
+        private ReplayDefaultGraph? spareDefaultGraph;
         private ReplayDefaultMember? replayDefaultMember;
 
         internal void BindReplayDefaultRoot(Dictionary<string, string> fields)
@@ -53,12 +54,14 @@ namespace NeoCompose.Runtime
         internal sealed class ReplayDefaultGraph : IDisposable
         {
             private readonly NeoClient client;
-            internal readonly ReplayDefaultGraph? Parent;
-            internal readonly ObjectMemberValue Root;
+            internal ReplayDefaultGraph? Parent;
+            internal ObjectMemberValue Root = null!;
             internal Dictionary<string, string>? RootFields;
-            internal readonly string RootPath;
-            internal readonly NeoValueOwnership RootOwnership;
-            private readonly ObjectMemberValue namespaceRoot;
+            internal string RootPath = null!;
+            internal NeoValueOwnership RootOwnership;
+            private ObjectMemberValue namespaceRoot = null!;
+            private readonly List<DefaultClass> builderSlots = new();
+            private int used;
             internal readonly Dictionary<string, MemberValue> TemporaryRows = new(StringComparer.Ordinal);
             internal readonly Dictionary<Dictionary<string, string>, DefaultClass> Builders = new();
             private readonly Dictionary<string, DefaultClass> classes = new(StringComparer.Ordinal);
@@ -116,15 +119,19 @@ namespace NeoCompose.Runtime
                 }
             }
 
-            internal ReplayDefaultGraph(NeoClient client, ObjectMemberValue root, ObjectMemberValue namespaceRoot, string rootPath, NeoValueOwnership ownership)
+            private ReplayDefaultGraph(NeoClient client) => this.client = client;
+
+            internal static ReplayDefaultGraph Begin(NeoClient client, ObjectMemberValue root, ObjectMemberValue namespaceRoot, string rootPath, NeoValueOwnership ownership)
             {
-                this.client = client;
-                Root = root;
-                Parent = client.replayDefaultGraph;
-                client.replayDefaultGraph = this;
-                this.namespaceRoot = namespaceRoot;
-                RootPath = rootPath;
-                RootOwnership = ownership;
+                var graph = client.spareDefaultGraph ?? new ReplayDefaultGraph(client);
+                client.spareDefaultGraph = null;
+                graph.Root = root;
+                graph.Parent = client.replayDefaultGraph;
+                graph.namespaceRoot = namespaceRoot;
+                graph.RootPath = rootPath;
+                graph.RootOwnership = ownership;
+                client.replayDefaultGraph = graph;
+                return graph;
             }
 
             internal sealed class DefaultClass
@@ -150,7 +157,13 @@ namespace NeoCompose.Runtime
             internal void Bind(ObjectMemberValue row, string id, string path, NeoValueOwnership ownership, List<MemberValue>? rows = null)
             {
                 if (!Builders.TryGetValue(row.value!, out var builder) && !classes.TryGetValue(row.id, out builder))
-                    builder = new DefaultClass { Row = row, Rows = rows };
+                {
+                    if (used == builderSlots.Count)
+                        builderSlots.Add(new DefaultClass());
+                    builder = builderSlots[used++];
+                    builder.Row = row;
+                    builder.Rows = rows;
+                }
                 builder.Path = path;
                 builder.Ownership = ownership;
                 classes[id] = builder;
@@ -265,11 +278,17 @@ namespace NeoCompose.Runtime
                         TryGetChild(placement.parentValueId, key, out _);
                         return;
                     }
-                    KeyValuePair<string, MemberValue>[] parents;
+                    IReadOnlyList<KeyValuePair<string, MemberValue>> parents;
                     using (client.SuppressValueReads())
-                        parents = client.InferMemberParents(id).ToArray();
-                    foreach (var parent in parents)
                     {
+                        // The authored index is already a stable snapshot.
+                        // Finish any live store walk before projection recurses.
+                        var inferred = client.ReplayInferenceParents(id);
+                        parents = inferred as IReadOnlyList<KeyValuePair<string, MemberValue>> ?? inferred.ToArray();
+                    }
+                    for (int index = 0; index < parents.Count; index++)
+                    {
+                        var parent = parents[index];
                         if (parent.Value is not ObjectMemberValue { value: not null, IsRemoved: false } row
                             || parent.Key == id || !row.value.ContainsValue(id))
                             continue;
@@ -304,6 +323,31 @@ namespace NeoCompose.Runtime
             {
                 client.replayDefaultGraph = Parent;
                 projection?.Dispose();
+                // A projection has its own readers and identities. Only keep
+                // ordinary builder tables after their replay has unwound.
+                if (!client.isInitializingVirtualInstanceValues || client.spareDefaultGraph is not null
+                    || projection is not null || TemporaryRows.EnsureCapacity(0) > 128)
+                    return;
+                Parent = null;
+                Root = null!;
+                namespaceRoot = null!;
+                logicalRoot = null;
+                RootFields = null;
+                RootPath = null!;
+                projectingIds = null;
+                TemporaryRows.Clear();
+                Builders.Clear();
+                classes.Clear();
+                indexedCounts.Clear();
+                while (used > 0)
+                {
+                    var builder = builderSlots[--used];
+                    builder.Row = null!;
+                    builder.Rows = null;
+                    builder.Path = null!;
+                    builder.Members.Clear();
+                }
+                client.spareDefaultGraph = this;
             }
         }
 

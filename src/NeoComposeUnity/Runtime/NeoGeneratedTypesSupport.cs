@@ -6931,7 +6931,12 @@ namespace NeoCompose.Runtime
                 null,
                 null,
                 valueOwnership: NeoValueOwnership.Session);
-            ctx = ctx.WithRoot(NeoScriptValueMarshaller.ResolveRoot(client, ctx));
+            // A replay drops its context with its root. Its frames have all
+            // exited by then, so the next root can run on the same stack.
+            if (replayStoredInstance)
+                ctx.ShareFrames(client.ReplayFrameFamily);
+            // No frame has seen the new context, so its root binds in place.
+            ctx.BindRoot(NeoScriptValueMarshaller.ResolveRoot(client, ctx));
 
             object?[] argumentValues = resolved.NewArgumentValues();
             for (int i = 0; i < arguments.Length; i++)

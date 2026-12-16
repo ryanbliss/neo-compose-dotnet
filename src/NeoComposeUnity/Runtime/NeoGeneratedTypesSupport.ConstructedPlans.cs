@@ -13,8 +13,14 @@ namespace NeoCompose.Runtime
         // caller changing its map or a binding cannot change the cache key.
         internal readonly struct GenericBindingsKey : IEquatable<GenericBindingsKey>
         {
-            internal readonly IReadOnlyDictionary<string, TypeBinding>? Bindings;
-            internal GenericBindingsKey(IReadOnlyDictionary<string, TypeBinding>? bindings) => Bindings = bindings;
+            // Held as the Dictionary callers pass, whose own enumerator
+            // isn't boxed: a lookup hashes and compares this key per row.
+            internal readonly Dictionary<string, TypeBinding>? Bindings;
+            internal GenericBindingsKey(IReadOnlyDictionary<string, TypeBinding>? bindings) =>
+                Bindings = bindings is null
+                    ? null
+                    : bindings as Dictionary<string, TypeBinding>
+                        ?? new Dictionary<string, TypeBinding>(bindings, StringComparer.Ordinal);
             internal GenericBindingsKey Snapshot()
             {
                 if (Bindings is null || Bindings.Count == 0)

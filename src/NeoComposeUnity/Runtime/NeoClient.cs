@@ -1239,6 +1239,12 @@ namespace NeoCompose.Runtime
         // throwaway graph at deterministic ids, so it gets a private context.
         private NeoScript.NSGetterEvaluator.Context? sharedEvaluationContext;
         internal const int SharedRowCacheLimit = 8192;
+        // Holds the frame stack every replay's private context runs on. A
+        // replay is synchronous: a nested one finishes before the root that
+        // started it continues, so their frames stack like any other calls.
+        private NeoScript.NSGetterEvaluator.Context? replayFrameFamily;
+        internal NeoScript.NSGetterEvaluator.Context ReplayFrameFamily =>
+            replayFrameFamily ??= new NeoScript.NSGetterEvaluator.Context(this, null, null);
 #if NEO_COMPOSE_PROFILING
         private static readonly Unity.Profiling.ProfilerMarker EvaluationRowRefreshMarker = new("NeoCompose.Evaluation.RefreshRow");
 #endif

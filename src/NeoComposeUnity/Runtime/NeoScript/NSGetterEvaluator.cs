@@ -12162,7 +12162,8 @@ namespace NeoCompose.Runtime.NeoScript
         private static IDictionary<string, object?> ToObjectDict(
             string rowId,
             NeoValueOwnership ownership,
-            IDictionary<string, string> dict)
+            // The concrete type: enumerating the interface boxes an enumerator per row.
+            Dictionary<string, string> dict)
         {
             var result = new NeoObjectRecord(rowId, ownership, dict.Count) { fields = dict };
             foreach (var kvp in dict)

@@ -933,14 +933,14 @@ namespace NeoCompose.Runtime
                         return false;
                 }
             }
-            IReadOnlyDictionary<string, TypeBinding>? leftArguments = left.Bindings;
-            IReadOnlyDictionary<string, TypeBinding>? rightArguments = right.Bindings;
+            Dictionary<string, TypeBinding>? leftArguments = left.BindingMap;
+            Dictionary<string, TypeBinding>? rightArguments = right.BindingMap;
             if (ReferenceEquals(leftArguments, rightArguments))
                 return true;
             // Equality reads a missing map as an empty one.
             if (leftArguments is null || rightArguments is null)
                 return false;
-            using IEnumerator<KeyValuePair<string, TypeBinding>> others = rightArguments.GetEnumerator();
+            using Dictionary<string, TypeBinding>.Enumerator others = rightArguments.GetEnumerator();
             foreach (KeyValuePair<string, TypeBinding> pair in leftArguments)
             {
                 if (!others.MoveNext() || others.Current.Key != pair.Key || !SpelledAlike(pair.Value, others.Current.Value))
@@ -1264,8 +1264,8 @@ namespace NeoCompose.Runtime
         private static Dictionary<string, TypeBinding> ConcreteClassEnv(NeoClient client, string classId, TypeBinding concrete)
         {
             var slotArguments = new Dictionary<string, TypeBinding>(StringComparer.Ordinal);
-            if (concrete.Kind == TypeBindingKind.Closed && concrete.Bindings is not null)
-                foreach (KeyValuePair<string, TypeBinding> pair in concrete.Bindings)
+            if (concrete.Kind == TypeBindingKind.Closed && concrete.BindingMap is not null)
+                foreach (KeyValuePair<string, TypeBinding> pair in concrete.BindingMap)
                     if (pair.Value.Kind != TypeBindingKind.Definition)
                         slotArguments[pair.Key] = pair.Value;
             if (ClosedClassId(concrete) == classId)
@@ -1579,8 +1579,12 @@ namespace NeoCompose.Runtime
             NeoTypeSource? typeSource = row.typeSource;
             if (typeSource is null)
             {
-                return ArgumentOfMember(client, member, paramId =>
-                    throw new InvalidOperationException($"Value \"{rowId}\" under member \"{member.id}\" is missing typeSource."));
+                // The memoized declared type is the member's own type when it
+                // names no param, without rebuilding it on every read.
+                DeclaredType declared = Declared(client, member);
+                if (declared.namesParam)
+                    throw new InvalidOperationException($"Value \"{rowId}\" under member \"{member.id}\" is missing typeSource.");
+                return declared.type;
             }
             return TypeSourceType(rowId, typeSource, typeSource.ValueId is string targetId ? lookup(targetId) : null);
         }
@@ -1822,9 +1826,9 @@ namespace NeoCompose.Runtime
             }
             if (type.Kind != TypeBindingKind.Closed)
                 throw new InvalidOperationException($"Value \"{rowId}\" resolves to an open type where its member declares {Key(declared)}.");
-            if (declared.Bindings is null)
+            if (declared.BindingMap is null)
                 return;
-            foreach (KeyValuePair<string, TypeBinding> pair in declared.Bindings)
+            foreach (KeyValuePair<string, TypeBinding> pair in declared.BindingMap)
             {
                 if (pair.Value.Kind == TypeBindingKind.Definition)
                     continue;
@@ -1950,9 +1954,9 @@ namespace NeoCompose.Runtime
         {
             if (type.Kind == TypeBindingKind.Open)
                 return type.Definition!.ClassId;
-            if (type.Bindings is not null)
-                foreach (TypeBinding inner in type.Bindings.Values)
-                    if (inner.Kind != TypeBindingKind.Definition && TemplateClassOf(inner) is string classId)
+            if (type.BindingMap is not null)
+                foreach (KeyValuePair<string, TypeBinding> pair in type.BindingMap)
+                    if (pair.Value.Kind != TypeBindingKind.Definition && TemplateClassOf(pair.Value) is string classId)
                         return classId;
             return null;
         }
@@ -2593,10 +2597,10 @@ namespace NeoCompose.Runtime
 
         /// <summary>A declared type that names a param, read in <paramref name="env"/>: its open arms mark each param it names.</summary>
         private static TypeBinding InEnv(Member member, DeclaredType declared, IReadOnlyDictionary<string, TypeBinding> env) =>
-            Substitute(declared.type, open =>
-                env.TryGetValue(open.Param!, out TypeBinding? bound)
+            Substitute(declared.type, (member, env), static (read, open) =>
+                read.env.TryGetValue(open.Param!, out TypeBinding? bound)
                     ? bound
-                    : throw new InvalidOperationException($"Member '{member.id}' names param '{open.Param}', which its placement leaves unbound."));
+                    : throw new InvalidOperationException($"Member '{read.member.id}' names param '{open.Param}', which its placement leaves unbound."));
 
         /// <summary>
         /// The type <paramref name="member"/> declares, each param it names
@@ -2735,10 +2739,10 @@ namespace NeoCompose.Runtime
                     return false;
                 throw new InvalidOperationException($"A placed row's type names param '{type.Param}', which no owner binds.");
             }
-            if (type.Bindings is null)
+            if (type.BindingMap is null)
                 return false;
-            foreach (TypeBinding inner in type.Bindings.Values)
-                if (inner.Kind != TypeBindingKind.Definition && NamesSource(inner, templateClassId))
+            foreach (KeyValuePair<string, TypeBinding> pair in type.BindingMap)
+                if (pair.Value.Kind != TypeBindingKind.Definition && NamesSource(pair.Value, templateClassId))
                     return true;
             return false;
         }
@@ -2912,21 +2916,29 @@ namespace NeoCompose.Runtime
         // ------------------------------------------------------------------
 
         /// <summary><paramref name="binding"/> with each open arm <paramref name="resolve"/> answers replaced.</summary>
-        internal static TypeBinding Substitute(TypeBinding binding, Func<TypeBinding, TypeBinding?> resolve)
+        internal static TypeBinding Substitute(TypeBinding binding, Func<TypeBinding, TypeBinding?> resolve) =>
+            Substitute(binding, resolve, static (resolve, open) => resolve(open));
+
+        /// <summary>
+        /// <see cref="Substitute(TypeBinding, Func{TypeBinding, TypeBinding?})"/>
+        /// with what the resolver reads passed as <paramref name="state"/>, so
+        /// a caller on a per-row path allocates no closure.
+        /// </summary>
+        private static TypeBinding Substitute<TState>(TypeBinding binding, TState state, Func<TState, TypeBinding, TypeBinding?> resolve)
         {
             if (binding.Kind == TypeBindingKind.Open)
-                return resolve(binding) ?? binding;
-            if (binding.Kind != TypeBindingKind.Closed || binding.Bindings is null)
+                return resolve(state, binding) ?? binding;
+            if (binding.Kind != TypeBindingKind.Closed || binding.BindingMap is null)
                 return binding;
             Dictionary<string, TypeBinding>? bindings = null;
-            foreach (KeyValuePair<string, TypeBinding> pair in binding.Bindings)
+            foreach (KeyValuePair<string, TypeBinding> pair in binding.BindingMap)
             {
                 if (pair.Value.Kind == TypeBindingKind.Definition)
                     continue;
-                TypeBinding next = Substitute(pair.Value, resolve);
+                TypeBinding next = Substitute(pair.Value, state, resolve);
                 if (ReferenceEquals(next, pair.Value))
                     continue;
-                bindings ??= new Dictionary<string, TypeBinding>(binding.Bindings, StringComparer.Ordinal);
+                bindings ??= new Dictionary<string, TypeBinding>(binding.BindingMap, StringComparer.Ordinal);
                 bindings[pair.Key] = next;
             }
             return bindings is null ? binding : TypeBinding.Closed(binding.Head!, bindings);
@@ -2937,9 +2949,9 @@ namespace NeoCompose.Runtime
         {
             if (binding.Kind != TypeBindingKind.Closed)
                 return false;
-            if (binding.Bindings is not null)
-                foreach (TypeBinding inner in binding.Bindings.Values)
-                    if (inner.Kind != TypeBindingKind.Definition && !IsFullyClosed(inner))
+            if (binding.BindingMap is not null)
+                foreach (KeyValuePair<string, TypeBinding> pair in binding.BindingMap)
+                    if (pair.Value.Kind != TypeBindingKind.Definition && !IsFullyClosed(pair.Value))
                         return false;
             return true;
         }
@@ -2949,9 +2961,9 @@ namespace NeoCompose.Runtime
         {
             if (binding.Kind == TypeBindingKind.Open)
                 return true;
-            if (binding.Bindings is not null)
-                foreach (TypeBinding inner in binding.Bindings.Values)
-                    if (HasOpenArm(inner))
+            if (binding.BindingMap is not null)
+                foreach (KeyValuePair<string, TypeBinding> pair in binding.BindingMap)
+                    if (HasOpenArm(pair.Value))
                         return true;
             return false;
         }

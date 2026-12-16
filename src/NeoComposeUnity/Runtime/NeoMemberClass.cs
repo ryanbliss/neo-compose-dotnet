@@ -686,7 +686,7 @@ namespace NeoCompose.Runtime
             using (client.EnterVirtualInstanceChildConstruction(value))
             {
                 child = committed
-                    ? client.CreateCommittedNode(() => CreateChild(client, childMember, childValueId))
+                    ? CreateCommittedChild(childMember, childValueId)
                     : CreateChild(client, childMember, childValueId);
             }
             child.Hold(this);
@@ -700,6 +700,11 @@ namespace NeoCompose.Runtime
                 (reboundKeys ??= new List<string>()).Add(entry.schemaKey);
             }
         }
+
+        // Its own method so only a committed bind allocates the lambda's
+        // captures. Written inside BindChild, every call allocated them.
+        private NeoMember CreateCommittedChild(Member childMember, string? childValueId) =>
+            client.CreateCommittedNode(() => CreateChild(client, childMember, childValueId));
 
         private bool HoldsObjectRow(Member childMember, string? childValueId) =>
             childValueId is not null

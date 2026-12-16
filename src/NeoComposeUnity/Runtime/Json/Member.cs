@@ -178,6 +178,11 @@ namespace NeoCompose.Runtime.Json
         [JsonIgnore]
         private Dictionary<string, object?>? materializedChainResolvedFields;
 
+        // Set on a shallow clone and its source while they share the
+        // resolution metadata above, so whichever writes first copies it.
+        [JsonIgnore]
+        private bool sharesResolutionMetadata;
+
         [JsonIgnore]
         private string? initializerFrameLabel;
 
@@ -201,6 +206,7 @@ namespace NeoCompose.Runtime.Json
 
         internal void RecordDeclaredWireFields(IEnumerable<JProperty> properties)
         {
+            OwnResolutionMetadata();
             declaredWireFields = new HashSet<string>(StringComparer.Ordinal);
             foreach (JProperty property in properties)
             {
@@ -210,6 +216,7 @@ namespace NeoCompose.Runtime.Json
 
         internal void PrepareChainResolvedFields()
         {
+            OwnResolutionMetadata();
             if (originalChainResolvedFields is not null)
             {
                 if (materializedChainResolvedFields is not null)
@@ -292,6 +299,7 @@ namespace NeoCompose.Runtime.Json
 
         internal void RecordMaterializedChainResolvedField(string field, object? value)
         {
+            OwnResolutionMetadata();
             materializedChainResolvedFields ??=
                 new Dictionary<string, object?>(StringComparer.Ordinal);
             materializedChainResolvedFields[field] = value;
@@ -301,6 +309,7 @@ namespace NeoCompose.Runtime.Json
         // original wire shape so resolving again can pick up a changed base.
         internal T InheritSignatureField<T>(string field, T inherited)
         {
+            OwnResolutionMetadata();
             originalChainResolvedFields!.TryAdd(field, null);
             RecordMaterializedChainResolvedField(field, inherited);
             return inherited;
@@ -594,30 +603,45 @@ namespace NeoCompose.Runtime.Json
         /// slot's identity fields) without a serialize/deserialize round
         /// trip. Reference-typed config (e.g. <c>defaultValue</c>) remains
         /// shared, matching TS object-spread semantics. Resolution metadata is
-        /// copied so changes to the substituted member cannot alter its source.
+        /// shared until either side writes it, and the writer copies it first,
+        /// so changes to the substituted member cannot alter its source.
         /// </summary>
         internal Member ShallowClone()
         {
+            // Most clones are read and dropped, so copying the metadata up
+            // front was most of a clone's cost.
+            sharesResolutionMetadata = true;
             var clone = (Member)MemberwiseClone();
             // A substituted clone's type can differ from its source's.
             clone.readsOwnerParamsResolution = null;
             clone.defaultRootTypeSourceResolution = null;
             clone.declaredType = null;
-            clone.resolvedShape = resolvedShape?.Clone();
-            clone.declaredWireFields = declaredWireFields is null
+            return clone;
+        }
+
+        /// <summary>
+        /// Copies the resolution metadata this member shares with a shallow
+        /// clone or its source before the member writes any of it.
+        /// </summary>
+        private protected void OwnResolutionMetadata()
+        {
+            if (!sharesResolutionMetadata)
+                return;
+            sharesResolutionMetadata = false;
+            resolvedShape = resolvedShape?.Clone();
+            declaredWireFields = declaredWireFields is null
                 ? null
                 : new HashSet<string>(declaredWireFields, StringComparer.Ordinal);
-            clone.originalChainResolvedFields = originalChainResolvedFields is null
+            originalChainResolvedFields = originalChainResolvedFields is null
                 ? null
                 : new Dictionary<string, object?>(
                     originalChainResolvedFields,
                     StringComparer.Ordinal);
-            clone.materializedChainResolvedFields = materializedChainResolvedFields is null
+            materializedChainResolvedFields = materializedChainResolvedFields is null
                 ? null
                 : new Dictionary<string, object?>(
                     materializedChainResolvedFields,
                     StringComparer.Ordinal);
-            return clone;
         }
     }
 
@@ -1190,6 +1214,7 @@ namespace NeoCompose.Runtime.Json
             {
                 _collectionValueId = value;
                 collectionValueIdWasAssigned = true;
+                OwnResolutionMetadata();
                 resolvedShape?.SetChainResolvedValue("collectionValueId", value);
             }
         }
