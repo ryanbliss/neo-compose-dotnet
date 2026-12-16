@@ -218,7 +218,9 @@ namespace NeoCompose.Runtime.NeoScript
             finally
             {
                 snapshot.Clear();
-                spareCountSnapshot = snapshot;
+                // It keeps its last list's node and rows, which a disposed client leaves nowhere.
+                if (!ctx.client.IsDisposed)
+                    spareCountSnapshot = snapshot;
             }
         }
 

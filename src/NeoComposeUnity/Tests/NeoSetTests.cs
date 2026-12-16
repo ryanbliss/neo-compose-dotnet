@@ -604,6 +604,36 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void OptionIndexFollowsWritesOfDistinctIdsOnly()
+        {
+            string[] ids = Enumerable.Range(0, NeoOptionIndex.MinimumLength).Select(i => "o" + i).ToArray();
+            var index = new NeoOptionIndex(ids);
+            Assert.IsTrue(index.Holds("o0"));
+            Assert.IsTrue(index.Holds("o11"));
+            Assert.IsFalse(index.Holds("o12"));
+
+            string[] added = ids.Append("o12").ToArray();
+            Assert.IsTrue(index.MoveTo(added, "o12", added: true));
+            Assert.AreSame(added, index.Ids);
+            Assert.IsTrue(index.Holds("o12"));
+
+            string[] removed = added.Where(id => id != "o3").ToArray();
+            Assert.IsTrue(index.MoveTo(removed, "o3", added: false));
+            Assert.AreSame(removed, index.Ids);
+            Assert.IsFalse(index.Holds("o3"));
+            Assert.IsTrue(index.Holds("o4"));
+
+            // A repeated id survives removing its first copy, so the index stays on the array it describes.
+            string[] repeated = removed.Append("o4").ToArray();
+            var held = new NeoOptionIndex(repeated);
+            int first = Array.IndexOf(repeated, "o4");
+            string[] withoutFirst = repeated.Where((_, i) => i != first).ToArray();
+            Assert.IsFalse(held.MoveTo(withoutFirst, "o4", added: false));
+            Assert.AreSame(repeated, held.Ids);
+            Assert.IsTrue(held.Holds("o4"));
+        }
+
+        [Test]
         public void NeoEnumSet_WritesOptionIds()
         {
             var app = LoadGeneratedClient();

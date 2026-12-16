@@ -1491,6 +1491,10 @@ namespace NeoCompose.Runtime
             finally
             {
                 scriptGlobalizationValues = null;
+                // A callback that disposed this client left the execution
+                // running, and what it parked since then holds the client.
+                if (isDisposed)
+                    ForgetParkedEvaluation();
                 // Released into the execution's change batch, when it has
                 // one. Closed first: an effect the release runs is an
                 // execution of its own, with its own batch.

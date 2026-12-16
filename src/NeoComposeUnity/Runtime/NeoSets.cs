@@ -822,6 +822,50 @@ namespace NeoCompose.Runtime
     }
 
     /// <summary>
+    /// A long selection's membership, built for one stored array. A write
+    /// replaces the array rather than editing it, so another array is
+    /// another selection. A selection under <see cref="MinimumLength"/> is
+    /// searched instead.
+    /// </summary>
+    internal sealed class NeoOptionIndex
+    {
+        internal const int MinimumLength = 12;
+
+        private readonly HashSet<string> options;
+        private string[] ids;
+
+        internal NeoOptionIndex(string[] ids)
+        {
+            this.ids = ids;
+            options = new HashSet<string>(ids, StringComparer.Ordinal);
+        }
+
+        /// <summary>The array this index describes.</summary>
+        internal string[] Ids => ids;
+
+        internal bool Holds(string optionId) => options.Contains(optionId);
+
+        /// <summary>
+        /// Follows a write of <see cref="Ids"/> that added or removed
+        /// <paramref name="optionId"/> and stored <paramref name="next"/>.
+        /// False, still describing the array it did, when it cannot: a
+        /// repeated id survives removing its first copy, so only an index
+        /// of distinct ids follows a removal.
+        /// </summary>
+        internal bool MoveTo(string[] next, string optionId, bool added)
+        {
+            if (added)
+                options.Add(optionId);
+            else if (options.Count != ids.Length)
+                return false;
+            else
+                options.Remove(optionId);
+            ids = next;
+            return true;
+        }
+    }
+
+    /// <summary>
     /// A multi-select Enum as a set of options (P108 §5.2). Enumeration
     /// follows stored order; stale option ids read through
     /// <c>fromOptionId</c> exactly like dangling Enum values do.
@@ -875,24 +919,16 @@ namespace NeoCompose.Runtime
 
         private protected string[] OptionIds => node?.Selected() ?? detachedOptionIds!;
 
-        // A long selection's membership, built for one stored array. A write
-        // replaces the array rather than editing it, so another array is
-        // another selection. A short one is searched instead. Like the rest
-        // of a set, it is for the thread that owns the client.
-        private const int IndexedSelection = 12;
-        private string[]? indexedIds;
-        private HashSet<string>? indexedOptions;
+        // Like the rest of a set, it is for the thread that owns the client.
+        private NeoOptionIndex? index;
 
         private protected bool Holds(string[] ids, string optionId)
         {
-            if (ids.Length < IndexedSelection)
+            if (ids.Length < NeoOptionIndex.MinimumLength)
                 return Array.IndexOf(ids, optionId) >= 0;
-            if (!ReferenceEquals(ids, indexedIds))
-            {
-                indexedOptions = new HashSet<string>(ids, StringComparer.Ordinal);
-                indexedIds = ids;
-            }
-            return indexedOptions!.Contains(optionId);
+            if (!ReferenceEquals(ids, index?.Ids))
+                index = new NeoOptionIndex(ids);
+            return index!.Holds(optionId);
         }
 
         /// <summary>
@@ -901,15 +937,8 @@ namespace NeoCompose.Runtime
         /// </summary>
         private protected void Reindex(string[] previous, string[] next, string optionId, bool added)
         {
-            // A repeated id survives removing its first copy, so only an
-            // index of distinct ids carries over a removal.
-            if (!ReferenceEquals(previous, indexedIds) || !added && indexedOptions!.Count != previous.Length)
-                return;
-            if (added)
-                indexedOptions!.Add(optionId);
-            else
-                indexedOptions!.Remove(optionId);
-            indexedIds = next;
+            if (ReferenceEquals(previous, index?.Ids))
+                index!.MoveTo(next, optionId, added);
         }
 
         /// <summary>

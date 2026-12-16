@@ -1009,8 +1009,7 @@ namespace NeoCompose.Runtime
             StopScriptRuntime();
             isDisposed = true;
             activeClients.Remove(this);
-            NeoScriptExecutor.DropPooledWriteTarget();
-            NeoScript.NSGetterEvaluator.ForgetRecentCollections();
+            ForgetParkedEvaluation();
             DisposeGridLookupCaches();
             if (liveContentSource != null)
             {
@@ -1040,7 +1039,6 @@ namespace NeoCompose.Runtime
                 callableSignatures.Clear();
             }
             ClearDirectFunctionContexts();
-            ForgetSchemaResolutionSites();
             animationCoordinator.Dispose();
             animationClips.Clear();
             // A variant handle is minted against this client's records, so it
@@ -1209,6 +1207,19 @@ namespace NeoCompose.Runtime
                 lock (schemaResolutionSites)
                     return schemaResolutionSites.Count;
             }
+        }
+
+        /// <summary>
+        /// Drops what evaluation parks outside this client for its next
+        /// run: the pooled write target, the remembered collections and the
+        /// IR sites. Each reaches this client, and shared IR and static
+        /// slots outlive it.
+        /// </summary>
+        private void ForgetParkedEvaluation()
+        {
+            NeoScriptExecutor.DropPooledWriteTarget();
+            NeoScript.NSGetterEvaluator.ForgetRecentCollections();
+            ForgetSchemaResolutionSites();
         }
 
         private void ForgetSchemaResolutionSites()

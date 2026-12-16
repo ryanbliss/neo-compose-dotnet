@@ -8167,7 +8167,7 @@ namespace NeoCompose.Runtime
                         {
                             selectionId = ResolveLookupSelectionId(client, typeInfo, args[0], ctx);
                             // A present option writes nothing, as the plan does.
-                            if (Array.IndexOf(ids, selectionId) >= 0)
+                            if (HoldsOption(ids, selectionId))
                                 return true;
                             nextIds = new string[ids.Length + 1];
                             Array.Copy(ids, nextIds, ids.Length);
@@ -8177,10 +8177,11 @@ namespace NeoCompose.Runtime
                     case CollectionMutationKind.Remove:
                         {
                             selectionId = ResolveLookupSelectionId(client, typeInfo, args[0], ctx);
-                            int index = Array.IndexOf(ids, selectionId);
                             // An absent option writes nothing, as the plan does.
-                            if (index < 0)
+                            if (!HoldsOption(ids, selectionId))
                                 return true;
+                            // Only a hit needs the position the copy skips.
+                            int index = Array.IndexOf(ids, selectionId);
                             nextIds = new string[ids.Length - 1];
                             Array.Copy(ids, nextIds, index);
                             Array.Copy(ids, index + 1, nextIds, index, ids.Length - index - 1);
@@ -8196,6 +8197,8 @@ namespace NeoCompose.Runtime
                 next.updatedAt = NeoTimestamp.Now();
                 if (!client.CanCommitOptionArrayLeaf(ownership, current, next, optionMember!))
                     return false;
+                if (selectionId is not null)
+                    MoveOptionIndex(ids, nextIds, selectionId, mutation == CollectionMutationKind.Add);
                 if (mutation == CollectionMutationKind.Add)
                     NSGetterEvaluator.InvalidateStoredEnumeration(rowId, ctx);
                 else
@@ -8217,6 +8220,46 @@ namespace NeoCompose.Runtime
             // The plan's commit callback: refresh the writer's cached row.
             void INeoPlanCallback.Run() =>
                 NSGetterEvaluator.RefreshCachedRowAfterWrite(committedRow!, committedContext!, ownership);
+
+            // The indexes of the long stored selections scripts wrote last,
+            // each in the slot of its array's identity hash. A target lives
+            // for one write, so it cannot hold one. An index names its array,
+            // so a slot another array took rebuilds. Unlocked, like the IR's
+            // other caches: evaluation is single-threaded. They hold option
+            // ids only, so nothing here keeps a client.
+            private const int OptionIndexSlots = 256;
+            private const int OptionIndexShift = 24;
+            private static readonly NeoOptionIndex?[] optionIndexes = new NeoOptionIndex?[OptionIndexSlots];
+
+            private static ref NeoOptionIndex? OptionIndexSlot(string[] ids) =>
+                ref optionIndexes[(int)((uint)RuntimeHelpers.GetHashCode(ids) * 2654435769u >> OptionIndexShift)];
+
+            private static bool HoldsOption(string[] ids, string optionId)
+            {
+                if (ids.Length < NeoOptionIndex.MinimumLength)
+                    return Array.IndexOf(ids, optionId) >= 0;
+                ref NeoOptionIndex? slot = ref OptionIndexSlot(ids);
+                if (!ReferenceEquals(slot?.Ids, ids))
+                    slot = new NeoOptionIndex(ids);
+                return slot!.Holds(optionId);
+            }
+
+            /// <summary>
+            /// Hands the index of <paramref name="previous"/> to the array
+            /// about to replace it, so a run of writes builds it once.
+            /// </summary>
+            private static void MoveOptionIndex(string[] previous, string[] next, string optionId, bool added)
+            {
+                if (previous.Length < NeoOptionIndex.MinimumLength)
+                    return;
+                ref NeoOptionIndex? slot = ref OptionIndexSlot(previous);
+                NeoOptionIndex? index = slot;
+                if (!ReferenceEquals(index?.Ids, previous))
+                    return;
+                slot = null;
+                if (index!.MoveTo(next, optionId, added) && next.Length >= NeoOptionIndex.MinimumLength)
+                    OptionIndexSlot(next) = index;
+            }
         }
 
         private sealed class NeoDictionaryWriteTarget : NeoResolvedCollectionTarget

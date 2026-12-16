@@ -6,9 +6,15 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
+using System.Text.RegularExpressions;
+using System.Threading;
 using NeoCompose.Runtime;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace NeoCompose.Tests
 {
@@ -46,6 +52,9 @@ namespace NeoCompose.Tests
             ["TrSlotTupleReplace"] = Issues + "694",
             ["TrSlotLocalReplace"] = Issues + "694",
             ["TrSlotListOfReplace"] = Issues + "694",
+            // A local list stored into a static field becomes a copy.
+            ["rvopusAddKeepsSelf"] = Issues + "694",
+            ["rvopus2StaticSwap"] = Issues + "694",
 
             // An index write to a local list filled from a stored enum set reverts when the list grows.
             ["EsListSlotWriteAfterForeach"] = Issues + "695",
@@ -63,7 +72,8 @@ namespace NeoCompose.Tests
         };
 
         // CsDoCtorLocalList takes a parameter, so the source pins no return for
-        // it and it never runs here: it overflows the stack (issue 698).
+        // it and it never runs here: it overflows the stack (issue 698). The
+        // DisposeMidRun functions take one too and run only in their own test.
         public static IEnumerable<TestCaseData> Cases()
         {
             JObject source = NeoScriptProbeFixture.Source(Path.Combine(PackageRoot, "evaluator-parity-source.json"));
@@ -91,6 +101,87 @@ namespace NeoCompose.Tests
                     Path.Combine(PackageRoot, "evaluator-parity-export.locale.json"),
                     names),
                 Is.False);
+        }
+
+        // Each logs every element, and the debug sink disposes the client at
+        // the last. The rest of the run must not park anything that keeps it.
+        // The count's next advance checks its client, so that run fails.
+        [TestCase("DisposeMidRunLoop", false)]
+        [TestCase("DisposeMidRunCount", true)]
+        public void ClientDisposedMidRunIsCollected(string name, bool runFails)
+        {
+            if (runFails)
+                LogAssert.Expect(LogType.Exception, new Regex("ObjectDisposedException"));
+            Assert.That(HeldAfterDisposedMidRun(name), Is.False);
+        }
+
+        /// <summary>
+        /// Runs <paramref name="name"/> on a worker thread and checks the client
+        /// while that thread still lives: a thread-static slot dies with its
+        /// thread, so a temporary stack alone would hide a parked count.
+        /// </summary>
+        private static bool HeldAfterDisposedMidRun(string name)
+        {
+            WeakReference? closed = null;
+            ExceptionDispatchInfo? failure = null;
+            using var ran = new ManualResetEventSlim();
+            using var checkedClient = new ManualResetEventSlim();
+            var worker = new Thread(() =>
+            {
+                try
+                {
+                    closed = RunAndDisposeMidRun(name);
+                }
+                catch (Exception error)
+                {
+                    failure = ExceptionDispatchInfo.Capture(error);
+                }
+                ran.Set();
+                checkedClient.Wait();
+            });
+            worker.Start();
+            ran.Wait();
+            try
+            {
+                failure?.Throw();
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                return closed!.IsAlive;
+            }
+            finally
+            {
+                checkedClient.Set();
+                worker.Join();
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference RunAndDisposeMidRun(string name)
+        {
+            NeoClient client = NeoScriptProbeFixture.Client(
+                Path.Combine(PackageRoot, "evaluator-parity-export.json"),
+                Path.Combine(PackageRoot, "evaluator-parity-export.locale.json"));
+            NeoMemberNSFunction function = NeoScriptProbeFixture.Function(client, name);
+            bool dispose = false;
+            client.ScriptDebugSink = debug =>
+            {
+                if (dispose && debug.Message == "3")
+                    client.Dispose();
+            };
+            // A first run warms the caches the disposing run then goes through.
+            function.InvokeStatic(1);
+            dispose = true;
+            try
+            {
+                function.InvokeStatic(1);
+            }
+            catch (Exception)
+            {
+                // A run whose client went away may fail. Only what it leaves behind is under test.
+            }
+            Assert.IsTrue(client.IsDisposed, $"{name} never logged its last element");
+            return new WeakReference(client);
         }
 
         [TestCaseSource(nameof(Cases))]
