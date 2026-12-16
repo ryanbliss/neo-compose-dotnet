@@ -6,6 +6,7 @@
  * Source files and SHA-256 hashes are listed in fdlibm-sources.json.
  * Binary64 operation order and constants are intentional.
  */
+#nullable enable
 using System;
 namespace NeoCompose.Runtime.NeoScript
 {

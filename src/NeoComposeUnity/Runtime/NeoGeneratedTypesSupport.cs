@@ -5,7 +5,7 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using System.Diagnostics.CodeAnalysis;
 using NeoCompose.Runtime.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -3215,6 +3215,7 @@ namespace NeoCompose.Runtime
             }
         }
 
+        [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(value))]
         public static NeoValueWritePayload? ValueReference(
             INeoValueReference? value)
         {
@@ -4200,7 +4201,7 @@ namespace NeoCompose.Runtime
                     throw new InvalidOperationException(
                     $"Constructed Class row '{row.id}' has unknown runtime class '{classId}'.");
                 }
-                if (!trustedMaterialization && row.value is null)
+                if (row.value is null)
                 {
                     throw new InvalidOperationException(
                         $"Constructed Class root '{path}' cannot have a null record payload.");
@@ -4341,7 +4342,7 @@ namespace NeoCompose.Runtime
             bool isStaged = stagedById.TryGetValue(
                 valueId,
                 out MemberValue? row);
-            bool sharedBox = isStaged && member is ObjectMember && row.valueType is not null;
+            bool sharedBox = member is ObjectMember && row?.valueType is not null;
             if ((sharedBox || !trustedMaterialization || !isStaged)
                 && ownedByPath.TryGetValue(valueId, out string? priorPath))
             {
@@ -4349,8 +4350,8 @@ namespace NeoCompose.Runtime
                 // Validate each slot, but walk the shared payload only once.
                 if (sharedBox)
                 {
-                    ValidateConstructedRowShape(client, member, row, path, requireNonNull, env);
-                    if (!MapKeyCanMoveTo(row.mapKey, client.ResolveCreatedValueMapKey(member, parentMapKey, parentClassId)))
+                    ValidateConstructedRowShape(client, member, row!, path, requireNonNull, env);
+                    if (!MapKeyCanMoveTo(row!.mapKey, client.ResolveCreatedValueMapKey(member, parentMapKey, parentClassId)))
                         throw new InvalidOperationException($"Constructed box '{valueId}' cannot be shared across partitions.");
                     return;
                 }
@@ -4368,7 +4369,7 @@ namespace NeoCompose.Runtime
                 parentMapKey,
                 parentClassId);
 
-            if (!isStaged)
+            if (row is null)
             {
                 // An object slot holds an existing class value as a class field does.
                 if (member is not (ClassMember or ListMember or DictionaryMember or ObjectMember))
@@ -4684,10 +4685,10 @@ namespace NeoCompose.Runtime
         // Built only for a link that may be replaced: a captured loop variable
         // would allocate its closure on every iteration, trusted or not.
         private static Action<string> ReplaceFieldValueId(ObjectMemberValue row, string key) =>
-            replacement => row.value[key] = replacement;
+            replacement => row.value![key] = replacement;
 
         private static Action<string> ReplaceEntryValueId(ArrayMemberValue row, int index) =>
-            replacement => row.value[index] = replacement;
+            replacement => row.value![index] = replacement;
 
         /// <summary>The name of class <paramref name="classId"/>, or its id when it's missing.</summary>
         private static string ClassName(NeoClient client, string classId) =>
@@ -6053,7 +6054,8 @@ namespace NeoCompose.Runtime
         private static void PublishConstructorArgumentRows(
             NeoClient client, Member member, string rootId, List<MemberValue> rows, NeoConstructionScope scope, string path)
         {
-            MemberValue root = rows.First(row => row.id == rootId);
+            MemberValue root = rows.Find(row => row.id == rootId)
+                ?? throw new InvalidOperationException($"Constructor argument root '{rootId}' is missing.");
             ConstructedGraphScratch scratch = ConstructedGraphScratch.Rent();
             try
             {
@@ -6739,7 +6741,7 @@ namespace NeoCompose.Runtime
                     continue;
                 if (member.Requirement != NeoMemberRequirementKind.Required)
                     continue;
-                if (root.value.TryGetValue(entry.schemaKey, out string fieldId))
+                if (root.value.TryGetValue(entry.schemaKey, out var fieldId))
                 {
                     if (!client.TryGetValue(NeoValueOwnership.Session, fieldId, out MemberValue? field))
                     {
@@ -7218,7 +7220,7 @@ namespace NeoCompose.Runtime
             internal CollectionInsertion ForBox(string refusal) => boxedRefusal is not null ? this : new CollectionInsertion(this, refusal);
 
             // A recursive aggregate write shares one memo for object references at every depth.
-            internal bool TryBox(object value, out string id) => boxes.TryGetValue(value, out id);
+            internal bool TryBox(object value, [NotNullWhen(true)] out string? id) => boxes.TryGetValue(value, out id);
             internal void RememberBox(object value, string id) => boxes.Add(value, id);
 
             private bool Tracks(Member member) => boxedRefusal is not null ? IsCollectionMember(member) : trackCollections && member is ListMember or DictionaryMember;
@@ -9212,7 +9214,7 @@ namespace NeoCompose.Runtime
                     genericEnv);
                 var ids = new List<string>();
                 string[]? sourceIds = null;
-                NeoConstructorValueReference? collectionSource = ConstructorCollectionOrigins.TryGetValue(suppliedValue, out var origin)
+                NeoConstructorValueReference? collectionSource = suppliedValue is not null && ConstructorCollectionOrigins.TryGetValue(suppliedValue, out var origin)
                     ? new NeoConstructorValueReference(origin.valueId, origin.ownership)
                     : valueReference(suppliedValue);
                 if (client.IsUnorderedList(listMember)
@@ -10412,7 +10414,7 @@ namespace NeoCompose.Runtime
             if (stamp is not null)
                 row.genericBindings ??= new Dictionary<string, TypeBinding>(stamp);
             client.CaptureClonedListenerDefaults(clonedIds, member, row);
-            client.CaptureAuthoredListenerDefaults(member.defaultValue.changeListeners, member.defaultValue.changeListenerEndpoints, clonedIds, member, row);
+            client.CaptureAuthoredListenerDefaults(member.defaultValue!.changeListeners, member.defaultValue.changeListenerEndpoints, clonedIds, member, row);
             return row;
         }
 
@@ -10512,7 +10514,7 @@ namespace NeoCompose.Runtime
                     source,
                     entry.schemaKey,
                     ref sourceIsBare);
-                if (sourceRow is null && source.value?.TryGetValue(entry.schemaKey, out string sourceValueId) == true)
+                if (sourceRow is null && source.value?.TryGetValue(entry.schemaKey, out var sourceValueId) == true)
                     throw new InvalidOperationException($"Class default '{path}.{entry.schemaKey}' references missing value '{sourceValueId}'.");
                 if (sourceRow is null || sourceRow.IsRemoved)
                     continue;
@@ -11031,14 +11033,14 @@ namespace NeoCompose.Runtime
                         && parameter.classId is string variantClassId
                         && NeoReferenceTypes.IsVariantClass(client, variantClassId)
                         && NeoClient.ConstructorArgumentRowId(selection) is string boundRowId
-                        && clonedIdsBySourceId.TryGetValue(boundRowId, out string copiedRowId))
+                        && clonedIdsBySourceId.TryGetValue(boundRowId, out var copiedRowId))
                         selection["rowValueId"] = copiedRowId;
                     if (!constructorArgs.TryGetValue(parameterId, out JToken? token)
                         || token?.Type != JTokenType.String
                         || token.Value<string>() is not string sourceValueId
                         || !clonedIdsBySourceId.TryGetValue(
                             sourceValueId,
-                            out string clonedValueId))
+                            out var clonedValueId))
                     {
                         continue;
                     }

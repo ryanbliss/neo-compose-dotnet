@@ -6,7 +6,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -177,7 +176,10 @@ namespace NeoCompose.Runtime
             private InvalidOperationException Cycle(NeoClient client, ObjectMemberValue root)
             {
                 int start = order.FindIndex(entry => entry.id == root.id);
-                var path = order.Skip(start).Append(root).Select(entry => $"{client.ClassLabel(entry.classId)} '{entry.id}'");
+                var path = new List<string>();
+                for (int i = Math.Max(0, start); i < order.Count; i++)
+                    path.Add($"{client.ClassLabel(order[i].classId)} '{order[i].id}'");
+                path.Add($"{client.ClassLabel(root.classId)} '{root.id}'");
                 return new InvalidOperationException($"Sparse constructor dependency cycle: {string.Join(" -> ", path)}.");
             }
 
@@ -932,7 +934,7 @@ namespace NeoCompose.Runtime
             constantDeclarationValueIds.Clear();
             constantDeclarationRowIds.Clear();
             virtualClassParentIdsByRoot.Clear();
-            foreach (string expansionId in defaultListenerOwnersByExpansion.Keys.ToArray())
+            foreach (string expansionId in NeoCollections.Snapshot(defaultListenerOwnersByExpansion.Keys))
                 ClearListenerDefaults(expansionId);
             virtualClassChildIdsByRoot.Clear();
             virtualFootprintByRoot.Clear();
@@ -946,25 +948,7 @@ namespace NeoCompose.Runtime
             var parentByValueId = new Dictionary<string, string>(allRows.Length, StringComparer.Ordinal);
             foreach (var step in BuildParentByValueIdSteps(allRows, parentByValueId))
                 yield return step;
-            var roots = new List<(ObjectMemberValue root, bool variant, int depth)>();
-            foreach (MemberValue row in allRows)
-            {
-                if (row is ObjectMemberValue { classId: not null } root
-                    && IsStoredClassDefaultRoot(root) && ReplaysVirtualRootHere(root))
-                    roots.Add((root, VariantGraphs.ContainsKey(root.id), AuthoredContainmentDepth(root.id, parentByValueId)));
-            }
-            // A nested root must overwrite the provisional placement its
-            // containing replay installs. SnapshotVirtualRows makes ids unique,
-            // so the final key breaks every tie.
-            roots.Sort((a, b) =>
-            {
-                if (a.variant != b.variant)
-                    return a.variant ? -1 : 1;
-                return a.depth != b.depth
-                    ? a.depth.CompareTo(b.depth)
-                    : string.CompareOrdinal(a.root.id, b.root.id);
-            });
-
+            var roots = OrderedReplayRoots(allRows, parentByValueId, filterByOwner: true);
             var pendingRoots = new Dictionary<string, ObjectMemberValue>(StringComparer.Ordinal);
             var readyRoots = new Queue<ObjectMemberValue>(roots.Count);
             foreach (var item in roots)
@@ -1047,10 +1031,7 @@ namespace NeoCompose.Runtime
                 if (index == authored.Length)
                     return authored;
             }
-            MemberValue[] rows = (IsUserClient ? AuthoredUserRows() : data.values.Values)
-                .Concat(PersistedData.values.Values)
-                .Concat(sessionData.values.Values)
-                .ToArray();
+            MemberValue[] rows = SnapshotStoredRows(IsUserClient);
             // Keep each id's first position, but the last store's row. Like
             // GroupBy, retain a single null-id group for malformed input.
             var positions = new Dictionary<string, int>(rows.Length, StringComparer.Ordinal);
@@ -1077,11 +1058,27 @@ namespace NeoCompose.Runtime
             return rows;
         }
 
+        private MemberValue[] SnapshotStoredRows(bool userOnly)
+        {
+            var persisted = PersistedData.values.Values;
+            var session = sessionData.values.Values;
+            var authored = userOnly ? new List<MemberValue>(AuthoredUserRows()) : null;
+            int count = authored?.Count ?? data.values.Count;
+            var rows = new MemberValue[count + persisted.Count + session.Count];
+            if (authored is null)
+                data.values.Values.CopyTo(rows, 0);
+            else
+                authored.CopyTo(rows, 0);
+            persisted.CopyTo(rows, count);
+            session.CopyTo(rows, count + persisted.Count);
+            return rows;
+        }
+
         /// <summary>The authored rows of the User subtree, as the authored-ownership walk classified them.</summary>
         private IEnumerable<MemberValue> AuthoredUserRows()
         {
             foreach (var pair in authoredOwnership)
-                if (pair.Value == NeoValueOwnership.User && data.values.TryGetValue(pair.Key, out MemberValue row))
+                if (pair.Value == NeoValueOwnership.User && data.values.TryGetValue(pair.Key, out var row))
                     yield return row;
         }
 
@@ -1377,11 +1374,10 @@ namespace NeoCompose.Runtime
         /// aggregate arguments, ordered-list bodies, and unordered-list
         /// containment stamps.
         /// </summary>
-        private Dictionary<string, string> BuildParentByValueId(
-            IEnumerable<MemberValue> rows)
+        private Dictionary<string, string> BuildParentByValueId(MemberValue[] rows)
         {
             var parentByValueId = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var step in BuildParentByValueIdSteps(rows.ToArray(), parentByValueId))
+            foreach (var step in BuildParentByValueIdSteps(rows, parentByValueId))
             {
             }
             return parentByValueId;
@@ -1531,28 +1527,42 @@ namespace NeoCompose.Runtime
             return depth;
         }
 
+        private List<(ObjectMemberValue root, bool variant, int depth)> OrderedReplayRoots(
+            IEnumerable<MemberValue> rows, Dictionary<string, string> parentByValueId, bool filterByOwner)
+        {
+            var roots = new List<(ObjectMemberValue root, bool variant, int depth)>();
+            foreach (MemberValue row in rows)
+            {
+                if (row is ObjectMemberValue { classId: not null } root
+                    && IsStoredClassDefaultRoot(root) && (!filterByOwner || ReplaysVirtualRootHere(root)))
+                    roots.Add((root, VariantGraphs.ContainsKey(root.id), AuthoredContainmentDepth(root.id, parentByValueId)));
+            }
+            // A nested root must overwrite the provisional placement its
+            // containing replay installs. Both input snapshots have unique ids.
+            roots.Sort((a, b) =>
+            {
+                if (a.variant != b.variant)
+                    return a.variant ? -1 : 1;
+                return a.depth != b.depth
+                    ? a.depth.CompareTo(b.depth)
+                    : string.CompareOrdinal(a.root.id, b.root.id);
+            });
+
+            return roots;
+        }
+
         private void InitializeVirtualInstanceValuesForLoadedRows(
             IEnumerable<MemberValue> loadedRows)
         {
-            MemberValue[] rows = loadedRows.ToArray();
             // Only this partition's roots are replayed, but their DEPTH has to
             // be measured against the whole corpus: a partition root nested
             // under a main-map parent has no parent inside the partition and
             // would sort to depth 0, replaying before the outer root whose
             // scope must lose to it.
-            Dictionary<string, string> parentByValueId = BuildParentByValueId(
-                data.values.Values
-                    .Concat(PersistedData.values.Values)
-                    .Concat(sessionData.values.Values));
-
-            foreach (ObjectMemberValue root in rows
-                .OfType<ObjectMemberValue>()
-                .Where(row => row.classId is not null)
-                .Where(IsStoredClassDefaultRoot)
-                .OrderBy(row => VariantGraphs.ContainsKey(row.id) ? 0 : 1)
-                .ThenBy(row => AuthoredContainmentDepth(row.id, parentByValueId))
-                .ThenBy(row => row.id, StringComparer.Ordinal))
+            var parentByValueId = BuildParentByValueId(SnapshotStoredRows(userOnly: false));
+            foreach (var item in OrderedReplayRoots(loadedRows, parentByValueId, filterByOwner: false))
             {
+                var root = item.root;
                 if (CanReplayVirtualInstanceRoot(root))
                     ExpandVirtualInstanceRootOrReport(root, failClosed: true);
             }
@@ -1588,18 +1598,21 @@ namespace NeoCompose.Runtime
                 case NeoMemberClass classNode:
                     // Newly bound descendants already see the current expansion.
                     // Only wrappers retained from before the refresh can be stale.
-                    var previousChildren = classNode.BoundChildren.ToArray();
+                    var previousChildren = NeoCollections.Snapshot(classNode.BoundChildren);
                     classNode.RefreshChildrenAfterConstruction();
                     foreach (NeoMember child in previousChildren)
                         if (!child.isDisposed)
                             RefreshVirtualWrapperTree(child);
                     break;
                 case NeoMemberList listNode:
-                    foreach (NeoMember child in listNode.ToArray())
+                    foreach (NeoMember child in new List<NeoMember>(listNode))
                         RefreshVirtualWrapperTree(child);
                     break;
                 case NeoMemberDictionary dictionaryNode:
-                    foreach (NeoMember child in dictionaryNode.Select(pair => pair.Value).ToArray())
+                    var children = new List<NeoMember>();
+                    foreach (var pair in dictionaryNode)
+                        children.Add(pair.Value);
+                    foreach (NeoMember child in children)
                         RefreshVirtualWrapperTree(child);
                     break;
             }
@@ -1746,10 +1759,13 @@ namespace NeoCompose.Runtime
             internal Dictionary<string, int>? UnorderedEntryOrder;
             // Constructor position determines an entry's replay path when it has no
             // authored source id. Its freshly allocated UUID cannot order that path.
-            int IComparer<string>.Compare(string a, string b)
+            int IComparer<string>.Compare(string? a, string? b)
             {
-                int byPosition = UnorderedEntryOrder!.GetValueOrDefault(a, int.MaxValue)
-                    .CompareTo(UnorderedEntryOrder.GetValueOrDefault(b, int.MaxValue));
+                if (a is null || b is null)
+                    return StringComparer.Ordinal.Compare(a, b);
+                var order = UnorderedEntryOrder!;
+                int byPosition = order.GetValueOrDefault(a, int.MaxValue)
+                    .CompareTo(order.GetValueOrDefault(b, int.MaxValue));
                 return byPosition != 0 ? byPosition : StringComparer.Ordinal.Compare(a, b);
             }
 
@@ -2441,7 +2457,7 @@ namespace NeoCompose.Runtime
                 for (int index = 0; index < surface.Count; index++)
                 {
                     MergedSchemaEntry entry = surface[index];
-                    bool constructed = classRow.value.TryGetValue(entry.schemaKey, out string childId);
+                    bool constructed = classRow.value.TryGetValue(entry.schemaKey, out var childId);
                     if (!constructed && classMember.Payload == NeoMemberPayloadKind.Partial)
                         continue;
                     Member? declaration = declarations?[index];
@@ -2463,7 +2479,7 @@ namespace NeoCompose.Runtime
                     ReplayChildPath? cached = childPaths?.Class(entry.schemaKey);
                     string childPath = cached?.Path ?? AppendVirtualPath(path, "class", "schemaKey", entry.schemaKey);
                     VirtualExpansionNode child = constructed
-                        ? Child(childId, childMember, childPath, cached)
+                        ? Child(childId!, childMember, childPath, cached)
                         : NullClassChild(childMember, childPath, cached);
                     child.schemaKey = entry.schemaKey;
                     node.EnsureClassChildren(classRow.value.Count);
@@ -3025,7 +3041,7 @@ namespace NeoCompose.Runtime
             }
             node.effectiveId = materialized.id;
             if (node.parent is not null)
-                expansion.TrackPlacement(node.parent.effectiveId, node.effectiveId, node.member, ownership, node.parent.effectiveOwnership, node.path, node.schemaKey, node);
+                expansion.TrackPlacement(node.parent.effectiveId!, node.effectiveId, node.member, ownership, node.parent.effectiveOwnership, node.path, node.schemaKey, node);
             if (materialized.id != instanceRoot.id
                 && materialized is ObjectMemberValue nestedRoot
                 && IsVirtualInstanceRoot(nestedRoot)
@@ -3127,7 +3143,12 @@ namespace NeoCompose.Runtime
                 // entry's place answers for it, as in a materialized list.
                 bool ReplacesConstructedEntry(string storedId)
                 {
-                    constructed ??= node.listChildren.Select(entry => entry.virtualId).ToHashSet(StringComparer.Ordinal);
+                    if (constructed is null)
+                    {
+                        constructed = new HashSet<string>(StringComparer.Ordinal);
+                        foreach (var entry in node.listChildren)
+                            constructed.Add(entry.virtualId);
+                    }
                     return !constructed.Contains(storedId)
                         && TryGetReplayOverlay(ownership, storedId, out MemberValue? replacement)
                         && replacement is ObjectMemberValue replacementRoot
@@ -3279,7 +3300,7 @@ namespace NeoCompose.Runtime
             // Collection entries need their closed placement just as class
             // fields do, including when a candidate replay hides the old graph.
             if (node.parent is not null)
-                expansion.TrackPlacement(node.parent.effectiveId, node.virtualId, node.member, ownership, node.parent.effectiveOwnership, node.path, node.schemaKey, node);
+                expansion.TrackPlacement(node.parent.effectiveId!, node.virtualId, node.member, ownership, node.parent.effectiveOwnership, node.path, node.schemaKey, node);
             expansion.Footprint.Add(node.virtualId);
             MemberValue virtualRow = RewriteVirtualRow(node, instanceRoot);
             if (unorderedContainerId is not null)
@@ -3544,21 +3565,21 @@ namespace NeoCompose.Runtime
             // own placement settles the ownership filter.
             foreach (var pair in virtualClassPlacementByChildId)
                 if ((candidateReplay is not null || pair.Value.ownership == ownership)
-                    && IsVirtualStorageBoundary(pair.Key, ownership, out VirtualClassPlacement placement))
+                    && IsVirtualStorageBoundary(pair.Key, ownership, out var placement))
                     yield return (pair.Key, placement.member);
             if (candidateReplay is null)
                 yield break;
             foreach (var pair in candidateReplay.Placements)
                 if (pair.Value.ownership == ownership
                     && !virtualClassPlacementByChildId.ContainsKey(pair.Key)
-                    && IsVirtualStorageBoundary(pair.Key, ownership, out VirtualClassPlacement placement))
+                    && IsVirtualStorageBoundary(pair.Key, ownership, out var placement))
                     yield return (pair.Key, placement.member);
         }
 
         private bool IsVirtualStorageBoundary(
             string id,
             NeoValueOwnership ownership,
-            out VirtualClassPlacement placement)
+            [NotNullWhen(true)] out VirtualClassPlacement? placement)
         {
             return TryResolveVirtualPlacement(id, out placement)
                 && placement.ownership == ownership
@@ -3871,7 +3892,7 @@ namespace NeoCompose.Runtime
             if (cached is not null)
                 return cached.Position(memberId);
             replayPositions ??= new();
-            if (!replayPositions.TryGetValue((memberId, path), out string identity))
+            if (!replayPositions.TryGetValue((memberId, path), out var identity))
                 replayPositions[(memberId, path)] = identity = PositionName(memberId, path);
             return identity;
         }

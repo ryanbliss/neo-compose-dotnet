@@ -3,7 +3,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 namespace NeoCompose.Runtime.Json
@@ -50,11 +49,17 @@ namespace NeoCompose.Runtime.Json
         {
             if (token is not JObject value || Text(value["interfaceId"]).Length == 0 || Text(value["interfaceMemberId"]).Length == 0)
                 return false;
-            if (value.Properties().Any(p => p.Name is not ("interfaceId" or "interfaceMemberId" or "arguments")))
-                return false;
+            foreach (var p in value.Properties())
+                if (p.Name is not ("interfaceId" or "interfaceMemberId" or "arguments"))
+                    return false;
             if (value.Property("arguments") is null)
                 return true;
-            return value["arguments"] is JObject arguments && arguments.Properties().All(p => p.Value is JObject);
+            if (value["arguments"] is not JObject arguments)
+                return false;
+            foreach (var p in arguments.Properties())
+                if (p.Value is not JObject)
+                    return false;
+            return true;
         }
 
         private static string? Shape(JObject row, string name, bool inInterface)
@@ -73,8 +78,9 @@ namespace NeoCompose.Runtime.Json
             var args = Args(row);
             if (args.Count != arity)
                 return $"'{name}' takes {arity} parameter(s), not {args.Count}.";
-            if (args.Any(arg => arg is JObject obj && Integer(obj["mode"]) == (int)NeoParameterModeKind.Out))
-                return "Operator operands cannot use the 'out' mode.";
+            foreach (var arg in args)
+                if (arg is JObject obj && Integer(obj["mode"]) == (int)NeoParameterModeKind.Out)
+                    return "Operator operands cannot use the 'out' mode.";
             if (name is "op_True" or "op_False" && !(row["returnTypeInfo"] is JObject result && Integer(result["type"]) == (int)MemberKind.Bool && True(result["required"])))
                 return "Return a non-nullable bool from true and false operators.";
             return null;
@@ -84,19 +90,25 @@ namespace NeoCompose.Runtime.Json
         {
             var classes = root["classes"] as JObject ?? new JObject();
             var members = root["members"] as JObject ?? new JObject();
-            foreach (var owner in classes.Properties().Select(p => p.Value).OfType<JObject>())
+            foreach (var property in classes.Properties())
             {
+                if (property.Value is not JObject owner)
+                    continue;
                 var operators = new List<(string Name, JObject Row)>();
                 foreach (var entry in (owner["schema"] as JObject ?? new JObject()).Properties())
                     if (members[Text(entry.Value)] is JObject member && True(member["operator"]))
                         operators.Add((Text(member["name"]), member));
                 ValidateOwner(owner, operators, false, classes);
             }
-            foreach (var owner in (root["interfaces"] as JObject ?? new JObject()).Properties().Select(p => p.Value).OfType<JObject>())
+            foreach (var property in (root["interfaces"] as JObject ?? new JObject()).Properties())
             {
-                var operators = (owner["members"] as JObject ?? new JObject()).Properties()
-                    .Where(p => p.Value is JObject value && True(value["operator"]))
-                    .Select(p => (NeoCallableSignature.Name(p.Name), (JObject)p.Value)).ToList();
+                if (property.Value is not JObject owner)
+                    continue;
+                var operators = new List<(string Name, JObject Row)>();
+                if (owner["members"] is JObject declarations)
+                    foreach (var p in declarations.Properties())
+                        if (p.Value is JObject value && True(value["operator"]))
+                            operators.Add((NeoCallableSignature.Name(p.Name), value));
                 ValidateOwner(owner, operators, true, classes);
             }
         }
@@ -112,15 +124,31 @@ namespace NeoCompose.Runtime.Json
             if (operators.Count == 0)
                 return;
             string prefix = $"{(inInterface ? "Interface" : "Class")} \"{ownerName}\" ({id}) operator";
-            string[] parameters = (owner["genericParams"] as JArray ?? new JArray()).OfType<JObject>().Select(p => Text(p["id"])).ToArray();
+            var parameters = new List<string>();
+            var genericParams = owner["genericParams"] as JArray;
+            if (genericParams is not null)
+                foreach (var entry in genericParams)
+                    if (entry is JObject param)
+                        parameters.Add(Text(param["id"]));
             string ownerField = inInterface ? "ownerInterfaceId" : "ownerClassId";
             var selfParameters = new HashSet<string>();
-            if (inInterface)
-                foreach (JObject param in (owner["genericParams"] as JArray ?? new JArray()).OfType<JObject>())
-                    if ((param["constraints"] as JArray ?? new JArray()).OfType<JObject>().Any(c => Integer(c["kind"]) == (int)NeoGenericParamConstraintKind.Interface && Text(c["interfaceId"]) == id
-                        && parameters.All(p => c["interfaceArguments"]?[p] is JObject a && Integer(a["kind"]) == (int)TypeBindingKind.Open && Text(a["param"]) == p
-                            && Integer(a["owner"]?["type"]) == (int)MemberKind.Interface && Text(a["owner"]?["interfaceId"]) == id)))
-                        selfParameters.Add(Text(param["id"]));
+            if (inInterface && genericParams is not null)
+                foreach (var param in genericParams)
+                {
+                    if (param is not JObject || param["constraints"] is not JArray constraints)
+                        continue;
+                    foreach (var constraint in constraints)
+                    {
+                        if (constraint is not JObject c || Integer(c["kind"]) != (int)NeoGenericParamConstraintKind.Interface || Text(c["interfaceId"]) != id)
+                            continue;
+                        if (parameters.TrueForAll(p => c["interfaceArguments"]?[p] is JObject a && Integer(a["kind"]) == (int)TypeBindingKind.Open && Text(a["param"]) == p
+                            && Integer(a["owner"]?["type"]) == (int)MemberKind.Interface && Text(a["owner"]?["interfaceId"]) == id))
+                        {
+                            selfParameters.Add(Text(param["id"]));
+                            break;
+                        }
+                    }
+                }
             bool Own(JToken? token)
             {
                 if (token is not JObject type)
@@ -129,9 +157,9 @@ namespace NeoCompose.Runtime.Json
                     return selfParameters.Contains(Text(type["genericParamId"]));
                 if (Integer(type["type"]) != (int)(inInterface ? MemberKind.Interface : MemberKind.Class) || Text(type[inInterface ? "interfaceId" : "classId"]) != id)
                     return false;
-                if (parameters.Length == 0)
+                if (parameters.Count == 0)
                     return type.Property("typeArguments") is null;
-                return type["typeArguments"] is JObject args && args.Count == parameters.Length && parameters.All(p => args[p] is JObject a
+                return type["typeArguments"] is JObject args && args.Count == parameters.Count && parameters.TrueForAll(p => args[p] is JObject a
                     && Integer(a["type"]) == (int)MemberKind.Generic && Text(a[ownerField]) == id && Text(a["genericParamId"]) == p);
             }
             bool Subclass(JToken? returned)
@@ -145,7 +173,7 @@ namespace NeoCompose.Runtime.Json
                 return false;
             }
             var signatures = new HashSet<string>();
-            string Signature(string name, JObject row) => name + " " + TypeKey(row["returnTypeInfo"]) + "(" + string.Join(",", Args(row).Select(TypeKey)) + ")";
+            string Signature(string name, JObject row) => name + " " + TypeKey(row["returnTypeInfo"]) + "(" + OperandKey(Args(row)) + ")";
             foreach (var (name, row) in operators)
                 if (row.Property("explicitImplementation") is null)
                     signatures.Add(Signature(name, row));
@@ -175,12 +203,15 @@ namespace NeoCompose.Runtime.Json
                     throw new JsonSerializationException($"{prefix} '{name}': {error}");
                 if (row.Property("explicitImplementation") is not null)
                     continue;
-                if (Pairs.TryGetValue(name, out string paired) && !signatures.Contains(Signature(paired, row)))
+                if (Pairs.TryGetValue(name, out var paired) && !signatures.Contains(Signature(paired, row)))
                     throw new JsonSerializationException($"{prefix} '{name}': Add '{paired}' with the same operand and result types.");
                 if (name.StartsWith("op_Checked", StringComparison.Ordinal) && !signatures.Contains(Signature("op_" + name.Substring(10), row)))
                     throw new JsonSerializationException($"{prefix} '{name}': Add its unchecked operator with the same operand and result types.");
             }
         }
+
+        // Shape has already checked unary or binary arity.
+        private static string OperandKey(JArray args) => args.Count == 1 ? TypeKey(args[0]) : TypeKey(args[0]) + "," + TypeKey(args[1]);
 
         private static string TypeKey(JToken? token)
         {
@@ -189,13 +220,18 @@ namespace NeoCompose.Runtime.Json
             JToken Clean(JToken value, bool top)
             {
                 if (value is JArray array)
-                    return new JArray(array.Select(v => Clean(v, false)));
+                {
+                    var clean = new JArray();
+                    foreach (var v in array)
+                        clean.Add(Clean(v, false));
+                    return clean;
+                }
                 if (value is not JObject obj)
                     return value.DeepClone();
                 int? kind = Integer(obj["type"]);
                 bool isValue = kind is (int)MemberKind.Bool or (int)MemberKind.Int or (int)MemberKind.Float or (int)MemberKind.Decimal or (int)MemberKind.Enum or (int)MemberKind.Tuple or (int)MemberKind.Vector2 or (int)MemberKind.Vector2Int or (int)MemberKind.Vector3 or (int)MemberKind.Vector3Int or (int)MemberKind.Color;
                 var result = new JObject();
-                foreach (var p in obj.Properties().OrderBy(p => p.Name, StringComparer.Ordinal))
+                foreach (var p in NeoSemanticJson.SortedProperties(obj))
                 {
                     if (p.Name is "listMemberId" or "setMemberId" or "name" or "defaultValue" || top && (p.Name is "mode" or "flow" || p.Name == "required" && !isValue))
                         continue;

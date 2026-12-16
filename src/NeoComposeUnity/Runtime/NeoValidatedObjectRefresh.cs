@@ -113,7 +113,7 @@ namespace NeoCompose.Runtime
             // membership, class and layer are unchanged.
             RequirePlacementClass(next.id, "object");
             ValidateObjectPosition(next);
-            ValidateObjectVariant(next, next.classId);
+            ValidateObjectVariant(next, next.classId!);
             refreshes.Add(new NeoValidatedObjectRefresh(cache.Primitive.GridValueId, layerId!, next.id,
                 next.containerId!, record!.Footprint, placementDependencies, carriedDependencies));
             return true;

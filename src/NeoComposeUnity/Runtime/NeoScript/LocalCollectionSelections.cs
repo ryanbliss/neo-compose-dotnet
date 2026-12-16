@@ -67,7 +67,7 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         internal Origin? Find(object? value) => value is not null
-            && origins.TryGetValue(NSGetterEvaluator.SequenceCollectionIdentity(value), out Origin origin) ? origin : null;
+            && origins.TryGetValue(NSGetterEvaluator.SequenceCollectionIdentity(value), out var origin) ? origin : null;
 
         internal bool IsPublicationLocal(object value, NSGetterEvaluator.RowReference? reference)
         {
@@ -83,7 +83,7 @@ namespace NeoCompose.Runtime.NeoScript
                 && pending.Row is not null && !pending.Row.IsRemoved
                 && ReferenceEquals(plan.Resolve(ownership, id), pending.Row))
                 return pending;
-            return occurrences.TryGetValue((ownership, id), out Occurrence occurrence)
+            return occurrences.TryGetValue((ownership, id), out var occurrence)
                 && occurrence.Row is not null && !occurrence.Row.IsRemoved
                 && ReferenceEquals(plan.Resolve(ownership, id), occurrence.Row) ? occurrence : null;
         }
@@ -144,7 +144,7 @@ namespace NeoCompose.Runtime.NeoScript
             private readonly List<Action> journal = new();
             private readonly Dictionary<(NeoValueOwnership ownership, string id), Occurrence> captures = new();
             internal Occurrence? CapturedAt(NeoValueOwnership ownership, string id) =>
-                captures.TryGetValue((ownership, id), out Occurrence occurrence) ? occurrence : null;
+                captures.TryGetValue((ownership, id), out var occurrence) ? occurrence : null;
             private bool prepared;
             private bool installed;
             private List<Change>? preparedChanges;
@@ -175,7 +175,7 @@ namespace NeoCompose.Runtime.NeoScript
 
             private Change Get(Origin origin)
             {
-                if (!changes.TryGetValue(origin, out Change change))
+                if (!changes.TryGetValue(origin, out var change))
                 {
                     changes.Add(origin, change = new Change(origin));
                     journal.Add(() => changes.Remove(origin));
@@ -188,11 +188,11 @@ namespace NeoCompose.Runtime.NeoScript
                 Change captured = Get(occurrence.Origin);
                 captured.Captured.Add(occurrence);
                 var key = (occurrence.Ownership, occurrence.Id);
-                bool present = captures.TryGetValue(key, out Occurrence previous);
+                captures.TryGetValue(key, out var previous);
                 captures[key] = occurrence;
                 journal.Add(() =>
                 {
-                    if (present)
+                    if (previous is not null)
                         captures[key] = previous;
                     else
                         captures.Remove(key);
@@ -328,7 +328,7 @@ namespace NeoCompose.Runtime.NeoScript
                     foreach (Occurrence retired in change.Retired)
                     {
                         origin.Occurrences.Remove(retired);
-                        if (origin.Owner.occurrences.TryGetValue((retired.Ownership, retired.Id), out Occurrence current)
+                        if (origin.Owner.occurrences.TryGetValue((retired.Ownership, retired.Id), out var current)
                             && ReferenceEquals(current, retired))
                             origin.Owner.occurrences.Remove((retired.Ownership, retired.Id));
                     }
@@ -341,7 +341,7 @@ namespace NeoCompose.Runtime.NeoScript
                     {
                         var occurrence = item.occurrence;
                         var key = (occurrence.Ownership, occurrence.Id);
-                        if (origin.Owner.occurrences.TryGetValue(key, out Occurrence previous)
+                        if (origin.Owner.occurrences.TryGetValue(key, out var previous)
                             && !ReferenceEquals(previous, occurrence))
                             previous.Origin.Occurrences.Remove(previous);
                         origin.Owner.occurrences[key] = occurrence;

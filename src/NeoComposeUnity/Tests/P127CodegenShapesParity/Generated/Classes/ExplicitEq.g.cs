@@ -111,14 +111,14 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             }
         }
 
-        bool global::System.IEquatable<ExplicitEq>.Equals(ExplicitEq otherArgument)
+        bool global::System.IEquatable<ExplicitEq>.Equals(ExplicitEq? otherArgument)
         {
             var other = (IReadOnlyExplicitEq?)(object)otherArgument!;
             var result = InvokeFunction("Equals#b22c321f-7535-4834-a317-2e64687f4eab", (object?)(other));
             return (bool)result!;
         }
 
-        bool global::System.IEquatable<IReadOnlyExplicitEq>.Equals(IReadOnlyExplicitEq other)
+        bool global::System.IEquatable<IReadOnlyExplicitEq>.Equals(IReadOnlyExplicitEq? other)
         {
             return ((global::System.IEquatable<ExplicitEq>)this).Equals((ExplicitEq)(object)other!);
         }

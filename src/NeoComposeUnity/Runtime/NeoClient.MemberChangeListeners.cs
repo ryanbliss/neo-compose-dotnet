@@ -295,16 +295,16 @@ namespace NeoCompose.Runtime
         {
             UnbindListenerSlot(slot);
             if (!TryGetValue(slot.Scope, slot.OwnerId, out MemberValue? row)
-                || row is not ObjectMemberValue { classId: not null } owner || owner.IsRemoved)
+                || row is not ObjectMemberValue { classId: { } ownerClassId } owner || owner.IsRemoved)
                 return;
             if (slot.ClassId != owner.classId || !ReferenceEquals(slot.GenericStamp, owner.genericBindings))
             {
-                var fields = ListenerSchema(owner.classId);
+                var fields = ListenerSchema(ownerClassId);
                 Member? resolved = null;
                 if (fields.TryGetValue(slot.MemberId, out var placement)
                     && TryGetMember(placement.memberId, out Member? storedMember))
                 {
-                    resolved = ResolveOwnedMemberType(owner, null, owner.classId, storedMember);
+                    resolved = ResolveOwnedMemberType(owner, null, ownerClassId, storedMember);
                     slot.SchemaKey = placement.schemaKey;
                 }
                 if (resolved is null)
@@ -621,11 +621,11 @@ namespace NeoCompose.Runtime
                 listenerSchemaResolution = SchemaResolution;
             }
             string identity = member.RuntimeDeclarationIdentity;
-            if (canonicalListenerMembers.TryGetValue(identity, out string cached))
+            if (canonicalListenerMembers.TryGetValue(identity, out var cached))
                 return cached;
             var chain = new List<string>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
-            string canonical;
+            string? canonical;
             while (true)
             {
                 string current = member.RuntimeDeclarationIdentity;
@@ -694,7 +694,7 @@ namespace NeoCompose.Runtime
             string memberId, Json.TypeInfo observedType, NeoDelegateValue? listener, bool add)
         {
             if (!TryGetValue(ownership, ownerId, out MemberValue? owner)
-                || owner is not ObjectMemberValue { classId: not null } instance)
+                || owner is not ObjectMemberValue { classId: { } instanceClassId } instance)
                 throw new NSGetterRuntimeError($"Listener owner '{ownerId}' is not a live class value.");
             if (!TryGetMember(memberId, out Member? declaration))
                 throw new NSGetterRuntimeError($"Observed member '{memberId}' does not exist.");
@@ -705,9 +705,9 @@ namespace NeoCompose.Runtime
             }
             string canonical = CanonicalListenerMemberId(declaration);
             Member? observed = null;
-            if (ListenerSchema(instance.classId).TryGetValue(canonical, out var slot)
+            if (ListenerSchema(instanceClassId).TryGetValue(canonical, out var slot)
                 && TryGetMember(slot.memberId, out Member? member))
-                observed = ResolveOwnedMemberType(instance, null, instance.classId, member);
+                observed = ResolveOwnedMemberType(instance, null, instanceClassId, member);
             if (observed is null)
                 throw new NSGetterRuntimeError($"Observed member '{memberId}' does not belong to owner '{ownerId}'.");
             if (!IsChangeListenerMember(observed))
@@ -941,10 +941,10 @@ namespace NeoCompose.Runtime
             {
                 if (!adopted)
                     return copied;
-                if (TryGetValue(scope, ownerId, out MemberValue? row) && row is ObjectMemberValue { classId: not null } owner
+                if (TryGetValue(scope, ownerId, out MemberValue? row) && row is ObjectMemberValue { classId: { } ownerClassId } owner
                     && TryGetMember(memberId, out Member? declaration))
                 {
-                    Member member = ResolveOwnedMemberType(owner, null, owner.classId, declaration);
+                    Member member = ResolveOwnedMemberType(owner, null, ownerClassId, declaration);
                     var observedLifetime = ChildOwnership(member, scope);
                     var combined = new List<NeoDelegateValue>();
                     foreach (var target in InheritedChangeListenerTargets(rootId, ownerId, memberId, scope, ignoreCopied: true))
@@ -1038,7 +1038,7 @@ namespace NeoCompose.Runtime
                         members[CanonicalListenerMemberId(candidate)] = slot.memberId;
                 effectiveListenerMembers[classId] = members;
             }
-            return members.TryGetValue(canonical, out string id) && TryGetMember(id, out Member? effective) ? effective : null;
+            return members.TryGetValue(canonical, out var id) && TryGetMember(id, out Member? effective) ? effective : null;
         }
 
         private void ValidateChangeListenerHandler(NeoDelegateValue target, Json.TypeInfo observedType, ObjectMemberValue owner)
@@ -1181,9 +1181,9 @@ namespace NeoCompose.Runtime
                         continue;
                     var previous = root.Value[ownerId];
                     Dictionary<string, NeoDelegateValue[]>? next = null;
-                    if (endpoint.row is ObjectMemberValue { classId: not null } owner && !owner.IsRemoved)
+                    if (endpoint.row is ObjectMemberValue { classId: { } ownerClassId } owner && !owner.IsRemoved)
                     {
-                        var schema = ListenerSchema(owner.classId);
+                        var schema = ListenerSchema(ownerClassId);
                         next = new(StringComparer.Ordinal);
                         foreach (var slot in previous)
                         {
@@ -1194,7 +1194,7 @@ namespace NeoCompose.Runtime
                             Json.TypeInfo observedType;
                             try
                             {
-                                Member member = ResolveOwnedMemberType(owner, null, owner.classId, declaration);
+                                Member member = ResolveOwnedMemberType(owner, null, ownerClassId, declaration);
                                 observedLifetime = ChildOwnership(member, ownerScope);
                                 if (!IsChangeListenerMember(member) || observedLifetime == NeoValueOwnership.Asset)
                                     continue;

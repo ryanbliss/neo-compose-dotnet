@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.86.2] - 2026-12-16
+
+- Reduced allocations during NeoScript evaluation, dialogue selection and constructor replay. Project loading now indexes trigger groups directly and avoids repeated enumeration when normalizing records.
+- Fixed Unity 7 compiler warnings in the runtime. Unity 7 uses Smart Strings for localization and still accepts an existing Localization package formatter. Unity 6 continues to use the Localization package.
+
 ## [0.86.1] - 2026-12-16
 
 - NeoScript runs at least twice as fast in Unity. Across 89 measured workloads in the Unity 7 editor, every one takes at most half the time it took in 0.86.0, and the typical one takes about a quarter. Calls, loops, branches, strings, vectors, tuples, queries, lists, sets, dictionaries and stored reads and writes are all covered. Some examples, each counted with its loop iteration: a method call on a local object takes 0.28 µs where it took 1.10 µs, constructing an object and reading its fields takes 0.9 µs where it took 99 µs, an interface call takes 0.49 µs where it took 6.0 µs, and a stored field write takes 2.8 µs where it took 9.2 µs. The same workloads allocate 97% less memory, so scripts that run every frame trigger far fewer collections. Results, side effects and errors are unchanged.

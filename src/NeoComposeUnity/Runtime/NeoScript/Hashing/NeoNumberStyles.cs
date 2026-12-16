@@ -4,7 +4,6 @@
 #nullable enable
 
 using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 
 namespace NeoCompose.Runtime.NeoScript.Hashing
@@ -68,10 +67,17 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
             ["system_d6b40f4a-31da-4863-bb6a-9082f587b527"] = "Any",
         };
 
-        private static readonly Dictionary<string, int> ValuesByName = Members.ToDictionary(member => member.Key, member => member.Value);
+        private static readonly Dictionary<string, int> ValuesByName = new(Members);
 
         /// <summary>The members sorted by unsigned value, as <c>EnumInfo</c> holds them.</summary>
-        private static readonly KeyValuePair<string, int>[] Sorted = Members.OrderBy(member => (uint)member.Value).ToArray();
+        private static readonly KeyValuePair<string, int>[] Sorted = SortedMembers();
+
+        private static KeyValuePair<string, int>[] SortedMembers()
+        {
+            var result = NeoCollections.Snapshot(Members);
+            System.Array.Sort(result, (left, right) => ((uint)left.Value).CompareTo((uint)right.Value));
+            return result;
+        }
 
         /// <summary>The number a <c>NumberStyles</c> option literal evaluates to, or null for another id.</summary>
         internal static int? OptionValue(string optionId)

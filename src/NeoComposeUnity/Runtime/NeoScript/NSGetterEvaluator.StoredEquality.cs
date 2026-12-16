@@ -165,11 +165,11 @@ namespace NeoCompose.Runtime.NeoScript
             }
             NeoClient IHostComparer.Client => context.client;
             object IHostComparer.Value => equality.Comparer ?? DefaultComparer(equality.Default.Type, NeoComparerFamilyKind.Equality, context);
-            private object? Value(T value) => value is null ? null : NeoScriptValueMarshaller.Normalize(
+            private object? Value(T? value) => value is null ? null : NeoScriptValueMarshaller.Normalize(
                 context.client, ownership, value, equality.Default.StaticType, context, "comparer argument");
             bool System.Collections.IEqualityComparer.Equals(object? x, object? y) => x is null ? y is null : y is not null && Equals((T)x, (T)y);
             int System.Collections.IEqualityComparer.GetHashCode(object obj) => obj is null ? 0 : GetHashCode((T)obj);
-            public bool Equals(T x, T y) => equality.Equals(Value(x), Value(y));
+            public bool Equals(T? x, T? y) => equality.Equals(Value(x), Value(y));
             public int GetHashCode(T value) => equality.GetHashCode(Value(value));
             public override bool Equals(object? value) => value is HostEqualityComparer<T> other && SameEquality(equality, other.equality, context);
             public override int GetHashCode() => ObjectHash(equality.Comparer ?? DefaultComparer(equality.Default.Type, NeoComparerFamilyKind.Equality, context), null, context);
@@ -309,7 +309,7 @@ namespace NeoCompose.Runtime.NeoScript
                 child = current;
             }
             while (--steps > 0 && cache.StoredIndexes.Count != 0
-                && client.TryFindOwnedParent(ownership, current, out current, out ownership));
+                && client.TryFindOwnedParent(ownership, current, out current!, out ownership));
         }
 
         internal static object? StoredDictionaryRuntimeKey(ObjectMemberValue row, NeoValueOwnership ownership, string slot, Context ctx)

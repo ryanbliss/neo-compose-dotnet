@@ -6,7 +6,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 
 namespace NeoCompose.Runtime
@@ -121,12 +120,12 @@ namespace NeoCompose.Runtime
             {
                 IReadOnlyDictionary<int, NeoAnimationCompiledWrite[]> source =
                     useResolvedState ? resolvedWrites : sparseWrites;
-                if (source.TryGetValue(frameIndex, out NeoAnimationCompiledWrite[] writes))
+                if (source.TryGetValue(frameIndex, out var writes))
                 {
                     foreach (NeoAnimationCompiledWrite write in writes)
                         write.Apply();
                 }
-                if (actions.TryGetValue(frameIndex, out Action[] frameActions))
+                if (actions.TryGetValue(frameIndex, out var frameActions))
                 {
                     foreach (Action action in frameActions)
                         action();
@@ -146,7 +145,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal NeoAnimationCompiledWrite[] SparseWritesForFrame(int frameIndex)
         {
-            return sparseWrites.TryGetValue(frameIndex, out NeoAnimationCompiledWrite[] writes)
+            return sparseWrites.TryGetValue(frameIndex, out var writes)
                 ? writes
                 : Array.Empty<NeoAnimationCompiledWrite>();
         }
@@ -157,7 +156,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal NeoAnimationCompiledWrite[] ResolvedWritesForFrame(int frameIndex)
         {
-            return resolvedWrites.TryGetValue(frameIndex, out NeoAnimationCompiledWrite[] writes)
+            return resolvedWrites.TryGetValue(frameIndex, out var writes)
                 ? writes
                 : Array.Empty<NeoAnimationCompiledWrite>();
         }
@@ -1681,7 +1680,7 @@ namespace NeoCompose.Runtime
                         continue;
                     }
                     if (rawMember is GenericMember genericMember
-                        && env.TryGetValue(genericMember.genericParamId, out NeoGenericEnvEntry entry)
+                        && env.TryGetValue(genericMember.genericParamId, out var entry)
                         && !entry.IsBound)
                     {
                         // Open generic class declarations are not instantiable.
@@ -2833,7 +2832,7 @@ namespace NeoCompose.Runtime
         {
             if (path.Length == 0
                 || target.value?.value is null
-                || !target.value.value.TryGetValue("assetValueId", out string assetValueId)
+                || !target.value.value.TryGetValue("assetValueId", out var assetValueId)
                 || client.ResolveValueRow(assetValueId) is not ObjectMemberValue asset
                 || client.ResolveClassChildRow(target.value, path[0])
                     is not MemberValue placedChild
@@ -3278,7 +3277,7 @@ namespace NeoCompose.Runtime
                 string childValueId = placedChild.value?.id
                     ?? throw new InvalidOperationException(
                         $"{label} selector resolved an unmaterialized child row.");
-                if (byChildId.TryGetValue(childValueId, out NeoSelectedChildClip existing))
+                if (byChildId.TryGetValue(childValueId, out var existing))
                 {
                     return existing;
                 }
@@ -3578,7 +3577,7 @@ namespace NeoCompose.Runtime
             int frameIndex,
             Action action)
         {
-            if (!actionsByIndex.TryGetValue(frameIndex, out Action[] existing))
+            if (!actionsByIndex.TryGetValue(frameIndex, out var existing))
             {
                 actionsByIndex[frameIndex] = new[] { action };
                 return;

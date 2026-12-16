@@ -6,7 +6,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 using System.Diagnostics.CodeAnalysis;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
@@ -578,7 +577,7 @@ namespace NeoCompose.Runtime
             {
                 string entryValueId = entryValueIds[i];
                 if (previousById is not null
-                    && previousById.TryGetValue(entryValueId, out NeoMember existing)
+                    && previousById.TryGetValue(entryValueId, out var existing)
                     && !existing.isDisposed
                     && existing.member.id == entryMember.id)
                 {
@@ -1417,7 +1416,7 @@ namespace NeoCompose.Runtime
             if (!joined)
             {
                 var container = EnsureWritableArray(plan, NeoTimestamp.Now(), replacesEntries: true);
-                container.value = (container.value ?? System.Array.Empty<string>()).Where(id => id != entryValueId).ToArray();
+                container.value = System.Array.FindAll(container.value ?? System.Array.Empty<string>(), id => id != entryValueId);
                 plan.Set(ownership, container);
             }
             bool tombstone = client.values.ContainsKey(entryValueId)
@@ -1444,7 +1443,7 @@ namespace NeoCompose.Runtime
             if (row.IsRemoved)
             {
                 // Re-adding a previously-removed authored member resurrects it.
-                if (!client.values.TryGetValue(entryValueId, out MemberValue authored))
+                if (!client.values.TryGetValue(entryValueId, out var authored))
                 {
                     throw new System.InvalidOperationException(
                         $"Cannot re-add '{entryValueId}' to unordered list '{containerValueId}': the row is tombstoned and has no authored backing to resurrect.");

@@ -7,7 +7,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 
 namespace NeoCompose.Runtime
@@ -214,14 +213,30 @@ namespace NeoCompose.Runtime
 
         // A comparer can put several stored rows in one bucket. Consume
         // them in storage order, as repeated calls to Remove(item) would.
-        // Lookup also supports a null item.
+        // Wrap the key so null participates in the same comparer as other items.
+        private sealed class RemovalComparer<T> : IEqualityComparer<ValueTuple<T>>
+        {
+            private readonly IEqualityComparer<T> comparer;
+
+            internal RemovalComparer(IEqualityComparer<T> comparer) => this.comparer = comparer;
+
+            public bool Equals(ValueTuple<T> left, ValueTuple<T> right) => comparer.Equals(left.Item1, right.Item1);
+
+            public int GetHashCode(ValueTuple<T> key) => key.Item1 is null ? 0 : comparer.GetHashCode(key.Item1);
+        }
+
         private static Func<T, string?> RemovalLookup<T>(NeoSet<T> set, string[] ids)
         {
-            var comparer = set.Comparer;
-            var buckets = set.Select((item, index) => (item, id: ids[index]))
-                .GroupBy(pair => pair.item, pair => pair.id, comparer)
-                .ToLookup(group => group.Key, group => new Queue<string>(group), comparer);
-            return item => buckets[item].FirstOrDefault() is { Count: > 0 } queue ? queue.Dequeue() : null;
+            var buckets = new Dictionary<ValueTuple<T>, Queue<string>>(ids.Length, new RemovalComparer<T>(set.Comparer));
+            int index = 0;
+            foreach (var item in set)
+            {
+                var key = ValueTuple.Create(item);
+                if (!buckets.TryGetValue(key, out var queue))
+                    buckets.Add(key, queue = new());
+                queue.Enqueue(ids[index++]);
+            }
+            return item => buckets.TryGetValue(ValueTuple.Create(item), out var queue) && queue.Count > 0 ? queue.Dequeue() : null;
         }
 
         internal static int RemoveWhere<T>(INeoMutableKeyedSet<T> set, Predicate<T> match, Action<HashSet<string>>? removeOwned = null, Action? beforeWrite = null)
@@ -809,7 +824,7 @@ namespace NeoCompose.Runtime
             {
                 if (x is INeoValueReference left && y is INeoValueReference right)
                     return left.valueId is not null && left.valueId == right.valueId;
-                return EqualityComparer<T>.Default.Equals(x, y);
+                return EqualityComparer<T>.Default.Equals(x!, y!);
             }
 
             public int GetHashCode(T value)
@@ -1104,9 +1119,9 @@ namespace NeoCompose.Runtime
                 current = default;
             }
 
-            public TEnum Current => current;
+            public readonly TEnum Current => current;
 
-            object IEnumerator.Current => current;
+            readonly object IEnumerator.Current => current;
 
             public bool MoveNext()
             {
@@ -1116,9 +1131,9 @@ namespace NeoCompose.Runtime
                 return true;
             }
 
-            void IEnumerator.Reset() => throw new NotSupportedException();
+            readonly void IEnumerator.Reset() => throw new NotSupportedException();
 
-            public void Dispose()
+            public readonly void Dispose()
             {
             }
         }

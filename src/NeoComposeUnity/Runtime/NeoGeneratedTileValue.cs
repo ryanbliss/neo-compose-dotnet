@@ -25,7 +25,7 @@ namespace NeoCompose.Runtime
 
         public bool TryConvert<T>() where T : class, INeoValueReference
         {
-            if (!classIdsByType.TryGetValue(typeof(T), out string targetClassId))
+            if (!classIdsByType.TryGetValue(typeof(T), out var targetClassId))
                 throw new ArgumentException($"Type '{typeof(T).FullName}' is not a generated Neo class.");
             return TryConvertClass(targetClassId);
         }

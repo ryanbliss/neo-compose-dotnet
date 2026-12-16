@@ -154,12 +154,12 @@ namespace NeoCompose.Tests.P127EqualityParity
             return Convert.ToInt32(result);
         }
 
-        bool global::System.IEquatable<IfqQ>.Equals(IfqQ other)
+        bool global::System.IEquatable<IfqQ>.Equals(IfqQ? other)
         {
             return ((IfqQ)this).Equals((IReadOnlyIfqQ?)(object)other!);
         }
 
-        bool global::System.IEquatable<IReadOnlyIfqQ>.Equals(IReadOnlyIfqQ other)
+        bool global::System.IEquatable<IReadOnlyIfqQ>.Equals(IReadOnlyIfqQ? other)
         {
             return ((IfqQ)this).Equals((IReadOnlyIfqQ?)(object)other!);
         }

@@ -124,12 +124,12 @@ namespace NeoCompose.Tests.P127EqualityParity
             return ((KeyMk)this).GetHashCode((KeyN)(object)obj!);
         }
 
-        bool global::System.Collections.Generic.IEqualityComparer<KeyN>.Equals(KeyN x, KeyN y)
+        bool global::System.Collections.Generic.IEqualityComparer<KeyN>.Equals(KeyN? x, KeyN? y)
         {
             return ((KeyMk)this).Equals((KeyN?)(object)x!, (KeyN?)(object)y!);
         }
 
-        bool global::System.Collections.Generic.IEqualityComparer<IReadOnlyKeyN>.Equals(IReadOnlyKeyN x, IReadOnlyKeyN y)
+        bool global::System.Collections.Generic.IEqualityComparer<IReadOnlyKeyN>.Equals(IReadOnlyKeyN? x, IReadOnlyKeyN? y)
         {
             return ((KeyMk)this).Equals((KeyN?)(object)x!, (KeyN?)(object)y!);
         }

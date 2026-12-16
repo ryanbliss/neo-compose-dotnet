@@ -31,7 +31,7 @@ namespace NeoCompose.Runtime
             Ownership = client.ResolveStaticOwnership(member);
         }
 
-        private bool Resolve(out string? valueId) => construction is null
+        private bool Resolve([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? valueId) => construction is null
             ? client.TryResolveStaticBinding(member, Ownership, readKey ??= client.StaticReadKey(member.id, Ownership), out valueId)
             : client.TryResolveConstructionBinding(member, Ownership, construction, out valueId);
 

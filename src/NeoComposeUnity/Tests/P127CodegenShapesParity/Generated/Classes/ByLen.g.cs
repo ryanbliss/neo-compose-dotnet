@@ -99,7 +99,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             return Convert.ToInt32(result);
         }
 
-        int global::System.Collections.Generic.IComparer<string>.Compare(string x, string y)
+        int global::System.Collections.Generic.IComparer<string>.Compare(string? x, string? y)
         {
             return ((ByLen)this).Compare((string?)(object)x!, (string?)(object)y!);
         }

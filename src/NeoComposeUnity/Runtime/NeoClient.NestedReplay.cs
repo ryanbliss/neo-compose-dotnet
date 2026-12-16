@@ -3,7 +3,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using NeoCompose.Runtime.Json;
 using Newtonsoft.Json.Linq;
@@ -29,7 +29,7 @@ namespace NeoCompose.Runtime
         private void ClearNestedReplayBoundary(string rootId)
         {
             if (nestedReplayRootsByOwner.Remove(rootId, out var children))
-                foreach (string child in children.ToArray())
+                foreach (string child in NeoCollections.Snapshot(children))
                     ClearVirtualInstanceRoot(child);
             if (nestedReplayBoundaries.Remove(rootId, out var boundary)
                 && nestedReplayRootsByOwner.TryGetValue(boundary.OwnerRootId, out var siblings))
@@ -40,7 +40,7 @@ namespace NeoCompose.Runtime
             }
         }
 
-        internal bool TryGetReplayReference(string id, out MemberValue? row, NeoValueOwnership? ownership = null)
+        internal bool TryGetReplayReference(string id, [NotNullWhen(true)] out MemberValue? row, NeoValueOwnership? ownership = null)
         {
             if (!isReplayingVirtualInstance || capturedValueReads is null)
                 return ownership is NeoValueOwnership store ? TryGetValue(store, id, out row) : TryGetValue(id, out row);
@@ -219,13 +219,15 @@ namespace NeoCompose.Runtime
                 // retain the enclosing replay instead.
                 if (Allocations.Count > 0)
                     Reads.RemoveWhere(id => Allocations.Contains(DependencyValueId(id)));
-                complete = Reads.Count > 0 && !hasNestedConstructor && !HasExternalWrites
-                    && root.value is not null
-                    && root.value.Values.All(id => client.ResolveValueRow(id) is not ObjectMemberValue { classId: not null })
-                    && fields.All(field => root.value.TryGetValue(field.schemaKey, out var id)
-                        && client.ResolveValueRow(id) is not ObjectMemberValue);
-                if (!complete)
+                if (Reads.Count == 0 || hasNestedConstructor || HasExternalWrites || root.value is null)
                     return;
+                foreach (var childId in root.value.Values)
+                    if (client.ResolveValueRow(childId) is ObjectMemberValue { classId: not null })
+                        return;
+                foreach (var field in fields)
+                    if (!root.value.TryGetValue(field.schemaKey, out var id) || client.ResolveValueRow(id) is ObjectMemberValue)
+                        return;
+                complete = true;
                 foreach (var field in fields)
                     (Fields ??= new()).Add(field.schemaKey);
                 // Most roots never complete an independent nested construction.
@@ -321,8 +323,7 @@ namespace NeoCompose.Runtime
                     && expansion.Values.TryGetValue(effectiveId, out var row)
                     && row is ObjectMemberValue root && IsVirtualInstanceRoot(root)
                     && !NamesReplayTemporary(root.constructorArgs, temporaries)
-                    && !node.classChildren.Values.Any(child => child.classChildren.Count != 0
-                        || child.listChildren.Count != 0 || child.dictionaryChildren.Count != 0 || child.comparerChild is not null))
+                    && !HasNestedChildren(node))
                 {
                     var boundary = new NestedReplayBoundary
                     {
@@ -363,12 +364,32 @@ namespace NeoCompose.Runtime
             // construction does not keep as its own field still names one of
             // them, so only the enclosing recipe can rebuild it.
             static bool NamesReplayTemporary(Dictionary<string, JToken?>? args, HashSet<string> temporaries)
-                => args?.Values.Any(arg => arg is not null && NamesTemporary(arg, temporaries)) == true;
+            {
+                if (args is not null)
+                    foreach (var arg in args.Values)
+                        if (arg is not null && NamesTemporary(arg, temporaries))
+                            return true;
+                return false;
+            }
 
             static bool NamesTemporary(JToken token, HashSet<string> temporaries)
-                => token.Type == JTokenType.String
-                    ? temporaries.Contains(token.Value<string>()!)
-                    : token.Children().Any(child => NamesTemporary(child, temporaries));
+            {
+                if (token.Type == JTokenType.String)
+                    return temporaries.Contains(token.Value<string>()!);
+                foreach (var child in token.Children())
+                    if (NamesTemporary(child, temporaries))
+                        return true;
+                return false;
+            }
+
+            static bool HasNestedChildren(VirtualExpansionNode node)
+            {
+                foreach (var child in node.classChildren.Values)
+                    if (child.classChildren.Count != 0 || child.listChildren.Count != 0
+                        || child.dictionaryChildren.Count != 0 || child.comparerChild is not null)
+                        return true;
+                return false;
+            }
 
             void Move(VirtualExpansionNode node, PreparedVirtualExpansion nested, bool isRoot = false)
             {

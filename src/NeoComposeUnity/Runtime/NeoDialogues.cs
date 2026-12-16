@@ -6,7 +6,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using DialogueModel = NeoCompose.Runtime.Json.Dialogue;
 using DialogueGroupModel = NeoCompose.Runtime.Json.DialogueGroup;
 using PriorityGroupModel = NeoCompose.Runtime.Json.PriorityGroup;
@@ -16,8 +15,8 @@ namespace NeoCompose.Runtime
     public abstract class NeoDialoguesBase
     {
         private readonly List<Action<NeoDialogue>> eligibleHandlers = new();
-        private readonly Dictionary<(string groupId, string? lookupValueId), DialogueModel[]>
-            dialoguesByTrigger;
+        private readonly Dictionary<(string groupId, string? lookupValueId), List<DialogueModel>>
+            dialoguesByTrigger = new();
         private readonly Queue<NeoDialogueRequest> requests = new();
         // The running dialogue's id and every queued one, so none queues twice.
         private readonly HashSet<string> requestedIds = new(StringComparer.Ordinal);
@@ -77,13 +76,16 @@ namespace NeoCompose.Runtime
             logger = this.options.ResolveLogger();
             this.memoryStore = memoryStore;
             this.valueResolver = valueResolver;
-            dialoguesByTrigger = client.dialogues.Values
-                .Where(dialogue => !string.IsNullOrEmpty(
-                    dialogue.triggerNode?.dialogueGroupSettings?.dialogueGroupId))
-                .GroupBy(dialogue => (
-                    dialogue.triggerNode!.dialogueGroupSettings!.dialogueGroupId!,
-                    dialogue.triggerNode.dialogueGroupSettings.lookupValueId))
-                .ToDictionary(group => group.Key, group => group.ToArray());
+            foreach (var dialogue in client.dialogues.Values)
+            {
+                var settings = dialogue.triggerNode?.dialogueGroupSettings;
+                if (string.IsNullOrEmpty(settings?.dialogueGroupId))
+                    continue;
+                var key = (settings.dialogueGroupId, settings.lookupValueId);
+                if (!dialoguesByTrigger.TryGetValue(key, out var group))
+                    dialoguesByTrigger.Add(key, group = new());
+                group.Add(dialogue);
+            }
             // Self-register so runtime values (e.g. NeoDialogueReference) can
             // reach the trigger API through the client without a compile-time
             // dependency on the generated NeoDialogues.
@@ -408,7 +410,7 @@ namespace NeoCompose.Runtime
 
             if (!dialoguesByTrigger.TryGetValue(
                 (groupId, lookupValueId),
-                out DialogueModel[] indexedCandidates))
+                out var indexedCandidates))
             {
                 warnings.Add(new NeoDialogueTriggerWarning(
                     lookupValueId is null
@@ -417,8 +419,7 @@ namespace NeoCompose.Runtime
                     groupId: groupId));
                 return false;
             }
-            var candidates = indexedCandidates
-                .Where(dialogue =>
+            var candidates = indexedCandidates.FindAll(dialogue =>
                 {
                     var validationError = ValidateTriggerableDialogue(dialogue, directTrigger: false);
                     if (validationError != null)
@@ -449,10 +450,9 @@ namespace NeoCompose.Runtime
                             groupId: groupId));
                         return false;
                     }
-                })
-                .ToArray();
+                });
 
-            if (candidates.Length == 0)
+            if (candidates.Count == 0)
             {
                 return false;
             }
@@ -558,7 +558,7 @@ namespace NeoCompose.Runtime
 
             var groupId = dialogue.triggerNode.dialogueGroupSettings?.dialogueGroupId;
             if (groupId != null
-                && client.dialogueGroups.TryGetValue(groupId, out DialogueGroupModel group)
+                && client.dialogueGroups.TryGetValue(groupId, out var group)
                 && group is NeoCompose.Runtime.Json.LookupDialogueGroup
                 && directTrigger)
             {
@@ -586,7 +586,7 @@ namespace NeoCompose.Runtime
         {
             string? groupId = dialogue.triggerNode?.dialogueGroupSettings?.dialogueGroupId;
             if (groupId == null
-                || !client.dialogueGroups.TryGetValue(groupId, out DialogueGroupModel group)
+                || !client.dialogueGroups.TryGetValue(groupId, out var group)
                 || group is not NeoCompose.Runtime.Json.LookupDialogueGroup)
             {
                 return null;
@@ -663,7 +663,7 @@ namespace NeoCompose.Runtime
             string? currentId = groupId;
             while (!string.IsNullOrEmpty(currentId)
                 && seen.Add(currentId)
-                && client.dialogueGroups.TryGetValue(currentId, out DialogueGroupModel group))
+                && client.dialogueGroups.TryGetValue(currentId, out var group))
             {
                 chain.Add(group);
                 currentId = group.parentDialogueGroupId;
@@ -685,40 +685,43 @@ namespace NeoCompose.Runtime
         }
 
         private DialogueModel SelectRankedCandidate(
-            IReadOnlyList<DialogueModel> candidates,
+            List<DialogueModel> candidates,
             string groupId,
             List<NeoDialogueTriggerWarning> warnings)
         {
             var priorityGroup = ResolvePriorityGroup(groupId, warnings);
-            var priorityIndexes = candidates.ToDictionary(
-                dialogue => dialogue.id,
-                dialogue => PriorityIndex(dialogue, priorityGroup, warnings));
-            int topPriority = candidates.Min(dialogue => priorityIndexes[dialogue.id]);
-            var samePriority = candidates
-                .Where(dialogue => priorityIndexes[dialogue.id] == topPriority)
-                .ToArray();
-
-            var ordered = samePriority
-                .Where(dialogue => dialogue.triggerNode?.dialogueGroupSettings?.priority?.relativeOrder != null)
-                .ToArray();
-            if (ordered.Length > 0)
+            // Filter the private candidate list in place, keeping ties in trigger order.
+            var ids = new HashSet<string>(candidates.Count, StringComparer.Ordinal);
+            int bestCount = 0;
+            int topPriority = int.MaxValue;
+            int? bestOrder = null;
+            for (int i = 0; i < candidates.Count; i++)
             {
-                int bestOrder = ordered.Min(dialogue =>
-                    dialogue.triggerNode!.dialogueGroupSettings!.priority.relativeOrder!.Value);
-                var sameOrder = ordered
-                    .Where(dialogue =>
-                        dialogue.triggerNode!.dialogueGroupSettings!.priority.relativeOrder == bestOrder)
-                    .ToArray();
-                if (sameOrder.Length > 1)
+                var dialogue = candidates[i];
+                int priority = PriorityIndex(dialogue, priorityGroup, warnings);
+                if (dialogue.id is null)
+                    throw new ArgumentNullException(nameof(dialogue.id));
+                if (!ids.Add(dialogue.id))
+                    throw new ArgumentException($"Duplicate dialogue id '{dialogue.id}'.");
+                int? order = dialogue.triggerNode?.dialogueGroupSettings?.priority?.relativeOrder;
+                if (priority > topPriority)
+                    continue;
+                if (priority == topPriority && bestOrder.HasValue && (!order.HasValue || order > bestOrder))
+                    continue;
+                if (priority != topPriority || order != bestOrder)
                 {
-                    warnings.Add(new NeoDialogueTriggerWarning(
-                        $"Multiple dialogues share relativeOrder {bestOrder} in group '{groupId}'.",
-                        groupId: groupId));
+                    topPriority = priority;
+                    bestOrder = order;
+                    bestCount = 0;
                 }
-                return BreakVisitAndRecencyTie(sameOrder);
+                candidates[bestCount++] = dialogue;
             }
-
-            return BreakVisitAndRecencyTie(samePriority);
+            candidates.RemoveRange(bestCount, candidates.Count - bestCount);
+            if (bestCount > 1 && bestOrder.HasValue)
+                warnings.Add(new NeoDialogueTriggerWarning(
+                    $"Multiple dialogues share relativeOrder {bestOrder} in group '{groupId}'.",
+                    groupId: groupId));
+            return BreakVisitAndRecencyTie(candidates);
         }
 
         private PriorityGroupModel? ResolvePriorityGroup(
@@ -726,18 +729,17 @@ namespace NeoCompose.Runtime
             List<NeoDialogueTriggerWarning> warnings)
         {
             string? priorityGroupId = null;
-            foreach (var group in GetGroupChain(groupId).Reverse())
+            foreach (var group in GetGroupChain(groupId))
             {
                 if (string.IsNullOrEmpty(group.priorityGroupIdOverride))
                     continue;
                 priorityGroupId = group.priorityGroupIdOverride;
-                break;
             }
             priorityGroupId ??= client.project.defaultPriorityGroupId;
 
             if (string.IsNullOrEmpty(priorityGroupId))
                 return null;
-            if (client.priorityGroups.TryGetValue(priorityGroupId!, out PriorityGroupModel priorityGroup))
+            if (client.priorityGroups.TryGetValue(priorityGroupId!, out var priorityGroup))
             {
                 return priorityGroup;
             }
@@ -749,7 +751,7 @@ namespace NeoCompose.Runtime
             string? fallbackId = client.project.defaultPriorityGroupId;
             if (!string.IsNullOrEmpty(fallbackId)
                 && fallbackId != priorityGroupId
-                && client.priorityGroups.TryGetValue(fallbackId!, out PriorityGroupModel fallback))
+                && client.priorityGroups.TryGetValue(fallbackId!, out var fallback))
             {
                 return fallback;
             }
@@ -783,15 +785,27 @@ namespace NeoCompose.Runtime
             return lowest;
         }
 
-        private DialogueModel BreakVisitAndRecencyTie(IReadOnlyList<DialogueModel> candidates)
+        private DialogueModel BreakVisitAndRecencyTie(List<DialogueModel> candidates)
         {
-            int lowestVisitCount = candidates.Min(VisitCount);
-            var sameVisitCount = candidates
-                .Where(dialogue => VisitCount(dialogue) == lowestVisitCount)
-                .ToArray();
-            if (sameVisitCount.Length == 1)
-                return sameVisitCount[0];
-            return WeightedRandomByLastVisitedAt(sameVisitCount);
+            int lowest = int.MaxValue;
+            int count = 0;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                var dialogue = candidates[i];
+                int visits = VisitCount(dialogue);
+                if (visits > lowest)
+                    continue;
+                if (visits < lowest)
+                {
+                    lowest = visits;
+                    count = 0;
+                }
+                candidates[count++] = dialogue;
+            }
+            if (count == 1)
+                return candidates[0];
+            candidates.RemoveRange(count, candidates.Count - count);
+            return WeightedRandomByLastVisitedAt(candidates);
         }
 
         private int VisitCount(DialogueModel dialogue)

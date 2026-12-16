@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 #nullable enable
 using System.Collections.Generic;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 
 namespace NeoCompose.Runtime
@@ -29,11 +28,21 @@ namespace NeoCompose.Runtime
             var head = binding.Head!.WithoutNames();
             if (!TypeBindings.IsValueType(head))
                 head = head.WithRequired(true);
-            return TypeBinding.Closed(head, binding.Bindings?.ToDictionary(pair => pair.Key, pair => Erase(pair.Value)));
+            return TypeBinding.Closed(head, TypeBindings.Map(binding.BindingMap, Erase));
         }
 
-        internal static string ParametersKey(int arity, IEnumerable<FunctionArgumentTypeInfo> parameters) =>
-            arity + ":" + string.Join(";", parameters.Select(parameter =>
-                (parameter.mode?.ToString() ?? "value") + ":" + NeoTypeSources.Key(TypeIdentity(parameter))));
+        internal static string ParametersKey(int arity, IEnumerable<FunctionArgumentTypeInfo> parameters)
+        {
+            var key = new System.Text.StringBuilder().Append(arity).Append(':');
+            bool first = true;
+            foreach (var parameter in parameters)
+            {
+                if (!first)
+                    key.Append(';');
+                key.Append(parameter.mode?.ToString() ?? "value").Append(':').Append(NeoTypeSources.Key(TypeIdentity(parameter)));
+                first = false;
+            }
+            return key.ToString();
+        }
     }
 }

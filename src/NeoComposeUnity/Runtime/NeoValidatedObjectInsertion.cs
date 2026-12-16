@@ -3,7 +3,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 using UnityEngine;
 
@@ -67,11 +66,19 @@ namespace NeoCompose.Runtime
                     || !NeoSemanticJson.MemberRowsEqual(before, write.Value))
                     return false;
             }
-            if (candidateReplay is not null && candidateReplay.AffectedRoots.Any(id => !owned.Contains(id) && !candidateReplay.RetainedRoots.Contains(id)))
-                return false;
+            if (candidateReplay is not null)
+                foreach (var id in candidateReplay.AffectedRoots)
+                    if (!owned.Contains(id) && !candidateReplay.RetainedRoots.Contains(id))
+                        return false;
 
-            var links = primitive.ResolveGridLinks(null).Where(link => !link.IsTileLink && link.LayerId == insertion.layerId).ToArray();
-            if (!links.Any(link => link.ListValueId == insertion.listId))
+            NeoGridLayerLinkModel? selected = null;
+            foreach (var link in primitive.ResolveGridLinks(null))
+                if (!link.IsTileLink && link.LayerId == insertion.layerId && link.ListValueId == insertion.listId)
+                {
+                    selected = link;
+                    break;
+                }
+            if (selected is null)
                 return false;
             var entries = primitive.ResolveListEntryIds(insertion.listId, null);
             var tileDependencies = new HashSet<string>();
@@ -95,8 +102,8 @@ namespace NeoCompose.Runtime
             if (!plan.TryGetOwnership(root.id, out var ownership))
                 return false;
             return cache.PrepareObjectInsertion(plan, insertion.layerId, insertion.listId, entries,
-                new NeoObjectPlacementRecord(root.id, origin, footprint, 0, root.classId,
-                    root.value?.GetValueOrDefault("assetValueId"), ownership, links.First(link => link.ListValueId == insertion.listId).LinkValueId), dependencies, tileDependencies);
+                new NeoObjectPlacementRecord(root.id, origin, footprint, 0, root.classId!,
+                    root.value?.GetValueOrDefault("assetValueId"), ownership, selected.LinkValueId), dependencies, tileDependencies);
         }
     }
 

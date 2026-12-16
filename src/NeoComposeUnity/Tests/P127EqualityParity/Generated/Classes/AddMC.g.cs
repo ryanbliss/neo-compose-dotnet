@@ -112,12 +112,12 @@ namespace NeoCompose.Tests.P127EqualityParity
             return Convert.ToInt32(result);
         }
 
-        bool global::System.Collections.Generic.IEqualityComparer<AddM>.Equals(AddM x, AddM y)
+        bool global::System.Collections.Generic.IEqualityComparer<AddM>.Equals(AddM? x, AddM? y)
         {
             return ((AddMC)this).Equals((IReadOnlyAddM?)(object)x!, (IReadOnlyAddM?)(object)y!);
         }
 
-        bool global::System.Collections.Generic.IEqualityComparer<IReadOnlyAddM>.Equals(IReadOnlyAddM x, IReadOnlyAddM y)
+        bool global::System.Collections.Generic.IEqualityComparer<IReadOnlyAddM>.Equals(IReadOnlyAddM? x, IReadOnlyAddM? y)
         {
             return ((AddMC)this).Equals((IReadOnlyAddM?)(object)x!, (IReadOnlyAddM?)(object)y!);
         }

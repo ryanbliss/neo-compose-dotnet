@@ -7,7 +7,7 @@ using System.Collections.Generic;
 namespace NeoCompose.Runtime.NeoScript
 {
     /// <summary>Keyed membership with insertion order and constant-time deletion.</summary>
-    internal sealed class OrderedMap<TKey, TValue>
+    internal sealed class OrderedMap<TKey, TValue> where TKey : notnull
     {
         private readonly Dictionary<TKey, (LinkedListNode<TValue> node, long order)> keys;
         private readonly LinkedList<TValue> entries = new();

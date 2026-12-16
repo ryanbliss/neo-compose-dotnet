@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using NeoCompose.Runtime.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -533,7 +534,7 @@ namespace NeoCompose.Runtime
             get;
         }
 
-        public bool TryGetTile<TTile>(out TTile tile)
+        public bool TryGetTile<TTile>([NotNullWhen(true)] out TTile? tile)
             where TTile : class, INeoValueReference
         {
             tile = Info as TTile;
@@ -591,7 +592,7 @@ namespace NeoCompose.Runtime
             get;
         }
 
-        public bool TryGetObject<TObject>(out TObject obj)
+        public bool TryGetObject<TObject>([NotNullWhen(true)] out TObject? obj)
             where TObject : class, INeoValueReference
         {
             obj = Info as TObject;
@@ -1108,12 +1109,12 @@ namespace NeoCompose.Runtime
                 throw new ArgumentNullException(nameof(handler));
             var tileLayerIds = new HashSet<string>(ResolveTileLayerIds());
             var objectLayerIds = new HashSet<string>(ResolveObjectLayerIds());
-            if (client.ResolveValueRow(GridValueId) is ObjectMemberValue { classId: not null } grid)
+            if (client.ResolveValueRow(GridValueId) is ObjectMemberValue { classId: { } gridClassId } grid)
             {
                 tileLayerIds.UnionWith(client.InternalRecordRelations.ResolveTargetIds(
-                    InternalRecordRelationKinds.WorldGridTileLayer, grid.classId));
+                    InternalRecordRelationKinds.WorldGridTileLayer, gridClassId));
                 objectLayerIds.UnionWith(client.InternalRecordRelations.ResolveTargetIds(
-                    InternalRecordRelationKinds.WorldGridObjectLayer, grid.classId));
+                    InternalRecordRelationKinds.WorldGridObjectLayer, gridClassId));
             }
             foreach (string layerId in tileLayerIds)
                 LookupCache.TileRecords(layerId);
@@ -1480,7 +1481,7 @@ namespace NeoCompose.Runtime
         {
             if (generatedType is null)
                 throw new ArgumentNullException(nameof(generatedType));
-            if (classIdsByType.TryGetValue(generatedType, out string classId))
+            if (classIdsByType.TryGetValue(generatedType, out var classId))
                 return classId;
             throw new InvalidOperationException(
                 $"Generated Neo type '{generatedType.FullName}' has no class metadata. Regenerate the project's C# types.");
@@ -1946,7 +1947,7 @@ namespace NeoCompose.Runtime
                     return false;
                 if (cursor == expectedClassId)
                     return true;
-                if (!client.classes.TryGetValue(cursor!, out NeoSchemaClass schemaClass))
+                if (!client.classes.TryGetValue(cursor!, out var schemaClass))
                     return false;
                 cursor = schemaClass.extendsClassId;
             }
@@ -2333,7 +2334,7 @@ namespace NeoCompose.Runtime
         {
             foreach (string key in keys)
             {
-                if (record.TryGetValue(key, out string value)
+                if (record.TryGetValue(key, out var value)
                     && !string.IsNullOrWhiteSpace(value))
                 {
                     return value;
@@ -2440,7 +2441,7 @@ namespace NeoCompose.Runtime
             if (authoredValues is not null
                 && authoredValues.TryGetValue(
                     placementTilesEntry.schemaKey,
-                    out string placementTilesListId))
+                    out var placementTilesListId))
             {
                 return ReadObjectFootprint(
                     ResolveListEntryIds(placementTilesListId, null),
@@ -2683,7 +2684,7 @@ namespace NeoCompose.Runtime
             return ResolveForSave(client, gridValueId, readOnlyFactories, writableFactories);
         }
 
-        public static NeoTileGridPrimitive Resolve(
+        public new static NeoTileGridPrimitive Resolve(
             NeoClient client,
             string gridValueId,
             IReadOnlyDictionary<string, NeoGeneratedTypesSupport.ReadOnlyClassFactory> readOnlyFactories,
@@ -3208,7 +3209,7 @@ namespace NeoCompose.Runtime
 
         private bool TryFindTileRecord(
             string instanceId,
-            out NeoTilePlacementRecord? record,
+            [NotNullWhen(true)] out NeoTilePlacementRecord? record,
             out string layerId)
         {
             foreach (var candidateLayerId in ResolveTileLayerIds())
@@ -3229,7 +3230,7 @@ namespace NeoCompose.Runtime
 
         private bool TryFindObjectRecord(
             string instanceId,
-            out NeoObjectPlacementRecord? record,
+            [NotNullWhen(true)] out NeoObjectPlacementRecord? record,
             out string layerId)
         {
             foreach (var candidateLayerId in ResolveObjectLayerIds())
@@ -3271,14 +3272,14 @@ namespace NeoCompose.Runtime
                     "tile-grid-link-tiles-member-missing",
                     $"Tile layer link class '{link.LinkClassId}' has no 'Tiles' schema member; cannot create a placement.");
             }
-            if (!client.members.TryGetValue(tilesMemberId, out Json.Member tilesMember)
+            if (!client.members.TryGetValue(tilesMemberId, out var tilesMember)
                 || tilesMember is not ListMember tilesList)
             {
                 return NeoPlacementOutcome.Error(
                     "tile-grid-link-tiles-member-invalid",
                     $"Member '{tilesMemberId}' backing the link's Tiles list is not a List member.");
             }
-            if (!client.members.TryGetValue(tilesList.entryMemberId, out Json.Member entryMember)
+            if (!client.members.TryGetValue(tilesList.entryMemberId, out var entryMember)
                 || entryMember is not ClassMember entryClassMember
                 || string.IsNullOrEmpty(entryClassMember.DeclaredClassId))
             {

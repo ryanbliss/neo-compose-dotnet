@@ -91,12 +91,12 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             return Convert.ToInt32(result);
         }
 
-        int global::System.IComparable<GDP<T>>.CompareTo(GDP<T> other)
+        int global::System.IComparable<GDP<T>>.CompareTo(GDP<T>? other)
         {
             return ((GDP<T>)this).CompareTo((IReadOnlyGDP<T>?)(object)other!);
         }
 
-        int global::System.IComparable<IReadOnlyGDP<T>>.CompareTo(IReadOnlyGDP<T> other)
+        int global::System.IComparable<IReadOnlyGDP<T>>.CompareTo(IReadOnlyGDP<T>? other)
         {
             return ((GDP<T>)this).CompareTo((IReadOnlyGDP<T>?)(object)other!);
         }

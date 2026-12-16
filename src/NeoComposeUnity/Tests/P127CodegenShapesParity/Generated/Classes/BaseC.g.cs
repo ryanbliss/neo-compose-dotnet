@@ -132,12 +132,12 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             return Convert.ToInt32(result);
         }
 
-        int global::System.IComparable<BaseC>.CompareTo(BaseC other)
+        int global::System.IComparable<BaseC>.CompareTo(BaseC? other)
         {
             return ((BaseC)this).CompareTo((IReadOnlyBaseC?)(object)other!);
         }
 
-        int global::System.IComparable<IReadOnlyBaseC>.CompareTo(IReadOnlyBaseC other)
+        int global::System.IComparable<IReadOnlyBaseC>.CompareTo(IReadOnlyBaseC? other)
         {
             return ((BaseC)this).CompareTo((IReadOnlyBaseC?)(object)other!);
         }

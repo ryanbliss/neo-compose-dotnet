@@ -7,7 +7,6 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
-using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -446,7 +445,7 @@ namespace NeoCompose.Runtime.Json
                 case MemberKind.Set:
                     return IsIdArray(value, -1) ? null : "an array of ids";
                 case MemberKind.Dictionary:
-                    return value is JObject entries && entries.Properties().All(entry => entry.Value.Type == JTokenType.String)
+                    return value is JObject entries && HasStringValues(entries)
                         ? null
                         : "a record of entry value ids";
                 // A Reference<T> field is a single-select Lookup, which
@@ -463,6 +462,14 @@ namespace NeoCompose.Runtime.Json
         }
 
         /// <summary>An array of string ids, of <paramref name="length"/> unless it is negative.</summary>
+        private static bool HasStringValues(JObject entries)
+        {
+            foreach (var entry in entries.Properties())
+                if (entry.Value.Type != JTokenType.String)
+                    return false;
+            return true;
+        }
+
         private static bool IsIdArray(JToken value, int length)
         {
             if (value is not JArray ids || length >= 0 && ids.Count != length)
@@ -1554,7 +1561,8 @@ namespace NeoCompose.Runtime.Json
                 ValueTypeGuard.DecodeBoxedFloat(obj, number);
             // Use Populate (not ToObject) to avoid converter recursion.
             // Same trick as DiscriminatedConverter — see its docstring.
-            var instance = Activator.CreateInstance(concrete);
+            var instance = Activator.CreateInstance(concrete)
+                ?? throw new JsonSerializationException($"Could not create {concrete}.");
             NeoJsonObjectReader.Populate(reader, obj, serializer, instance);
             return instance;
         }
@@ -2174,7 +2182,8 @@ namespace NeoCompose.Runtime.Json
             var concrete =
                 TypedHierarchyMap.ResolveByContext(objectType, typeof(MemberValue<>))
                 ?? ResolveByShape(obj["value"]);
-            var instance = Activator.CreateInstance(concrete);
+            var instance = Activator.CreateInstance(concrete)
+                ?? throw new JsonSerializationException($"Could not create {concrete}.");
             NeoJsonObjectReader.Populate(reader, obj, serializer, instance);
             return instance;
         }
@@ -2349,19 +2358,26 @@ namespace NeoCompose.Runtime.Json
     {
         internal static object? From(JToken token)
         {
+            if (token is JArray array)
+            {
+                var items = new object?[array.Count];
+                for (int i = 0; i < items.Length; i++)
+                    items[i] = From(array[i]);
+                return items;
+            }
+            if (token is JObject obj)
+            {
+                var fields = new Dictionary<string, object?>(obj.Count);
+                foreach (var property in obj.Properties())
+                    fields.Add(property.Name, From(property.Value));
+                return fields;
+            }
             return token.Type switch
             {
                 JTokenType.Boolean => token.Value<bool>(),
                 JTokenType.Integer => token.Value<long>(),
                 JTokenType.Float => token.Value<double>(),
                 JTokenType.String => token.Value<string>(),
-                JTokenType.Array => ((JArray)token)
-                    .Select(entry => From(entry))
-                    .ToArray(),
-                JTokenType.Object => ((JObject)token).Properties()
-                    .ToDictionary(
-                        property => property.Name,
-                        property => From(property.Value)),
                 JTokenType.Null or JTokenType.Undefined => null,
                 _ => token.ToObject<object>(),
             };

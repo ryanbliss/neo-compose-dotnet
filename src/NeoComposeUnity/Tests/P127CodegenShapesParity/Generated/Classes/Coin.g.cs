@@ -148,12 +148,12 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             return (string)result!;
         }
 
-        bool global::System.IEquatable<Coin>.Equals(Coin other)
+        bool global::System.IEquatable<Coin>.Equals(Coin? other)
         {
             return ((Coin)this).Equals((IReadOnlyCoin?)(object)other!);
         }
 
-        bool global::System.IEquatable<IReadOnlyCoin>.Equals(IReadOnlyCoin other)
+        bool global::System.IEquatable<IReadOnlyCoin>.Equals(IReadOnlyCoin? other)
         {
             return ((Coin)this).Equals((IReadOnlyCoin?)(object)other!);
         }

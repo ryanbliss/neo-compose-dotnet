@@ -63,15 +63,15 @@ namespace NeoCompose.Runtime
                 index = -1;
             }
 
-            public Vector2Int Current => offsets[index];
+            public readonly Vector2Int Current => offsets[index];
 
-            object IEnumerator.Current => Current;
+            readonly object IEnumerator.Current => Current;
 
             public bool MoveNext() => ++index < offsets.Length;
 
             public void Reset() => index = -1;
 
-            public void Dispose()
+            public readonly void Dispose()
             {
             }
         }

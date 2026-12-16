@@ -4,7 +4,6 @@
 #nullable enable
 
 using System;
-using System.Linq;
 using UnityEngine;
 
 namespace NeoCompose.Runtime
@@ -111,11 +110,11 @@ namespace NeoCompose.Runtime
             if (!HasRuntimeOAuthClient)
                 return false;
 
-            var scopes = string.Join(
-                " ",
-                runtimeOAuthScopes
-                    .Where(scope => !string.IsNullOrWhiteSpace(scope))
-                    .Select(scope => scope.Trim()));
+            var scopeNames = new System.Collections.Generic.List<string>(runtimeOAuthScopes.Length);
+            foreach (var scope in runtimeOAuthScopes)
+                if (!string.IsNullOrWhiteSpace(scope))
+                    scopeNames.Add(scope.Trim());
+            var scopes = string.Join(" ", scopeNames);
             if (string.IsNullOrWhiteSpace(scopes))
                 return false;
 

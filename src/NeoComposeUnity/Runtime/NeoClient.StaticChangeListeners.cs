@@ -3,7 +3,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
 
@@ -29,7 +28,7 @@ namespace NeoCompose.Runtime
                     ? new TypeDefinition(MemberKind.Class, classId: owner.id) : null;
             foreach (var contract in data.interfaces.Values)
                 if (contract.genericParams is { Count: > 0 }
-                    && contract.members.Values.Any(member => member.implementationMemberId == memberId))
+                    && HasInterfaceImplementation(contract, memberId, staticOnly: false))
                     return staticListenerOwners[memberId] = new TypeDefinition(MemberKind.Interface, interfaceId: contract.id);
             return staticListenerOwners[memberId] = null;
         }

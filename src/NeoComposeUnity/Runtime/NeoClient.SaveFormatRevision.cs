@@ -6,7 +6,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -313,7 +312,7 @@ namespace NeoCompose.Runtime
                     if (!client.TryGetMember(entry.memberId, out Member? member))
                         throw Refuse($"{subject}: its member no longer exists.");
                     if (head.Type == MemberKind.Interface && (!client.ProjectDataForRuntime.interfaces.TryGetValue(head.InterfaceId!, out var interfaceOwner)
-                        || !interfaceOwner.members.Values.Any(declaration => declaration.IsStatic && declaration.implementationMemberId == entry.memberId)))
+                        || !HasInterfaceImplementation(interfaceOwner, entry.memberId, staticOnly: true)))
                         throw Refuse($"{subject}: its construction does not name the member's interface.");
                     if (client.FindSchemaPlacement(member.id)?.ownerClass is { } owner
                         && (head.Type != MemberKind.Class || head.ClassId != owner.id))
@@ -759,10 +758,17 @@ namespace NeoCompose.Runtime
                     slot.name = generic.name;
                     return slot;
                 }
+                bool ForwardsParameter(Dictionary<string, TypeBinding> bindings)
+                {
+                    foreach (var binding in bindings.Values)
+                        if (binding.IsOpen && construction.ContainsKey(binding.Param!))
+                            return true;
+                    return false;
+                }
                 // A constructed slot forwarding a parameter closes over its argument too.
                 if (member is not ClassMember constructed
                     || constructed.TypeArguments is not { } arguments
-                    || !arguments.Values.Any(argument => argument.IsOpen && construction.ContainsKey(argument.Param!)))
+                    || !ForwardsParameter(arguments))
                 {
                     return member;
                 }

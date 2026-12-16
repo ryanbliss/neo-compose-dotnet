@@ -121,12 +121,12 @@ namespace NeoCompose.Tests.P127EqualityParity
             return (bool)result!;
         }
 
-        bool global::System.IEquatable<Q>.Equals(Q other)
+        bool global::System.IEquatable<Q>.Equals(Q? other)
         {
             return ((Q)this).Equals((IReadOnlyQ?)(object)other!);
         }
 
-        bool global::System.IEquatable<IReadOnlyQ>.Equals(IReadOnlyQ other)
+        bool global::System.IEquatable<IReadOnlyQ>.Equals(IReadOnlyQ? other)
         {
             return ((Q)this).Equals((IReadOnlyQ?)(object)other!);
         }

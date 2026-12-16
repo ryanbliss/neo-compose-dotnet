@@ -140,12 +140,12 @@ namespace NeoCompose.Tests.P127OrderingParity
             return Convert.ToInt32(result);
         }
 
-        int global::System.IComparable<SrnM>.CompareTo(SrnM other)
+        int global::System.IComparable<SrnM>.CompareTo(SrnM? other)
         {
             return ((SrnM)this).CompareTo((IReadOnlySrnM?)(object)other!);
         }
 
-        int global::System.IComparable<IReadOnlySrnM>.CompareTo(IReadOnlySrnM other)
+        int global::System.IComparable<IReadOnlySrnM>.CompareTo(IReadOnlySrnM? other)
         {
             return ((SrnM)this).CompareTo((IReadOnlySrnM?)(object)other!);
         }

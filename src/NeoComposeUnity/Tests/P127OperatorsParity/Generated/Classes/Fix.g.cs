@@ -718,12 +718,12 @@ namespace NeoCompose.Tests.P127OperatorsParity
             return (string)result!;
         }
 
-        int global::System.IComparable<Fix>.CompareTo(Fix other)
+        int global::System.IComparable<Fix>.CompareTo([global::System.Diagnostics.CodeAnalysis.AllowNull] Fix other)
         {
             return ((Fix)this).CompareTo((IReadOnlyFix?)(object)other!);
         }
 
-        bool global::System.IEquatable<Fix>.Equals(Fix other)
+        bool global::System.IEquatable<Fix>.Equals([global::System.Diagnostics.CodeAnalysis.AllowNull] Fix other)
         {
             return ((Fix)this).Equals((IReadOnlyFix?)(object)other!);
         }

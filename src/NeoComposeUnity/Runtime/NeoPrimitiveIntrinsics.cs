@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 #nullable enable
 using System.Collections.Generic;
-using System.Linq;
 using NeoCompose.Runtime.NeoScript;
 
 namespace NeoCompose.Runtime
@@ -10,8 +9,17 @@ namespace NeoCompose.Runtime
     /// <summary>Canonical primitive slot rules from primitive-intrinsics.ts. Resolutions are cached by NeoInterfaceDispatch.</summary>
     internal static class NeoPrimitiveIntrinsics
     {
-        private static readonly Dictionary<string, string> InterfaceNames = NeoPrimitiveConformance.InterfaceIds.ToDictionary(pair => pair.Value, pair => pair.Key);
-        private static readonly HashSet<string> Members = new()
+        private static readonly Dictionary<string, string> InterfaceNames = IndexInterfaceNames();
+
+        private static Dictionary<string, string> IndexInterfaceNames()
+        {
+            var names = new Dictionary<string, string>(NeoPrimitiveConformance.InterfaceIds.Count);
+            foreach (var pair in NeoPrimitiveConformance.InterfaceIds)
+                names.Add(pair.Value, pair.Key);
+            return names;
+        }
+
+        private static readonly HashSet<string> Members = new(new[]
         {
             "Abs",
             "Clamp",
@@ -115,11 +123,11 @@ namespace NeoCompose.Runtime
             "op_LeftShift",
             "op_RightShift",
             "op_UnsignedRightShift",
-        };
+        });
         internal static bool IsMember(string name) => Members.Contains(name);
         internal static string Resolve(NeoConformingTypeKind kind, string interfaceId, string name)
         {
-            if (!InterfaceNames.TryGetValue(interfaceId, out string interfaceName))
+            if (!InterfaceNames.TryGetValue(interfaceId, out var interfaceName))
                 throw new NeoScriptPreExecutionValidationError($"'{interfaceId}' is not a system interface.");
             if (name is "CreateChecked" or "CreateSaturating" or "CreateTruncating")
                 return "default";

@@ -126,12 +126,12 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             return Convert.ToInt32(result);
         }
 
-        int global::System.IComparable<Money>.CompareTo(Money other)
+        int global::System.IComparable<Money>.CompareTo(Money? other)
         {
             return ((Money)this).CompareTo((IReadOnlyMoney?)(object)other!);
         }
 
-        int global::System.IComparable<IReadOnlyMoney>.CompareTo(IReadOnlyMoney other)
+        int global::System.IComparable<IReadOnlyMoney>.CompareTo(IReadOnlyMoney? other)
         {
             return ((Money)this).CompareTo((IReadOnlyMoney?)(object)other!);
         }

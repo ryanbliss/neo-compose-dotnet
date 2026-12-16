@@ -57,7 +57,9 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal Dictionary<string, object?> CaptureQuery(Instruction[] instructions, NeoScriptScope parent)
         {
-            if (queryReads is null && !FindQueryReads(instructions))
+            if (queryReads is null)
+                FindQueryReads(instructions);
+            if (queryReads is null)
                 return parent.Materialize();
             var capture = new Dictionary<string, object?>(queryReads.Length, StringComparer.Ordinal);
             foreach (string id in queryReads)
@@ -67,8 +69,8 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         // Its own method: the walker's closure would otherwise be allocated
-        // on every capture. False when the walker does not know the IR.
-        private bool FindQueryReads(Instruction[] instructions)
+        // on every capture. Leaves queryReads null when the walker does not know the IR.
+        private void FindQueryReads(Instruction[] instructions)
         {
             var ids = new HashSet<string>(StringComparer.Ordinal);
             try
@@ -82,12 +84,11 @@ namespace NeoCompose.Runtime.NeoScript
             }
             catch (NotSupportedException)
             {
-                return false;
+                return;
             }
             queryReads = new string[ids.Count];
             ids.CopyTo(queryReads);
             QueryReadsFrame = ids.Contains(RootParameterId) || ids.Contains(ContextParameterId);
-            return true;
         }
 
         // A synchronous body's scope is idle again before the body's next
@@ -1964,7 +1965,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (externalBindings is not null)
                 foreach (var binding in externalBindings)
                     result[binding.Key] = binding.Value;
-            else
+            else if (bindings is not null)
                 foreach (var binding in bindings)
                     result[binding.Key] = binding.Value.Box();
             if (layout is not null)

@@ -5,7 +5,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
@@ -399,6 +398,8 @@ namespace NeoCompose.Runtime
             {
                 return accepted;
             }
+            if (accepted.TargetSnapshotId is null)
+                throw new InvalidOperationException("Neo Compose started a staged snapshot without a target.");
             RequireMatchingTransition(
                 customId,
                 accepted.TargetSnapshotId,
@@ -542,7 +543,7 @@ namespace NeoCompose.Runtime
                         break;
                     case GameSaveChangeListenersPatchChange listener
                         when listener.baseRecordStateId is null && listener.baseRecordRevisionToken is null
-                            && listener.edits.All(edit => edit.expected is null && edit.entry is not null):
+                            && listener.edits.TrueForAll(edit => edit.expected is null && edit.entry is not null):
                         if (!listeners.TryAdd(listener.rootId, listener))
                             throw new InvalidOperationException($"Chunked create repeats listener root '{listener.rootId}'.");
                         break;
@@ -558,14 +559,14 @@ namespace NeoCompose.Runtime
             var emitted = new HashSet<string>(StringComparer.Ordinal);
             while (remaining.Count != 0)
             {
-                var ready = remaining.Where(valueId =>
+                var ready = new List<string>();
+                foreach (var valueId in remaining)
                 {
                     var value = values[valueId].value as JObject;
                     var containerId = value?["containerId"]?.Value<string>();
-                    return string.IsNullOrEmpty(containerId)
-                        || !values.ContainsKey(containerId)
-                        || emitted.Contains(containerId);
-                }).ToList();
+                    if (string.IsNullOrEmpty(containerId) || !values.ContainsKey(containerId) || emitted.Contains(containerId))
+                        ready.Add(valueId);
+                }
                 if (ready.Count == 0)
                 {
                     throw new InvalidOperationException(
@@ -578,8 +579,8 @@ namespace NeoCompose.Runtime
                     ordered.Add(values[valueId]);
                 }
             }
-            ordered.AddRange(bindings.OrderBy(pair => pair.Key, StringComparer.Ordinal)
-                .Select(pair => pair.Value));
+            foreach (string key in NeoCollections.SortedKeys(bindings.Keys))
+                ordered.Add(bindings[key]);
             ordered.AddRange(constructionChanges);
             ordered.AddRange(listeners.Values);
 
@@ -597,7 +598,11 @@ namespace NeoCompose.Runtime
             var batches = new List<List<GameSaveRecordChange>>();
             for (var index = 0; index < changes.Count; index += 64)
             {
-                batches.Add(changes.Skip(index).Take(64).ToList());
+                var count = Math.Min(64, changes.Count - index);
+                var batch = new List<GameSaveRecordChange>(count);
+                for (int i = 0; i < count; i++)
+                    batch.Add(changes[index + i]);
+                batches.Add(batch);
             }
             return batches;
         }
@@ -608,8 +613,7 @@ namespace NeoCompose.Runtime
         {
             var metadata = JObject.FromObject(request);
             metadata.Remove(nameof(request.uploadFingerprint));
-            var serializedBatches = new JArray(
-                batches.Select(batch => JArray.FromObject(batch)));
+            var serializedBatches = JArray.FromObject(batches);
             var plan = new JObject
             {
                 ["protocol"] = "neo-chunked-create-v1",
@@ -636,8 +640,7 @@ namespace NeoCompose.Runtime
                 ["protocol"] = "neo-staged-snapshot-v1",
                 ["customId"] = customId,
                 ["metadata"] = metadata,
-                ["batches"] = new JArray(
-                    batches.Select(batch => JArray.FromObject(batch))),
+                ["batches"] = JArray.FromObject(batches),
             };
             var canonical = NeoSemanticJson.Canonicalize(plan)
                 .ToString(Formatting.None);
@@ -663,8 +666,8 @@ namespace NeoCompose.Runtime
         private static void RequireMatchingTransition(
             string expectedCustomId,
             string expectedTargetSnapshotId,
-            string actualCustomId,
-            string actualTargetSnapshotId)
+            string? actualCustomId,
+            string? actualTargetSnapshotId)
         {
             if (actualCustomId != expectedCustomId
                 || actualTargetSnapshotId != expectedTargetSnapshotId)

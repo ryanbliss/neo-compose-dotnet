@@ -4,7 +4,6 @@
 #nullable enable
 
 using System.Collections.Generic;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 using Newtonsoft.Json.Linq;
 
@@ -122,20 +121,26 @@ namespace NeoCompose.Runtime
                             }
                             continue;
                         }
-                        if (parent is ObjectMemberValue obj
-                            && (ConstructorArgsReference(obj, row.id)
-                                || EnumerateOwnedChildLinks(obj, member)
-                                    .Any(child => child.valueId == row.id && ChildOwnership(child.member, PersistedOwnership) == PersistedOwnership)))
+                        if (parent is ObjectMemberValue obj)
                         {
-                            placed = true;
-                            break;
+                            placed = ConstructorArgsReference(obj, row.id);
+                            if (!placed)
+                                foreach (var child in EnumerateOwnedChildLinks(obj, member))
+                                    if (child.valueId == row.id && ChildOwnership(child.member, PersistedOwnership) == PersistedOwnership)
+                                    {
+                                        placed = true;
+                                        break;
+                                    }
                         }
-                        if (EnumerateVirtualReachableChildLinks(PersistedOwnership, parentId)
-                            .Any(child => child.valueId == row.id && ChildOwnership(child.member, PersistedOwnership) == PersistedOwnership))
-                        {
-                            placed = true;
+                        if (!placed)
+                            foreach (var child in EnumerateVirtualReachableChildLinks(PersistedOwnership, parentId))
+                                if (child.valueId == row.id && ChildOwnership(child.member, PersistedOwnership) == PersistedOwnership)
+                                {
+                                    placed = true;
+                                    break;
+                                }
+                        if (placed)
                             break;
-                        }
                     }
                     if (!placed)
                         return true;

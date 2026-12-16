@@ -4,7 +4,6 @@
 #nullable enable
 
 using System.Collections.Generic;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 
 namespace NeoCompose.Runtime
@@ -135,19 +134,19 @@ namespace NeoCompose.Runtime
         internal const string NumberStylesEnumId = "system_727c12c2-6d52-4b54-866e-f16b1fef95f1";
         internal const string DigitShapesEnumId = "system_94a8cb10-30fb-482c-8898-f3f4a67b8520";
 
-        private static readonly Dictionary<string, string> IdsByName = InterfaceIds.ToDictionary(entry => entry.Key, entry => entry.Value);
+        private static readonly Dictionary<string, string> IdsByName = new(InterfaceIds);
 
         /// <summary>
         /// The interfaces whose one type parameter is contravariant
         /// (<c>in T</c>), so a construction over a reference type <c>A</c>
         /// also serves any reference type that converts to <c>A</c> (§4.8).
         /// </summary>
-        internal static readonly HashSet<string> ContravariantInterfaceIds = new HashSet<string>
+        internal static readonly HashSet<string> ContravariantInterfaceIds = new(new[]
         {
             IdsByName["IComparable`1"],
             IdsByName["IEqualityComparer`1"],
             IdsByName["IComparer`1"],
-        };
+        });
 
         private const NeoConformanceArgumentKind Self = NeoConformanceArgumentKind.Self;
         private const NeoConformanceArgumentKind Int = NeoConformanceArgumentKind.Int;
@@ -205,12 +204,8 @@ namespace NeoCompose.Runtime
         internal static readonly IReadOnlyDictionary<NeoConformingTypeKind, NeoConformanceConstruction[]> Table =
             new Dictionary<NeoConformingTypeKind, NeoConformanceConstruction[]>
             {
-                [NeoConformingTypeKind.Int] = BinaryNumberPrefix
-                    .Concat(new[] { Construction("IShiftOperators`3", Self, Int, Self), Construction("IMinMaxValue`1", Self), Construction("ISignedNumber`1", Self) })
-                    .ToArray(),
-                [NeoConformingTypeKind.Float] = BinaryNumberPrefix
-                    .Concat(new[] { Construction("ISignedNumber`1", Self), Construction("IMinMaxValue`1", Self) })
-                    .ToArray(),
+                [NeoConformingTypeKind.Int] = BinaryNumber(Construction("IShiftOperators`3", Self, Int, Self), Construction("IMinMaxValue`1", Self), Construction("ISignedNumber`1", Self)),
+                [NeoConformingTypeKind.Float] = BinaryNumber(Construction("ISignedNumber`1", Self), Construction("IMinMaxValue`1", Self)),
                 [NeoConformingTypeKind.Decimal] = new[]
                 {
                     Construction("IFormattable"),
@@ -261,6 +256,22 @@ namespace NeoCompose.Runtime
             };
 
         /// <summary>The id of system interface <paramref name="name"/>, by metadata name.</summary>
+        internal static bool Implements(NeoConformingTypeKind kind, string interfaceId)
+        {
+            foreach (var row in Table[kind])
+                if (row.InterfaceId == interfaceId)
+                    return true;
+            return false;
+        }
+
+        private static NeoConformanceConstruction[] BinaryNumber(params NeoConformanceConstruction[] suffix)
+        {
+            var result = new NeoConformanceConstruction[BinaryNumberPrefix.Length + suffix.Length];
+            BinaryNumberPrefix.CopyTo(result, 0);
+            suffix.CopyTo(result, BinaryNumberPrefix.Length);
+            return result;
+        }
+
         internal static string InterfaceId(string name) => IdsByName[name];
 
         /// <summary>

@@ -103,12 +103,12 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             return Convert.ToInt32(result);
         }
 
-        int global::System.IComparable<ReAX>.CompareTo(ReAX other)
+        int global::System.IComparable<ReAX>.CompareTo(ReAX? other)
         {
             return ((ReBX)this).CompareTo((IReadOnlyReAX?)(object)other!);
         }
 
-        int global::System.IComparable<IReadOnlyReAX>.CompareTo(IReadOnlyReAX other)
+        int global::System.IComparable<IReadOnlyReAX>.CompareTo(IReadOnlyReAX? other)
         {
             return ((ReBX)this).CompareTo((IReadOnlyReAX?)(object)other!);
         }

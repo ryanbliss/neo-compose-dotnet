@@ -595,8 +595,8 @@ namespace NeoCompose.Runtime
                 return rowArguments is not null && rowArguments.TryGetValue(binding.Param!, out TypeInfo? argument) ? argument : null;
             if (NeoTypeBindingViews.TryView(binding, out _) is not Member member)
                 return null;
-            TypeInfo typeInfo = NeoReferenceTypes.SlotTypeInfo(client, member);
-            if (NeoTypeSources.IsFullyClosed(binding))
+            var typeInfo = NeoReferenceTypes.SlotTypeInfo(client, member);
+            if (typeInfo is null || NeoTypeSources.IsFullyClosed(binding))
                 return typeInfo;
             // ListBox<T> : Box<List<T>> names its param inside the position.
             return rowArguments is null ? null : NeoTypeRules.SubstituteParams(typeInfo, rowClassId, rowArguments);

@@ -52,7 +52,7 @@ namespace NeoCompose.Runtime
             else if (nodes is HashSet<NeoMember> set)
                 set.Add(node);
             else if (!ReferenceEquals(nodes, node))
-                nodesByValueId[valueId] = new HashSet<NeoMember> { (NeoMember)nodes, node };
+                nodesByValueId[valueId] = NeoCollections.Pair((NeoMember)nodes, node);
         }
 
         private void RemoveNodeValueIndex(NeoMember node, string? valueId)

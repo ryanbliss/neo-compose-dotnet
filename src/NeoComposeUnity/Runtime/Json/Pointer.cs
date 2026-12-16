@@ -5,7 +5,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -870,11 +869,11 @@ namespace NeoCompose.Runtime.Json
     /// <summary>The <see cref="ObjectMemberPointer.member"/> values.</summary>
     public static class ObjectMemberKind
     {
-        public const string GetType = "GetType";
-        public const string Equals = "Equals";
-        public const string GetHashCode = "GetHashCode";
-        public const string ToString = "ToString";
-        public const string ReferenceEquals = "ReferenceEquals";
+        public new const string GetType = "GetType";
+        public new const string Equals = "Equals";
+        public new const string GetHashCode = "GetHashCode";
+        public new const string ToString = "ToString";
+        public new const string ReferenceEquals = "ReferenceEquals";
         /// <summary><c>object.Equals(a, b)</c>.</summary>
         public const string StaticEquals = "StaticEquals";
         /// <summary>An enum value's localized option text (§8.6).</summary>
@@ -1290,11 +1289,12 @@ namespace NeoCompose.Runtime.Json
                     throw new JsonSerializationException(
                         "DelegateClosurePointer must contain a 'captures' array.");
                 }
-                if (obj["captures"]!.Any(capture => capture.Type != JTokenType.Object))
-                {
-                    throw new JsonSerializationException(
-                        "DelegateClosurePointer captures must be pointers.");
-                }
+                foreach (var capture in obj["captures"]!)
+                    if (capture.Type != JTokenType.Object)
+                    {
+                        throw new JsonSerializationException(
+                            "DelegateClosurePointer captures must be pointers.");
+                    }
                 if (obj["code"] is JToken code && code.Type != JTokenType.String)
                 {
                     throw new JsonSerializationException(

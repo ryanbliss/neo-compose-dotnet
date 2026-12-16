@@ -3,7 +3,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 using UnityEngine;
 
@@ -59,7 +58,7 @@ namespace NeoCompose.Runtime
         {
             if (grids.Count != 1 || plan.Bindings.Count != 0)
                 return false;
-            string gridId = grids.First();
+            string gridId = NeoCollections.Only(grids);
             if (!gridLookupCaches.TryGetValue(gridId, out var cache)
                 || cache.Primitive.CachedPlacementGraph is not { } graph)
                 return false;
@@ -78,6 +77,13 @@ namespace NeoCompose.Runtime
                 return false;
             var proven = new HashSet<string>(removed.Keys);
             var visiting = new HashSet<string>();
+            bool HasCommittedParent(string id)
+            {
+                foreach (var parent in PlacementParents(id))
+                    if (!plan.Rows.ContainsKey((NeoValueOwnership.Session, parent)) || TryGetCommittedValue(parent, out MemberValue? _))
+                        return true;
+                return false;
+            }
             foreach (var write in plan.Rows)
             {
                 if (!TryGetCommittedValue(write.Key.id, out MemberValue? previous))
@@ -87,9 +93,7 @@ namespace NeoCompose.Runtime
                         continue;
                     if (write.Key.ownership != NeoValueOwnership.Session
                         || graph.Dependencies.Contains(write.Key.id) || cache.DependsOn(write.Key.id)
-                        || PlacementParents(write.Key.id).Any(parent =>
-                            !plan.Rows.ContainsKey((NeoValueOwnership.Session, parent))
-                                || TryGetCommittedValue(parent, out MemberValue? _))
+                        || HasCommittedParent(write.Key.id)
                         || write.Value.containerId is string container &&
                             (!plan.Rows.ContainsKey((NeoValueOwnership.Session, container))
                                 || TryGetCommittedValue(container, out MemberValue? _)))
@@ -124,7 +128,13 @@ namespace NeoCompose.Runtime
                     parents.Add(placement.parentValueId);
                 if (TryGetCommittedValue(id, out MemberValue? row) && row.containerId is string container)
                     parents.Add(container);
-                bool belongs = parents.Count != 0 && parents.All(BelongsToRemoved);
+                bool belongs = parents.Count != 0;
+                foreach (var parent in parents)
+                    if (!BelongsToRemoved(parent))
+                    {
+                        belongs = false;
+                        break;
+                    }
                 visiting.Remove(id);
                 if (belongs)
                     proven.Add(id);
@@ -141,15 +151,31 @@ namespace NeoCompose.Runtime
             plan.AfterCommit(() =>
             {
                 var changes = new List<NeoObjectLayerChangedArgs>();
-                foreach (var group in removed.GroupBy(pair => pair.Value.layer))
+                var layers = new Dictionary<string, List<string>>();
+                var order = new List<string>();
+                foreach (var pair in removed)
                 {
-                    var index = objectLayers[group.Key];
-                    var ids = new HashSet<string>(group.Select(pair => pair.Key));
-                    var cells = new HashSet<Vector2Int>();
-                    foreach (var pair in group)
+                    string layer = pair.Value.layer;
+                    if (!layers.TryGetValue(layer, out var group))
                     {
-                        primitive.RemovePlacementGraphObject(pair.Key);
-                        cells.UnionWith(pair.Value.record.Footprint);
+                        layers.Add(layer, group = new());
+                        order.Add(layer);
+                    }
+                    group.Add(pair.Key);
+                }
+                foreach (var layer in order)
+                {
+                    var index = objectLayers[layer];
+                    var group = layers[layer];
+                    var ids = new HashSet<string>(group);
+                    var removedIds = new NeoObjectInstanceId[group.Count];
+                    var cells = new HashSet<Vector2Int>();
+                    for (int i = 0; i < group.Count; i++)
+                    {
+                        string id = group[i];
+                        primitive.RemovePlacementGraphObject(id);
+                        cells.UnionWith(removed[id].record.Footprint);
+                        removedIds[i] = new NeoObjectInstanceId(id);
                     }
                     // Keep lists already handed to an iterator stable. Reindex
                     // cached records without rereading any surviving value graph.
@@ -157,9 +183,9 @@ namespace NeoCompose.Runtime
                     foreach (var record in index.Records)
                         if (!ids.Contains(record.InstanceId))
                             records.Add(record.Order == records.Count ? record : WithOrder(record, records.Count));
-                    objectLayers[group.Key] = BuildObjectLayerIndex(records, index.DependencyIds);
-                    changes.Add(new NeoObjectLayerChangedArgs(group.Key,
-                        ids.Select(id => new NeoObjectInstanceId(id)).ToArray(),
+                    objectLayers[layer] = BuildObjectLayerIndex(records, index.DependencyIds);
+                    changes.Add(new NeoObjectLayerChangedArgs(layer,
+                        removedIds,
                         Array.Empty<NeoObjectInstanceId>(), new List<Vector2Int>(cells),
                         NeoTileGridChangeSourceKind.Direct, null));
                 }

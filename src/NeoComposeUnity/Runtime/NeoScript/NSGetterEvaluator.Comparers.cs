@@ -3,7 +3,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript.Hashing;
 using NeoCompose.Runtime.NeoScript.Numerics;
@@ -62,7 +61,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (Type is not null)
                     payload["type"] = JObject.FromObject(Type);
                 if (Delegates.Length != 0)
-                    payload["delegates"] = JArray.FromObject(Delegates.Select(value => value.PersistedCopy()));
+                    payload["delegates"] = JArray.FromObject(Array.ConvertAll(Delegates, value => value.PersistedCopy()));
                 return payload;
             }
         }
@@ -142,7 +141,15 @@ namespace NeoCompose.Runtime.NeoScript
                 {
                     var owner = (ComparerCache(ctx).Metadata!).Classes[operation.Owner];
                     var runtime = RuntimeTypeOfValue(receiver, null, ctx);
-                    var element = NeoInterfaceDispatch.Of(ctx.client).ClassChain(runtime).First(item => item.Head!.ClassId == owner.id).Bindings!.Values.Single();
+                    TypeBinding? element = null;
+                    foreach (var item in NeoInterfaceDispatch.Of(ctx.client).ClassChain(runtime))
+                        if (item.Head!.ClassId == owner.id)
+                        {
+                            element = NeoCollections.Only(item.BindingMap!.Values);
+                            break;
+                        }
+                    if (element is null)
+                        throw new InvalidOperationException($"Comparer owner '{owner.id}' is missing from its class chain.");
                     object? first = args[0], second = args.Length > 1 ? args[1] : null;
                     if (operation.Operation == "EqualsObject" && SameObject(first, second, ctx))
                     {
@@ -178,7 +185,7 @@ namespace NeoCompose.Runtime.NeoScript
                     return false;
                 if (construction?.Bindings is null)
                     throw new NSGetterRuntimeError("A generic comparer native requires its closed static construction.");
-                var type = construction.Bindings.Values.Single();
+                var type = NeoCollections.Only(construction.BindingMap!.Values);
                 var family = operation.Owner == NeoSystemComparerClasses.EqualityComparer ? NeoComparerFamilyKind.Equality : NeoComparerFamilyKind.Comparison;
                 if (operation.Operation == "GetDefault")
                     result = DefaultComparer(type, family, ctx);
@@ -186,7 +193,16 @@ namespace NeoCompose.Runtime.NeoScript
                 {
                     if (args[0] is null)
                         throw NeoRuntimeError.ArgumentNull(family == NeoComparerFamilyKind.Equality ? "equals" : "comparison");
-                    result = new NeoBuiltInComparer(NeoBuiltInComparerKind.Create, family, type, args.Where(value => value is not null).Cast<NeoDelegateValue>().ToArray());
+                    int count = 0;
+                    foreach (var argument in args)
+                        if (argument is not null)
+                            count++;
+                    var delegates = new NeoDelegateValue[count];
+                    int index = 0;
+                    foreach (var argument in args)
+                        if (argument is not null)
+                            delegates[index++] = (NeoDelegateValue)argument;
+                    result = new NeoBuiltInComparer(NeoBuiltInComparerKind.Create, family, type, delegates);
                 }
                 return true;
             }
@@ -331,8 +347,18 @@ namespace NeoCompose.Runtime.NeoScript
                     if (!contains)
                         return false;
                 }
-                else if (!left.Any(entry => equality.Equals(item, entry)))
-                    return false;
+                else
+                {
+                    bool matched = false;
+                    foreach (var entry in left)
+                        if (equality.Equals(item, entry))
+                        {
+                            matched = true;
+                            break;
+                        }
+                    if (!matched)
+                        return false;
+                }
             }
             return true;
         }

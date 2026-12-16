@@ -108,7 +108,7 @@ namespace NeoCompose.Runtime
             if (schema.genericParams is not { Count: > 0 })
                 return false;
             Dictionary<string, TypeInfo>? arguments = TypeArgumentsOf(typeInfo);
-            if (arguments is null || !arguments.TryGetValue(schema.genericParams[0].id, out TypeInfo target))
+            if (arguments is null || !arguments.TryGetValue(schema.genericParams[0].id, out var target))
                 return true;
             string? targetClassId = ClassIdOf(target);
             return targetClassId is null || client.ClassChainContains(variant.classId, targetClassId);
@@ -722,8 +722,9 @@ namespace NeoCompose.Runtime
                 }
                 if (position.Value.IsOpen)
                     bound.TryAdd(position.Value.Param!, argument);
-                else if (NeoTypeBindingViews.TryView(position.Value, out _) is Member member)
-                    NeoTypeRules.BindRowParams(SlotTypeInfo(client, member), argument, rowClassId, bound);
+                else if (NeoTypeBindingViews.TryView(position.Value, out _) is Member member
+                    && SlotTypeInfo(client, member) is { } pattern)
+                    NeoTypeRules.BindRowParams(pattern, argument, rowClassId, bound);
             }
             return KeptRowTypeArguments(client, rowClassId, bound);
         }

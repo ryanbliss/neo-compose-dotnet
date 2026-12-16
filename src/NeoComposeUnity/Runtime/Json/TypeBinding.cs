@@ -549,6 +549,29 @@ namespace NeoCompose.Runtime.Json
     /// </summary>
     internal static class TypeBindings
     {
+        internal static Dictionary<string, TypeBinding>? Map(Dictionary<string, TypeBinding>? source, Func<TypeBinding, TypeBinding> transform)
+        {
+            if (source is null)
+                return null;
+            var result = new Dictionary<string, TypeBinding>(source.Count);
+            foreach (var pair in source)
+                result.Add(pair.Key, transform(pair.Value));
+            return result;
+        }
+
+        internal static TypeBinding OpenClass(string classId, List<GenericParamDeclaration>? parameters)
+        {
+            Dictionary<string, TypeBinding>? arguments = null;
+            if (parameters is { Count: > 0 })
+            {
+                arguments = new(parameters.Count);
+                var definition = new TypeDefinition(MemberKind.Class, classId: classId);
+                foreach (var parameter in parameters)
+                    arguments.Add(parameter.id, TypeBinding.Open(definition, parameter.id));
+            }
+            return TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: classId), arguments);
+        }
+
         internal const int NeoDelegateMaxArity = 17;
         internal const int NeoActionMaxArity = 16;
         internal const int ValueTupleMaxArity = 8;

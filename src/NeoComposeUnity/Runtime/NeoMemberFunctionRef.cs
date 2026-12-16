@@ -32,7 +32,7 @@ namespace NeoCompose.Runtime
             {
                 if (value?.value is null)
                     return null;
-                return value.value.TryGetValue("functionMemberId", out string id)
+                return value.value.TryGetValue("functionMemberId", out var id)
                     ? id
                     : null;
             }

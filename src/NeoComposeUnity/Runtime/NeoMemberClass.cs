@@ -299,7 +299,7 @@ namespace NeoCompose.Runtime
         protected bool TryGetValueData<TValue>(string key, [NotNullWhen(true)] out TValue? outValue)
             where TValue : MemberValue
         {
-            if (value?.value is not null && value.value.TryGetValue(key, out string valueIdForKey))
+            if (value?.value is not null && value.value.TryGetValue(key, out var valueIdForKey))
             {
                 return client.TryGetValue(valueIdForKey, out outValue);
             }
@@ -614,7 +614,7 @@ namespace NeoCompose.Runtime
             }
             string? childValueId = null;
             if (value?.value is not null
-                && value.value.TryGetValue(entry.schemaKey, out string valueIdForKey)
+                && value.value.TryGetValue(entry.schemaKey, out var valueIdForKey)
                 && !client.IsUnresolvedConstantKey(childMember, valueIdForKey))
             {
                 childValueId = valueIdForKey;
@@ -623,7 +623,7 @@ namespace NeoCompose.Runtime
                 && member.defaultValue?.value is not null
                 && member.defaultValue.value.TryGetValue(
                     entry.schemaKey,
-                    out string defaultValueIdForKey))
+                    out var defaultValueIdForKey))
             {
                 // A member's own authored row may be sparse even when
                 // its declaration carries a composite default. Missing

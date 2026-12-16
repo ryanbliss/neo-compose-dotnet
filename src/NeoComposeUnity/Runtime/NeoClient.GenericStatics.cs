@@ -3,7 +3,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 using Newtonsoft.Json.Linq;
 
@@ -100,7 +99,7 @@ namespace NeoCompose.Runtime
                 if (lookup.collectionMemberId is string collectionMemberId && statics.Label(collectionMemberId) is string label)
                     Refuse($"{memberLabel} binds collection \"{collectionMemberId}\". {GenericStaticBindingError(label)}");
             }
-            foreach (VariantFolderRecord folder in data.variantFolders?.Values ?? Enumerable.Empty<VariantFolderRecord>())
+            foreach (VariantFolderRecord folder in data.variantFolders?.Values ?? (IEnumerable<VariantFolderRecord>)System.Array.Empty<VariantFolderRecord>())
             {
                 if (folder.binding is null)
                     continue;
@@ -123,9 +122,9 @@ namespace NeoCompose.Runtime
                 BindDialogueRecord(dialogue, DescribeDialogueRecord("Dialogue", dialogue.id, dialogue.name));
             foreach (DialogueGroup group in data.dialogueGroups.Values)
                 BindDialogueRecord(group, DescribeDialogueRecord("Dialogue group", group.id, group.name));
-            foreach ((string rowId, LookupMember lookup) in genericStaticLookupRows ?? Enumerable.Empty<(string, LookupMember)>())
+            foreach ((string rowId, LookupMember lookup) in genericStaticLookupRows ?? (IEnumerable<(string, LookupMember)>)System.Array.Empty<(string, LookupMember)>())
             {
-                if (!data.values.TryGetValue(rowId, out MemberValue row) || row is not ArrayMemberValue { value: { } targets })
+                if (!data.values.TryGetValue(rowId, out var row) || row is not ArrayMemberValue { value: { } targets })
                     continue;
                 foreach (string target in targets)
                 {
@@ -152,7 +151,7 @@ namespace NeoCompose.Runtime
             while (pending.Count > 0)
             {
                 (string valueId, Member? member, string label) = pending.Pop();
-                if (!owned.TryAdd(valueId, label) || !data.values.TryGetValue(valueId, out MemberValue row))
+                if (!owned.TryAdd(valueId, label) || !data.values.TryGetValue(valueId, out var row))
                     continue;
                 foreach (var child in EnumerateOwnedChildLinks(row, member))
                     pending.Push((child.valueId, child.member, label));
@@ -172,20 +171,6 @@ namespace NeoCompose.Runtime
             name is not null && id is not null ? $"{kindLabel} \"{name}\" ({id})"
             : id is not null ? $"{kindLabel} \"{id}\""
             : kindLabel;
-
-        private static readonly HashSet<string> DialogueMemberIdKeys = new(StringComparer.Ordinal)
-        {
-            "memberId",
-            "collectionMemberId",
-        };
-
-        private static readonly HashSet<string> DialogueValueIdKeys = new(StringComparer.Ordinal)
-        {
-            "valueId",
-            "collectionValueId",
-            "lookupValueId",
-            "primaryLinkedValueId",
-        };
 
         /// <summary>
         /// A dialogue binds members through <c>memberId</c> /
@@ -222,8 +207,8 @@ namespace NeoCompose.Runtime
                         continue;
                     }
                     string id = property.Value.Value<string>()!;
-                    string? label = DialogueMemberIdKeys.Contains(property.Name) ? statics.Label(id)
-                        : DialogueValueIdKeys.Contains(property.Name) ? ownedLabel(id)
+                    string? label = property.Name is "memberId" or "collectionMemberId" ? statics.Label(id)
+                        : property.Name is "valueId" or "collectionValueId" or "lookupValueId" or "primaryLinkedValueId" ? ownedLabel(id)
                         : null;
                     if (label is not null)
                         return $"{recordLabel} binds \"{property.Name}\" to \"{id}\". {GenericStaticBindingError(label)}";
@@ -297,7 +282,7 @@ namespace NeoCompose.Runtime
             }
 
             private static string ConstructionLabel(string name, List<GenericParamDeclaration> parameters) =>
-                $"{name}<{string.Join(", ", parameters.Select(parameter => parameter.name))}>";
+                $"{name}<{string.Join(", ", parameters.ConvertAll(parameter => parameter.name))}>";
         }
     }
 }

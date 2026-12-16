@@ -5,7 +5,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -63,7 +62,20 @@ namespace NeoCompose.Runtime.Json
                 return false;
             if (Path is null || other.Path is null)
                 return Path is null && other.Path is null;
-            return Path.SequenceEqual(other.Path, StringComparer.Ordinal);
+            return SamePath(Path, other.Path);
+        }
+
+        internal static bool SamePath(IReadOnlyList<string> left, IReadOnlyList<string> right)
+        {
+            if (left is string[] a && right is string[] b)
+                return NeoCollections.SameItems(a, b);
+            int count = left.Count;
+            if (count != right.Count)
+                return false;
+            for (int i = 0; i < count; i++)
+                if (left[i] != right[i])
+                    return false;
+            return true;
         }
 
         public override bool Equals(object? obj) => Equals(obj as NeoTypeSource);
@@ -168,7 +180,15 @@ namespace NeoCompose.Runtime.Json
             string? valueId = (string?)stored["valueId"];
             if (stored["type"] is JObject type)
                 return NeoTypeSource.OfType(TypeBindings.Read(type, $"{path}.type"), valueId);
-            return NeoTypeSource.AtPath(valueId!, ((JArray)stored["path"]!).Select(segment => (string)segment!).ToArray());
+            return NeoTypeSource.AtPath(valueId!, ReadPath((JArray)stored["path"]!));
+        }
+
+        private static string[] ReadPath(JArray path)
+        {
+            var result = new string[path.Count];
+            for (int i = 0; i < path.Count; i++)
+                result[i] = (string)path[i]!;
+            return result;
         }
 
         public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)

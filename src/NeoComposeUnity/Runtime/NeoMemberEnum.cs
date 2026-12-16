@@ -46,7 +46,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         public EnumOption GetOption(string optionId)
         {
-            if (!enumDef.options.TryGetValue(optionId, out EnumOption match))
+            if (!enumDef.options.TryGetValue(optionId, out var match))
             {
                 throw new System.Collections.Generic.KeyNotFoundException(
                     $"Enum {enumDef.id} has no option '{optionId}'");

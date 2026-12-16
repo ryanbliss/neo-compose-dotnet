@@ -5,7 +5,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text.RegularExpressions;
 using NeoCompose.Runtime.Json;
 
@@ -146,7 +145,7 @@ namespace NeoCompose.Runtime
         /// <summary>The server's sorted-JSON binding key, cached for stored Set entry keys.</summary>
         internal string CanonicalKeyOf(TypeBinding binding)
         {
-            if (!canonicalKeys.TryGetValue(binding, out string key))
+            if (!canonicalKeys.TryGetValue(binding, out var key))
             {
                 key = NeoTypeSources.Key(binding);
                 canonicalKeys[binding] = key;
@@ -405,7 +404,7 @@ namespace NeoCompose.Runtime
                             if (client.ProjectDataForRuntime.interfaces[id].genericParams is { } parameters)
                                 foreach (var parameter in parameters)
                                 {
-                                    NeoRuntimeTypeKeys.TryParse(KeyOf(construction.Bindings![parameter.id]), out var argument, out _);
+                                    NeoRuntimeTypeKeys.TryParse(KeyOf(construction.Bindings![parameter.id])!, out var argument, out _);
                                     arguments.Add(argument);
                                 }
                             constructions.Add(new NeoClosedConstruction(id, arguments.ToArray()));
@@ -804,7 +803,7 @@ namespace NeoCompose.Runtime
                         break;
                     }
                     TypeInfo actual = NeoTypeBindings.ToTypeInfo(binding!);
-                    if (!ArgumentConverts(client, parameters?.FirstOrDefault(parameter => parameter.id == pair.Key), actual, pair.Value))
+                    if (!ArgumentConverts(client, parameters?.Find(parameter => parameter.id == pair.Key), actual, pair.Value))
                     {
                         matches = false;
                         break;
@@ -866,23 +865,10 @@ namespace NeoCompose.Runtime
             };
         }
 
-        private static readonly HashSet<string> BuiltinValueTypes = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "int",
-            "float",
-            "decimal",
-            "bool",
-            "Vector2",
-            "Vector2Int",
-            "Vector3",
-            "Vector3Int",
-            "Color",
-        };
-
         /// <summary>§2's value types: primitives, vectors, <c>Color</c>, enums and tuples.</summary>
         private static bool IsValueKey(NeoRuntimeTypeKey key) => key.Kind switch
         {
-            NeoRuntimeTypeKeyKind.Builtin => BuiltinValueTypes.Contains(key.Name!),
+            NeoRuntimeTypeKeyKind.Builtin => NeoRuntimeTypeKeys.IsBuiltinValueType(key.Name!),
             NeoRuntimeTypeKeyKind.Enum or NeoRuntimeTypeKeyKind.Tuple => true,
             _ => false,
         };
@@ -1550,7 +1536,7 @@ namespace NeoCompose.Runtime
         /// <summary>Every type but §2's value types; an open type parameter is neither.</summary>
         private static bool IsReferenceKey(NeoRuntimeTypeKey key) => key.Kind switch
         {
-            NeoRuntimeTypeKeyKind.Builtin => !BuiltinValueTypes.Contains(key.Name!),
+            NeoRuntimeTypeKeyKind.Builtin => !NeoRuntimeTypeKeys.IsBuiltinValueType(key.Name!),
             NeoRuntimeTypeKeyKind.Enum or NeoRuntimeTypeKeyKind.Tuple or NeoRuntimeTypeKeyKind.Nullable => false,
             NeoRuntimeTypeKeyKind.Definition or NeoRuntimeTypeKeyKind.Parameter => false,
             _ => true,
@@ -1733,8 +1719,8 @@ namespace NeoCompose.Runtime
                         for (int index = 0; index < elements.Length; index++)
                             elements[index] = Nested(tuple.elementMemberIds[index]);
                         return new SlotType(
-                            Join("(", elements.Select(element => element.Key), ")") + suffix,
-                            $"({string.Join(", ", elements.Select(element => element.Text))}){suffix}",
+                            Join("(", Array.ConvertAll(elements, element => element.Key), ")") + suffix,
+                            $"({string.Join(", ", Array.ConvertAll(elements, element => element.Text))}){suffix}",
                             isReference: false);
                     }
                 case SetMember set:
@@ -1900,10 +1886,10 @@ namespace NeoCompose.Runtime
                     }
                 case TupleTypeInfo tuple:
                     {
-                        SlotType[] elements = tuple.elements.Select(element => Nested(element.typeInfo)).ToArray();
+                        SlotType[] elements = Array.ConvertAll(tuple.elements, element => Nested(element.typeInfo));
                         return new SlotType(
-                            Join("(", elements.Select(element => element.Key), ")") + suffix,
-                            $"({string.Join(", ", elements.Select(element => element.Text))}){suffix}",
+                            Join("(", Array.ConvertAll(elements, element => element.Key), ")") + suffix,
+                            $"({string.Join(", ", Array.ConvertAll(elements, element => element.Text))}){suffix}",
                             isReference: false);
                     }
                 case CollectionTypeInfo collection:

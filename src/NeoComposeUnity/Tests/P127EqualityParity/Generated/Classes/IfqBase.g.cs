@@ -133,12 +133,12 @@ namespace NeoCompose.Tests.P127EqualityParity
             return Convert.ToInt32(result);
         }
 
-        int global::System.IComparable<IfqBase>.CompareTo(IfqBase other)
+        int global::System.IComparable<IfqBase>.CompareTo(IfqBase? other)
         {
             return ((IfqBase)this).CompareTo((IReadOnlyIfqBase?)(object)other!);
         }
 
-        int global::System.IComparable<IReadOnlyIfqBase>.CompareTo(IReadOnlyIfqBase other)
+        int global::System.IComparable<IReadOnlyIfqBase>.CompareTo(IReadOnlyIfqBase? other)
         {
             return ((IfqBase)this).CompareTo((IReadOnlyIfqBase?)(object)other!);
         }

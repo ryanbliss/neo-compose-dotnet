@@ -5,7 +5,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
 using NeoCompose.Runtime.Json;
@@ -820,9 +819,10 @@ namespace NeoCompose.Runtime
                 var count = Math.Min(64, changes.Count - index);
                 var patch = new NeoSavePatch
                 {
-                    changes = new List<GameSaveRecordChange>(
-                        changes.Skip(index).Take(count)),
+                    changes = new List<GameSaveRecordChange>(count),
                 };
+                for (int i = 0; i < count; i++)
+                    patch.changes.Add(changes[index + i]);
                 var patched = await realtime.PatchLiveAsync(new NeoLivePatchRequest
                 {
                     requiredSaveFormatRevision = local.requiredSaveFormatRevision,
@@ -1775,7 +1775,7 @@ namespace NeoCompose.Runtime
                 {
                     var conflictId = result.Conflict!.recordId;
                     if (result.Conflict.recordKind == NeoGameSaveRecordKinds.ChangeListeners
-                        && batch.changes.Any(change => change is GameSaveChangeListenersPatchChange listeners && listeners.rootId == conflictId))
+                        && batch.changes.Exists(change => change is GameSaveChangeListenersPatchChange listeners && listeners.rootId == conflictId))
                     {
                         var error = new NeoSaveConflictUnresolvedException(
                             $"Save '{CustomId}' record or listener baseline on '{conflictId}' changed remotely. " +
@@ -2276,12 +2276,11 @@ namespace NeoCompose.Runtime
             }
 
             var patch = new NeoSavePatch();
-            foreach (var dirty in dirtyRecords.valueFields.OrderBy(
-                         pair => pair.Key, StringComparer.Ordinal))
+            foreach (var dirtyId in NeoCollections.SortedKeys(dirtyRecords.valueFields.Keys))
             {
-                var descriptor = FindValueDescriptor(cache, dirty.Key);
-                var hasBaseline = baseline.TryGetValue(dirty.Key, out var before);
-                var hasStaged = staged.TryGetValue(dirty.Key, out var after);
+                var descriptor = FindValueDescriptor(cache, dirtyId);
+                var hasBaseline = baseline.TryGetValue(dirtyId, out var before);
+                var hasStaged = staged.TryGetValue(dirtyId, out var after);
                 if (!hasStaged)
                 {
                     if (hasBaseline
@@ -2293,7 +2292,7 @@ namespace NeoCompose.Runtime
                     {
                         patch.changes.Add(new GameSaveValueRestoreToAuthoredChange
                         {
-                            valueId = dirty.Key,
+                            valueId = dirtyId,
                             baseRecordStateId = descriptor.recordStateId,
                             baseRecordRevisionToken = descriptor.recordRevisionToken,
                         });
@@ -2304,7 +2303,7 @@ namespace NeoCompose.Runtime
                 {
                     continue;
                 }
-                if (dirty.Value != null
+                if (dirtyRecords.valueFields[dirtyId] != null
                     && before is JObject oldObject
                     && after is JObject newObject
                     && descriptor is
@@ -2315,7 +2314,7 @@ namespace NeoCompose.Runtime
                     && OnlySafeRecordFieldsDiffer(oldObject, newObject))
                 {
                     var fieldPatch = BuildValueFieldPatch(
-                        dirty.Key, oldObject, newObject, descriptor, dirty.Value);
+                        dirtyId, oldObject, newObject, descriptor, dirtyRecords.valueFields[dirtyId]);
                     if (fieldPatch.set.Count != 0 || fieldPatch.unset.Count != 0)
                     {
                         patch.changes.Add(fieldPatch);
@@ -2324,7 +2323,7 @@ namespace NeoCompose.Runtime
                 }
                 patch.changes.Add(new GameSaveValueReplaceChange
                 {
-                    valueId = dirty.Key,
+                    valueId = dirtyId,
                     baseRecordStateId = descriptor is { deleted: false }
                         ? descriptor.recordStateId
                         : null,
@@ -2335,8 +2334,7 @@ namespace NeoCompose.Runtime
                 });
             }
 
-            foreach (var memberId in dirtyRecords.staticBindings.OrderBy(
-                         id => id, StringComparer.Ordinal))
+            foreach (var memberId in NeoCollections.SortedKeys(dirtyRecords.staticBindings))
             {
                 var descriptor = FindDescriptor(
                     cache, NeoGameSaveRecordKinds.StaticBinding, memberId);
@@ -2565,12 +2563,12 @@ namespace NeoCompose.Runtime
         }
 
         internal static List<NeoStaticConstruction> CopyConstructions(List<NeoStaticConstruction>? source) =>
-            source is null ? new List<NeoStaticConstruction>() : source.Select(entry => new NeoStaticConstruction
+            source is null ? new List<NeoStaticConstruction>() : source.ConvertAll(entry => new NeoStaticConstruction
             {
                 memberId = entry.memberId,
                 construction = entry.construction,
                 value = entry.value,
-            }).ToList();
+            });
 
         private static GameSaveRecordDescriptor? FindValueDescriptor(
             GameSaveRecordCache? cache,
@@ -2730,7 +2728,7 @@ namespace NeoCompose.Runtime
             {
                 batches.Add(new NeoSavePatch
                 {
-                    changes = patch.changes.Skip(index).Take(64).ToList(),
+                    changes = patch.changes.GetRange(index, Math.Min(64, patch.changes.Count - index)),
                 });
             }
             if (batches.Count == 0)

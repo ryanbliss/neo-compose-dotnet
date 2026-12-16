@@ -3,7 +3,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
 
@@ -27,8 +26,13 @@ namespace NeoCompose.Runtime
             type = DispatchIdentity(type);
             if (ownEquatable.TryGetValue(type, out bool cached))
                 return cached;
-            return ownEquatable[type] = Closure(type).Any(item => item.Head!.InterfaceId == NeoPrimitiveConformance.InterfaceId("IEquatable`1")
-                && item.Bindings!.Values.Any(argument => DispatchIdentity(argument).Equals(type)));
+            string equatable = NeoPrimitiveConformance.InterfaceId("IEquatable`1");
+            foreach (var item in Closure(type))
+                if (item.Head!.InterfaceId == equatable)
+                    foreach (var argument in item.BindingMap!.Values)
+                        if (DispatchIdentity(argument).Equals(type))
+                            return ownEquatable[type] = true;
+            return ownEquatable[type] = false;
         }
         private readonly Dictionary<TypeBinding, IReadOnlyList<TypeBinding>> annotatedClosures = new();
         private readonly Dictionary<TypeBinding, List<TypeBinding>> classes = new();
@@ -117,7 +121,7 @@ namespace NeoCompose.Runtime
         private static TypeBinding SchemaIdentity(TypeBinding binding) => binding.Kind is TypeBindingKind.Open or TypeBindingKind.MethodParam ? binding
             : TypeBinding.Closed(binding.Head!.WithoutNames().WithRequired(
                 TypeBindings.IsValueType(binding.Head) ? binding.Head.Required : true),
-                binding.Bindings?.ToDictionary(pair => pair.Key, pair => SchemaIdentity(pair.Value)));
+                TypeBindings.Map(binding.BindingMap, SchemaIdentity));
 
         internal static NeoInterfaceDispatch Of(NeoClient client)
         {
@@ -171,12 +175,17 @@ namespace NeoCompose.Runtime
                     return argument;
                 throw new NSGetterRuntimeError($"Type parameter '{binding.Param}' has no binding in '{NeoTypeNames.Of(owner)}'.");
             }
-            if (binding.Bindings is null)
-                return TypeBinding.Closed(binding.Head!, null);
-            var bindings = new Dictionary<string, TypeBinding>(binding.Bindings.Count);
-            foreach (var pair in binding.Bindings)
+            return TypeBinding.Closed(binding.Head!, SubstituteArguments(binding.BindingMap, owner));
+        }
+
+        private static Dictionary<string, TypeBinding>? SubstituteArguments(Dictionary<string, TypeBinding>? source, TypeBinding owner)
+        {
+            if (source is null)
+                return null;
+            var bindings = new Dictionary<string, TypeBinding>(source.Count);
+            foreach (var pair in source)
                 bindings.Add(pair.Key, Substitute(pair.Value, owner));
-            return TypeBinding.Closed(binding.Head!, bindings);
+            return bindings;
         }
 
         private TypeBinding Construct(InterfaceConstruction declared, TypeBinding owner) =>
@@ -280,7 +289,7 @@ namespace NeoCompose.Runtime
             var active = new HashSet<string>();
             TypeBinding Bind(InterfaceConstruction declaration, TypeBinding owner) =>
                 TypeBinding.Closed(new TypeHead(MemberKind.Interface, true, interfaceId: declaration.interfaceId),
-                    declaration.arguments?.ToDictionary(pair => pair.Key, pair => Substitute(pair.Value, owner)));
+                    SubstituteArguments(declaration.arguments, owner));
             void Visit(TypeBinding current)
             {
                 string id = current.Head!.ClassId ?? current.Head.InterfaceId!;
@@ -301,7 +310,7 @@ namespace NeoCompose.Runtime
                             Visit(Bind(declared, current));
                         if (owner.extendsClassId is string parent)
                             Visit(TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: parent),
-                                owner.extendsGenericBindings?.ToDictionary(pair => pair.Key, pair => Substitute(pair.Value, current))));
+                                SubstituteArguments(owner.extendsGenericBindings, current)));
                     }
                 }
                 active.Remove(id);
@@ -313,13 +322,15 @@ namespace NeoCompose.Runtime
             return annotatedClosures[type] = result;
         }
 
-        private IEnumerable<TypeBinding> Listed(TypeBinding owner)
+        private List<TypeBinding> Listed(TypeBinding owner)
         {
+            var result = new List<TypeBinding>();
             var seen = new HashSet<TypeBinding>();
             foreach (var declared in client.ProjectDataForRuntime.classes[owner.Head!.ClassId!].implementsInterfaces ?? new List<InterfaceConstruction>())
                 foreach (var entry in Closure(Construct(declared, owner)))
                     if (seen.Add(entry))
-                        yield return entry;
+                        result.Add(entry);
+            return result;
         }
 
         private NeoInterfaceDispatch? declaredDispatch;
@@ -403,7 +414,7 @@ namespace NeoCompose.Runtime
             if (to.Head!.Type == MemberKind.Object && to.Head.ObjectType is null)
                 return true;
             if (to.Head.Type == MemberKind.Class && from.Head!.Type == MemberKind.Class)
-                return ClassChainIdentity(from).Any(entry => entry.Equals(to));
+                return NeoCollections.Includes(ClassChainIdentity(from), to);
             // IEnumerable and IEnumerator are covariant by contract, with or without their rows.
             if (to.Head.Type == MemberKind.Interface
                 && SequenceElementKey(to.Head.InterfaceId) is { } key
@@ -524,9 +535,9 @@ namespace NeoCompose.Runtime
                 return primitiveConformance[key] = false;
             if (!type.Head!.Required && TypeBindings.IsValueType(type.Head))
                 return primitiveConformance[key] = false;
-            if (!NeoPrimitiveConformance.Table[kind].Any(row => row.InterfaceId == requested.Head!.InterfaceId))
+            if (!NeoPrimitiveConformance.Implements(kind, requested.Head!.InterfaceId!))
                 return primitiveConformance[key] = false;
-            return primitiveConformance[key] = Closure(type).Contains(requested);
+            return primitiveConformance[key] = NeoCollections.Includes(Closure(type), requested);
         }
 
         internal (string Name, InterfaceMember Member) Declaration(TypeBinding construction, string memberId)
@@ -603,9 +614,19 @@ namespace NeoCompose.Runtime
             {
                 bool exact = pass == 0;
                 var candidates = new List<(TypeBinding Owner, InterfaceMember Member)>();
-                foreach (var entry in exact
-                    ? entries.ByConstruction.GetValueOrDefault(requested) ?? Enumerable.Empty<DefaultCandidate>()
-                    : MatchingConstructions(entries, requested, entry => entry.Target).OrderBy(entry => entry.Order))
+                List<DefaultCandidate> matches;
+                if (exact)
+                {
+                    if (!entries.ByConstruction.TryGetValue(requested, out var direct))
+                        continue;
+                    matches = direct;
+                }
+                else
+                {
+                    matches = MatchingConstructions(entries, requested, entry => entry.Target);
+                    matches.Sort((a, b) => a.Order.CompareTo(b.Order));
+                }
+                foreach (var entry in matches)
                 {
                     if (entry.IsOverride && entry.Member.kind == NeoInterfaceMemberKind.Property
                         && !InterfaceHasAccessor(entry.Member, accessor))
@@ -704,9 +725,11 @@ namespace NeoCompose.Runtime
         private IReadOnlyList<List<TypeBinding>> DefaultLevels(TypeBinding receiver)
         {
             if (receiver.Head!.Type == MemberKind.Interface)
-                return new[] { Closure(receiver).ToList() };
+                return new[] { new List<TypeBinding>(Closure(receiver)) };
             var index = ReceiverListings(receiver);
-            var levels = Enumerable.Range(0, index.Levels.Count).Select(_ => new List<TypeBinding>()).ToArray();
+            var levels = new List<TypeBinding>[index.Levels.Count];
+            for (int i = 0; i < levels.Length; i++)
+                levels[i] = new();
             // A repeated construction belongs to its oldest class level, even
             // when a derived class lists it before a newly added construction.
             var seen = new HashSet<TypeBinding>();
@@ -732,7 +755,7 @@ namespace NeoCompose.Runtime
             var functions = new Dictionary<string, List<Member>>();
             ownFunctionsByName[classId] = functions;
             var declaration = client.ProjectDataForRuntime.classes[classId];
-            foreach (var key in (declaration.schemaKeyOrder ?? Array.Empty<string>()).Concat(declaration.schema.Keys).Distinct())
+            foreach (var key in NeoCollections.OrderedKeys(declaration.schemaKeyOrder, declaration.schema.Keys))
             {
                 if (!declaration.schema.TryGetValue(key, out var id))
                     continue;
@@ -784,9 +807,9 @@ namespace NeoCompose.Runtime
         private sealed class ClassListings
         {
             internal readonly TypeBinding Owner;
-            internal readonly TypeBinding[] Listed;
+            internal readonly List<TypeBinding> Listed;
 
-            internal ClassListings(TypeBinding owner, TypeBinding[] listed)
+            internal ClassListings(TypeBinding owner, List<TypeBinding> listed)
             {
                 Owner = owner;
                 Listed = listed;
@@ -800,10 +823,8 @@ namespace NeoCompose.Runtime
             if (classListings.TryGetValue(classId, out var cached))
                 return cached;
             var declaration = client.ProjectDataForRuntime.classes[classId];
-            var owner = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: classId),
-                declaration.genericParams?.ToDictionary(parameter => parameter.id,
-                    parameter => TypeBinding.Open(new TypeDefinition(MemberKind.Class, classId: classId), parameter.id)));
-            return classListings[classId] = new ClassListings(owner, Listed(owner).ToArray());
+            var owner = TypeBindings.OpenClass(classId, declaration.genericParams);
+            return classListings[classId] = new ClassListings(owner, Listed(owner));
         }
 
         private sealed class ListingEntry
@@ -847,7 +868,7 @@ namespace NeoCompose.Runtime
 
         private readonly Dictionary<TypeBinding, ReceiverListingIndex> receiverListings = new();
 
-        private static void AddListing<TKey, TEntry>(Dictionary<TKey, List<TEntry>> index, TKey key, TEntry entry)
+        private static void AddListing<TKey, TEntry>(Dictionary<TKey, List<TEntry>> index, TKey key, TEntry entry) where TKey : notnull
         {
             if (!index.TryGetValue(key, out var entries))
                 index[key] = entries = new();
@@ -993,17 +1014,27 @@ namespace NeoCompose.Runtime
 
         // Variant postings establish declaration ancestry. Constructed arguments
         // and mixed kinds still require a structural conversion check.
-        private IEnumerable<ListingEntry> MatchingListings(ReceiverListingIndex index, TypeBinding requested) =>
-            MatchingConstructions(index, requested, entry => entry.Closed)
-                .OrderBy(entry => entry.Level).ThenBy(entry => entry.Closed.Equals(requested) ? 0 : 1).ThenBy(entry => entry.Order);
+        private List<ListingEntry> MatchingListings(ReceiverListingIndex index, TypeBinding requested)
+        {
+            var matches = MatchingConstructions(index, requested, entry => entry.Closed);
+            matches.Sort((left, right) =>
+            {
+                int level = left.Level.CompareTo(right.Level);
+                if (level != 0)
+                    return level;
+                int exact = right.Closed.Equals(requested).CompareTo(left.Closed.Equals(requested));
+                return exact != 0 ? exact : left.Order.CompareTo(right.Order);
+            });
+            return matches;
+        }
 
-        private IEnumerable<TEntry> MatchingConstructions<TEntry>(ConstructionIndex<TEntry> index, TypeBinding requested,
+        private List<TEntry> MatchingConstructions<TEntry>(ConstructionIndex<TEntry> index, TypeBinding requested,
             Func<TEntry, TypeBinding> construction)
         {
             string id = requested.Head!.InterfaceId!;
             if (!index.ByInterface.TryGetValue(id, out var all))
-                return Array.Empty<TEntry>();
-            IEnumerable<TEntry> selected = all;
+                return new();
+            List<List<TEntry>>? selected = null;
             int count = all.Count;
             string? relatedParameter = null;
             foreach (var parameter in client.ProjectDataForRuntime.interfaces[id].genericParams ?? new())
@@ -1029,12 +1060,14 @@ namespace NeoCompose.Runtime
                 }
                 else
                     continue;
-                int size = buckets.Sum(bucket => bucket.Count);
+                int size = 0;
+                foreach (var bucket in buckets)
+                    size += bucket.Count;
                 if (size < count)
                 {
                     relatedParameter = parameter.variance is not null && !argument.IsOpen
                         && argument.Head!.Type is MemberKind.Class or MemberKind.Interface ? parameter.id : null;
-                    selected = buckets.SelectMany(bucket => bucket);
+                    selected = buckets;
                     count = size;
                 }
                 if (count == 0)
@@ -1043,14 +1076,27 @@ namespace NeoCompose.Runtime
             // Sequence conversion can also project a collection's element into
             // the interface, which the nominal argument posting does not prove.
             bool checkFullConversion = relatedParameter is null || SequenceElementKey(id) is not null;
-            return selected.Where(entry =>
+            var matches = new List<TEntry>();
+            if (selected is null)
+                Collect(all);
+            else
+                foreach (var bucket in selected)
+                    Collect(bucket);
+            return matches;
+
+            void Collect(List<TEntry> bucket)
             {
-                var actual = construction(entry);
-                if (checkFullConversion)
-                    return ConvertsIdentity(actual, requested);
-                return actual.Equals(requested) || (!actual.IsOpen && !requested.IsOpen
-                    && InterfaceArgumentsConvert(actual, requested, relatedParameter));
-            });
+                foreach (var entry in bucket)
+                {
+                    var actual = construction(entry);
+                    bool match = checkFullConversion
+                        ? ConvertsIdentity(actual, requested)
+                        : actual.Equals(requested) || (!actual.IsOpen && !requested.IsOpen
+                            && InterfaceArgumentsConvert(actual, requested, relatedParameter));
+                    if (match)
+                        matches.Add(entry);
+                }
+            }
         }
 
         private sealed class MemberOwnerIndex
@@ -1083,7 +1129,7 @@ namespace NeoCompose.Runtime
                     index.Chain.Add(current);
                     foreach (string slot in ExplicitSites(current).Keys)
                         AddListing(index.Explicit, slot, level);
-                    foreach (string key in client.ProjectDataForRuntime.classes[current].schema.Keys.Concat(ownFunctionsByName[current].Keys).Distinct())
+                    foreach (string key in NeoCollections.OrderedKeys(client.ProjectDataForRuntime.classes[current].schema.Keys, ownFunctionsByName[current].Keys))
                         AddListing(index.Named, key, level);
                 }
                 foreach (string owner in index.Chain)
@@ -1103,8 +1149,16 @@ namespace NeoCompose.Runtime
             return nearest == index.Chain.Count ? null : index.Chain[nearest];
         }
 
-        private static bool ClosedSignatureType(TypeBinding binding) => binding.Kind == TypeBindingKind.Closed
-            && (binding.Bindings is null || binding.Bindings.Values.All(ClosedSignatureType));
+        private static bool ClosedSignatureType(TypeBinding binding)
+        {
+            if (binding.Kind != TypeBindingKind.Closed)
+                return false;
+            if (binding.BindingMap is not null)
+                foreach (var argument in binding.BindingMap.Values)
+                    if (!ClosedSignatureType(argument))
+                        return false;
+            return true;
+        }
 
         private static bool ClosedSignatureType(TypeInfo type) => ClosedSignatureType(NeoCallableSignature.TypeIdentity(type));
 
@@ -1166,7 +1220,7 @@ namespace NeoCompose.Runtime
             var declaration = client.ProjectDataForRuntime.classes[owner.Head!.ClassId!];
             return declaration.extendsClassId is string parent
                 ? TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: parent),
-                    declaration.extendsGenericBindings?.ToDictionary(pair => pair.Key, pair => Substitute(pair.Value, owner)))
+                    SubstituteArguments(declaration.extendsGenericBindings, owner))
                 : null;
         }
 
@@ -1188,8 +1242,12 @@ namespace NeoCompose.Runtime
                     }
                     return parameter;
                 }
-                return TypeBinding.Closed(binding.Head!, binding.Bindings?.OrderBy(pair => pair.Key, StringComparer.Ordinal)
-                    .ToDictionary(pair => pair.Key, pair => Normalize(pair.Value)));
+                if (binding.BindingMap is not { } bindings)
+                    return TypeBinding.Closed(binding.Head!);
+                var normalized = new Dictionary<string, TypeBinding>(bindings.Count);
+                foreach (var key in NeoCollections.SortedKeys(bindings.Keys))
+                    normalized.Add(key, Normalize(bindings[key]));
+                return TypeBinding.Closed(binding.Head!, normalized);
             }
             return (Normalize(owner), Normalize(requested));
         }
@@ -1578,7 +1636,7 @@ namespace NeoCompose.Runtime
                         return true;
                     }
                 case (MemberKind.Class, MemberKind.Class):
-                    return ClassChainIdentity(from).Any(entry => entry.Equals(to));
+                    return NeoCollections.Includes(ClassChainIdentity(from), to);
                 case (MemberKind.Class or MemberKind.Interface, MemberKind.Interface):
                     return ConvertsIdentity(from, to);
                 default:

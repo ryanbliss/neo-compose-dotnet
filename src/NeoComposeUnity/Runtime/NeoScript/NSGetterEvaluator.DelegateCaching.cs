@@ -3,7 +3,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Runtime.CompilerServices;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript.Hashing;
@@ -45,7 +44,7 @@ namespace NeoCompose.Runtime.NeoScript
         private static string DelegateBindingKey(TypeBinding? binding) => binding is null ? ""
             : delegateBindingKeys.GetValue(binding, value => new IdentityText(NeoTypeSources.Key(NeoInterfaceDispatch.Identity(value)))).Text;
         private static string DelegateArgumentKey(TypeBinding[]? arguments) => arguments is null ? ""
-            : new JArray(arguments.Select(DelegateBindingKey)).ToString(Formatting.None);
+            : new JArray(Array.ConvertAll(arguments, DelegateBindingKey)).ToString(Formatting.None);
         private static string DelegateFrameKey(Context ctx) => DelegateArgumentKey(RuntimeTypesOf(ctx.functionTypeArguments));
         private static RootDelegateCaches RootDelegates(Context ctx)
         {
@@ -75,13 +74,7 @@ namespace NeoCompose.Runtime.NeoScript
                         type = MemberKind.Class,
                         required = true,
                         classId = classId,
-                        typeArguments = declaration.genericParams.ToDictionary(p => p.id, p => (TypeInfo)new GenericTypeInfo
-                        {
-                            type = MemberKind.Generic,
-                            required = true,
-                            ownerClassId = classId,
-                            genericParamId = p.id
-                        })
+                        typeArguments = OpenDelegateArguments(declaration.genericParams, classId: classId)
                     };
             }
             else
@@ -104,17 +97,27 @@ namespace NeoCompose.Runtime.NeoScript
                             type = MemberKind.Interface,
                             required = true,
                             interfaceId = interfaceId,
-                            typeArguments = iface.genericParams.ToDictionary(p => p.id, p => (TypeInfo)new GenericTypeInfo
-                            {
-                                type = MemberKind.Generic,
-                                required = true,
-                                ownerInterfaceId = interfaceId,
-                                genericParamId = p.id
-                            })
+                            typeArguments = OpenDelegateArguments(iface.genericParams, interfaceId: interfaceId)
                         };
                 }
             }
             return cache.Sites[owner] = (container, type);
+        }
+
+        private static Dictionary<string, TypeInfo> OpenDelegateArguments(List<GenericParamDeclaration> parameters,
+            string? classId = null, string? interfaceId = null)
+        {
+            var arguments = new Dictionary<string, TypeInfo>(parameters.Count);
+            foreach (var parameter in parameters)
+                arguments.Add(parameter.id, new GenericTypeInfo
+                {
+                    type = MemberKind.Generic,
+                    required = true,
+                    ownerClassId = classId,
+                    ownerInterfaceId = interfaceId,
+                    genericParamId = parameter.id
+                });
+            return arguments;
         }
 
         private static string ClosureOwner(string site) => site.Substring(0, site.LastIndexOf(':', site.LastIndexOf(':') - 1));
@@ -180,9 +183,9 @@ namespace NeoCompose.Runtime.NeoScript
             TypeBinding type = RuntimeDelegateType(cache.delegateType, ctx);
             value.delegateType ??= type;
             string target = value.builtIn is { } builtIn
-                ? new JArray(DelegateBindingKey(builtIn.DeclaringType), builtIn.DeclaringClass, builtIn.Name, builtIn.Arity,
+                ? new JArray(DelegateBindingKey(builtIn.DeclaringType), builtIn.DeclaringClass!, builtIn.Name, builtIn.Arity,
                     DelegateArgumentKey(builtIn.ParameterTypes), DelegateBindingKey(builtIn.ExplicitInterface), DelegateArgumentKey(builtIn.TypeArguments)).ToString(Formatting.None)
-                : new JArray(value.memberId, DelegateBindingKey(value.staticConstruction), DelegateBindingKey(value.interfaceConstruction),
+                : new JArray(value.memberId!, DelegateBindingKey(value.staticConstruction), DelegateBindingKey(value.interfaceConstruction),
                     DelegateArgumentKey(value.typeArguments)).ToString(Formatting.None);
             var key = (container, DelegateSiteConstruction(cache.owner, ctx), type, target);
             var groups = RootDelegates(ctx).Groups;

@@ -11,6 +11,97 @@ using NeoCompose.Runtime.Json;
 
 namespace NeoCompose.Runtime
 {
+    internal static class NeoCollections
+    {
+        // An index only needs a set once two rows share the same key.
+        internal static HashSet<T> Pair<T>(T first, T second, IEqualityComparer<T>? comparer = null)
+        {
+            var items = new HashSet<T>(2, comparer);
+            items.Add(first);
+            items.Add(second);
+            return items;
+        }
+
+        // Callbacks and replay can mutate the source while we walk it.
+        internal static T[] Snapshot<T>(IReadOnlyCollection<T> items)
+        {
+            if (items.Count == 0)
+                return Array.Empty<T>();
+            var copy = new T[items.Count];
+            if (items is ICollection<T> collection)
+                collection.CopyTo(copy, 0);
+            else
+            {
+                int i = 0;
+                foreach (var item in items)
+                    copy[i++] = item;
+            }
+            return copy;
+        }
+
+        internal static string[] SortedKeys(IReadOnlyCollection<string> keys)
+        {
+            var sorted = Snapshot(keys);
+            Array.Sort(sorted, StringComparer.Ordinal);
+            return sorted;
+        }
+
+        internal static IEnumerable<string> OrderedKeys(IEnumerable<string>? order, IEnumerable<string> keys)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            if (order is not null)
+                foreach (string key in order)
+                    if (seen.Add(key))
+                        yield return key;
+            foreach (string key in keys)
+                if (seen.Add(key))
+                    yield return key;
+        }
+
+        // Unity 6's span comparison dereferences null elements on Mono.
+        internal static bool SameItems<T>(T[] left, T[] right)
+        {
+            if (left.Length != right.Length)
+                return false;
+            var comparer = EqualityComparer<T>.Default;
+            for (int i = 0; i < left.Length; i++)
+                if (!comparer.Equals(left[i], right[i]))
+                    return false;
+            return true;
+        }
+
+        internal static bool Includes<T>(IReadOnlyList<T> items, T value)
+        {
+            var comparer = EqualityComparer<T>.Default;
+            for (int i = 0; i < items.Count; i++)
+                if (comparer.Equals(items[i], value))
+                    return true;
+            return false;
+        }
+
+        internal static T Only<T>(IReadOnlyCollection<T> items)
+        {
+            if (items.Count == 1)
+                foreach (var item in items)
+                    return item;
+            throw new InvalidOperationException("Expected exactly one item.");
+        }
+
+        internal static bool ContainsId(IEnumerable<string> items, string id)
+        {
+            foreach (var item in items)
+                if (item == id)
+                    return true;
+            return false;
+        }
+
+        internal static bool HasItems<T>(IEnumerable<T> items)
+        {
+            using var cursor = items.GetEnumerator();
+            return cursor.MoveNext();
+        }
+    }
+
     internal static class NeoCollectionValueEquality<T>
     {
         private static readonly bool CanHaveClassIdentity = !typeof(T).IsValueType;
@@ -336,9 +427,9 @@ namespace NeoCompose.Runtime
                 current = default!;
             }
 
-            public T Current => current;
+            public readonly T Current => current;
 
-            object? IEnumerator.Current => current;
+            readonly object? IEnumerator.Current => current;
 
             public bool MoveNext()
             {
@@ -355,9 +446,9 @@ namespace NeoCompose.Runtime
                 return true;
             }
 
-            void IEnumerator.Reset() => throw new NotSupportedException();
+            readonly void IEnumerator.Reset() => throw new NotSupportedException();
 
-            public void Dispose()
+            public readonly void Dispose()
             {
             }
         }
@@ -646,9 +737,9 @@ namespace NeoCompose.Runtime
                 current = default;
             }
 
-            public KeyValuePair<string, T> Current => current;
+            public readonly KeyValuePair<string, T> Current => current;
 
-            object IEnumerator.Current => current;
+            readonly object IEnumerator.Current => current;
 
             public bool MoveNext()
             {
@@ -661,9 +752,9 @@ namespace NeoCompose.Runtime
                 return true;
             }
 
-            void IEnumerator.Reset() => throw new NotSupportedException();
+            readonly void IEnumerator.Reset() => throw new NotSupportedException();
 
-            public void Dispose()
+            public readonly void Dispose()
             {
             }
         }
@@ -901,9 +992,9 @@ namespace NeoCompose.Runtime
                 current = default;
             }
 
-            public KeyValuePair<TKey, TValue> Current => current;
+            public readonly KeyValuePair<TKey, TValue> Current => current;
 
-            object IEnumerator.Current => current;
+            readonly object IEnumerator.Current => current;
 
             public bool MoveNext()
             {
@@ -914,9 +1005,9 @@ namespace NeoCompose.Runtime
                 return true;
             }
 
-            void IEnumerator.Reset() => throw new NotSupportedException();
+            readonly void IEnumerator.Reset() => throw new NotSupportedException();
 
-            public void Dispose()
+            public readonly void Dispose()
             {
             }
         }
@@ -1196,9 +1287,9 @@ namespace NeoCompose.Runtime
                 current = default!;
             }
 
-            public T Current => current;
+            public readonly T Current => current;
 
-            object? IEnumerator.Current => current;
+            readonly object? IEnumerator.Current => current;
 
             public bool MoveNext()
             {
@@ -1211,9 +1302,9 @@ namespace NeoCompose.Runtime
                 return true;
             }
 
-            void IEnumerator.Reset() => throw new NotSupportedException();
+            readonly void IEnumerator.Reset() => throw new NotSupportedException();
 
-            public void Dispose()
+            public readonly void Dispose()
             {
             }
         }
@@ -1452,9 +1543,9 @@ namespace NeoCompose.Runtime
                 current = null;
             }
 
-            public NeoDialogueReference Current => current!;
+            public readonly NeoDialogueReference Current => current!;
 
-            object IEnumerator.Current => current!;
+            readonly object IEnumerator.Current => current!;
 
             public bool MoveNext()
             {
@@ -1464,9 +1555,9 @@ namespace NeoCompose.Runtime
                 return true;
             }
 
-            void IEnumerator.Reset() => throw new NotSupportedException();
+            readonly void IEnumerator.Reset() => throw new NotSupportedException();
 
-            public void Dispose()
+            public readonly void Dispose()
             {
             }
         }

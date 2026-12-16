@@ -940,7 +940,7 @@ namespace NeoCompose.Runtime
             if (StampAgrees(stamp, placementArguments))
                 return placementArguments;
             var result = new Dictionary<string, TypeBinding>(
-                stamp.Count + (placementArguments?.Count ?? 0),
+                stamp.Count + placementArguments.Count,
                 StringComparer.Ordinal);
             foreach (KeyValuePair<string, TypeBinding> binding in stamp)
                 result[binding.Key] = binding.Value;
@@ -1323,7 +1323,7 @@ namespace NeoCompose.Runtime
                         substitutedArgs[pair.Key] = arg;
                         continue;
                     }
-                    if (!env.TryGetValue(arg.Param!, out NeoGenericEnvEntry entry))
+                    if (!env.TryGetValue(arg.Param!, out var entry))
                     {
                         throw new System.InvalidOperationException(
                             $"SubstituteMember: constructed argument for param '{pair.Key}' on member '{classMember.name}' ({classMember.id}) forwards generic param '{arg.Param}', which is not present in the binding environment.");
@@ -1834,7 +1834,7 @@ namespace NeoCompose.Runtime
             string position)
         {
             if (string.IsNullOrEmpty(genericParamId)
-                || !env.TryGetValue(genericParamId, out NeoGenericEnvEntry entry))
+                || !env.TryGetValue(genericParamId, out var entry))
             {
                 throw new System.InvalidOperationException(
                     $"SubstituteMember: {position} references generic param '{genericParamId}', which is not present in the binding environment.");
@@ -2283,7 +2283,7 @@ namespace NeoCompose.Runtime
             IReadOnlyDictionary<string, NeoGenericEnvEntry> env,
             out IReadOnlyDictionary<string, NeoGenericEnvEntry> memberEnv)
         {
-            if (!env.TryGetValue(genericParamId, out NeoGenericEnvEntry entry))
+            if (!env.TryGetValue(genericParamId, out var entry))
             {
                 throw new NeoOpenTypeArgumentException(
                     $"Cannot substitute generic slot '{slotName}': param '{genericParamId}' is not present in the binding environment (is the member referencing a param outside its placement scope?).");
@@ -2519,7 +2519,7 @@ namespace NeoCompose.Runtime
             seen ??= new HashSet<string>();
             if (binding.IsOpen)
             {
-                if (!env.TryGetValue(binding.Param!, out NeoGenericEnvEntry entry))
+                if (!env.TryGetValue(binding.Param!, out var entry))
                 {
                     throw new System.InvalidOperationException(
                         $"SignatureOfBinding: forwarded generic param '{binding.Param}' is not present in the binding environment.");
@@ -2589,7 +2589,7 @@ namespace NeoCompose.Runtime
                     return false;
                 foreach (var pair in aArgs)
                 {
-                    if (!bArgs.TryGetValue(pair.Key, out NeoClassArgumentSignature bArg))
+                    if (!bArgs.TryGetValue(pair.Key, out var bArg))
                         return false;
                     if (!SignaturesEqual(pair.Value, bArg))
                         return false;
@@ -2715,7 +2715,7 @@ namespace NeoCompose.Runtime
                 return NeoSlotAdmission.Ok;
             foreach (var pair in args)
             {
-                if (!valueEnv.TryGetValue(pair.Key, out NeoGenericEnvEntry valueBinding))
+                if (!valueEnv.TryGetValue(pair.Key, out var valueBinding))
                 {
                     return NeoSlotAdmission.Reject(
                         $"class \"{chain[0].name}\" does not resolve generic param \"{pair.Key}\" anywhere in its chain");

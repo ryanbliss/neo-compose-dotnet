@@ -3,7 +3,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using NeoCompose.Runtime.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -32,8 +31,8 @@ namespace NeoCompose.Runtime
             else if (row is ArrayMemberValue { value: not null } array)
                 foreach (string child in array.value)
                     yield return child;
-            if (row is ObjectMemberValue { constructorArgs: not null } constructed)
-                foreach (var token in constructed.constructorArgs.Values)
+            if (row is ObjectMemberValue { constructorArgs: { } arguments })
+                foreach (var token in arguments.Values)
                     if (token?.Type == Newtonsoft.Json.Linq.JTokenType.String && (string?)token is string child)
                         yield return child;
             if (OwnedComparerValueId(row) is string comparer)
@@ -264,7 +263,7 @@ namespace NeoCompose.Runtime
             else if (!string.Equals((string)parents, parent, StringComparison.Ordinal))
             {
                 orderedInferenceParents.Remove((ownership, child));
-                writablePlacementParents[(ownership, child)] = new HashSet<string>(StringComparer.Ordinal) { (string)parents, parent };
+                writablePlacementParents[(ownership, child)] = NeoCollections.Pair((string)parents, parent, StringComparer.Ordinal);
             }
         }
 
@@ -986,15 +985,24 @@ namespace NeoCompose.Runtime
                 throw PlacementError("object-position-invalid", $"Object '{owner.id}' requires a finite Position.");
         }
 
+        private bool HasBaseClass(string classId, string expected)
+        {
+            var chain = ResolveClassInheritanceChain(classId);
+            for (int i = 0; i < chain.Count; i++)
+                if (chain[i].id == expected)
+                    return true;
+            return false;
+        }
+
         private void ValidateObjectVariant(ObjectMemberValue owner, string classId)
         {
             if (owner.instanceVariantId is string variantId
                 && (!data.variants.TryGetValue(variantId, out VariantRecord? variant)
-                    || !ResolveClassInheritanceChain(classId).Any(type => type.id == variant.classId)))
+                    || !HasBaseClass(classId, variant.classId)))
                 throw PlacementError("object-variant-invalid", $"Object '{owner.id}' has an incompatible variant '{variantId}'.");
             if (owner.instanceAppliedVariantId is string appliedVariantId
                 && (!data.variants.TryGetValue(appliedVariantId, out VariantRecord? applied)
-                    || !ResolveClassInheritanceChain(classId).Any(type => type.id == applied.classId)))
+                    || !HasBaseClass(classId, applied.classId)))
                 throw PlacementError("object-variant-invalid", $"Object '{owner.id}' has an incompatible applied variant '{appliedVariantId}'.");
         }
 
@@ -1017,7 +1025,7 @@ namespace NeoCompose.Runtime
             foreach (string tileId in PlacementListEntries(footprint.id))
             {
                 ObjectMemberValue tile = RequirePlacementClass(tileId, null);
-                if (!ResolveClassInheritanceChain(tile.classId!).Any(type => type.id == entryClassId))
+                if (!HasBaseClass(tile.classId!, entryClassId))
                     throw PlacementError("object-footprint-class-invalid", $"Object '{owner.id}' footprint '{tileId}' must inherit '{entryClassId}'.");
                 ValidatePlacementCell(tile);
             }
@@ -1032,7 +1040,7 @@ namespace NeoCompose.Runtime
                 {
                     ObjectMemberValue child = RequirePlacementClass(id, null);
                     if (ValidatePlacementCollectionField(child, "PlacementTiles") is ArrayMemberValue footprint
-                        && PlacementListEntries(footprint.id).Any())
+                        && NeoCollections.HasItems(PlacementListEntries(footprint.id)))
                         throw PlacementError("composition-child-placement", $"Direct child '{id}' has placement tiles. Place it inside an object layer link instead.");
                     ValidateCompositionChildren(child, visiting);
                 }
@@ -1043,8 +1051,8 @@ namespace NeoCompose.Runtime
 
         private ObjectMemberValue RequirePlacementClass(string valueId, string? kind)
         {
-            if (ResolveValueRow(valueId) is not ObjectMemberValue { classId: not null } row
-                || !TryGetClass(row.classId, out NeoSchemaClass? type)
+            if (ResolveValueRow(valueId) is not ObjectMemberValue { classId: { } placementClassId } row
+                || !TryGetClass(placementClassId, out NeoSchemaClass? type)
                 || type.IsAbstract
                 || (kind is not null && !HasWorldKind(row.classId, kind)))
                 throw PlacementError("placement-class-invalid", $"Placement '{valueId}' must be a concrete {kind ?? "world"} class row.");

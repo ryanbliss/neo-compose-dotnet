@@ -7,7 +7,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Reflection;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -290,7 +289,7 @@ namespace NeoCompose.Runtime.Json
                     new TypeHead(MemberKind.Set, true),
                     new Dictionary<string, TypeBinding>(StringComparer.Ordinal) { ["0"] = argument });
             }
-            if (valueType.Bindings is not { Count: 1 } bindings || !bindings.Values.First().Equals(argument))
+            if (valueType.BindingMap is not { Count: 1 } bindings || !NeoCollections.Only(bindings.Values).Equals(argument))
             {
                 string set = kind == NeoBuiltInComparerKind.SetEquality ? "Set<T>, with T the comparer's 'type'" : "the comparer's 'type'";
                 throw Error(context, $"'valueType' must be {expected} bound to {set}");

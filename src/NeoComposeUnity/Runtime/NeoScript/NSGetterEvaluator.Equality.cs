@@ -3,7 +3,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Runtime.CompilerServices;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript.Ordering;
@@ -218,7 +217,7 @@ namespace NeoCompose.Runtime.NeoScript
                 StaticType = NeoTypeBindings.ToTypeInfo(type);
                 TypeBinding underlying = type.WithRequired(true);
                 var kind = NeoPrimitiveConformance.Kind(underlying);
-                primitive = kind is not null && NeoPrimitiveConformance.Table[kind.Value].Any(row => row.InterfaceId == NeoPrimitiveConformance.InterfaceId("IComparable`1"));
+                primitive = kind is not null && NeoPrimitiveConformance.Implements(kind.Value, NeoPrimitiveConformance.InterfaceId("IComparable`1"));
                 if (type.Head!.Type is MemberKind.Class or MemberKind.Interface)
                     comparable = DefaultInterface(type, "IComparable`1", "CompareTo", ctx);
                 bool nullable = !type.Head.Required && TypeBindings.IsValueType(type.Head);
@@ -291,7 +290,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (interfaceCache.TryGetValue(id, out bool known))
                     return known;
                 interfaceCache[id] = false;
-                return interfaceCache[id] = id == equatable || ctx.client.ProjectDataForRuntime.interfaces[id].extendsInterfaces?.Any(parent => InterfaceHasEquality(parent.interfaceId)) == true;
+                return interfaceCache[id] = id == equatable || ctx.client.ProjectDataForRuntime.interfaces[id].extendsInterfaces?.Exists(parent => InterfaceHasEquality(parent.interfaceId)) == true;
             }
             bool ClassHasEquality(string id)
             {
@@ -299,10 +298,10 @@ namespace NeoCompose.Runtime.NeoScript
                     return known;
                 custom[id] = false;
                 var declaration = ctx.client.ProjectDataForRuntime.classes[id];
-                bool Overrides(string name, string canonical) => declaration.schema.TryGetValue(name + "#" + canonical, out string member) && member != canonical;
+                bool Overrides(string name, string canonical) => declaration.schema.TryGetValue(name + "#" + canonical, out var member) && member != canonical;
                 return custom[id] = Overrides("Equals", NeoObjectContract.EqualsMember)
                     || Overrides("GetHashCode", NeoObjectContract.GetHashCodeMember)
-                    || declaration.implementsInterfaces?.Any(item => InterfaceHasEquality(item.interfaceId)) == true
+                    || declaration.implementsInterfaces?.Exists(item => InterfaceHasEquality(item.interfaceId)) == true
                     || declaration.extendsClassId is { } parent && ClassHasEquality(parent);
             }
             foreach (string id in ctx.client.ProjectDataForRuntime.classes.Keys)

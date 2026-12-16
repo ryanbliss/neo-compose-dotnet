@@ -153,12 +153,12 @@ namespace NeoCompose.Tests.P127OrderingParity
             return Convert.ToInt32(result);
         }
 
-        int global::System.IComparable<SrdBase>.CompareTo(SrdBase other)
+        int global::System.IComparable<SrdBase>.CompareTo(SrdBase? other)
         {
             return ((SrdBase)this).CompareTo((IReadOnlySrdBase?)(object)other!);
         }
 
-        int global::System.IComparable<IReadOnlySrdBase>.CompareTo(IReadOnlySrdBase other)
+        int global::System.IComparable<IReadOnlySrdBase>.CompareTo(IReadOnlySrdBase? other)
         {
             return ((SrdBase)this).CompareTo((IReadOnlySrdBase?)(object)other!);
         }

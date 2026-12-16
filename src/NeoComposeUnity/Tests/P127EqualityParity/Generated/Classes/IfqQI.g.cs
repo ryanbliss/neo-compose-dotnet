@@ -154,7 +154,7 @@ namespace NeoCompose.Tests.P127EqualityParity
             return Convert.ToInt32(result);
         }
 
-        bool global::System.IEquatable<IfqIQ>.Equals(IfqIQ other)
+        bool global::System.IEquatable<IfqIQ>.Equals(IfqIQ? other)
         {
             return ((IfqQI)this).Equals((IfqIQ?)(object)other!);
         }

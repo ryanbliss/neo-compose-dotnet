@@ -69,7 +69,7 @@ namespace NeoCompose.Runtime
                             for (int i = 0; i < footprint.Length; i++)
                             {
                                 var next = footprint[i] = Translate(before.Footprint[i], dx, dy);
-                                if (occupied.TryGetValue((layerId, next), out string other) && other != node.Row.id)
+                                if (occupied.TryGetValue((layerId, next), out var other) && other != node.Row.id)
                                     throw Occupied(layerId, node.Row.id, other, next);
                                 occupied[(layerId, next)] = node.Row.id;
                                 if (index.CandidatesByCell.TryGetValue(next, out var occupants))

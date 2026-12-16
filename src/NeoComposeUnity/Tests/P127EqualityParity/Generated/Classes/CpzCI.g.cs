@@ -140,7 +140,7 @@ namespace NeoCompose.Tests.P127EqualityParity
             return Convert.ToInt32(result);
         }
 
-        int global::System.IComparable<CpzIC>.CompareTo(CpzIC other)
+        int global::System.IComparable<CpzIC>.CompareTo(CpzIC? other)
         {
             return ((CpzCI)this).CompareTo((CpzIC?)(object)other!);
         }
