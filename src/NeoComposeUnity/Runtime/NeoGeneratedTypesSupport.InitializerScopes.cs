@@ -132,23 +132,34 @@ namespace NeoCompose.Runtime
             lock (cache.gate)
                 index = cache.initializerIndex ??= BuildConstructorInitializerIndex(client);
             string? memberId = index.membersByInitializer.TryGetValue(init, out string? lexical) ? lexical : member.id;
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            while (memberId is not null && seen.Add(memberId))
+            // Most initializers resolve at their own member, so the cycle
+            // guard is only built once the walk moves to a second member.
+            HashSet<string>? seen = null;
+            while (memberId is not null)
             {
                 if (index.declaringClasses.TryGetValue(memberId, out List<string>? owners))
                 {
                     if (chain is null)
                         return owners[0];
-                    foreach (var c in chain)
-                        if (owners.Contains(c.id))
-                            return c.id;
+                    // Indexed: an interface foreach would box its enumerator per call.
+                    for (int level = 0; level < chain.Count; level++)
+                    {
+                        string classId = chain[level].id;
+                        if (owners.Contains(classId))
+                            return classId;
+                    }
                 }
+                string? next;
                 if (index.containerMembers.TryGetValue(memberId, out string? container))
-                {
-                    memberId = container;
-                    continue;
-                }
-                memberId = client.TryGetMember(memberId, out Member? declaration) ? declaration.extendsMemberId : null;
+                    next = container;
+                else
+                    next = client.TryGetMember(memberId, out Member? declaration) ? declaration.extendsMemberId : null;
+                if (next is null)
+                    return null;
+                seen ??= new HashSet<string>(StringComparer.Ordinal) { memberId };
+                if (!seen.Add(next))
+                    return null;
+                memberId = next;
             }
             return null;
         }

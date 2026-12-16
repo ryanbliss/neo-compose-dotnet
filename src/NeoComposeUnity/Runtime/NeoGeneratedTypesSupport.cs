@@ -4435,9 +4435,6 @@ namespace NeoCompose.Runtime
                         // A slot whose arguments name its owner's params
                         // (Box<List<T>> in a Hold<T>) reads them in the
                         // owner's environment, as the owned-member walk does.
-                        IReadOnlyDictionary<string, NeoGenericEnvEntry>? classEnv = classArguments is null
-                            ? null
-                            : NeoGenericResolution.SlotRowEnv(client, classMember, env, classRow.genericBindings, actualClassId);
                         ValidateConstructedClassRow(
                             client,
                             classRow,
@@ -4451,7 +4448,13 @@ namespace NeoCompose.Runtime
                             traversal,
                             referenceOwnershipByPath,
                             trustedMaterialization: trustedMaterialization,
-                            knownClassPlan: ResolveRuntimeClassPlan(client, actualClassId, classEnv, classArguments));
+                            knownClassPlan: ResolveSlotClassPlan(
+                                client,
+                                classMember,
+                                actualClassId,
+                                env,
+                                classRow.genericBindings,
+                                classArguments));
                         break;
                     }
                 case TupleMember tupleMember
@@ -9772,12 +9775,9 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException(
                     $"Cannot create default class value for open generic class '{schemaClass.name}': generic param '{unboundParamId}' is unbound — every generic param must be bound before instantiation (specs/class-generics.md Decision 6).");
             }
-            IList<MergedSchemaEntry> resolved =
-                NeoSchemaClassInheritance.MergeInstanceSchema(
-                client.ResolveClassInheritanceChain(classId),
-                id => client.TryGetMember(id, out Member? member)
-                    ? member
-                    : null);
+            // The class node merged this chain into the same instance surface
+            // when it was built, so the plan shares that list.
+            IList<MergedSchemaEntry> resolved = client.ResolveInstanceSurfaceSchema(classId);
             if (classArguments is null)
             {
                 lock (cache.gate)
@@ -9788,7 +9788,7 @@ namespace NeoCompose.Runtime
             return resolved;
         }
 
-        private static IReadOnlyDictionary<string, NeoGenericEnvEntry>
+        internal static IReadOnlyDictionary<string, NeoGenericEnvEntry>
             ResolveRuntimeInstanceEnv(
             NeoClient client,
             string classId,
@@ -9923,6 +9923,44 @@ namespace NeoCompose.Runtime
                     cache.constructedClassPlans[(classId, argumentsKey)] = resolved;
             }
             return resolved;
+        }
+
+        /// <summary>
+        /// <see cref="ResolveRuntimeClassPlan"/> for a class row in
+        /// <paramref name="slot"/>. A plan is cached by its class and
+        /// arguments, and only building one reads the environment the slot's
+        /// row resolves in, so that environment is resolved on a miss alone.
+        /// </summary>
+        private static RuntimeClassPlan ResolveSlotClassPlan(
+            NeoClient client,
+            Member? slot,
+            string classId,
+            IReadOnlyDictionary<string, NeoGenericEnvEntry>? ownerEnv,
+            IReadOnlyDictionary<string, TypeBinding>? stamp,
+            IReadOnlyDictionary<string, TypeBinding>? classArguments)
+        {
+            if (classArguments is null)
+                return ResolveRuntimeClassPlan(client, classId);
+            ConstructorSchemaCache cache = ConstructorSchemaCaches.GetOrCreateValue(client);
+            lock (cache.gate)
+            {
+                if (classArguments.Count == 0)
+                {
+                    if (cache.classPlans.TryGetValue(classId, out RuntimeClassPlan? plain))
+                        return plain;
+                }
+                else if (cache.constructedClassPlans.TryGetValue(
+                    (classId, new GenericBindingsKey(classArguments)),
+                    out RuntimeClassPlan? constructed))
+                {
+                    return constructed;
+                }
+            }
+            return ResolveRuntimeClassPlan(
+                client,
+                classId,
+                NeoGenericResolution.SlotRowEnv(client, slot, ownerEnv, stamp, classId),
+                classArguments);
         }
 
         /// <param name="ownerPath">
@@ -10170,13 +10208,13 @@ namespace NeoCompose.Runtime
             Dictionary<string, TypeBinding>? stamp = (member.defaultValue as ObjectMemberValueBase)?.genericBindings;
             IReadOnlyDictionary<string, TypeBinding>? classArguments =
                 client.SlotClassArguments(member, effectiveClassId, stamp);
-            RuntimeClassPlan classPlan = classArguments is null
-                ? ResolveRuntimeClassPlan(client, effectiveClassId)
-                : ResolveRuntimeClassPlan(
-                    client,
-                    effectiveClassId,
-                    NeoGenericResolution.SlotRowEnv(client, member, env, stamp, effectiveClassId),
-                    classArguments);
+            RuntimeClassPlan classPlan = ResolveSlotClassPlan(
+                client,
+                member,
+                effectiveClassId,
+                env,
+                stamp,
+                classArguments);
             // A constructed slot admits the default's class as the server's
             // default construction does, once its params are known bound.
             if (member.DeclaredInterfaceId is null && member.classArguments is { Count: > 0 })
@@ -10304,11 +10342,15 @@ namespace NeoCompose.Runtime
             // The clone takes this dictionary and adds its defaulted members.
             var result = new Dictionary<string, string>((source.value?.Count ?? 0) + plan.defaultedMemberCount);
             IReadOnlyDictionary<string, NeoGenericEnvEntry> env = plan.genericEnv;
+            // Nothing runs between two keys the source omits, so a source
+            // that could not answer one is not asked again for the next.
+            bool sourceIsBare = false;
             foreach (MergedSchemaEntry entry in plan.schema)
             {
-                MemberValue? sourceRow = client.ResolveClassChildRow(
+                MemberValue? sourceRow = client.ResolveClonedClassChildRow(
                     source,
-                    entry.schemaKey);
+                    entry.schemaKey,
+                    ref sourceIsBare);
                 if (sourceRow is null && source.value?.TryGetValue(entry.schemaKey, out string sourceValueId) == true)
                     throw new InvalidOperationException($"Class default '{path}.{entry.schemaKey}' references missing value '{sourceValueId}'.");
                 if (sourceRow is null || sourceRow.IsRemoved)
@@ -10641,13 +10683,13 @@ namespace NeoCompose.Runtime
                         var classArguments = client.SlotClassArguments(classMember, classId, sourceValue.genericBindings);
                         // The clone's environment reads the slot's arguments
                         // in the owner's (env), as the server clone does.
-                        RuntimeClassPlan classPlan = classArguments is null
-                            ? ResolveRuntimeClassPlan(client, classId)
-                            : ResolveRuntimeClassPlan(
-                                client,
-                                classId,
-                                NeoGenericResolution.SlotRowEnv(client, classMember, env, sourceValue.genericBindings, classId),
-                                classArguments);
+                        RuntimeClassPlan classPlan = ResolveSlotClassPlan(
+                            client,
+                            classMember,
+                            classId,
+                            env,
+                            sourceValue.genericBindings,
+                            classArguments);
                         ObjectMemberValue clone = CreateWritableClassValueRow(
                             client,
                             classId,

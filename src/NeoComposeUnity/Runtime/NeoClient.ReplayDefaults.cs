@@ -83,6 +83,10 @@ namespace NeoCompose.Runtime
 
             internal bool Projects(string id) => projection?.Ids.Contains(id) == true;
 
+            /// <summary>Whether <see cref="TryGetChild"/> can answer for this class row once it has been asked.</summary>
+            internal bool Holds(string id) =>
+                classes.ContainsKey(id) || projection?.Expansion.ClassChildren.ContainsKey(id) == true;
+
             internal void Invalidate(string id)
             {
                 if (projection?.Readers.TryGetValue(id, out var readers) == true)

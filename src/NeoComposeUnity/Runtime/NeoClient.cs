@@ -6097,6 +6097,55 @@ namespace NeoCompose.Runtime
             return ResolveValueRow(childId);
         }
 
+        /// <summary>
+        /// <see cref="ResolveClassChildRow"/> for a clone that reads every key
+        /// of one stored class row in turn. A key the row omits is answered by
+        /// a replay in progress or by the row's own expansion, and a row with
+        /// neither is asked to expand again for each such key, which costs a
+        /// placement inference every time. <paramref name="bare"/> remembers
+        /// that the row had neither for the previous key. It holds only while
+        /// nothing else runs: the caller must do no work between a call that
+        /// returns null and the next call for the same row.
+        /// </summary>
+        internal MemberValue? ResolveClonedClassChildRow(
+            ObjectMemberValue row,
+            string schemaKey,
+            ref bool bare)
+        {
+            if (bare)
+            {
+                string? storedId = null;
+                row.value?.TryGetValue(schemaKey, out storedId);
+                if (string.IsNullOrWhiteSpace(storedId)
+                    && !TryGetConstructorSettledAggregateChildValueId(row, schemaKey, out _))
+                {
+                    if (VerifiesReplayShortcuts && ResolveClassChildRow(row, schemaKey) is not null)
+                    {
+                        throw new System.InvalidOperationException(
+                            $"Class row '{row.id}' gained a child at '{schemaKey}' while a clone read its keys.");
+                    }
+                    return null;
+                }
+            }
+            MemberValue? child = ResolveClassChildRow(row, schemaKey);
+            bare = child is null && HasNoVirtualClassChildren(row.id);
+            return child;
+        }
+
+        /// <summary>Whether no replay in progress and no installed expansion answers any key of a class row.</summary>
+        private bool HasNoVirtualClassChildren(string id)
+        {
+            // A candidate replay prepares its roots by rules of its own.
+            if (candidateReplay is not null)
+                return false;
+            for (var graph = replayDefaultGraph; graph is not null; graph = graph.Parent)
+            {
+                if (graph.Holds(id))
+                    return false;
+            }
+            return !TryResolveVirtualClassChildren(id, out _) && !virtualValues.ContainsKey(id);
+        }
+
         /// <summary>The id of the row <paramref name="row"/> holds at <paramref name="schemaKey"/>, stored, settled or virtual.</summary>
         private string? ClassChildValueId(ObjectMemberValue row, string schemaKey)
         {

@@ -1983,8 +1983,10 @@ namespace NeoCompose.Runtime
             var replayArguments = new List<NeoDeclaredConstructorArgument>();
             // Replay's arguments arrive closed (stamp over placement), and
             // the server's virtual-instance graph reads them with no owner env.
+            // A class with no arguments has one such environment, which the
+            // construction below resolves from the same cache.
             IReadOnlyDictionary<string, NeoGenericEnvEntry> genericEnv =
-                NeoGenericResolution.ResolveInstanceEnv(
+                NeoGeneratedTypesSupport.ResolveRuntimeInstanceEnv(
                     this,
                     root.classId!,
                     classArguments);
