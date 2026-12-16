@@ -2319,6 +2319,8 @@ namespace NeoCompose.Runtime
             // own fields already has the placement ArgumentRow would keep.
             bool replay = client.IsReplayingVirtualInstance;
             bool needsPlacement = false;
+            bool scannedFields = false;
+            HashSet<string>? fieldIds = null;
             for (int i = 0; i < constructor.argumentTypes.Length; i++)
             {
                 FunctionArgumentTypeInfo parameter = constructor.argumentTypes[i];
@@ -2328,9 +2330,18 @@ namespace NeoCompose.Runtime
                 {
                     root.constructorArgs.TryGetValue(NeoClient.ConstructorParameterId(constructor, i), out JToken? token);
                     if (NeoClient.ConstructorArgumentRowId(token) is not string id
-                        || client.IsAuthoredClassOwnedBy(id, NeoValueOwnership.Asset)
-                        || (client.InfersCommittedParents && root.value?.ContainsValue(id) == true))
+                        || client.IsAuthoredClassOwnedBy(id, NeoValueOwnership.Asset))
                         continue;
+                    if (client.InfersCommittedParents && root.value is { } fields)
+                    {
+                        // One argument scans the fields. A second indexes
+                        // them, so a wide constructor stays linear.
+                        if (scannedFields)
+                            fieldIds ??= new HashSet<string>(fields.Values, StringComparer.Ordinal);
+                        scannedFields = true;
+                        if (fieldIds?.Contains(id) ?? fields.ContainsValue(id))
+                            continue;
+                    }
                 }
                 needsPlacement = true;
                 break;
