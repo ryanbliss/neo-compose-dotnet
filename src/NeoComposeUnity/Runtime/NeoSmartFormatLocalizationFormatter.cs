@@ -42,6 +42,10 @@ namespace NeoCompose.Runtime
 #if UNITY_7000_0_OR_NEWER
             if (legacyFormat is not null)
                 return legacyFormat(value, arguments);
+            // Unity 7 changed the escape character. Keep the existing doubled braces
+            // for argument-free text without enabling compatibility mode for smart templates.
+            if ((arguments == null || arguments.Count == 0) && (value.Contains("{{") || value.Contains("}}")))
+                return string.Format(value, System.Array.Empty<object>());
 #endif
             return arguments is null
                 ? formatter!.Format(value)
