@@ -147,7 +147,7 @@ namespace NeoCompose.Runtime
                 if (exception is not NeoComposeNotSignedInException)
                     Debug.LogWarning(
                         "[NeoCompose] Could not load the cloud user file; keeping the local copy. " +
-                        $"{exception.GetType().Name}: {exception.Message}");
+                        $"{NeoDiagnostic.NameOf(exception)}: {exception.Message}");
                 return UserFileQuery.Failed;
             }
         }
@@ -369,7 +369,7 @@ namespace NeoCompose.Runtime
             {
                 Debug.LogWarning(
                     "[NeoCompose] Could not replace the user file's content. " +
-                    $"{exception.GetType().Name}: {exception.Message}");
+                    $"{NeoDiagnostic.NameOf(exception)}: {exception.Message}");
             }
         }
 

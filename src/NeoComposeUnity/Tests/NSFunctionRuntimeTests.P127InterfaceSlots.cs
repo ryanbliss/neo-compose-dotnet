@@ -261,7 +261,7 @@ namespace NeoCompose.Tests
             var pending = new List<NeoDeferredFunction<int>>();
             client.RegisterDeferredNativeFunctionInvokers(new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
             {
-                [native.id] = (_, _, _, _, handle) => pending.Add(NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<int>>(handle, native.name)),
+                [native.id] = (_, _, _, _, handle) => pending.Add(NeoDeferredFunction<int>.From(handle)),
             });
             var context = new NSGetterEvaluator.Context(client, null, null);
             object target = NSGetterEvaluator.ResolveValueIfId("receiver-value", context)!;
@@ -524,7 +524,7 @@ namespace NeoCompose.Tests
             });
             client.RegisterDeferredNativeFunctionInvokers(new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
             {
-                [native.id] = (_, _, _, _, handle) => NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<int>>(handle, native.name).Complete(52)
+                [native.id] = (_, _, _, _, handle) => NeoDeferredFunction<int>.From(handle).Complete(52)
             });
             object receiver = SlotReceiver(client);
             if (deferred)

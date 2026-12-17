@@ -909,7 +909,7 @@ namespace NeoCompose.Runtime
             {
                 throw new System.InvalidOperationException(
                     $"Cannot write field '{field}' on {wrapperName} because the owning "
-                    + $"{owner.GetType().Name} value is read-only.");
+                    + $"{NeoDiagnostic.NameOf(owner)} value is read-only.");
             }
 
             if (node is not TWritable writable)

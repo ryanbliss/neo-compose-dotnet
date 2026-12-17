@@ -866,8 +866,8 @@ namespace NeoCompose.Runtime
         private sealed class CommitResponseWire
         {
             public string kind = "";
-            public RemoteGameSave? save;
-            public RemoteGameSave? serverHead;
+            public RemoteGameSave? save = default;
+            public RemoteGameSave? serverHead = default;
             public string customId = "";
             public string targetSnapshotId = "";
         }
@@ -875,7 +875,7 @@ namespace NeoCompose.Runtime
         private sealed class CloneResponseWire
         {
             public string kind = "";
-            public RemoteGameSave? save;
+            public RemoteGameSave? save = default;
             public string customId = "";
             public string targetSnapshotId = "";
         }
@@ -883,23 +883,23 @@ namespace NeoCompose.Runtime
         private sealed class TransitionStatusWire
         {
             public string kind = "";
-            public RemoteGameSave? save;
+            public RemoteGameSave? save = default;
             public string customId = "";
             public string targetSnapshotId = "";
-            public long snapshotRevision;
+            public long snapshotRevision = default;
             public string resumeToken = "";
-            public string? error;
+            public string? error = default;
         }
 
         private sealed class LivePatchResponseWire
         {
             public string kind = "";
             public string snapshotId = "";
-            public long snapshotRevision;
-            public NeoTimestamp synchronizedAt;
+            public long snapshotRevision = default;
+            public NeoTimestamp synchronizedAt = default;
             public List<GameSaveRecordDescriptor> changedDescriptors = new();
-            public GameSaveSnapshotRevisionSignal? serverHead;
-            public GameSaveRecordConflict? conflict;
+            public GameSaveSnapshotRevisionSignal? serverHead = default;
+            public GameSaveRecordConflict? conflict = default;
         }
 
         private sealed class SnapshotListWire

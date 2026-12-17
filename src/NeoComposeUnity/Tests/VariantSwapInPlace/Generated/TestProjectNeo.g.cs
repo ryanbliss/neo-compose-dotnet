@@ -13,6 +13,17 @@ namespace NeoCompose.Tests.VariantSwapInPlace
 {
     public sealed partial class TestProjectNeo : NeoProjectClient
     {
+        [UnityEditor.InitializeOnLoadMethod]
+        private static void RegisterEnums()
+        {
+            NeoEnumOptions<NeoCellPatternExcluding>.Register(NeoCellPatternExcludingOptions.FromOptionId, NeoCellPatternExcludingOptions.OptionId);
+            NeoEnumOptions<NeoSelectorRefreshKind>.Register(NeoSelectorRefreshKindOptions.FromOptionId, NeoSelectorRefreshKindOptions.OptionId);
+            NeoEnumOptions<NeoSmartTileCollider>.Register(NeoSmartTileColliderOptions.FromOptionId, NeoSmartTileColliderOptions.OptionId);
+            NeoEnumOptions<NeoSmartTileCondition>.Register(NeoSmartTileConditionOptions.FromOptionId, NeoSmartTileConditionOptions.OptionId);
+            NeoEnumOptions<NeoSmartTileOutput>.Register(NeoSmartTileOutputOptions.FromOptionId, NeoSmartTileOutputOptions.OptionId);
+            NeoEnumOptions<NeoSmartTileTransform>.Register(NeoSmartTileTransformOptions.FromOptionId, NeoSmartTileTransformOptions.OptionId);
+        }
+
         public static TestProjectNeo Instance { get; private set; } = null!;
 
         internal static TestProjectNeo RequireInstance() => Instance ?? throw new InvalidOperationException("TestProjectNeo.Instance has not been initialized.");

@@ -13,6 +13,25 @@ namespace NeoCompose.Tests.GenericBoundListIndex
 {
     public sealed partial class TestProjectNeo : NeoProjectClient
     {
+        [UnityEditor.InitializeOnLoadMethod]
+        private static void RegisterProjections()
+        {
+            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericBoundListIndex.StatusEffects<Burn>>(
+                global::NeoCompose.Tests.GenericBoundListIndex.StatusEffects<Burn>.Create,
+                global::NeoCompose.Tests.GenericBoundListIndex.StatusEffects<Burn>.CreateWritable,
+                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "c7ca8c6b-c907-45e7-a675-0801dc157d5c"), new Dictionary<string, TypeBinding> { ["f2b05aef-104e-4f71-8c79-bb4cad3dade6"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "5acc9018-4fc6-487b-b877-84e6ecad6764")) }));
+            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericBoundListIndex.StatusEffects<StatusEffectBase>>(
+                global::NeoCompose.Tests.GenericBoundListIndex.StatusEffects<StatusEffectBase>.Create,
+                global::NeoCompose.Tests.GenericBoundListIndex.StatusEffects<StatusEffectBase>.CreateWritable,
+                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "c7ca8c6b-c907-45e7-a675-0801dc157d5c"), new Dictionary<string, TypeBinding> { ["f2b05aef-104e-4f71-8c79-bb4cad3dade6"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "ed920793-41b6-4775-9566-33647a0c7c71")) }));
+            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericBoundListIndex.TypeProbe<NeoSet<string>>>(
+                global::NeoCompose.Tests.GenericBoundListIndex.TypeProbe<NeoSet<string>>.Create,
+                global::NeoCompose.Tests.GenericBoundListIndex.TypeProbe<NeoSet<string>>.CreateWritable,
+                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "56789792-6459-447a-8005-40d79b9d13b3"), new Dictionary<string, TypeBinding> { ["0ec92258-a094-47bd-b631-9a9a14c6c1ed"] = TypeBinding.Closed(new TypeHead(MemberKind.Set, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.String, true)) }) }));
+            NeoGenericBindings.RegisterSet<string>();
+            global::NeoCompose.Runtime.NeoEnumOptions<StatusEffectKind>.Register(StatusEffectKindOptions.FromOptionId, StatusEffectKindOptions.OptionId);
+        }
+
         public static TestProjectNeo Instance { get; private set; } = null!;
 
         internal static TestProjectNeo RequireInstance() => Instance ?? throw new InvalidOperationException("TestProjectNeo.Instance has not been initialized.");

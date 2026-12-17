@@ -394,6 +394,7 @@ namespace NeoCompose.Tests
             Assert.AreEqual(789, view.GetValueOrDefault(-7));
             Assert.AreEqual(456, view.GetValueOrDefault(42, 456));
             Assert.IsFalse(view.ContainsValue(123));
+            NeoGenericBindings.RegisterDictionary<int, int>();
             var codec = NeoGenericBindings.Resolve<NeoReadOnlyDictionary<int, int>>(client, node);
             Assert.AreEqual(789, codec.Read(node)[-7]);
             var contract = NeoGenericBindings.Resolve<IReadOnlyDictionary<int, int>>(client, node);

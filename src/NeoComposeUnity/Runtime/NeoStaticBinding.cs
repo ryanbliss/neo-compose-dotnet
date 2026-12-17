@@ -171,7 +171,7 @@ namespace NeoCompose.Runtime
             if (resolved is not TNode typed)
             {
                 throw new System.InvalidOperationException(
-                    $"Static member '{member.name}' resolved {resolved.GetType().Name}; generated code expected {typeof(TNode).Name}.");
+                    $"Static member '{member.name}' resolved {NeoDiagnostic.NameOf(resolved)}; generated code expected {NeoDiagnostic.NameOf(typeof(TNode))}.");
             }
             node = typed;
             return true;
@@ -209,7 +209,7 @@ namespace NeoCompose.Runtime
             if (empty is not TNode typed)
             {
                 throw new System.InvalidOperationException(
-                    $"Static member '{member.name}' empty view resolved {empty.GetType().Name}; generated code expected {typeof(TNode).Name}.");
+                    $"Static member '{member.name}' empty view resolved {NeoDiagnostic.NameOf(empty)}; generated code expected {NeoDiagnostic.NameOf(typeof(TNode))}.");
             }
             return typed;
         }

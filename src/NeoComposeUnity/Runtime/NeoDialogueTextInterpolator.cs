@@ -117,7 +117,7 @@ namespace NeoCompose.Runtime
                 return "list";
             if (value is IDictionary<string, object?>)
                 return "object";
-            return value.GetType().Name;
+            return NeoDiagnostic.NameOf(value);
         }
     }
 }

@@ -366,7 +366,7 @@ namespace NeoCompose.Runtime
                 ListMember l => l.entryMemberId,
                 DictionaryMember d => d.entryMemberId,
                 _ => throw new System.NotSupportedException(
-                    $"Lookup target must be List or Dictionary; got {targetMember.GetType().Name}"),
+                    $"Lookup target must be List or Dictionary; got {NeoDiagnostic.NameOf(targetMember)}"),
             };
             if (!client.TryGetMember(entryMemberId, out Member? entryMember))
             {

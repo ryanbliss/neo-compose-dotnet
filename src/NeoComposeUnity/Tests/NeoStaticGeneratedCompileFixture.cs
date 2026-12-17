@@ -13,6 +13,12 @@ namespace NeoCompose.StaticCompileFixture
 {
     public sealed class StaticCompileSmokeNeo : NeoProjectClient
     {
+        [UnityEditor.InitializeOnLoadMethod]
+        private static void RegisterEnums()
+        {
+            NeoEnumOptions<SmokeDirection>.Register(SmokeDirectionOptions.FromOptionId, SmokeDirectionOptions.OptionId);
+        }
+
         public static StaticCompileSmokeNeo Instance { get; private set; } = null!;
 
         internal static StaticCompileSmokeNeo RequireInstance() => Instance ?? throw new InvalidOperationException("StaticCompileSmokeNeo.Instance has not been initialized.");
@@ -86,7 +92,7 @@ namespace NeoCompose.StaticCompileFixture
                     throw new NeoFunctionHandlerMissingException(
                         "Cannot invoke static deferred Function 'Wait' because SmokeRules.StaticFunctionHandler is not set.");
                 }
-                var typedDeferred = NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction>(deferred, "Wait");
+                var typedDeferred = NeoDeferredFunction.From(deferred);
                 global::NeoCompose.StaticCompileFixture.SmokeRules.StaticFunctionHandler.Wait(typedDeferred);
                 },
             };

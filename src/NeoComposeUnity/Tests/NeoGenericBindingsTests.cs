@@ -119,6 +119,7 @@ namespace NeoCompose.Tests
             var card = client.save.Get<NeoMemberClassWritable>("Card");
             var listNode = card.GetOrCreateCollection<NeoMemberListWritable>("Values");
 
+            NeoGenericBindings.RegisterList<float>();
             var codec = NeoGenericBindings.Resolve<NeoList<float>>(client, listNode);
             Assert.AreEqual(MemberKind.List, codec.Kind);
 

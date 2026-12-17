@@ -142,7 +142,7 @@ namespace NeoCompose.Runtime.NeoScript
                     return false;
                 default:
                     throw new NotSupportedException(
-                        $"Unsupported NeoScript instruction {instruction.GetType().Name}.");
+                        $"Unsupported NeoScript instruction {NeoDiagnostic.NameOf(instruction)}.");
             }
         }
 
@@ -310,7 +310,7 @@ namespace NeoCompose.Runtime.NeoScript
                     return false;
                 default:
                     throw new NotSupportedException(
-                        $"Unsupported NeoScript pointer {pointer.GetType().Name}.");
+                        $"Unsupported NeoScript pointer {NeoDiagnostic.NameOf(pointer)}.");
             }
         }
 
@@ -330,7 +330,7 @@ namespace NeoCompose.Runtime.NeoScript
                 BooleanOperation boolean =>
                     AnyPointer(boolean.expression, predicate),
                 _ => throw new NotSupportedException(
-                    $"Unsupported NeoScript operation {operation.GetType().Name}."),
+                    $"Unsupported NeoScript operation {NeoDiagnostic.NameOf(operation)}."),
             };
 
         private static bool AnyPointer(
@@ -449,7 +449,7 @@ namespace NeoCompose.Runtime.NeoScript
                             && AnyPointer(apply.info.rowPointer, predicate));
                 default:
                     throw new NotSupportedException(
-                        $"Unsupported NeoScript function {function.GetType().Name}.");
+                        $"Unsupported NeoScript function {NeoDiagnostic.NameOf(function)}.");
             }
         }
 

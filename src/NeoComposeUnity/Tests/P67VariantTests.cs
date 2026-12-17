@@ -737,16 +737,13 @@ namespace NeoCompose.Tests
         }
 
         // -------------------------------------------------------------------
-        // Reflection seam behind Initialize().
+        // Registered factory behind Initialize().
         // -------------------------------------------------------------------
 
         [Test]
-        public void Materialize_FindsTheGeneratedInternalWritableFactory()
+        public void Materialize_UsesTheRegisteredWritableFactory()
         {
-            // Regression: the lookup asked for a PUBLIC method taking
-            // NeoMemberClass, but every generated factory is
-            // `internal static X CreateWritable(NeoClient, NeoMemberClassWritable)`.
-            // Both mismatched, so Initialize() threw for every generated T.
+            NeoGeneratedTypesSupport.RegisterClass<Hero>(Hero.Create, Hero.CreateWritable);
             NeoClient client = LoadClient();
             Hero hero = RequireHero(client);
 

@@ -3856,7 +3856,7 @@ namespace NeoCompose.Runtime
                 PartialLeafMemberValue => throw new InvalidOperationException(
                     "Animation '~partial' structured-leaf rows are path segments into the leaf's fields, not leaf payloads: they are composed against the leaf's current value at apply time."),
                 _ => throw new InvalidOperationException(
-                    $"Unsupported animation payload row '{row.GetType().Name}'."),
+                    $"Unsupported animation payload row '{NeoDiagnostic.NameOf(row)}'."),
             };
             return NeoValueWritePayload.FromValue(value);
         }

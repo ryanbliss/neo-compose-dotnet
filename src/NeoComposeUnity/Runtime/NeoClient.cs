@@ -613,7 +613,7 @@ namespace NeoCompose.Runtime
                 Debug.LogWarning(
                     "[NeoCompose] Live auto-save failed; the change is still staged locally " +
                     $"and retries on the next save-value write. " +
-                    $"{exception.GetType().Name}: {exception.Message}");
+                    $"{NeoDiagnostic.NameOf(exception)}: {exception.Message}");
             }
             finally
             {
@@ -6902,7 +6902,7 @@ namespace NeoCompose.Runtime
                     value = (JObject?)p.value?.DeepClone(),
                 },
                 _ => throw new System.InvalidOperationException(
-                    $"Unsupported save value row type '{row.GetType().Name}'."),
+                    $"Unsupported save value row type '{NeoDiagnostic.NameOf(row)}'."),
             };
             CopyRowIdentity(row, clone, sharesArgumentTokens);
             return clone;
@@ -8669,7 +8669,7 @@ namespace NeoCompose.Runtime
                 generatedWritableClassFactories!.TryGetValue(id, out var writable);
                 return (create, writable);
             }
-            return NeoGeneratedTypesSupport.RuntimeClassFactories(type);
+            return NeoGeneratedTypesSupport.RegisteredClassFactories(type);
         }
 
         internal bool HasGeneratedClassFactories => generatedReadOnlyClassFactories is not null
@@ -8960,7 +8960,7 @@ namespace NeoCompose.Runtime
                         }
                         completion.TrySetException(
                             new NeoDeferredFunctionRuntimeError(
-                                $"Deferred Function '{memberId}' completed with {value.GetType().Name}, expected {typeof(T).Name}."));
+                                $"Deferred Function '{memberId}' completed with {NeoDiagnostic.NameOf(value)}, expected {NeoDiagnostic.NameOf(typeof(T))}."));
                     },
                     fail: exception =>
                     {
@@ -10816,7 +10816,7 @@ namespace NeoCompose.Runtime
             if (member is not ClassMember)
             {
                 throw new System.InvalidOperationException(
-                    $"Project field '{projectFieldName}' must reference a Class member, but '{memberId}' is {member.GetType().Name}.");
+                    $"Project field '{projectFieldName}' must reference a Class member, but '{memberId}' is {NeoDiagnostic.NameOf(member)}.");
             }
         }
 

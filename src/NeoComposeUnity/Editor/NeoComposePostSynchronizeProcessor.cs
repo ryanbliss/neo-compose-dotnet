@@ -7,7 +7,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Threading;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
@@ -165,19 +164,14 @@ namespace NeoCompose.Unity.Editor
             }
             catch (Exception exception)
             {
-                // Constructing a project generated before CLI 0.106.0 can still
-                // wrap its exception. Keep the context of task and preview failures.
-                Exception diagnostic = exception is TargetInvocationException
-                    ? exception.GetBaseException()
-                    : exception;
                 if (IsAuthoritative(generation.GenerationId))
                 {
                     generation.Status = NeoPostSynchronizeGenerationStatus.Failed;
-                    generation.Error = diagnostic.Message;
+                    generation.Error = exception.Message;
                     Persistence.Save(generation);
                     SetStatus(
                         "Synchronized, but post-sync validation failed: " +
-                        diagnostic.Message,
+                        exception.Message,
                         MessageType.Error);
                 }
                 Debug.LogError(exception);

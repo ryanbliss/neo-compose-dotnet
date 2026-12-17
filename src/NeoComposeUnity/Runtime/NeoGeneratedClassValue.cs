@@ -331,7 +331,7 @@ namespace NeoCompose.Runtime
             if (value.attachedId is string attached && (attachedRegistryKey is not null || isDisposed))
                 return attached;
             if (isDisposed)
-                throw new ObjectDisposedException(GetType().Name);
+                throw new ObjectDisposedException(NeoDiagnostic.NameOf(this));
             string id = NSGetterEvaluator.AttachDetached(value, null);
             if (attachedRegistryKey is null)
             {
@@ -489,7 +489,7 @@ namespace NeoCompose.Runtime
             if (!IsReadOnly)
                 return;
             throw new InvalidOperationException(
-                $"Cannot write generated Neo member '{memberName}' because this {GetType().Name} value is read-only.");
+                $"Cannot write generated Neo member '{memberName}' because this {NeoDiagnostic.NameOf(this)} value is read-only.");
         }
 
         public bool TryWritable<TWritable>(out TWritable writable)
@@ -575,7 +575,7 @@ namespace NeoCompose.Runtime
             if (next is null)
             {
                 throw new InvalidOperationException(
-                    $"Cannot retarget generated value '{GetType().Name}' to non-class member '{member.id}'.");
+                    $"Cannot retarget generated value '{NeoDiagnostic.NameOf(this)}' to non-class member '{member.id}'.");
             }
 
             storedViews?.Clear();

@@ -4,7 +4,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using UnityEngine;
 
 namespace NeoCompose.Runtime
@@ -34,7 +33,6 @@ namespace NeoCompose.Runtime
             this.readOnlyFactories = readOnlyFactories;
             this.writableFactories = writableFactories;
             ClassIdsByType = classIdsByType;
-            client.TypeArguments.HasValueAccessors = registeredProjects.ContainsKey(GetType());
             client.RegisterGeneratedClassFactories(readOnlyFactories, writableFactories);
         }
 
@@ -86,11 +84,7 @@ namespace NeoCompose.Runtime
         internal static Type? FindProjectType(string? configuredNamespace, bool allowFallback)
         {
             Type? first = null;
-#if UNITY_EDITOR
-            foreach (Type type in UnityEditor.TypeCache.GetTypesDerivedFrom<NeoProjectClient>())
-#else
             foreach (Type type in registeredProjects.Keys)
-#endif
             {
                 if (type.IsAbstract || type.ContainsGenericParameters)
                     continue;
@@ -114,18 +108,7 @@ namespace NeoCompose.Runtime
         {
             if (registeredProjects.TryGetValue(projectType, out var create))
                 return create(client);
-#if UNITY_EDITOR
-            // The editor can open a project generated before RegisterProject was emitted.
-            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-            ConstructorInfo? constructor = projectType.GetConstructor(
-                flags,
-                binder: null,
-                types: new[] { typeof(NeoClient), typeof(NeoDialogueRuntimeOptions) },
-                modifiers: null);
-            if (constructor != null)
-                return (NeoProjectClient)constructor.Invoke(new object?[] { client, null });
-#endif
-            throw new InvalidOperationException($"No factory for '{projectType.FullName}'. Regenerate the project with Neo CLI 0.106.0 or newer.");
+            throw new InvalidOperationException($"No factory for '{NeoDiagnostic.FullNameOf(projectType)}'. Regenerate the project with Neo CLI 0.107.0 or newer.");
         }
     }
 }

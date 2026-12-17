@@ -142,8 +142,7 @@ namespace NeoCompose.Runtime
     /// Marks a C# enum as a Neo enum. <see cref="Options"/> is the static class
     /// that converts it to and from option ids, through a
     /// <c>FromOptionId(string)</c> method and an <c>OptionId(this TEnum)</c>
-    /// extension. Generated enums and the SDK's own carry it, so the runtime
-    /// can convert a value it only knows by type.
+    /// extension. The generated project registers both conversions directly.
     /// </summary>
     [AttributeUsage(AttributeTargets.Enum)]
     public sealed class NeoEnumAttribute : Attribute
@@ -178,37 +177,22 @@ namespace NeoCompose.Runtime
                 NeoEnumOptions<System.Globalization.DigitShapes>.Register(NeoDigitShapesOptions.FromOptionId, NeoDigitShapesOptions.OptionId);
         }
 
-        private static Func<string, TEnum>? fromOptionId;
-        private static Func<TEnum, string>? toOptionId;
-
-        public static Func<string, TEnum>? FromOptionId => fromOptionId ?? Discovered.From;
-        public static Func<TEnum, string>? ToOptionId => toOptionId ?? Discovered.To;
+        public static Func<string, TEnum>? FromOptionId
+        {
+            get; private set;
+        }
+        public static Func<TEnum, string>? ToOptionId
+        {
+            get; private set;
+        }
 
         /// <summary>Registers both directions once from the generated project.</summary>
         public static void Register(Func<string, TEnum> from, Func<TEnum, string> to)
         {
-            fromOptionId = from;
-            toOptionId = to;
+            FromOptionId = from;
+            ToOptionId = to;
             NeoScriptValueMarshaller.RegisterEnum<TEnum>();
             NeoGenericBindings.RegisterEnum<TEnum>();
-        }
-
-        // Attribute-only enums supplied by a host have no generated registration.
-        private static class Discovered
-        {
-            internal static readonly Func<string, TEnum>? From;
-            internal static readonly Func<TEnum, string>? To;
-
-            static Discovered()
-            {
-                Type? options = ((NeoEnumAttribute?)Attribute.GetCustomAttribute(typeof(TEnum), typeof(NeoEnumAttribute)))?.Options;
-                if (options is null)
-                    return;
-                From = (Func<string, TEnum>?)options.GetMethod("FromOptionId", new[] { typeof(string) })
-                    ?.CreateDelegate(typeof(Func<string, TEnum>));
-                To = (Func<TEnum, string>?)options.GetMethod("OptionId", new[] { typeof(TEnum) })
-                    ?.CreateDelegate(typeof(Func<TEnum, string>));
-            }
         }
 
         internal static string? BoxedOptionId(object value)
@@ -266,7 +250,7 @@ namespace NeoCompose.Runtime
                     return optionId;
             }
             throw new InvalidOperationException(
-                $"{typeof(TEnum).Name} declares no option for this value, and no option id was read for it.");
+                $"{NeoDiagnostic.NameOf(typeof(TEnum))} declares no option for this value, and no option id was read for it.");
         }
     }
 
@@ -284,6 +268,11 @@ namespace NeoCompose.Runtime
         /// </summary>
         public static NeoDelegateValue? DelegateValue(Delegate? value) =>
             NeoMemberDelegate.PersistedBindingOf(value);
+
+        // A C# method group carries the actual override and receiver. Inspect
+        // only methods that are subscribed, once each, without instantiating
+        // every possible receiver or building a project-wide method table.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<System.Reflection.MethodInfo, NeoMemberMethodAttribute> listenerStamps = new();
 
         /// <summary>
         /// Resolves the listener a C# <c>+=</c> supplied to the member target
@@ -322,9 +311,9 @@ namespace NeoCompose.Runtime
                 throw new NeoActionListenerException(
                     "Cannot subscribe a combined multicast delegate to an NSAction member; subscribe each Neo member method on its own so every listener keeps a removable identity.");
             }
-            var stamp = (NeoMemberMethodAttribute?)Attribute.GetCustomAttribute( // neo-terminology-audit: allow-line legacy-attribute-domain-word -- System.Attribute reflection over the C# [NeoMemberMethod] attribute, not a Neo domain concept
-                listener.Method,
-                typeof(NeoMemberMethodAttribute));
+            // A null stamp is cached too, for delegates read from a slot or supplied by a host.
+            var stamp = listenerStamps.GetValue(listener.Method, static method =>
+                (NeoMemberMethodAttribute)Attribute.GetCustomAttribute(method, typeof(NeoMemberMethodAttribute))!); // neo-terminology-audit: allow-line legacy-attribute-domain-word -- CLR metadata on a subscribed C# method group.
             if (stamp is not null)
             {
                 return OwnerCanonicalListener(
@@ -343,10 +332,10 @@ namespace NeoCompose.Runtime
             if (persisted is not null)
             {
                 throw new NeoActionListenerException(
-                    $"Delegate '{listener.Method.Name}' was read from an NSDelegate member holding a closure, which has no identity to deduplicate or remove by. Subscribe the NSDelegate member itself so the action indirects through it.");
+                    $"Delegate '{NeoDiagnostic.NameOf(listener.Method)}' was read from an NSDelegate member holding a closure, which has no identity to deduplicate or remove by. Subscribe the NSDelegate member itself so the action indirects through it.");
             }
             throw new NeoActionListenerException(
-                $"Delegate '{listener.Method.Name}' is not a Neo listener. A listener must be a generated Function/NSFunction method group or a delegate obtained from Neo data — a native lambda has no data representation and cannot be persisted as a subscription.");
+                $"Delegate '{NeoDiagnostic.NameOf(listener.Method)}' is not a Neo listener. A listener must be a generated Function/NSFunction method group or a delegate obtained from Neo data — a native lambda has no data representation and cannot be persisted as a subscription.");
         }
 
         /// <summary>
@@ -399,7 +388,7 @@ namespace NeoCompose.Runtime
                 return generated.valueId;
             }
             throw new NeoActionListenerException(
-                $"Method group for Neo member '{memberId}' is bound to a '{listener.Target.GetType().Name}' receiver rather than a generated Neo value, so it has no valueId to subscribe with.");
+                $"Method group for Neo member '{memberId}' is bound to a '{NeoDiagnostic.NameOf(listener.Target)}' receiver rather than a generated Neo value, so it has no valueId to subscribe with.");
         }
 
         /// <summary>
@@ -1591,7 +1580,26 @@ namespace NeoCompose.Runtime
             return client.GetOrCreateGeneratedClassValue(node, create);
         }
 
-        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, (ReadOnlyClassFactory? Create, WritableClassFactory? CreateWritable)> genericClassFactories = new();
+        // Startup registration replaces the same entries when Play Mode skips domain reload.
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, (ReadOnlyClassFactory Create, WritableClassFactory? Writable)> registeredClasses = new();
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Type Definition, TypeBinding Binding), Type> constructions = new();
+
+        /// <summary>
+        /// Registers typed factories for a generated construction or a handwritten wrapper.
+        /// The open CLR definition scopes the schema binding to its generated assembly.
+        /// </summary>
+        public static void RegisterClass<T>(ReadOnlyClassFactory create, WritableClassFactory? writable = null, TypeBinding? construction = null)
+            where T : NeoGeneratedClassValue
+        {
+            if (construction is not null && !typeof(T).IsConstructedGenericType)
+                throw new ArgumentException("A construction key requires a closed generic class.", nameof(construction));
+            registeredClasses[typeof(T)] = (create, writable);
+            if (construction is not null)
+                constructions[(typeof(T).GetGenericTypeDefinition(), Erased(construction))] = typeof(T);
+        }
+
+        internal static (ReadOnlyClassFactory? Create, WritableClassFactory? CreateWritable) RegisteredClassFactories(Type type) =>
+            registeredClasses.TryGetValue(type, out var factories) ? factories : default;
 
         /// <summary>
         /// A row whose class is generic, as its closed construction: what a
@@ -1620,113 +1628,14 @@ namespace NeoCompose.Runtime
                 bindings[parameter.id] = Erased(NeoTypeBindings.OfEntry(client, entry, env));
             }
             TypeBinding construction = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: classId), bindings);
-            if (GeneratedClassType(client, construction) is not Type closed || !requested.IsAssignableFrom(closed))
+            if (!constructions.TryGetValue((definition, construction), out var closed))
+                throw new InvalidOperationException($"No generated factory for {NeoTypeNames.Of(construction, client.ProjectDataForRuntime)}. Regenerate the project or register this construction with NeoGeneratedTypesSupport.RegisterClass.");
+            if (!requested.IsAssignableFrom(closed))
                 return null;
-            var (create, createWritable) = RuntimeClassFactories(closed);
+            var (create, createWritable) = registeredClasses[closed];
             if (node is NeoMemberClassWritable writable && createWritable is not null)
                 return (NeoGeneratedClassValue)createWritable(client, writable);
-            return create?.Invoke(client, node) as NeoGeneratedClassValue;
-        }
-
-        // A closed generated class uses the writable family for its type
-        // arguments, even when it is read through its read-only interface.
-        private static Type? GeneratedClassType(NeoClient client, TypeBinding binding)
-        {
-            var cache = ClrTypeCache(client).GeneratedClasses;
-            if (!cache.TryGetValue(binding, out var result))
-            {
-                string id = binding.Head!.ClassId!;
-                result = client.TypeArguments.TryGetClassType(id, out Type definition)
-                    ? Construct(client, definition, binding, ClassParameters(client, id), static (c, b) => GeneratedClassArgument(c, b, writable: true))
-                    : null;
-                cache[binding] = result;
-            }
-            return result;
-        }
-
-        private static Type? GeneratedClassArgument(NeoClient client, TypeBinding binding, bool writable)
-        {
-            if (binding.Head is not { } head)
-                return null;
-            switch (head.Type)
-            {
-                case MemberKind.Class:
-                    string id = head.ClassId!;
-                    foreach (var declaration in client.ResolveClassInheritanceChain(id))
-                    {
-                        if (declaration.allowedStorage == NeoMemberStorage.Inherit)
-                            continue;
-                        writable = declaration.allowedStorage switch
-                        {
-                            NeoMemberStorage.Immutable => false,
-                            NeoMemberStorage.Save or NeoMemberStorage.Session or NeoMemberStorage.Writable => true,
-                            _ => writable,
-                        };
-                        break;
-                    }
-                    if (!writable && client.TypeArguments.TryGetReadOnlyClassType(id, out Type contract))
-                        return Construct(client, contract, binding, ClassParameters(client, id), static (c, b) => GeneratedClassArgument(c, b, writable: true));
-                    return GeneratedClassType(client, binding);
-                case MemberKind.Reference when binding.At(0).Head is { Type: MemberKind.Class, ClassId: string targetId }
-                    && !NeoReferenceTypes.IsVariantClass(client, targetId):
-                    return GeneratedClassArgument(client, binding.At(0), writable: false);
-                case MemberKind.Vector2:
-                    return writable ? typeof(NeoVector2) : typeof(NeoReadOnlyVector2);
-                case MemberKind.Vector2Int:
-                    return writable ? typeof(NeoVector2Int) : typeof(NeoReadOnlyVector2Int);
-                case MemberKind.Vector3:
-                    return writable ? typeof(NeoVector3) : typeof(NeoReadOnlyVector3);
-                case MemberKind.Vector3Int:
-                    return writable ? typeof(NeoVector3Int) : typeof(NeoReadOnlyVector3Int);
-                case MemberKind.Color:
-                    return writable ? typeof(NeoColor) : typeof(NeoReadOnlyColor);
-                case MemberKind.List:
-                case MemberKind.Set:
-                case MemberKind.Dictionary:
-                    var entry = binding.At(head.Type == MemberKind.Dictionary ? 1 : 0);
-                    if (head.Type == MemberKind.Set && entry.Head?.Type == MemberKind.DialogueLookup)
-                        return writable ? typeof(NeoDialogueReferenceSet) : typeof(NeoReadOnlyDialogueReferenceSet);
-                    bool writableEntry = writable && (head.Type != MemberKind.Set || entry.Head?.Type == MemberKind.Class);
-                    if (GeneratedClassArgument(client, entry, writableEntry) is not Type element)
-                        return null;
-                    if (head.Type == MemberKind.List)
-                        return (writable ? typeof(NeoList<>) : typeof(NeoReadOnlyList<>)).MakeGenericType(element);
-                    if (head.Type == MemberKind.Set)
-                    {
-                        if (entry.Head?.Type == MemberKind.Reference)
-                            return (writable ? typeof(NeoLookupSet<>) : typeof(NeoReadOnlyLookupSet<>)).MakeGenericType(element);
-                        if (entry.Head?.Type == MemberKind.Enum)
-                            return (writable ? typeof(NeoEnumSet<>) : typeof(NeoReadOnlyEnumSet<>)).MakeGenericType(element);
-                        return (writable ? typeof(NeoSet<>) : typeof(NeoReadOnlySet<>)).MakeGenericType(element);
-                    }
-                    if (binding.At(0).Head?.Type == MemberKind.String)
-                        return (writable ? typeof(NeoDictionary<>) : typeof(NeoReadOnlyDictionary<>)).MakeGenericType(element);
-                    if (ClrTypeOf(client, binding.At(0)) is not Type key)
-                        return null;
-                    return (writable ? typeof(NeoDictionary<,>) : typeof(NeoReadOnlyDictionary<,>)).MakeGenericType(key, element);
-                default:
-                    if (ClrTypeOf(client, binding) is not Type clr)
-                        return null;
-                    var type = Nullable.GetUnderlyingType(clr) ?? clr;
-                    return type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal) ? clr : null;
-            }
-        }
-
-        // Closed generic constructions and standalone wrappers have no project table entry.
-        internal static (ReadOnlyClassFactory? Create, WritableClassFactory? CreateWritable) RuntimeClassFactories(Type type) =>
-            genericClassFactories.GetOrAdd(type, GenericClassFactories);
-
-        private static (ReadOnlyClassFactory?, WritableClassFactory?) GenericClassFactories(Type closed)
-        {
-            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Public
-                | System.Reflection.BindingFlags.NonPublic
-                | System.Reflection.BindingFlags.Static
-                | System.Reflection.BindingFlags.DeclaredOnly;
-            System.Reflection.MethodInfo? create = closed.GetMethod("Create", flags, null, new[] { typeof(NeoClient), typeof(NeoMemberClass) }, null);
-            System.Reflection.MethodInfo? createWritable = closed.GetMethod("CreateWritable", flags, null, new[] { typeof(NeoClient), typeof(NeoMemberClassWritable) }, null);
-            return (
-                (ReadOnlyClassFactory?)create?.CreateDelegate(typeof(ReadOnlyClassFactory)),
-                (WritableClassFactory?)createWritable?.CreateDelegate(typeof(WritableClassFactory)));
+            return (NeoGeneratedClassValue)create(client, node);
         }
 
         /// <summary>
@@ -1871,15 +1780,15 @@ namespace NeoCompose.Runtime
 
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, Func<NeoClient, string, string?, string?, string, object>> variantSelectionReaders = new();
 
+        /// <summary>Registers the target of a generated variant reference.</summary>
+        public static void RegisterVariant<T>() where T : NeoGeneratedClassValue =>
+            variantSelectionReaders[typeof(NeoVariant<T>)] = ResolveVariantSelection<T>;
+
         /// <summary>P112 §8. A script variant value as the <see cref="NeoVariant{T}"/> <paramref name="type"/> names.</summary>
         private static object VariantHandle(NeoClient client, Type type, NeoVariantReference variant)
         {
-            Func<NeoClient, string, string?, string?, string, object> read = variantSelectionReaders.GetOrAdd(
-                type,
-                handle => (Func<NeoClient, string, string?, string?, string, object>)typeof(NeoGeneratedTypesSupport)
-                    .GetMethod(nameof(ResolveVariantSelection), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
-                    .MakeGenericMethod(handle.GetGenericArguments()[0])
-                    .CreateDelegate(typeof(Func<NeoClient, string, string?, string?, string, object>)));
+            if (!variantSelectionReaders.TryGetValue(type, out var read))
+                throw new NeoTypeArgumentException($"No registered variant target for '{type}'.");
             return read(client, variant.classId, variant.variantId, variant.rowValueId, "A reference");
         }
 
@@ -2060,7 +1969,7 @@ namespace NeoCompose.Runtime
 
             string nameFilter = name is null ? string.Empty : $" named '{name}'";
             throw new InvalidOperationException(
-                $"Generated value '{owner.GetType().Name}' (valueId '{owner.valueId}') has no child of type '{typeof(TChild).Name}'{nameFilter}.");
+                $"Generated value '{NeoDiagnostic.NameOf(owner)}' (valueId '{owner.valueId}') has no child of type '{NeoDiagnostic.NameOf(typeof(TChild))}'{nameFilter}.");
         }
 
         /// <summary>
@@ -2104,24 +2013,12 @@ namespace NeoCompose.Runtime
                 return null;
 
             if (name is not null
-                && !string.Equals(ReadGeneratedName(typed), name, StringComparison.Ordinal))
+                && !string.Equals((typed as INeoNamedValue)?.NeoName, name, StringComparison.Ordinal))
             {
                 return null;
             }
 
             return typed;
-        }
-
-        private static string? ReadGeneratedName(NeoGeneratedClassValue value)
-        {
-            if (value is INeoNamedValue named)
-                return named.NeoName;
-            if (value.Client.TypeArguments.KnowsValueAccessors(value.GetType()))
-                return null;
-            var nameProperty = value.GetType().GetProperty("Name", typeof(string));
-            if (nameProperty is null || !nameProperty.CanRead)
-                return null;
-            return nameProperty.GetValue(value) as string;
         }
 
         public static object? ResolveClassValue(
@@ -2295,14 +2192,15 @@ namespace NeoCompose.Runtime
             if (Nullable.GetUnderlyingType(type) is Type underlying)
                 return CSharpTypeName(underlying) + "?";
             if (!type.IsGenericType)
-                return type.Name;
+                return NeoDiagnostic.NameOf(type);
             Type[] arguments = type.GetGenericArguments();
             var names = new string[arguments.Length];
             for (int i = 0; i < arguments.Length; i++)
                 names[i] = CSharpTypeName(arguments[i]);
             if (arguments.Length > 1 && !type.IsGenericTypeDefinition && type.IsValueType && typeof(System.Runtime.CompilerServices.ITuple).IsAssignableFrom(type))
                 return "(" + string.Join(", ", names) + ")";
-            string name = type.Name.Substring(0, type.Name.IndexOf('`'));
+            string typeName = NeoDiagnostic.NameOf(type);
+            string name = typeName.Substring(0, typeName.IndexOf('`'));
             return $"{name}<{string.Join(", ", names)}>";
         }
 
@@ -2319,7 +2217,7 @@ namespace NeoCompose.Runtime
             if (value is not NeoGeneratedClassValue generated)
             {
                 throw new ArgumentException(
-                    $"{slotLabel} needs a Neo class value, and {value.GetType().Name} is a C# class.",
+                    $"{slotLabel} needs a Neo class value, and {NeoDiagnostic.NameOf(value)} is a C# class.",
                     nameof(value));
             }
             return generated;
@@ -2354,7 +2252,7 @@ namespace NeoCompose.Runtime
                     return resolvedTyped;
             }
             throw new NeoScript.NSGetterRuntimeError(
-                $"Cannot invoke Function '{functionName}' ({memberId}) because receiver type '{receiver?.GetType().Name ?? "null"}' is not supported.");
+                $"Cannot invoke Function '{functionName}' ({memberId}) because receiver type '{NeoDiagnostic.NameOf(receiver)}' is not supported.");
         }
 
         public static T? ResolveNativeFunctionClassArgument<T>(
@@ -2391,7 +2289,7 @@ namespace NeoCompose.Runtime
                     return resolvedTyped;
             }
             throw new NeoScript.NSGetterRuntimeError(
-                $"Native Function argument '{argumentName}' could not be converted to {typeof(T).Name}.");
+                $"Native Function argument '{argumentName}' could not be converted to {NeoDiagnostic.NameOf(typeof(T))}.");
         }
 
         /// <summary>
@@ -2458,11 +2356,11 @@ namespace NeoCompose.Runtime
             if (value is null)
             {
                 throw new NeoTypeArgumentException(
-                    $"A generic function returned null for type parameter '{name}', and {typeof(T).Name} is not nullable.");
+                    $"A generic function returned null for type parameter '{name}', and {NeoDiagnostic.NameOf(typeof(T))} is not nullable.");
             }
-            string row = ValueId(value) is { } valueId ? $"Row '{valueId}'" : $"Value of type {value.GetType().Name}";
+            string row = ValueId(value) is { } valueId ? $"Row '{valueId}'" : $"Value of type {NeoDiagnostic.NameOf(value)}";
             throw new NeoTypeArgumentException(
-                $"{row} is not a {typeof(T).Name}, the argument for type parameter '{name}'.");
+                $"{row} is not a {NeoDiagnostic.NameOf(typeof(T))}, the argument for type parameter '{name}'.");
         }
 
         /// <summary>
@@ -2492,7 +2390,7 @@ namespace NeoCompose.Runtime
             if (string.IsNullOrEmpty(valueId))
             {
                 throw new NeoTypeArgumentException(
-                    $"Value of type {value.GetType().Name} is not a {CSharpTypeName(typeof(T))}, the argument for type parameter '{name}'.");
+                    $"Value of type {NeoDiagnostic.NameOf(value)} is not a {CSharpTypeName(typeof(T))}, the argument for type parameter '{name}'.");
             }
             InterfaceResolver? ownResolver = NeoInterfaceResolvers<T>.Resolver;
             object? resolved = ResolveClassValue(
@@ -2540,8 +2438,8 @@ namespace NeoCompose.Runtime
             if (TryConvertValue(client, value, null, null, out T converted))
                 return converted;
             if (value is null)
-                throw new NeoScript.NSGetterRuntimeError($"A reference read null, and {typeof(T).Name} is not nullable.");
-            throw new NeoScript.NSGetterRuntimeError($"A reference read a {value.GetType().Name}, not a {typeof(T).Name}.");
+                throw new NeoScript.NSGetterRuntimeError($"A reference read null, and {NeoDiagnostic.NameOf(typeof(T))} is not nullable.");
+            throw new NeoScript.NSGetterRuntimeError($"A reference read a {NeoDiagnostic.NameOf(value)}, not a {NeoDiagnostic.NameOf(typeof(T))}.");
         }
 
         /// <summary>An evaluator value as <typeparamref name="T"/>. Null factories resolve classes through the client's own.</summary>
@@ -2593,7 +2491,7 @@ namespace NeoCompose.Runtime
                 int index = 0;
                 object projected = ProjectTuple(type, tuple, ref index, client, readOnlyFactories, savedFactories);
                 if (index != tuple.Count)
-                    throw new NeoTypeArgumentException($"Tuple has {tuple.Count} elements; {type.Name} consumes {index}.");
+                    throw new NeoTypeArgumentException($"Tuple has {tuple.Count} elements; {NeoDiagnostic.NameOf(type)} consumes {index}.");
                 return projected;
             }
             if (type.IsInstanceOfType(value))
@@ -2669,7 +2567,7 @@ namespace NeoCompose.Runtime
         {
             if (TryConvertValue<T>(client, value, readOnlyFactories, savedFactories, out T result))
                 return result;
-            throw new NeoTypeArgumentException($"Tuple collection entry cannot convert to {typeof(T).Name}.");
+            throw new NeoTypeArgumentException($"Tuple collection entry cannot convert to {NeoDiagnostic.NameOf(typeof(T))}.");
         }
 
         private static object ReadTupleList<T>(NeoClient client, object value,
@@ -2695,7 +2593,7 @@ namespace NeoCompose.Runtime
                 return (T)ReadObjectTuple(client, node.member, node.value as ArrayMemberValue, node.ownership, typeof(T))!;
             if (TryConvertValue<T>(client, node.ReadTuple(), null, null, out T result))
                 return result;
-            throw new NeoTypeArgumentException($"Tuple member '{node.member.name}' cannot convert to {typeof(T).Name}.");
+            throw new NeoTypeArgumentException($"Tuple member '{node.member.name}' cannot convert to {NeoDiagnostic.NameOf(typeof(T))}.");
         }
 
         /// <summary>Projects an evaluator tuple once through a generated, statically typed converter.</summary>
@@ -2759,11 +2657,11 @@ namespace NeoCompose.Runtime
             if (value is null)
             {
                 if (default(T) is not null)
-                    throw new NeoTypeArgumentException($"Tuple element {index} is null for {typeof(T).Name}.");
+                    throw new NeoTypeArgumentException($"Tuple element {index} is null for {NeoDiagnostic.NameOf(typeof(T))}.");
                 return default!;
             }
             object? converted = ConvertTypeArgument(client, value, Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T), readOnlyFactories, savedFactories, null);
-            return converted is T result ? result : throw new NeoTypeArgumentException($"Tuple element {index} cannot convert to {typeof(T).Name}.");
+            return converted is T result ? result : throw new NeoTypeArgumentException($"Tuple element {index} cannot convert to {NeoDiagnostic.NameOf(typeof(T))}.");
         }
 
         private sealed class TupleProjector<T1> : ITupleProjector
@@ -2900,7 +2798,9 @@ namespace NeoCompose.Runtime
 
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, Func<NeoClient, string, LookupMember?, NeoReference>> nestedReferenceFactories = new();
 
-        [UnityEngine.Scripting.Preserve]
+        internal static void RegisterReference<T>() =>
+            nestedReferenceFactories[typeof(NeoReference<T>)] = CreateReference<T>;
+
         private static NeoReference CreateReference<T>(NeoClient client, string targetId, LookupMember? holder) =>
             new NeoReference<T>(client, targetId, holder, null);
 
@@ -2910,46 +2810,9 @@ namespace NeoCompose.Runtime
             LookupMember? holder = reference.MemberId is { } memberId && client.TryGetMember(memberId, out Member? member)
                 ? member as LookupMember
                 : null;
-            var create = nestedReferenceFactories.GetOrAdd(type, static referenceType =>
-            {
-                if (!referenceType.IsGenericType || referenceType.GetGenericTypeDefinition() != typeof(NeoReference<>))
-                    throw new NeoTypeArgumentException($"A nested reference requires a closed NeoReference<T>, got '{referenceType}'.");
-                return (Func<NeoClient, string, LookupMember?, NeoReference>)typeof(NeoGeneratedTypesSupport)
-                    .GetMethod(nameof(CreateReference), System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!
-                    .MakeGenericMethod(referenceType.GetGenericArguments())
-                    .CreateDelegate(typeof(Func<NeoClient, string, LookupMember?, NeoReference>));
-            });
+            if (!nestedReferenceFactories.TryGetValue(type, out var create))
+                throw new NeoTypeArgumentException($"No registered nested reference for '{type}'.");
             return create(client, reference.TargetId, holder);
-        }
-
-        private static class DeferredFactory<TDeferred> where TDeferred : NeoDeferredFunctionBase
-        {
-            internal static readonly Func<NeoDeferredFunctionBase, TDeferred>? Create =
-                typeof(TDeferred).IsGenericType && typeof(TDeferred).GetGenericTypeDefinition() == typeof(NeoDeferredFunction<>)
-                    ? (Func<NeoDeferredFunctionBase, TDeferred>)typeof(TDeferred).GetMethod(nameof(NeoDeferredFunction.From))!
-                        .CreateDelegate(typeof(Func<NeoDeferredFunctionBase, TDeferred>))
-                    : null;
-        }
-
-        /// <summary>Compatibility entry point for wrappers generated before CLI 0.106.0.</summary>
-        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-        public static TDeferred ResolveDeferredFunction<TDeferred>(
-            NeoDeferredFunctionBase deferred,
-            string functionName)
-            where TDeferred : NeoDeferredFunctionBase
-        {
-            if (deferred is TDeferred typed)
-                return typed;
-            var expectedType = typeof(TDeferred);
-            if (expectedType == typeof(NeoDeferredFunction))
-            {
-                return (TDeferred)(NeoDeferredFunctionBase)new NeoDeferredFunction(
-                    deferred.StateCore);
-            }
-            if (DeferredFactory<TDeferred>.Create is { } create)
-                return create(deferred);
-            throw new NeoScript.NSGetterRuntimeError(
-                $"Deferred Function '{functionName}' expected handle type {expectedType.Name}, got {deferred.GetType().Name}.");
         }
 
         internal static string? ResolveClassValueClassId(
@@ -4822,7 +4685,7 @@ namespace NeoCompose.Runtime
             if (!shapeMatches)
             {
                 throw new InvalidOperationException(
-                    $"Constructed field '{path}' has row shape '{row.GetType().Name}', incompatible with schema member '{member.id}' ({member.kind}).");
+                    $"Constructed field '{path}' has row shape '{NeoDiagnostic.NameOf(row)}', incompatible with schema member '{member.id}' ({member.kind}).");
             }
             if (requireNonNull && RefusesNullRow(client, member, row))
             {
@@ -10946,7 +10809,7 @@ namespace NeoCompose.Runtime
                         clonedIdsBySourceId);
                 default:
                     throw new InvalidOperationException(
-                        $"Class default '{path}' references value '{source.id}' with carrier '{source.GetType().Name}', which cannot supply member '{member.id}' of kind '{member.kind}'.");
+                        $"Class default '{path}' references value '{source.id}' with carrier '{NeoDiagnostic.NameOf(source)}', which cannot supply member '{member.id}' of kind '{member.kind}'.");
             }
         }
 
@@ -11454,7 +11317,7 @@ namespace NeoCompose.Runtime
             {
                 NeoMemberList list => list.EntryMember,
                 NeoMemberDictionary dictionary => dictionary.EntryMember,
-                _ => throw new InvalidOperationException($"{collection.GetType().Name} '{collection.member.name}' has no entries."),
+                _ => throw new InvalidOperationException($"{NeoDiagnostic.NameOf(collection)} '{collection.member.name}' has no entries."),
             };
             if (entry is not LookupMember lookup)
                 throw new InvalidOperationException($"Collection '{collection.member.name}' holds no references.");
@@ -11602,7 +11465,7 @@ namespace NeoCompose.Runtime
             if (value is null)
                 return new NeoReadOnlyEnumSet<TEnum>(Array.Empty<string>(), fromOptionId, toOptionId);
             if (value is not object?[] entries)
-                throw new InvalidOperationException($"ReadEnumSet: value is a {value.GetType().Name}, not a list of option ids.");
+                throw new InvalidOperationException($"ReadEnumSet: value is a {NeoDiagnostic.NameOf(value)}, not a list of option ids.");
             var ids = new string[entries.Length];
             for (int index = 0; index < entries.Length; index++)
             {
@@ -11613,7 +11476,7 @@ namespace NeoCompose.Runtime
                     string[] { Length: 1 } single => single[0],
                     object?[] { Length: 1 } wrapped when wrapped[0] is string optionId => optionId,
                     _ => throw new InvalidOperationException(
-                        $"ReadEnumSet: entry {index} is {entries[index]?.GetType().Name ?? "null"}, not an option id."),
+                        $"ReadEnumSet: entry {index} is {NeoDiagnostic.NameOf(entries[index])}, not an option id."),
                 };
             }
             return new NeoReadOnlyEnumSet<TEnum>(ids, fromOptionId, toOptionId);
@@ -11713,19 +11576,19 @@ namespace NeoCompose.Runtime
             if (string.IsNullOrEmpty(valueId))
             {
                 throw new InvalidOperationException(
-                    $"{source} returned a class value without a backing value id. Runtime value type: {value.GetType().FullName}.");
+                    $"{source} returned a class value without a backing value id. Runtime value type: {NeoDiagnostic.FullNameOf(value)}.");
             }
 
             if (!client.TryGetValue(valueId, out MemberValue? untypedRow))
             {
                 throw new InvalidOperationException(
-                    $"{source} returned class value id '{valueId}', but no backing value row exists. Runtime value type: {value.GetType().FullName}.");
+                    $"{source} returned class value id '{valueId}', but no backing value row exists. Runtime value type: {NeoDiagnostic.FullNameOf(value)}.");
             }
 
             if (untypedRow is not ObjectMemberValue row)
             {
                 throw new InvalidOperationException(
-                    $"{source} returned class value id '{valueId}', but the backing row is not an object value. Row type: {untypedRow.GetType().FullName}.");
+                    $"{source} returned class value id '{valueId}', but the backing row is not an object value. Row type: {NeoDiagnostic.FullNameOf(untypedRow)}.");
             }
             string? classId = ResolveClassValueClassId(client, valueId!, row);
             if (string.IsNullOrEmpty(classId))

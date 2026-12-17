@@ -269,7 +269,7 @@ namespace NeoCompose.Runtime
                 GenericMember generic => throw new System.InvalidOperationException(
                     $"Cannot create a value row for Generic member '{generic.id}' ({generic.name}, param '{generic.genericParamId}') — Generic slots must be substituted to their binding member before value creation (is the enclosing collection row missing its genericBindings stamp?)."),
                 _ => throw new System.ArgumentException(
-                    $"Unknown member type {member.GetType().Name}",
+                    $"Unknown member type {NeoDiagnostic.NameOf(member)}",
                     nameof(member)),
             };
             created.classId = classId;
@@ -346,7 +346,7 @@ namespace NeoCompose.Runtime
                 };
             }
             throw new System.ArgumentException(
-                $"Object field '{slot.name}' takes a payload from {nameof(NeoGeneratedTypesSupport)}.{nameof(NeoGeneratedTypesSupport.ObjectValue)}, not {rawPayload.GetType().Name}.",
+                $"Object field '{slot.name}' takes a payload from {nameof(NeoGeneratedTypesSupport)}.{nameof(NeoGeneratedTypesSupport.ObjectValue)}, not {NeoDiagnostic.NameOf(rawPayload)}.",
                 nameof(rawPayload));
         }
 
@@ -762,8 +762,8 @@ namespace NeoCompose.Runtime
         // NumberPayload's frame.
         private static System.ArgumentException NumberPayloadMismatch(object payload, Member member) =>
             new System.ArgumentException(
-                $"Cannot set {member.GetType().Name} {member.id} from " +
-                $"{payload.GetType().Name}; expected {nameof(System.Double)}",
+                $"Cannot set {NeoDiagnostic.NameOf(member)} {member.id} from " +
+                $"{NeoDiagnostic.NameOf(payload)}; expected {nameof(System.Double)}",
                 nameof(payload));
 
         private static TExpected Cast<TExpected>(object? payload, Member member)
@@ -801,8 +801,8 @@ namespace NeoCompose.Runtime
                     or DialogueLookupMember { Selection: NeoMemberSelectionKind.Multi })
                 return (TExpected)(object)SelectionIds(set, member);
             throw new System.ArgumentException(
-                $"Cannot set {member.GetType().Name} {member.id} from " +
-                $"{payload.GetType().Name}; expected {typeof(TExpected).Name}",
+                $"Cannot set {NeoDiagnostic.NameOf(member)} {member.id} from " +
+                $"{NeoDiagnostic.NameOf(payload)}; expected {NeoDiagnostic.NameOf(typeof(TExpected))}",
                 nameof(payload));
         }
 
@@ -814,7 +814,7 @@ namespace NeoCompose.Runtime
             {
                 ids[index++] = NeoScriptValueMarshaller.EnumOptionId(entry is object?[] { Length: 1 } selected ? selected[0] : entry)
                     ?? throw new System.ArgumentException(
-                        $"Cannot set {member.GetType().Name} {member.id} from a set holding {entry?.GetType().Name ?? "null"}; expected option or dialogue ids",
+                        $"Cannot set {NeoDiagnostic.NameOf(member)} {member.id} from a set holding {NeoDiagnostic.NameOf(entry)}; expected option or dialogue ids",
                         nameof(set));
             }
             return ids;
@@ -1024,8 +1024,8 @@ namespace NeoCompose.Runtime
             string expected)
         {
             return new System.ArgumentException(
-                $"Cannot set {member.GetType().Name} {member.id} from " +
-                $"{payload.GetType().Name}; expected {expected}",
+                $"Cannot set {NeoDiagnostic.NameOf(member)} {member.id} from " +
+                $"{NeoDiagnostic.NameOf(payload)}; expected {expected}",
                 nameof(payload));
         }
     }

@@ -30,6 +30,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
             new Dictionary<string, NeoGeneratedTypesSupport.ReadOnlyClassFactory>
             {
                 ["0eac0993-0e52-49f3-8f26-606df8681a45"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Poison.Create(client, node),
+                ["566e4058-1025-4c22-96c2-872ace6bd521"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.StatusEffectBase.Create(client, node),
                 ["57d22439-d689-4d07-b468-2ed653d426a4"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Effect.Create(client, node),
                 ["96c616e0-e204-5f56-9f77-90b195896a5a"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.User.Create(client, node),
                 ["e621d379-3fde-4c09-bcfe-75188daf1db4"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.StatusEffectsManager.Create(client, node),
@@ -46,6 +47,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
             new Dictionary<string, NeoGeneratedTypesSupport.WritableClassFactory>
             {
                 ["0eac0993-0e52-49f3-8f26-606df8681a45"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Poison.CreateWritable(client, node),
+                ["566e4058-1025-4c22-96c2-872ace6bd521"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.StatusEffectBase.CreateWritable(client, node),
                 ["57d22439-d689-4d07-b468-2ed653d426a4"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.Effect.CreateWritable(client, node),
                 ["96c616e0-e204-5f56-9f77-90b195896a5a"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.User.CreateWritable(client, node),
                 ["e621d379-3fde-4c09-bcfe-75188daf1db4"] = (client, node) => global::NeoCompose.Tests.GenericSubclassFactory.StatusEffectsManager.CreateWritable(client, node),

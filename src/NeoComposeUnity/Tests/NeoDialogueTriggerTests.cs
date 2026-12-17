@@ -1579,9 +1579,7 @@ namespace NeoCompose.Tests
                 {
                     ["member-deferred-score"] = (_, _, _, _, deferred) =>
                     {
-                        pending = NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                            deferred,
-                            "DeferredScore");
+                        pending = NeoDeferredFunction<int>.From(deferred);
                     },
                 });
             var root = new TestDialogues(client);
@@ -1624,9 +1622,7 @@ namespace NeoCompose.Tests
                 {
                     ["member-deferred-score"] = (_, _, _, _, deferred) =>
                     {
-                        var typed = NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                            deferred,
-                            "DeferredScore");
+                        var typed = NeoDeferredFunction<int>.From(deferred);
                         typed.Complete(77);
                         handlerReturned = true;
                     },
@@ -1656,9 +1652,7 @@ namespace NeoCompose.Tests
                 {
                     ["member-deferred-score"] = (_, _, _, _, deferred) =>
                     {
-                        pending = NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                            deferred,
-                            "DeferredScore");
+                        pending = NeoDeferredFunction<int>.From(deferred);
                     },
                 });
             var root = new TestDialogues(client);
@@ -1683,9 +1677,7 @@ namespace NeoCompose.Tests
                 {
                     ["member-deferred-score"] = (_, _, _, _, deferred) =>
                     {
-                        pending = NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                            deferred,
-                            "DeferredScore");
+                        pending = NeoDeferredFunction<int>.From(deferred);
                     },
                 });
 
@@ -1755,9 +1747,7 @@ namespace NeoCompose.Tests
                 {
                     ["member-deferred-score"] = (_, _, _, _, deferred) =>
                     {
-                        pending = NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                            deferred,
-                            "DeferredScore");
+                        pending = NeoDeferredFunction<int>.From(deferred);
                     },
                 });
             System.Threading.Tasks.Task<int> task =

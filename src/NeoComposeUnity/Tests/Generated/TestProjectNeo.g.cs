@@ -13,6 +13,18 @@ namespace Assets.Scripts.Neo
 {
     public sealed partial class TestProjectNeo : NeoProjectClient
     {
+        [UnityEditor.InitializeOnLoadMethod]
+        private static void RegisterNeoProject()
+        {
+            NeoProjectClient.RegisterProject(static client => new TestProjectNeo(client));
+            NeoEnumOptions<Element>.Register(ElementOptions.FromOptionId, ElementOptions.OptionId);
+            NeoEnumOptions<NeoSelectorRefreshKind>.Register(NeoSelectorRefreshKindOptions.FromOptionId, NeoSelectorRefreshKindOptions.OptionId);
+            NeoEnumOptions<NeoSmartTileCollider>.Register(NeoSmartTileColliderOptions.FromOptionId, NeoSmartTileColliderOptions.OptionId);
+            NeoEnumOptions<NeoSmartTileCondition>.Register(NeoSmartTileConditionOptions.FromOptionId, NeoSmartTileConditionOptions.OptionId);
+            NeoEnumOptions<NeoSmartTileOutput>.Register(NeoSmartTileOutputOptions.FromOptionId, NeoSmartTileOutputOptions.OptionId);
+            NeoEnumOptions<NeoSmartTileTransform>.Register(NeoSmartTileTransformOptions.FromOptionId, NeoSmartTileTransformOptions.OptionId);
+        }
+
         public static TestProjectNeo Instance { get; private set; } = null!;
 
         internal static TestProjectNeo RequireInstance() => Instance ?? throw new InvalidOperationException("TestProjectNeo.Instance has not been initialized.");

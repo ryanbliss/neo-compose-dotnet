@@ -537,7 +537,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (id is not string targetId)
             {
                 throw new NSGetterRuntimeError(
-                    $"Lookup member '{lookup.name}' holds a {id?.GetType().Name ?? "null"} target, not a value id.");
+                    $"Lookup member '{lookup.name}' holds a {NeoDiagnostic.NameOf(id)} target, not a value id.");
             }
             return new NSSlotReference(targetId, null, target, lookup.id);
         }

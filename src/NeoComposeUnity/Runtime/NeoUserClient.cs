@@ -50,7 +50,7 @@ namespace NeoCompose.Runtime
             {
                 throw new InvalidOperationException(
                     "The user file hasn't loaded. Load a `NeoProjectStore`, or await " +
-                    $"`{typeof(T).Name}.WhenLoadedAsync()`.");
+                    $"`{NeoDiagnostic.NameOf(typeof(T))}.WhenLoadedAsync()`.");
             }
             return store.UserClientView(create);
         }

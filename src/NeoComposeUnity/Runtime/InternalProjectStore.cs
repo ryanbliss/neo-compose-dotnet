@@ -720,7 +720,7 @@ namespace NeoCompose.Runtime
                     // from "no cloud saves" and hides real auth/network failures.
                     Debug.LogWarning(
                         $"[NeoCompose] Could not load the cloud save list (showing local saves " +
-                        $"only). {ex.GetType().Name}: {ex.Message}");
+                        $"only). {NeoDiagnostic.NameOf(ex)}: {ex.Message}");
                 }
 
                 // Reconcile only against a successful cloud list — a failed fetch

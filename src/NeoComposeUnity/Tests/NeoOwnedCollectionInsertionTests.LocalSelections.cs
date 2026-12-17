@@ -425,7 +425,7 @@ namespace NeoCompose.Tests
                     var row = c.sessionValues.Values.OfType<ArrayMemberValue>().Single(r => r.value?.Length == 1
                         && c.sessionValues.TryGetValue(r.value[0], out MemberValue? target) && target is ArrayMemberValue);
                     selected = row.value![0];
-                    pending = NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<int>>(deferred, "SelectionNative");
+                    pending = NeoDeferredFunction<int>.From(deferred);
                 }
             });
             var invocation = NeoMemberNSFunction.GetOrCreateStatic(client, setup.function.id).InvokeStaticAsync(Array.Empty<object?>());

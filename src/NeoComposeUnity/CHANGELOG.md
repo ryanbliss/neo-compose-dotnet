@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.89.0] - 2026-12-16
+
+- Upgrade the Unity SDK and regenerate with Neo CLI 0.107.0 together. The editor and player now require generated project and enum registration. Deferred handles use `NeoDeferredFunction.From` or `NeoDeferredFunction<T>.From`.
+- Generic class factories and collection codecs are bound directly. C# hosts that introduce closed types outside the export can register them with `NeoGeneratedTypesSupport.RegisterClass<T>`, `NeoGeneratedTypesSupport.RegisterDelegate<TDelegate, TResult>`, or the matching `NeoGenericBindings.Register…` method. These replace static factory discovery and the unused AOT seed.
+- Handwritten wrappers provide names and sprites through `INeoNamedValue` and `INeoTileSpriteSource`. Dictionary inputs must expose a dictionary or typed key/value sequence.
+- Centralized CLR type names used by diagnostics.
+
 ## [0.88.0] - 2026-12-16
 
 - Load and validate local save files on a worker, reuse the original save envelope, and prepare the committed snapshot off the Unity thread during play.

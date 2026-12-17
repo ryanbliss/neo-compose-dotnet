@@ -740,6 +740,7 @@ namespace NeoCompose.Tests
             CollectionAssert.AreEqual(Named, Read(KeyOf(SaveField("ByName"), Literal("near", MemberKind.String))));
 
             NeoMember boxed = client.save.Get<NeoMemberClass>("Box").Get<NeoMember>("Value");
+            NeoGeneratedTypesSupport.RegisterClass<TestCellPattern>(TestCellPattern.Create, TestCellPattern.CreateWritable);
             TestCellPattern generic = NeoGenericBindings.Resolve<TestCellPattern>(client, boxed).Read(boxed);
             CollectionAssert.AreEqual(Boxed, generic);
             CollectionAssert.AreEqual(Boxed, Read(KeyOf(SaveField("Box"), Literal("Value", MemberKind.String))));
@@ -822,7 +823,7 @@ namespace NeoCompose.Tests
         internal TestCellPattern Helper(string memberId, params object?[] args) =>
             Read(Client, Invoke(memberId, args));
 
-        private static TestCellPattern CreateWritable(NeoClient client, NeoMemberClassWritable node) =>
+        internal static TestCellPattern CreateWritable(NeoClient client, NeoMemberClassWritable node) =>
             NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<TestCellPattern>(
                 client,
                 node,

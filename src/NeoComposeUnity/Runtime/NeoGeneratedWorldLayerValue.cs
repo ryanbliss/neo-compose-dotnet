@@ -182,13 +182,13 @@ namespace NeoCompose.Runtime
                     || binding.LayerClassId != next.LayerClassId))
             {
                 throw new InvalidOperationException(
-                    $"Layer value '{GetType().Name}' is already bound to another grid instance.");
+                    $"Layer value '{NeoDiagnostic.NameOf(this)}' is already bound to another grid instance.");
             }
             binding = next;
         }
 
         private NeoTileLayerBinding Binding => binding ?? throw new InvalidOperationException(
-            $"Authored tile layer '{GetType().Name}' is not bound to a grid instance.");
+            $"Authored tile layer '{NeoDiagnostic.NameOf(this)}' is not bound to a grid instance.");
 
         internal NeoReadOnlyTileGridPrimitive BoundPrimitive => Binding.Primitive;
         internal IReadOnlyCollection<string> ImportedClassIds => Binding.ImportedClassIds;
@@ -196,7 +196,7 @@ namespace NeoCompose.Runtime
         public string LayerClassId => Binding.LayerClassId;
         public string? LayerOverrideValueId => Binding.LayerOverrideValueId;
         public string DisplayName => (this as INeoNamedValue)?.NeoName ?? NeoWorldLayerMembers.ReadName(node)
-            ?? GetType().Name;
+            ?? node.SchemaClass.name;
         public string ExpectedClassId => string.Empty;
         public string? SortingLayerName =>
             NeoWorldLayerMembers.ReadSortingLayerName(node);
@@ -266,7 +266,7 @@ namespace NeoCompose.Runtime
             if (IsReadOnly || Binding.Primitive is not NeoTileGridPrimitive writable)
             {
                 throw new InvalidOperationException(
-                    $"Tile layer '{GetType().Name}' is read-only.");
+                    $"Tile layer '{NeoDiagnostic.NameOf(this)}' is read-only.");
             }
             return writable;
         }
@@ -294,13 +294,13 @@ namespace NeoCompose.Runtime
                     || binding.LayerClassId != next.LayerClassId))
             {
                 throw new InvalidOperationException(
-                    $"Layer value '{GetType().Name}' is already bound to another grid instance.");
+                    $"Layer value '{NeoDiagnostic.NameOf(this)}' is already bound to another grid instance.");
             }
             binding = next;
         }
 
         private NeoObjectLayerBinding Binding => binding ?? throw new InvalidOperationException(
-            $"Authored object layer '{GetType().Name}' is not bound to a grid instance.");
+            $"Authored object layer '{NeoDiagnostic.NameOf(this)}' is not bound to a grid instance.");
 
         internal NeoReadOnlyTileGridPrimitive BoundPrimitive => Binding.Primitive;
         internal IReadOnlyCollection<string> ImportedClassIds => Binding.ImportedClassIds;
@@ -308,7 +308,7 @@ namespace NeoCompose.Runtime
         public string LayerClassId => Binding.LayerClassId;
         public string? LayerOverrideValueId => Binding.LayerOverrideValueId;
         public string DisplayName => (this as INeoNamedValue)?.NeoName ?? NeoWorldLayerMembers.ReadName(node)
-            ?? GetType().Name;
+            ?? node.SchemaClass.name;
         public string ExpectedClassId => string.Empty;
         public string? SortingLayerName =>
             NeoWorldLayerMembers.ReadSortingLayerName(node);
@@ -352,7 +352,7 @@ namespace NeoCompose.Runtime
             if (IsReadOnly || Binding.Primitive is not NeoTileGridPrimitive writable)
             {
                 throw new InvalidOperationException(
-                    $"Object layer '{GetType().Name}' is read-only.");
+                    $"Object layer '{NeoDiagnostic.NameOf(this)}' is read-only.");
             }
             return writable;
         }
@@ -413,31 +413,31 @@ namespace NeoCompose.Runtime
         {
             NeoGeneratedTileLayerValue generated => generated.GetRenderSnapshot(),
             ReadOnlyNeoTileLayerRuntime runtime => runtime.GetRenderSnapshot(),
-            _ => throw new InvalidOperationException($"Tile layer '{layer.GetType().Name}' does not provide a render projection."),
+            _ => throw new InvalidOperationException($"Tile layer '{NeoDiagnostic.NameOf(layer)}' does not provide a render projection."),
         };
         internal static IEnumerable<NeoTileProjection> EnumerateRenderTiles(IReadOnlyNeoTileLayerRuntime layer) => layer switch
         {
             NeoGeneratedTileLayerValue generated => generated.EnumerateRenderTiles(),
             ReadOnlyNeoTileLayerRuntime runtime => runtime.EnumerateRenderTiles(),
-            _ => throw new InvalidOperationException($"Tile layer '{layer.GetType().Name}' does not provide a render projection."),
+            _ => throw new InvalidOperationException($"Tile layer '{NeoDiagnostic.NameOf(layer)}' does not provide a render projection."),
         };
         internal static NeoTileProjection? GetTile(IReadOnlyNeoTileLayerRuntime layer, Vector2Int cell) => layer switch
         {
             NeoGeneratedTileLayerValue generated => generated.GetTileProjection(cell),
             ReadOnlyNeoTileLayerRuntime runtime => runtime.GetTileProjection(cell),
-            _ => throw new InvalidOperationException($"Tile layer '{layer.GetType().Name}' does not provide a render projection."),
+            _ => throw new InvalidOperationException($"Tile layer '{NeoDiagnostic.NameOf(layer)}' does not provide a render projection."),
         };
         internal static IReadOnlyList<NeoObjectProjection> GetObjects(IReadOnlyNeoObjectLayerRuntime layer) => layer switch
         {
             NeoGeneratedObjectLayerValue generated => generated.GetObjectProjections(),
             ReadOnlyNeoObjectLayerRuntime runtime => runtime.GetObjectProjections(),
-            _ => throw new InvalidOperationException($"Object layer '{layer.GetType().Name}' does not provide a render projection."),
+            _ => throw new InvalidOperationException($"Object layer '{NeoDiagnostic.NameOf(layer)}' does not provide a render projection."),
         };
         internal static NeoObjectProjection? GetObject(IReadOnlyNeoObjectLayerRuntime layer, NeoObjectInstanceId id) => layer switch
         {
             NeoGeneratedObjectLayerValue generated => generated.GetObjectProjection(id),
             ReadOnlyNeoObjectLayerRuntime runtime => runtime.GetObjectProjection(id),
-            _ => throw new InvalidOperationException($"Object layer '{layer.GetType().Name}' does not provide a render projection."),
+            _ => throw new InvalidOperationException($"Object layer '{NeoDiagnostic.NameOf(layer)}' does not provide a render projection."),
         };
     }
 }

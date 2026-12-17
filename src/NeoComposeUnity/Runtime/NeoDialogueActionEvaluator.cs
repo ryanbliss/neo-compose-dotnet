@@ -927,7 +927,7 @@ namespace NeoCompose.Runtime
                                 NeoScriptControlTransfer.Continue);
                         default:
                             throw new NSGetterRuntimeError(
-                                $"Unknown instruction kind {instruction.GetType().Name}");
+                                $"Unknown instruction kind {NeoDiagnostic.NameOf(instruction)}");
                     }
                 }
             }
@@ -3401,7 +3401,7 @@ namespace NeoCompose.Runtime
             if (listener is null)
             {
                 throw new NSGetterRuntimeError(
-                    $"NSAction '{operatorLabel}' requires a member-target listener; the right-hand side evaluated to {evaluated?.GetType().Name ?? "null"}.");
+                    $"NSAction '{operatorLabel}' requires a member-target listener; the right-hand side evaluated to {NeoDiagnostic.NameOf(evaluated)}.");
             }
             if (listener.IsClosure || !listener.IsMemberTarget)
             {
@@ -3427,7 +3427,7 @@ namespace NeoCompose.Runtime
                     return json.ToObject<NeoActionValue>(NeoInterningJsonReader.ProjectSerializer) ?? new NeoActionValue();
                 default:
                     throw new NSGetterRuntimeError(
-                        $"NSAction '{operatorLabel}' target holds {current.GetType().Name}, which is not a listener set.");
+                        $"NSAction '{operatorLabel}' target holds {NeoDiagnostic.NameOf(current)}, which is not a listener set.");
             }
         }
 
@@ -4634,7 +4634,7 @@ namespace NeoCompose.Runtime
                         ctx);
                 default:
                     throw new NSGetterRuntimeError(
-                        $"Unsupported assignment target '{target.pointer.GetType().Name}'.");
+                        $"Unsupported assignment target '{NeoDiagnostic.NameOf(target.pointer)}'.");
             }
         }
 
@@ -5720,7 +5720,7 @@ namespace NeoCompose.Runtime
                 return value is NSSlotReference reference
                     ? reference.TargetId
                     : value as string ?? throw new NSGetterRuntimeError(
-                        $"A set of references was given a {value?.GetType().Name ?? "null"}, not a reference.");
+                        $"A set of references was given a {NeoDiagnostic.NameOf(value)}, not a reference.");
             }
             // A dialogue set reads as the Set<string> of its dialogue ids (P105).
             if (lookupTypeInfo.collectionMemberId is null

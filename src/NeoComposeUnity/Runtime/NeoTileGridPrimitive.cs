@@ -1283,7 +1283,7 @@ namespace NeoCompose.Runtime
             if (value is not TLayer typed || value is not NeoGeneratedTileLayerValue layer)
             {
                 throw new InvalidOperationException(
-                    $"Generated class '{layerClassId}' is not the requested authored tile layer '{typeof(TLayer).Name}'.");
+                    $"Generated class '{layerClassId}' is not the requested authored tile layer '{NeoDiagnostic.NameOf(typeof(TLayer))}'.");
             }
             layer.BindGridLayer(new NeoTileLayerBinding(
                 this,
@@ -1309,7 +1309,7 @@ namespace NeoCompose.Runtime
             if (value is not TLayer typed || value is not NeoGeneratedObjectLayerValue layer)
             {
                 throw new InvalidOperationException(
-                    $"Generated class '{layerClassId}' is not the requested authored object layer '{typeof(TLayer).Name}'.");
+                    $"Generated class '{layerClassId}' is not the requested authored object layer '{NeoDiagnostic.NameOf(typeof(TLayer))}'.");
             }
             layer.BindGridLayer(new NeoObjectLayerBinding(
                 this,
@@ -1484,7 +1484,7 @@ namespace NeoCompose.Runtime
             if (classIdsByType.TryGetValue(generatedType, out var classId))
                 return classId;
             throw new InvalidOperationException(
-                $"Generated Neo type '{generatedType.FullName}' has no class metadata. Regenerate the project's C# types.");
+                $"Generated Neo type '{NeoDiagnostic.FullNameOf(generatedType)}' has no class metadata. Regenerate the project's C# types.");
         }
 
         internal NeoGeneratedClassValue? ResolveGeneratedClassDefault(string classId)
@@ -2803,7 +2803,7 @@ namespace NeoCompose.Runtime
             if (value is not TLayer typed || value is not NeoGeneratedTileLayerValue layer)
             {
                 throw new InvalidOperationException(
-                    $"Generated class '{layerClassId}' is not the requested authored tile layer '{typeof(TLayer).Name}'.");
+                    $"Generated class '{layerClassId}' is not the requested authored tile layer '{NeoDiagnostic.NameOf(typeof(TLayer))}'.");
             }
             layer.BindGridLayer(new NeoTileLayerBinding(
                 this,
@@ -2828,7 +2828,7 @@ namespace NeoCompose.Runtime
             if (value is not TLayer typed || value is not NeoGeneratedObjectLayerValue layer)
             {
                 throw new InvalidOperationException(
-                    $"Generated class '{layerClassId}' is not the requested authored object layer '{typeof(TLayer).Name}'.");
+                    $"Generated class '{layerClassId}' is not the requested authored object layer '{NeoDiagnostic.NameOf(typeof(TLayer))}'.");
             }
             layer.BindGridLayer(new NeoObjectLayerBinding(
                 this,

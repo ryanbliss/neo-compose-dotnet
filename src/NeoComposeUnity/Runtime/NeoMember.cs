@@ -390,7 +390,7 @@ namespace NeoCompose.Runtime
         internal virtual void BindChildValueId(NeoWritePlan plan, NeoMember child, string childValueId)
         {
             throw new System.InvalidOperationException(
-                $"Member '{member.id}' ({GetType().Name}) cannot bind a child value id; "
+                $"Member '{member.id}' ({NeoDiagnostic.NameOf(this)}) cannot bind a child value id; "
                 + "only Class and Dictionary containers bind unkeyed child values.");
         }
 
@@ -502,7 +502,7 @@ namespace NeoCompose.Runtime
                 GenericMember g => throw new System.InvalidOperationException(
                     $"Member '{g.id}' ({g.name}) is Generic-typed (param '{g.genericParamId}') — Generic slots must be substituted to their binding member (NeoGenericResolution.SubstituteMember) before node construction."),
                 _ => throw new System.ArgumentException(
-                    $"Unknown member type {member.GetType().Name}", nameof(member)),
+                    $"Unknown member type {NeoDiagnostic.NameOf(member)}", nameof(member)),
             };
         }
 
@@ -582,7 +582,7 @@ namespace NeoCompose.Runtime
                 GenericMember g => throw new System.InvalidOperationException(
                     $"Member '{g.id}' ({g.name}) is Generic-typed (param '{g.genericParamId}') — Generic slots must be substituted to their binding member (NeoGenericResolution.SubstituteMember) before writable node construction."),
                 _ => throw new System.ArgumentException(
-                    $"Unknown member type {member.GetType().Name}", nameof(member)),
+                    $"Unknown member type {NeoDiagnostic.NameOf(member)}", nameof(member)),
             };
         }
 
@@ -903,7 +903,7 @@ namespace NeoCompose.Runtime
             if (!client.TryGetMember(memberId, out TMember? resolved))
             {
                 throw new System.ArgumentException(
-                    $"No {typeof(TMember).Name} for member {memberId}",
+                    $"No {NeoDiagnostic.NameOf(typeof(TMember))} for member {memberId}",
                     nameof(memberId));
             }
             return resolved;

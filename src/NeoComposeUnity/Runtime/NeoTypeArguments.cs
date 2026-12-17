@@ -38,15 +38,6 @@ namespace NeoCompose.Runtime
         private IReadOnlyDictionary<Type, string> enumIds = new Dictionary<Type, string>();
         private IReadOnlyDictionary<Type, string> interfaceIds = new Dictionary<Type, string>();
         private Dictionary<string, Type>? typesById;
-        // CLI 0.106.0 introduced project registration and typed name/sprite
-        // accessors together. A missing accessor on those classes means no value.
-        internal bool HasValueAccessors
-        {
-            get; set;
-        }
-
-        internal bool KnowsValueAccessors(Type type) => HasValueAccessors
-            && classIds.ContainsKey(type.IsGenericType ? type.GetGenericTypeDefinition() : type);
 
         internal int RegistrationRevision
         {
@@ -83,8 +74,6 @@ namespace NeoCompose.Runtime
         /// <summary>The CLR class registered for <paramref name="classId"/>; a generic class's definition.</summary>
         internal bool TryGetClassType(string classId, out Type type) => TryGetType("c:" + classId, out type);
 
-        internal bool TryGetReadOnlyClassType(string classId, out Type type) => TryGetType("r:" + classId, out type);
-
         /// <summary>The CLR interface registered for <paramref name="interfaceId"/>; a generic interface's definition.</summary>
         internal bool TryGetInterfaceType(string interfaceId, out Type type) => TryGetType("i:" + interfaceId, out type);
 
@@ -118,8 +107,6 @@ namespace NeoCompose.Runtime
                 var byId = new Dictionary<string, Type>(StringComparer.Ordinal);
                 foreach (KeyValuePair<Type, string> pair in classIds)
                 {
-                    if (pair.Key.IsInterface)
-                        byId["r:" + pair.Value] = pair.Key;
                     string classKey = "c:" + pair.Value;
                     if (!byId.TryGetValue(classKey, out var existing) || existing.IsInterface && !pair.Key.IsInterface)
                         byId[classKey] = pair.Key;
@@ -239,7 +226,7 @@ namespace NeoCompose.Runtime
             if (NeoGeneratedTypesSupport.BindingOfClr(client, type) is { Kind: TypeBindingKind.Closed } binding)
                 return NeoTypeBindings.ToTypeInfo(binding);
             throw new NeoTypeArgumentException(
-                $"Type argument '{type.FullName}' has no NeoScript type.");
+                $"Type argument '{NeoDiagnostic.FullNameOf(type)}' has no NeoScript type.");
         }
 
         /// <summary>P113 §6. A constructed interface maps its C# arguments in its params' order.</summary>
@@ -248,13 +235,13 @@ namespace NeoCompose.Runtime
             if (!client.TryGetInterface(interfaceId, out Interface? declaration))
             {
                 throw new NeoTypeArgumentException(
-                    $"Type argument '{type.FullName}' names interface '{interfaceId}', which the project doesn't declare.");
+                    $"Type argument '{NeoDiagnostic.FullNameOf(type)}' names interface '{interfaceId}', which the project doesn't declare.");
             }
             List<GenericParamDeclaration>? genericParams = declaration.genericParams;
             if (genericParams is null || genericParams.Count != arguments.Length)
             {
                 throw new NeoTypeArgumentException(
-                    $"Type argument '{type.FullName}' has {arguments.Length} arguments, and {declaration.name} takes {genericParams?.Count ?? 0}.");
+                    $"Type argument '{NeoDiagnostic.FullNameOf(type)}' has {arguments.Length} arguments, and {declaration.name} takes {genericParams?.Count ?? 0}.");
             }
             var typeArguments = new Dictionary<string, TypeInfo>(arguments.Length);
             for (int i = 0; i < arguments.Length; i++)

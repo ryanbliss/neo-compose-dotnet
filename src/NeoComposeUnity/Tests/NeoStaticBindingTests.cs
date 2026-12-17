@@ -2634,10 +2634,7 @@ namespace NeoCompose.Tests
                 new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
                 {
                     ["static-wait"] = (_, _, _, _, deferred) =>
-                        pending = NeoGeneratedTypesSupport.ResolveDeferredFunction<
-                            NeoDeferredFunction<string>>(
-                            deferred,
-                            "Wait"),
+                        pending = NeoDeferredFunction<string>.From(deferred),
                 });
             Variable profile = ProfileVariable(
                 "profile-invalid-deferred-return",
@@ -2746,10 +2743,7 @@ namespace NeoCompose.Tests
                 new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
                 {
                     ["static-wait"] = (_, _, _, _, deferred) =>
-                        pending = NeoGeneratedTypesSupport.ResolveDeferredFunction<
-                            NeoDeferredFunction<string>>(
-                            deferred,
-                            "Wait"),
+                        pending = NeoDeferredFunction<string>.From(deferred),
                 });
             var ctx = new NSGetterEvaluator.Context(client, null, null);
             Variable profile = ProfileVariable("profile-before-wait", "Ada");
@@ -2821,10 +2815,7 @@ namespace NeoCompose.Tests
                 new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
                 {
                     ["static-wait"] = (_, _, _, _, deferred) =>
-                        pending = NeoGeneratedTypesSupport.ResolveDeferredFunction<
-                            NeoDeferredFunction<string>>(
-                            deferred,
-                            "Wait"),
+                        pending = NeoDeferredFunction<string>.From(deferred),
                 });
             var ctx = new NSGetterEvaluator.Context(client, null, null);
             Variable profile = ProfileVariable("profile-before-dispose", "Ada");

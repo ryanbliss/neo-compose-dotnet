@@ -291,13 +291,13 @@ namespace NeoCompose.Runtime
             if (factory is null)
             {
                 throw new InvalidOperationException(
-                    $"Generated type '{typeof(TValue).FullName}' has no static CreateWritable(NeoClient, NeoMemberClassWritable), so a variant cannot produce one. Regenerate the project's C# types.");
+                    $"Generated type '{NeoDiagnostic.FullNameOf(typeof(TValue))}' has no registered writable factory, so a variant cannot produce one. Regenerate the project's C# types.");
             }
             object? created = factory(client, node);
             if (created is TValue typed)
                 return typed;
             throw new InvalidOperationException(
-                $"Generated type '{typeof(TValue).FullName}'.CreateWritable returned '{created?.GetType().FullName ?? "null"}'. Regenerate the project's C# types.");
+                $"Generated type '{NeoDiagnostic.FullNameOf(typeof(TValue))}'.CreateWritable returned '{NeoDiagnostic.FullNameOf(created)}'. Regenerate the project's C# types.");
         }
 
         /// <summary>
