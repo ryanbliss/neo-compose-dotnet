@@ -8697,13 +8697,14 @@ namespace NeoCompose.Runtime
         internal NeoGeneratedClassValue? CreateRegisteredGeneratedClassValue(NeoMemberClass node, bool readOnly)
         {
             EnsureGeneratedClassFactoriesRegistered();
+            string factoryId = node.GeneratedClassId;
             if (!readOnly
                 && node is NeoMemberClassWritable writable
-                && generatedWritableClassFactories!.TryGetValue(node.ClassId, out var writableFactory))
+                && generatedWritableClassFactories!.TryGetValue(factoryId, out var writableFactory))
             {
                 return writableFactory(this, writable) as NeoGeneratedClassValue;
             }
-            return generatedReadOnlyClassFactories!.TryGetValue(node.ClassId, out var readOnlyFactory)
+            return generatedReadOnlyClassFactories!.TryGetValue(factoryId, out var readOnlyFactory)
                 ? readOnlyFactory(this, node) as NeoGeneratedClassValue
                 : null;
         }

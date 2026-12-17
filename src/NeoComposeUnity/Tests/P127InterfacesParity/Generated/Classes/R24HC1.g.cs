@@ -34,6 +34,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal new static R24HC1<TP1> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<R24HC1<TP1>>(client, node, static (factoryClient, factoryNode) =>
@@ -47,6 +48,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal new static R24HC1<TP1> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<R24HC1<TP1>>(client, node, static (factoryClient, factoryNode) =>

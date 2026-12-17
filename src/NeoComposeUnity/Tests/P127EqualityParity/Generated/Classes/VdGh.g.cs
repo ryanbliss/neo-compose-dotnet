@@ -35,6 +35,7 @@ namespace NeoCompose.Tests.P127EqualityParity
             return Convert.ToInt32(result);
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static VdGh<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<VdGh<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -48,6 +49,7 @@ namespace NeoCompose.Tests.P127EqualityParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static VdGh<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<VdGh<T>>(client, node, static (factoryClient, factoryNode) =>

@@ -31,11 +31,12 @@ namespace NeoCompose.Tests.P127OverloadsParity
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static ITN2<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<ITN2<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "f34ca884-1c95-487a-993c-b1f2e4321f8e" => (ITN2<T>)(object)new ITN2D(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -45,11 +46,12 @@ namespace NeoCompose.Tests.P127OverloadsParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static ITN2<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<ITN2<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "f34ca884-1c95-487a-993c-b1f2e4321f8e" => (ITN2<T>)(object)new ITN2D(factoryClient, factoryNode, false, factoryNode.ownership),

@@ -58,7 +58,7 @@ namespace NeoCompose.Tests.ReferenceParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Item>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "0c6da5c6-6592-4cf0-9e01-adfe3b7d7067" => new RipeItem(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -71,7 +71,7 @@ namespace NeoCompose.Tests.ReferenceParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Item>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "0c6da5c6-6592-4cf0-9e01-adfe3b7d7067" => new RipeItem(factoryClient, factoryNode, false, factoryNode.ownership),

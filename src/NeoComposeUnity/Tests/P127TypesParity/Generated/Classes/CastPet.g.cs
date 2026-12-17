@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<CastPet>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "83c5dede-a7d0-40f2-89c7-a936c8bfe858" => new CastCat(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -63,7 +63,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<CastPet>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "83c5dede-a7d0-40f2-89c7-a936c8bfe858" => new CastCat(factoryClient, factoryNode, false, factoryNode.ownership),

@@ -60,7 +60,7 @@ namespace NeoCompose.Tests.P127OrderingParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<SrnBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "e9826604-3efe-4b11-ae80-ea394a470e11" => new SrnSub(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -73,7 +73,7 @@ namespace NeoCompose.Tests.P127OrderingParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<SrnBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "e9826604-3efe-4b11-ae80-ea394a470e11" => new SrnSub(factoryClient, factoryNode, false, factoryNode.ownership),

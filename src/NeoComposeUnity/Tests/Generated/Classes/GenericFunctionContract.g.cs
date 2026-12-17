@@ -48,11 +48,12 @@ namespace Assets.Scripts.Neo
             set => FunctionHandlerObject = value;
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GenericFunctionContract<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GenericFunctionContract<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "class-generic-function-hero-contract" => (GenericFunctionContract<T>)(object)new GenericFunctionHeroContract(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -61,11 +62,12 @@ namespace Assets.Scripts.Neo
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GenericFunctionContract<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GenericFunctionContract<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "class-generic-function-hero-contract" => (GenericFunctionContract<T>)(object)new GenericFunctionHeroContract(factoryClient, factoryNode, false, factoryNode.ownership),

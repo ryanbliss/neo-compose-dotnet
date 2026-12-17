@@ -44,6 +44,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             }
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static BadInit<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<BadInit<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -57,6 +58,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static BadInit<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<BadInit<T>>(client, node, static (factoryClient, factoryNode) =>

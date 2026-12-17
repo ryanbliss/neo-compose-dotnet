@@ -69,6 +69,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             return Convert.ToInt32(result);
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static SCR<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<SCR<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -82,6 +83,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static SCR<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<SCR<T>>(client, node, static (factoryClient, factoryNode) =>

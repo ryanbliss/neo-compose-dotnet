@@ -27,6 +27,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GP<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GP<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -40,6 +41,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GP<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GP<T>>(client, node, static (factoryClient, factoryNode) =>

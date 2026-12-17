@@ -35,6 +35,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             return (string)result!;
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal new static ListBox<U> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<ListBox<U>>(client, node, static (factoryClient, factoryNode) =>
@@ -48,6 +49,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal new static ListBox<U> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<ListBox<U>>(client, node, static (factoryClient, factoryNode) =>

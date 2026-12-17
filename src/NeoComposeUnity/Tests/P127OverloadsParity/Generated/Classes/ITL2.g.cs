@@ -29,11 +29,12 @@ namespace NeoCompose.Tests.P127OverloadsParity
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal new static ITL2<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<ITL2<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "239d7449-f878-4a8a-835d-214bc9aab499" => (ITL2<T>)(object)new ITL3D(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -43,11 +44,12 @@ namespace NeoCompose.Tests.P127OverloadsParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal new static ITL2<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<ITL2<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "239d7449-f878-4a8a-835d-214bc9aab499" => (ITL2<T>)(object)new ITL3D(factoryClient, factoryNode, false, factoryNode.ownership),

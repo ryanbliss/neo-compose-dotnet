@@ -125,6 +125,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
             }
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static StatusEffects<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<StatusEffects<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -138,6 +139,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static StatusEffects<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<StatusEffects<T>>(client, node, static (factoryClient, factoryNode) =>

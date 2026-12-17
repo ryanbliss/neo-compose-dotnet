@@ -29,6 +29,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static CtorHeld<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<CtorHeld<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -42,6 +43,7 @@ namespace NeoCompose.Tests.P127TypesParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static CtorHeld<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<CtorHeld<T>>(client, node, static (factoryClient, factoryNode) =>

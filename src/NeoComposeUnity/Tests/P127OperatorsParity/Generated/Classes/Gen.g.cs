@@ -37,6 +37,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => Gen<T>.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => Gen<T>.CreateWritable(factoryClient, factoryNode));
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static Gen<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Gen<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -50,6 +51,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static Gen<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Gen<T>>(client, node, static (factoryClient, factoryNode) =>

@@ -35,11 +35,12 @@ namespace NeoCompose.Tests.P127InterfacesParity
             return (string)result!;
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GNA<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GNA<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "00460f5b-e506-47f6-8e07-e02c5a2b96b4" => (GNA<T>)(object)new GNDA(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -49,11 +50,12 @@ namespace NeoCompose.Tests.P127InterfacesParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GNA<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GNA<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "00460f5b-e506-47f6-8e07-e02c5a2b96b4" => (GNA<T>)(object)new GNDA(factoryClient, factoryNode, false, factoryNode.ownership),

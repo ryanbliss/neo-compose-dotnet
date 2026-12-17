@@ -31,6 +31,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static OmG<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<OmG<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -44,6 +45,7 @@ namespace NeoCompose.Tests.P127TypesParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static OmG<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<OmG<T>>(client, node, static (factoryClient, factoryNode) =>

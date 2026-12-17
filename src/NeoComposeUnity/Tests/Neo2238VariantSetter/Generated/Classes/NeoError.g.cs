@@ -50,7 +50,7 @@ namespace NeoCompose.Tests.VariantOverrides
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoError>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "system_0f2970bc-bd11-5173-847c-713e88b47a44" => new NeoIndexOutOfRangeError(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -69,7 +69,7 @@ namespace NeoCompose.Tests.VariantOverrides
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoError>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "system_0f2970bc-bd11-5173-847c-713e88b47a44" => new NeoIndexOutOfRangeError(factoryClient, factoryNode, false, factoryNode.ownership),

@@ -57,7 +57,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<CpzBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "c43ebf1f-0511-4305-baba-f8f30e7325fa" => new CpzSub(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -70,7 +70,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<CpzBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "c43ebf1f-0511-4305-baba-f8f30e7325fa" => new CpzSub(factoryClient, factoryNode, false, factoryNode.ownership),

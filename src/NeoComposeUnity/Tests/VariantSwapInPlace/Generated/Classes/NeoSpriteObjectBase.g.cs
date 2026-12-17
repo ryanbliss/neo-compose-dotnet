@@ -71,7 +71,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoSpriteObjectBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "f9d80382-1c86-4c29-9c38-2dd75b11652e" => new Art(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -84,7 +84,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoSpriteObjectBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "f9d80382-1c86-4c29-9c38-2dd75b11652e" => new Art(factoryClient, factoryNode, false, factoryNode.ownership),

@@ -1114,7 +1114,7 @@ namespace NeoCompose.Runtime
                     ?? throw new NotSupportedException(
                         $"Object field '{node.member.name}' holds a '{NeoTypeNames.Of(valueType, client.ProjectDataForRuntime)}' box, which has no C# type in this project.");
                 if (!delegateBinders.TryGetValue(delegateType, out var bind))
-                    throw new InvalidOperationException($"Object field '{node.member.name}' has no registered binder for '{delegateType}'.");
+                    bind = BindPatchedDelegate(delegateType);
                 box = bind((NeoMemberDelegate)payloadNode, client);
             }
             else
@@ -1155,15 +1155,7 @@ namespace NeoCompose.Runtime
             {
                 if (entry is null)
                     return null;
-                if (!boxViews.TryGetValue((family, entry, key), out var pair))
-                {
-                    if (family != typeof(NeoEnumSet<>))
-                        return null;
-                    NeoEnumBindings.For(entry)?.BindBox();
-                    if (!boxViews.TryGetValue((family, entry, key), out pair))
-                        return null;
-                }
-                return writable ? pair.Writable : pair.ReadOnly;
+                return CollectionView(family, entry, key, writable);
             }
 
             switch (binding.Head!.Type)
@@ -1589,16 +1581,23 @@ namespace NeoCompose.Runtime
                     if (binding.BindingMap is { } arguments)
                     {
                         TypeBinding key = binding;
-                        if (parameters is { Count: 1 })
+                        TypeBinding? second = null;
+                        if (parameters is { Count: 1 or 2 })
                         {
                             if (!arguments.TryGetValue(parameters[0].id, out var argument))
                                 return null;
                             key = argument;
+                            if (parameters.Count == 2)
+                            {
+                                if (!arguments.TryGetValue(parameters[1].id, out var other))
+                                    return null;
+                                second = Erased(other);
+                            }
                         }
-                        if (constructions.TryGetValue((schemaClass, Erased(key)), out var registered))
+                        if (constructions.TryGetValue((schemaClass, Erased(key), second), out var registered))
                             return registered.Type;
                     }
-                    return Construct(client, schemaClass, binding, parameters);
+                    return Construct(client, schemaClass, binding, parameters, WritableArgument);
                 case MemberKind.Interface:
                     return client.TypeArguments.TryGetInterfaceType(head.InterfaceId!, out Type contract)
                         ? Construct(client, contract, binding, client.TryGetInterface(head.InterfaceId!, out Interface? record) ? record.genericParams : null)

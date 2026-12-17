@@ -37,6 +37,7 @@ namespace NeoCompose.Tests.P127EqualityParity
             return (NeoDelegateValue)result!;
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static ClBox<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<ClBox<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -50,6 +51,7 @@ namespace NeoCompose.Tests.P127EqualityParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static ClBox<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<ClBox<T>>(client, node, static (factoryClient, factoryNode) =>

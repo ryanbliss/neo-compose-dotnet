@@ -31,11 +31,12 @@ namespace NeoCompose.Tests.OverloadParity
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static TallyHandlersBase<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<TallyHandlersBase<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "24e40585-a020-44ed-a007-8d6a556dc3d0" => (TallyHandlersBase<T>)(object)new InheritedOwner(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -50,11 +51,12 @@ namespace NeoCompose.Tests.OverloadParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static TallyHandlersBase<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<TallyHandlersBase<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "24e40585-a020-44ed-a007-8d6a556dc3d0" => (TallyHandlersBase<T>)(object)new InheritedOwner(factoryClient, factoryNode, false, factoryNode.ownership),

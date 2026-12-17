@@ -21,9 +21,7 @@ namespace NeoCompose.Tests.OverloadParity
                 global::NeoCompose.Tests.OverloadParity.TallyHandlersBase<Tally>.CreateWritable,
                 key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "55bc1d34-db2c-47c3-bf29-da8f9f0f0a46")));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, (int @Y, int @X)>, int>(static (node, convert) => node.Bind<int, (int @Y, int @X)>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, Item, int>, int>(static (node, convert) => node.Bind<int, Item, int>(convert));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, float>, int>(static (node, convert) => node.Bind<int, float>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<string>, string>(static (node, convert) => node.Bind<string>(convert));
             global::NeoCompose.Runtime.NeoEnumOptions<NeoCellPatternExcluding>.Register(NeoCellPatternExcludingOptions.FromOptionId, NeoCellPatternExcludingOptions.OptionId);
             global::NeoCompose.Runtime.NeoEnumOptions<NeoPlayDirection>.Register(NeoPlayDirectionOptions.FromOptionId, NeoPlayDirectionOptions.OptionId);
             global::NeoCompose.Runtime.NeoEnumOptions<NeoSelectorRefreshKind>.Register(NeoSelectorRefreshKindOptions.FromOptionId, NeoSelectorRefreshKindOptions.OptionId);

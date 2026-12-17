@@ -44,6 +44,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             }
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static CNameK<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<CNameK<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -57,6 +58,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static CNameK<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<CNameK<T>>(client, node, static (factoryClient, factoryNode) =>

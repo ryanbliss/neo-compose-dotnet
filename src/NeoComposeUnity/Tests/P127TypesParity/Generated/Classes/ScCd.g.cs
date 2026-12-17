@@ -38,6 +38,7 @@ namespace NeoCompose.Tests.P127TypesParity
             }
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static ScCd<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<ScCd<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -51,6 +52,7 @@ namespace NeoCompose.Tests.P127TypesParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static ScCd<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<ScCd<T>>(client, node, static (factoryClient, factoryNode) =>

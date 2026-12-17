@@ -21,6 +21,27 @@ namespace NeoCompose.Runtime
         private readonly Dictionary<string, int> surfaceIndexByKey;
         private Dictionary<string, MergedSchemaEntry>? surfaceByKeyIgnoreCase;
         private HashSet<string>? ancestorIds;
+        private string? generatedClassId;
+        private int typeRevision;
+
+        // Keep the actual schema and dispatch on the row. Only the wrapper
+        // selection uses the nearest class compiled into this project.
+        internal string GeneratedClassId(NeoTypeArguments types)
+        {
+            if (generatedClassId is not null && typeRevision == types.RegistrationRevision)
+                return generatedClassId;
+            string id = Id;
+            foreach (var declaration in Chain)
+            {
+                if (!types.TryGetClassType(declaration.id, out _))
+                    continue;
+                if (!declaration.IsAbstract && declaration.genericParams is not { Count: > 0 })
+                    id = declaration.id;
+                break;
+            }
+            typeRevision = types.RegistrationRevision;
+            return generatedClassId = id;
+        }
 
         // What the type-source walk has read of this class (NeoTypeSources).
         internal NeoTypeSources.ClassPlacements? typeSourcePlacements;

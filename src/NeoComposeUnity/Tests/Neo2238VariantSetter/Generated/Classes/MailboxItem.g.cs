@@ -55,7 +55,7 @@ namespace NeoCompose.Tests.VariantOverrides
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<MailboxItem>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "65da8edd-e2cc-405e-b2d2-8c6e49e36a57" => new DeepItem(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -68,7 +68,7 @@ namespace NeoCompose.Tests.VariantOverrides
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<MailboxItem>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "65da8edd-e2cc-405e-b2d2-8c6e49e36a57" => new DeepItem(factoryClient, factoryNode, false, factoryNode.ownership),

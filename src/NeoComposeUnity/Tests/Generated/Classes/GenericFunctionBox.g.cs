@@ -27,6 +27,7 @@ namespace Assets.Scripts.Neo
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GenericFunctionBox<B> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GenericFunctionBox<B>>(client, node, static (factoryClient, factoryNode) =>
@@ -40,6 +41,7 @@ namespace Assets.Scripts.Neo
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GenericFunctionBox<B> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GenericFunctionBox<B>>(client, node, static (factoryClient, factoryNode) =>

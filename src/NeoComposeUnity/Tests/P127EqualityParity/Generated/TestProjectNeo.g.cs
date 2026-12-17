@@ -20,45 +20,9 @@ namespace NeoCompose.Tests.P127EqualityParity
                 global::NeoCompose.Tests.P127EqualityParity.ClBox<int>.Create,
                 global::NeoCompose.Tests.P127EqualityParity.ClBox<int>.CreateWritable,
                 key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.ClBox<string>>(
-                global::NeoCompose.Tests.P127EqualityParity.ClBox<string>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.ClBox<string>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.String, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.ClDerived<int>>(
-                global::NeoCompose.Tests.P127EqualityParity.ClDerived<int>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.ClDerived<int>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.ClDerived<string>>(
-                global::NeoCompose.Tests.P127EqualityParity.ClDerived<string>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.ClDerived<string>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.String, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.DdG<int>>(
-                global::NeoCompose.Tests.P127EqualityParity.DdG<int>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.DdG<int>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.DdG<string>>(
-                global::NeoCompose.Tests.P127EqualityParity.DdG<string>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.DdG<string>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.String, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.FdG<int>>(
-                global::NeoCompose.Tests.P127EqualityParity.FdG<int>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.FdG<int>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.FdG<string>>(
                 global::NeoCompose.Tests.P127EqualityParity.FdG<string>.Create,
                 global::NeoCompose.Tests.P127EqualityParity.FdG<string>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.String, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.Gbox<Ek3>>(
-                global::NeoCompose.Tests.P127EqualityParity.Gbox<Ek3>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.Gbox<Ek3>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Enum, true, enumId: "caf33a3c-2a25-4943-8400-34c5b4fcfb55")));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.Gbox<int>>(
-                global::NeoCompose.Tests.P127EqualityParity.Gbox<int>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.Gbox<int>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.Gbox<string>>(
-                global::NeoCompose.Tests.P127EqualityParity.Gbox<string>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.Gbox<string>.CreateWritable,
                 key: TypeBinding.Closed(new TypeHead(MemberKind.String, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.GsPen<NeoSet<KeyM>>>(
                 global::NeoCompose.Tests.P127EqualityParity.GsPen<NeoSet<KeyM>>.Create,
@@ -68,116 +32,14 @@ namespace NeoCompose.Tests.P127EqualityParity
                 global::NeoCompose.Tests.P127EqualityParity.GsPen<NeoSet<int>>.Create,
                 global::NeoCompose.Tests.P127EqualityParity.GsPen<NeoSet<int>>.CreateWritable,
                 key: TypeBinding.Closed(new TypeHead(MemberKind.Set, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.GsPen<int>>(
-                global::NeoCompose.Tests.P127EqualityParity.GsPen<int>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.GsPen<int>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoDictionary<GsChild>>>(
-                global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoDictionary<GsChild>>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoDictionary<GsChild>>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Dictionary, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.String, true)), ["1"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "fb051e92-6c3a-4a6d-b563-aa1a00f3fdb6")) }));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoList<GsChild>>>(
-                global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoList<GsChild>>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoList<GsChild>>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.List, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "fb051e92-6c3a-4a6d-b563-aa1a00f3fdb6")) }));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoList<GsPen<int>>>>(
-                global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoList<GsPen<int>>>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoList<GsPen<int>>>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.List, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "ad8848bf-fb9d-4021-89d3-af08d5b16ee7"), new Dictionary<string, TypeBinding> { ["62bb18a9-5c2b-4aac-97d6-26c8baff1c6f"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }) }));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoList<KeyM>>>(
-                global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoList<KeyM>>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoList<KeyM>>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.List, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "f4eff93b-522b-47ad-b70b-ba74bd50140d")) }));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoList<int>>>(
-                global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoList<int>>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoList<int>>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.List, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoSet<KeyM>>>(
-                global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoSet<KeyM>>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoSet<KeyM>>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Set, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "f4eff93b-522b-47ad-b70b-ba74bd50140d")) }));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoSet<int>>>(
-                global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoSet<int>>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.GsStatic<NeoSet<int>>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Set, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.GsStatic<int>>(
-                global::NeoCompose.Tests.P127EqualityParity.GsStatic<int>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.GsStatic<int>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.IgBox<int>>(
-                global::NeoCompose.Tests.P127EqualityParity.IgBox<int>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.IgBox<int>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.IgBox<string>>(
-                global::NeoCompose.Tests.P127EqualityParity.IgBox<string>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.IgBox<string>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.String, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.IgNum<int>>(
-                global::NeoCompose.Tests.P127EqualityParity.IgNum<int>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.IgNum<int>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.LsGh<int>>(
-                global::NeoCompose.Tests.P127EqualityParity.LsGh<int>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.LsGh<int>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.LsGh<string>>(
-                global::NeoCompose.Tests.P127EqualityParity.LsGh<string>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.LsGh<string>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.String, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.MgcGen<int>>(
-                global::NeoCompose.Tests.P127EqualityParity.MgcGen<int>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.MgcGen<int>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.MgcGen<string>>(
-                global::NeoCompose.Tests.P127EqualityParity.MgcGen<string>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.MgcGen<string>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.String, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.VdGh<int>>(
-                global::NeoCompose.Tests.P127EqualityParity.VdGh<int>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.VdGh<int>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127EqualityParity.VdGh<string>>(
-                global::NeoCompose.Tests.P127EqualityParity.VdGh<string>.Create,
-                global::NeoCompose.Tests.P127EqualityParity.VdGh<string>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.String, true)));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<(int, string), int, string>, (int, string)>(static (node, convert) => node.Bind<(int, string), int, string>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<INeoReadOnlySet<IReadOnlyKeyM>>, INeoReadOnlySet<IReadOnlyKeyM>>(static (node, convert) => node.Bind<INeoReadOnlySet<IReadOnlyKeyM>>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<INeoReadOnlySet<int>>, INeoReadOnlySet<int>>(static (node, convert) => node.Bind<INeoReadOnlySet<int>>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<IReadOnlyDictionary<string, IReadOnlyGsChild>>, IReadOnlyDictionary<string, IReadOnlyGsChild>>(static (node, convert) => node.Bind<IReadOnlyDictionary<string, IReadOnlyGsChild>>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<IReadOnlyList<IReadOnlyGsChild>>, IReadOnlyList<IReadOnlyGsChild>>(static (node, convert) => node.Bind<IReadOnlyList<IReadOnlyGsChild>>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<IReadOnlyList<IReadOnlyGsPen<int>>>, IReadOnlyList<IReadOnlyGsPen<int>>>(static (node, convert) => node.Bind<IReadOnlyList<IReadOnlyGsPen<int>>>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<IReadOnlyList<IReadOnlyKeyM>>, IReadOnlyList<IReadOnlyKeyM>>(static (node, convert) => node.Bind<IReadOnlyList<IReadOnlyKeyM>>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<IReadOnlyList<int>>, IReadOnlyList<int>>(static (node, convert) => node.Bind<IReadOnlyList<int>>(convert));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<NeoDelegateValue, int>, NeoDelegateValue>(static (node, convert) => node.Bind<NeoDelegateValue, int>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<NeoDelegateValue>, NeoDelegateValue>(static (node, convert) => node.Bind<NeoDelegateValue>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<bool, KeyN?, KeyN?>, bool>(static (node, convert) => node.Bind<bool, KeyN?, KeyN?>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<bool, int, int>, bool>(static (node, convert) => node.Bind<bool, int, int>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<bool, int>, bool>(static (node, convert) => node.Bind<bool, int>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<bool, object, object>, bool>(static (node, convert) => node.Bind<bool, object, object>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<bool, object>, bool>(static (node, convert) => node.Bind<bool, object>(convert));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<bool, string, string>, bool>(static (node, convert) => node.Bind<bool, string, string>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<bool, string>, bool>(static (node, convert) => node.Bind<bool, string>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<bool, string?, string?>, bool>(static (node, convert) => node.Bind<bool, string?, string?>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<decimal, decimal, decimal>, decimal>(static (node, convert) => node.Bind<decimal, decimal, decimal>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<float, string>, float>(static (node, convert) => node.Bind<float, string>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, KeyN>, int>(static (node, convert) => node.Bind<int, KeyN>(convert));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, int, int>, int>(static (node, convert) => node.Bind<int, int, int>(convert));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, int>, int>(static (node, convert) => node.Bind<int, int>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, string, global::System.Globalization.NumberStyles>, int>(static (node, convert) => node.Bind<int, string, global::System.Globalization.NumberStyles>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, string, global::System.IFormatProvider?>, int>(static (node, convert) => node.Bind<int, string, global::System.IFormatProvider?>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, string>, int>(static (node, convert) => node.Bind<int, string>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, string?, string?>, int>(static (node, convert) => node.Bind<int, string?, string?>(convert));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int>, int>(static (node, convert) => node.Bind<int>(convert));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<object, string>, object>(static (node, convert) => node.Bind<object, string>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<object>, object>(static (node, convert) => node.Bind<object>(convert));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<string, object>, string>(static (node, convert) => node.Bind<string, object>(convert));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<string, string>, string>(static (node, convert) => node.Bind<string, string>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<string>, string>(static (node, convert) => node.Bind<string>(convert));
-            NeoGenericBindings.RegisterDictionary<GsChild>();
-            NeoGenericBindings.RegisterList<GsChild>();
-            NeoGenericBindings.RegisterList<GsPen<int>>();
-            NeoGenericBindings.RegisterList<KeyM>();
-            NeoGenericBindings.RegisterList<int>();
             NeoGenericBindings.RegisterSet<KeyM>();
             NeoGenericBindings.RegisterSet<int>();
             global::NeoCompose.Runtime.NeoEnumOptions<CpyEk>.Register(CpyEkOptions.FromOptionId, CpyEkOptions.OptionId);

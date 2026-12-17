@@ -20,14 +20,6 @@ namespace NeoCompose.Tests.ReferenceParity
                 global::NeoCompose.Tests.ReferenceParity.Box<NeoReference<int>>.Create,
                 global::NeoCompose.Tests.ReferenceParity.Box<NeoReference<int>>.CreateWritable,
                 key: TypeBinding.Closed(new TypeHead(MemberKind.Reference, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.ReferenceParity.Box<Tally>>(
-                global::NeoCompose.Tests.ReferenceParity.Box<Tally>.Create,
-                global::NeoCompose.Tests.ReferenceParity.Box<Tally>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "67fa205f-066d-4f8c-8aef-4c04b1059bb1")));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.ReferenceParity.Box<int>>(
-                global::NeoCompose.Tests.ReferenceParity.Box<int>.Create,
-                global::NeoCompose.Tests.ReferenceParity.Box<int>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int>, int>(static (node, convert) => node.Bind<int>(convert));
             NeoGeneratedTypesSupport.RegisterVariant<global::NeoCompose.Tests.ReferenceParity.Critter>();
             NeoGenericBindings.RegisterDictionary<int>();

@@ -200,10 +200,15 @@ namespace NeoCompose.Runtime
         {
             if (entryMember is ListMember or DictionaryMember)
                 return false;
-            return isList
-                ? Factories<T>.List is not null || Factories<T>.Set is not null
-                : Factories<T>.Dictionary is not null || Factories<T>.KeyedDictionary is not null;
+            if (HasWrapper<T>(isList))
+                return true;
+            Factories<T>.EnsureWrapper();
+            return HasWrapper<T>(isList);
         }
+
+        private static bool HasWrapper<T>(bool isList) => isList
+            ? Factories<T>.List is not null || Factories<T>.Set is not null
+            : Factories<T>.Dictionary is not null || Factories<T>.KeyedDictionary is not null;
 
         /// <summary>
         /// Record-based core — resolves a codec from a substituted member
@@ -268,10 +273,16 @@ namespace NeoCompose.Runtime
                 case MemberKind.Class:
                     return ClassCodec<T>(client, member);
                 case MemberKind.List:
+                    if (Factories<T>.List is null)
+                        Factories<T>.EnsureWrapper();
                     return RegisteredCodec<T>(client, member, Factories<T>.List);
                 case MemberKind.Set:
+                    if (Factories<T>.Set is null)
+                        Factories<T>.EnsureWrapper();
                     return RegisteredCodec<T>(client, member, Factories<T>.Set);
                 case MemberKind.Dictionary:
+                    if (!HasWrapper<T>(false))
+                        Factories<T>.EnsureWrapper();
                     var factory = member is DictionaryMember { KeyKind: NeoDictionaryKeyKind.String }
                         ? Factories<T>.Dictionary
                         : Factories<T>.KeyedDictionary;
@@ -1123,6 +1134,18 @@ namespace NeoCompose.Runtime
         // INeoReadOnlySet<T> can be an ordinary set, a lookup or an enum selection.
         private static class Factories<T>
         {
+            // Scalar entries also reach this check. Cache a successful probe
+            // once per T, without poisoning the type if a binding fails.
+            private static volatile bool wrapperChecked;
+
+            internal static void EnsureWrapper()
+            {
+                if (wrapperChecked)
+                    return;
+                NeoGeneratedTypesSupport.BindCollection(typeof(T));
+                wrapperChecked = true;
+            }
+
             internal static Func<NeoClient, Member, object>? List;
             internal static Func<NeoClient, Member, object>? Set;
             internal static Func<NeoClient, Member, object>? Dictionary;
@@ -1448,10 +1471,18 @@ namespace NeoCompose.Runtime
 
         private static NeoGenericBinding<T> LookupCodec<T>(NeoClient client, Member member, NeoMember? collection)
         {
+            if (member is LookupMember { Selection: NeoMemberSelectionKind.Multi })
+            {
+                // INeoReadOnlySet<T> can also have an ordinary set codec.
+                // The lookup registration is independent of that first probe.
+                if (Factories<T>.LookupSet is null)
+                    NeoGeneratedTypesSupport.BindCollection(typeof(T), lookup: true);
+                return RegisteredCodec<T>(client, member, Factories<T>.LookupSet);
+            }
+            if (Factories<T>.Reference is null)
+                Factories<T>.EnsureWrapper();
             if (Factories<T>.Reference is { } reference)
                 return reference(client, member, collection);
-            if (member is LookupMember { Selection: NeoMemberSelectionKind.Multi })
-                return RegisteredCodec<T>(client, member, Factories<T>.LookupSet);
             return CreateHandleReferenceCodec<T>(client, member, collection);
         }
 

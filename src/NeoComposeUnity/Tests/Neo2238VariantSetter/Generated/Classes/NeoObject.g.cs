@@ -118,7 +118,7 @@ namespace NeoCompose.Tests.VariantOverrides
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoObject>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "456b0f60-7756-47bd-92af-166eb3991063" => new PlacedItem(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -134,7 +134,7 @@ namespace NeoCompose.Tests.VariantOverrides
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoObject>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "456b0f60-7756-47bd-92af-166eb3991063" => new PlacedItem(factoryClient, factoryNode, false, factoryNode.ownership),

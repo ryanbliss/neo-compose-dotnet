@@ -20,15 +20,6 @@ namespace NeoCompose.Tests.GenericBoundListIndex
                 global::NeoCompose.Tests.GenericBoundListIndex.StatusEffects<Burn>.Create,
                 global::NeoCompose.Tests.GenericBoundListIndex.StatusEffects<Burn>.CreateWritable,
                 key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "5acc9018-4fc6-487b-b877-84e6ecad6764")));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericBoundListIndex.StatusEffects<StatusEffectBase>>(
-                global::NeoCompose.Tests.GenericBoundListIndex.StatusEffects<StatusEffectBase>.Create,
-                global::NeoCompose.Tests.GenericBoundListIndex.StatusEffects<StatusEffectBase>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "ed920793-41b6-4775-9566-33647a0c7c71")));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericBoundListIndex.TypeProbe<NeoSet<string>>>(
-                global::NeoCompose.Tests.GenericBoundListIndex.TypeProbe<NeoSet<string>>.Create,
-                global::NeoCompose.Tests.GenericBoundListIndex.TypeProbe<NeoSet<string>>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Set, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.String, true)) }));
-            NeoGenericBindings.RegisterSet<string>();
             global::NeoCompose.Runtime.NeoEnumOptions<StatusEffectKind>.Register(StatusEffectKindOptions.FromOptionId, StatusEffectKindOptions.OptionId);
         }
 

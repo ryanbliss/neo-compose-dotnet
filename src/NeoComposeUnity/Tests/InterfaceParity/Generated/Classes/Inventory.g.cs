@@ -55,7 +55,7 @@ namespace NeoCompose.Tests.InterfaceParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Inventory>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "bacd2dc6-4bce-4812-976e-93e19bca4d65" => new HarvestInventory(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -68,7 +68,7 @@ namespace NeoCompose.Tests.InterfaceParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Inventory>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "bacd2dc6-4bce-4812-976e-93e19bca4d65" => new HarvestInventory(factoryClient, factoryNode, false, factoryNode.ownership),

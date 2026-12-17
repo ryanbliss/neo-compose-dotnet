@@ -19,6 +19,7 @@ namespace NeoCompose.Runtime
         private readonly IReadOnlyDictionary<Type, string> additional;
         internal readonly IReadOnlyDictionary<Type, string> Enums;
         internal readonly IReadOnlyDictionary<Type, string> Interfaces;
+        private volatile Dictionary<string, Type>? readOnlyClasses;
         private volatile Dictionary<string, Type>? classesById;
         private volatile Dictionary<string, Type>? enumsById;
         private volatile Dictionary<string, Type>? interfacesById;
@@ -45,6 +46,22 @@ namespace NeoCompose.Runtime
 
         internal bool TryGetClassType(string id, out Type type) =>
             (classesById ??= Index(classes, additional)).TryGetValue(id, out type!);
+
+        internal bool TryGetReadOnlyClassType(string id, out Type type)
+        {
+            if (readOnlyClasses is null)
+            {
+                var views = new Dictionary<string, Type>(StringComparer.Ordinal);
+                foreach (var pair in additional)
+                    if (pair.Key.IsInterface)
+                        views[pair.Value] = pair.Key;
+                foreach (var pair in classes)
+                    if (pair.Key.IsInterface)
+                        views[pair.Value] = pair.Key;
+                readOnlyClasses = views;
+            }
+            return readOnlyClasses.TryGetValue(id, out type!);
+        }
 
         private static Dictionary<string, Type> Index(IReadOnlyDictionary<Type, string> ids,
             IReadOnlyDictionary<Type, string>? extra = null)
@@ -126,6 +143,7 @@ namespace NeoCompose.Runtime
         }
 
         internal bool TryGetEnumType(string id, out Type type) => catalog.TryGetEnumType(id, out type);
+        internal bool TryGetReadOnlyClassType(string id, out Type type) => catalog.TryGetReadOnlyClassType(id, out type!);
         internal bool TryGetClassType(string id, out Type type) => catalog.TryGetClassType(id, out type);
         internal bool TryGetInterfaceType(string id, out Type type) => catalog.TryGetInterfaceType(id, out type);
 

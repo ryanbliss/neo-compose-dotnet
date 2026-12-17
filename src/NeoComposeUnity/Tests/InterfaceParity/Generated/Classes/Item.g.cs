@@ -55,7 +55,7 @@ namespace NeoCompose.Tests.InterfaceParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Item>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "0720ad89-f7d6-44d6-91e5-212e7fda6023" => new Seed(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -69,7 +69,7 @@ namespace NeoCompose.Tests.InterfaceParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Item>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "0720ad89-f7d6-44d6-91e5-212e7fda6023" => new Seed(factoryClient, factoryNode, false, factoryNode.ownership),

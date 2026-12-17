@@ -292,7 +292,7 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoError>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "p122-authored-error" => new AuthoredError(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -321,7 +321,7 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoError>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "p122-authored-error" => new AuthoredError(factoryClient, factoryNode, false, factoryNode.ownership),
@@ -832,7 +832,7 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoArgumentError>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "system_3ca9b9c6-a628-459d-a931-85d690ab3639" => new NeoCultureNotFoundError(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -847,7 +847,7 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoArgumentError>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "system_3ca9b9c6-a628-459d-a931-85d690ab3639" => new NeoCultureNotFoundError(factoryClient, factoryNode, false, factoryNode.ownership),
@@ -1077,7 +1077,7 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoArithmeticError>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "system_136088d0-03bc-46c6-b168-f2fe8fd7b9e0" => new NeoOverflowError(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -1091,7 +1091,7 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoArithmeticError>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "system_136088d0-03bc-46c6-b168-f2fe8fd7b9e0" => new NeoOverflowError(factoryClient, factoryNode, false, factoryNode.ownership),
@@ -2350,6 +2350,7 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
             } }, static (factoryClient, node, readOnly) => !readOnly && node is NeoMemberClassWritable writable ? CreateWritable(factoryClient, writable) : Create(factoryClient, node));
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal new static GenericError<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GenericError<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -2363,6 +2364,7 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal new static GenericError<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GenericError<T>>(client, node, static (factoryClient, factoryNode) =>

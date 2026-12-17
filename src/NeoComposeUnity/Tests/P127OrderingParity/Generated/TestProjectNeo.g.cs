@@ -16,10 +16,6 @@ namespace NeoCompose.Tests.P127OrderingParity
         [UnityEditor.InitializeOnLoadMethod]
         private static void RegisterProjections()
         {
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<IReadOnlyList<int>>, IReadOnlyList<int>>(static (node, convert) => node.Bind<IReadOnlyList<int>>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<bool, int, int>, bool>(static (node, convert) => node.Bind<bool, int, int>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, int>, int>(static (node, convert) => node.Bind<int, int>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<object>, object>(static (node, convert) => node.Bind<object>(convert));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<object?>, object?>(static (node, convert) => node.Bind<object?>(convert));
             global::NeoCompose.Runtime.NeoEnumOptions<NeoCellPatternExcluding>.Register(NeoCellPatternExcludingOptions.FromOptionId, NeoCellPatternExcludingOptions.OptionId);
             global::NeoCompose.Runtime.NeoEnumOptions<NeoPlayDirection>.Register(NeoPlayDirectionOptions.FromOptionId, NeoPlayDirectionOptions.OptionId);

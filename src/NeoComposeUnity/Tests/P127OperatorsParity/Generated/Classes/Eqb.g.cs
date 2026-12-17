@@ -27,6 +27,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static Eqb<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Eqb<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -40,6 +41,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static Eqb<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Eqb<T>>(client, node, static (factoryClient, factoryNode) =>

@@ -34,6 +34,7 @@ namespace NeoCompose.Tests.InterfaceParity
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static Shelf<U> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Shelf<U>>(client, node, static (factoryClient, factoryNode) =>
@@ -47,6 +48,7 @@ namespace NeoCompose.Tests.InterfaceParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static Shelf<U> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Shelf<U>>(client, node, static (factoryClient, factoryNode) =>

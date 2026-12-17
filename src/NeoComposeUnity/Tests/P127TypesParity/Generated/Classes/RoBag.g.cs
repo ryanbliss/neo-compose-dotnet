@@ -66,7 +66,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<RoBag>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "b16145fd-223d-4f31-8d46-e782e3fa6eeb" => new RoKid(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -79,7 +79,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<RoBag>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "b16145fd-223d-4f31-8d46-e782e3fa6eeb" => new RoKid(factoryClient, factoryNode, false, factoryNode.ownership),

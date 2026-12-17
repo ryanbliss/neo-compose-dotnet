@@ -47,6 +47,7 @@ namespace NeoCompose.Tests.P127EqualityParity
             }
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static IgNum<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<IgNum<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -60,6 +61,7 @@ namespace NeoCompose.Tests.P127EqualityParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static IgNum<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<IgNum<T>>(client, node, static (factoryClient, factoryNode) =>

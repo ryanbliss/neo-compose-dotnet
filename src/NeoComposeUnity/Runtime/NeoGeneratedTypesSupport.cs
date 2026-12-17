@@ -1600,26 +1600,28 @@ namespace NeoCompose.Runtime
         }
 
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, ClassFactory> registeredClasses = new();
-        private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Type Definition, TypeBinding Key), ClassFactory> constructions = new();
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Type Definition, TypeBinding Key, TypeBinding? Second), ClassFactory> constructions = new();
 
         /// <summary>
         /// Registers the factories of a closed class. For concrete generic rows the
-        /// key is the single argument, or the full class binding for multiple arguments.
+        /// first two arguments are positional. For higher arity pass the full binding as key.
         /// The generic definition scopes the key to its generated assembly.
         /// </summary>
-        public static void RegisterClass<T>(ReadOnlyClassFactory create, WritableClassFactory? writable = null, TypeBinding? key = null)
+        public static void RegisterClass<T>(ReadOnlyClassFactory create, WritableClassFactory? writable = null, TypeBinding? key = null, TypeBinding? secondKey = null)
             where T : NeoGeneratedClassValue
         {
+            if (secondKey is not null && key is null)
+                throw new ArgumentException("A second argument requires the first.", nameof(secondKey));
             if (key is not null && !typeof(T).IsConstructedGenericType)
                 throw new ArgumentException("A construction key requires a closed generic class.", nameof(key));
             var factory = new ClassFactory(typeof(T), create, writable);
             registeredClasses[typeof(T)] = factory;
             if (key is not null)
-                constructions[(typeof(T).GetGenericTypeDefinition(), Erased(key))] = factory;
+                constructions[(typeof(T).GetGenericTypeDefinition(), Erased(key), secondKey is null ? null : Erased(secondKey))] = factory;
         }
 
         internal static (ReadOnlyClassFactory? Create, WritableClassFactory? CreateWritable) RegisteredClassFactories(Type type) =>
-            registeredClasses.TryGetValue(type, out var factory) ? (factory.Create, factory.Writable) : default;
+            FactoryFor(type) is { } factory ? (factory.Create, factory.Writable) : default;
 
         /// <summary>
         /// A row whose class is generic, as its closed construction: what a
@@ -1640,14 +1642,21 @@ namespace NeoCompose.Runtime
             if (requested.IsGenericType && requested.GetGenericTypeDefinition() == definition)
                 return null;
             IReadOnlyDictionary<string, NeoGenericEnvEntry> env = node.GenericEnv;
-            // The definition already identifies the only parameter in a unary
-            // construction. Its interned argument is the complete dispatch key.
+            // In declaration order the first two arguments fit in the key
+            // without building a dictionary or a composite TypeBinding.
             TypeBinding key;
-            if (parameters.Count == 1)
+            TypeBinding? second = null;
+            if (parameters.Count is 1 or 2)
             {
                 if (!env.TryGetValue(parameters[0].id, out var entry) || !entry.IsBound)
                     return null;
                 key = Erased(NeoTypeBindings.ArgumentOfEntry(client, entry, env));
+                if (parameters.Count == 2)
+                {
+                    if (!env.TryGetValue(parameters[1].id, out entry) || !entry.IsBound)
+                        return null;
+                    second = Erased(NeoTypeBindings.ArgumentOfEntry(client, entry, env));
+                }
             }
             else
             {
@@ -1660,8 +1669,8 @@ namespace NeoCompose.Runtime
                 }
                 key = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: classId), bindings);
             }
-            if (!constructions.TryGetValue((definition, key), out var factory))
-                throw new InvalidOperationException($"No generated factory for {node.SchemaClass.name} with binding {NeoTypeNames.Of(key, client.ProjectDataForRuntime)}. Regenerate the project or register this construction with NeoGeneratedTypesSupport.RegisterClass.");
+            if (!constructions.TryGetValue((definition, key, second), out var factory))
+                factory = BindConstruction(client, definition, parameters, key, second);
             if (!requested.IsAssignableFrom(factory.Type))
                 return null;
             if (node is NeoMemberClassWritable writable && factory.Writable is not null)
@@ -1819,7 +1828,10 @@ namespace NeoCompose.Runtime
         private static object VariantHandle(NeoClient client, Type type, NeoVariantReference variant)
         {
             if (!variantSelectionReaders.TryGetValue(type, out var read))
-                throw new NeoTypeArgumentException($"No registered variant target for '{type}'.");
+            {
+                CloseRegistration(RegisterVariant<NeoGeneratedClassValue>, type.GetGenericArguments());
+                read = variantSelectionReaders[type];
+            }
             return read(client, variant.classId, variant.variantId, variant.rowValueId, "A reference");
         }
 
@@ -2138,6 +2150,14 @@ namespace NeoCompose.Runtime
             NeoMemberClass classNode = saved
                 ? new NeoMemberClassWritable(client, member, valueId, ownership, bindsOnRead: true)
                 : new NeoMemberClass(client, member, valueId, ownership, bindsOnRead: true);
+            string parent = classNode.GeneratedClassId;
+            if (parent != classId)
+            {
+                if (classNode is NeoMemberClassWritable writable && savedFactories.TryGetValue(parent, out var write))
+                    return write(client, writable);
+                if (readOnlyFactories.TryGetValue(parent, out var read))
+                    return read(client, classNode);
+            }
             // A generic class has no factory of its own here: build its
             // construction, unless the caller converts to an interface.
             return interfaceResolver is null
@@ -2842,7 +2862,10 @@ namespace NeoCompose.Runtime
                 ? member as LookupMember
                 : null;
             if (!nestedReferenceFactories.TryGetValue(type, out var create))
-                throw new NeoTypeArgumentException($"No registered nested reference for '{type}'.");
+            {
+                CloseRegistration(NeoGenericBindings.RegisterReference<object>, type.GetGenericArguments());
+                create = nestedReferenceFactories[type];
+            }
             return create(client, reference.TargetId, holder);
         }
 

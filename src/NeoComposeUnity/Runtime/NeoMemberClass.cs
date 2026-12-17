@@ -27,6 +27,10 @@ namespace NeoCompose.Runtime
         /// <summary>The effective class, including the member type when its row omits classId.</summary>
         public string ClassId => schemaClass.id;
 
+        /// <summary>Factory dispatch ID for a generated view, including a script subclass of a compiled concrete class.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        public string GeneratedClassId => classNode?.GeneratedClassId(client.TypeArguments) ?? ClassId;
+
         /// <summary>The effective class's schema.</summary>
         internal NeoSchemaClass SchemaClass => schemaClass;
 

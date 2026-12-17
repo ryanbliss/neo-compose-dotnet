@@ -71,7 +71,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoObjectLayerLink>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "f1b08825-2ad0-4666-acf1-3df7ffbda64e" => new ObjectLayerLink(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -84,7 +84,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoObjectLayerLink>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "f1b08825-2ad0-4666-acf1-3df7ffbda64e" => new ObjectLayerLink(factoryClient, factoryNode, false, factoryNode.ownership),

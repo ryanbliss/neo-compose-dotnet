@@ -29,6 +29,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static TypeProbe<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<TypeProbe<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -42,6 +43,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static TypeProbe<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<TypeProbe<T>>(client, node, static (factoryClient, factoryNode) =>

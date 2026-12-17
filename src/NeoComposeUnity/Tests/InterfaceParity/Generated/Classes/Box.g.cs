@@ -29,6 +29,7 @@ namespace NeoCompose.Tests.InterfaceParity
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static Box<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Box<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -42,6 +43,7 @@ namespace NeoCompose.Tests.InterfaceParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static Box<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Box<T>>(client, node, static (factoryClient, factoryNode) =>

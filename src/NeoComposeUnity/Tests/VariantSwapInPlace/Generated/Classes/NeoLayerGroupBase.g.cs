@@ -33,7 +33,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoLayerGroupBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "9729bae1-bf0f-41a2-bb77-92c433185681" => new GardenLink(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -46,7 +46,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoLayerGroupBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "9729bae1-bf0f-41a2-bb77-92c433185681" => new GardenLink(factoryClient, factoryNode, false, factoryNode.ownership),

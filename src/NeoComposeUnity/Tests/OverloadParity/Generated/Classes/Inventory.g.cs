@@ -101,7 +101,7 @@ namespace NeoCompose.Tests.OverloadParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Inventory>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "3a592dae-348e-44d2-8a4f-a4f4ff7f6ba7" => new Chest(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -114,7 +114,7 @@ namespace NeoCompose.Tests.OverloadParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Inventory>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "3a592dae-348e-44d2-8a4f-a4f4ff7f6ba7" => new Chest(factoryClient, factoryNode, false, factoryNode.ownership),

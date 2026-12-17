@@ -29,6 +29,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static FdG<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<FdG<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -42,6 +43,7 @@ namespace NeoCompose.Tests.P127EqualityParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static FdG<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<FdG<T>>(client, node, static (factoryClient, factoryNode) =>

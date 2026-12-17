@@ -19,7 +19,8 @@ namespace NeoCompose.Tests.InterfaceParity
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.InterfaceParity.Bag<Seed, Red>>(
                 global::NeoCompose.Tests.InterfaceParity.Bag<Seed, Red>.Create,
                 global::NeoCompose.Tests.InterfaceParity.Bag<Seed, Red>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "8cdfb4b1-1b30-4196-93d8-3c4862f2ca51"), new Dictionary<string, TypeBinding> { ["2c4d295d-0a59-40f1-b40d-6a55eb21860e"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "0720ad89-f7d6-44d6-91e5-212e7fda6023")), ["d686ade7-4e33-4511-bb06-1860a99caae6"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "8c209ae7-1788-49d3-831a-1ef1bbc143f2")) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "0720ad89-f7d6-44d6-91e5-212e7fda6023")),
+                secondKey: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "8c209ae7-1788-49d3-831a-1ef1bbc143f2")));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.InterfaceParity.Box<IContainer<Seed>>>(
                 global::NeoCompose.Tests.InterfaceParity.Box<IContainer<Seed>>.Create,
                 global::NeoCompose.Tests.InterfaceParity.Box<IContainer<Seed>>.CreateWritable,
