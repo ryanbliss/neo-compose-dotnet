@@ -449,7 +449,7 @@ namespace NeoCompose.Runtime
         protected void ReinitializeChildren(bool recordRebound = false)
         {
             var previousChildren = childMembers;
-            childMembers = new(mergedSchema.Count);
+            childMembers = bindsOnRead ? new(previousChildren.Count) : new(mergedSchema.Count);
             callablesDeferred = false;
             storedDeferred = false;
             // A Class member explicitly bound to a Null row has no object
@@ -474,6 +474,14 @@ namespace NeoCompose.Runtime
                 && value?.value is null)
             {
                 DisposeChildren(previousChildren);
+                return;
+            }
+            // A lazy node with no live children has nothing to rebind. Both
+            // deferred paths check the current surface and sparse row on demand.
+            if (bindsOnRead && previousChildren.Count == 0)
+            {
+                storedDeferred = true;
+                callablesDeferred = true;
                 return;
             }
             for (int entryIndex = 0; entryIndex < mergedSchema.Count; entryIndex++)

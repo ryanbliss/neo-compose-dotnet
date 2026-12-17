@@ -19,8 +19,16 @@ namespace NeoCompose.Runtime
         {
             if (placementGraph is not { } graph || !graph.Nodes.Remove(objectId, out var node))
                 return;
-            node.Parent?.Children.Remove(node);
-            graph.Ordered.Remove(node);
+            if (node.Parent is { } parent)
+            {
+                var siblings = parent.Children;
+                int slot = node.Row.containerId is null ? -1 : SortedSlot(siblings, objectId);
+                if (slot >= 0 && slot < siblings.Count && ReferenceEquals(siblings[slot], node))
+                    siblings.RemoveAt(slot);
+                else
+                    siblings.Remove(node);
+            }
+            graph.InvalidateOrder();
         }
 
         internal NeoPlacementGraphRetention PlacementGraphRetention;
@@ -52,21 +60,18 @@ namespace NeoCompose.Runtime
                 ForgetPlacementGraph();
                 return;
             }
-            int at = InsertionIndex(graph, parent, slot);
-            int previousCount = graph.Ordered.Count;
             try
             {
                 var added = CollectPlacementNode(graph, instanceId, parent,
                     new HashSet<string>(StringComparer.Ordinal) { parent.Row.id }, 1,
                     parentLink.LayerId, parentLink.LinkValueId, ResolveCollectionOwnership(listId));
-                if (added is null || graph.Ordered.Count != previousCount + 1)
+                if (added is null || added.Children.Count != 0)
                 {
                     ForgetPlacementGraph();
                     return;
                 }
-                graph.Ordered.RemoveAt(previousCount);
-                graph.Ordered.Insert(at, added);
                 parent.Children.Insert(slot, added);
+                graph.InvalidateOrder();
             }
             catch
             {
@@ -81,14 +86,25 @@ namespace NeoCompose.Runtime
         /// nested links. Exact only while the graph holds every other entry, in
         /// order, and the records match the graph.
         /// </summary>
-        internal bool TryRankObjectInsertion(string listId, string instanceId, IReadOnlyList<string> entries,
+        internal bool TryRankObjectInsertion(string listId, string instanceId, bool singleAdd,
             IReadOnlyList<NeoObjectPlacementRecord> records, out int rank, out int slot)
         {
             rank = -1;
             slot = -1;
             if (placementGraph is not { } graph || graph.Nodes.ContainsKey(instanceId)
-                || ObjectLinkNode(graph, listId) is not { } parent
-                || parent.Children.Count != entries.Count - 1)
+                || ObjectLinkNode(graph, listId) is not { } parent)
+                return false;
+            // Each direct child contributes a layer record. Equal counts
+            // prove there are no records from nested or sibling links.
+            int count = parent.Children.Count;
+            if (singleAdd && parent.CompleteMembership && parent.Parent is null
+                && count > 0 && count == records.Count)
+            {
+                slot = rank = SortedSlot(parent.Children, instanceId);
+                return true;
+            }
+            var entries = ResolveListEntryIds(listId, null);
+            if (count != entries.Count - 1)
                 return false;
             int child = 0;
             for (int i = 0; i < entries.Count; i++)
@@ -100,37 +116,46 @@ namespace NeoCompose.Runtime
             }
             if (slot < 0)
                 return false;
-            int at = InsertionIndex(graph, parent, slot);
+            // A nested link's other siblings can contribute records on this
+            // layer. Count those through the preceding sibling's whole subtree.
+            var preceding = slot == 0 ? parent : parent.Children[slot - 1];
+            if (slot > 0)
+                while (preceding.Children.Count > 0)
+                    preceding = preceding.Children[preceding.Children.Count - 1];
             int matched = 0;
-            for (int i = 0; i < graph.Ordered.Count; i++)
+            foreach (var node in graph.Ordered)
             {
-                if (i == at)
-                    rank = matched;
-                if (matched < records.Count && records[matched].InstanceId == graph.Ordered[i].Row.id)
+                if (matched < records.Count && records[matched].InstanceId == node.Row.id)
                     matched++;
+                if (ReferenceEquals(node, preceding))
+                    rank = matched;
             }
-            if (at == graph.Ordered.Count)
-                rank = matched;
             return matched == records.Count && rank >= 0;
+        }
+
+        private static int SortedSlot(List<PlacementNode> children, string id)
+        {
+            int lo = 0;
+            int hi = children.Count;
+            while (lo < hi)
+            {
+                int mid = lo + (hi - lo) / 2;
+                if (string.CompareOrdinal(children[mid].Row.id, id) < 0)
+                    lo = mid + 1;
+                else
+                    hi = mid;
+            }
+            return lo;
         }
 
         private static PlacementNode? ObjectLinkNode(GridPlacementGraph graph, string listId)
         {
+            if (graph.RootObjectLinks.TryGetValue(listId, out var root))
+                return root;
             foreach (var node in graph.Ordered)
                 if (node.Link is { IsTileLink: false } link && link.ListValueId == listId)
                     return node;
             return null;
-        }
-
-        // Before the sibling that follows the slot, else after the link's subtree.
-        private static int InsertionIndex(GridPlacementGraph graph, PlacementNode parent, int slot)
-        {
-            if (slot < parent.Children.Count)
-                return graph.Ordered.IndexOf(parent.Children[slot]);
-            int at = graph.Ordered.IndexOf(parent) + 1;
-            while (at < graph.Ordered.Count && DescendsFrom(graph.Ordered[at], parent))
-                at++;
-            return at;
         }
 
         // Validation proved this root has no carried placements and keeps its
@@ -166,14 +191,6 @@ namespace NeoCompose.Runtime
             node.Enabled = (node.Parent?.Enabled ?? true) && enabled?.value != false;
         }
 
-        private static bool DescendsFrom(PlacementNode node, PlacementNode ancestor)
-        {
-            for (var parent = node.Parent; parent is not null; parent = parent.Parent)
-                if (ReferenceEquals(parent, ancestor))
-                    return true;
-            return false;
-        }
-
         internal bool PlacementGraphDependsOn(HashSet<string> ids) => placementGraph?.Dependencies.Overlaps(ids) != false;
 
         // One node per placement or ancestor leading to placements. Pure visual
@@ -193,6 +210,7 @@ namespace NeoCompose.Runtime
             internal (double x, double y) Offset;
             internal bool Enabled;
             internal bool IsRootPlacement;
+            internal bool CompleteMembership;
             internal bool CarriesTiles;
             internal string? PositionRowId;
             internal string? EnabledRowId;
@@ -205,7 +223,35 @@ namespace NeoCompose.Runtime
         internal sealed class GridPlacementGraph
         {
             internal readonly Dictionary<string, PlacementNode> Nodes = new(StringComparer.Ordinal);
-            internal readonly List<PlacementNode> Ordered = new();
+            internal readonly List<PlacementNode> Roots = new();
+            private List<PlacementNode>? ordered;
+
+            // Keep edits local to their link. Only cross-layer reads need
+            // the whole tree in preorder, and they can share one snapshot.
+            internal List<PlacementNode> Ordered
+            {
+                get
+                {
+                    if (ordered is null)
+                    {
+                        ordered = new List<PlacementNode>(Nodes.Count);
+                        foreach (var root in Roots)
+                            Append(root, ordered);
+                    }
+                    return ordered;
+                }
+            }
+
+            internal void InvalidateOrder() => ordered = null;
+
+            private static void Append(PlacementNode node, List<PlacementNode> order)
+            {
+                order.Add(node);
+                foreach (var child in node.Children)
+                    Append(child, order);
+            }
+
+            internal readonly Dictionary<string, PlacementNode> RootObjectLinks = new(StringComparer.Ordinal);
             internal readonly HashSet<string> Dependencies = new(StringComparer.Ordinal);
             internal readonly HashSet<string> EnabledDependencies = new(StringComparer.Ordinal);
             // Only carried tile links consume Enabled. Track it after the
@@ -240,7 +286,8 @@ namespace NeoCompose.Runtime
             else
             {
                 var parent = new PlacementNode(root) { RootObjectId = root.id, Enabled = true };
-                CollectPlacementNode(graph, root.id, parent, visiting, 0);
+                if (CollectPlacementNode(graph, root.id, parent, visiting, 0) is { } node)
+                    graph.Roots.Add(node);
             }
             return graph;
         }
@@ -271,7 +318,10 @@ namespace NeoCompose.Runtime
                 AddPlacementNode(graph, node);
                 visiting.Add(row.id);
                 if (!link.IsTileLink)
+                {
+                    graph.RootObjectLinks.TryAdd(link.ListValueId, node);
                     CollectPlacementMembers(graph, node, visiting, 0);
+                }
                 node.CarriesTiles |= node.Children.Exists(child => child.CarriesTiles);
                 graph.TrackTransform(node);
                 visiting.Remove(row.id);
@@ -283,7 +333,7 @@ namespace NeoCompose.Runtime
         {
             if (!graph.Nodes.TryAdd(node.Row.id, node))
                 throw new NeoPlacementValidationException("placement-owner-ambiguous", $"World object '{node.Row.id}' has multiple owners.");
-            graph.Ordered.Add(node);
+            graph.Roots.Add(node);
             if (node.Link is { } link)
             {
                 var ids = link.IsTileLink ? graph.TileLayerIds : graph.ObjectLayerIds;
@@ -296,12 +346,16 @@ namespace NeoCompose.Runtime
             HashSet<string> visiting, int depth)
         {
             var ownership = ResolveCollectionOwnership(link.Link!.ListValueId);
-            foreach (string id in ResolveListEntryIds(link.Link.ListValueId, graph.Dependencies))
+            var entries = ResolveListEntryIds(link.Link.ListValueId, graph.Dependencies);
+            link.CompleteMembership = true;
+            foreach (string id in entries)
             {
                 var node = CollectPlacementNode(graph, id, link, visiting, depth + 1,
                     link.Link.LayerId, link.Link.LinkValueId, ownership);
                 if (node is not null)
                     link.Children.Add(node);
+                else
+                    link.CompleteMembership = false;
             }
         }
 
@@ -344,10 +398,6 @@ namespace NeoCompose.Runtime
 
             ReadTransform(node);
 
-            // Append the parent before its descendants, preserving authored
-            // order across layer links. Remove it if it has no placement role.
-            int first = graph.Ordered.Count;
-            graph.Ordered.Add(node);
             if (node.Link is { IsTileLink: false })
                 CollectPlacementMembers(graph, node, visiting, depth);
             if (client.ResolveClassChildRow(row, "Children") is ArrayMemberValue children)
@@ -361,10 +411,7 @@ namespace NeoCompose.Runtime
             }
             visiting.Remove(id);
             if (node.Link is null && layerId is null && node.Children.Count == 0)
-            {
-                graph.Ordered.RemoveAt(first);
                 return null;
-            }
             if (!graph.Nodes.TryAdd(id, node))
                 throw new NeoPlacementValidationException("placement-owner-ambiguous", $"World object '{id}' has multiple owners.");
             node.CarriesTiles = node.Link is { IsTileLink: true } || node.Children.Exists(child => child.CarriesTiles);

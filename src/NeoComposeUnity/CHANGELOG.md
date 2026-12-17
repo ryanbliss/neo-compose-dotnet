@@ -6,6 +6,7 @@
 
 - Upgrade to CLI 0.111.0 and regenerate together. Generated grid, layer and cell pattern calls now use typed operations in place of the removed `NeoScriptGridQueries.Invoke` method. Immediate generic calls reuse argument buffers for up to four arguments. Handwritten calls to `InvokeGenericStatic` now pass type arguments first.
 - Share getter notifications across listeners on the same node, use placement indexes for instance and membership queries, and reduce repeated placement and ownership checks during world edits.
+- Keep object layer indexes and unordered list views current across insertion and removal without rebuilding unaffected rows. Read bound layer counts without an instance row. Preserve shared references when scripts keep a removed object and its children.
 - Reuse resolved generic signatures while continuing to read current receiver bindings and authored implementations. Function bodies remain patchable. Changing a signature, including adding an optional parameter, requires regeneration. The evaluator's generic environment cache now uses a tuple of class ID, ownership and row ID.
 
 ## [0.92.0] - 2026-12-16

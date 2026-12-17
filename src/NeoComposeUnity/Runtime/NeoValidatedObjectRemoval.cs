@@ -114,6 +114,18 @@ namespace NeoCompose.Runtime
                     if (!BelongsToRemoved(root))
                         return false;
             plan.ValidatedObjectRemovalGrid = gridId;
+            var removals = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            foreach (string id in removed.Keys)
+            {
+                if (!TryGetCommittedValue(id, out MemberValue? row) || row.containerId is not string listId)
+                    continue;
+                if (!removals.TryGetValue(listId, out var ids))
+                    removals.Add(listId, ids = new());
+                ids.Add(id);
+            }
+            foreach (var ids in removals.Values)
+                ids.Sort(StringComparer.Ordinal);
+            plan.RemovedObjectEntries = removals;
             cache.PrepareObjectRemoval(plan, removed);
             return true;
 
@@ -167,23 +179,31 @@ namespace NeoCompose.Runtime
                 {
                     var index = objectLayers[layer];
                     var group = layers[layer];
-                    var ids = new HashSet<string>(group);
                     var removedIds = new NeoObjectInstanceId[group.Count];
                     var cells = new HashSet<Vector2Int>();
                     for (int i = 0; i < group.Count; i++)
                     {
                         string id = group[i];
                         primitive.RemovePlacementGraphObject(id);
-                        cells.UnionWith(removed[id].record.Footprint);
+                        var record = index.ById[id];
+                        index.ById.Remove(id);
+                        index.RecordIndices.Remove(id);
+                        foreach (var cell in record.Footprint)
+                        {
+                            cells.Add(cell);
+                            // A script may be iterating this very bucket.
+                            var bucket = index.CandidatesByCell[cell];
+                            if (bucket.Count == 1)
+                                index.CandidatesByCell.Remove(cell);
+                            else
+                            {
+                                var survivors = new List<NeoObjectPlacementRecord>(bucket);
+                                survivors.Remove(record);
+                                index.CandidatesByCell[cell] = survivors;
+                            }
+                        }
                         removedIds[i] = new NeoObjectInstanceId(id);
                     }
-                    // Keep lists already handed to an iterator stable. Reindex
-                    // cached records without rereading any surviving value graph.
-                    var records = new List<NeoObjectPlacementRecord>(index.Records.Count - ids.Count);
-                    foreach (var record in index.Records)
-                        if (!ids.Contains(record.InstanceId))
-                            records.Add(record.Order == records.Count ? record : WithOrder(record, records.Count));
-                    objectLayers[layer] = BuildObjectLayerIndex(records, index.DependencyIds);
                     changes.Add(new NeoObjectLayerChangedArgs(layer,
                         removedIds,
                         Array.Empty<NeoObjectInstanceId>(), new List<Vector2Int>(cells),

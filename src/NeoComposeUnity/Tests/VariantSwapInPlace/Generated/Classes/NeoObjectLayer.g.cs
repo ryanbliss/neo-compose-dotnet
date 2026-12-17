@@ -66,7 +66,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         new int SortingOrder { get; }
     }
 
-    public abstract partial class NeoObjectLayer : NeoGeneratedObjectLayerValue, IReadOnlyNeoObjectLayer
+    public abstract partial class NeoObjectLayer : NeoGeneratedObjectLayerValue, IReadOnlyNeoObjectLayer, INeoNamedValue
     {
         internal NeoObjectLayer(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, "system_5c912ecc-a323-41c1-a3ee-1a143b72b3d3", isReadOnly, inheritedStorageOwnership)
@@ -125,9 +125,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             get
             {
-                var result = ComputeProperty("Count");
-                result.ThrowIfFailed();
-                return Convert.ToInt32(result.value);
+                return GetCount();
             }
         }
 
@@ -296,5 +294,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             return WatchChanges(Fields.__fields, handler);
         }
+
+        string? INeoNamedValue.NeoName => Name;
     }
 }

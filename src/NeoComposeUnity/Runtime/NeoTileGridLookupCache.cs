@@ -166,14 +166,34 @@ namespace NeoCompose.Runtime
             GetObjectLayerIndex(layerId).Records;
 
         internal int ObjectIndex(string layerId, string id) =>
-            GetObjectLayerIndex(layerId).RecordIndices.TryGetValue(id, out int slot) ? slot : -1;
+            RankedObjects(layerId).RecordIndices.TryGetValue(id, out int slot) ? slot : -1;
 
         public NeoObjectPlacementRecord? ObjectRecord(string layerId, string instanceId) =>
+            RankedObjects(layerId).ById.TryGetValue(instanceId, out var record) ? record : null;
+
+        // Cell and identity queries on the script path never consume the rank.
+        internal NeoObjectPlacementRecord? ObjectPlacement(string layerId, string instanceId) =>
             GetObjectLayerIndex(layerId).ById.TryGetValue(instanceId, out var record) ? record : null;
+
+        internal int ObjectCount(string layerId) => GetObjectLayerIndex(layerId).ById.Count;
+
+        private ObjectLayerIndex RankedObjects(string layerId)
+        {
+            var index = GetObjectLayerIndex(layerId);
+            index.EnsureRanks();
+            return index;
+        }
 
         public IReadOnlyList<NeoObjectPlacementRecord> ObjectCandidatesAt(
             string layerId,
             Vector2Int cell)
+        {
+            return RankedObjects(layerId).CandidatesByCell.TryGetValue(cell, out var records)
+                ? records
+                : EmptyObjectRecords;
+        }
+
+        internal IReadOnlyList<NeoObjectPlacementRecord> PlacementsAt(string layerId, Vector2Int cell)
         {
             return GetObjectLayerIndex(layerId).CandidatesByCell.TryGetValue(cell, out var records)
                 ? records
@@ -182,7 +202,7 @@ namespace NeoCompose.Runtime
 
         /// <summary>The layer's placements by occupied cell, for a query that probes many cells.</summary>
         internal Dictionary<Vector2Int, List<NeoObjectPlacementRecord>> ObjectCandidatesByCell(string layerId) =>
-            GetObjectLayerIndex(layerId).CandidatesByCell;
+            RankedObjects(layerId).CandidatesByCell;
 
         public bool TryGetObjectCandidateAtAny(
             string layerId,
@@ -198,7 +218,7 @@ namespace NeoCompose.Runtime
                 {
                     continue;
                 }
-                record = candidates[candidates.Count - 1];
+                record = ObjectRecord(layerId, candidates[candidates.Count - 1].InstanceId);
                 occupiedCell = cell;
                 return true;
             }
@@ -771,7 +791,7 @@ namespace NeoCompose.Runtime
                 Dictionary<Vector2Int, List<NeoObjectPlacementRecord>> candidatesByCell,
                 HashSet<string> dependencyIds)
             {
-                Records = records;
+                this.records = records;
                 ById = new Dictionary<string, NeoObjectPlacementRecord>(records.Count);
                 for (int i = 0; i < records.Count; i++)
                 {
@@ -787,9 +807,82 @@ namespace NeoCompose.Runtime
             {
                 get;
             }
+            private List<NeoObjectPlacementRecord> records;
+            private int firstShifted = int.MaxValue;
+
+            // The list stays in graph order. A middle insertion changes the
+            // absolute positions of later records, never their relative order.
+            internal List<NeoObjectPlacementRecord> InsertionOrder
+            {
+                get
+                {
+                    if (records.Count != ById.Count)
+                        EnsureRanks();
+                    return records;
+                }
+            }
+
+            internal void Insert(int slot, NeoObjectPlacementRecord added)
+            {
+                if (slot != records.Count)
+                    firstShifted = Math.Min(firstShifted, slot + 1);
+                records.Insert(slot, added);
+                ById.Add(added.InstanceId, added);
+                RecordIndices.Add(added.InstanceId, slot);
+                foreach (var cell in added.Footprint)
+                    Add(CandidatesByCell, cell, added);
+            }
+
             public List<NeoObjectPlacementRecord> Records
             {
-                get;
+                get
+                {
+                    EnsureRanks();
+                    return records;
+                }
+            }
+
+            // Removing a batch updates membership and occupied cells immediately.
+            // Compact removals into a new list on the first ordered read so
+            // a cursor opened before removal can finish the previous list.
+            internal void EnsureRanks()
+            {
+                if (records.Count != ById.Count)
+                {
+                    var live = new List<NeoObjectPlacementRecord>(ById.Count);
+                    foreach (var record in records)
+                    {
+                        if (ById.ContainsKey(record.InstanceId))
+                            live.Add(record);
+                        else
+                            firstShifted = Math.Min(firstShifted, live.Count);
+                    }
+                    records = live;
+                }
+                // Insertions keep the published list. Only refresh the suffix
+                // that moved since the last ordered read.
+                for (int i = firstShifted; i < records.Count; i++)
+                {
+                    var before = records[i];
+                    if (before.Order == i)
+                        continue;
+                    var after = WithOrder(before, i);
+                    RecordIndices[after.InstanceId] = i;
+                    ById[after.InstanceId] = after;
+                    foreach (var cell in after.Footprint)
+                    {
+                        var candidates = CandidatesByCell[cell];
+                        int slot = candidates.IndexOf(before);
+                        if (slot >= 0)
+                        {
+                            var replacement = new List<NeoObjectPlacementRecord>(candidates);
+                            replacement[slot] = after;
+                            CandidatesByCell[cell] = replacement;
+                        }
+                    }
+                    records[i] = after;
+                }
+                firstShifted = int.MaxValue;
             }
             public Dictionary<Vector2Int, List<NeoObjectPlacementRecord>> CandidatesByCell
             {

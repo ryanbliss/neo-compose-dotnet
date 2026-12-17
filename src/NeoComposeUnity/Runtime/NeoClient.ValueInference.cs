@@ -23,8 +23,16 @@ namespace NeoCompose.Runtime
             if (owner.orderedInferenceParents.TryGetValue(key, out var ordered))
                 return ordered;
             object? parents = IndexedPlacementParents(ownership, childId);
-            var result = new List<string>();
-            int count = parents is HashSet<string> set ? set.Count : parents is string ? 1 : 0;
+            // A staged parent can make the candidate set ambiguous while the
+            // committed store still has zero or one parent. Neither needs sorting.
+            if (parents is string single)
+                return owner.orderedInferenceParents[key] = new[] { single };
+            if (parents is not HashSet<string> set || set.Count == 0)
+                return Array.Empty<string>();
+            if (set.Count == 1)
+                return owner.orderedInferenceParents[key] = new[] { NeoCollections.Only(set) };
+            int count = set.Count;
+            var result = new List<string>(count);
             foreach (string id in rows.Keys)
                 if (HasPlacementParent(parents, id))
                 {
@@ -370,6 +378,18 @@ namespace NeoCompose.Runtime
             private Dictionary<string, HashSet<string>>? schemaKeysByMember;
             private Dictionary<string, List<ObjectMemberValue>>? objectRowsByField;
             private Dictionary<NeoValueOwnership, List<Member>>? staticMembers;
+            private readonly Dictionary<NeoValueOwnership, HashSet<string>> staticDefaults = new();
+
+            internal HashSet<string> StaticDefaults(NeoClient client, NeoValueOwnership ownership)
+            {
+                if (staticDefaults.TryGetValue(ownership, out var roots))
+                    return roots;
+                roots = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var member in StaticMembers(client, ownership))
+                    if (member.valueId is string id)
+                        roots.Add(id);
+                return staticDefaults[ownership] = roots;
+            }
 
             // Ownership belongs to the loaded schema. Only the target of each
             // binding can change between reachability walks.

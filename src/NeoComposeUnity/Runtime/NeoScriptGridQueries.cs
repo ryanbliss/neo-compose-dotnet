@@ -148,7 +148,7 @@ namespace NeoCompose.Runtime
                     RegisterContent(content);
                     foreach (var layer in content.ObjectLayersInOrder)
                     {
-                        var placement = content.Primitive.LookupCache.ObjectRecord(layer.LayerId, receiverId);
+                        var placement = content.Primitive.LookupCache.ObjectPlacement(layer.LayerId, receiverId);
                         if (placement is null)
                             continue;
                         Bind(receiverId, current, layer.LayerId, placement.InstanceId);
@@ -178,7 +178,7 @@ namespace NeoCompose.Runtime
         private bool HoldPlacement(PlacementBinding binding, INeoTileGridContent content)
         {
             NeoTileGridLookupCache cache = content.Primitive.LookupCache;
-            binding.record = cache.ObjectRecord(binding.layer, binding.instance);
+            binding.record = cache.ObjectPlacement(binding.layer, binding.instance);
             if (binding.record is null)
                 return false;
             binding.content = content;
@@ -452,7 +452,7 @@ namespace NeoCompose.Runtime
                     continue;
                 }
                 foreach (var layer in content.ObjectLayersInOrder)
-                    foreach (var row in content.Primitive.LookupCache.ObjectCandidatesAt(layer.LayerId, cell))
+                    foreach (var row in content.Primitive.LookupCache.PlacementsAt(layer.LayerId, cell))
                         yield return row.InstanceId;
             }
         }

@@ -13998,9 +13998,10 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         internal static void RetainRemovedOwnedAliases(
-            NeoWritePlan plan, Context ctx, NeoValueOwnership ownership, IReadOnlyList<string> removed)
+            NeoWritePlan plan, Context ctx, NeoValueOwnership ownership, IReadOnlyList<string> removed,
+            HashSet<string>? retained = null)
         {
-            var retained = new HashSet<string>();
+            retained ??= new HashSet<string>();
             // Removal visits descendants first. Retain parents first so one
             // copy preserves their aliases and all aliased children together.
             for (int i = removed.Count - 1; i >= 0; i--)

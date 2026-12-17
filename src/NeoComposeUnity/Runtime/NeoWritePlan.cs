@@ -48,7 +48,9 @@ namespace NeoCompose.Runtime
         internal (string gridId, string layerId, string listId, string instanceId)? ObjectInsertion;
         // The validated link order is the order published by this same plan.
         internal int? ValidatedObjectSlot;
+        internal NeoMemberList? RefreshedInsertionList;
         internal string? PlacementGridId;
+        internal string? CheckedSessionMove;
         // Collections most writes never fill are allocated on first use.
         internal HashSet<string>? UnchangedValueIds;
         internal List<NeoValidatedTileConversion>? ValidatedTileConversions;
@@ -67,6 +69,7 @@ namespace NeoCompose.Runtime
         private HashSet<(NeoValueOwnership ownership, string id)>? silentRows;
         private HashSet<(NeoValueOwnership ownership, string id)>? explicitPartitions;
         internal string? ValidatedObjectRemovalGrid;
+        internal Dictionary<string, List<string>>? RemovedObjectEntries;
         // Most plans bind no static; they share one empty map until the first Bind.
         private static readonly Dictionary<(NeoValueOwnership ownership, string memberId), (bool present, string? valueId)> NoBindings = new();
         private Dictionary<(NeoValueOwnership ownership, string memberId), (bool present, string? valueId)>? bindings;
@@ -829,9 +832,10 @@ namespace NeoCompose.Runtime
         }
         internal void MarkInstalled() => Installed = true;
 
-        internal void NotifyCompleted() => afterNotifications.Run(Client);
+        internal void NotifyCompleted() => afterNotifications.Run(this);
         internal void AfterCommit(Action callback) => afterCommit.Add(callback);
-        internal void NotifyCommitted() => afterCommit.Run(Client);
+        internal void RefreshAfterCommit(NeoMemberList list) => afterCommit.Add(list);
+        internal void NotifyCommitted() => afterCommit.Run(this);
         internal void RecordReplacement(NeoValueOwnership scope, string id) => afterCommit.AddReplacement(scope, id);
 
         internal void Commit() => Client.CommitWritePlan(this);
@@ -860,10 +864,12 @@ namespace NeoCompose.Runtime
                     Scope = scope;
                     ReplacementId = replacementId;
                 }
-                internal void Invoke(NeoClient client)
+                internal void Invoke(NeoWritePlan plan)
                 {
                     if (ReplacementId is not null)
-                        client.RecordListenerReplacement(Scope, ReplacementId);
+                        plan.Client.RecordListenerReplacement(Scope, ReplacementId);
+                    else if (Callback is NeoMemberList list)
+                        list.RefreshList(plan);
                     else if (Callback is Action action)
                         action();
                     else
@@ -892,7 +898,7 @@ namespace NeoCompose.Runtime
             }
             internal void Add(object callback) => Add(new Entry(callback));
             internal void AddReplacement(NeoValueOwnership scope, string id) => Add(new Entry(scope, id));
-            internal readonly void Run(NeoClient client)
+            internal readonly void Run(NeoWritePlan plan)
             {
                 // Constructor/default installation may add the first listeners
                 // after an earlier replacement was staged. Capture replacement
@@ -900,22 +906,22 @@ namespace NeoCompose.Runtime
                 try
                 {
                     if (first.Callback is not null)
-                        first.Invoke(client);
+                        first.Invoke(plan);
                     if (rest is not null)
                         foreach (var entry in rest)
                             if (entry.Callback is not null)
-                                entry.Invoke(client);
+                                entry.Invoke(plan);
                 }
                 finally
                 {
                     // Rows are committed even if a callback fails. Preserve their
                     // replacement notifications as EndChangeBatch drains in finally.
                     if (first.ReplacementId is not null)
-                        first.Invoke(client);
+                        first.Invoke(plan);
                     if (rest is not null)
                         foreach (var entry in rest)
                             if (entry.ReplacementId is not null)
-                                entry.Invoke(client);
+                                entry.Invoke(plan);
                 }
             }
         }

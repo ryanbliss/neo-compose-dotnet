@@ -125,9 +125,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             get
             {
-                var result = ComputeProperty("Count");
-                result.ThrowIfFailed();
-                return Convert.ToInt32(result.value);
+                return GetCount();
             }
         }
 

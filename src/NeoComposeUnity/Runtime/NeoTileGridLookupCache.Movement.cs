@@ -63,7 +63,7 @@ namespace NeoCompose.Runtime
                         long dy = (long)cell.y - node.Cell.y;
                         if (node.PlacementLayerId is string layerId)
                         {
-                            var index = cache.GetObjectLayerIndex(layerId);
+                            var index = cache.RankedObjects(layerId);
                             var before = index.ById[node.Row.id];
                             var footprint = new Vector2Int[before.Footprint.Count];
                             for (int i = 0; i < footprint.Length; i++)

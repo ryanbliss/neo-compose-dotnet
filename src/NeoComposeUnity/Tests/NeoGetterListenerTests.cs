@@ -116,6 +116,31 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void SharedGetterPreparationMovesWithTheWritableView()
+        {
+            using var fixture = Build(data =>
+            {
+                data.values["next-watcher"] = ObjectValue("next-watcher", "class-watcher",
+                    ("Left", "next-left"), ("Right", "next-right"));
+                data.values["next-left"] = Number("next-left", 0);
+                data.values["next-right"] = Number("next-right", 0);
+                data.values["next-left"].containerId = "next-watcher";
+                data.values["next-right"].containerId = "next-watcher";
+            });
+            using var node = new NeoMemberClassWritable(fixture.client, "member-watcher", "value-watcher", NeoValueOwnership.Save);
+            using var view = new GetterWatchView(fixture.client, node);
+            var sums = new List<int>();
+            using var watch = view.Watch("Sum", sums.Add);
+            view.RetargetWritableReference(node.member, "next-watcher", NeoValueOwnership.Save);
+            Assert.IsFalse(fixture.client.WatchesGetters("value-watcher"));
+            Assert.IsTrue(fixture.client.WatchesGetters("next-watcher"));
+            view.WritableBackingNode.Get<NeoMemberIntWritable>("Right").Set(7);
+            CollectionAssert.AreEqual(new[] { 7 }, sums);
+            watch.Dispose();
+            Assert.IsFalse(fixture.client.WatchesGetters("next-watcher"));
+        }
+
+        [Test]
         public void RepeatedInvalidationReclaimsDeadReadersAndPreservesOtherSubscriptions()
         {
             using var fixture = Build(data =>

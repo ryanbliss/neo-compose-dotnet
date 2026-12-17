@@ -72,6 +72,9 @@ namespace NeoCompose.Runtime
 
     public partial class NeoClient
     {
+        internal bool IsPlacementReplayRow(string id, string rootId) =>
+            virtualRootByFootprintId.TryGetValue(id, out var owner) && owner == rootId;
+
         /// <summary>
         /// Whether written object <paramref name="candidate"/> still places as
         /// a committed layer index records it. Such a write changes no
@@ -168,6 +171,11 @@ namespace NeoCompose.Runtime
                 ids.Remove(refresh.ObjectId);
                 ids.Remove(refresh.ContainerId);
                 ids.ExceptWith(refresh.CarriedDependencyIds);
+                // Replay can republish the placement tiles and their cells.
+                // PlacesAs already checked each of these against the old footprint.
+                foreach (string id in refresh.PlacementDependencyIds)
+                    if (ids.Contains(id) && primitive.Client.IsPlacementReplayRow(id, refresh.ObjectId))
+                        ids.Remove(id);
             }
         }
 

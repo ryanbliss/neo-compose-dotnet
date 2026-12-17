@@ -82,7 +82,7 @@ namespace NeoCompose.Runtime
                     var layers = candidateReadPlan is null ? cache.Primitive : primitive;
                     foreach (string layerId in layers.ResolveObjectLayerIds())
                     {
-                        var record = cache.ObjectRecord(layerId, receiverId);
+                        var record = cache.ObjectPlacement(layerId, receiverId);
                         if (record is not null)
                             return (primitive, new HashSet<Vector2Int>(record.Footprint));
                     }

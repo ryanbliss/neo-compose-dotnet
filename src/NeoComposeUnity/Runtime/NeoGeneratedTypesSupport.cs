@@ -2114,25 +2114,23 @@ namespace NeoCompose.Runtime
             if (string.IsNullOrEmpty(classId))
                 return null;
 
-            if (member is null)
-            {
-                member = TryInferMemberForValueId(
-                        client,
-                        valueId,
-                        new HashSet<string>(),
-                        out Member? inferredMember)
-                    && inferredMember is ClassMember inferredClassMember
-                    ? inferredClassMember
-                    : UnplacedClassMember(client, classId, null, value);
-            }
+            // Grid queries return objects by row id, including those stored
+            // inline. Native calls must find the handler on that same view.
+            bool byId = member is null && (!string.IsNullOrEmpty(value.containerId)
+                || client.HasWorldKind(classId, "object"));
+            if (member is null && !byId && client.TryInferMemberForValueId(valueId, out Member? inferred, ownership))
+                member = inferred as ClassMember;
 
             // Generated factories memoize by declaration, placement and storage.
             // Check before constructing a node: registering a replacement would
             // strand the cached view outside subsequent replay refreshes.
-            var key = new NeoNodeKey(member.RuntimeDeclarationIdentity, valueId, ownership);
+            var key = new NeoNodeKey(member?.RuntimeDeclarationIdentity ?? UnplacedClassMemberId(classId!), valueId, ownership);
             if (client.TryGetGeneratedClassValue(key, out var cached)
                 && cached.classId == classId)
                 return cached;
+            member ??= byId
+                ? ClassValueMember(client, valueId, value, classId!)
+                : UnplacedClassMember(client, classId!, null, value);
 
             bool saved = ownership is NeoValueOwnership.Save or NeoValueOwnership.Session or NeoValueOwnership.User;
             if (saved && savedFactories.TryGetValue(classId, out var savedFactory))
@@ -2876,178 +2874,10 @@ namespace NeoCompose.Runtime
         {
             if (!string.IsNullOrEmpty(value.classId))
                 return value.classId;
-            return TryInferNeoSchemaClassId(
-                client,
-                valueId,
-                new HashSet<string>(),
-                out string? classId)
-                ? classId
-                : null;
-        }
-
-        private static bool TryInferNeoSchemaClassId(
-            NeoClient client,
-            string valueId,
-            HashSet<string> visitingValueIds,
-            out string? classId)
-        {
-            if (!visitingValueIds.Add(valueId))
-            {
-                classId = null;
-                return false;
-            }
-
-            if (client.TryGetValue(valueId, out ObjectMemberValue? value)
-                && !string.IsNullOrEmpty(value.classId))
-            {
-                classId = value.classId;
-                return true;
-            }
-
-            if (TryInferMemberForValueId(
-                    client,
-                    valueId,
-                    visitingValueIds,
-                    out Member? member)
-                && member != null
-                && TryResolveDirectNeoSchemaClassIdFromMember(member, out classId))
-            {
-                return true;
-            }
-
-            classId = null;
-            return false;
-        }
-
-        private static bool TryInferMemberForValueId(
-            NeoClient client,
-            string valueId,
-            HashSet<string> visitingValueIds,
-            out Member? member)
-        {
-            if (client.TryInferDirectMemberForValueId(valueId, out member))
-                return true;
-
-            foreach (var parent in client.InferMemberParents(valueId))
-            {
-                if (parent.Value is not ObjectMemberValue objectValue
-                    || objectValue.value == null)
-                {
-                    continue;
-                }
-
-                if (objectValue.classId is null && objectValue.value.ContainsKey(valueId)
-                    && client.TryInferMemberForValueId(parent.Key, out Member? dictionary)
-                    && client.TryResolveDictionaryKeyMember(dictionary, objectValue) is Member keyMember)
-                {
-                    member = keyMember;
-                    return true;
-                }
-                foreach (var pair in objectValue.value)
-                {
-                    if (pair.Value != valueId)
-                        continue;
-                    if (TryInferMemberForValueId(
-                            client,
-                            parent.Key,
-                            new HashSet<string>(visitingValueIds),
-                            out Member? parentMember)
-                        && TryResolveCollectionEntryMember(
-                            client,
-                            parentMember,
-                            out Member? parentEntryMember))
-                    {
-                        member = parentEntryMember;
-                        return true;
-                    }
-
-                    if (!TryInferNeoSchemaClassId(
-                            client,
-                            parent.Key,
-                            new HashSet<string>(visitingValueIds),
-                            out string? parentClassId)
-                        || string.IsNullOrEmpty(parentClassId)
-                        || !client.classes.TryGetValue(parentClassId, out NeoSchemaClass? parentClass))
-                    {
-                        continue;
-                    }
-
-                    MergedSchemaEntry? matchedEntry = null;
-                    foreach (MergedSchemaEntry entry in client.ResolveInstanceSurfaceSchema(parentClass.id))
-                    {
-                        if (entry.schemaKey == pair.Key)
-                        {
-                            matchedEntry = entry;
-                            break;
-                        }
-                    }
-                    if (matchedEntry is null
-                        || !client.TryGetMember(
-                            matchedEntry.memberId,
-                            out Member? childMember))
-                    {
-                        continue;
-                    }
-
-                    member = childMember;
-                    return true;
-                }
-            }
-
-            foreach (var parent in client.InferMemberParents(valueId))
-            {
-                if (parent.Value is ArrayMemberValue arrayValue
-                    && arrayValue.value != null
-                    && Contains(arrayValue.value, valueId)
-                    && TryInferMemberForValueId(
-                        client,
-                        parent.Key,
-                        new HashSet<string>(visitingValueIds),
-                        out Member? collectionMember)
-                    && TryResolveCollectionEntryMember(
-                        client,
-                        collectionMember,
-                        out Member? entryMember))
-                {
-                    member = entryMember;
-                    return true;
-                }
-
-                if (parent.Value is ObjectMemberValue dictionaryValue
-                    && dictionaryValue.value != null
-                    && dictionaryValue.value.ContainsValue(valueId)
-                    && TryInferMemberForValueId(
-                        client,
-                        parent.Key,
-                        new HashSet<string>(visitingValueIds),
-                        out collectionMember)
-                    && TryResolveCollectionEntryMember(
-                        client,
-                        collectionMember,
-                        out entryMember))
-                {
-                    member = entryMember;
-                    return true;
-                }
-            }
-
-            member = null;
-            return false;
-        }
-
-        private static bool TryResolveDirectNeoSchemaClassIdFromMember(
-            Member member,
-            out string? classId)
-        {
-            if (member is ClassMember classMember
-                && classMember.TryGetDeclaredClassId(out string declaredClassId))
-            {
-                classId = declaredClassId;
-                return true;
-            }
-
-            classId = null;
-            return false;
+            return client.TryInferMemberForValueId(valueId, out Member? member)
+                && member is ClassMember placement
+                && placement.TryGetDeclaredClassId(out string declaredClassId)
+                ? declaredClassId : null;
         }
 
         private static bool TryResolveCollectionEntryMember(
@@ -3081,16 +2911,6 @@ namespace NeoCompose.Runtime
 
             entryMember = resolved;
             return true;
-        }
-
-        private static bool Contains(string[] values, string value)
-        {
-            foreach (var item in values)
-            {
-                if (item == value)
-                    return true;
-            }
-            return false;
         }
 
         private static bool TryReadVectorComponents(
@@ -7731,13 +7551,24 @@ namespace NeoCompose.Runtime
         {
             if (reference.ownership is not NeoValueOwnership ownership)
                 throw new InvalidOperationException($"Stored {subject} has no storage ownership.");
+            var declared = NeoTypeRules.Declared(declaredType);
             Member? member;
             using (client.SuppressValueReads())
-                client.TryInferMemberForValueId(reference.valueId, out member);
+            {
+                // Keep the authored field when present. A non-generic class
+                // parameter already describes a detached asset, so avoid
+                // searching every saved recipe that references the asset.
+                if (ownership == NeoValueOwnership.Asset
+                    && declared is ClassTypeInfo { typeArguments: not { Count: > 0 } } slot
+                    && !client.ResolveClassNode(slot.classId).DeclaresParam)
+                    client.TryInferDirectMemberForValueId(reference.valueId, out member);
+                else
+                    client.TryInferMemberForValueId(reference.valueId, out member);
+            }
             // Resolve typed row links before Normalize validates their values.
             // Keep Class rows in this evaluator context so they retain identity.
             var active = new HashSet<(NeoValueOwnership, string)>();
-            return Read(reference.valueId, member, ownership, NeoTypeRules.Declared(declaredType));
+            return Read(reference.valueId, member, ownership, declared);
 
             object? Read(
                 string valueId, Member? sourceMember, NeoValueOwnership storage, TypeInfo expectedType)

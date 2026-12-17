@@ -83,6 +83,7 @@ namespace NeoCompose.Runtime
                 if (collection is not NeoMemberListWritable list)
                     throw new InvalidOperationException($"Layer-link collection '{collectionKey}' has no writable storage view.");
                 AssertConstructedValueAdoptable(list.ownership, entry);
+                long validatedAt = WriteRevision;
                 (string? gridId, Vector2Int origin) = LayerLinkPlacementOrigin(link);
                 long localX = (long)cell.x - origin.x;
                 long localY = (long)cell.y - origin.y;
@@ -103,6 +104,11 @@ namespace NeoCompose.Runtime
                     _ = grid.LookupCache.Primitive.PlacementGraph;
                 }
                 var plan = preparedPlan ?? new NeoWritePlan(this);
+                // A fresh placement plan stages only the coordinate before
+                // adoption. Batched edits can change ownership, so recheck them.
+                if (preparedPlan is null && !tile && entry.ValueOwnership == NeoValueOwnership.Session
+                    && list.ownership == PersistedOwnership && WriteRevision == validatedAt)
+                    plan.CheckedSessionMove = entry.valueId;
                 plan.PlacementGridId = gridId;
                 if (tile)
                 {

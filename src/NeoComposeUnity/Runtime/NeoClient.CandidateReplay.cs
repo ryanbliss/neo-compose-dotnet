@@ -171,7 +171,10 @@ namespace NeoCompose.Runtime
                 return false;
             if (!plan.TryGetOwnership(rootId, out NeoValueOwnership rootOwnership))
                 return false;
-            var touched = changedPaths ??= ChangedReplayPaths(plan);
+            // Only a previously expanded root can reuse an unchanged
+            // subtree. A new graph needs no walk up its placement ancestry.
+            var touched = previous is ObjectMemberValue { value: not null } && virtualFootprintByRoot.ContainsKey(rootId)
+                ? changedPaths ??= ChangedReplayPaths(plan) : null;
             var visited = new HashSet<(NeoValueOwnership, string)>();
             return Complete(rootId, null, rootOwnership);
 
@@ -216,7 +219,7 @@ namespace NeoCompose.Runtime
                     // An existing expansion with no virtual remainder already
                     // proved unchanged children. Visit only newly attached data,
                     // never an unrelated inventory or world under a sibling.
-                    if (id == rootId && !touched.Contains(link.valueId) && virtualFootprintByRoot.ContainsKey(rootId)
+                    if (id == rootId && touched is not null && !touched.Contains(link.valueId)
                         && previous is ObjectMemberValue { value: not null } prior
                         && row is ObjectMemberValue { value: not null } current
                         && UnchangedField(current.value, prior.value, link.valueId))

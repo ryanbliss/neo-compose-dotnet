@@ -203,7 +203,7 @@ namespace NeoCompose.Runtime
             if (!tile && link is null)
             {
                 NoteMembership();
-                return Grid!.LookupCache.ObjectRecords(LayerId).Count;
+                return Grid!.LookupCache.ObjectCount(LayerId);
             }
             int count = 0;
             foreach (string _ in All())
@@ -220,7 +220,7 @@ namespace NeoCompose.Runtime
             if (!tile && link is null)
             {
                 NoteMembership();
-                if (id is null || Grid!.LookupCache.ObjectRecord(LayerId, id) is null)
+                if (id is null || Grid!.LookupCache.ObjectPlacement(LayerId, id) is null)
                     return false;
             }
             else if (IndexOfId(id) < 0)
@@ -349,7 +349,7 @@ namespace NeoCompose.Runtime
                         }
                 }
                 else
-                    foreach (var row in Grid.LookupCache.ObjectCandidatesAt(LayerId, cell))
+                    foreach (var row in Grid.LookupCache.PlacementsAt(LayerId, cell))
                         if (link is null || row.SourceLayerLinkId == link.valueId)
                             yield return row.InstanceId;
                 yield break;
@@ -403,7 +403,7 @@ namespace NeoCompose.Runtime
             if (!tile && Grid is not null)
             {
                 NoteMembership();
-                var record = Grid.LookupCache.ObjectRecord(LayerId, instanceId);
+                var record = Grid.LookupCache.ObjectPlacement(LayerId, instanceId);
                 if (record is not null && (link is null || record.SourceLayerLinkId == link.valueId))
                     yield return record.InstanceId;
                 yield break;
@@ -451,7 +451,7 @@ namespace NeoCompose.Runtime
                 return;
             string? sourceLink = tile
                 ? Grid!.LookupCache.TileRecord(LayerId, id)?.SourceTileLayerLinkId
-                : Grid!.LookupCache.ObjectRecord(LayerId, id)?.SourceLayerLinkId;
+                : Grid!.LookupCache.ObjectPlacement(LayerId, id)?.SourceLayerLinkId;
             if (sourceLink is null)
                 throw new NSGetterRuntimeError("Layer entry has no owning link.");
             NeoValueNode? linkNode = null;

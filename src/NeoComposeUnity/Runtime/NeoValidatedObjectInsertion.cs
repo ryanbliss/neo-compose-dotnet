@@ -57,10 +57,17 @@ namespace NeoCompose.Runtime
                 foreach (var child in EnumerateOwnedChildLinks(row, next.member))
                     pending.Push((child.valueId, child.member));
             }
+            // With no inline ids the entire link is ordered by container membership.
+            bool singleAdd = plan.Resolve(insertion.listId) is ArrayMemberValue { value: { Length: 0 } };
             foreach (var write in plan.Rows)
             {
                 if (owned.Contains(write.Key.id))
+                {
+                    if (write.Key.id != insertion.instanceId && (write.Value?.containerId == insertion.listId
+                        || PreviousReplayRow(write.Key.id)?.containerId == insertion.listId))
+                        singleAdd = false;
                     continue;
+                }
                 if (write.Key.id != insertion.listId && write.Key.id != PreviousReplayRow(root.id)?.containerId
                     || !TryGetCommittedValue(write.Key.id, out MemberValue? before)
                     || !NeoSemanticJson.MemberRowsEqual(before, write.Value))
@@ -80,7 +87,6 @@ namespace NeoCompose.Runtime
                 }
             if (selected is null)
                 return false;
-            var entries = primitive.ResolveListEntryIds(insertion.listId, null);
             var tileDependencies = new HashSet<string>();
             if (primitive.HasObjectCarriedPlacements(root, tileDependencies))
                 return false;
@@ -101,7 +107,7 @@ namespace NeoCompose.Runtime
             ValidateObjectVariant(root, root.classId!);
             if (!plan.TryGetOwnership(root.id, out var ownership))
                 return false;
-            return cache.PrepareObjectInsertion(plan, insertion.layerId, insertion.listId, entries,
+            return cache.PrepareObjectInsertion(plan, insertion.layerId, insertion.listId, singleAdd,
                 new NeoObjectPlacementRecord(root.id, origin, footprint, 0, root.classId!,
                     root.value?.GetValueOrDefault("assetValueId"), ownership, selected.LinkValueId), dependencies, tileDependencies);
         }
@@ -109,14 +115,14 @@ namespace NeoCompose.Runtime
 
     internal sealed partial class NeoTileGridLookupCache
     {
-        internal bool PrepareObjectInsertion(NeoWritePlan plan, string layerId, string listId, IReadOnlyList<string> entries,
+        internal bool PrepareObjectInsertion(NeoWritePlan plan, string layerId, string listId, bool singleAdd,
             NeoObjectPlacementRecord added, HashSet<string> dependencies, HashSet<string> tileDependencies)
         {
             // Never seed an index or graph from speculative rows. TrySpawn
             // warmed both from committed rows before preparing its plan.
             if (!objectLayers.TryGetValue(layerId, out var index) || index.ById.ContainsKey(added.InstanceId))
                 return false;
-            if (!primitive.TryRankObjectInsertion(listId, added.InstanceId, entries, index.Records, out int insertedAt, out int linkSlot))
+            if (!primitive.TryRankObjectInsertion(listId, added.InstanceId, singleAdd, index.InsertionOrder, out int insertedAt, out int linkSlot))
                 return false;
             foreach (var cell in added.Footprint)
                 if (index.CandidatesByCell.TryGetValue(cell, out var occupants) && occupants.Count != 0)
@@ -126,29 +132,7 @@ namespace NeoCompose.Runtime
             plan.ValidatedObjectSlot = linkSlot;
             plan.AfterCommit(() =>
             {
-                // Membership order is the layer's enumeration order. Shift only the following
-                // ranks, without rereading any sibling's value graph; the shift
-                // keeps their relative order, so it is not a change.
-                for (int i = insertedAt; i < index.Records.Count; i++)
-                {
-                    var before = index.Records[i];
-                    var after = WithOrder(before, before.Order + 1);
-                    index.Records[i] = after;
-                    index.ById[after.InstanceId] = after;
-                    index.RecordIndices[after.InstanceId] = i + 1;
-                    foreach (var cell in before.Footprint)
-                    {
-                        var bucket = index.CandidatesByCell[cell];
-                        int slot = bucket.IndexOf(before);
-                        if (slot >= 0)
-                            bucket[slot] = after;
-                    }
-                }
-                index.Records.Insert(insertedAt, added);
-                index.ById.Add(added.InstanceId, added);
-                index.RecordIndices.Add(added.InstanceId, insertedAt);
-                foreach (var cell in added.Footprint)
-                    Add(index.CandidatesByCell, cell, added);
+                index.Insert(insertedAt, added);
                 primitive.Client.RememberPlacedObject(added.InstanceId);
                 index.DependencyIds.UnionWith(dependencies);
                 // Future changes may add carried tile links to this object.

@@ -32,6 +32,7 @@ namespace NeoCompose.Runtime
         private IReadOnlyList<string>? childrenEntryIds;
         private Member? childrenEntryMember;
         private bool childrenNeedRefresh;
+        private bool childrenEnumerated;
         private System.Action<NeoMember>? childDisposedHandler;
 
         private protected void ObserveChildren()
@@ -55,10 +56,12 @@ namespace NeoCompose.Runtime
 
         private void ChildDisposed(NeoMember child)
         {
-            if (childrenNeedRefresh)
-                return;
+            // A removed row can retire before the list publishes. Keep
+            // the old slots until we apply the validated membership changes.
+            if (RemovedEntries() is not { } removed || child.overrideValueId is not string id
+                || removed.BinarySearch(id, StringComparer.Ordinal) < 0)
+                ForgetChildrenSource();
             childrenNeedRefresh = true;
-            ForgetChildrenSource();
             InvalidateAllIndexes();
         }
 
@@ -171,12 +174,14 @@ namespace NeoCompose.Runtime
         public IEnumerator<NeoMember> GetEnumerator()
         {
             ObserveChildren();
+            childrenEnumerated = true;
             return childMembers.GetEnumerator();
         }
 
         internal List<NeoMember>.Enumerator ChildEnumerator()
         {
             ObserveChildren();
+            childrenEnumerated = true;
             return childMembers.GetEnumerator();
         }
 
@@ -191,13 +196,70 @@ namespace NeoCompose.Runtime
 
         protected override void RefreshValueIdChain()
         {
+            // The mutator's commit callback runs before writable listeners.
+            if (!ReferenceEquals(client.PublishingPlan?.RefreshedInsertionList, this))
+                RefreshList(null);
+        }
+
+        internal void RefreshList(NeoWritePlan? plan)
+        {
             base.RefreshValueIdChain();
             // The newly-bound row may carry a genericBindings stamp the
             // construction-time row lacked (or vice versa) — re-substitute
             // the entry member before re-walking children.
             entryMember = ResolveEntryMember();
-            ReinitializeChildren();
+            bool updated = TryUpdatePlacements(plan);
+            if (!updated)
+                ReinitializeChildren();
+            if (plan is not null && plan.ObjectInsertion?.listId == valueId && plan.ValidatedObjectSlot.HasValue)
+                plan.RefreshedInsertionList = this;
             InvalidateAllIndexes();
+        }
+
+        private void KeepEnumerators()
+        {
+            if (!childrenEnumerated)
+                return;
+            childMembers = new List<NeoMember>(childMembers);
+            childrenEnumerated = false;
+        }
+
+        private List<string>? RemovedEntries() => valueId is { } id
+            && client.PublishingPlan?.RemovedObjectEntries?.TryGetValue(id, out var entries) == true ? entries : null;
+
+        private bool TryUpdatePlacements(NeoWritePlan? plan)
+        {
+            if (!IsUnordered || value?.value is not { Length: 0 }
+                || !ReferenceEquals(childrenEntryMember, entryMember)
+                || childrenEntryIds is not List<string> ids || ids.Count != childMembers.Count)
+                return false;
+            if (RemovedEntries() is { } removed)
+            {
+                KeepEnumerators();
+                for (int i = removed.Count - 1; i >= 0; i--)
+                {
+                    int index = ids.BinarySearch(removed[i], StringComparer.Ordinal);
+                    if (index < 0)
+                        return false;
+                    var retiring = childMembers[index];
+                    childMembers.RemoveAt(index);
+                    ids.RemoveAt(index);
+                    ReleaseChild(retiring);
+                }
+                childrenNeedRefresh = false;
+                return true;
+            }
+            if (childrenNeedRefresh || plan is not { ValidatedObjectSlot: int slot, ObjectInsertion: { } added }
+                || added.listId != value.id || slot < 0 || slot > ids.Count
+                || slot > 0 && string.CompareOrdinal(ids[slot - 1], added.instanceId) >= 0
+                || slot < ids.Count && string.CompareOrdinal(ids[slot], added.instanceId) <= 0)
+                return false;
+            NeoMember child = CreateChild(client, entryMember, added.instanceId);
+            HoldChild(child);
+            KeepEnumerators();
+            childMembers.Insert(slot, child);
+            ids.Insert(slot, added.instanceId);
+            return true;
         }
 
         protected override void OnValueIdChainChanged()
@@ -514,6 +576,8 @@ namespace NeoCompose.Runtime
 
         protected void ReinitializeChildren()
         {
+            if (childrenNeedRefresh)
+                ForgetChildrenSource();
             childrenNeedRefresh = false;
             var previousChildren = childMembers;
             var entryValueIds = ResolveEntryValueIds();
@@ -526,6 +590,7 @@ namespace NeoCompose.Runtime
             IReadOnlyList<string>? previousIds = ReferenceEquals(entryMember, childrenEntryMember) ? childrenEntryIds : null;
             childrenEntryIds = null;
             childMembers = new(entryValueIds.Count);
+            childrenEnumerated = false;
             if (value?.value is null)
             {
                 foreach (var child in previousChildren)
@@ -829,10 +894,6 @@ namespace NeoCompose.Runtime
             }
         }
 
-        // Kept, and a lambda: binding the virtual method group costs Mono a
-        // trampoline lookup on every add.
-        private System.Action? refreshAfterCommit;
-
         // Keep the reference-transfer capture out of the writers, so an entry
         // that moved nothing allocates no closure. The entry member is read
         // once the plan commits.
@@ -847,7 +908,7 @@ namespace NeoCompose.Runtime
             ObserveChildren();
             string id = PrepareAddSerializedCore(plan, entryValue, equality, candidate, candidateHash);
             plan.ReportsOwnChange(this);
-            plan.AfterCommit(refreshAfterCommit ??= () => RefreshCommittedValue());
+            plan.RefreshAfterCommit(this);
             plan.AfterNotifications(new AddedNotification(this, id));
             return id;
         }
@@ -1422,11 +1483,17 @@ namespace NeoCompose.Runtime
             bool tombstone = client.values.ContainsKey(entryValueId)
                 || !plan.TryGetWritable(entryOwnership, entryValueId, out _);
             NeoScript.NSGetterEvaluator.Context? context = client.ActiveScriptContext;
-            if (context is not null)
-                NeoScript.NSGetterEvaluator.RetainClassAliases(plan, context, entryOwnership, entryValueId, entryMember);
-            // A local a removed collection backs keeps its contents.
+            if (context is null)
+            {
+                client.StageOwnedRemoval(plan, entryOwnership, entryValueId, entryMember, tombstone);
+                return;
+            }
+            // Retain the root before it can become a tombstone. Its copied
+            // descendants already have aliases in that same Session graph.
+            var retained = new HashSet<string>();
+            NSGetterEvaluator.RetainClassAliases(plan, context, entryOwnership, entryValueId, entryMember, retained);
             client.StageOwnedRemoval(plan, entryOwnership, entryValueId, entryMember, tombstone,
-                context is null ? null : removed => NeoScript.NSGetterEvaluator.RetainRemovedOwnedAliases(plan, context, entryOwnership, removed));
+                removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, context, entryOwnership, removed, retained));
         }
 
         private void StampContainerId(

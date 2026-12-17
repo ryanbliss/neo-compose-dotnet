@@ -4083,7 +4083,8 @@ namespace NeoCompose.Runtime
                 // An entry a pending collection released is unreachable, which
                 // the committed rows can't show yet.
                 bool released = scriptWriteBatch?.TryGetEntryParent(sourceOwnership, sourceValueId, out _) == true;
-                if (!released
+                bool checkedPlacement = plan.CheckedSessionMove == sourceValueId && plan.BaseRevision == WriteRevision;
+                if (!checkedPlacement && !released
                     && !CanProveUnreachable(NeoValueOwnership.Session, new[] { sourceValueId })
                     && BuildReachableWritableValueIds(NeoValueOwnership.Session).Contains(sourceValueId))
                 {
@@ -4099,7 +4100,7 @@ namespace NeoCompose.Runtime
                 // row id already participates in the Save graph, moving would
                 // overwrite that row and silently give it two parents. Clone
                 // the complete source graph with fresh ids instead.
-                bool collides = OwnedValueGraphCollidesWithOwnership(
+                bool collides = !checkedPlacement && OwnedValueGraphCollidesWithOwnership(
                         sourceOwnership,
                         targetOwnership,
                         sourceValueId,
@@ -5322,12 +5323,25 @@ namespace NeoCompose.Runtime
             // A concrete Class field states its own ownership. Infer the
             // parent's placement only for generic fields and aggregate rows.
             if (parent is ObjectMemberValue { classId: { } objectClassId, value: not null } obj)
+            {
+                bool resolved = true;
                 foreach (var field in obj.value)
-                    if (field.Value == childValueId
-                        && ResolveInstanceSurfaceMember(objectClassId, field.Key)?.member is Member fieldMember
-                        && !NeedsOwnedMemberContext(fieldMember)
-                        && ChildOwnership(fieldMember, parentOwnership) == childOwnership)
+                {
+                    if (field.Value != childValueId)
+                        continue;
+                    if (ResolveInstanceSurfaceMember(objectClassId, field.Key)?.member is not Member fieldMember
+                        || NeedsOwnedMemberContext(fieldMember))
+                        resolved = false;
+                    else if (ChildOwnership(fieldMember, parentOwnership) == childOwnership)
                         return true;
+                }
+                // Moving a Session graph into Save checks each child for a
+                // second owner. A closed field also settles a negative match
+                // when no box, comparer or constructor can supply another edge.
+                if (resolved && obj.valueType is null && OwnedComparerValueId(obj) != childValueId
+                    && SettledAggregateConstructor(obj) is null)
+                    return false;
+            }
             Member? parentMember = TryInferMemberForValueId(
                 parentId,
                 out Member? inferredParent, parentOwnership)
@@ -11436,7 +11450,7 @@ namespace NeoCompose.Runtime
         // The unreachability walk's membership memo, kept between walks.
         private CollectionMembership? idleMembership;
 
-        private bool CanProveUnreachable(NeoValueOwnership ownership, IReadOnlyList<string> valueIds)
+        internal bool CanProveUnreachable(NeoValueOwnership ownership, IReadOnlyList<string> valueIds)
         {
             HashSet<string> staticRoots = RentIdSet();
             HashSet<string> visited = RentIdSet();
@@ -11468,9 +11482,14 @@ namespace NeoCompose.Runtime
             Queue<string> pending,
             CollectionMembership membership)
         {
-            foreach (var member in ValueInferenceIndex.StaticMembers(this, ownership))
-                if (TryResolveStaticBinding(member, ownership, out string? target))
-                    staticRoots.Add(target);
+            // Default targets are immutable until the next schema/partition
+            // change. Only a static overlay can redirect or unset one.
+            var defaults = GetWritableStore(ownership).staticBindings.Count == 0 && !(candidateReadPlan?.Bindings.Count > 0)
+                ? ValueInferenceIndex.StaticDefaults(this, ownership) : null;
+            if (defaults is null)
+                foreach (var member in ValueInferenceIndex.StaticMembers(this, ownership))
+                    if (TryResolveStaticBinding(member, ownership, out string? target))
+                        staticRoots.Add(target);
             foreach (var root in ConstructionRoots(ownership))
                 staticRoots.Add(root.valueId);
             for (int index = 0; index < valueIds.Count; index++)
@@ -11485,7 +11504,7 @@ namespace NeoCompose.Runtime
                     continue;
                 if (rootValueId is not null && rootValueId == id
                     || authoredStorageRoots.TryGetValue(id, out var rootOwnership) && rootOwnership == ownership
-                    || staticRoots.Contains(id)
+                    || defaults?.Contains(id) == true || staticRoots.Contains(id)
                     || candidateReadPlan is not null && BindsValue(candidateReadPlan, ownership, id))
                     return false;
                 if (IsAuthoredClassOwnedBy(id, ownership))

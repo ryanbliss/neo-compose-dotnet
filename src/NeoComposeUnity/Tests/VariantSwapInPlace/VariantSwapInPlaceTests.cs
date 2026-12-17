@@ -45,6 +45,17 @@ namespace NeoCompose.Tests
             Object.DestroyImmediate(readySprite.texture);
         }
 
+        [Test]
+        public void BoundLayerCountTracksSpawnAndReloadWithoutAnInstanceRow()
+        {
+            var garden = Stored.Grid.Content.Garden;
+            int initial = garden.Count;
+            Spawn();
+            Assert.AreEqual(initial + 1, garden.Count);
+            Reload();
+            Assert.AreEqual(initial + 1, Stored.Grid.Content.Garden.Count);
+        }
+
         // After a spawn, the first swap also clears the pins Initialize() left.
         private static readonly object[] Swaps =
         {

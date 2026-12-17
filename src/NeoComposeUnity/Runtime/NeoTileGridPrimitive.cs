@@ -939,6 +939,8 @@ namespace NeoCompose.Runtime
         {
             get;
         }
+        // Only ordered lookups guarantee a dense rank. ObjectPlacement and
+        // PlacementsAt skip rank refresh and may carry a pre-edit order.
         public int Order
         {
             get;
@@ -3175,7 +3177,10 @@ namespace NeoCompose.Runtime
         {
             foreach (var candidateLayerId in ResolveObjectLayerIds())
             {
-                if (LookupCache.ObjectRecord(candidateLayerId, instanceId) is not { } candidate)
+                var candidate = Lifecycle is null
+                    ? LookupCache.ObjectPlacement(candidateLayerId, instanceId)
+                    : LookupCache.ObjectRecord(candidateLayerId, instanceId);
+                if (candidate is null)
                     continue;
                 record = candidate;
                 layerId = candidateLayerId;

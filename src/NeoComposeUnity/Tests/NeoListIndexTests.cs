@@ -20,6 +20,16 @@ namespace NeoCompose.Tests
     public class NeoListIndexTests
     {
         [Test]
+        public void ClasslessListRowUsesItsEntryDeclaration()
+        {
+            var data = BuildProjectData(1, null);
+            var row = (ObjectMemberValue)data.values["item-0"];
+            row.classId = null;
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            Assert.AreEqual("item-class", NeoGeneratedTypesSupport.ResolveClassValueClassId(client, row.id, row));
+        }
+
+        [Test]
         public void RetiredEntryIsReboundWithoutChangingMembership()
         {
             var node = LoadItems(3, out NeoClient client);
