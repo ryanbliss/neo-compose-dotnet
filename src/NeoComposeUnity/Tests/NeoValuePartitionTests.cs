@@ -120,6 +120,20 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public async Task PreloadingCachesTheWorldFileWithoutActivatingIt()
+        {
+            var reads = new List<string>();
+            ProjectData data = BuildPartitionedProjectData(reads: reads);
+            await data.valuePartitions.PreloadWorldsAsync(default);
+            Assert.IsTrue(data.valuePartitions.TryGetLoaded(WorldPartitionKey, out _));
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            CollectionAssert.IsEmpty(client.LoadedValuePartitions);
+            client.LoadValuePartition(WorldPartitionKey);
+            CollectionAssert.AreEqual(new[] { WorldPartitionKey }, reads);
+            Assert.IsTrue(client.values.ContainsKey("floor-1"));
+        }
+
+        [Test]
         public void PartitionFile_IsReadOncePerProjectData()
         {
             var reads = new List<string>();

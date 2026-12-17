@@ -1011,7 +1011,18 @@ namespace NeoCompose.Runtime
             // The roots were created before replay so constructor and
             // variant code could resolve Assets/Save/Session/User. Rebind their
             // wrapper trees once the virtual child index is complete.
-            RefreshAllVirtualWrapperTrees();
+            foreach (var root in new[] { assets, save, session, user })
+            {
+                if (root == null)
+                    continue;
+                yield return 0;
+                foreach (var child in RefreshClassChildren(root))
+                {
+                    yield return 0;
+                    if (!child.isDisposed)
+                        RefreshVirtualWrapperTree(child);
+                }
+            }
         }
 
         private MemberValue[] SnapshotVirtualRows()
@@ -1192,14 +1203,6 @@ namespace NeoCompose.Runtime
         private static void ReportUnavailableOmittedDefaults(ObjectMemberValue root, Exception error) =>
             Debug.LogError(
                 $"[NeoCompose] Stored row '{root.id}' of class '{root.classId}' could not evaluate the defaults of the fields it omits, so those fields are unavailable. {error.Message}");
-
-        private void RefreshAllVirtualWrapperTrees()
-        {
-            RefreshVirtualWrapperTree(assets);
-            RefreshVirtualWrapperTree(save);
-            RefreshVirtualWrapperTree(session);
-            RefreshVirtualWrapperTree(user);
-        }
 
         private void AssertPersistedVirtualInstanceRootIsClassPlacement(
             ObjectMemberValue root,
@@ -1591,16 +1594,20 @@ namespace NeoCompose.Runtime
             return removedVirtualIds;
         }
 
+        private static NeoMember[] RefreshClassChildren(NeoMemberClass node)
+        {
+            // Only wrappers retained from before the refresh can be stale.
+            var children = NeoCollections.Snapshot(node.BoundChildren);
+            node.RefreshChildrenAfterConstruction();
+            return children;
+        }
+
         private static void RefreshVirtualWrapperTree(NeoMember node)
         {
             switch (node)
             {
                 case NeoMemberClass classNode:
-                    // Newly bound descendants already see the current expansion.
-                    // Only wrappers retained from before the refresh can be stale.
-                    var previousChildren = NeoCollections.Snapshot(classNode.BoundChildren);
-                    classNode.RefreshChildrenAfterConstruction();
-                    foreach (NeoMember child in previousChildren)
+                    foreach (NeoMember child in RefreshClassChildren(classNode))
                         if (!child.isDisposed)
                             RefreshVirtualWrapperTree(child);
                     break;

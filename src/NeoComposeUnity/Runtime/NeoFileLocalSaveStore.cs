@@ -85,7 +85,9 @@ namespace NeoCompose.Runtime
             }
         }
 
-        public Awaitable<string?> LoadSaveAsync(string customId) => Load(PathFor(customId));
+        public Awaitable<string?> LoadSaveAsync(string customId) => NeoAwaitable.FromResult(ReadSave(customId));
+
+        internal string? ReadSave(string customId) => Read(PathFor(customId));
 
         /// <summary>
         /// Writes on a background thread and completes on the main thread,
@@ -107,18 +109,18 @@ namespace NeoCompose.Runtime
             return NeoAwaitable.Completed();
         }
 
-        public Awaitable<string?> LoadUserAsync(string key) => Load(UserPathFor(key));
+        public Awaitable<string?> LoadUserAsync(string key) => NeoAwaitable.FromResult(Read(UserPathFor(key)));
 
         public Awaitable CommitUserAsync(string key, string content) =>
             Write(UserPathFor(key), content);
 
-        private Awaitable<string?> Load(string path)
+        private string? Read(string path)
         {
             lock (writeGate)
             {
                 if (pendingWrites.TryGetValue(path, out string? pending))
-                    return NeoAwaitable.FromResult<string?>(pending);
-                return NeoAwaitable.FromResult<string?>(File.Exists(path) ? File.ReadAllText(path) : null);
+                    return pending;
+                return File.Exists(path) ? File.ReadAllText(path) : null;
             }
         }
 

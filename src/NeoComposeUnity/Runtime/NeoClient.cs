@@ -791,11 +791,11 @@ namespace NeoCompose.Runtime
             NeoAssetDatabase? assetDatabase = null,
             NeoLocalization? localization = null,
             NeoSaveOptions? saveOptions = null)
-            : this(loader, loadedSaveContent, assetDatabase, localization, saveOptions, false) { }
+            : this(loader, ReadSave(loadedSaveContent), assetDatabase, localization, saveOptions, false) { }
 
         private readonly bool loadedExistingSave;
 
-        private NeoClient(INeoSaveLoader loader, string? loadedSaveContent,
+        private NeoClient(INeoSaveLoader loader, ProjectSaveData? loadedSave,
             NeoAssetDatabase? assetDatabase, NeoLocalization? localization,
             NeoSaveOptions? saveOptions, bool deferReplay,
             NeoValueOwnership persisted = NeoValueOwnership.Save)
@@ -834,7 +834,7 @@ namespace NeoCompose.Runtime
                 ValidateRootClassMember(data.project.rootSessionMemberId, nameof(Project.rootSessionMemberId));
             }
             ValidateRootClassMember(data.project.rootUserMemberId, nameof(Project.rootUserMemberId));
-            loadedExistingSave = LoadSaveDataOrDefault(loadedSaveContent);
+            loadedExistingSave = LoadSaveDataOrDefault(loadedSave);
             sessionData = BuildDefaultSessionData();
             BuildMembershipIndex();
             // P127 §5.3: the walk collects the Lookup rows whose targets the
@@ -869,7 +869,10 @@ namespace NeoCompose.Runtime
             if (!deferReplay)
             {
                 InitializeVirtualInstanceValues();
-                CompleteInitialization();
+                FinishReplay();
+                if (loadedExistingSave)
+                    CaptureCommittedSaveState();
+                PublishClient();
             }
         }
 
@@ -882,29 +885,52 @@ namespace NeoCompose.Runtime
             LiveContentBuffer? liveContent = null)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var client = new NeoClient(
-                loader, content, assetDatabase, localization, saveOptions, true, persisted);
-            // Keep the latest live snapshot while replay yields.
+            // Subscribe before leaving Unity so an update can't slip past the initial read.
             using var ownLiveContent = liveContent is null ? new LiveContentBuffer(loader) : null;
+            bool background = Application.isPlaying && loader is NeoSaveSynchronizer { ReadsLocalFiles: true };
+#if UNITY_WEBGL && !UNITY_EDITOR
+            background = false;
+#endif
+            var parsed = background && !string.IsNullOrEmpty(content)
+                ? await Task.Run(() => ReadSave(content), cancellationToken)
+                : ReadSave(content);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (saveOptions?.PreloadWorldPartitions == true)
+            {
+                await loader.Schema.valuePartitions.PreloadWorldsAsync(cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            var client = new NeoClient(
+                loader, parsed, assetDatabase, localization, saveOptions, true, persisted);
             LiveContentBuffer live = liveContent ?? ownLiveContent!;
             try
             {
                 // Replay reads User rows, so attach first (§4.3).
                 if (userClient != null)
                     client.AttachUserClient(userClient);
+                var maxMilliseconds = client.SaveOptions.InitializationBudget;
                 await YieldInitializationAsync(cancellationToken);
                 var budget = System.Diagnostics.Stopwatch.StartNew();
                 foreach (var step in client.InitializeVirtualInstanceValuesSteps(true))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (budget.ElapsedMilliseconds < 8)
+                    if (budget.Elapsed.TotalMilliseconds < maxMilliseconds)
                         continue;
                     await YieldInitializationAsync(cancellationToken);
                     budget.Restart();
                 }
                 if (live.Latest != null)
                     client.ApplyExternalSaveContent(live.Latest);
-                client.CompleteInitialization();
+                client.FinishReplay();
+                if (client.loadedExistingSave)
+                {
+                    var capture = client.CaptureSave();
+                    (client.committedSaveState, client.committedSaveSemanticState) = background
+                        ? await Task.Run(() => BuildSaveBaseline(capture), cancellationToken)
+                        : BuildSaveBaseline(capture);
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+                client.PublishClient();
                 return client;
             }
             catch
@@ -971,7 +997,7 @@ namespace NeoCompose.Runtime
             NeoAnimationCompiler.ValidateProject(this);
         }
 
-        private void CompleteInitialization()
+        private void FinishReplay()
         {
             // Sparse instances have replayed, so their saved rows have slots.
             initializationCompleted = true;
@@ -985,10 +1011,10 @@ namespace NeoCompose.Runtime
             }
             if (loader is NeoSaveSynchronizer saveSynchronizer)
                 saveSynchronizer.PrepareSaveIdentity(PersistedData);
-            if (loadedExistingSave)
-            {
-                CaptureCommittedSaveState();
-            }
+        }
+
+        private void PublishClient()
+        {
             if (loader is INeoLiveContentSource liveSource)
             {
                 liveContentSource = liveSource;
@@ -10794,7 +10820,9 @@ namespace NeoCompose.Runtime
             }
         }
 
-        protected ProjectSaveData? DeserializeSaveData(string json)
+        protected ProjectSaveData? DeserializeSaveData(string json) => ParseSave(json);
+
+        private static ProjectSaveData? ParseSave(string json)
         {
             var save = NeoInterningJsonReader.DeserializeSave<ProjectSaveData>(json);
             NeoSaveFormat.RequireSupported(save?.requiredSaveFormatRevision);
@@ -10936,8 +10964,13 @@ namespace NeoCompose.Runtime
 
         private void CaptureCommittedSaveState()
         {
-            committedSaveState = SaveSnapshot();
-            committedSaveSemanticState = NeoSemanticJson.SaveEnvelope(committedSaveState);
+            (committedSaveState, committedSaveSemanticState) = BuildSaveBaseline(CaptureSave());
+        }
+
+        private static (JObject, JToken) BuildSaveBaseline(SaveCapture capture)
+        {
+            var state = capture.Serialize();
+            return (state, NeoSemanticJson.SaveEnvelope(state));
         }
 
         /// <summary>
@@ -12003,28 +12036,30 @@ namespace NeoCompose.Runtime
         /// content that failed to parse). Persistence is the loader's job — nothing
         /// is written here; the first <see cref="CommitAsync"/> persists the draft.
         /// </summary>
+        private static ProjectSaveData? ReadSave(string? content)
+        {
+            if (string.IsNullOrEmpty(content))
+                return null;
+            try
+            {
+                return ParseSave(content!);
+            }
+            catch (NeoUnsupportedSaveFormatException)
+            {
+                throw;
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogError(exception);
+                return null;
+            }
+        }
+
         [MemberNotNull(nameof(saveData), nameof(userData))]
-        private bool LoadSaveDataOrDefault(string? content)
+        private bool LoadSaveDataOrDefault(ProjectSaveData? parsed)
         {
             writableLookupBindingsByField = null;
             writableLookupBindingRows.Clear();
-            ProjectSaveData? parsed = null;
-            if (!string.IsNullOrEmpty(content))
-            {
-                try
-                {
-                    parsed = DeserializeSaveData(content);
-                }
-                catch (NeoUnsupportedSaveFormatException)
-                {
-                    throw;
-                }
-                catch (System.Exception exception)
-                {
-                    Debug.LogError(exception);
-                }
-            }
-
             // `DeserializeSaveData` returns null on empty/whitespace without throwing,
             // so a null/empty resolution still needs the default-build fallback.
             ProjectSaveData loaded = parsed ?? BuildDefaultSaveData();

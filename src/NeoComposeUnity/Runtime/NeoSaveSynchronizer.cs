@@ -268,6 +268,8 @@ namespace NeoCompose.Runtime
         /// <summary>The cloud save transport backing this synchronizer, or null when local-only.</summary>
         public INeoApiClient? ApiClient => core.ApiClient;
 
+        internal bool ReadsLocalFiles => !core.CloudEnabled && core.LocalStore is NeoFileLocalSaveStore;
+
         /// <summary>The runtime authentication backing cloud sync, or null when local-only.</summary>
         public NeoAuthentication? Authentication => core.Authentication;
 
@@ -321,10 +323,10 @@ namespace NeoCompose.Runtime
                 RemoteGameSave? remote = null;
                 string? content;
                 LocalGameSave? loaded;
-                if (!core.CloudEnabled && core.LocalStore is NeoFileLocalSaveStore files)
+                if (ReadsLocalFiles)
                 {
                     // Keep the original JSON and the parsed envelope together until activation.
-                    var local = await ReadLocalFileAsync(files, CustomId);
+                    var local = await core.ReadLocalSaveAsync(CustomId);
                     content = local.content;
                     loaded = local.save;
                     if (loaded != null && local.needsMigration)
@@ -940,25 +942,6 @@ namespace NeoCompose.Runtime
                 recordCache = save.recordCache,
                 liveSessionId = save.liveSessionId,
             };
-        }
-
-        // The built-in store reads under its write gate. Keep that read and both JSON
-        // checks together on one worker. Custom stores and callbacks can require Unity.
-        private static async Awaitable<(string? content, LocalGameSave? save, bool needsMigration)>
-            ReadLocalFileAsync(NeoFileLocalSaveStore files, string id)
-        {
-            await Awaitable.BackgroundThreadAsync();
-            try
-            {
-                string? content = await files.LoadSaveAsync(id);
-                if (!LocalGameSaveLoader.TryLoad(content, out var save))
-                    return default;
-                return (content, save, !save.TryDeserializeValues(out _));
-            }
-            finally
-            {
-                await Awaitable.MainThreadAsync();
-            }
         }
 
         /// <summary>

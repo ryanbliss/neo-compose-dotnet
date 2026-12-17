@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.88.0] - 2026-12-16
+
+- Load and validate local save files on a worker, reuse the original save envelope, and prepare the committed snapshot off the Unity thread during play.
+- Added `NeoSaveOptions.MaxInitializationMillisecondsPerFrame` for replay and `NeoClient.StartProjectAsync` for running initial hooks and effects over multiple frames. Existing generated constructors still start synchronously.
+- Set `NeoSaveOptions.PreloadWorldPartitions` to parse world files before binding a save's roots. Partitions still activate on demand.
+- Restored doubled braces in argument-free localized text on Unity 7.
+
 ## [0.87.0] - 2026-12-16
 
 - Upgrade the SDK first, then regenerate with Neo CLI 0.106.0 for direct project and enum registration, typed name and tile sprite access, and typed deferred functions.

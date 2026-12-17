@@ -692,10 +692,9 @@ namespace NeoCompose.Runtime
             var localIds = await LocalStore.ListSaveIdsAsync();
             foreach (var customId in localIds)
             {
-                var content = await LocalStore.LoadSaveAsync(customId);
-                if (!LocalGameSaveLoader.TryLoad(content, out var local))
-                    continue;
-                saves[customId] = EntryFromLocal(local, customId);
+                var local = await ReadLocalSaveAsync(customId);
+                if (local.save != null)
+                    saves[customId] = EntryFromLocal(local.save, customId, local.needsMigration);
             }
 
             if (ApiClient != null)
@@ -775,7 +774,22 @@ namespace NeoCompose.Runtime
             ListChanged?.Invoke();
         }
 
-        private NeoSaveListEntry EntryFromLocal(LocalGameSave local, string customId)
+        // Only the built-in store guarantees that reads are safe off the main thread.
+        internal async Awaitable<(string? content, LocalGameSave? save, bool needsMigration)> ReadLocalSaveAsync(string id)
+        {
+            static (string?, LocalGameSave?, bool) Parse(string? content) =>
+                LocalGameSaveLoader.TryLoad(content, out var save)
+                    ? (content, save, !save.TryDeserializeValues(out _))
+                    : default;
+
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if (LocalStore is NeoFileLocalSaveStore files)
+                return await Task.Run(() => Parse(files.ReadSave(id)));
+#endif
+            return Parse(await LocalStore.LoadSaveAsync(id));
+        }
+
+        private NeoSaveListEntry EntryFromLocal(LocalGameSave local, string customId, bool needsMigration)
         {
             var channel = string.IsNullOrEmpty(local.releaseChannelId)
                 ? TargetReleaseChannelId
@@ -789,7 +803,7 @@ namespace NeoCompose.Runtime
                 isLocalOnly = local.IsLocalOnly,
                 existsRemotely = !local.IsLocalOnly,
                 requiresClone = channel != TargetReleaseChannelId,
-                needsMigration = !local.TryDeserializeValues(out _),
+                needsMigration = needsMigration,
                 archivedAt = null,
             };
         }

@@ -107,6 +107,61 @@ namespace NeoCompose.Runtime
             ApplyScriptRuntimeSchema();
         }
 
+        /// <summary>
+        /// Construct a generated client and spread the initial hooks and effects across frames.
+        /// The factory must wrap this newly loaded client. Cancellation disposes the project.
+        /// </summary>
+        public async Awaitable<T> StartProjectAsync<T>(Func<NeoClient, T> create,
+            System.Threading.CancellationToken cancellationToken = default) where T : NeoProjectClient
+        {
+            EnsureNotDisposed();
+            if (scriptRuntimeRequested || getterChangeHolds != 0 || !CanDrainEffects)
+                throw new InvalidOperationException("Project startup requires a newly loaded client.");
+            T? project = null;
+            bool held = true;
+            HoldGetterChanges();
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var budget = System.Diagnostics.Stopwatch.StartNew();
+                var wrapper = create(this);
+                if (!ReferenceEquals(wrapper.Client, this))
+                    throw new InvalidOperationException("The project must wrap the supplied client.");
+                project = wrapper;
+                if (EffectsPending)
+                {
+                    effectDrain++;
+                    try
+                    {
+                        while (!RunPendingScripts(budget, SaveOptions.InitializationBudget))
+                        {
+                            await YieldInitializationAsync(cancellationToken);
+                            EnsureNotDisposed();
+                            budget.Restart();
+                        }
+                    }
+                    finally
+                    {
+                        EndLifecycleDrain();
+                    }
+                }
+                cancellationToken.ThrowIfCancellationRequested();
+                // Publishing queued changes can itself throw from a listener.
+                held = false;
+                ReleaseGetterChanges();
+                return project;
+            }
+            catch
+            {
+                project?.Dispose();
+                Dispose();
+                // Stop pending scripts before releasing a cancelled startup.
+                if (held)
+                    ReleaseGetterChanges();
+                throw;
+            }
+        }
+
         private void ApplyScriptRuntimeSchema()
         {
             if (!scriptRuntimeRequested)
@@ -327,9 +382,9 @@ namespace NeoCompose.Runtime
 
         // Each step runs the first pending OnUnload, OnLoad, Unity event or
         // effect, in that order (P98 §2.3).
-        private void RunPendingScripts()
+        private bool RunPendingScripts(System.Diagnostics.Stopwatch? budget = null, double milliseconds = 0)
         {
-            while (true)
+            do
             {
                 SyncEffectInstances();
                 ArmGetterSubscriptions();
@@ -338,7 +393,7 @@ namespace NeoCompose.Runtime
                 if (pendingEffectSuspects.Count != 0)
                     VerifyEffectSuspects();
                 if (pendingEffects.Count == 0)
-                    return;
+                    return true;
                 EffectState state = pendingEffects.Dequeue();
                 state.queued = false;
                 if (state.stopped)
@@ -363,6 +418,8 @@ namespace NeoCompose.Runtime
                 state.runs++;
                 RunEffect(state);
             }
+            while (budget == null || budget.Elapsed.TotalMilliseconds < milliseconds);
+            return false;
         }
 
         /// <summary>Runs effects a blocked boundary released, once the blocker exits.</summary>
