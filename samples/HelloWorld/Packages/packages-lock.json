@@ -29,6 +29,7 @@
       "depth": 0,
       "source": "local",
       "dependencies": {
+        "com.unity.2d.sprite": "1.0.0",
         "com.unity.2d.tilemap.extras": "4.1.0",
         "com.unity.localization": "1.5.9",
         "com.unity.nuget.newtonsoft-json": "3.2.1",

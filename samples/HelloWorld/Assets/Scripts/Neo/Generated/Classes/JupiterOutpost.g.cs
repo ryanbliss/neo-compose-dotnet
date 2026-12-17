@@ -30,7 +30,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         new Planet Planet { get; }
     }
 
-    public partial class JupiterOutpost : Outpost, IReadOnlyJupiterOutpost
+    public partial class JupiterOutpost : Outpost, IReadOnlyJupiterOutpost, INeoTileSpriteSource
     {
         internal JupiterOutpost(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, isReadOnly, inheritedStorageOwnership)
@@ -258,5 +258,8 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return WatchChanges(ChangedFieldReaders(), handler);
         }
+
+        int INeoTileSpriteSource.SpriteCount => 1;
+        global::UnityEngine.Sprite? INeoTileSpriteSource.ResolveTileSprite(int index) => NeoTileAssetFactory.PreviewSprite(this.Image);
     }
 }

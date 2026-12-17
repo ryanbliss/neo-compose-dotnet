@@ -38,7 +38,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         NeoDialogueReference RecoveryCache { get; }
     }
 
-    public partial class RecoveryCacheObject : ConsoleObject, IReadOnlyRecoveryCacheObject
+    public partial class RecoveryCacheObject : ConsoleObject, IReadOnlyRecoveryCacheObject, INeoNamedValue
     {
         internal RecoveryCacheObject(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, isReadOnly, inheritedStorageOwnership)
@@ -311,5 +311,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return WatchChanges(ChangedFieldReaders(), handler);
         }
+
+        string? INeoNamedValue.NeoName => Name;
     }
 }

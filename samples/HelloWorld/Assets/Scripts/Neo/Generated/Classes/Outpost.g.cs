@@ -49,7 +49,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         bool ShowRelic();
     }
 
-    public partial class Outpost : NeoGeneratedClassValue, IReadOnlyOutpost
+    public partial class Outpost : NeoGeneratedClassValue, IReadOnlyOutpost, INeoNamedValue, INeoTileSpriteSource
     {
         internal Outpost(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, "4c196697-4e08-4aeb-823f-322b353071ac", isReadOnly, inheritedStorageOwnership)
@@ -323,5 +323,9 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return WatchChanges(ChangedFieldReaders(), handler);
         }
+
+        string? INeoNamedValue.NeoName => Name;
+        int INeoTileSpriteSource.SpriteCount => 1;
+        global::UnityEngine.Sprite? INeoTileSpriteSource.ResolveTileSprite(int index) => NeoTileAssetFactory.PreviewSprite(this.Image);
     }
 }

@@ -113,6 +113,13 @@ namespace NeoCompose.Runtime.Json
         /// constructor/static rows resolve it at their placement boundary.
         /// </summary>
         public string? storageKey;
+
+        internal virtual MemberValueBase? ChainDefault
+        {
+            get => null;
+            set => throw new System.InvalidOperationException("This member has no typed default.");
+        }
+
         public NeoTimestamp createdAt;
         public NeoTimestamp updatedAt;
 
@@ -668,6 +675,14 @@ namespace NeoCompose.Runtime.Json
         /// <typeparamref name="TValue"/>.
         /// </summary>
         public MemberValueBase<TValue>? defaultValue;
+
+        internal override MemberValueBase? ChainDefault
+        {
+            get => defaultValue;
+            set => defaultValue = value is null or MemberValueBase<TValue>
+                ? (MemberValueBase<TValue>?)value
+                : (MemberValueBase<TValue>)MemberValueFactory.ConvertDeclarationDefault(value, typeof(MemberValueBase<TValue>));
+        }
     }
 
     /// <summary>
@@ -968,6 +983,10 @@ namespace NeoCompose.Runtime.Json
 
         [JsonProperty("interfaceId")]
         private string? interfaceId;
+
+        // The two wire fields are restored independently, before resolving the union.
+        internal ref string? ChainClassId => ref classId;
+        internal ref string? ChainInterfaceId => ref interfaceId;
 
         /// <summary>The declared class, unless this is an interface member.</summary>
         public bool TryGetDeclaredClassId(out string declaredClassId)

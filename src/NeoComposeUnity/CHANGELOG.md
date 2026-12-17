@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.87.0] - 2026-12-16
+
+- Upgrade the SDK first, then regenerate with Neo CLI 0.106.0 for direct project and enum registration, typed name and tile sprite access, and typed deferred functions.
+- Removed repeated reflection from NeoScript member resolution, collection and generic conversions, input handling and formatting. The Input System integration compiles only when the package is installed.
+- Regenerated classes expose schema-declared names and sprites. For extra properties added in a handwritten partial class, implement `INeoNamedValue` or `INeoTileSpriteSource` explicitly.
+- Recompile prebuilt consumers of `NeoEnumOptions<T>` because the conversion delegates are now properties.
+- Fixed two Unity 7 editor assembly discovery warnings during synchronization. Sprite import now uses the 2D Sprite package directly.
+
 ## [0.86.2] - 2026-12-16
 
 - Reduced allocations during NeoScript evaluation, dialogue selection and constructor replay. Project loading now indexes trigger groups directly and avoids repeated enumeration when normalizing records.

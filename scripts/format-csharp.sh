@@ -7,6 +7,7 @@ root="$PWD"
 directories=(
     "src/NeoComposeUnity/Runtime"
     "src/NeoComposeUnity/Editor"
+    "src/NeoComposeUnity/InputSystem"
     "src/NeoComposeUnity/Tests"
     "src/NeoComposeConvex/Runtime"
     "src/NeoComposeConvex/Tests"

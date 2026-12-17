@@ -28,7 +28,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         new NeoReadOnlySprite Sprite { get; }
     }
 
-    public partial class HullPlatingTile : ConsoleTile, IReadOnlyHullPlatingTile
+    public partial class HullPlatingTile : ConsoleTile, IReadOnlyHullPlatingTile, INeoNamedValue, INeoTileSpriteSource
     {
         internal HullPlatingTile(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, isReadOnly, inheritedStorageOwnership)
@@ -194,5 +194,9 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return WatchChanges(ChangedFieldReaders(), handler);
         }
+
+        string? INeoNamedValue.NeoName => Name;
+        int INeoTileSpriteSource.SpriteCount => 1;
+        global::UnityEngine.Sprite? INeoTileSpriteSource.ResolveTileSprite(int index) => NeoTileAssetFactory.PreviewSprite(this.Sprite);
     }
 }

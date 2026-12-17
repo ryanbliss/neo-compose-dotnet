@@ -6,7 +6,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using NeoCompose.Runtime.Json;
@@ -8635,6 +8634,18 @@ namespace NeoCompose.Runtime
             generatedWritableClassFactories = writableFactories;
         }
 
+        internal (NeoGeneratedTypesSupport.ReadOnlyClassFactory? Create, NeoGeneratedTypesSupport.WritableClassFactory? CreateWritable)
+            ClassFactories(System.Type type)
+        {
+            if (HasGeneratedClassFactories && TypeArguments.TryGetId(type, out var kind, out string id)
+                && kind == MemberKind.Class && generatedReadOnlyClassFactories!.TryGetValue(id, out var create))
+            {
+                generatedWritableClassFactories!.TryGetValue(id, out var writable);
+                return (create, writable);
+            }
+            return NeoGeneratedTypesSupport.RuntimeClassFactories(type);
+        }
+
         internal bool HasGeneratedClassFactories => generatedReadOnlyClassFactories is not null
             && generatedWritableClassFactories is not null;
 
@@ -11890,7 +11901,7 @@ namespace NeoCompose.Runtime
         {
             var devices = new List<GameInputDeviceInfo>();
             CaptureLegacyInputDevices(devices);
-            CaptureInputSystemDevices(devices);
+            CaptureInputSystemDevices?.Invoke(devices);
             return devices;
         }
 
@@ -11917,46 +11928,13 @@ namespace NeoCompose.Runtime
 #endif
         }
 
-        private static void CaptureInputSystemDevices(List<GameInputDeviceInfo> devices)
+        // The optional Input System assembly registers a typed reader when installed.
+        internal static System.Action<List<GameInputDeviceInfo>>? CaptureInputSystemDevices
         {
-            var inputSystemType = System.Type.GetType("UnityEngine.InputSystem.InputSystem, Unity.InputSystem");
-            if (inputSystemType == null)
-                return;
-            var devicesProperty = inputSystemType.GetProperty("devices", BindingFlags.Public | BindingFlags.Static);
-            if (devicesProperty?.GetValue(null) is not System.Collections.IEnumerable inputDevices)
-                return;
-
-            foreach (var device in inputDevices)
-            {
-                if (device == null)
-                    continue;
-                var deviceType = device.GetType();
-                var description = deviceType.GetProperty("description")?.GetValue(device);
-                var descriptionType = description?.GetType();
-                var deviceClass = GetStringProperty(description, descriptionType, "deviceClass");
-                var layout = GetStringProperty(device, deviceType, "layout");
-                devices.Add(new GameInputDeviceInfo
-                {
-                    source = "input-system",
-                    kind = string.IsNullOrWhiteSpace(deviceClass) ? InferInputDeviceKind(layout) : deviceClass.ToLowerInvariant(),
-                    name = GetStringProperty(device, deviceType, "name"),
-                    displayName = GetStringProperty(device, deviceType, "displayName"),
-                    layout = layout,
-                    manufacturer = GetStringProperty(description, descriptionType, "manufacturer"),
-                    product = GetStringProperty(description, descriptionType, "product"),
-                    slot = null,
-                });
-            }
+            get; set;
         }
 
-        private static string GetStringProperty(object? target, System.Type? targetType, string propertyName)
-        {
-            if (target == null || targetType == null)
-                return "";
-            return targetType.GetProperty(propertyName)?.GetValue(target)?.ToString() ?? "";
-        }
-
-        private static string InferInputDeviceKind(string layout)
+        internal static string InferInputDeviceKind(string layout)
         {
             if (layout.IndexOf("gamepad", System.StringComparison.OrdinalIgnoreCase) >= 0)
                 return "gamepad";

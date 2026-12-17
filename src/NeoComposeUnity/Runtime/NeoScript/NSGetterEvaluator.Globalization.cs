@@ -5,7 +5,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
-using PropertyInfo = System.Reflection.PropertyInfo;
 using NeoCompose.Runtime.NeoScript.Numerics;
 using System.Runtime.CompilerServices;
 using NeoCompose.Runtime.Json;
@@ -41,16 +40,13 @@ namespace NeoCompose.Runtime.NeoScript
             return result is null ? null : NeoGeneratedTypesSupport.BoxClrArgument(ctx.client, NeoValueOwnership.Session, result, ctx, "IFormatProvider.GetFormat return");
         }
 
-        private static readonly Dictionary<string, PropertyInfo> numberFormatProperties = IndexNumberFormatProperties();
+        private static readonly Dictionary<string, NeoStorablePayloads.FormatField> numberFormatProperties = IndexNumberFormatProperties();
 
-        private static Dictionary<string, PropertyInfo> IndexNumberFormatProperties()
+        private static Dictionary<string, NeoStorablePayloads.FormatField> IndexNumberFormatProperties()
         {
-            var properties = new Dictionary<string, PropertyInfo>(NeoStorablePayloads.NumberFormatKeys.Length, StringComparer.Ordinal);
-            foreach (var key in NeoStorablePayloads.NumberFormatKeys)
-            {
-                var property = NeoStorablePayloads.NumberFormatProperty(key);
-                properties.Add(property.Name, property);
-            }
+            var properties = new Dictionary<string, NeoStorablePayloads.FormatField>(NeoStorablePayloads.NumberFormatFields.Length, StringComparer.Ordinal);
+            foreach (var field in NeoStorablePayloads.NumberFormatFields)
+                properties.Add(field.Name, field);
             return properties;
         }
 
@@ -151,7 +147,7 @@ namespace NeoCompose.Runtime.NeoScript
             }
             if (!numberFormatProperties.TryGetValue(pointer.member, out var property))
                 throw new NeoScriptPreExecutionValidationError($"Unknown NumberFormatInfo member '{pointer.member}'.");
-            object value = property.GetValue(info)!;
+            object value = property.Read(info);
             return value is int[] sizes ? Array.ConvertAll(sizes, size => (object?)(double)size) : value;
         }
 
@@ -168,12 +164,12 @@ namespace NeoCompose.Runtime.NeoScript
             else if (pointer.owner == "NumberFormatInfo" && receiver is NumberFormatInfo info
                 && numberFormatProperties.TryGetValue(pointer.member, out var property))
             {
-                object? retainedList = pointer.member == "NativeDigits" ? value : null;
-                if (pointer.member == "DigitSubstitution")
+                object? retainedList = property.Kind == NeoStorablePayloads.FormatKind.NativeDigits ? value : null;
+                if (property.Kind == NeoStorablePayloads.FormatKind.DigitShapes)
                     value = EnumNumber(value!, NeoPrimitiveConformance.DigitShapesEnumId, ctx);
-                else if (property.PropertyType == typeof(int))
+                else if (property.Kind == NeoStorablePayloads.FormatKind.Integer)
                     value = NeoInt32.Wrap(Number(value!));
-                else if (value is not null && property.PropertyType.IsArray)
+                else if (value is not null && (retainedList is not null || property.Kind == NeoStorablePayloads.FormatKind.Sizes))
                     value = ResolveStoredCollection(value, ctx);
                 NeoNumberFormatInfos.Set(info, pointer.member, value);
                 if (retainedList is object?[] list)

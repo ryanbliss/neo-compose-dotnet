@@ -1553,16 +1553,13 @@ namespace NeoCompose.Runtime.Json
                 obj,
                 "A member declaration default");
             ValueTypeGuard.Validate(obj, "A member declaration default");
-            var concrete =
-                TypedHierarchyMap.ResolveByContext(objectType, typeof(MemberValueBase<>))
+            var instance = TypedHierarchyMap.Create(objectType)
                 ?? ResolveByShape(obj["value"]);
             // Newtonsoft's own string parse would drop -0's sign.
-            if (concrete == typeof(NumberMemberValueBase) && obj["value"] is JToken number)
+            if (instance is NumberMemberValueBase && obj["value"] is JToken number)
                 ValueTypeGuard.DecodeBoxedFloat(obj, number);
             // Use Populate (not ToObject) to avoid converter recursion.
             // Same trick as DiscriminatedConverter — see its docstring.
-            var instance = Activator.CreateInstance(concrete)
-                ?? throw new JsonSerializationException($"Could not create {concrete}.");
             NeoJsonObjectReader.Populate(reader, obj, serializer, instance);
             return instance;
         }
@@ -1576,24 +1573,24 @@ namespace NeoCompose.Runtime.Json
                 "MemberValueBaseConverter is read-only; default serialization handles writes.");
         }
 
-        private static Type ResolveByShape(JToken? token)
+        private static MemberValueBase ResolveByShape(JToken? token)
         {
             if (token == null)
-                return typeof(NullMemberValueBase);
+                return new NullMemberValueBase();
             switch (token.Type)
             {
                 case JTokenType.Null:
                 case JTokenType.Undefined:
-                    return typeof(NullMemberValueBase);
+                    return new NullMemberValueBase();
                 case JTokenType.Boolean:
-                    return typeof(BoolMemberValueBase);
+                    return new BoolMemberValueBase();
                 case JTokenType.Integer:
                 case JTokenType.Float:
-                    return typeof(NumberMemberValueBase);
+                    return new NumberMemberValueBase();
                 case JTokenType.String:
-                    return typeof(StringMemberValueBase);
+                    return new StringMemberValueBase();
                 case JTokenType.Array:
-                    return typeof(ArrayMemberValueBase);
+                    return new ArrayMemberValueBase();
                 case JTokenType.Object:
                     // P42: an envelope never reaches here — ReadJson rejects
                     // it above, because this is a declaration-default
@@ -1602,26 +1599,26 @@ namespace NeoCompose.Runtime.Json
                     // {"~partial":{"fileId":"…"}} from being mistaken for a
                     // whole File value should any other caller reuse them.
                     if (NeoDelegateValueConverter.LooksLikeValue(token))
-                        return typeof(DelegateMemberValueBase);
+                        return new DelegateMemberValueBase();
                     if (NeoActionValueConverter.LooksLikeValue(token))
-                        return typeof(ActionMemberValueBase);
+                        return new ActionMemberValueBase();
                     if (NeoVector3ValueConverter.LooksLikeVector3Value(token))
-                        return typeof(Vector3MemberValueBase);
+                        return new Vector3MemberValueBase();
                     if (NeoVector2ValueConverter.LooksLikeVector2Value(token))
-                        return typeof(Vector2MemberValueBase);
+                        return new Vector2MemberValueBase();
                     if (NeoColorValueConverter.LooksLikeColorValue(token))
-                        return typeof(ColorMemberValueBase);
+                        return new ColorMemberValueBase();
                     if (LooksLikeVariantRefValue(token))
-                        return typeof(VariantMemberValueBase);
+                        return new VariantMemberValueBase();
                     if (LooksLikeSpriteValue(token))
-                        return typeof(SpriteMemberValueBase);
+                        return new SpriteMemberValueBase();
                     if (LooksLikeFileValue(token))
-                        return typeof(FileMemberValueBase);
+                        return new FileMemberValueBase();
                     if (LooksLikePayload(token))
-                        return typeof(PayloadMemberValueBase);
-                    return typeof(ObjectMemberValueBase);
+                        return new PayloadMemberValueBase();
+                    return new ObjectMemberValueBase();
                 default:
-                    return typeof(NullMemberValueBase);
+                    return new NullMemberValueBase();
             }
         }
 
@@ -2179,11 +2176,8 @@ namespace NeoCompose.Runtime.Json
                 "A member value row");
             ConstructorArgsGuard.Validate(obj, "A member value row");
             ValueTypeGuard.Validate(obj, "A member value row");
-            var concrete =
-                TypedHierarchyMap.ResolveByContext(objectType, typeof(MemberValue<>))
+            var instance = TypedHierarchyMap.Create(objectType)
                 ?? ResolveByShape(obj["value"]);
-            var instance = Activator.CreateInstance(concrete)
-                ?? throw new JsonSerializationException($"Could not create {concrete}.");
             NeoJsonObjectReader.Populate(reader, obj, serializer, instance);
             return instance;
         }
@@ -2197,24 +2191,24 @@ namespace NeoCompose.Runtime.Json
                 "MemberValueConverter is read-only; default serialization handles writes.");
         }
 
-        private static Type ResolveByShape(JToken? token)
+        private static MemberValue ResolveByShape(JToken? token)
         {
             if (token == null)
-                return typeof(NullMemberValue);
+                return new NullMemberValue();
             switch (token.Type)
             {
                 case JTokenType.Null:
                 case JTokenType.Undefined:
-                    return typeof(NullMemberValue);
+                    return new NullMemberValue();
                 case JTokenType.Boolean:
-                    return typeof(BoolMemberValue);
+                    return new BoolMemberValue();
                 case JTokenType.Integer:
                 case JTokenType.Float:
-                    return typeof(NumberMemberValue);
+                    return new NumberMemberValue();
                 case JTokenType.String:
-                    return typeof(StringMemberValue);
+                    return new StringMemberValue();
                 case JTokenType.Array:
-                    return typeof(ArrayMemberValue);
+                    return new ArrayMemberValue();
                 case JTokenType.Object:
                     // P42: the `~partial` envelope probe MUST come first —
                     // see MemberValueBaseConverter.ResolveByShape.
@@ -2224,28 +2218,28 @@ namespace NeoCompose.Runtime.Json
                     // never this row's own value, so there is no packed row
                     // type to resolve to. ReadJson rejects one by name above.
                     if (NeoPartialLeafValue.IsEnvelope(token))
-                        return typeof(PartialLeafMemberValue);
+                        return new PartialLeafMemberValue();
                     if (NeoDelegateValueConverter.LooksLikeValue(token))
-                        return typeof(DelegateMemberValue);
+                        return new DelegateMemberValue();
                     if (NeoActionValueConverter.LooksLikeValue(token))
-                        return typeof(ActionMemberValue);
+                        return new ActionMemberValue();
                     if (NeoVector3ValueConverter.LooksLikeVector3Value(token))
-                        return typeof(Vector3MemberValue);
+                        return new Vector3MemberValue();
                     if (NeoVector2ValueConverter.LooksLikeVector2Value(token))
-                        return typeof(Vector2MemberValue);
+                        return new Vector2MemberValue();
                     if (NeoColorValueConverter.LooksLikeColorValue(token))
-                        return typeof(ColorMemberValue);
+                        return new ColorMemberValue();
                     if (LooksLikeVariantRefValue(token))
-                        return typeof(VariantMemberValue);
+                        return new VariantMemberValue();
                     if (LooksLikeSpriteValue(token))
-                        return typeof(SpriteMemberValue);
+                        return new SpriteMemberValue();
                     if (LooksLikeFileValue(token))
-                        return typeof(FileMemberValue);
+                        return new FileMemberValue();
                     if (MemberValueBaseConverter.LooksLikePayload(token))
-                        return typeof(PayloadMemberValue);
-                    return typeof(ObjectMemberValue);
+                        return new PayloadMemberValue();
+                    return new ObjectMemberValue();
                 default:
-                    return typeof(NullMemberValue);
+                    return new NullMemberValue();
             }
         }
 
@@ -2305,52 +2299,46 @@ namespace NeoCompose.Runtime.Json
         }
     }
 
-    // -------------------------------------------------------------------------
-    // Shared TValue → concrete-type lookup. Both converters use this to
-    // resolve a typed-intermediate field type (e.g. MemberValueBase<bool?>)
-    // to the matching closed concrete (BoolMemberValueBase). Reflected
-    // once at first use and cached.
-    // -------------------------------------------------------------------------
-
+    // A typed declaration selects its carrier even when the wire value is null.
     internal static class TypedHierarchyMap
     {
-        private static readonly Dictionary<Type, Type> _cache = new();
-        private static readonly object _lock = new();
-
-        /// <summary>
-        /// If <paramref name="objectType"/> is a closed generic of
-        /// <paramref name="genericIntermediate"/> (e.g.
-        /// <c>MemberValueBase&lt;bool?&gt;</c> for the
-        /// <c>MemberValueBase&lt;&gt;</c> intermediate), returns the
-        /// concrete subclass that extends that closed generic. Returns
-        /// <c>null</c> if <paramref name="objectType"/> isn't a closed
-        /// generic of the intermediate (the caller falls back to shape
-        /// dispatch). Walks the assembly once and caches results.
-        /// </summary>
-        public static Type? ResolveByContext(Type objectType, Type genericIntermediate)
+        private static readonly Dictionary<Type, Func<MemberValueBase>> factories = new()
         {
-            if (!objectType.IsGenericType)
-                return null;
-            if (objectType.GetGenericTypeDefinition() != genericIntermediate)
-                return null;
+            [typeof(MemberValueBase<object>)] = static () => new NullMemberValueBase(),
+            [typeof(MemberValueBase<bool?>)] = static () => new BoolMemberValueBase(),
+            [typeof(MemberValueBase<double?>)] = static () => new NumberMemberValueBase(),
+            [typeof(MemberValueBase<string>)] = static () => new StringMemberValueBase(),
+            [typeof(MemberValueBase<string[]>)] = static () => new ArrayMemberValueBase(),
+            [typeof(MemberValueBase<Dictionary<string, string>>)] = static () => new ObjectMemberValueBase(),
+            [typeof(MemberValueBase<NeoDelegateValue?>)] = static () => new DelegateMemberValueBase(),
+            [typeof(MemberValueBase<NeoActionValue?>)] = static () => new ActionMemberValueBase(),
+            [typeof(MemberValueBase<FileValue?>)] = static () => new FileMemberValueBase(),
+            [typeof(MemberValueBase<SpriteValue?>)] = static () => new SpriteMemberValueBase(),
+            [typeof(MemberValueBase<VariantRefValue?>)] = static () => new VariantMemberValueBase(),
+            [typeof(MemberValueBase<JObject>)] = static () => new PayloadMemberValueBase(),
+            [typeof(MemberValueBase<NeoVector2Value?>)] = static () => new Vector2MemberValueBase(),
+            [typeof(MemberValueBase<NeoVector3Value?>)] = static () => new Vector3MemberValueBase(),
+            [typeof(MemberValueBase<NeoColorValue?>)] = static () => new ColorMemberValueBase(),
+            [typeof(MemberValue<object>)] = static () => new NullMemberValue(),
+            [typeof(MemberValue<bool?>)] = static () => new BoolMemberValue(),
+            [typeof(MemberValue<double?>)] = static () => new NumberMemberValue(),
+            [typeof(MemberValue<string>)] = static () => new StringMemberValue(),
+            [typeof(MemberValue<string[]>)] = static () => new ArrayMemberValue(),
+            [typeof(MemberValue<Dictionary<string, string>>)] = static () => new ObjectMemberValue(),
+            [typeof(MemberValue<JObject>)] = static () => new PayloadMemberValue(),
+            [typeof(MemberValue<NeoDelegateValue?>)] = static () => new DelegateMemberValue(),
+            [typeof(MemberValue<NeoActionValue?>)] = static () => new ActionMemberValue(),
+            [typeof(MemberValue<FileValue?>)] = static () => new FileMemberValue(),
+            [typeof(MemberValue<SpriteValue?>)] = static () => new SpriteMemberValue(),
+            [typeof(MemberValue<VariantRefValue?>)] = static () => new VariantMemberValue(),
+            [typeof(MemberValue<NeoVector2Value?>)] = static () => new Vector2MemberValue(),
+            [typeof(MemberValue<NeoVector3Value?>)] = static () => new Vector3MemberValue(),
+            [typeof(MemberValue<NeoColorValue?>)] = static () => new ColorMemberValue(),
+            [typeof(MemberValue<NeoPartialLeafValue?>)] = static () => new PartialLeafMemberValue(),
+        };
 
-            lock (_lock)
-            {
-                if (_cache.TryGetValue(objectType, out var cached))
-                    return cached;
-                foreach (var t in genericIntermediate.Assembly.GetTypes())
-                {
-                    if (!t.IsClass || t.IsAbstract)
-                        continue;
-                    if (t.BaseType == objectType)
-                    {
-                        _cache[objectType] = t;
-                        return t;
-                    }
-                }
-                return null;
-            }
-        }
+        internal static MemberValueBase? Create(Type context) =>
+            factories.TryGetValue(context, out var create) ? create() : null;
     }
 
     /// <summary>A JSON token as the plain runtime value the evaluator reads.</summary>

@@ -24,7 +24,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         string Name { get; }
     }
 
-    public partial class LookupEntry : NeoGeneratedClassValue, IReadOnlyLookupEntry
+    public partial class LookupEntry : NeoGeneratedClassValue, IReadOnlyLookupEntry, INeoNamedValue
     {
         internal LookupEntry(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, "9296e4be-bd27-44e3-9823-77fbeaa60665", isReadOnly, inheritedStorageOwnership)
@@ -159,5 +159,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return WatchChanges(ChangedFieldReaders(), handler);
         }
+
+        string? INeoNamedValue.NeoName => Name;
     }
 }

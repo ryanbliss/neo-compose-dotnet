@@ -3174,6 +3174,13 @@ namespace NeoCompose.Runtime
                 }
                 return NSGetterEvaluator.KeepDerivedOf(value, result, entryType);
             }
+            if (NeoGeneratedTypesSupport.TryEnumerateConstructorDictionary(value, out var pairs))
+            {
+                foreach (var pair in pairs)
+                    AddDictionaryEntry(result, keyType, pair.Key, pair.Value, entryType, client, ownership, ctx, subject);
+                return NSGetterEvaluator.KeepDerivedOf(value, result, entryType);
+            }
+            // External untyped enumerables may expose arbitrary Key/Value objects.
             if (value is IEnumerable entries && value is not string)
             {
                 foreach (object? entry in entries)
@@ -3232,6 +3239,14 @@ namespace NeoCompose.Runtime
                 return;
             }
             result[EnumOptionId(keyValue) ?? throw new ArgumentException("Expected a string or enum dictionary key.")] = normalized;
+        }
+
+        static NeoScriptValueMarshaller() => RegisterEnum<System.Globalization.DigitShapes>();
+
+        internal static void RegisterEnum<TEnum>() where TEnum : struct, System.Enum
+        {
+            BoxedOptionIds[typeof(TEnum)] = NeoEnumOptions<TEnum>.BoxedOptionId;
+            BoxedEnumValues[typeof(TEnum)] = NeoEnumOptions<TEnum>.BoxedFromOptionId;
         }
 
         internal static string? EnumOptionId(object? value)

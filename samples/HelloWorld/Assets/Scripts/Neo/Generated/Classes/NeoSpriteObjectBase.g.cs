@@ -60,7 +60,7 @@ namespace HelloWorld.Assets.Scripts.Neo
     /// `NeoSpriteObject` stores each member; a game class can implement them with
     /// references or getters instead.
     /// </summary>
-    public abstract partial class NeoSpriteObjectBase : NeoObject, IReadOnlyNeoSpriteObjectBase, INeoSpriteObjectValue
+    public abstract partial class NeoSpriteObjectBase : NeoObject, IReadOnlyNeoSpriteObjectBase, INeoSpriteObjectValue, INeoNamedValue
     {
         internal NeoSpriteObjectBase(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, isReadOnly, inheritedStorageOwnership)
@@ -279,5 +279,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return WatchChanges(ChangedFieldReaders(), handler);
         }
+
+        string? INeoNamedValue.NeoName => Name;
     }
 }

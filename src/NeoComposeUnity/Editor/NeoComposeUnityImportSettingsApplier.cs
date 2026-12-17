@@ -11,6 +11,7 @@ using NeoCompose.Runtime.Json;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
+using UnityEditor.U2D.Sprites;
 using UnityEngine;
 
 namespace NeoCompose.Unity.Editor
@@ -265,86 +266,32 @@ namespace NeoCompose.Unity.Editor
             TextureImporter importer,
             UnitySpriteGridByCellSizeSliceTemplate slice)
         {
-            var dataProvider = CreateSpriteEditorDataProvider(importer);
-            var spriteEditorDataProviderType = FindType("UnityEditor.U2D.Sprites.ISpriteEditorDataProvider");
-            var nameFileIdDataProviderType = FindType("UnityEditor.U2D.Sprites.ISpriteNameFileIdDataProvider");
-            var spriteRectType = FindType("UnityEditor.SpriteRect");
-            var spriteNameFileIdPairType = FindType("UnityEditor.SpriteNameFileIdPair");
-            if (dataProvider == null ||
-                spriteEditorDataProviderType == null ||
-                nameFileIdDataProviderType == null ||
-                spriteRectType == null ||
-                spriteNameFileIdPairType == null)
-            {
-                throw new InvalidOperationException(
-                    "Sprite slicing requires Unity's 2D Sprite Editor package APIs, but they were not available.");
-            }
-
-            spriteEditorDataProviderType.GetMethod("InitSpriteEditorDataProvider")!.Invoke(dataProvider, null);
+            var factories = new SpriteDataProviderFactories();
+            factories.Init();
+            var provider = factories.GetSpriteEditorDataProviderFromObject(importer)
+                ?? throw new InvalidOperationException($"No sprite data provider for '{importer.assetPath}'.");
+            provider.InitSpriteEditorDataProvider();
             var descriptors = BuildGridSpriteDescriptors(importer, slice);
-            var spriteRects = Array.CreateInstance(spriteRectType, descriptors.Length);
-            for (var index = 0; index < descriptors.Length; index++)
+            var rects = new SpriteRect[descriptors.Length];
+            var pairs = new SpriteNameFileIdPair[descriptors.Length];
+            for (int i = 0; i < descriptors.Length; i++)
             {
-                var descriptor = descriptors[index];
-                var spriteRect = Activator.CreateInstance(spriteRectType)!;
-                spriteRectType.GetProperty("name")!.SetValue(spriteRect, descriptor.Name);
-                spriteRectType.GetProperty("rect")!.SetValue(spriteRect, descriptor.Rect);
-                spriteRectType.GetProperty("alignment")!.SetValue(spriteRect, descriptor.Alignment);
-                spriteRectType.GetProperty("pivot")!.SetValue(spriteRect, descriptor.Pivot);
-                spriteRectType.GetProperty("border")!.SetValue(spriteRect, descriptor.Border);
-                spriteRectType.GetProperty("spriteID")!.SetValue(spriteRect, GUID.Generate());
-                spriteRects.SetValue(spriteRect, index);
-            }
-
-            spriteEditorDataProviderType.GetMethod("SetSpriteRects")!.Invoke(dataProvider, new object[] { spriteRects });
-
-            var getDataProvider = spriteEditorDataProviderType.GetMethod("GetDataProvider")!;
-            var nameFileIdProvider = getDataProvider.MakeGenericMethod(nameFileIdDataProviderType).Invoke(dataProvider, null);
-            if (nameFileIdProvider != null)
-            {
-                var pairs = Array.CreateInstance(spriteNameFileIdPairType, descriptors.Length);
-                for (var index = 0; index < descriptors.Length; index++)
+                var descriptor = descriptors[i];
+                var id = GUID.Generate();
+                rects[i] = new SpriteRect
                 {
-                    var spriteRect = spriteRects.GetValue(index)!;
-                    var spriteId = spriteRectType.GetProperty("spriteID")!.GetValue(spriteRect);
-                    var pair = Activator.CreateInstance(
-                        spriteNameFileIdPairType,
-                        descriptors[index].Name,
-                        spriteId)!;
-                    pairs.SetValue(pair, index);
-                }
-
-                nameFileIdDataProviderType.GetMethod("SetNameFileIdPairs")!.Invoke(
-                    nameFileIdProvider,
-                    new object[] { pairs });
+                    name = descriptor.Name,
+                    rect = descriptor.Rect,
+                    alignment = descriptor.Alignment,
+                    pivot = descriptor.Pivot,
+                    border = descriptor.Border,
+                    spriteID = id,
+                };
+                pairs[i] = new SpriteNameFileIdPair(descriptor.Name, id);
             }
-
-            spriteEditorDataProviderType.GetMethod("Apply")!.Invoke(dataProvider, null);
-        }
-
-        private static object? CreateSpriteEditorDataProvider(TextureImporter importer)
-        {
-            var factoryType = FindType("UnityEditor.U2D.Sprites.SpriteDataProviderFactories");
-            if (factoryType == null)
-                return null;
-
-            var factory = Activator.CreateInstance(factoryType);
-            factoryType.GetMethod("Init")!.Invoke(factory, null);
-            return factoryType
-                .GetMethod("GetSpriteEditorDataProviderFromObject")!
-                .Invoke(factory, new object[] { importer });
-        }
-
-        private static Type? FindType(string fullName)
-        {
-            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-            {
-                var type = assembly.GetType(fullName);
-                if (type != null)
-                    return type;
-            }
-
-            return Type.GetType(fullName);
+            provider.SetSpriteRects(rects);
+            provider.GetDataProvider<ISpriteNameFileIdDataProvider>()?.SetNameFileIdPairs(pairs);
+            provider.Apply();
         }
 
         private static SpriteSliceDescriptor[] BuildGridSpriteDescriptors(

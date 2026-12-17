@@ -28,7 +28,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         string Name { get; }
     }
 
-    public partial class AnimationInfo : NeoGeneratedClassValue, IReadOnlyAnimationInfo
+    public partial class AnimationInfo : NeoGeneratedClassValue, IReadOnlyAnimationInfo, INeoNamedValue
     {
         internal AnimationInfo(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, "11177bd5-0678-4bff-86b8-46718ff1827b", isReadOnly, inheritedStorageOwnership)
@@ -195,5 +195,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return WatchChanges(ChangedFieldReaders(), handler);
         }
+
+        string? INeoNamedValue.NeoName => Name;
     }
 }

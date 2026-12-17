@@ -885,7 +885,7 @@ namespace NeoCompose.Runtime
                         member,
                         nameof(CreateReadOnlyEnumSetCodec),
                         typeof(T).GetGenericArguments()[0],
-                        new object?[] { client, member });
+                        client);
                 }
                 if (typeof(T).IsGenericType
                     && typeof(T).GetGenericTypeDefinition() == typeof(NeoEnumSet<>))
@@ -894,7 +894,7 @@ namespace NeoCompose.Runtime
                         member,
                         nameof(CreateEnumSetCodec),
                         typeof(T).GetGenericArguments()[0],
-                        new object?[] { client, member });
+                        client);
                 }
                 throw Mismatch<T>(
                     member,
@@ -919,7 +919,7 @@ namespace NeoCompose.Runtime
                 member,
                 optional is null ? nameof(CreateEnumCodec) : nameof(CreateOptionalEnumCodec),
                 optional ?? typeof(T),
-                new object?[] { member });
+                client);
         }
 
         private static (Func<string, TEnum> FromOptionId, Func<TEnum, string> ToOptionId)
@@ -943,7 +943,7 @@ namespace NeoCompose.Runtime
             return (fromOptionId, toOptionId);
         }
 
-        private static NeoGenericBinding<TEnum> CreateEnumCodec<TEnum>(Member member)
+        private static NeoGenericBinding<TEnum> CreateEnumCodec<TEnum>(NeoClient client, Member member)
             where TEnum : struct, System.Enum
         {
             var (fromOptionId, toOptionId) = RequireEnumOptions<TEnum, TEnum>(member);
@@ -963,7 +963,7 @@ namespace NeoCompose.Runtime
                 v => NeoValueWritePayload.FromValue(new[] { toOptionId(v) }));
         }
 
-        private static NeoGenericBinding<TEnum?> CreateOptionalEnumCodec<TEnum>(Member member)
+        private static NeoGenericBinding<TEnum?> CreateOptionalEnumCodec<TEnum>(NeoClient client, Member member)
             where TEnum : struct, System.Enum
         {
             var (fromOptionId, toOptionId) = RequireEnumOptions<TEnum, TEnum?>(member);
@@ -1017,49 +1017,8 @@ namespace NeoCompose.Runtime
         }
 
         // ------------------------------------------------------------------
-        // Class codec — dispatches through the generated per-class
-        // Create/CreateWritable factories (reflected once per T), the same
-        // registry+checked-cast semantics constructed-Class slots use
-        // (spec Decision 12: instances stay nominal). A construction known
-        // only at runtime resolves its factories through
-        // NeoGeneratedTypesSupport.CreateGenericClassValue instead.
+        // Class codecs share the generated project's registered factories with variants.
         // ------------------------------------------------------------------
-
-        private static class GeneratedFactoryOps<T>
-        {
-            public static readonly MethodInfo? Create;
-            public static readonly MethodInfo? CreateWritable;
-
-            static GeneratedFactoryOps()
-            {
-                const BindingFlags flags =
-                    BindingFlags.Public | BindingFlags.NonPublic
-                    | BindingFlags.Static | BindingFlags.FlattenHierarchy;
-                Create = FindFactory("Create", typeof(NeoMemberClass), flags);
-                CreateWritable = FindFactory(
-                    "CreateWritable", typeof(NeoMemberClassWritable), flags);
-            }
-
-            private static MethodInfo? FindFactory(string name, Type nodeType, BindingFlags flags)
-            {
-                foreach (var method in typeof(T).GetMethods(flags))
-                {
-                    if (method.Name != name)
-                        continue;
-                    var parameters = method.GetParameters();
-                    if (parameters.Length != 2)
-                        continue;
-                    if (parameters[0].ParameterType != typeof(NeoClient))
-                        continue;
-                    if (parameters[1].ParameterType != nodeType)
-                        continue;
-                    if (!typeof(T).IsAssignableFrom(method.ReturnType))
-                        continue;
-                    return method;
-                }
-                return null;
-            }
-        }
 
         private static NeoGenericBinding<T> ClassCodec<T>(NeoClient client, Member member)
         {
@@ -1068,14 +1027,10 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException(
                     $"NeoGenericBindings: member '{member.name}' ({member.id}) reports kind Class but is a {member.GetType().Name} record — the export is corrupt.");
             }
-            if (typeof(T).IsInterface
-                && GeneratedFactoryOps<T>.Create is null
-                && GeneratedFactoryOps<T>.CreateWritable is null)
-            {
+            if (typeof(T).IsInterface)
                 return InterfaceCodec<T>(client, member);
-            }
-            if (GeneratedFactoryOps<T>.Create is null
-                && GeneratedFactoryOps<T>.CreateWritable is null)
+            var (create, createWritable) = client.ClassFactories(typeof(T));
+            if (create is null && createWritable is null)
             {
                 throw Mismatch<T>(
                     member,
@@ -1097,15 +1052,13 @@ namespace NeoCompose.Runtime
                     }
                     object? resolved;
                     if (classNode is NeoMemberClassWritable writableNode
-                        && GeneratedFactoryOps<T>.CreateWritable is not null)
+                        && createWritable is not null)
                     {
-                        resolved = GeneratedFactoryOps<T>.CreateWritable
-                            .Invoke(null, new object[] { client, writableNode });
+                        resolved = createWritable(client, writableNode);
                     }
-                    else if (GeneratedFactoryOps<T>.Create is not null)
+                    else if (create is not null)
                     {
-                        resolved = GeneratedFactoryOps<T>.Create
-                            .Invoke(null, new object[] { client, classNode });
+                        resolved = create(client, classNode);
                     }
                     else
                     {
@@ -1264,7 +1217,7 @@ namespace NeoCompose.Runtime
                 member,
                 coreName,
                 target.GetGenericArguments()[0],
-                new object?[] { client, member });
+                client);
         }
 
         private static NeoGenericBinding<T> SetCodec<T>(NeoClient client, Member member)
@@ -1292,7 +1245,7 @@ namespace NeoCompose.Runtime
                 member,
                 coreName,
                 target.GetGenericArguments()[0],
-                new object?[] { client, member });
+                client);
         }
 
         private static NeoGenericBinding<T> DictionaryCodec<T>(NeoClient client, Member member)
@@ -1315,16 +1268,16 @@ namespace NeoCompose.Runtime
             else if (definition == typeof(IReadOnlyDictionary<,>) && member is DictionaryMember { KeyKind: NeoDictionaryKeyKind.String })
             {
                 return InvokeGenericCore<T>(member, nameof(CreateReadOnlyDictionaryCodec),
-                    target.GetGenericArguments()[1], new object?[] { client, member });
+                    target.GetGenericArguments()[1], client);
             }
             else if (definition == typeof(NeoReadOnlyDictionary<,>) || definition == typeof(NeoDictionary<,>)
                 || definition == typeof(IReadOnlyDictionary<,>))
             {
+                Type[] arguments = target.GetGenericArguments();
                 return InvokeGenericCore<T>(
                     member,
                     definition == typeof(NeoDictionary<,>) ? nameof(CreateKeyedDictionaryCodec) : nameof(CreateReadOnlyKeyedDictionaryCodec),
-                    target.GetGenericArguments(),
-                    new object?[] { client, member });
+                    arguments[0], client, arguments[1]);
             }
             else
             {
@@ -1334,31 +1287,41 @@ namespace NeoCompose.Runtime
                 member,
                 coreName,
                 target.GetGenericArguments()[0],
-                new object?[] { client, member });
+                client);
         }
 
-        private static NeoGenericBinding<T> InvokeGenericCore<T>(
-            Member member,
-            string coreName,
-            Type typeArgument,
-            object?[] arguments) =>
-            InvokeGenericCore<T>(member, coreName, new[] { typeArgument }, arguments);
+        // A projected collection can have several codecs (e.g. enum and reference sets).
+        // Bind each closed method once, without retaining any project or member.
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Name, Type First, Type? Second), Func<NeoClient, Member, object>> codecFactories = new();
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, Func<NeoClient, Member, NeoMember?, object>> referenceFactories = new();
+
+        // The generated registration supplies closed methods to AOT players.
+        // Only host types outside the project need to bind a codec on demand.
+        internal static void RegisterEnum<TEnum>() where TEnum : struct, System.Enum
+        {
+            var type = typeof(TEnum);
+            codecFactories[(nameof(CreateEnumCodec), type, null)] = CreateEnumCodec<TEnum>;
+            codecFactories[(nameof(CreateOptionalEnumCodec), type, null)] = CreateOptionalEnumCodec<TEnum>;
+            codecFactories[(nameof(CreateEnumSetCodec), type, null)] = CreateEnumSetCodec<TEnum>;
+            codecFactories[(nameof(CreateReadOnlyEnumSetCodec), type, null)] = CreateReadOnlyEnumSetCodec<TEnum>;
+        }
+
+        private static MethodInfo CodecCore(string name) =>
+            typeof(NeoGenericBindings).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static)
+                ?? throw new InvalidOperationException($"Missing generic codec factory '{name}'.");
 
         private static NeoGenericBinding<T> InvokeGenericCore<T>(
-            Member member,
-            string coreName,
-            Type[] typeArguments,
-            object?[] arguments)
+            Member member, string coreName, Type typeArgument, NeoClient client, Type? second = null)
         {
-            MethodInfo? core = typeof(NeoGenericBindings).GetMethod(
-                coreName,
-                BindingFlags.NonPublic | BindingFlags.Static);
-            if (core is null)
+            var factory = codecFactories.GetOrAdd((coreName, typeArgument, second), static key =>
             {
-                throw new InvalidOperationException(
-                    $"NeoGenericBindings is missing its codec core '{coreName}' — this is an SDK bug (member '{member.id}').");
-            }
-            object? codec = core.MakeGenericMethod(typeArguments).Invoke(null, arguments);
+                var core = CodecCore(key.Name);
+                var closed = key.Second is null
+                    ? core.MakeGenericMethod(key.First)
+                    : core.MakeGenericMethod(key.First, key.Second);
+                return (Func<NeoClient, Member, object>)closed.CreateDelegate(typeof(Func<NeoClient, Member, object>));
+            });
+            object codec = factory(client, member);
             if (codec is NeoGenericBinding<T> exact)
                 return exact;
             if (codec is INeoBindingReader<T> reader)
@@ -1609,11 +1572,11 @@ namespace NeoCompose.Runtime
             Type? definition = target.IsGenericType ? target.GetGenericTypeDefinition() : null;
             if (definition == typeof(NeoReference<>))
             {
-                return InvokeGenericCore<T>(
-                    member,
-                    nameof(CreateReferenceCodec),
-                    target.GetGenericArguments()[0],
-                    new object?[] { client, member, collection });
+                var factory = referenceFactories.GetOrAdd(target, static type =>
+                    (Func<NeoClient, Member, NeoMember?, object>)CodecCore(nameof(CreateReferenceCodec))
+                        .MakeGenericMethod(type.GetGenericArguments())
+                        .CreateDelegate(typeof(Func<NeoClient, Member, NeoMember?, object>)));
+                return (NeoGenericBinding<T>)factory(client, member, collection);
             }
             if (definition == typeof(NeoReadOnlyLookupSet<>) || definition == typeof(NeoLookupSet<>)
                 || definition == typeof(INeoReadOnlySet<>))
@@ -1626,13 +1589,13 @@ namespace NeoCompose.Runtime
                         member,
                         writable ? nameof(CreateReferenceSetCodec) : nameof(CreateReadOnlyReferenceSetCodec),
                         entry.GetGenericArguments()[0],
-                        new object?[] { client, member });
+                        client);
                 }
                 return InvokeGenericCore<T>(
                     member,
                     writable ? nameof(CreateLookupSetCodec) : nameof(CreateReadOnlyLookupSetCodec),
                     entry,
-                    new object?[] { client, member });
+                    client);
             }
             return CreateHandleReferenceCodec<T>(client, member, collection);
         }

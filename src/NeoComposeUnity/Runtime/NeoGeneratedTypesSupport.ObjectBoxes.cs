@@ -641,33 +641,10 @@ namespace NeoCompose.Runtime
             if (payload[NeoStorablePayloads.InvariantKey] is not null)
                 return NumberFormatInfo.InvariantInfo;
             var format = new NumberFormatInfo();
-            foreach (string key in NeoStorablePayloads.NumberFormatKeys)
-            {
-                if (key == "nativeDigits")
-                {
-                    NeoScript.Globalization.NeoNumberFormatInfos.RestoreNativeDigits(format, payload[key]!.ToObject<string[]>()!);
-                    continue;
-                }
-                if (key == "currencyNegativePattern" && payload.Value<int>(key) == 16)
-                {
-                    // A valid payload can originate on .NET 10. Reload is
-                    // memberwise; it must not re-run Mono's 0-15 setter check.
-                    StoredCurrencyNegativePattern.Value.SetValue(format, 16);
-                    continue;
-                }
-                PropertyInfo property = NeoStorablePayloads.NumberFormatProperty(key);
-                object value = property.PropertyType == typeof(DigitShapes)
-                    ? (DigitShapes)payload.Value<int>(key)
-                    : payload[key]!.ToObject(property.PropertyType)!;
-                property.SetValue(format, value);
-            }
+            foreach (var field in NeoStorablePayloads.NumberFormatFields)
+                field.Restore(format, payload[field.Key]!);
             return payload.Value<bool>(NeoStorablePayloads.ReadOnlyKey) ? NumberFormatInfo.ReadOnly(format) : format;
         }
-
-        private static readonly Lazy<FieldInfo> StoredCurrencyNegativePattern = new(() =>
-            typeof(NumberFormatInfo).GetField("currencyNegativePattern", BindingFlags.Instance | BindingFlags.NonPublic)
-            ?? typeof(NumberFormatInfo).GetField("_currencyNegativePattern", BindingFlags.Instance | BindingFlags.NonPublic)
-            ?? throw new NotSupportedException("This runtime cannot restore NumberFormatInfo.CurrencyNegativePattern = 16: neither backing field currencyNegativePattern nor _currencyNegativePattern exists."));
 
         // ------------------------------------------------------------------
         // Built-in comparers (§1.3, §12.1, §14).
@@ -1049,17 +1026,36 @@ namespace NeoCompose.Runtime
             if (row?.value is not { } ids)
                 return null;
             Type type = Nullable.GetUnderlyingType(projection) ?? projection;
-            Type[] elementTypes = type.GetGenericArguments();
-            if (elementTypes.Length != ids.Length)
+            var projector = TupleProjectorFor(type);
+            if (projector.Arity != ids.Length || tuple.elementMemberIds.Length != ids.Length)
                 throw new NeoTypeArgumentException($"Tuple member '{tuple.name}' has {ids.Length} elements, so it can't convert to {CSharpTypeName(projection)}.");
-            var elements = new object?[ids.Length];
-            for (int index = 0; index < ids.Length; index++)
+            return projector.ReadStored(new StoredTuple(client, tuple, ids, ownership));
+        }
+
+        // The same per-type projector constructs both evaluator and stored tuples.
+        // Reading straight into its typed slots avoids an object[] and a constructor lookup per row.
+        private readonly struct StoredTuple
+        {
+            private readonly NeoClient client;
+            private readonly TupleMember tuple;
+            private readonly string[] ids;
+            private readonly NeoValueOwnership ownership;
+
+            internal StoredTuple(NeoClient client, TupleMember tuple, string[] ids, NeoValueOwnership ownership)
+            {
+                this.client = client;
+                this.tuple = tuple;
+                this.ids = ids;
+                this.ownership = ownership;
+            }
+
+            internal T At<T>(int index)
             {
                 if (!client.TryGetMember(tuple.elementMemberIds[index], out Member? element))
                     throw new InvalidOperationException($"Tuple member '{tuple.name}' element {index + 1} has no member descriptor.");
-                elements[index] = ReadTupleElement(client, element, ids[index], ownership, elementTypes[index]);
+                var value = ReadTupleElement(client, element, ids[index], ownership, typeof(T));
+                return value is null ? default! : (T)value;
             }
-            return Activator.CreateInstance(type, elements);
         }
 
         private static object? ReadTupleElement(NeoClient client, Member element, string id, NeoValueOwnership ownership, Type type)
@@ -1129,23 +1125,27 @@ namespace NeoCompose.Runtime
         private static Func<NeoMemberDelegate, NeoClient, Delegate> CreateDelegateBinder(Type delegateType)
         {
             Type[] arguments = delegateType.GetGenericArguments();
-            MethodInfo? bind = null;
             foreach (MethodInfo method in typeof(NeoMemberDelegate).GetMethods())
             {
-                if (method.Name == nameof(NeoMemberDelegate.Bind) && method.GetGenericArguments().Length == arguments.Length)
-                {
-                    bind = method.MakeGenericMethod(arguments);
-                    break;
-                }
+                if (method.Name != nameof(NeoMemberDelegate.Bind) || method.GetGenericArguments().Length != arguments.Length)
+                    continue;
+                var factory = (Func<MethodInfo, Func<NeoMemberDelegate, NeoClient, Delegate>>)typeof(NeoGeneratedTypesSupport)
+                    .GetMethod(nameof(BindResult), BindingFlags.NonPublic | BindingFlags.Static)!
+                    .MakeGenericMethod(arguments[0])
+                    .CreateDelegate(typeof(Func<MethodInfo, Func<NeoMemberDelegate, NeoClient, Delegate>>));
+                return factory(method.MakeGenericMethod(arguments));
             }
-            MethodInfo converter = typeof(NeoGeneratedTypesSupport)
-                .GetMethod(nameof(DelegateResultConverter), BindingFlags.NonPublic | BindingFlags.Static)!
-                .MakeGenericMethod(arguments[0]);
-            return (node, client) => (Delegate)bind!.Invoke(node, new[] { converter.Invoke(null, new object[] { client }) })!;
+            throw new InvalidOperationException($"No delegate binder for '{delegateType}'.");
         }
 
-        // Selected only by reflection; retain it in stripped players.
         [UnityEngine.Scripting.Preserve]
+        private static Func<NeoMemberDelegate, NeoClient, Delegate> BindResult<TResult>(MethodInfo method)
+        {
+            var bind = (Func<NeoMemberDelegate, Func<object?, TResult>, Delegate>)method
+                .CreateDelegate(typeof(Func<NeoMemberDelegate, Func<object?, TResult>, Delegate>));
+            return (node, client) => bind(node, DelegateResultConverter<TResult>(client));
+        }
+
         private static Func<object?, TResult> DelegateResultConverter<TResult>(NeoClient client) =>
             result => TryConvertValue<TResult>(client, result, null, null, out TResult converted)
                 ? converted

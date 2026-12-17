@@ -872,7 +872,7 @@ namespace NeoCompose.Runtime
     /// A typed dictionary. Enum keys use their option ids, other keys use
     /// owned key rows. Both share the string dictionary's value storage.
     /// </summary>
-    public class NeoReadOnlyDictionary<TKey, TValue> : IReadOnlyDictionary<TKey, TValue>, INeoCollectionView
+    public class NeoReadOnlyDictionary<TKey, TValue> : IReadOnlyDictionary<TKey, TValue>, INeoCollectionView, INeoGeneratedConstructorDictionary
         where TKey : notnull
     {
         protected readonly NeoReadOnlyDictionary<TValue> entries;
@@ -965,6 +965,12 @@ namespace NeoCompose.Runtime
 
         public bool TryGetValue(TKey key, [MaybeNullWhen(false)] out TValue value) =>
             entries.TryRead(LookupKey(key), out value);
+
+        IEnumerable<NeoGeneratedConstructorDictionaryEntry> INeoGeneratedConstructorDictionary.EnumerateGeneratedConstructorEntries()
+        {
+            foreach (var pair in this)
+                yield return new NeoGeneratedConstructorDictionaryEntry(pair.Key, pair.Value);
+        }
 
         public Enumerator GetEnumerator() => new(entries.GetEnumerator(), fromOptionId);
 

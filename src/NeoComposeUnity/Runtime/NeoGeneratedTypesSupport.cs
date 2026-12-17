@@ -13,6 +13,15 @@ using Member = NeoCompose.Runtime.Json.Member;
 
 namespace NeoCompose.Runtime
 {
+    /// <summary>A generated class with a public string Name, including computed names.</summary>
+    public interface INeoNamedValue
+    {
+        string? NeoName
+        {
+            get;
+        }
+    }
+
     internal readonly struct NeoGeneratedConstructorDictionaryEntry
     {
         internal NeoGeneratedConstructorDictionaryEntry(
@@ -152,7 +161,7 @@ namespace NeoCompose.Runtime
 
     /// <summary>
     /// The option-id conversions of a <see cref="NeoEnumAttribute"/> enum,
-    /// reflected once per type. Both are <c>null</c> for any other enum.
+    /// registered by the generated project. Both are <c>null</c> for any other enum.
     /// </summary>
     /// <remarks>
     /// Option ids are the only thing Neo stores or hands to NeoScript.
@@ -163,21 +172,43 @@ namespace NeoCompose.Runtime
     public static class NeoEnumOptions<TEnum>
         where TEnum : struct, System.Enum
     {
-        public static readonly Func<string, TEnum>? FromOptionId;
-        public static readonly Func<TEnum, string>? ToOptionId;
-
         static NeoEnumOptions()
         {
-            Type? options = typeof(TEnum) == typeof(System.Globalization.DigitShapes) ? typeof(NeoDigitShapesOptions)
-                : ((NeoEnumAttribute?)Attribute.GetCustomAttribute(typeof(TEnum), typeof(NeoEnumAttribute)))?.Options;
-            if (options is null)
-                return;
-            FromOptionId = (Func<string, TEnum>?)options
-                .GetMethod("FromOptionId", new[] { typeof(string) })
-                ?.CreateDelegate(typeof(Func<string, TEnum>));
-            ToOptionId = (Func<TEnum, string>?)options
-                .GetMethod("OptionId", new[] { typeof(TEnum) })
-                ?.CreateDelegate(typeof(Func<TEnum, string>));
+            if (typeof(TEnum) == typeof(System.Globalization.DigitShapes))
+                NeoEnumOptions<System.Globalization.DigitShapes>.Register(NeoDigitShapesOptions.FromOptionId, NeoDigitShapesOptions.OptionId);
+        }
+
+        private static Func<string, TEnum>? fromOptionId;
+        private static Func<TEnum, string>? toOptionId;
+
+        public static Func<string, TEnum>? FromOptionId => fromOptionId ?? Discovered.From;
+        public static Func<TEnum, string>? ToOptionId => toOptionId ?? Discovered.To;
+
+        /// <summary>Registers both directions once from the generated project.</summary>
+        public static void Register(Func<string, TEnum> from, Func<TEnum, string> to)
+        {
+            fromOptionId = from;
+            toOptionId = to;
+            NeoScriptValueMarshaller.RegisterEnum<TEnum>();
+            NeoGenericBindings.RegisterEnum<TEnum>();
+        }
+
+        // Attribute-only enums supplied by a host have no generated registration.
+        private static class Discovered
+        {
+            internal static readonly Func<string, TEnum>? From;
+            internal static readonly Func<TEnum, string>? To;
+
+            static Discovered()
+            {
+                Type? options = ((NeoEnumAttribute?)Attribute.GetCustomAttribute(typeof(TEnum), typeof(NeoEnumAttribute)))?.Options;
+                if (options is null)
+                    return;
+                From = (Func<string, TEnum>?)options.GetMethod("FromOptionId", new[] { typeof(string) })
+                    ?.CreateDelegate(typeof(Func<string, TEnum>));
+                To = (Func<TEnum, string>?)options.GetMethod("OptionId", new[] { typeof(TEnum) })
+                    ?.CreateDelegate(typeof(Func<TEnum, string>));
+            }
         }
 
         internal static string? BoxedOptionId(object value)
@@ -417,18 +448,6 @@ namespace NeoCompose.Runtime
                 return null;
             }
         }
-
-        private sealed class ConstructorKeyValuePairAccessors
-        {
-            internal System.Reflection.PropertyInfo key = null!;
-            internal System.Reflection.PropertyInfo value = null!;
-        }
-
-        private static readonly object ConstructorDictionaryShapeLock = new();
-        private static readonly Dictionary<Type, bool>
-            ConstructorDictionaryShapeCache = new();
-        private static readonly Dictionary<Type, ConstructorKeyValuePairAccessors?>
-            ConstructorKeyValuePairAccessorsCache = new();
 
         private sealed class ConstructorSchemaCache
         {
@@ -1603,7 +1622,7 @@ namespace NeoCompose.Runtime
             TypeBinding construction = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: classId), bindings);
             if (GeneratedClassType(client, construction) is not Type closed || !requested.IsAssignableFrom(closed))
                 return null;
-            var (create, createWritable) = genericClassFactories.GetOrAdd(closed, GenericClassFactories);
+            var (create, createWritable) = RuntimeClassFactories(closed);
             if (node is NeoMemberClassWritable writable && createWritable is not null)
                 return (NeoGeneratedClassValue)createWritable(client, writable);
             return create?.Invoke(client, node) as NeoGeneratedClassValue;
@@ -1693,11 +1712,10 @@ namespace NeoCompose.Runtime
             }
         }
 
-        /// <summary>
-        /// The generated <c>Create</c> and <c>CreateWritable</c> a closed
-        /// generic class declares: what <c>NeoGenericBindings.GeneratedFactoryOps&lt;T&gt;</c>
-        /// finds for a class known at compile time.
-        /// </summary>
+        // Closed generic constructions and standalone wrappers have no project table entry.
+        internal static (ReadOnlyClassFactory? Create, WritableClassFactory? CreateWritable) RuntimeClassFactories(Type type) =>
+            genericClassFactories.GetOrAdd(type, GenericClassFactories);
+
         private static (ReadOnlyClassFactory?, WritableClassFactory?) GenericClassFactories(Type closed)
         {
             const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Public
@@ -2096,6 +2114,10 @@ namespace NeoCompose.Runtime
 
         private static string? ReadGeneratedName(NeoGeneratedClassValue value)
         {
+            if (value is INeoNamedValue named)
+                return named.NeoName;
+            if (value.Client.TypeArguments.KnowsValueAccessors(value.GetType()))
+                return null;
             var nameProperty = value.GetType().GetProperty("Name", typeof(string));
             if (nameProperty is null || !nameProperty.CanRead)
                 return null;
@@ -2691,6 +2713,11 @@ namespace NeoCompose.Runtime
 
         private interface ITupleProjector
         {
+            int Arity
+            {
+                get;
+            }
+            object ReadStored(in StoredTuple source);
             object Read(NeoScript.RuntimeTuple tuple, ref int index, NeoClient client,
                 IReadOnlyDictionary<string, ReadOnlyClassFactory>? readOnlyFactories,
                 IReadOnlyDictionary<string, WritableClassFactory>? savedFactories);
@@ -2741,6 +2768,10 @@ namespace NeoCompose.Runtime
 
         private sealed class TupleProjector<T1> : ITupleProjector
         {
+            public int Arity => 1;
+            public object ReadStored(in StoredTuple source) =>
+                new ValueTuple<T1>(source.At<T1>(0));
+
             public object Read(NeoScript.RuntimeTuple tuple, ref int index, NeoClient client,
                 IReadOnlyDictionary<string, ReadOnlyClassFactory>? readOnlyFactories,
                 IReadOnlyDictionary<string, WritableClassFactory>? savedFactories) =>
@@ -2750,6 +2781,10 @@ namespace NeoCompose.Runtime
 
         private sealed class TupleProjector<T1, T2> : ITupleProjector
         {
+            public int Arity => 2;
+            public object ReadStored(in StoredTuple source) =>
+                new ValueTuple<T1, T2>(source.At<T1>(0), source.At<T2>(1));
+
             public object Read(NeoScript.RuntimeTuple tuple, ref int index, NeoClient client,
                 IReadOnlyDictionary<string, ReadOnlyClassFactory>? readOnlyFactories,
                 IReadOnlyDictionary<string, WritableClassFactory>? savedFactories) =>
@@ -2760,6 +2795,10 @@ namespace NeoCompose.Runtime
 
         private sealed class TupleProjector<T1, T2, T3> : ITupleProjector
         {
+            public int Arity => 3;
+            public object ReadStored(in StoredTuple source) =>
+                new ValueTuple<T1, T2, T3>(source.At<T1>(0), source.At<T2>(1), source.At<T3>(2));
+
             public object Read(NeoScript.RuntimeTuple tuple, ref int index, NeoClient client,
                 IReadOnlyDictionary<string, ReadOnlyClassFactory>? readOnlyFactories,
                 IReadOnlyDictionary<string, WritableClassFactory>? savedFactories) =>
@@ -2771,6 +2810,10 @@ namespace NeoCompose.Runtime
 
         private sealed class TupleProjector<T1, T2, T3, T4> : ITupleProjector
         {
+            public int Arity => 4;
+            public object ReadStored(in StoredTuple source) =>
+                new ValueTuple<T1, T2, T3, T4>(source.At<T1>(0), source.At<T2>(1), source.At<T3>(2), source.At<T4>(3));
+
             public object Read(NeoScript.RuntimeTuple tuple, ref int index, NeoClient client,
                 IReadOnlyDictionary<string, ReadOnlyClassFactory>? readOnlyFactories,
                 IReadOnlyDictionary<string, WritableClassFactory>? savedFactories) =>
@@ -2783,6 +2826,10 @@ namespace NeoCompose.Runtime
 
         private sealed class TupleProjector<T1, T2, T3, T4, T5> : ITupleProjector
         {
+            public int Arity => 5;
+            public object ReadStored(in StoredTuple source) =>
+                new ValueTuple<T1, T2, T3, T4, T5>(source.At<T1>(0), source.At<T2>(1), source.At<T3>(2), source.At<T4>(3), source.At<T5>(4));
+
             public object Read(NeoScript.RuntimeTuple tuple, ref int index, NeoClient client,
                 IReadOnlyDictionary<string, ReadOnlyClassFactory>? readOnlyFactories,
                 IReadOnlyDictionary<string, WritableClassFactory>? savedFactories) =>
@@ -2796,6 +2843,10 @@ namespace NeoCompose.Runtime
 
         private sealed class TupleProjector<T1, T2, T3, T4, T5, T6> : ITupleProjector
         {
+            public int Arity => 6;
+            public object ReadStored(in StoredTuple source) =>
+                new ValueTuple<T1, T2, T3, T4, T5, T6>(source.At<T1>(0), source.At<T2>(1), source.At<T3>(2), source.At<T4>(3), source.At<T5>(4), source.At<T6>(5));
+
             public object Read(NeoScript.RuntimeTuple tuple, ref int index, NeoClient client,
                 IReadOnlyDictionary<string, ReadOnlyClassFactory>? readOnlyFactories,
                 IReadOnlyDictionary<string, WritableClassFactory>? savedFactories) =>
@@ -2810,6 +2861,10 @@ namespace NeoCompose.Runtime
 
         private sealed class TupleProjector<T1, T2, T3, T4, T5, T6, T7> : ITupleProjector
         {
+            public int Arity => 7;
+            public object ReadStored(in StoredTuple source) =>
+                new ValueTuple<T1, T2, T3, T4, T5, T6, T7>(source.At<T1>(0), source.At<T2>(1), source.At<T3>(2), source.At<T4>(3), source.At<T5>(4), source.At<T6>(5), source.At<T7>(6));
+
             public object Read(NeoScript.RuntimeTuple tuple, ref int index, NeoClient client,
                 IReadOnlyDictionary<string, ReadOnlyClassFactory>? readOnlyFactories,
                 IReadOnlyDictionary<string, WritableClassFactory>? savedFactories) =>
@@ -2825,6 +2880,10 @@ namespace NeoCompose.Runtime
 
         private sealed class TupleProjector<T1, T2, T3, T4, T5, T6, T7, T8> : ITupleProjector where T8 : struct
         {
+            public int Arity => 8;
+            public object ReadStored(in StoredTuple source) =>
+                new ValueTuple<T1, T2, T3, T4, T5, T6, T7, T8>(source.At<T1>(0), source.At<T2>(1), source.At<T3>(2), source.At<T4>(3), source.At<T5>(4), source.At<T6>(5), source.At<T7>(6), source.At<T8>(7));
+
             public object Read(NeoScript.RuntimeTuple tuple, ref int index, NeoClient client,
                 IReadOnlyDictionary<string, ReadOnlyClassFactory>? readOnlyFactories,
                 IReadOnlyDictionary<string, WritableClassFactory>? savedFactories) =>
@@ -2839,20 +2898,41 @@ namespace NeoCompose.Runtime
                     (T8)TupleProjectorFor(typeof(T8)).Read(tuple, ref index, client, readOnlyFactories, savedFactories));
         }
 
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, Func<NeoClient, string, LookupMember?, NeoReference>> nestedReferenceFactories = new();
+
+        [UnityEngine.Scripting.Preserve]
+        private static NeoReference CreateReference<T>(NeoClient client, string targetId, LookupMember? holder) =>
+            new NeoReference<T>(client, targetId, holder, null);
+
         /// <summary>A nested reference's value (§3.1): the reference its slot stores, as <paramref name="type"/>.</summary>
         private static object NeoReferenceOf(NeoClient client, Type type, NeoScript.NSSlotReference reference)
         {
             LookupMember? holder = reference.MemberId is { } memberId && client.TryGetMember(memberId, out Member? member)
                 ? member as LookupMember
                 : null;
-            return Activator.CreateInstance(
-                type,
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
-                null,
-                new object?[] { client, reference.TargetId, holder, null },
-                null)!;
+            var create = nestedReferenceFactories.GetOrAdd(type, static referenceType =>
+            {
+                if (!referenceType.IsGenericType || referenceType.GetGenericTypeDefinition() != typeof(NeoReference<>))
+                    throw new NeoTypeArgumentException($"A nested reference requires a closed NeoReference<T>, got '{referenceType}'.");
+                return (Func<NeoClient, string, LookupMember?, NeoReference>)typeof(NeoGeneratedTypesSupport)
+                    .GetMethod(nameof(CreateReference), System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!
+                    .MakeGenericMethod(referenceType.GetGenericArguments())
+                    .CreateDelegate(typeof(Func<NeoClient, string, LookupMember?, NeoReference>));
+            });
+            return create(client, reference.TargetId, holder);
         }
 
+        private static class DeferredFactory<TDeferred> where TDeferred : NeoDeferredFunctionBase
+        {
+            internal static readonly Func<NeoDeferredFunctionBase, TDeferred>? Create =
+                typeof(TDeferred).IsGenericType && typeof(TDeferred).GetGenericTypeDefinition() == typeof(NeoDeferredFunction<>)
+                    ? (Func<NeoDeferredFunctionBase, TDeferred>)typeof(TDeferred).GetMethod(nameof(NeoDeferredFunction.From))!
+                        .CreateDelegate(typeof(Func<NeoDeferredFunctionBase, TDeferred>))
+                    : null;
+        }
+
+        /// <summary>Compatibility entry point for wrappers generated before CLI 0.106.0.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         public static TDeferred ResolveDeferredFunction<TDeferred>(
             NeoDeferredFunctionBase deferred,
             string functionName)
@@ -2866,18 +2946,8 @@ namespace NeoCompose.Runtime
                 return (TDeferred)(NeoDeferredFunctionBase)new NeoDeferredFunction(
                     deferred.StateCore);
             }
-            if (expectedType.IsGenericType
-                && expectedType.GetGenericTypeDefinition() == typeof(NeoDeferredFunction<>))
-            {
-                var created = Activator.CreateInstance(
-                    expectedType,
-                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
-                    binder: null,
-                    args: new object[] { deferred.StateCore },
-                    culture: null);
-                if (created is TDeferred createdTyped)
-                    return createdTyped;
-            }
+            if (DeferredFactory<TDeferred>.Create is { } create)
+                return create(deferred);
             throw new NeoScript.NSGetterRuntimeError(
                 $"Deferred Function '{functionName}' expected handle type {expectedType.Name}, got {deferred.GetType().Name}.");
         }
@@ -9433,7 +9503,7 @@ namespace NeoCompose.Runtime
             return NeoGenericResolution.SubstituteMember(client, key, env);
         }
 
-        private static bool TryEnumerateConstructorDictionary(
+        internal static bool TryEnumerateConstructorDictionary(
             object value,
             out IEnumerable<NeoGeneratedConstructorDictionaryEntry> entries)
         {
@@ -9448,9 +9518,9 @@ namespace NeoCompose.Runtime
                 return true;
             }
             if (value is System.Collections.IEnumerable enumerable
-                && IsGenericDictionary(value.GetType()))
+                && dictionaryReaders.GetOrAdd(value.GetType(), CreateDictionaryReader) is { } read)
             {
-                entries = EnumerateGenericConstructorDictionary(enumerable);
+                entries = read(enumerable);
                 return true;
             }
 
@@ -9470,94 +9540,34 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private static bool IsGenericDictionary(Type type)
-        {
-            lock (ConstructorDictionaryShapeLock)
-            {
-                if (ConstructorDictionaryShapeCache.TryGetValue(
-                        type,
-                        out bool cached))
-                {
-                    return cached;
-                }
-            }
+        // Foreign IReadOnlyDictionary implementations have no non-generic API.
+        // Close one typed enumerator per implementation, never reflect over each pair.
+        private delegate IEnumerable<NeoGeneratedConstructorDictionaryEntry> DictionaryReader(System.Collections.IEnumerable source);
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, DictionaryReader?> dictionaryReaders = new();
 
-            bool matches = false;
+        private static DictionaryReader? CreateDictionaryReader(Type type)
+        {
             foreach (Type contract in type.GetInterfaces())
             {
                 if (!contract.IsGenericType)
                     continue;
                 Type definition = contract.GetGenericTypeDefinition();
-                if (definition == typeof(IDictionary<,>) || definition == typeof(IReadOnlyDictionary<,>))
-                {
-                    matches = true;
-                    break;
-                }
+                if (definition != typeof(IEnumerable<>))
+                    continue;
+                Type pair = contract.GetGenericArguments()[0];
+                if (pair.IsGenericType && pair.GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
+                    return (DictionaryReader)typeof(NeoGeneratedTypesSupport)
+                        .GetMethod(nameof(ReadDictionary), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+                        .MakeGenericMethod(pair.GetGenericArguments()).CreateDelegate(typeof(DictionaryReader));
             }
-            lock (ConstructorDictionaryShapeLock)
-            {
-                ConstructorDictionaryShapeCache[type] = matches;
-            }
-            return matches;
+            return null;
         }
 
-        private static IEnumerable<NeoGeneratedConstructorDictionaryEntry>
-            EnumerateGenericConstructorDictionary(
-                System.Collections.IEnumerable dictionary)
+        [UnityEngine.Scripting.Preserve]
+        private static IEnumerable<NeoGeneratedConstructorDictionaryEntry> ReadDictionary<TKey, TValue>(System.Collections.IEnumerable source)
         {
-            foreach (object? pair in dictionary)
-            {
-                if (pair is null)
-                {
-                    throw new InvalidOperationException(
-                        "Generated constructor dictionary yielded a null entry.");
-                }
-                ConstructorKeyValuePairAccessors? accessors =
-                    ConstructorDictionaryAccessors(pair.GetType());
-                if (accessors is null)
-                {
-                    throw new InvalidOperationException(
-                        $"Generated constructor dictionary yielded unsupported entry type '{pair.GetType().FullName}'.");
-                }
-                yield return new NeoGeneratedConstructorDictionaryEntry(
-                    accessors.key.GetValue(pair),
-                    accessors.value.GetValue(pair));
-            }
-        }
-
-        private static ConstructorKeyValuePairAccessors?
-            ConstructorDictionaryAccessors(Type pairType)
-        {
-            lock (ConstructorDictionaryShapeLock)
-            {
-                if (ConstructorKeyValuePairAccessorsCache.TryGetValue(
-                        pairType,
-                        out ConstructorKeyValuePairAccessors? cached))
-                {
-                    return cached;
-                }
-            }
-
-            ConstructorKeyValuePairAccessors? result = null;
-            if (pairType.IsGenericType
-                && pairType.GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
-            {
-                System.Reflection.PropertyInfo? key = pairType.GetProperty("Key");
-                System.Reflection.PropertyInfo? value = pairType.GetProperty("Value");
-                if (key is not null && value is not null)
-                {
-                    result = new ConstructorKeyValuePairAccessors
-                    {
-                        key = key,
-                        value = value,
-                    };
-                }
-            }
-            lock (ConstructorDictionaryShapeLock)
-            {
-                ConstructorKeyValuePairAccessorsCache[pairType] = result;
-            }
-            return result;
+            foreach (var pair in (IEnumerable<KeyValuePair<TKey, TValue>>)source)
+                yield return new NeoGeneratedConstructorDictionaryEntry(pair.Key, pair.Value);
         }
 
         internal static Member LocalSelectionDescriptor(TypeInfo target)

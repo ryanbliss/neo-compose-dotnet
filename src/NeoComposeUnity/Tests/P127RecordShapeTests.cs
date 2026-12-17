@@ -4,6 +4,7 @@
 #nullable enable
 
 using System.Collections.Generic;
+using System.Reflection;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
 using Newtonsoft.Json;
@@ -20,6 +21,34 @@ namespace NeoCompose.Tests
     /// </summary>
     public class P127RecordShapeTests
     {
+        [Test]
+        public void TypedChainAccessCoversEveryResolvedWireField()
+        {
+            const BindingFlags fields = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            foreach (var type in typeof(Member).Assembly.GetTypes())
+            {
+                if (type.IsAbstract || type.ContainsGenericParameters || !type.IsSubclassOf(typeof(Member)))
+                    continue;
+                var member = (Member)System.Activator.CreateInstance(type)!;
+                var names = new List<string>(MemberChainResolvedFields.ResolutionFields);
+                // Only delegate and action signatures participate in sparse inheritance.
+                if (member is DelegateMember or ActionMember)
+                    names.Add("argumentTypes");
+                if (member is DelegateMember)
+                    names.Add("returnTypeInfo");
+                foreach (string name in names)
+                {
+                    var field = type.GetField(name, fields);
+                    var property = type.GetProperty(name, BindingFlags.Instance | BindingFlags.Public);
+                    bool present = field != null || property != null;
+                    string context = type.Name + "." + name;
+                    Assert.AreEqual(present, MemberChainResolvedFields.TryRead(member, name, out var value), context);
+                    Assert.AreEqual(field?.GetValue(member) ?? property?.GetValue(member), value, context);
+                    Assert.AreEqual(present, MemberChainResolvedFields.TryWrite(member, name, value), context);
+                }
+            }
+        }
+
         private static JObject FieldMember(int kind = 2) => new()
         {
             ["id"] = "field",

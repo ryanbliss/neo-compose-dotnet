@@ -14,4 +14,5 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("NeoComposeUnity.Tests")]
 [assembly: InternalsVisibleTo("HelloWorld.PlayMode.Tests")]
 [assembly: InternalsVisibleTo("NeoCompose.Unity.Editor")]
+[assembly: InternalsVisibleTo("NeoCompose.Unity.InputSystem")]
 [assembly: InternalsVisibleTo("NeoComposeUnityEditor")]

@@ -21,8 +21,8 @@ namespace HelloWorld.Assets.Scripts.Neo
                 var target = NeoGeneratedTypesSupport.ResolveNativeFunctionReceiver<BlockedPath>(
                     client,
                     receiver,
-                    DialogueReadOnlyValueFactories,
-                    DialogueWritableValueFactories,
+                    NeoReadOnlyValueFactories,
+                    NeoWritableValueFactories,
                     "ClearPath",
                     "0fa12fa0-9e74-4e85-9ce3-df0efe78d2dd");
                 if (target.FunctionHandler is null)
@@ -37,8 +37,8 @@ namespace HelloWorld.Assets.Scripts.Neo
                 var target = NeoGeneratedTypesSupport.ResolveNativeFunctionReceiver<Outpost>(
                     client,
                     receiver,
-                    DialogueReadOnlyValueFactories,
-                    DialogueWritableValueFactories,
+                    NeoReadOnlyValueFactories,
+                    NeoWritableValueFactories,
                     "DebugLog",
                     "e549555b-9276-48d8-be33-156972520d31");
                 var text = (string)args[0]!;
@@ -54,8 +54,8 @@ namespace HelloWorld.Assets.Scripts.Neo
                 var target = NeoGeneratedTypesSupport.ResolveNativeFunctionReceiver<Outpost>(
                     client,
                     receiver,
-                    DialogueReadOnlyValueFactories,
-                    DialogueWritableValueFactories,
+                    NeoReadOnlyValueFactories,
+                    NeoWritableValueFactories,
                     "ShowRelic",
                     "736ca2ec-5f56-4f93-8cc5-c8b2ae8f76a1");
                 if (target.FunctionHandler is null)
@@ -75,8 +75,8 @@ namespace HelloWorld.Assets.Scripts.Neo
                 var target = NeoGeneratedTypesSupport.ResolveNativeFunctionReceiver<Outpost>(
                     client,
                     receiver,
-                    DialogueReadOnlyValueFactories,
-                    DialogueWritableValueFactories,
+                    NeoReadOnlyValueFactories,
+                    NeoWritableValueFactories,
                     "PlayAnimation",
                     "cab850e3-cf8c-42b3-a70b-f0066089e6fb");
                 if (target.FunctionHandler is null)
@@ -84,7 +84,7 @@ namespace HelloWorld.Assets.Scripts.Neo
                     throw new NeoFunctionHandlerMissingException(
                         "Cannot invoke Function 'PlayAnimation' because FunctionHandler is not set.");
                 }
-                var typedDeferred = NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<bool>>(deferred, "PlayAnimation");
+                var typedDeferred = NeoDeferredFunction<bool>.From(deferred);
                 target.FunctionHandler.PlayAnimation(typedDeferred);
                 },
             };
