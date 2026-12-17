@@ -64,7 +64,33 @@ namespace NeoCompose.Runtime.Json
                 return partition;
 
             string file = fileByKey[mapKey];
-            JObject physical = NeoInterningJsonReader.Deserialize<JObject>(readPartitionJson(file))
+            partition = Parse(mapKey, file, readPartitionJson(file));
+            loaded.Add(mapKey, partition);
+            return partition;
+        }
+
+        internal async UnityEngine.Awaitable PreloadWorldsAsync(System.Threading.CancellationToken token)
+        {
+            foreach (var pair in fileByKey)
+            {
+                token.ThrowIfCancellationRequested();
+                if (!pair.Key.StartsWith("world:", StringComparison.Ordinal) || loaded.ContainsKey(pair.Key))
+                    continue;
+                // Reading Resources and publishing the cache stay on the Unity thread.
+                string json = readPartitionJson(pair.Value);
+#if UNITY_WEBGL && !UNITY_EDITOR
+                var result = Parse(pair.Key, pair.Value, json);
+#else
+                var result = await System.Threading.Tasks.Task.Run(() => Parse(pair.Key, pair.Value, json), token);
+#endif
+                token.ThrowIfCancellationRequested();
+                loaded.TryAdd(pair.Key, result);
+            }
+        }
+
+        private static NeoLoadedValuePartition Parse(string mapKey, string file, string json)
+        {
+            JObject physical = NeoInterningJsonReader.Deserialize<JObject>(json)
                 ?? throw new InvalidOperationException(
                     $"Value partition '{mapKey}' file '{file}' is empty. {NeoProjectExportContract.RegenerateAction}");
             // P76 §5: a partition's rows expand on their way in, as main's do.
@@ -88,9 +114,7 @@ namespace NeoCompose.Runtime.Json
                 row.mapKey = mapKey;
             }
 
-            partition = new NeoLoadedValuePartition(rows);
-            loaded.Add(mapKey, partition);
-            return partition;
+            return new NeoLoadedValuePartition(rows);
         }
 
         internal static NeoValuePartitions FromIndex(JToken? index, Func<string, string> readPartitionJson)

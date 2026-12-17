@@ -20,7 +20,7 @@ namespace NeoCompose.Runtime
     /// <see cref="InternalProjectStore"/> with the browse list.
     /// </summary>
     /// <remarks>
-    /// Load parallelizes the local read and the cloud fetch, matches by id,
+    /// File-only loads read and validate on a worker. Cloud sync matches by id,
     /// compares the snapshot id and record revision, raises
     /// <see cref="OnConflict"/> on divergence (throwing when unhandled), runs
     /// <c>TryDeserialize</c> and raises <see cref="OnMigrationRequired"/> when the
@@ -268,6 +268,8 @@ namespace NeoCompose.Runtime
         /// <summary>The cloud save transport backing this synchronizer, or null when local-only.</summary>
         public INeoApiClient? ApiClient => core.ApiClient;
 
+        internal bool ReadsLocalFiles => !core.CloudEnabled && core.LocalStore is NeoFileLocalSaveStore;
+
         /// <summary>The runtime authentication backing cloud sync, or null when local-only.</summary>
         public NeoAuthentication? Authentication => core.Authentication;
 
@@ -318,27 +320,38 @@ namespace NeoCompose.Runtime
             State = NeoSaveSynchronizerState.Loading;
             try
             {
-                var localContent = await LoadLocalAsync();
-                var remote = await ResolveRemoteForLoadAsync();
+                RemoteGameSave? remote = null;
+                string? content;
+                LocalGameSave? loaded;
+                if (ReadsLocalFiles)
+                {
+                    // Keep the original JSON and the parsed envelope together until activation.
+                    var local = await core.ReadLocalSaveAsync(CustomId);
+                    content = local.content;
+                    loaded = local.save;
+                    if (loaded != null && local.needsMigration)
+                    {
+                        content = await MigrateAsync(loaded);
+                        loaded = null;
+                    }
+                }
+                else
+                {
+                    var localContent = await LoadLocalAsync();
+                    remote = await ResolveRemoteForLoadAsync();
+                    LocalGameSaveLoader.TryLoad(localContent, out var local);
+                    var resolved = await ResolveContentAsync(local, remote);
+                    content = resolved == null ? null : await ApplyMigrationIfNeededAsync(resolved);
+                    loaded = null;
+                }
 
-                LocalGameSaveLoader.TryLoad(localContent, out var local);
-                var localOrNull = string.IsNullOrWhiteSpace(localContent) ? null : local;
-
-                var resolved = await ResolveContentAsync(localOrNull, remote);
-                if (resolved == null)
+                if (content == null)
                 {
                     State = NeoSaveSynchronizerState.Idle;
                     return null;
                 }
 
-                var migrated = await ApplyMigrationIfNeededAsync(resolved);
-                if (migrated == null)
-                {
-                    State = NeoSaveSynchronizerState.Idle;
-                    return null;
-                }
-
-                if (!LocalGameSaveLoader.TryLoad(migrated, out var loaded))
+                if (loaded == null && !LocalGameSaveLoader.TryLoad(content, out loaded))
                 {
                     throw new InvalidOperationException(
                         $"Resolved save content for \"{CustomId}\" could not be parsed.");
@@ -362,7 +375,7 @@ namespace NeoCompose.Runtime
                 ResetLiveSessionBasis(loaded);
                 AttachRealtimeHead();
                 OnLoaded?.Invoke(loaded);
-                return migrated;
+                return content;
             }
             catch
             {
@@ -1032,6 +1045,11 @@ namespace NeoCompose.Runtime
             if (save.TryDeserializeValues(out _))
                 return content;
 
+            return await MigrateAsync(save);
+        }
+
+        private async Awaitable<string?> MigrateAsync(LocalGameSave save)
+        {
             if (OnMigrationRequired == null)
             {
                 throw new InvalidOperationException(

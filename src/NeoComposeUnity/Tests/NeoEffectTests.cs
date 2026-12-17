@@ -66,6 +66,75 @@ namespace NeoCompose.Tests
             public void Dispose() => client.Dispose();
         }
 
+        private sealed class TestProject : NeoProjectClient
+        {
+            public TestProject(NeoClient client)
+                : base(client, new Dictionary<string, NeoGeneratedTypesSupport.ReadOnlyClassFactory>(),
+                    new Dictionary<string, NeoGeneratedTypesSupport.WritableClassFactory>(),
+                    new Dictionary<Type, string>())
+            {
+                client.StartScriptRuntime();
+            }
+        }
+
+        [Test]
+        public async System.Threading.Tasks.Task BudgetedStartupRunsTheSameEffectsInOrder()
+        {
+            using Fixture expected = Build(plants: 3);
+            expected.client.StartScriptRuntime();
+            using Fixture fixture = Build(plants: 3);
+            fixture.client.SaveOptions.MaxInitializationMillisecondsPerFrame = double.Epsilon;
+            var startup = fixture.client.StartProjectAsync(c => new TestProject(c));
+            Assert.Less(fixture.recorded.Count, expected.recorded.Count);
+            using var project = await startup;
+            CollectionAssert.AreEqual(expected.recorded, fixture.recorded);
+            fixture.WriteNumber("plant-0-count", "member-count", 5);
+            Assert.AreEqual(2, fixture.RecordedCount("plant-0"));
+        }
+
+        [Test]
+        public async System.Threading.Tasks.Task FailedStartupNotificationDisposesTheUnpublishedClient()
+        {
+            using var raw = NeoTestSaveStack.LoadClient(NeoSaveTestSupport.ProjectJson);
+            try
+            {
+                await raw.StartProjectAsync(client =>
+                {
+                    var project = new TestProject(client);
+                    client.QueueFieldChange(() => throw new InvalidOperationException("notification failed"));
+                    return project;
+                });
+                Assert.Fail("Expected startup to fail.");
+            }
+            catch (InvalidOperationException error)
+            {
+                Assert.AreEqual("notification failed", error.Message);
+                Assert.IsTrue(raw.IsDisposed);
+            }
+        }
+
+        [Test]
+        public async System.Threading.Tasks.Task CancelDuringStartupDropsRemainingEffects()
+        {
+            using Fixture fixture = Build(plants: 3);
+            using var cancellation = new System.Threading.CancellationTokenSource();
+            fixture.client.SaveOptions.MaxInitializationMillisecondsPerFrame = double.Epsilon;
+            var startup = fixture.client.StartProjectAsync(c => new TestProject(c), cancellation.Token);
+            var count = fixture.recorded.Count;
+            cancellation.Cancel();
+            try
+            {
+                await startup;
+                Assert.Fail("Expected cancellation.");
+            }
+            catch (OperationCanceledException)
+            {
+                Assert.IsTrue(fixture.client.IsDisposed);
+                Assert.AreEqual(count, fixture.recorded.Count);
+                Assert.Less(count, 3);
+            }
+        }
+
         [Test]
         public void StartRunsEveryLiveInstanceOnce()
         {

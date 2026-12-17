@@ -7,6 +7,19 @@ namespace NeoCompose.Runtime
 {
     public sealed class NeoSaveOptions
     {
+        /// <summary>Soft budget for replay and initial scripts, checked between operations.</summary>
+        public double MaxInitializationMillisecondsPerFrame { get; set; } = 8;
+
+        internal double InitializationBudget =>
+            MaxInitializationMillisecondsPerFrame > 0 ? MaxInitializationMillisecondsPerFrame : 8;
+
+        /// <summary>Parse world partitions ahead of root construction during async loading.
+        /// Leave off for games that only use a subset of their maps in a session.</summary>
+        public bool PreloadWorldPartitions
+        {
+            get; set;
+        }
+
         public bool DiagnosticsEnabled { get; set; } = true;
         public NeoClient.BuildSaveName? BuildSaveName
         {
