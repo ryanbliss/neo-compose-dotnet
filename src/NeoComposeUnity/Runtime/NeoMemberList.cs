@@ -35,6 +35,77 @@ namespace NeoCompose.Runtime
         private bool childrenEnumerated;
         private System.Action<NeoMember>? childDisposedHandler;
 
+        // Ordinary list additions and writable overlays on authored lists
+        // both install an entry by its immutable container stamp.
+        internal string ImportUnorderedEntry(NeoWritePlan plan, NeoValueOwnership entryOwnership,
+            ArrayMemberValue container, string sourceId, out bool moved)
+        {
+            string id = client.ImportValueReference(plan, entryOwnership, sourceId, out HashSet<string>? rows,
+                requestedSlot: (container.id, null), unorderedSlot: (entryMember, container));
+            moved = rows is not null;
+            if (!moved || !ReferenceEquals(plan.PromotedRows, rows))
+            {
+                client.RestampAdoptedValue(plan, entryOwnership, id, entryMember, container);
+                StampContainerId(plan, entryOwnership, id, container.id);
+            }
+            return id;
+        }
+
+        private void StampContainerId(
+            NeoWritePlan plan,
+            NeoValueOwnership entryOwnership,
+            string entryValueId,
+            string containerValueId)
+        {
+            if (!plan.TryGetWritable(entryOwnership, entryValueId, out MemberValue? row))
+            {
+                throw new System.InvalidOperationException(
+                    $"Cannot stamp containerId on '{entryValueId}': the imported entry row is not present in the {entryOwnership} store.");
+            }
+            if (row.IsRemoved)
+            {
+                // Re-adding a previously-removed authored member resurrects it.
+                if (!client.values.TryGetValue(entryValueId, out var authored))
+                {
+                    throw new System.InvalidOperationException(
+                        $"Cannot re-add '{entryValueId}' to unordered list '{containerValueId}': the row is tombstoned and has no authored backing to resurrect.");
+                }
+                if (authored.containerId == containerValueId)
+                {
+                    // The authored membership stamp suffices — drop the
+                    // tombstone shadow so the authored member resurfaces.
+                    plan.Remove(entryOwnership, entryValueId);
+                    return;
+                }
+                var resurrected = client.CloneRowForWrite(authored);
+                if (!string.IsNullOrEmpty(resurrected.containerId))
+                {
+                    throw new System.InvalidOperationException(
+                        $"Value '{entryValueId}' already belongs to unordered list '{resurrected.containerId}'; containerId is immutable — remove and recreate to move it to '{containerValueId}'.");
+                }
+                resurrected.containerId = containerValueId;
+                plan.Set(entryOwnership, resurrected);
+                return;
+            }
+            if (row.containerId == containerValueId)
+                return;
+            if (!string.IsNullOrEmpty(row.containerId))
+            {
+                throw new System.InvalidOperationException(
+                    $"Value '{entryValueId}' already belongs to unordered list '{row.containerId}'; containerId is immutable — remove and recreate to move it to '{containerValueId}'.");
+            }
+            MemberValue candidate;
+            if (row is ObjectMemberValue obj)
+                candidate = obj.WithContainer(containerValueId);
+            else
+            {
+                candidate = client.CloneRowForWrite(row);
+                candidate.containerId = containerValueId;
+            }
+            plan.Set(entryOwnership, candidate);
+            plan.HeldBy?.Gain(entryOwnership, entryValueId, containerValueId);
+        }
+
         private protected void ObserveChildren()
         {
             ObserveScriptWrites();
@@ -119,12 +190,22 @@ namespace NeoCompose.Runtime
             client.WatchValuePartitions(this);
         }
 
+        // Membership needs entry identities. Only descendant listeners,
+        // and set equality need all fields. An index opens its own key.
+        private protected bool DeferEntryFields => !SubtreeWatched && member is not SetMember;
+
+        private protected override void OnWatched()
+        {
+            foreach (var child in childMembers)
+                child.WatchSubtree();
+        }
+
         protected virtual NeoMember CreateChild(
             NeoClient client,
             Member childMember,
             string? overrideValueId)
         {
-            return CreateOwnedChild(client, childMember, overrideValueId, writableFamily: false);
+            return CreateOwnedChild(client, childMember, overrideValueId, writableFamily: false, DeferEntryFields);
         }
 
         public NeoMember this[int index]
@@ -479,6 +560,8 @@ namespace NeoCompose.Runtime
             }
             if (!derivedIndexes.TryGetValue(schemaKey, out NeoRawListIndex? index))
             {
+                // ReadRawKey binds the indexed field. Its changes bubble through
+                // the entry without binding every other field and nested list.
                 index = new NeoRawListIndex(this, definition);
                 derivedIndexes.Add(schemaKey, index);
             }
@@ -867,7 +950,7 @@ namespace NeoCompose.Runtime
             Member childMember,
             string? overrideValueId)
         {
-            return CreateOwnedChild(client, childMember, overrideValueId, writableFamily: true);
+            return CreateOwnedChild(client, childMember, overrideValueId, writableFamily: true, DeferEntryFields);
         }
 
         /// <summary>
@@ -1343,13 +1426,7 @@ namespace NeoCompose.Runtime
             string newValueId;
             if (entryValue?.isValueReference == true)
             {
-                newValueId = client.ImportValueReference(
-                    plan,
-                    entryOwnership,
-                    entryValue.valueId!,
-                    out bool sourceMoved, requestedSlot: (containerRow.id, null));
-                client.RestampAdoptedValue(plan, entryOwnership, newValueId, entryMember, containerRow);
-                StampContainerId(plan, entryOwnership, newValueId, containerValueId);
+                newValueId = ImportUnorderedEntry(plan, entryOwnership, containerRow, entryValue.valueId!, out bool sourceMoved);
                 NeoTypeSources.PlaceCreatedUnder(client, plan, containerValueId, containerRow, member, newValueId);
                 if (sourceMoved)
                 {
@@ -1482,67 +1559,22 @@ namespace NeoCompose.Runtime
             }
             bool tombstone = client.values.ContainsKey(entryValueId)
                 || !plan.TryGetWritable(entryOwnership, entryValueId, out _);
-            NeoScript.NSGetterEvaluator.Context? context = client.ActiveScriptContext;
-            if (context is null)
+            // A script can keep reading a removed entry or place the same
+            // tile or object again. Detach only its membership until it returns.
+            if (row is ObjectMemberValue root && (joined || root.containerId is null)
+                && client.ActiveScriptContext is { } script && script.allocationTracker.ActiveExecutionCount > 0)
             {
-                client.StageOwnedRemoval(plan, entryOwnership, entryValueId, entryMember, tombstone);
-                return;
-            }
-            // Retain the root before it can become a tombstone. Its copied
-            // descendants already have aliases in that same Session graph.
-            var retained = new HashSet<string>();
-            NSGetterEvaluator.RetainClassAliases(plan, context, entryOwnership, entryValueId, entryMember, retained);
-            client.StageOwnedRemoval(plan, entryOwnership, entryValueId, entryMember, tombstone,
-                removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, context, entryOwnership, removed, retained));
-        }
-
-        private void StampContainerId(
-            NeoWritePlan plan,
-            NeoValueOwnership entryOwnership,
-            string entryValueId,
-            string containerValueId)
-        {
-            if (!plan.TryGetWritable(entryOwnership, entryValueId, out MemberValue? row))
-            {
-                throw new System.InvalidOperationException(
-                    $"Cannot stamp containerId on '{entryValueId}': the imported entry row is not present in the {entryOwnership} store.");
-            }
-            if (row.IsRemoved)
-            {
-                // Re-adding a previously-removed authored member resurrects it.
-                if (!client.values.TryGetValue(entryValueId, out var authored))
+                if (NSGetterEvaluator.HasClassAliases(script, entryOwnership, entryValueId)
+                    || tombstone && NSGetterEvaluator.HasClassAliases(script, NeoValueOwnership.Asset, entryValueId))
                 {
-                    throw new System.InvalidOperationException(
-                        $"Cannot re-add '{entryValueId}' to unordered list '{containerValueId}': the row is tombstoned and has no authored backing to resurrect.");
-                }
-                if (authored.containerId == containerValueId)
-                {
-                    // The authored membership stamp suffices — drop the
-                    // tombstone shadow so the authored member resurfaces.
-                    plan.Remove(entryOwnership, entryValueId);
+                    var detached = root.containerId is null ? root : root.WithContainer(null);
+                    plan.Set(entryOwnership, detached);
+                    (plan.DetachedObjects ??= new())[entryValueId] = detached;
+                    plan.AfterCommit(() => script.allocationTracker.Detached(entryValueId, entryOwnership, entryMember, tombstone));
                     return;
                 }
-                var resurrected = client.CloneRowForWrite(authored);
-                if (!string.IsNullOrEmpty(resurrected.containerId))
-                {
-                    throw new System.InvalidOperationException(
-                        $"Value '{entryValueId}' already belongs to unordered list '{resurrected.containerId}'; containerId is immutable — remove and recreate to move it to '{containerValueId}'.");
-                }
-                resurrected.containerId = containerValueId;
-                plan.Set(entryOwnership, resurrected);
-                return;
             }
-            if (row.containerId == containerValueId)
-                return;
-            if (!string.IsNullOrEmpty(row.containerId))
-            {
-                throw new System.InvalidOperationException(
-                    $"Value '{entryValueId}' already belongs to unordered list '{row.containerId}'; containerId is immutable — remove and recreate to move it to '{containerValueId}'.");
-            }
-            var candidate = client.CloneRowForWrite(row);
-            candidate.containerId = containerValueId;
-            plan.Set(entryOwnership, candidate);
-            plan.HeldBy?.Gain(entryOwnership, entryValueId, containerValueId);
+            client.StageOwnedRemoval(plan, entryOwnership, entryValueId, entryMember, tombstone);
         }
 
         /// <summary>

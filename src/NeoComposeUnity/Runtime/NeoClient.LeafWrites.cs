@@ -472,11 +472,14 @@ namespace NeoCompose.Runtime
                     }
                     changed.Add((ownership, next.id));
                 }
+                bool persisted = false;
                 for (int i = 0; i < leaves.Count; i++)
                 {
                     StoreWritableValue(leaves[i].Ownership, leaves[i].Row);
-                    TouchWritableStoreUpdatedAt(leaves[i].Ownership);
+                    persisted |= leaves[i].Ownership == PersistedOwnership;
                 }
+                if (persisted)
+                    PersistedData.updatedAt = NeoTimestamp.Now();
                 plan?.MarkInstalled();
                 WriteRevision++;
                 if (!heldByScript)

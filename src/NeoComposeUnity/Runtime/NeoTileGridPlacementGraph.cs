@@ -60,11 +60,13 @@ namespace NeoCompose.Runtime
                 ForgetPlacementGraph();
                 return;
             }
+            var visiting = client.RentIdSet();
             try
             {
+                visiting.Add(parent.Row.id);
                 var added = CollectPlacementNode(graph, instanceId, parent,
-                    new HashSet<string>(StringComparer.Ordinal) { parent.Row.id }, 1,
-                    parentLink.LayerId, parentLink.LinkValueId, ResolveCollectionOwnership(listId));
+                    visiting, 1,
+                    parentLink.LayerId, parentLink.LinkValueId, ResolveCollectionOwnership(parentLink));
                 if (added is null || added.Children.Count != 0)
                 {
                     ForgetPlacementGraph();
@@ -77,6 +79,10 @@ namespace NeoCompose.Runtime
             {
                 ForgetPlacementGraph();
                 throw;
+            }
+            finally
+            {
+                client.ReturnIdSet(visiting);
             }
         }
 
@@ -251,6 +257,7 @@ namespace NeoCompose.Runtime
                     Append(child, order);
             }
 
+            internal readonly Dictionary<(string layer, bool tile), List<NeoGridLayerLinkModel>> DirectLinks = new();
             internal readonly Dictionary<string, PlacementNode> RootObjectLinks = new(StringComparer.Ordinal);
             internal readonly HashSet<string> Dependencies = new(StringComparer.Ordinal);
             internal readonly HashSet<string> EnabledDependencies = new(StringComparer.Ordinal);
@@ -301,9 +308,14 @@ namespace NeoCompose.Runtime
             // object contributes a nested link to a later layer.
             foreach (var link in links)
             {
-                var ids = link.IsTileLink ? graph.TileLayerIds : graph.ObjectLayerIds;
-                if (!ids.Contains(link.LayerId))
+                var key = (link.LayerId, link.IsTileLink);
+                if (!graph.DirectLinks.TryGetValue(key, out var direct))
+                {
+                    graph.DirectLinks.Add(key, direct = new());
+                    var ids = link.IsTileLink ? graph.TileLayerIds : graph.ObjectLayerIds;
                     ids.Add(link.LayerId);
+                }
+                direct.Add(link);
             }
             foreach (var link in links)
             {
@@ -345,8 +357,8 @@ namespace NeoCompose.Runtime
         private void CollectPlacementMembers(GridPlacementGraph graph, PlacementNode link,
             HashSet<string> visiting, int depth)
         {
-            var ownership = ResolveCollectionOwnership(link.Link!.ListValueId);
-            var entries = ResolveListEntryIds(link.Link.ListValueId, graph.Dependencies);
+            var ownership = ResolveCollectionOwnership(link.Link!);
+            var entries = ResolveListEntryIds(link.Link!.ListValueId, graph.Dependencies);
             link.CompleteMembership = true;
             foreach (string id in entries)
             {

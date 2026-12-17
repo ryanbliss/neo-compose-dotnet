@@ -45,6 +45,10 @@ namespace NeoCompose.Tests
                         "a0")));
             var graph = new NeoInternalRecordRelationGraph(data);
 
+            const string imports = InternalRecordRelationKinds.WorldGridTileImport;
+            Assert.IsTrue(graph.HasTarget(imports, "grid-winter", "tile-b"));
+            Assert.IsFalse(graph.HasTarget(imports, "grid-winter", "layer-b"));
+            Assert.AreSame(graph.ResolveTargetIds(imports, "grid-winter"), graph.ResolveTargetIds(imports, "grid-winter"));
             CollectionAssert.AreEqual(
                 new[] { "tile-a", "tile-b" },
                 graph.ResolveTargetIds(

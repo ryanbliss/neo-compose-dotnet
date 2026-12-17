@@ -792,6 +792,18 @@ namespace NeoCompose.Tests
             Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, spawned.valueId!)!.Cell, Is.EqualTo(new Vector2Int(60, 60)));
             NeoGeneratedTypesSupport.SetPlacementVector3(NeoGeneratedTypesSupport.AsWritable(WritableObjectLink(client, "objects-link").BackingNode), "Position", new NeoReadOnlyVector3(11.4f, 0, 0));
             Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Cell, Is.EqualTo(new Vector2Int(28, 21)));
+
+            // A direct grid spawn after the link moved must use the same
+            // updated origin as a spawn through the link itself.
+            var next = ClonePlacementObject(client);
+            var cell = new Vector2Int(70, 60);
+            var result = grid.TrySpawn(ObjectsLayerClassId, cell, next);
+            Assert.IsTrue(result.Ok, result.Message);
+            Assert.AreEqual(cell, grid.LookupCache.ObjectRecord(ObjectsLayerClassId, next.valueId!)!.Cell);
+            var placed = (ObjectMemberValue)client.ResolveValueRow(next.valueId!)!;
+            var local = (Vector3MemberValue)client.ResolveClassChildRow(placed, "Position")!;
+            Assert.That(local.value!.x, Is.EqualTo(58.6).Within(0.0001));
+            Assert.IsFalse(WritableObjectLink(client, "objects-link").TrySpawn(cell, ClonePlacementObject(client)).Ok);
         }
 
         [TestCase(10.4)]

@@ -212,6 +212,8 @@ namespace NeoCompose.Tests
                 "shop-floor-link", NeoValueOwnership.Save);
             var link = new TestTileLayerLink(client, linkNode, false);
             var cell = new Vector2Int(9, 22);
+            Assert.That(primitive.LookupCache.TileCandidatesAt(BackgroundLayerClassId, cell)
+                .Any(row => row.PlacementValueId == "floor-local"), Is.True);
             var tileNode = NeoGeneratedTypesSupport.CreateWritableClassValue(client, TileClassId, Array.Empty<NeoGeneratedConstructorValue>());
             var tile = new TestTile(client, tileNode, false);
             NeoPlacementOutcome result = link.TrySet(cell, tile);

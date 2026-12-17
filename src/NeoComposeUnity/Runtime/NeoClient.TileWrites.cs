@@ -10,22 +10,32 @@ namespace NeoCompose.Runtime
 {
     public partial class NeoClient
     {
-        internal void AssertConstructedValueAdoptable(
-            NeoValueOwnership targetOwnership, NeoGeneratedClassValue value)
+        // The layer owns placement. Removing an authored object lets that
+        // invocation place its row again without upgrading its read-only view.
+        private NeoValueOwnership PlacementStore(NeoGeneratedClassValue value, string id)
+        {
+            if (!value.IsReadOnly && value.ValueOwnership != NeoValueOwnership.Asset)
+                return value.ValueOwnership;
+            if (ActiveScriptContext?.allocationTracker.DetachedStore(id) is { } store
+                && TryGetWritableValue(store, id, out ObjectMemberValue? row)
+                && !row.IsRemoved && row.containerId is null && row.classId == value.classId)
+                return store;
+            throw new InvalidOperationException("Spawn requires a writable object or an object just removed from a writable layer.");
+        }
+
+        // A Session transfer can reuse this ownership check until the next write.
+        internal (NeoValueOwnership store, long? transferRevision) CheckPlacementOwnership(
+            NeoValueOwnership targetOwnership, NeoPlacementEntry value)
         {
             if (!ReferenceEquals(value.Client, this))
                 throw new ArgumentException("Constructed object belongs to another client.", nameof(value));
-            if (value.IsReadOnly)
-                throw new InvalidOperationException("Spawn requires a constructed writable object. Clone an authored object explicitly before spawning it.");
-            string valueId = value.valueId ?? throw new InvalidOperationException("Constructed object has no backing row.");
-            NeoValueOwnership sourceOwnership = value.ValueOwnership;
-            if (sourceOwnership == NeoValueOwnership.Asset)
-                throw new InvalidOperationException("Spawn cannot adopt an immutable asset object.");
+            string valueId = value.ValueId ?? throw new InvalidOperationException("Constructed object has no backing row.");
+            NeoValueOwnership sourceOwnership = value.View is { } view ? PlacementStore(view, valueId) : NeoValueOwnership.Session;
             bool owned = TryFindOwnedParent(sourceOwnership, valueId, out string? parentId);
             if (owned)
                 throw new InvalidOperationException(OwnershipError(valueId, parentId!, null));
             if (sourceOwnership == targetOwnership)
-                return;
+                return (sourceOwnership, null);
             if (sourceOwnership != NeoValueOwnership.Session || targetOwnership != NeoValueOwnership.Save)
                 throw new InvalidOperationException($"Cannot adopt object '{valueId}' from {sourceOwnership} into {targetOwnership}.");
             // A freshly constructed graph usually has no incoming edge at all.
@@ -36,10 +46,9 @@ namespace NeoCompose.Runtime
                 && BuildReachableWritableValueIds(sourceOwnership).Contains(valueId);
             if (bound)
                 throw new InvalidOperationException($"Object '{valueId}' is a bound Session value and cannot be moved into Save. Clone it explicitly before spawning it.");
-            bool collides = OwnedValueGraphCollidesWithOwnership(
-                    sourceOwnership, targetOwnership, valueId, value.BackingNode.member, new HashSet<string>());
-            if (collides)
-                throw new InvalidOperationException($"Object '{valueId}' has rows already owned by the destination graph.");
+            // Destination ids are checked as the plan stages the move.
+            // The live stores are untouched until every row has passed.
+            return (sourceOwnership, WriteRevision);
         }
 
         internal void ConvertTile(NeoValueOwnership ownership, string valueId, string targetClassId)

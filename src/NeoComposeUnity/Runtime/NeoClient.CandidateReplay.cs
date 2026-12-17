@@ -44,17 +44,13 @@ namespace NeoCompose.Runtime
             HashSet<string> visited)
         {
             CandidateReplay? candidate = null;
-            HashSet<string>? copiedRows = null;
-            if (plan.ClonedGraphs is not null)
-                foreach (var graph in plan.ClonedGraphs)
-                    if (graph.IsCurrent(plan))
+            var copiedRows = CurrentCloneIds(plan);
+            if (copiedRows is not null)
+                foreach (var graph in plan.ClonedGraphs!)
+                    if (graph.Immutable.Count != 0 && graph.IsCurrent(plan))
                     {
-                        if (graph.Immutable.Count != 0)
-                        {
-                            candidate ??= new CandidateReplay(this, plan);
-                            candidate.Add(PrepareClonedExpansion(graph));
-                        }
-                        (copiedRows ??= new()).UnionWith(graph.Rows.Keys);
+                        candidate ??= new CandidateReplay(this, plan);
+                        candidate.Add(PrepareClonedExpansion(graph));
                     }
             HashSet<string>? completeLocalRoots = null;
             HashSet<string>? changedPaths = null;
@@ -188,6 +184,10 @@ namespace NeoCompose.Runtime
                     return false;
                 if (row is null || row.IsRemoved)
                     return false;
+                // Shared assets already resolve their own defaults. They are not
+                // part of the writable construction we are checking.
+                if (IsImmutableAsset(row))
+                    return true;
                 if (row is ObjectMemberValue { classId: null, value: not null } && member is ClassMember)
                     return false;
                 if (row is ObjectMemberValue { classId: { } objectClassId, value: not null } obj)
@@ -196,10 +196,9 @@ namespace NeoCompose.Runtime
                             && NeoGeneratedTypesSupport.IsStoredConstructorMember(fieldMember)
                             && !obj.value.ContainsKey(field.schemaKey))
                         {
-                            // Literal leaves and explicit null classes resolve
-                            // directly from their member declaration. They own
-                            // no missing subtree that construction must recover.
-                            if (HasDirectMemberDefault(fieldMember)
+                            // Literal defaults and shared constants resolve
+                            // directly from the declaration, including fixed lists.
+                            if ((HasDirectMemberDefault(fieldMember) || NeoGeneratedTypesSupport.IsConstantMember(this, fieldMember))
                                 && PreviousReplayRow(id) is ObjectMemberValue { value: not null } before
                                 && !before.value.ContainsKey(field.schemaKey)
                                 && !(virtualClassChildren.TryGetValue(id, out var defaults)
@@ -274,7 +273,8 @@ namespace NeoCompose.Runtime
                 string id = pending.Dequeue();
                 if (!paths.Add(id))
                     continue;
-                foreach (string parent in PlacementParents(id))
+                using var parents = new PlacementParents(this, id);
+                foreach (string parent in parents.Ids)
                     pending.Enqueue(parent);
             }
             return paths;
@@ -464,28 +464,39 @@ namespace NeoCompose.Runtime
             return true;
         }
 
-        private CandidateReplay? ValidatePreparedWrite(NeoWritePlan plan,
+        private CandidateReplay? ValidatePreparedWrite(NeoWritePlan plan, out bool movedTree,
             out Dictionary<(NeoValueOwnership ownership, NeoValueOwnership scope, string rootId), NeoChangeListenerMap>? preparedListeners)
         {
 #if NEO_COMPOSE_PROFILING
             using var marker = PrepareReplayMarker.Auto();
 #endif
+            // An isolated promotion can prove both that construction is
+            // unchanged and that only one grid receives a placement.
+            int version = plan.Version;
+            movedTree = false;
+            if (plan.ObjectInsertion is not null && plan.PromotedRows is not null)
+            {
+                using (ReadCandidate(plan))
+                    movedTree = TryValidateObjectInsertion(plan, grids: null);
+            }
             CandidateReplay? candidate;
 #if NEO_COMPOSE_PROFILING
             using (FindReplayMarker.Auto())
 #endif
             {
-                candidate = PrepareCandidateExpansions(plan);
+                candidate = movedTree ? null : PrepareCandidateExpansions(plan);
             }
             if (candidate is null)
             {
                 using (ReadCandidate(plan))
                 {
-                    ValidateWritePlan(plan);
+                    if (!movedTree)
+                        ValidateWritePlan(plan);
                     PrepareListenerMoves(plan);
                     PrepareCopiedListeners(plan);
                     preparedListeners = PrepareListenerEntries(plan);
                 }
+                movedTree &= plan.Version == version;
                 return null;
             }
             // Read parent links before hiding the previous virtual graph. A
@@ -566,75 +577,91 @@ namespace NeoCompose.Runtime
 #if NEO_COMPOSE_PROFILING
             using var marker = InstallReplayMarker.Auto();
 #endif
-            var retired = new HashSet<string>();
+            HashSet<string>? retired = null;
+            bool external = CurrentChangeSource == NeoChangeSource.External;
             foreach (string root in candidate.AffectedRoots)
             {
-                if (CurrentChangeSource != NeoChangeSource.External
-                    && !candidate.ReplacedConstructionRoots.Contains(root))
+                if (!external && !candidate.ReplacedConstructionRoots.Contains(root))
                     continue;
                 if (virtualValueIdsByRoot.TryGetValue(root, out var oldIds))
-                    retired.UnionWith(oldIds);
+                    foreach (string id in oldIds)
+                        Consider(id);
                 if (virtualClassChildIdsByRoot.TryGetValue(root, out var oldChildren))
-                    retired.UnionWith(oldChildren);
+                    foreach (string id in oldChildren)
+                        if (oldIds?.Contains(id) != true)
+                            Consider(id);
                 if (candidate.Expansions.TryGetValue(root, out var next))
-                    retired.UnionWith(next.Values.Keys);
+                    foreach (var pair in next.Values)
+                        if (oldIds?.Contains(pair.Key) != true && oldChildren?.Contains(pair.Key) != true)
+                            Consider(pair.Key);
             }
-            // A changed recipe replaces the root's children, not the bound
-            // root view. Nested roots also live in the virtual-value index.
-            foreach (string root in candidate.ReplacedConstructionRoots)
-                if (candidate.Plan.Resolve(root) is ObjectMemberValue nextRoot
-                    && virtualValues.TryGetValue(root, out var previousRoot)
-                    && nextRoot.classId == previousRoot.classId)
-                    retired.Remove(root);
-            // A local recipe change, as a variant swap, is in place: a row the
-            // new recipe still resolves, as the same kind and class, keeps its
-            // views. That holds for a row the swap rewrites, as one whose pin it
-            // clears: the views re-read it like any other write.
-            if (CurrentChangeSource != NeoChangeSource.External)
-                retired.RemoveWhere(id => SameReplayIdentity(PreviousReplayRow(id), InstalledReplayRow(candidate, id)));
             return retired;
+
+            void Consider(string id)
+            {
+                // Retirement only disposes live views. Most default fields have
+                // none, so resolving both sides of their replacement is wasted.
+                if (!nodesByValueId.ContainsKey(id) && !generatedValuesByValueId.ContainsKey(id))
+                    return;
+                if (candidate.ReplacedConstructionRoots.Contains(id)
+                    && candidate.Plan.Resolve(id) is ObjectMemberValue nextRoot
+                    && virtualValues.TryGetValue(id, out var previousRoot)
+                    && nextRoot.classId == previousRoot.classId)
+                    return;
+                // A local variant change preserves views of the same identity.
+                if (external || !SameReplayIdentity(PreviousReplayRow(id), InstalledReplayRow(candidate, id)))
+                    (retired ??= new()).Add(id);
+            }
         }
 
         private void InstallCandidateExpansions(CandidateReplay? candidate, HashSet<string>? retired,
             HashSet<(NeoValueOwnership ownership, string valueId)> changed)
         {
-            if (candidate is null || retired is null)
+            if (candidate is null)
                 return;
 #if NEO_COMPOSE_PROFILING
             using var marker = InstallReplayMarker.Auto();
 #endif
-            DisposeWrappersTouchingRows(retired);
+            if (retired is not null)
+                DisposeWrappersTouchingRows(retired);
             // Replaying an enclosing root also rebuilds unchanged siblings.
             // Only semantic row or ownership changes need notifications.
             foreach (string id in candidate.HiddenVirtualIds)
             {
                 if (!virtualValueOwnership.TryGetValue(id, out var oldOwnership))
                     continue;
-                // A stored selection fully replaces its virtual default. Replay
-                // may retire that default without changing the selected ids.
-                // Explicit writes still publish through the plan's own rows.
-                if (!candidate.Values.ContainsKey(id)
-                    && TryGetWritableValue(oldOwnership, id, out ArrayMemberValue? selection)
-                    && !selection.IsRemoved
-                    && TryInferMemberForValueId(id, out Member? selectionMember)
-                    && selectionMember is LookupMember or DialogueLookupMember or EnumMember)
+                if (!candidate.Values.TryGetValue(id, out var next))
+                {
+                    // The plan is installed. A surviving stored selection hides
+                    // its old default, so retiring that default changes nothing.
+                    if (oldOwnership != NeoValueOwnership.Asset
+                        && GetWritableStore(oldOwnership).values.TryGetValue(id, out var row)
+                        && row is ArrayMemberValue { IsRemoved: false }
+                        && TryInferMemberForValueId(id, out Member? member)
+                        && member is LookupMember or DialogueLookupMember or EnumMember)
+                        continue;
+                    changed.Add((oldOwnership, id));
                     continue;
-                if (candidate.Values.TryGetValue(id, out var next)
-                    && candidate.Ownership.TryGetValue(id, out var nextOwnership)
-                    && oldOwnership == nextOwnership
+                }
+                var nextOwnership = candidate.Ownership[id];
+                if (oldOwnership == nextOwnership
                     && virtualValues.TryGetValue(id, out var previous)
-                    && NeoSemanticJson.MemberRowsEqual(previous, next))
+                    // A virtual row inherits its root's save partition. A new
+                    // partition stamp alone does not change the field value.
+                    && previous.containerId == next.containerId
+                    && NeoSemanticJson.MemberRowsEqual(previous, next, ignorePlacement: true))
                     continue;
                 changed.Add((oldOwnership, id));
-                if (candidate.Ownership.TryGetValue(id, out var changedOwnership))
-                    changed.Add((changedOwnership, id));
+                if (oldOwnership != nextOwnership)
+                    changed.Add((nextOwnership, id));
             }
             foreach (var row in candidate.Ownership)
                 if (!candidate.HiddenVirtualIds.Contains(row.Key))
                     changed.Add((row.Value, row.Key));
             foreach (string root in candidate.AffectedRoots)
                 if (!candidate.RetainedRoots.Contains(root))
-                    ClearVirtualInstanceRoot(root);
+                    ClearVirtualInstanceRoot(root, candidate.RehomedRoots.Contains(root)
+                        ? null : candidate.Expansions.GetValueOrDefault(root));
             // Candidate expansions already include their nested boundaries.
             foreach (PreparedVirtualExpansion expansion in candidate.Expansions.Values)
                 if (candidate.RehomedRoots.Contains(expansion.Root.id))
@@ -759,16 +786,17 @@ namespace NeoCompose.Runtime
             internal readonly Dictionary<NeoNodeKey, NeoMember> Nodes = new();
             internal readonly Dictionary<NeoNodeKey, NeoGeneratedClassValue> GeneratedValues = new();
             internal readonly Dictionary<string, HashSet<string>> ContainerMembers = new();
-            internal readonly Dictionary<string, HashSet<string>> Parents = new();
+            private Dictionary<string, object>? parents;
             internal readonly Dictionary<string, HashSet<string>> VirtualContainerMembers = new();
             internal readonly Dictionary<string, PreparedVirtualExpansion> Expansions = new();
             // A replaced expansion's construction, for the replay that replaces it.
             internal readonly Dictionary<string, ConstructionSnapshot> Constructions = new();
-            internal readonly Dictionary<(NeoValueOwnership scope, string ownerId), Dictionary<string, NeoDelegateValue[]>> ListenerDefaults = new();
-            internal readonly Dictionary<string, MemberValue> Values = new();
-            internal readonly Dictionary<string, NeoValueOwnership> Ownership = new();
-            internal readonly Dictionary<string, Dictionary<string, string>> ClassChildren = new();
-            internal readonly Dictionary<string, VirtualClassPlacement> Placements = new();
+            private ExpansionRows rows = ExpansionRows.Empty;
+            internal Dictionary<(NeoValueOwnership scope, string ownerId), Dictionary<string, NeoDelegateValue[]>> ListenerDefaults => rows.ListenerDefaults;
+            internal Dictionary<string, MemberValue> Values => rows.Values;
+            internal Dictionary<string, NeoValueOwnership> Ownership => rows.Ownership;
+            internal Dictionary<string, Dictionary<string, string>> ClassChildren => rows.ClassChildren;
+            internal Dictionary<string, VirtualClassPlacement> Placements => rows.Placements;
             internal readonly HashSet<string> AffectedRoots = new();
             internal readonly HashSet<string> RetainedRoots = new();
             internal readonly HashSet<string> RehomedRoots = new();
@@ -782,29 +810,44 @@ namespace NeoCompose.Runtime
                 SessionRows = new ReplaySessionRows(client.sessionData.values, Allocations, plan);
             }
 
+            // Many replays never walk up from a temporary row. Build the
+            // reverse links on the first such walk, as for staged writes.
+            internal void CollectParents(string childId, ICollection<string> into)
+            {
+                if (Allocations.Count == 0)
+                    return;
+                if (parents is null)
+                {
+                    parents = Plan.Client.RentParentIndex();
+                    foreach (var row in Allocations.Values)
+                        IndexAllocation(row, true);
+                }
+                NeoWritePlan.CollectParents(parents, childId, into);
+            }
+
+            private void IndexAllocation(MemberValue row, bool add)
+            {
+                if (parents is not null && (row is ObjectMemberValue or ArrayMemberValue || row.comparer is not null))
+                    Plan.IndexParents(parents, row, add);
+            }
+
             internal void SetAllocation(string id, MemberValue? row)
             {
-                if (row is not null && !Allocations.ContainsKey(id))
+                if (Allocations.TryGetValue(id, out var previous))
+                {
+                    IndexAllocation(previous, false);
+                    if (previous.containerId is string oldContainer && ContainerMembers.TryGetValue(oldContainer, out var oldMembers))
+                        oldMembers.Remove(id);
+                }
+                else if (row is not null)
                     Plan.Client.RecordReplayAllocation(id);
-                if (Allocations.TryGetValue(id, out MemberValue? oldRow))
-                    foreach (string child in PlacementChildIds(oldRow))
-                        if (Parents.TryGetValue(child, out var parents))
-                            parents.Remove(id);
-                if (Allocations.TryGetValue(id, out MemberValue? previous) && previous.containerId is string oldContainer
-                    && ContainerMembers.TryGetValue(oldContainer, out var oldMembers))
-                    oldMembers.Remove(id);
                 if (row is null)
                 {
                     Allocations.Remove(id);
                     return;
                 }
                 Allocations[id] = row;
-                foreach (string child in PlacementChildIds(row))
-                {
-                    if (!Parents.TryGetValue(child, out var parents))
-                        Parents[child] = parents = new HashSet<string>();
-                    parents.Add(id);
-                }
+                IndexAllocation(row, true);
                 if (row.containerId is string container)
                 {
                     if (!ContainerMembers.TryGetValue(container, out var members))
@@ -816,12 +859,22 @@ namespace NeoCompose.Runtime
             internal void Add(PreparedVirtualExpansion expansion)
             {
                 Remove(expansion.Root.id);
+                // Most swaps replace one root. Read its tables directly
+                // until a second expansion requires a combined index.
+                if (Expansions.Count == 0)
+                    rows = expansion;
+                else
+                {
+                    if (rows is PreparedVirtualExpansion first)
+                    {
+                        rows = new ExpansionRows();
+                        rows.Include(first);
+                    }
+                    rows.Include(expansion);
+                }
                 Expansions[expansion.Root.id] = expansion;
-                foreach (var pair in expansion.ListenerDefaults)
-                    ListenerDefaults[pair.Key] = pair.Value;
                 foreach (var pair in expansion.Values)
                 {
-                    Values[pair.Key] = pair.Value;
                     if (pair.Value.containerId is string container)
                     {
                         if (!VirtualContainerMembers.TryGetValue(container, out var members))
@@ -829,12 +882,6 @@ namespace NeoCompose.Runtime
                         members.Add(pair.Key);
                     }
                 }
-                foreach (var pair in expansion.Ownership)
-                    Ownership[pair.Key] = pair.Value;
-                foreach (var pair in expansion.ClassChildren)
-                    ClassChildren[pair.Key] = pair.Value;
-                foreach (var pair in expansion.Placements)
-                    Placements[pair.Key] = pair.Value;
                 foreach (var nested in expansion.Nested)
                     Add(nested);
             }
@@ -870,17 +917,10 @@ namespace NeoCompose.Runtime
                     return;
                 foreach (var nested in previous.Nested)
                     Remove(nested.Root.id);
-                foreach (var key in previous.ListenerDefaults.Keys)
-                    ListenerDefaults.Remove(key);
-                foreach (string id in previous.Values.Keys)
-                {
-                    Values.Remove(id);
-                    Ownership.Remove(id);
-                }
-                foreach (string id in previous.ClassChildren.Keys)
-                    ClassChildren.Remove(id);
-                foreach (string id in previous.Placements.Keys)
-                    Placements.Remove(id);
+                if (Expansions.Count == 0)
+                    rows = ExpansionRows.Empty;
+                else
+                    rows.Exclude(previous);
                 foreach (var pair in previous.Values)
                     if (pair.Value.containerId is string container
                         && VirtualContainerMembers.TryGetValue(container, out var members))
@@ -889,6 +929,14 @@ namespace NeoCompose.Runtime
                         if (members.Count == 0)
                             VirtualContainerMembers.Remove(container);
                     }
+            }
+
+            internal void ValidateAllocation(NeoValueOwnership scope, string id)
+            {
+                // Testing a temporary id for collision is not a getter dependency.
+                if (scope != NeoValueOwnership.Session
+                    || (!Allocations.ContainsKey(id) && Plan.Client.HasReplayCollision(id)))
+                    throw new InvalidOperationException($"Stored constructor replay cannot change existing value '{id}'.");
             }
 
             internal void Apply(NeoWritePlan plan)
@@ -926,13 +974,8 @@ namespace NeoCompose.Runtime
                 }
                 if (plan.Bindings.Count != 0 || plan.ConstructionBindings?.Count > 0)
                     throw new InvalidOperationException("Stored constructor replay cannot change global bindings.");
-                foreach (var pair in plan.Rows)
-                {
-                    if (pair.Key.ownership != NeoValueOwnership.Session
-                        || (!Allocations.ContainsKey(pair.Key.id)
-                            && Plan.Client.TryGetCommittedValue(pair.Key.id, out MemberValue? _)))
-                        throw new InvalidOperationException($"Stored constructor replay cannot change existing value '{pair.Key.id}'.");
-                }
+                foreach (var key in plan.Rows.Keys)
+                    ValidateAllocation(key.ownership, key.id);
                 foreach (var pair in plan.Rows)
                 {
                     SetAllocation(pair.Key.id, pair.Value);
@@ -950,6 +993,11 @@ namespace NeoCompose.Runtime
                     node.Dispose();
                 Nodes.Clear();
                 Allocations.Clear();
+                if (parents is not null)
+                {
+                    Plan.Client.ReturnParentIndex(parents);
+                    parents = null;
+                }
             }
         }
 

@@ -63,10 +63,10 @@ namespace NeoCompose.Runtime
         internal static object ResolveLayer(object? receiver, string layerId, string source, NSGetterEvaluator.Context ctx)
         {
             ctx.client.CommitScriptWritesForGrid();
-            var value = NeoLayerLinkRuntime.View(receiver, ctx);
             string gridId;
             if (source == "link")
             {
+                var value = NeoLayerLinkRuntime.View(receiver, ctx);
                 bool tile = ctx.client.HasWorldKind(value.classId, "tileLayerLink");
                 string target = NeoWorldLayerLinkResolver.ResolveTargetLayerClassId(ctx.client, value.valueId!, value.classId!, tile);
                 if (target != layerId)
@@ -74,8 +74,13 @@ namespace NeoCompose.Runtime
                 gridId = ctx.client.WorldPlacementOrigin(value.valueId!).gridId
                     ?? throw new NSGetterRuntimeError("A detached layer link has no owning grid Layer.");
             }
-            else if (source == "grid" && ctx.client.HasWorldKind(value.classId, "tileGrid"))
-                gridId = value.valueId!;
+            else if (source == "grid")
+            {
+                // Layer access needs only the grid identity and its stored class.
+                gridId = NSGetterEvaluator.FindRowIdByReference(receiver, ctx)
+                    ?? (receiver as INeoValueReference)?.valueId
+                    ?? NeoLayerLinkRuntime.View(receiver, ctx).valueId!;
+            }
             else
                 throw new NSGetterRuntimeError("Content requires a NeoTileGrid receiver.");
             bool tileLayer = ctx.client.HasWorldKind(layerId, "tileLayer");
@@ -84,7 +89,9 @@ namespace NeoCompose.Runtime
                 throw new NSGetterRuntimeError($"Grid '{gridId}' has no stored object value.");
             string gridClass = NeoGeneratedTypesSupport.ResolveClassValueClassId(ctx.client, gridId, gridRow)
                 ?? throw new NSGetterRuntimeError($"Grid '{gridId}' has no class.");
-            if (!NeoCollections.Includes(ctx.client.InternalRecordRelations.ResolveTargetIds(relation, gridClass), layerId))
+            if (!ctx.client.HasWorldKind(gridClass, "tileGrid"))
+                throw new NSGetterRuntimeError("Content requires a NeoTileGrid receiver.");
+            if (!ctx.client.InternalRecordRelations.HasTarget(relation, gridClass, layerId))
                 throw new NSGetterRuntimeError($"Grid '{gridClass}' has no declared layer '{layerId}'.");
             var content = ctx.client.ScriptGridQueries.ResolveContent(gridId);
             foreach (var layer in content.TileLayersInOrder)
@@ -110,10 +117,11 @@ namespace NeoCompose.Runtime
             if (op is "TrySpawn" or "TrySet")
             {
                 var cell = Cell(args[0]);
-                var entry = NeoLayerLinkRuntime.View(args[1], ctx);
+                NSGetterEvaluator.TrackPlacementAlias(args[1], ctx);
+                var entry = NeoPlacementEntry.FromScript(args[1], method.tile, ctx);
                 var grid = scope.Grid!;
                 result = NeoLayerLinkRuntime.ConstructResult(grid.TryPlaceConstructedLayerEntry(scope.LayerId, cell, entry, method.tile,
-                    ctx.valueOwnership == NeoValueOwnership.Session ? NeoValueOwnership.Session : NeoValueOwnership.Save), ctx);
+                    ctx.valueOwnership == NeoValueOwnership.Session ? NeoValueOwnership.Session : NeoValueOwnership.Save, ctx), ctx);
                 return true;
             }
             if (op == "GetCount")

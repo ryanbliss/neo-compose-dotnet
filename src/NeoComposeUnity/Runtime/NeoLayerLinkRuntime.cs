@@ -8,6 +8,43 @@ using NeoCompose.Runtime.NeoScript;
 
 namespace NeoCompose.Runtime
 {
+    // Script locals already identify their newly constructed Session row.
+    // Only materialize a C# view when a native lifecycle hook needs one.
+    internal readonly struct NeoPlacementEntry
+    {
+        internal readonly NeoClient Client;
+        internal readonly NeoGeneratedClassValue? View;
+        private readonly ObjectMemberValue? temporary;
+        internal string? ValueId => temporary?.id ?? View!.valueId;
+        internal string? ClassId => temporary?.classId ?? View!.classId;
+
+        private NeoPlacementEntry(NeoClient client, NeoGeneratedClassValue? view, ObjectMemberValue? row)
+        {
+            Client = client;
+            View = view;
+            temporary = row;
+        }
+
+        public static implicit operator NeoPlacementEntry(NeoGeneratedClassValue view) =>
+            new(view.Client, view, null);
+
+        internal static NeoPlacementEntry FromScript(object? argument, bool tile, NSGetterEvaluator.Context ctx)
+        {
+            if (!tile && argument is not (NeoGeneratedClassValue or NeoScriptObject)
+                && NSGetterEvaluator.FindRowReference(argument, ctx) is { ownership: NeoValueOwnership.Session } reference
+                && ctx.allocationTracker.IsKnownParentlessAllocatedRoot(reference.valueId)
+                && ctx.client.TryGetWritableValue(reference.ownership, reference.valueId, out ObjectMemberValue? row)
+                && row.classId is string classId && !row.IsRemoved
+                && !ctx.client.TryGetGeneratedClassValue(NeoGeneratedTypesSupport.UnplacedClassMemberId(classId),
+                    row.id, reference.ownership, out _))
+                return new NeoPlacementEntry(ctx.client, null, row);
+            return NeoLayerLinkRuntime.View(argument, ctx);
+        }
+
+        internal NeoGeneratedClassValue RequireView() =>
+            View ?? NeoLayerLinkRuntime.View(Client, ValueId!, NeoValueOwnership.Session);
+    }
+
     internal static class NeoLayerLinkRuntime
     {
         internal const string TrySpawnId = "system_fdeabfed-3e78-55ca-b793-3a5e3e5cdad7";
@@ -70,7 +107,7 @@ namespace NeoCompose.Runtime
             }
             ctx.client.CommitScriptWritesForGrid();
             NeoGeneratedClassValue link = View(receiver, ctx);
-            NeoGeneratedClassValue entry = View(args[1], ctx);
+            var entry = NeoPlacementEntry.FromScript(args[1], memberId == TrySetId, ctx);
             NeoPlacementOutcome placed = ctx.client.TryPlaceLayerEntry(link, cell, entry, memberId == TrySetId, aliasContext: ctx);
             result = ConstructResult(placed, ctx);
             return true;
@@ -100,8 +137,12 @@ namespace NeoCompose.Runtime
                 ?? (value as INeoValueReference)?.valueId;
             if (id is null)
                 throw new NSGetterRuntimeError("Layer placement requires a class value with an identity.");
-            return ctx.client.ResolveRegisteredGeneratedClassValue(id,
-                NSGetterEvaluator.FindRowOwnershipByReference(value, ctx),
+            return View(ctx.client, id, NSGetterEvaluator.FindRowOwnershipByReference(value, ctx));
+        }
+
+        internal static NeoGeneratedClassValue View(NeoClient client, string id, NeoValueOwnership? ownership)
+        {
+            return client.ResolveRegisteredGeneratedClassValue(id, ownership,
                 (client, node, readOnly) => new PlacementView(client, node))
                 ?? throw new NSGetterRuntimeError($"Layer placement class '{id}' could not be resolved.");
         }

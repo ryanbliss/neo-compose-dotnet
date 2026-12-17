@@ -1252,8 +1252,8 @@ namespace NeoCompose.Tests
             var before = client.sessionValues.ToDictionary(pair => pair.Key, pair => pair.Value);
             var count = (IntMember)data.members["deep-count"];
             var original = count.defaultValue;
-            var replay = typeof(NeoClient).GetMethod("ExpandVirtualInstanceRoot",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            var source = client.save.Get<NeoMemberClassWritable>("Thing");
+            void Replay() => client.RefreshVirtualInstanceVariant(source, source.ownership);
             count.defaultValue = new NumberMemberValueBase
             {
                 init = new InitializerBody
@@ -1270,22 +1270,18 @@ namespace NeoCompose.Tests
             };
             for (int attempt = 0; attempt < 3; attempt++)
             {
-                var error = Assert.Throws<System.Reflection.TargetInvocationException>(() =>
-                    replay.Invoke(client, new object?[] { data.values["thing-instance"], null }));
-                Assert.That(error!.InnerException!.Message, Does.Contain("nested failure"));
+                var error = Assert.Catch<System.Exception>(Replay);
+                Assert.That(error!.Message, Does.Contain("nested failure"));
                 CollectionAssert.AreEquivalent(before.Keys, client.sessionValues.Keys);
                 foreach (var pair in before)
                     Assert.That(client.sessionValues[pair.Key], Is.SameAs(pair.Value));
                 Assert.That(retainedCount.value!.value, Is.EqualTo(19));
             }
             count.defaultValue = original;
-            Assert.DoesNotThrow(() => replay.Invoke(client, new object?[] { data.values["thing-instance"], null }));
+            Assert.DoesNotThrow(Replay);
             CollectionAssert.AreEquivalent(before.Keys, client.sessionValues.Keys);
             Assert.That(retainedCount.value!.value, Is.EqualTo(19));
-            // The normal replay caller refreshes wrappers after expanding roots.
-            typeof(NeoClient).GetMethod("RefreshAllVirtualWrapperTrees",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(client, null);
-            Assert.That(client.save.Get<NeoMemberClassWritable>("Thing").Get<NeoMemberClassWritable>("Nested")
+            Assert.That(source.Get<NeoMemberClassWritable>("Nested")
                 .Get<NeoMemberClassWritable>("Deep").Get<NeoMemberIntWritable>("Count").value!.value, Is.EqualTo(5));
         }
 

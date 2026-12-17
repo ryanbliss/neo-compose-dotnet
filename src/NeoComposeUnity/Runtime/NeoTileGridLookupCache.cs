@@ -149,6 +149,31 @@ namespace NeoCompose.Runtime
             string layerId) =>
             GetTileLayerIndex(layerId).CandidatesInCellOrder;
 
+        // The visible cell index covers replacement only for an enabled,
+        // fully indexed link. Avoid building a layer just to edit one tile.
+        internal bool CoversTileLink(string layerId, string linkId, string listId, Vector2Int origin) =>
+            tileLayers.TryGetValue(layerId, out var layer) && !layer.SkippedEntries
+            && primitive.Client.UnobservedPlacementGraph(primitive.GridValueId) is { } graph
+            && graph.Nodes.TryGetValue(linkId, out var node) && node.Enabled && node.Cell == origin
+            && node.Link is { IsTileLink: true } link && link.LayerId == layerId && link.ListValueId == listId;
+
+        // Reads sort by drawing priority. Replacement follows placement
+        // order and only removes tiles belonging to the selected link.
+        internal IReadOnlyList<NeoTilePlacementRecord> TilesForReplacement(string layerId, string linkId, Vector2Int cell)
+        {
+            var entries = TileCandidatesAt(layerId, cell);
+            if (entries.Count == 0 || entries.Count == 1 && entries[0].SourceTileLayerLinkId == linkId)
+                return entries;
+            List<NeoTilePlacementRecord>? matches = null;
+            for (int i = 0; i < entries.Count; i++)
+                if (entries[i].SourceTileLayerLinkId == linkId)
+                    (matches ??= new()).Add(entries[i]);
+            if (matches is null)
+                return EmptyTileRecords;
+            matches.Sort(static (x, y) => x.Order.CompareTo(y.Order));
+            return matches;
+        }
+
         public IReadOnlyList<NeoTilePlacementRecord> TileCandidatesAt(
             string layerId,
             Vector2Int cell)
@@ -267,10 +292,22 @@ namespace NeoCompose.Runtime
                 ApplyTileConversions(conversions);
                 return;
             }
-            var ids = new HashSet<string>();
-            foreach (var value in changed)
-                if (plan.UnchangedValueIds?.Contains(value.valueId) != true)
-                    ids.Add(value.valueId);
+            HashSet<string> ids = primitive.Client.RentIdSet();
+            try
+            {
+                foreach (var value in changed)
+                    if (plan.UnchangedValueIds?.Contains(value.valueId) != true)
+                        ids.Add(value.valueId);
+                InvalidateLayers(plan, ids);
+            }
+            finally
+            {
+                primitive.Client.ReturnIdSet(ids);
+            }
+        }
+
+        private void InvalidateLayers(NeoWritePlan plan, HashSet<string> ids)
+        {
             ExcludeRefreshedObjects(plan, ids);
             bool graphChanged = primitive.PlacementGraphDependsOn(ids);
             if (graphChanged)
@@ -455,10 +492,8 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal bool TryGetLinkLayer(string linkValueId, out string layerId, out bool isTileLayer)
         {
-            foreach (var link in primitive.ResolveGridLinks(null))
+            if (primitive.ResolveGridLink(linkValueId) is { } link)
             {
-                if (link.LinkValueId != linkValueId)
-                    continue;
                 layerId = link.LayerId;
                 isTileLayer = link.IsTileLink;
                 return true;
@@ -482,9 +517,21 @@ namespace NeoCompose.Runtime
             if (changedTileLayers.Count == 0 && changedObjectLayers.Count == 0 && convertedTileCells.Count == 0
                 && refreshedObjects is not { Count: not 0 })
                 return;
-            var changedIds = new HashSet<string>();
-            foreach (var value in changed)
-                changedIds.Add(value.valueId);
+            HashSet<string> changedIds = primitive.Client.RentIdSet();
+            try
+            {
+                foreach (var value in changed)
+                    changedIds.Add(value.valueId);
+                NotifyChangedLayers(changedIds);
+            }
+            finally
+            {
+                primitive.Client.ReturnIdSet(changedIds);
+            }
+        }
+
+        private void NotifyChangedLayers(HashSet<string> changedIds)
+        {
             var tiles = new List<NeoTileLayerChangedArgs>();
             var objects = new List<NeoObjectLayerChangedArgs>();
             foreach (var pair in convertedTileCells)
@@ -704,10 +751,13 @@ namespace NeoCompose.Runtime
 
         private sealed class TileLayerIndex : ILayerIndex
         {
+            internal readonly bool SkippedEntries;
+
             public TileLayerIndex(
                 NeoTileLayerBuild build,
                 Dictionary<Vector2Int, List<NeoTilePlacementRecord>> candidatesByCell)
             {
+                SkippedEntries = build.SkippedEntries;
                 var records = build.Records;
                 Records = records;
                 FirstRecordIndexByPlacementId = new Dictionary<string, int>(records.Count);
@@ -902,6 +952,25 @@ namespace NeoCompose.Runtime
         // array skips Mono's shared generic dictionary enumerator.
         private NeoTileGridLookupCache[] gridLookupCacheList = System.Array.Empty<NeoTileGridLookupCache>();
 
+        // Consecutive operations usually address one grid. Reuse its live
+        // index without scanning every loaded grid or caching a stale node.
+        private NeoTileGridLookupCache? lastGrid;
+
+        internal string? IndexedGridOf(string id, out (double x, double y) offset)
+        {
+            offset = default;
+            if (gridChangesPending != 0 || !ReadsUnobserved || lastGrid is not { } cache
+                || cache.Primitive.CachedPlacementGraph is not { } graph
+                || !graph.Nodes.TryGetValue(id, out var node))
+                return null;
+            offset = node.Offset;
+            return cache.Primitive.GridValueId;
+        }
+
+        internal NeoReadOnlyTileGridPrimitive.GridPlacementGraph? UnobservedPlacementGraph(string gridValueId) =>
+            ReadsUnobserved && gridLookupCaches.TryGetValue(gridValueId, out var cache)
+                ? cache.Primitive.CachedPlacementGraph : null;
+
         internal NeoTileGridLookupCache GetGridLookupCache(string gridValueId)
         {
             if (!gridLookupCaches.TryGetValue(gridValueId, out var cache))
@@ -912,6 +981,7 @@ namespace NeoCompose.Runtime
                 gridLookupCacheList[count] = cache;
                 ForgetObjectPlacements();
             }
+            lastGrid = cache;
             return cache;
         }
 
@@ -919,6 +989,7 @@ namespace NeoCompose.Runtime
         {
             foreach (NeoTileGridLookupCache cache in gridLookupCacheList)
                 cache.Dispose();
+            lastGrid = null;
             gridLookupCaches.Clear();
             gridLookupCacheList = System.Array.Empty<NeoTileGridLookupCache>();
         }

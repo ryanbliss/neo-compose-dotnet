@@ -19,6 +19,41 @@ namespace NeoCompose.Tests
     /// </summary>
     public class NeoMemberBindsOnReadTests
     {
+        [TestCase(true, true)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(false, false)]
+        public void WatchingAListBindsEntriesAndReportsDescendantWrites(bool watchParent, bool lazyOwner)
+        {
+            var data = BuildProjectData();
+            data.members["items"] = new ListMember
+            {
+                id = "items",
+                projectId = data.project.id,
+                name = "Items",
+                kind = MemberKind.List,
+                entryMemberId = "member-inner",
+                Requirement = NeoMemberRequirementKind.Required,
+            };
+            data.classes["class-outer"].schema["Inner"] = "items";
+            ((ObjectMemberValue)data.values["v-outer"]).value!["Inner"] = "v-items";
+            data.values["v-items"] = new ArrayMemberValue { id = "v-items", value = new[] { "v-inner" } };
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            using var outer = new NeoMemberClassWritable(client,
+                RequireMember<ClassMember>(client, "member-outer"), "v-outer", NeoValueOwnership.Save, bindsOnRead: lazyOwner);
+            var items = outer.Get<NeoMemberList>("Inner");
+            var entry = (NeoMemberClass)items[0];
+            Assert.IsEmpty(entry.BoundChildren);
+
+            int changes = 0;
+            NeoMember watched = watchParent ? outer : items;
+            watched.OnChanged += _ => changes++;
+            Assert.IsFalse(entry.BindsOnRead);
+            Assert.AreEqual(1, entry.BoundChildren.Count);
+            client.SetWritableValue(NeoValueOwnership.Save, Text("v-label", "Changed"));
+            Assert.AreEqual(1, changes);
+        }
+
         [Test]
         public void BindsAStoredChildWhenItIsFirstRead()
         {

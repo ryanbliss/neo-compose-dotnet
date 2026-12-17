@@ -476,12 +476,21 @@ namespace NeoCompose.Runtime
                 DisposeChildren(previousChildren);
                 return;
             }
-            // A lazy node with no live children has nothing to rebind. Both
-            // deferred paths check the current surface and sparse row on demand.
-            if (bindsOnRead && previousChildren.Count == 0)
+            // A lazy view only rebinds fields someone has opened. Visit
+            // those in schema order, as in sparse type placement.
+            if (bindsOnRead && classNode is not null && classNode.StoresFew(previousChildren))
             {
                 storedDeferred = true;
                 callablesDeferred = true;
+                System.Span<int> indexes = stackalloc int[previousChildren.Count];
+                int count = classNode.SurfaceIndexes(previousChildren, indexes);
+                for (int i = 0; i < count; i++)
+                {
+                    var entry = mergedSchema[indexes[i]];
+                    if (HasChild(entry))
+                        BindChild(entry, previousChildren, resolvedValueId, recordRebound, committed: false);
+                }
+                DisposeChildren(previousChildren);
                 return;
             }
             for (int entryIndex = 0; entryIndex < mergedSchema.Count; entryIndex++)
@@ -584,7 +593,12 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private protected override void OnWatched() => BindAllChildren();
+        private protected override void OnWatched()
+        {
+            BindAllChildren();
+            foreach (var child in childMembers.Values)
+                child.WatchSubtree();
+        }
 
         /// <param name="committed">
         /// Create the child in the committed graph: a node that outlives a

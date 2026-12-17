@@ -498,6 +498,8 @@ namespace NeoCompose.Runtime
         /// </summary>
         private string? AreaOf(string valueId)
         {
+            if (client.IndexedGridOf(valueId, out _) is string grid)
+                return grid;
             client.NoteRowRead(valueId);
             string current = valueId;
             bool stamped = false;

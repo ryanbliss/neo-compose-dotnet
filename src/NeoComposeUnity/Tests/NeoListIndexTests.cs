@@ -81,6 +81,26 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void IndexBindsOnlyItsKeyUntilAListenerNeedsTheWholeEntry()
+        {
+            var node = LoadItems(3, out NeoClient client);
+            using (client)
+            {
+                var slug = new NeoUniqueListIndex<string, TestItem>(client, node, "Slug", CreateItem);
+                Assert.AreEqual("item-1", slug["slug-1"]!.Id);
+                var entry = (NeoMemberClassWritable)node[1];
+                Assert.That(entry.BoundChildren.Count, Is.EqualTo(1));
+                var key = entry.Get<NeoMemberStringWritable>("Slug");
+                key.Set("edited");
+                Assert.IsNull(slug["slug-1"]);
+                Assert.AreEqual("item-1", slug["edited"]!.Id);
+                Assert.That(entry.BoundChildren.Count, Is.EqualTo(1));
+                using var subscription = Wrap(client, node).OnChanged((_, _, _) => { });
+                Assert.That(entry.BoundChildren.Count, Is.EqualTo(2));
+            }
+        }
+
+        [Test]
         public void AnEditInsideAnEntryKeepsTheEntryAndUpdatesDerivedIndexes()
         {
             NeoMemberListWritable node = LoadItems(3, out NeoClient client);

@@ -165,7 +165,7 @@ namespace NeoCompose.Runtime
             add
             {
                 onChanged += value;
-                OnWatched();
+                WatchSubtree();
             }
             remove => onChanged -= value;
         }
@@ -179,7 +179,7 @@ namespace NeoCompose.Runtime
             add
             {
                 prepareChanged += value;
-                OnWatched();
+                WatchSubtree();
             }
             remove => prepareChanged -= value;
         }
@@ -188,10 +188,29 @@ namespace NeoCompose.Runtime
 
         public event System.Action<NeoMember>? OnDisposed;
 
-        /// <summary>
-        /// A listener now hears this node's changes, which bubble from every
-        /// descendant: a container binds its whole subtree.
-        /// </summary>
+        private protected bool SubtreeWatched
+        {
+            get; private set;
+        }
+
+        // Changes bubble through holders. Bind existing children once and
+        // propagate the watch to entries added later through Hold.
+        internal void WatchSubtree()
+        {
+            if (SubtreeWatched)
+                return;
+            SubtreeWatched = true;
+            try
+            {
+                OnWatched();
+            }
+            catch
+            {
+                SubtreeWatched = false;
+                throw;
+            }
+        }
+
         private protected virtual void OnWatched()
         {
         }
@@ -267,6 +286,8 @@ namespace NeoCompose.Runtime
 
         internal void Hold(NeoMember holder)
         {
+            if (holder.SubtreeWatched)
+                WatchSubtree();
             if (soleHolder is null && holders is null)
             {
                 soleHolder = holder;

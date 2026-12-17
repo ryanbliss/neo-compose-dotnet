@@ -571,11 +571,14 @@ namespace NeoCompose.Runtime
                 return;
             }
 
+            // Moving a lazy view to a different store must not open its
+            // entire subtree. Subscriptions rebind the fields they need.
             var next = NeoMember.CreateWritable(
                 client,
                 member,
                 valueId,
-                ownership) as NeoMemberClassWritable;
+                ownership,
+                bindsOnRead: previous?.BindsOnRead ?? true) as NeoMemberClassWritable;
             if (next is null)
             {
                 throw new InvalidOperationException(

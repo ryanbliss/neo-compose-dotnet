@@ -52,16 +52,12 @@ namespace NeoCompose.Runtime
         private void IndexCopiedListeners(NeoValueOwnership scope, string rootId, NeoChangeListenerMap? map)
         {
             var key = (scope, rootId);
-            bool previous = copiedListenerRoots.ContainsKey(key);
             if (map is { Count: > 0 })
                 copiedListenerRoots[key] = map;
-            else
-                copiedListenerRoots.Remove(key);
+            else if (!copiedListenerRoots.Remove(key))
+                return;
             RefreshListenerSources();
-            if (previous || map is { Count: > 0 })
-            {
-                dirtyCopiedListenerRoots.Add(key);
-            }
+            dirtyCopiedListenerRoots.Add(key);
         }
 
         private void RefreshCopiedListenerIndexes()
@@ -187,20 +183,21 @@ namespace NeoCompose.Runtime
 
         // Each repeated source subtree has its own correspondence. Receivers
         // resolve through the nearest occurrence before enclosing copies.
-        private sealed class ClonedValueOccurrence
+        private sealed class ClonedValueOccurrence : IDisposable
         {
             internal readonly Dictionary<(NeoValueOwnership scope, string id), (string id, Member? member)> Values = new();
             private readonly ClonedValueOccurrence? parent;
-            internal readonly System.Security.Cryptography.SHA1 Hash;
+            private System.Security.Cryptography.SHA1? hash;
+            internal System.Security.Cryptography.SHA1 Hash => parent?.Hash ?? (hash ??= System.Security.Cryptography.SHA1.Create());
+            public void Dispose() => hash?.Dispose();
             internal ClonedGraph? Snapshot;
             // A retained copy of a let-go graph (P127 §8.1): the shared rows
             // a slot outside the graph still holds, which the copy refers to
             // instead of copying. Null for every other copy.
             internal IReadOnlyDictionary<string, Member?>? Kept;
-            internal ClonedValueOccurrence(ClonedValueOccurrence? parent, System.Security.Cryptography.SHA1 hash)
+            internal ClonedValueOccurrence(ClonedValueOccurrence? parent = null)
             {
                 this.parent = parent;
-                Hash = hash;
                 Snapshot = parent?.Snapshot;
                 Kept = parent?.Kept;
             }

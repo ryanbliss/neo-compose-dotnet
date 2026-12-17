@@ -70,6 +70,10 @@ namespace NeoCompose.Runtime
         {
             if (receiverId is null || !HasWorldKind(ResolveValueRow(receiverId)?.classId, "object"))
                 return null;
+            if (IndexedGridOf(receiverId, out _) is { } gridId
+                && gridLookupCaches[gridId] is { } cacheForGrid
+                && cacheForGrid.TryGetIndexedObject(receiverId, out _, out var placed))
+                return (cacheForGrid.Primitive, new HashSet<Vector2Int>(placed!.Footprint));
             var visited = new HashSet<string>();
             string id = receiverId;
             while (visited.Add(id))

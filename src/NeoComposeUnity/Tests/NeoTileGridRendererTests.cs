@@ -2893,6 +2893,35 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void PlacementRejectsASavedChildCollisionWithoutMovingTheRoot()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid",
+                BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories(),
+                new Dictionary<Type, string> { [typeof(TestComposedObject)] = ObjectClassId });
+            var layer = grid.BindWritableObjectLayer<TestAuthoredObjectLayer>(ObjectsLayerClassId, new[] { ObjectClassId });
+            var constructed = NeoGeneratedTypesSupport.CreateWritableClassValue(
+                client, ObjectClassId, Array.Empty<NeoGeneratedConstructorValue>());
+            var obj = new TestComposedObject(client, constructed, false);
+            NeoGeneratedTypesSupport.SetPlacementVector3(constructed, "Position", new NeoVector3(1, 2, 0));
+            var root = (ObjectMemberValue)client.sessionValues[obj.valueId!];
+            string positionId = root.value!["Position"];
+            var original = client.sessionValues[positionId];
+            client.SetWritableValue(NeoValueOwnership.Save, new Vector3MemberValue
+            {
+                id = positionId,
+                value = new NeoVector3Value { x = 77 },
+            });
+
+            var error = Assert.Throws<InvalidOperationException>(() => layer.Spawn(new Vector2Int(4, 5), obj));
+            StringAssert.Contains("already owned by the destination", error!.Message);
+            Assert.AreSame(root, client.sessionValues[root.id]);
+            Assert.AreSame(original, client.sessionValues[positionId]);
+            Assert.IsFalse(client.saveValues.ContainsKey(root.id));
+            Assert.AreEqual(77, ((Vector3MemberValue)client.saveValues[positionId]).value!.x);
+        }
+
+        [Test]
         public void SessionStaticClaimPreventsObjectPlacementInSave()
         {
             var data = BuildClassBackedTileGridProjectData();

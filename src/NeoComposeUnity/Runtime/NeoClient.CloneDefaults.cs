@@ -22,15 +22,102 @@ namespace NeoCompose.Runtime
             internal readonly Dictionary<string, (string parent, Member member, string path, string? key, string? identity, string? identityRoot)> Placements = new();
             internal ClonedGraph(NeoValueOwnership ownership) => Ownership = ownership;
 
+            // Each snapshot belongs to one plan. Reuse a successful check
+            // until a write or rollback changes the staged rows.
+            private int verifiedVersion = -1;
+
             internal bool IsCurrent(NeoWritePlan plan)
             {
                 if (Root is null || IdentitySensitive)
                     return false;
+                if (verifiedVersion == plan.Version)
+                    return true;
                 foreach (var row in Rows)
-                    if (!Immutable.Contains(row.Key) && !ReferenceEquals(plan.Resolve(Stores[row.Key], row.Key), row.Value))
+                    if (!Immutable.Contains(row.Key)
+                        && (!plan.Rows.TryGetValue((Stores[row.Key], row.Key), out var staged) || !ReferenceEquals(staged, row.Value)))
                         return false;
+                verifiedVersion = plan.Version;
                 return true;
             }
+        }
+
+        // A single clone already indexes its copied ids. Only multiple
+        // copies need a union.
+        private static ICollection<string>? CurrentCloneIds(NeoWritePlan plan)
+        {
+            if (plan.ClonedGraphs is not { } copies)
+                return null;
+            if (copies.Count == 1)
+                return copies[0].IsCurrent(plan) ? copies[0].Rows.Keys : null;
+            HashSet<string>? ids = null;
+            foreach (var copy in copies)
+                if (copy.IsCurrent(plan))
+                    (ids ??= new()).UnionWith(copy.Rows.Keys);
+            return ids;
+        }
+
+        // A flat authored recipe already has its resolved fields. With no
+        // nested ownership, generic placement or listeners, the only work is
+        // to give the root and each independent field a new identity.
+        private string? CloneFlatAsset(string id, ClassMember declaration)
+        {
+            const NeoValueOwnership asset = NeoValueOwnership.Asset;
+            if (candidateReplay is not null || isReplayingVirtualInstance || candidateReadPlan is not null
+                || scriptWriteBatch is not null || getterReadCapture is not null
+                || !data.values.TryGetValue(id, out var stored) || !TryGetValue(asset, id, out MemberValue? current)
+                || !ReferenceEquals(current, stored)
+                || stored is not ObjectMemberValue
+                {
+                    classId: { } classId, value.Count: 0, genericBindings: null,
+                    typeSource: null, valueType: null, copiedChangeListeners: null
+                } source
+                || !TryResolveVirtualClassChildren(id, out var fields)
+                || !TryGetCommittedOwnership(id, out var store) || store != asset
+                || ResolveClassNode(classId) is { DeclaresParam: true } or { Tracked: true }
+                || identitySensitiveExpansionRoots.Contains(id) || IsAuthoredPartialValue(id))
+                return null;
+            foreach (var link in EnumerateConstructorSettledAggregateLinks(source, declaration))
+                return null;
+            foreach (var input in EnumerateTypedConstructorReferences(source, NeoValueOwnership.Session))
+                if (!data.values.ContainsKey(input.id) || sessionValues.ContainsKey(input.id))
+                    return null;
+            string root = authoredListenerRoots.Count == 0 && PersistedData.changeListeners is not { Count: > 0 }
+                ? id : ListenerBindingRoot(id, asset);
+            if (HasInheritedListenerSlots(root, id, asset)
+                || PersistedData.changeListeners?.GetValueOrDefault(root)?.GetValueOrDefault(id) is { Count: > 0 }
+                || CopiedListenerBaseline(asset, id, out _) is { Count: > 0 })
+                return null;
+
+            // All children are direct virtual fields of this one root. Their
+            // recorded identities already give the inputs to ClonedGraphId.
+            using var hash = System.Security.Cryptography.SHA1.Create();
+            var copy = (ObjectMemberValue)FreshCopy(source, NeoGeneratedTypesSupport.NewRowId(), clonedSpine: false);
+            copy.value!.EnsureCapacity(fields.Count);
+            var rows = new List<MemberValue>(fields.Count + 1);
+            foreach (var field in fields)
+            {
+                if (TryResolveOwnedChildMember(source, declaration, field.Key) is not { } member
+                    || member.Storage == NeoMemberStorage.Immutable || ChildOwnership(member, asset) != asset
+                    || !TryGetValue(asset, field.Value, out var child)
+                    || child is not (BoolMemberValue or NumberMemberValue or StringMemberValue or SpriteMemberValue)
+                        && !(member is LookupMember && child is ArrayMemberValue)
+                    || child.valueType is not null || child.typeSource is not null || child.genericBindings is not null
+                    || !TryResolveVirtualPlacement(child.id, out var placement) || placement.rootId != id
+                    || placement.parentValueId != id || placement.schemaKey != field.Key
+                    || placement.identityRoot != id || placement.identity is not string identity
+                    || virtualFootprintByRoot.ContainsKey(child.id))
+                    return null;
+                MemberValue leaf = FreshCopy(child, VirtualValueId(copy.id, identity, hash), clonedSpine: true);
+                copy.value[field.Key] = leaf.id;
+                rows.Add(leaf);
+            }
+            rows.Add(copy);
+            // No row has an existing partition or container to inherit from.
+            foreach (MemberValue row in rows)
+                if (HasReplayCollision(row.id))
+                    return null;
+            PublishConstructedSessionRows(rows);
+            return copy.id;
         }
 
         // Only the standalone clone path calls this. A complete graph of new
@@ -44,20 +131,22 @@ namespace NeoCompose.Runtime
                 return false;
             ClonedGraph graph = plan.ClonedGraphs[0];
             if (graph.Ownership != NeoValueOwnership.Session || graph.Immutable.Count != 0
-                || graph.Rows.Count != plan.Rows.Count || !graph.IsCurrent(plan))
+                || graph.Root is null || graph.IdentitySensitive || graph.Rows.Count != plan.Rows.Count)
                 return false;
             foreach (var pair in plan.Rows)
                 if (pair.Key.ownership != NeoValueOwnership.Session || pair.Value is null
                     || pair.Value.IsRemoved || pair.Value.copiedChangeListeners is not null
                     || pair.Value is ObjectMemberValue { classId: { } classId } && ResolveClassNode(classId).Tracked
-                    || !graph.Rows.ContainsKey(pair.Key.id)
-                    || TryGetCommittedValue(pair.Key.id, out MemberValue? _))
+                    || !graph.Rows.TryGetValue(pair.Key.id, out var copy) || !ReferenceEquals(pair.Value, copy)
+                    || HasReplayCollision(pair.Key.id))
                     return false;
             var rows = new List<MemberValue>(plan.Rows.Count);
             foreach (var pair in plan.Rows)
             {
-                StampMapKeyForWrite(pair.Key.ownership, pair.Value!);
-                rows.Add(pair.Value!);
+                MemberValue row = pair.Value!;
+                if (!string.IsNullOrEmpty(row.containerId))
+                    StampMapKeyForWrite(pair.Key.ownership, row);
+                rows.Add(row);
             }
             PublishConstructedSessionRows(rows);
             return true;
@@ -66,15 +155,13 @@ namespace NeoCompose.Runtime
         private void CopyCloneDependencies(ClonedGraph graph, ClonedValueOccurrence copies)
         {
             string? Resolve(string id) => copies.ResolveIdentity(this, id);
-            var roots = new HashSet<string>();
             foreach (var copy in copies.Values)
             {
-                if (virtualFootprintByRoot.ContainsKey(copy.Key.id))
-                    roots.Add(copy.Key.id);
-                if (virtualRootByFootprintId.TryGetValue(copy.Key.id, out var root))
-                    roots.Add(root);
-            }
-            foreach (var copy in copies.Values)
+                string id = copy.Key.id;
+                if (!graph.IdentitySensitive && identitySensitiveExpansionRoots.Count != 0
+                    && (virtualFootprintByRoot.ContainsKey(id) && identitySensitiveExpansionRoots.Contains(id)
+                        || virtualRootByFootprintId.TryGetValue(id, out var root) && identitySensitiveExpansionRoots.Contains(root)))
+                    graph.IdentitySensitive = true;
                 if (graph.Immutable.Contains(copy.Value.id))
                 {
                     var row = graph.Rows[copy.Value.id];
@@ -88,15 +175,12 @@ namespace NeoCompose.Runtime
                             if (Resolve(lookup.value[index]) is { } selected)
                                 lookup.value[index] = selected;
                 }
-            foreach (var copy in copies.Values)
-                if (TryResolveVirtualPlacement(copy.Key.id, out var slot)
+                if (TryResolveVirtualPlacement(id, out var slot)
                     && copies.TryResolve((slot.parentOwnership, slot.parentValueId), out var parent)
                     && graph.Rows.ContainsKey(parent!))
                     graph.Placements[copy.Value.id] = (parent!, slot.member, slot.path, slot.schemaKey, slot.identity,
                         slot.identityRoot is not null ? Resolve(slot.identityRoot) : null);
-            foreach (string root in roots)
-                if (identitySensitiveExpansionRoots.Contains(root))
-                    graph.IdentitySensitive = true;
+            }
         }
 
         private PreparedVirtualExpansion PrepareClonedExpansion(ClonedGraph graph)

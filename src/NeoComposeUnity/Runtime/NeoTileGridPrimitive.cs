@@ -993,6 +993,10 @@ namespace NeoCompose.Runtime
             IsTileLink = isTileLink;
         }
 
+        // The placement graph owns a link for the lifetime of its list slot.
+        // Cache the declaration only. The effective store can still change.
+        internal ListMember? Collection;
+
         public string LinkValueId
         {
             get;
@@ -1350,12 +1354,10 @@ namespace NeoCompose.Runtime
         {
             NeoGridLayerLinkModel? overrideOwner = null;
             bool linked = false;
-            foreach (var link in ResolveGridLinks(null))
+            foreach (var link in CandidateLinksForLayer(layerClassId, isTileLayer))
             {
                 if (link.IsTileLink != isTileLayer || link.LayerId != layerClassId)
-                {
                     continue;
-                }
                 linked = true;
                 if (link.LayerOverrideValueId is null)
                     continue;
@@ -1413,6 +1415,16 @@ namespace NeoCompose.Runtime
             return false;
         }
 
+        // A committed placement graph already resolved every direct link in
+        // authored order. Candidate writes and dependency captures need live reads.
+        private IReadOnlyList<NeoGridLayerLinkModel> CandidateLinksForLayer(string layerId, bool tile)
+        {
+            if (client.UnobservedPlacementGraph(GridValueId) is { } graph)
+                return graph.DirectLinks.TryGetValue((layerId, tile), out var links)
+                    ? links : Array.Empty<NeoGridLayerLinkModel>();
+            return ResolveGridLinks(null);
+        }
+
         private protected NeoGridLayerLinkModel? ResolveDirectWriteTargetLink(
             string layerClassId,
             bool isTileLayer,
@@ -1424,13 +1436,11 @@ namespace NeoCompose.Runtime
             NeoGridLayerLinkModel? overrideOwner = null;
             NeoGridLayerLinkModel? tileOverlaySource = null;
             int matches = 0;
-            foreach (var link in ResolveGridLinks(null))
+            foreach (var link in CandidateLinksForLayer(layerClassId, isTileLayer))
             {
                 if (link.IsTileLink != isTileLayer || link.LayerId != layerClassId)
-                {
                     continue;
-                }
-                NeoValueOwnership? declared = ResolveCollectionOwnership(link.ListValueId);
+                NeoValueOwnership? declared = ResolveCollectionOwnership(link);
                 bool collectionHasStorage = declared is not null;
                 if (declared is null && client.TryResolveSchemaClassAllowedOwnership(link.LinkClassId, out var classOwnership))
                     declared = classOwnership;
@@ -1464,19 +1474,24 @@ namespace NeoCompose.Runtime
             return onlyMatch;
         }
 
-        internal NeoPlacementOutcome TryPlaceConstructedLayerEntry(string layerId, Vector2Int cell, NeoGeneratedClassValue entry, bool tile, NeoValueOwnership? overlayOwnership = null)
+        internal NeoPlacementOutcome TryPlaceConstructedLayerEntry(string layerId, Vector2Int cell, NeoPlacementEntry entry, bool tile,
+            NeoValueOwnership? overlayOwnership = null, NeoScript.NSGetterEvaluator.Context? aliasContext = null)
         {
             var target = ResolveDirectWriteTargetLink(layerId, tile, null, out bool ambiguous);
             if (target is null)
                 return NeoPlacementOutcome.Error(ambiguous ? "tile-grid-layer-link-ambiguous" : "tile-grid-layer-link-missing",
                     $"Grid '{GridValueId}' requires an unambiguous direct link for layer '{layerId}'.");
-            var ownership = ResolveCollectionOwnership(target.ListValueId)
-                ?? (client.TryResolveSchemaClassAllowedOwnership(target.LinkClassId, out var declared) ? declared : NeoValueOwnership.Save);
-            var context = client.CreateGetterContext(ownership);
-            var link = NeoLayerLinkRuntime.View(ResolveGeneratedClassValue(target.LinkValueId), context);
-            var overlay = overlayOwnership ?? (this is NeoTileGridPrimitive writable ? writable.WriteOwnership : NeoValueOwnership.Save);
-            return client.TryPlaceLayerEntry(link, cell, entry, tile,
-                tile && ownership == NeoValueOwnership.Asset ? overlay : null);
+            var link = ResolveGeneratedClassValue(target.LinkValueId)
+                ?? throw new NeoScript.NSGetterRuntimeError("Layer placement requires a class value with an identity.");
+            NeoValueOwnership? overlay = null;
+            if (tile)
+            {
+                var ownership = ResolveCollectionOwnership(target)
+                    ?? (client.TryResolveSchemaClassAllowedOwnership(target.LinkClassId, out var declared) ? declared : NeoValueOwnership.Save);
+                if (ownership == NeoValueOwnership.Asset)
+                    overlay = overlayOwnership ?? (this is NeoTileGridPrimitive writable ? writable.WriteOwnership : NeoValueOwnership.Save);
+            }
+            return client.TryPlaceLayerEntry(link, cell, entry, tile, overlay, aliasContext: aliasContext);
         }
 
         internal string ResolveGeneratedClassId(Type generatedType)
@@ -1982,6 +1997,8 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal NeoGridLayerLinkModel? ResolveGridLink(string linkValueId)
         {
+            if (client.UnobservedPlacementGraph(GridValueId) is { } graph)
+                return graph.Nodes.TryGetValue(linkValueId, out var node) && node.Parent is null ? node.Link : null;
             bool found = false;
             foreach (var id in ResolveGridLinkIds(null))
             {
@@ -2160,7 +2177,7 @@ namespace NeoCompose.Runtime
                     continue;
                 if (node.RootObjectId is not null)
                     build.CarriedLinkIds.Add(link.LinkValueId);
-                var ownership = ResolveCollectionOwnership(link.ListValueId);
+                var ownership = ResolveCollectionOwnership(link);
                 foreach (string id in ResolveListEntryIds(link.ListValueId, build.DependencyIds))
                 {
                     var record = ResolvePlacementRecord(
@@ -2169,6 +2186,8 @@ namespace NeoCompose.Runtime
                         CellKeyCandidates, build.DependencyIds, ownership);
                     if (record is not null)
                         build.Records.Add(record);
+                    else
+                        build.SkippedEntries = true;
                 }
             }
             return build;
@@ -2176,7 +2195,15 @@ namespace NeoCompose.Runtime
 
         internal bool HasObjectCarriedPlacements(ObjectMemberValue row, HashSet<string> dependencies)
         {
-            return HasLinks(row, new HashSet<string>());
+            var visiting = client.RentIdSet();
+            try
+            {
+                return HasLinks(row, visiting);
+            }
+            finally
+            {
+                client.ReturnIdSet(visiting);
+            }
             bool HasLinks(ObjectMemberValue owner, HashSet<string> visited)
             {
                 if (!visited.Add(owner.id))
@@ -2288,10 +2315,12 @@ namespace NeoCompose.Runtime
             return null;
         }
 
-        private NeoValueOwnership? ResolveCollectionOwnership(string listValueId)
+        private NeoValueOwnership? ResolveCollectionOwnership(NeoGridLayerLinkModel link)
         {
-            NeoValueOwnership? ownership = client.TryInferMemberForValueId(listValueId, out Member? member)
-                ? client.ConcreteDeclaredOwnership(member) : null;
+            string listValueId = link.ListValueId;
+            if (link.Collection is null && client.TryInferMemberForValueId(listValueId, out Member? member))
+                link.Collection = member as ListMember;
+            NeoValueOwnership? ownership = link.Collection is null ? null : client.ConcreteDeclaredOwnership(link.Collection);
             if (ownership is null && client.TryGetValueOwnership(listValueId, out var inherited)
                 && inherited != NeoValueOwnership.Asset)
                 ownership = inherited;
@@ -3039,8 +3068,8 @@ namespace NeoCompose.Runtime
                     return error!;
                 if (!client.HasWorldKind(classId, "object"))
                     throw new ArgumentException($"Class '{classId}' is not a placeable object.", nameof(obj));
-                client.AssertConstructedValueAdoptable(writeOwnership, obj);
-                return TrySpawnObjectReference(layerId, cell, classId!, valueId, generated!);
+                var placement = client.CheckPlacementOwnership(writeOwnership, obj);
+                return TrySpawnObjectReference(layerId, cell, classId!, valueId, generated!, placement);
             }
             catch (NeoPlacementValidationException error)
             {
@@ -3074,7 +3103,8 @@ namespace NeoCompose.Runtime
             Vector2Int cell,
             string objectClassId,
             string? objectValueId,
-            NeoGeneratedClassValue generatedObject)
+            NeoGeneratedClassValue generatedObject,
+            (NeoValueOwnership store, long? transferRevision) placement)
         {
             NeoPlacementOutcome? conflict = ObjectPlacementConflict(layerId, cell, objectClassId, objectValueId);
             if (conflict is not null)
@@ -3102,10 +3132,11 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException($"Object list '{targetLink.ListValueId}' has no List member declaration.");
             string instanceId = objectValueId!;
 
-            var plan = new NeoWritePlan(client);
+            var plan = new NeoWritePlan(client) { PlacementGridId = GridValueId };
             var objects = (NeoMemberListWritable)NeoMember.CreateWritable(
                 client, objectsMember, targetLink.ListValueId, writeOwnership);
-            client.PrepareConstructedObjectPlacement(plan, objects, generatedObject, cell, targetLink.LinkValueId);
+            var offset = client.WorldPlacementOffset(targetLink.LinkValueId).offset;
+            client.PrepareConstructedPlacement(plan, objects, generatedObject, (cell.x - offset.x, cell.y - offset.y), tile: false, placement);
             plan.ObjectInsertion = (GridValueId, layerId, targetLink.ListValueId, instanceId);
             if (Lifecycle is not null)
                 client.ValidatePlacementCandidate(plan);

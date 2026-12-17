@@ -85,11 +85,8 @@ namespace NeoCompose.Runtime.NeoScript
                 || b is object?[] { Length: 1 } last && a is string initial && last[0] is string other && other == initial;
         }
 
-        private static readonly ConditionalWeakTable<NeoClient, ComparerSchemaCache> comparerCaches = new();
-
-        private sealed class ComparerSchemaCache
+        internal sealed class ComparerSchemaCache
         {
-            internal readonly object Schema;
             internal readonly Dictionary<TypeBinding, RuntimeEquality> Equalities = new();
             internal readonly Dictionary<TypeBinding, RuntimeComparison> Comparisons = new();
             internal readonly Dictionary<TypeBinding, (TypeBinding Construction, string Member)?> ObjectComparisons = new();
@@ -106,19 +103,10 @@ namespace NeoCompose.Runtime.NeoScript
             internal readonly ConditionalWeakTable<object, NeoBuiltInComparer> CollectionComparers = new();
             internal readonly ConditionalWeakTable<object, Dictionary<System.Type, object>> HostComparers = new();
             internal readonly NeoBuiltInComparer ReferenceComparer = new(NeoBuiltInComparerKind.ReferenceEquality, NeoComparerFamilyKind.Equality, null);
-            internal ComparerSchemaCache(NeoClient client) => Schema = client.SchemaResolution;
         }
 
-        private static ComparerSchemaCache ComparerCache(Context ctx)
-        {
-            var cache = comparerCaches.GetValue(ctx.client, client => new ComparerSchemaCache(client));
-            if (!ReferenceEquals(cache.Schema, ctx.client.SchemaResolution))
-            {
-                comparerCaches.Remove(ctx.client);
-                cache = comparerCaches.GetValue(ctx.client, client => new ComparerSchemaCache(client));
-            }
-            return cache;
-        }
+        private static ComparerSchemaCache ComparerCache(Context ctx) =>
+            ctx.client.Comparers ??= new ComparerSchemaCache();
 
         private static (TypeBinding Construction, string Member)? DefaultInterface(TypeBinding type, string contract, string name, Context ctx)
         {
@@ -583,7 +571,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return box.ValueType.Head!.Type == MemberKind.String ? NeoHashes.String((string)box.Payload!) : box.IdentityKey.GetHashCode();
             object key = ReferenceKeyOf(value, ctx) ?? SequenceCollectionIdentity(value);
             if (key is string rowId)
-                return comparerCaches.TryGetValue(ctx.client, out var existing) && existing.AttachedIdentityHashes.TryGetValue(rowId, out int attached)
+                return ctx.client.Comparers is { } existing && existing.AttachedIdentityHashes.TryGetValue(rowId, out int attached)
                     ? attached : NeoHashes.String(rowId);
             ComparerCache(ctx).HasLocalIdentityHashes = true;
             return identityHashes.GetValue(key, _ => new IdentityHashValue(System.Threading.Interlocked.Increment(ref nextIdentityHash))).Value;
@@ -593,7 +581,7 @@ namespace NeoCompose.Runtime.NeoScript
         // Preserve a hash already used by a live set before assigning that row.
         private static void PreserveIdentityHash(Context ctx, object alias, string rowId)
         {
-            if (!comparerCaches.TryGetValue(ctx.client, out var cache) || !cache.HasLocalIdentityHashes)
+            if (ctx.client.Comparers is not { } cache || !cache.HasLocalIdentityHashes)
                 return;
             object key = alias is RuntimeListIdentity list ? list.origin
                 : alias is NeoGeneratedClassValue { PendingValue: NeoScriptObject pending } ? pending

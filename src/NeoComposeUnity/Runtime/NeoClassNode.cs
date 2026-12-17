@@ -289,19 +289,34 @@ namespace NeoCompose.Runtime
         internal MergedSchemaEntry? SurfaceMember(string schemaKey) =>
             surfaceIndexByKey.TryGetValue(schemaKey, out int index) ? Surface[index] : null;
 
+        // Ordering a row's stored members costs their count squared.
+        private const int SparseFieldLimit = 32;
+
+        /// <summary>
+        /// Whether a class row stores few enough of its class's
+        /// members to visit by the keys it
+        /// stores. The class indexes its members by ordinal key, so a row
+        /// that compares keys any other way is read member by member.
+        /// </summary>
+        internal bool StoresFew<T>(Dictionary<string, T> fields) =>
+            fields.Count <= SparseFieldLimit
+            && fields.Count * 2 < Surface.Count
+            && (ReferenceEquals(fields.Comparer, EqualityComparer<string>.Default)
+                || ReferenceEquals(fields.Comparer, System.StringComparer.Ordinal));
+
         /// <summary>
         /// Writes the <see cref="Surface"/> index of each member
-        /// <paramref name="schemaKeys"/> names into <paramref name="indexes"/>,
+        /// <paramref name="fields"/> names into <paramref name="indexes"/>,
         /// ascending, and returns how many it wrote. A sparse row stores few
         /// of its class's members, so a reader visits those it stores, in
         /// surface order, without probing the row for every member.
         /// </summary>
-        internal int SurfaceIndexes(Dictionary<string, string>.KeyCollection schemaKeys, System.Span<int> indexes)
+        internal int SurfaceIndexes<T>(Dictionary<string, T> fields, System.Span<int> indexes)
         {
             int count = 0;
-            foreach (string schemaKey in schemaKeys)
+            foreach (var field in fields)
             {
-                if (!surfaceIndexByKey.TryGetValue(schemaKey, out int index))
+                if (!surfaceIndexByKey.TryGetValue(field.Key, out int index))
                     continue;
                 int at = count++;
                 while (at > 0 && indexes[at - 1] > index)

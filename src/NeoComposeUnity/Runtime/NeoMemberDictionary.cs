@@ -35,6 +35,12 @@ namespace NeoCompose.Runtime
                 ReinitializeChildren();
         }
 
+        private protected override void OnWatched()
+        {
+            foreach (var child in childMembers.Values)
+                child.WatchSubtree();
+        }
+
         private protected void HoldChild(NeoMember child)
         {
             child.Hold(this);

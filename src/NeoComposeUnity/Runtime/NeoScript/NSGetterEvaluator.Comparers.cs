@@ -14,7 +14,7 @@ namespace NeoCompose.Runtime.NeoScript
     {
         // The schema lookup is the sole bridge to comparer class/member ids.
         // NeoSystemComparerClasses owns the minted class and member ids.
-        private sealed class ComparerMetadata
+        internal sealed class ComparerMetadata
         {
             internal readonly Dictionary<string, NeoSchemaClass> Classes = new(StringComparer.Ordinal);
             internal readonly Dictionary<string, (string Owner, string Operation)> Operations = new(StringComparer.Ordinal);

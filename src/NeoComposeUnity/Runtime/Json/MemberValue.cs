@@ -1712,6 +1712,14 @@ namespace NeoCompose.Runtime.Json
         [JsonIgnore]
         internal bool copiedListenersAdopted;
 
+        // A placement transfers the original graph and changes only its
+        // partition and membership. Mutable listener state stays isolated.
+        internal MemberValue ForTransfer() =>
+            changeListeners is null && changeListenerEndpoints is null && copiedChangeListeners is null
+                && comparer is null && this is not (ActionMemberValue or PartialLeafMemberValue or PayloadMemberValue)
+                ? (MemberValue)MemberwiseClone()
+                : NeoClient.CloneValueRow(this);
+
         public string id { get; set; } = null!;
         public NeoTimestamp createdAt
         {
@@ -2046,6 +2054,15 @@ namespace NeoCompose.Runtime.Json
             var view = (ObjectMemberValue)MemberwiseClone();
             view.value = fields;
             return view;
+        }
+
+        // Membership is independent of the object's fields and constructor inputs.
+        // As with ReadOnlyViewOver, never mutate the shared payload.
+        internal ObjectMemberValue WithContainer(string? id)
+        {
+            var row = (ObjectMemberValue)MemberwiseClone();
+            row.containerId = id;
+            return row;
         }
     }
 

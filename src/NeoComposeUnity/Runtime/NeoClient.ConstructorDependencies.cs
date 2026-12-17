@@ -322,6 +322,9 @@ namespace NeoCompose.Runtime
                 // resolves unbound and the walk throws mid-commit.
                 // As the server's constructor-argument ownership walk, with no
                 // owner env.
+                if (env is null && row.typeSource is null && row.genericBindings is null
+                    && !ResolveClassNode(constructor.classId).DeclaresParam)
+                    env = NeoGenericResolution.EmptyEnv;
                 env ??= row.typeSource is not null
                     ? NeoTypeSources.TypeSourcedClassRowEnv(this, row, constructor.classId)
                     : NeoGenericResolution.SlotRowEnv(this,
@@ -343,9 +346,17 @@ namespace NeoCompose.Runtime
                 }
                 if (!NeoTypeSources.ConstructorArgumentStoresRow(parameter))
                     continue;
+                var declared = NeoTypeRules.Declared(parameter);
+                // Only collections and tuples can lead to further argument ids.
+                if (declared.type is not (MemberKind.List or MemberKind.Set or MemberKind.Dictionary)
+                    && TupleTypeInfo.From(declared) is null)
+                {
+                    yield return (argumentId, declared);
+                    continue;
+                }
                 var pending = new Queue<(string id, TypeInfo type)>();
                 var visited = new HashSet<string>();
-                pending.Enqueue((argumentId, NeoTypeRules.Declared(parameter)));
+                pending.Enqueue((argumentId, declared));
                 while (pending.Count > 0)
                 {
                     var (id, type) = pending.Dequeue();

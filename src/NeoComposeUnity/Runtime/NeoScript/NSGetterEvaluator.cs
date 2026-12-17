@@ -506,8 +506,33 @@ namespace NeoCompose.Runtime.NeoScript
             ReclaimCompletedRoots(client, ctx);
         }
 
+        private Dictionary<string, (NeoValueOwnership store, JsonMember member, bool tombstone)>? detachedEntries;
+
+        internal NeoValueOwnership? DetachedStore(string id) =>
+            detachedEntries?.TryGetValue(id, out var entry) == true ? entry.store : null;
+
+        internal void Detached(string id, NeoValueOwnership store, JsonMember member, bool tombstone)
+        {
+            ReusableContext = false;
+            (detachedEntries ??= new())[id] = (store, member, tombstone);
+        }
+
         private void ReclaimCompletedRoots(NeoClient client, NSGetterEvaluator.Context ctx)
         {
+            if (detachedEntries is { Count: > 0 })
+            {
+                var removal = new NeoWritePlan(client);
+                foreach (var entry in detachedEntries)
+                {
+                    var (store, member, tombstone) = entry.Value;
+                    if (removal.Resolve(store, entry.Key) is { containerId: null }
+                        && !client.TryFindOwnedParent(store, entry.Key, out _))
+                        client.StageOwnedRemoval(removal, store, entry.Key, member, tombstone);
+                }
+                if (removal.Rows.Count != 0)
+                    removal.Commit();
+                detachedEntries = null;
+            }
             // Selection occurrences are execution-local. Escaped public handles
             // retain their fixed target through the ordinary root policy below.
             LocalSelections = null;
@@ -1943,8 +1968,12 @@ namespace NeoCompose.Runtime.NeoScript
             internal IEnumerable<object> Get(NeoValueOwnership ownership, string id)
             {
                 RowKey key = RowCacheRowKey(ownership, id);
-                if (!rows.TryGetValue(key, out var aliases))
-                    yield break;
+                return rows.TryGetValue(key, out var aliases) ? Enumerate(key, aliases) : Array.Empty<object>();
+            }
+
+            // Avoid allocating an iterator per store for every unobserved row.
+            private IEnumerable<object> Enumerate(RowKey key, List<WeakReference<object>> aliases)
+            {
                 for (int i = aliases.Count - 1; i >= 0; i--)
                     if (aliases[i].TryGetTarget(out var target))
                         yield return target;
@@ -14265,12 +14294,14 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (sourceOwnership == targetOwnership)
                 return;
-            var aliases = new List<object>();
+            List<object>? aliases = null;
             foreach (string rowId in movedRowIds)
             {
-                if (ctx.client.HasWritableValue(sourceOwnership, rowId)
+                if (!MayCacheRow(ctx, sourceOwnership, rowId)
+                    || ctx.client.HasWritableValue(sourceOwnership, rowId)
                     || !ctx.client.HasWritableValue(targetOwnership, rowId))
                     continue;
+                aliases ??= new List<object>();
                 aliases.Clear();
                 ctx.rowAliases.GetInto(sourceOwnership, rowId, aliases);
                 foreach (object alias in aliases)
@@ -14410,9 +14441,12 @@ namespace NeoCompose.Runtime.NeoScript
                 ctx.rowCacheKeysByRow.Remove(rowKey);
                 UnwrapMemo.Forget(ctx, rowId);
             }
-            foreach (object alias in ctx.rowAliases.Get(ownership, rowId))
+            var aliases = ctx.rowAliases;
+            if (!aliases.Contains(rowKey))
+                return;
+            foreach (object alias in aliases.Get(ownership, rowId))
                 RemoveRowReference(ctx, alias);
-            ctx.rowAliases.Remove(ownership, rowId);
+            aliases.Remove(ownership, rowId);
         }
 
         private static string OwnershipName(NeoValueOwnership ownership) => ownership switch

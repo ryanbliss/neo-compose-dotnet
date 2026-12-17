@@ -175,16 +175,7 @@ namespace NeoCompose.Runtime
                 {
                     return false;
                 }
-                var imports = new HashSet<string>(
-                        InternalRecordRelations.ResolveTargetIds(
-                        InternalRecordRelationKinds.WorldGridTileImport,
-                        grid.classId!));
-                ValidateLayerClass(
-                    conversion.next.classId!,
-                    link!.LayerId,
-                    imports,
-                    tile: true,
-                    scratch.compatibleLayers);
+                ValidateLayerClass(conversion.next.classId!, link!.LayerId, grid.classId!, tile: true);
                 validated.Add(new NeoValidatedTileConversion(
                     gridValueId!,
                     link.LayerId,
