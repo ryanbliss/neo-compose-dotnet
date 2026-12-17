@@ -46,7 +46,8 @@ namespace NeoCompose.Runtime
             get; private set;
         }
         internal (string gridId, string layerId, string listId, string instanceId)? ObjectInsertion;
-        internal string? ValidatedObjectInsertionGrid;
+        // The validated link order is the order published by this same plan.
+        internal int? ValidatedObjectSlot;
         internal string? PlacementGridId;
         // Collections most writes never fill are allocated on first use.
         internal HashSet<string>? UnchangedValueIds;

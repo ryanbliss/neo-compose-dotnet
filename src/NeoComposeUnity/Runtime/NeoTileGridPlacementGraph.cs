@@ -41,23 +41,16 @@ namespace NeoCompose.Runtime
 
         // The validated insertion path admits one new object without carried
         // placements. Retain existing nodes; only its subtree needs inspecting.
-        internal void InsertPlacementGraphObject(string listId, string instanceId)
+        internal void InsertPlacementGraphObject(string listId, string instanceId, int slot)
         {
             var graph = placementGraph;
             if (graph is null)
                 return;
             var parent = ObjectLinkNode(graph, listId);
-            if (parent?.Link is not { } parentLink || graph.Nodes.ContainsKey(instanceId))
+            if (parent?.Link is not { } parentLink || slot > parent.Children.Count || graph.Nodes.ContainsKey(instanceId))
             {
                 ForgetPlacementGraph();
                 return;
-            }
-            int slot = 0;
-            foreach (string id in ResolveListEntryIds(listId, null))
-            {
-                if (id == instanceId)
-                    break;
-                slot++;
             }
             int at = InsertionIndex(graph, parent, slot);
             int previousCount = graph.Ordered.Count;
@@ -66,7 +59,7 @@ namespace NeoCompose.Runtime
                 var added = CollectPlacementNode(graph, instanceId, parent,
                     new HashSet<string>(StringComparer.Ordinal) { parent.Row.id }, 1,
                     parentLink.LayerId, parentLink.LinkValueId, ResolveCollectionOwnership(listId));
-                if (added is null || graph.Ordered.Count != previousCount + 1 || slot > parent.Children.Count)
+                if (added is null || graph.Ordered.Count != previousCount + 1)
                 {
                     ForgetPlacementGraph();
                     return;
@@ -89,14 +82,14 @@ namespace NeoCompose.Runtime
         /// order, and the records match the graph.
         /// </summary>
         internal bool TryRankObjectInsertion(string listId, string instanceId, IReadOnlyList<string> entries,
-            IReadOnlyList<NeoObjectPlacementRecord> records, out int rank)
+            IReadOnlyList<NeoObjectPlacementRecord> records, out int rank, out int slot)
         {
             rank = -1;
+            slot = -1;
             if (placementGraph is not { } graph || graph.Nodes.ContainsKey(instanceId)
                 || ObjectLinkNode(graph, listId) is not { } parent
                 || parent.Children.Count != entries.Count - 1)
                 return false;
-            int slot = -1;
             int child = 0;
             for (int i = 0; i < entries.Count; i++)
             {
@@ -155,11 +148,22 @@ namespace NeoCompose.Runtime
             node.Row = row;
             graph.Dependencies.UnionWith(refresh.PlacementDependencyIds);
             graph.Dependencies.UnionWith(refresh.CarriedDependencyIds);
-            node.Position = ReadPosition(row, graph.Dependencies, null);
+            ReadTransform(node);
+            graph.TrackTransform(node);
+        }
+
+        private void ReadTransform(PlacementNode node)
+        {
+            var row = node.Row;
+            var position = FindSchemaKey(row.classId!, PositionKeyCandidates) is string positionKey
+                ? client.ResolveClassChildRow(row, positionKey) : null;
+            node.PositionRowId = position?.id;
+            node.Position = position is null ? (0, 0) : ReadVector(position) ?? (0, 0);
             node.Offset = ((node.Parent?.Offset.x ?? 0) + node.Position.x, (node.Parent?.Offset.y ?? 0) + node.Position.y);
-            node.Enabled = (node.Parent?.Enabled ?? true) && ReadEnabled(row, graph.Dependencies, graph.EnabledDependencies);
-            node.PositionRowId = client.ResolveClassChildRow(row, "Position")?.id;
-            node.EnabledRowId = client.ResolveClassChildRow(row, "Enabled")?.id;
+            var enabled = FindSchemaKey(row.classId!, EnabledKeyCandidates) is string enabledKey
+                ? client.ResolveClassChildRow(row, enabledKey) as BoolMemberValue : null;
+            node.EnabledRowId = enabled?.id;
+            node.Enabled = (node.Parent?.Enabled ?? true) && enabled?.value != false;
         }
 
         private static bool DescendsFrom(PlacementNode node, PlacementNode ancestor)
@@ -204,6 +208,19 @@ namespace NeoCompose.Runtime
             internal readonly List<PlacementNode> Ordered = new();
             internal readonly HashSet<string> Dependencies = new(StringComparer.Ordinal);
             internal readonly HashSet<string> EnabledDependencies = new(StringComparer.Ordinal);
+            // Only carried tile links consume Enabled. Track it after the
+            // subtree is known so unrelated variant edits keep the graph.
+            internal void TrackTransform(PlacementNode node)
+            {
+                if (node.PositionRowId is string position)
+                    Dependencies.Add(position);
+                if (node.CarriesTiles && node.EnabledRowId is string enabled)
+                {
+                    Dependencies.Add(enabled);
+                    EnabledDependencies.Add(enabled);
+                }
+            }
+
             internal readonly List<string> TileLayerIds = new();
             internal readonly List<string> ObjectLayerIds = new();
         }
@@ -248,18 +265,15 @@ namespace NeoCompose.Runtime
                 var node = new PlacementNode(row)
                 {
                     Link = link,
-                    Position = ReadPosition(row, graph.Dependencies, null),
-                    Enabled = ReadEnabled(row, graph.Dependencies, graph.EnabledDependencies),
-                    PositionRowId = client.ResolveClassChildRow(row, "Position")?.id,
-                    EnabledRowId = client.ResolveClassChildRow(row, "Enabled")?.id,
                     CarriesTiles = link.IsTileLink,
                 };
-                node.Offset = node.Position;
+                ReadTransform(node);
                 AddPlacementNode(graph, node);
                 visiting.Add(row.id);
                 if (!link.IsTileLink)
                     CollectPlacementMembers(graph, node, visiting, 0);
                 node.CarriesTiles |= node.Children.Exists(child => child.CarriesTiles);
+                graph.TrackTransform(node);
                 visiting.Remove(row.id);
             }
             return graph;
@@ -308,7 +322,6 @@ namespace NeoCompose.Runtime
                 Ownership = ownership,
                 RootObjectId = parent.RootObjectId,
                 ParentObjectId = parent.PlacementLayerId is null ? parent.ParentObjectId : parent.Row.id,
-                Enabled = parent.Enabled,
             };
             if (layerId is not null && node.RootObjectId is null)
             {
@@ -329,11 +342,7 @@ namespace NeoCompose.Runtime
                 }
             }
 
-            // Descendants need the accumulated origin. Position dependencies
-            // for pruned visual leaves are removed below.
-            node.Position = ReadPosition(row, null, null);
-            node.Offset = (parent.Offset.x + node.Position.x, parent.Offset.y + node.Position.y);
-            node.Enabled &= ReadEnabled(row, null, null);
+            ReadTransform(node);
 
             // Append the parent before its descendants, preserving authored
             // order across layer links. Remove it if it has no placement role.
@@ -359,10 +368,7 @@ namespace NeoCompose.Runtime
             if (!graph.Nodes.TryAdd(id, node))
                 throw new NeoPlacementValidationException("placement-owner-ambiguous", $"World object '{id}' has multiple owners.");
             node.CarriesTiles = node.Link is { IsTileLink: true } || node.Children.Exists(child => child.CarriesTiles);
-            node.PositionRowId = client.ResolveClassChildRow(row, "Position")?.id;
-            node.EnabledRowId = client.ResolveClassChildRow(row, "Enabled")?.id;
-            ReadPosition(row, graph.Dependencies, null);
-            ReadEnabled(row, graph.Dependencies, graph.EnabledDependencies);
+            graph.TrackTransform(node);
             if (node.Link is { } retainedLink)
             {
                 var ids = retainedLink.IsTileLink ? graph.TileLayerIds : graph.ObjectLayerIds;

@@ -208,7 +208,7 @@ namespace NeoCompose.Tests.OverloadParity
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "3f173f56-e009-414e-877b-4c8a943dafff");
-            var result = node.InvokeGenericStatic(new object?[] { select, witness }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), select, witness);
             return Convert.ToInt32(result);
         }
 
@@ -232,7 +232,7 @@ namespace NeoCompose.Tests.OverloadParity
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "6cdeb7e7-179a-40da-9513-077e542a8457");
-            var result = node.InvokeGenericStatic(new object?[] { u, a, c }, client.TypeArguments.Table<(T, U)>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<(T, U)>(), u, a, c);
             return Convert.ToInt32(result);
         }
 

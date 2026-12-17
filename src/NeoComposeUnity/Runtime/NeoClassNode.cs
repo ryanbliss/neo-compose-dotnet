@@ -21,6 +21,7 @@ namespace NeoCompose.Runtime
         private readonly Dictionary<string, int> surfaceIndexByKey;
         private Dictionary<string, MergedSchemaEntry>? surfaceByKeyIgnoreCase;
         private HashSet<string>? ancestorIds;
+        private Dictionary<string, string>? keysByMemberId;
         private string? generatedClassId;
         private int typeRevision;
 
@@ -46,9 +47,25 @@ namespace NeoCompose.Runtime
         // What the type-source walk has read of this class (NeoTypeSources).
         internal NeoTypeSources.ClassPlacements? typeSourcePlacements;
 
+        internal (TypeBinding Source, IReadOnlyDictionary<string, NeoGenericEnvEntry> Environment) LastSourceEnvironment;
+
         private bool checkedClosedEnvironment;
         private IReadOnlyDictionary<string, NeoGenericEnvEntry>? closedEnvironment;
         private Dictionary<Member, Member?>? closedOwnedMembers;
+
+        // Shared by every row of the class. A stored override binds its
+        // ancestor's member, even when dispatch uses the override's id.
+        internal string? KeyForChild(string memberId)
+        {
+            if (keysByMemberId is null)
+            {
+                keysByMemberId = new(Surface.Count, System.StringComparer.Ordinal);
+                foreach (var entry in Surface)
+                    if (entry.member is { } member)
+                        keysByMemberId.TryAdd(member.id, entry.schemaKey);
+            }
+            return keysByMemberId.GetValueOrDefault(memberId);
+        }
 
         // A closed named class fixes these types for every instance. Open
         // classes still need each row's stamp and its placement arguments.

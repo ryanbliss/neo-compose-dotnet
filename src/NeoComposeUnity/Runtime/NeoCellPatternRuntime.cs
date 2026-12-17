@@ -51,68 +51,17 @@ namespace NeoCompose.Runtime
                         return true;
                     }
                 case WithCenterId:
-                    {
-                        if (Array.IndexOf(offsets, Vector2Int.zero) >= 0)
-                        {
-                            result = receiver;
-                            return true;
-                        }
-                        var cells = new object?[offsets.Length + 1];
-                        cells[0] = NeoVectorValues.FromVector2Int(Vector2Int.zero);
-                        for (int i = 0; i < offsets.Length; i++)
-                            cells[i + 1] = NeoVectorValues.FromVector2Int(offsets[i]);
-                        result = Construct(cells, ctx);
-                        return true;
-                    }
+                    result = WithCenter(receiver, offsets, ctx);
+                    return true;
                 case WithoutCenterId:
-                    {
-                        if (Array.IndexOf(offsets, Vector2Int.zero) < 0)
-                        {
-                            result = receiver;
-                            return true;
-                        }
-                        var cells = new List<object?>(offsets.Length);
-                        for (int i = 0; i < offsets.Length; i++)
-                        {
-                            if (offsets[i] != Vector2Int.zero)
-                                cells.Add(NeoVectorValues.FromVector2Int(offsets[i]));
-                        }
-                        result = Construct(cells.ToArray(), ctx);
-                        return true;
-                    }
+                    result = WithoutCenter(receiver, offsets, ctx);
+                    return true;
                 case TranslateId:
-                    {
-                        Vector2Int offset = Vector(args[0], "Translate offset");
-                        if (offset == Vector2Int.zero)
-                        {
-                            result = receiver;
-                            return true;
-                        }
-                        var cells = new object?[offsets.Length];
-                        for (int i = 0; i < offsets.Length; i++)
-                            cells[i] = NeoVectorValues.FromVector2Int(Translated(offsets[i], offset));
-                        result = Construct(cells, ctx);
-                        return true;
-                    }
+                    result = Translate(receiver, offsets, ctx, Vector(args[0], "Translate offset"));
+                    return true;
                 case UnionId:
-                    {
-                        Vector2Int[] other = NeoCellPatternOffsets.Read(args[0], ctx);
-                        var seen = new HashSet<Vector2Int>();
-                        var cells = new List<object?>(offsets.Length + other.Length);
-                        Add(offsets);
-                        Add(other);
-                        result = Construct(cells.ToArray(), ctx);
-                        return true;
-
-                        void Add(Vector2Int[] source)
-                        {
-                            for (int i = 0; i < source.Length; i++)
-                            {
-                                if (seen.Add(source[i]))
-                                    cells.Add(NeoVectorValues.FromVector2Int(source[i]));
-                            }
-                        }
-                    }
+                    result = Union(offsets, ctx, args[0]);
+                    return true;
                 default:
                     throw new InvalidOperationException($"Cell pattern native member '{memberId}' has no implementation.");
             }
@@ -120,6 +69,65 @@ namespace NeoCompose.Runtime
 
         // The construction site every helper result shares.
         private static readonly object ConstructSite = new();
+
+        internal static object? WithCenter(object? receiver, Vector2Int[] offsets, NSGetterEvaluator.Context ctx)
+        {
+            if (Array.IndexOf(offsets, Vector2Int.zero) >= 0)
+            {
+                return receiver;
+            }
+            var cells = new object?[offsets.Length + 1];
+            cells[0] = NeoVectorValues.FromVector2Int(Vector2Int.zero);
+            for (int i = 0; i < offsets.Length; i++)
+                cells[i + 1] = NeoVectorValues.FromVector2Int(offsets[i]);
+            return Construct(cells, ctx);
+        }
+
+        internal static object? WithoutCenter(object? receiver, Vector2Int[] offsets, NSGetterEvaluator.Context ctx)
+        {
+            if (Array.IndexOf(offsets, Vector2Int.zero) < 0)
+            {
+                return receiver;
+            }
+            var cells = new List<object?>(offsets.Length);
+            for (int i = 0; i < offsets.Length; i++)
+            {
+                if (offsets[i] != Vector2Int.zero)
+                    cells.Add(NeoVectorValues.FromVector2Int(offsets[i]));
+            }
+            return Construct(cells.ToArray(), ctx);
+        }
+
+        internal static object? Translate(object? receiver, Vector2Int[] offsets, NSGetterEvaluator.Context ctx, Vector2Int offset)
+        {
+            if (offset == Vector2Int.zero)
+            {
+                return receiver;
+            }
+            var cells = new object?[offsets.Length];
+            for (int i = 0; i < offsets.Length; i++)
+                cells[i] = NeoVectorValues.FromVector2Int(Translated(offsets[i], offset));
+            return Construct(cells, ctx);
+        }
+
+        internal static object? Union(Vector2Int[] offsets, NSGetterEvaluator.Context ctx, object? otherPattern)
+        {
+            Vector2Int[] other = NeoCellPatternOffsets.Read(otherPattern, ctx);
+            var seen = new HashSet<Vector2Int>();
+            var cells = new List<object?>(offsets.Length + other.Length);
+            Add(offsets);
+            Add(other);
+            return Construct(cells.ToArray(), ctx);
+
+            void Add(Vector2Int[] source)
+            {
+                for (int i = 0; i < source.Length; i++)
+                {
+                    if (seen.Add(source[i]))
+                        cells.Add(NeoVectorValues.FromVector2Int(source[i]));
+                }
+            }
+        }
 
         private static object Construct(object?[] offsets, NSGetterEvaluator.Context ctx)
         {
@@ -139,7 +147,7 @@ namespace NeoCompose.Runtime
                 evaluateFieldValues: null, replayContext: false)!;
         }
 
-        private static Vector2Int Translated(Vector2Int offset, Vector2Int by) =>
+        internal static Vector2Int Translated(Vector2Int offset, Vector2Int by) =>
             new(Coordinate((long)offset.x + by.x, "Translated cell.x"), Coordinate((long)offset.y + by.y, "Translated cell.y"));
 
         private static int Coordinate(long value, string name)

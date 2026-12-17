@@ -19,7 +19,7 @@ namespace NeoCompose.Runtime
                 return NeoPlacementOutcome.Error("placement-class-invalid", "TrySpawn requires a NeoObject parent and a NeoObjectBase child.");
             try
             {
-                var collection = NeoGeneratedTypesSupport.AsWritable(parent.BackingNode, parent.StorageOwnership)
+                var collection = parent.WritableBackingNode
                     .Get<NeoMemberList>("Children");
                 if (collection is not NeoMemberListWritable list || list.ownership == NeoValueOwnership.Asset)
                     throw new InvalidOperationException("Cannot spawn into immutable Children.");
@@ -74,7 +74,7 @@ namespace NeoCompose.Runtime
                 if (!compatible)
                     return NeoPlacementOutcome.Error("placement-layer-incompatible", $"Class '{entry.classId}' is not compatible with layer '{layerId}'.");
                 string collectionKey = tile ? "Tiles" : "Objects";
-                var collection = NeoGeneratedTypesSupport.AsWritable(link.BackingNode, link.StorageOwnership)
+                var collection = link.WritableBackingNode
                     .Get<NeoMemberList>(collectionKey);
                 if (collection.ownership == NeoValueOwnership.Asset && tile && tileOverlayOwnership is NeoValueOwnership.Save or NeoValueOwnership.Session)
                     return TryPlaceConstructedTileOverlay(link, collection, entry, cell, layerId, tileOverlayOwnership.Value, aliasContext);
@@ -126,27 +126,8 @@ namespace NeoCompose.Runtime
                 if (gridId is null)
                     using (ReadCandidate(plan))
                         ValidateDetachedLayerLink(linkId, tile);
-                // A lifecycle hook must see a validated candidate. This probe
-                // must not register a second cache insertion when Commit validates
-                // the final plan, nor leave speculative cache state after rejection.
                 if (grid?.Lifecycle is not null || preparedPlan is not null)
-                {
-                    var validation = plan.Open();
-                    try
-                    {
-                        using (ReadCandidate(plan))
-                            ValidateWritePlan(plan);
-                    }
-                    finally
-                    {
-                        plan.Rollback(validation);
-                        plan.ValidatedObjectInsertionGrid = null;
-                        plan.ValidatedObjectRefreshes = null;
-                        plan.ValidatedTileConversions = null;
-                        plan.PreparedObjectLayers = null;
-                        plan.PreparedTileLayers = null;
-                    }
-                }
+                    ValidatePlacementCandidate(plan);
                 if (grid?.Lifecycle is not null)
                     grid.BeforeLinkPlacement(linkId, layerId, cell, entry, tile);
                 RetargetPlacementAliases(plan, aliasContext);
@@ -157,6 +138,27 @@ namespace NeoCompose.Runtime
             catch (NeoPlacementValidationException error)
             {
                 return NeoPlacementOutcome.Error(error.ErrorCode, error.Message);
+            }
+        }
+
+        // Lifecycle hooks must see a valid placement. Commit validates the final
+        // plan again, so only that pass can publish index changes.
+        internal void ValidatePlacementCandidate(NeoWritePlan plan)
+        {
+            var validation = plan.Open();
+            try
+            {
+                using (ReadCandidate(plan))
+                    ValidateWritePlan(plan);
+            }
+            finally
+            {
+                plan.Rollback(validation);
+                plan.ValidatedObjectSlot = null;
+                plan.ValidatedObjectRefreshes = null;
+                plan.ValidatedTileConversions = null;
+                plan.PreparedObjectLayers = null;
+                plan.PreparedTileLayers = null;
             }
         }
 
@@ -251,8 +253,7 @@ namespace NeoCompose.Runtime
                 var payload = NeoValueWritePayload.FromValueReference(id, entry);
                 plan.AfterCommit(() => payload.RetargetMovedReference(this, collection.EntryMember, importedId, ownership));
             }
-            using (ReadCandidate(plan))
-                ValidateWritePlan(plan);
+            ValidatePlacementCandidate(plan);
             grid.BeforeLinkPlacement(link.valueId!, layerId, cell, entry, true);
             RetargetPlacementAliases(plan, aliasContext);
             plan.Commit();

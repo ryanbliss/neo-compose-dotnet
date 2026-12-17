@@ -7973,30 +7973,37 @@ namespace NeoCompose.Runtime
                 return System.Array.Empty<string>();
 
             var members = new List<string>();
-            var seen = new HashSet<string>();
-            CollectLiveMembers(authoredEntriesByContainer, containerValueId, seen, members);
-            CollectLiveMembers(virtualEntriesByContainer, containerValueId, seen, members);
-            if (AttachedUserClient is { } userClient)
-                CollectLiveMembers(userClient.virtualEntriesByContainer, containerValueId, seen, members);
-            CollectLiveMembers(saveEntriesByContainer, containerValueId, seen, members, NeoValueOwnership.Save);
-            CollectLiveMembers(sessionEntriesByContainer, containerValueId, seen, members, NeoValueOwnership.Session);
-            CollectLiveMembers(userSource.userEntriesByContainer, containerValueId, seen, members, NeoValueOwnership.User);
-            if (candidateReplay is not null)
+            var seen = RentIdSet();
+            try
             {
-                CollectLiveMembers(candidateReplay.ContainerMembers, containerValueId, seen, members);
-                CollectLiveMembers(candidateReplay.VirtualContainerMembers, containerValueId, seen, members);
-            }
-            if (candidateReadPlan is not null)
-            {
-                foreach (string memberId in candidateReadPlan.ContainerCandidates(containerValueId))
+                CollectLiveMembers(authoredEntriesByContainer, containerValueId, seen, members);
+                CollectLiveMembers(virtualEntriesByContainer, containerValueId, seen, members);
+                if (AttachedUserClient is { } userClient)
+                    CollectLiveMembers(userClient.virtualEntriesByContainer, containerValueId, seen, members);
+                CollectLiveMembers(saveEntriesByContainer, containerValueId, seen, members, NeoValueOwnership.Save);
+                CollectLiveMembers(sessionEntriesByContainer, containerValueId, seen, members, NeoValueOwnership.Session);
+                CollectLiveMembers(userSource.userEntriesByContainer, containerValueId, seen, members, NeoValueOwnership.User);
+                if (candidateReplay is not null)
                 {
-                    if (!seen.Add(memberId))
-                        continue;
-                    MemberValue? row = ResolveValueRow(memberId);
-                    if (row is null || row.IsRemoved || row.containerId != containerValueId)
-                        continue;
-                    members.Add(memberId);
+                    CollectLiveMembers(candidateReplay.ContainerMembers, containerValueId, seen, members);
+                    CollectLiveMembers(candidateReplay.VirtualContainerMembers, containerValueId, seen, members);
                 }
+                if (candidateReadPlan is not null)
+                {
+                    foreach (string memberId in candidateReadPlan.ContainerCandidates(containerValueId))
+                    {
+                        if (!seen.Add(memberId))
+                            continue;
+                        MemberValue? row = ResolveValueRow(memberId);
+                        if (row is null || row.IsRemoved || row.containerId != containerValueId)
+                            continue;
+                        members.Add(memberId);
+                    }
+                }
+            }
+            finally
+            {
+                ReturnIdSet(seen);
             }
             members.Sort(order ?? System.StringComparer.Ordinal);
             return members;
@@ -11461,9 +11468,8 @@ namespace NeoCompose.Runtime
             Queue<string> pending,
             CollectionMembership membership)
         {
-            foreach (var member in ValueInferenceIndex.StaticMembers)
-                if (ResolveStaticOwnership(member) == ownership
-                    && TryResolveStaticBinding(member.id, out _, out _, out string? target))
+            foreach (var member in ValueInferenceIndex.StaticMembers(this, ownership))
+                if (TryResolveStaticBinding(member, ownership, out string? target))
                     staticRoots.Add(target);
             foreach (var root in ConstructionRoots(ownership))
                 staticRoots.Add(root.valueId);
@@ -11649,15 +11655,9 @@ namespace NeoCompose.Runtime
             // selected Save/Session binding layer so a rebound graph remains
             // live while an overwritten or tombstoned target becomes eligible
             // for ordinary orphan collection.
-            foreach (Member staticMember in ValueInferenceIndex.StaticMembers)
+            foreach (Member staticMember in ValueInferenceIndex.StaticMembers(this, ownership))
             {
-                if (ResolveStaticOwnership(staticMember) != ownership)
-                    continue;
-                if (TryResolveStaticBinding(
-                        staticMember.id,
-                        out _,
-                        out _,
-                        out string? staticValueId))
+                if (TryResolveStaticBinding(staticMember, ownership, out string? staticValueId))
                 {
                     MarkReachableValue(
                         ownership,

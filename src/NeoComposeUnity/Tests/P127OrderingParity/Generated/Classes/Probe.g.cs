@@ -158,7 +158,7 @@ namespace NeoCompose.Tests.P127OrderingParity
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "a9955db5-942d-42ac-b359-403c5693d41f");
-            var result = node.InvokeGenericStatic(new object?[] { values }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(values));
             return NeoSequences.ReadEnumerable<T>(client, result, NeoSequences.ElementType<T>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, resultSequenceElement, "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories); }) ?? throw new InvalidOperationException("Required sequence returned null.");
         }
 
@@ -510,7 +510,7 @@ namespace NeoCompose.Tests.P127OrderingParity
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "27a57487-5b2e-48b0-b4c7-467e3ce4c69a");
-            var result = node.InvokeGenericStatic(new object?[] { l }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(l));
             return (string)result!;
         }
 
@@ -518,7 +518,7 @@ namespace NeoCompose.Tests.P127OrderingParity
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "fbaa7e97-5635-443d-b1a7-3b568f335931");
-            var result = node.InvokeGenericStatic(new object?[] { l }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(l));
             return (string)result!;
         }
 

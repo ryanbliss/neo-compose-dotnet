@@ -69,7 +69,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             {
                 var client = TestProjectNeo.RequireInstance().Client;
                 var node = NeoMemberNSFunction.GetOrCreateStatic(client, "7893fe1f-2242-4b89-8803-f5e7f208bbac");
-                var result = node.InvokeGenericStatic(new object?[] { v, rOut }, client.TypeArguments.Table<System.ValueTuple<T>>());
+                var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), v, rOut);
                 return (bool)result!;
             }
 
@@ -83,7 +83,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "bf0980fa-8553-4ece-a24e-484078b259e9");
-            var result = node.InvokeGenericStatic(new object?[] { s }, client.TypeArguments.Table<(S, O)>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<(S, O)>(), (object?)(s));
             return Convert.ToInt32(result);
         }
 

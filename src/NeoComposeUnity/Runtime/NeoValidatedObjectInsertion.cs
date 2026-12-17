@@ -116,14 +116,14 @@ namespace NeoCompose.Runtime
             // warmed both from committed rows before preparing its plan.
             if (!objectLayers.TryGetValue(layerId, out var index) || index.ById.ContainsKey(added.InstanceId))
                 return false;
-            if (!primitive.TryRankObjectInsertion(listId, added.InstanceId, entries, index.Records, out int insertedAt))
+            if (!primitive.TryRankObjectInsertion(listId, added.InstanceId, entries, index.Records, out int insertedAt, out int linkSlot))
                 return false;
             foreach (var cell in added.Footprint)
                 if (index.CandidatesByCell.TryGetValue(cell, out var occupants) && occupants.Count != 0)
                     throw Occupied(layerId, added.InstanceId, occupants[0].InstanceId, cell);
 
             added = WithOrder(added, insertedAt);
-            plan.ValidatedObjectInsertionGrid = primitive.GridValueId;
+            plan.ValidatedObjectSlot = linkSlot;
             plan.AfterCommit(() =>
             {
                 // Membership order is the layer's enumeration order. Shift only the following

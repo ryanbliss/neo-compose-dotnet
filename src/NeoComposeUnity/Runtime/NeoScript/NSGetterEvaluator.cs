@@ -1121,13 +1121,13 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 get;
             }
-            private Dictionary<string, IReadOnlyDictionary<string, NeoGenericEnvEntry>>? genericEnvironmentCacheStore;
+            private Dictionary<(string classId, NeoValueOwnership? ownership, string rowId), IReadOnlyDictionary<string, NeoGenericEnvEntry>>? genericEnvironmentCacheStore;
             // Most invocations never resolve a receiver-bound generic
             // signature, so the cache is created on first use. Frames forked
             // before that keep their own; the resolution is a pure function
             // of the receiver, so a miss only repeats work.
-            internal Dictionary<string, IReadOnlyDictionary<string, NeoGenericEnvEntry>>
-                genericEnvironmentCache => genericEnvironmentCacheStore ??= new(System.StringComparer.Ordinal);
+            internal Dictionary<(string classId, NeoValueOwnership? ownership, string rowId), IReadOnlyDictionary<string, NeoGenericEnvEntry>>
+                genericEnvironmentCache => genericEnvironmentCacheStore ??= new();
             internal NeoScriptAllocationTracker allocationTracker
             {
                 get; private set;
@@ -1222,7 +1222,7 @@ namespace NeoCompose.Runtime.NeoScript
                 Dictionary<(string classId, string schemaKey), string?>? callableDispatchCache = null,
                 Dictionary<RowKey, HashSet<RowCacheKey>>? rowCacheKeysByRow = null,
                 Dictionary<
-                    string,
+                    (string classId, NeoValueOwnership? ownership, string rowId),
                     IReadOnlyDictionary<string, NeoGenericEnvEntry>>?
                     genericEnvironmentCache = null,
                 IReadOnlyList<string>? constructionStack = null)

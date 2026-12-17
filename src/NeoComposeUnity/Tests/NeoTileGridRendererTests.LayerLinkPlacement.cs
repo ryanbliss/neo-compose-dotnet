@@ -83,7 +83,14 @@ namespace NeoCompose.Tests
                 return;
             }
 
+            var writable = native ? null : link.WritableBackingNode;
             Place();
+            if (writable is not null)
+            {
+                Assert.That(client.TryGetNode(writable.RegistryKey, out var current), Is.True);
+                Assert.That(current, Is.SameAs(writable),
+                    "A fresh writable view per placement leaves another holder on the shared list.");
+            }
             NeoValueOwnership expected = storage == NeoMemberStorage.Save ? NeoValueOwnership.Save : NeoValueOwnership.Session;
             Assert.AreEqual(expected, entry.ValueOwnership);
             Assert.IsTrue(client.TryGetValue(expected, entryId, out ObjectMemberValue? placed));

@@ -102,7 +102,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         int R23WIW.G<X>()
         {
-            var result = InvokeGenericFunction("G", client.TypeArguments.Table<System.ValueTuple<X>>(), new object?[] { });
+            var result = InvokeGenericFunction("G", client.TypeArguments.Table<System.ValueTuple<X>>());
             return Convert.ToInt32(result);
         }
 

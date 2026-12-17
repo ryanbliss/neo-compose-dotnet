@@ -38,7 +38,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "32ebe5e5-1a58-4e6a-ac7f-5382f1ae2628");
-            var result = node.InvokeGenericStatic(new object?[] { x }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(x));
             return Convert.ToInt32(result);
         }
 
@@ -46,7 +46,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "680d57f9-b5be-438d-9c19-8f1df43268e1");
-            var result = node.InvokeGenericStatic(new object?[] { x }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(x));
             return (bool)result!;
         }
 
@@ -54,7 +54,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "c4aebef1-a1f7-4a4a-b1d5-742700dbcb68");
-            var result = node.InvokeGenericStatic(new object?[] { x }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(x));
             return (bool)result!;
         }
 
@@ -62,7 +62,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "8f191c91-6880-4f7f-b048-edba3888184f");
-            var result = node.InvokeGenericStatic(new object?[] { x }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(x));
             return (bool)result!;
         }
 
@@ -70,7 +70,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "c126bac1-8b2b-44a0-8505-fbd84f1d32ee");
-            var result = node.InvokeGenericStatic(new object?[] { x }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(x));
             return (bool)result!;
         }
 
@@ -78,7 +78,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "4edda2fe-0879-4db7-8be7-5d5ffaa7e783");
-            var result = node.InvokeGenericStatic(new object?[] { x }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(x));
             return (string)result!;
         }
 
@@ -86,7 +86,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "f2917d65-39c6-44ea-9004-ea428fa1c004");
-            var result = node.InvokeGenericStatic(new object?[] { x }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(x));
             return (string)result!;
         }
 

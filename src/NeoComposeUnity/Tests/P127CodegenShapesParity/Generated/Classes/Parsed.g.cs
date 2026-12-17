@@ -68,7 +68,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             {
                 var client = TestProjectNeo.RequireInstance().Client;
                 var node = NeoMemberNSFunction.GetOrCreateStatic(client, "18062154-f088-4a36-b8fd-bd5f81b73fb4");
-                var result_ = node.InvokeGenericStatic(new object?[] { items, resultOut }, client.TypeArguments.Table<System.ValueTuple<T>>());
+                var result_ = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), items, resultOut);
                 return (bool)result_!;
             }
 

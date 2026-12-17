@@ -745,7 +745,7 @@ namespace NeoCompose.Tests
             Assert.That(placed.Ok, Is.True, placed.Message);
             Assert.That(client.TryGetValueOwnership(tile.valueId!, out var ownership), Is.True);
             Assert.That(ownership, Is.EqualTo(NeoValueOwnership.Session));
-            Assert.That(client.ScriptGridQueries.Invoke("system_c9a358ad-96ee-5c93-8321-73d5a546e0fe", layer, new object?[] { tile }), Is.True);
+            Assert.That(client.ScriptGridQueries.LayerOperations(layer, tile: true, link: false).Remove(tile), Is.True);
             Assert.That(layer.GetTile(cell), Is.Null);
         }
 

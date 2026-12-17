@@ -38,6 +38,40 @@ namespace NeoCompose.Runtime.NeoScript
             return buffers[arity];
         }
 
+        internal static object?[] RentWith(object? arg0)
+        {
+            var args = Rent(1);
+            args[0] = arg0;
+            return args;
+        }
+
+        internal static object?[] RentWith(object? arg0, object? arg1)
+        {
+            var args = Rent(2);
+            args[0] = arg0;
+            args[1] = arg1;
+            return args;
+        }
+
+        internal static object?[] RentWith(object? arg0, object? arg1, object? arg2)
+        {
+            var args = Rent(3);
+            args[0] = arg0;
+            args[1] = arg1;
+            args[2] = arg2;
+            return args;
+        }
+
+        internal static object?[] RentWith(object? arg0, object? arg1, object? arg2, object? arg3)
+        {
+            var args = Rent(4);
+            args[0] = arg0;
+            args[1] = arg1;
+            args[2] = arg2;
+            args[3] = arg3;
+            return args;
+        }
+
         internal static void Return(object?[] args)
         {
             int arity = args.Length;

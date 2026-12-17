@@ -369,7 +369,29 @@ namespace NeoCompose.Runtime
             private readonly ProjectData data;
             private Dictionary<string, HashSet<string>>? schemaKeysByMember;
             private Dictionary<string, List<ObjectMemberValue>>? objectRowsByField;
-            internal readonly List<Member> StaticMembers = new();
+            private Dictionary<NeoValueOwnership, List<Member>>? staticMembers;
+
+            // Ownership belongs to the loaded schema. Only the target of each
+            // binding can change between reachability walks.
+            internal IReadOnlyList<Member> StaticMembers(NeoClient client, NeoValueOwnership ownership)
+            {
+                if (staticMembers is null)
+                {
+                    var groups = new Dictionary<NeoValueOwnership, List<Member>>();
+                    foreach (var member in data.members.Values)
+                    {
+                        if (member.Modifier != NeoMemberModifierKind.Static || NeoExtensionRuntime.Descriptor(member) is not null)
+                            continue;
+                        var scope = client.ResolveStaticOwnership(member);
+                        if (!groups.TryGetValue(scope, out var group))
+                            groups.Add(scope, group = new List<Member>());
+                        group.Add(member);
+                    }
+                    staticMembers = groups;
+                }
+                return staticMembers.TryGetValue(ownership, out var entries) ? entries : Array.Empty<Member>();
+            }
+
             internal readonly Dictionary<string, Member> Members = new(StringComparer.Ordinal);
             internal readonly Dictionary<string, bool> Partials = new(StringComparer.Ordinal);
             internal readonly Dictionary<string, List<Member>> MembersByValueId = new(StringComparer.Ordinal);
@@ -427,8 +449,6 @@ namespace NeoCompose.Runtime
                 // by the ordinary inference path, including ambiguous references.
                 foreach (Member member in data.members.Values)
                 {
-                    if (member.Modifier == NeoMemberModifierKind.Static && NeoExtensionRuntime.Descriptor(member) is null)
-                        StaticMembers.Add(member);
                     if (member.valueId != null)
                     {
                         Members.TryAdd(member.valueId, member);

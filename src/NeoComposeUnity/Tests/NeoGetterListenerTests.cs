@@ -87,6 +87,35 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void SharedGetterWatchTracksIndividualFieldsAndLastDisposal()
+        {
+            using var fixture = Build(data =>
+            {
+                data.values["watcher-left"].containerId = "value-watcher";
+                data.values["watcher-right"].containerId = "value-watcher";
+            });
+            using var node = new NeoMemberClassWritable(fixture.client, "member-watcher", "value-watcher", NeoValueOwnership.Save);
+            using var view = new GetterWatchView(fixture.client, node);
+            var calls = new List<string>();
+            using var first = view.Watch("Sum", _ => calls.Add("first"));
+            using var second = view.Watch("Sum", _ => calls.Add("second"));
+            using var other = view.Watch("Value", _ => calls.Add("other"));
+            var right = node.Get<NeoMemberIntWritable>("Right");
+            right.Set(1);
+            first.Dispose();
+            right.Set(2);
+            second.Dispose();
+            right.Set(3);
+            node.Get<NeoMemberIntWritable>("Left").Set(4);
+            CollectionAssert.AreEqual(new[] { "first", "second", "second", "other" }, calls);
+            other.Dispose();
+            Assert.That(fixture.client.WatchesGetters("value-watcher"), Is.False);
+            using var again = view.Watch("Sum", _ => calls.Add("again"));
+            right.Set(4);
+            Assert.That(calls[calls.Count - 1], Is.EqualTo("again"));
+        }
+
+        [Test]
         public void RepeatedInvalidationReclaimsDeadReadersAndPreservesOtherSubscriptions()
         {
             using var fixture = Build(data =>
@@ -185,12 +214,19 @@ namespace NeoCompose.Tests
                 new NeoGeneratedConstructorValue("Right", "member-right", 0));
             using var view = new GetterWatchView(fixture.client, constructed);
             var heard = new List<int>();
+            string originalId = view.valueId!;
             var subscription = view.Watch("Sum", value => heard.Add(value));
-            fixture.client.save.SetSerializedValue("Watcher", NeoValueWritePayload.FromValueReference(view.valueId!, view));
+            Assert.That(fixture.client.WatchesGetters(originalId), Is.True);
+            fixture.client.save.SetSerializedValue("Watcher", NeoValueWritePayload.FromValueReference(originalId, view));
+            string adoptedId = view.valueId!;
+            Assert.That(view.WritableBackingNode, Is.Not.SameAs(constructed));
+            Assert.That(fixture.client.WatchesGetters(adoptedId), Is.True);
             heard.Clear();
             view.WritableBackingNode.Get<NeoMemberIntWritable>("Left").Set(3);
             CollectionAssert.AreEqual(new[] { 3 }, heard);
             subscription.Dispose();
+            Assert.That(fixture.client.WatchesGetters(originalId), Is.False);
+            Assert.That(fixture.client.WatchesGetters(adoptedId), Is.False);
             view.WritableBackingNode.Get<NeoMemberIntWritable>("Left").Set(4);
             CollectionAssert.AreEqual(new[] { 3 }, heard);
         }

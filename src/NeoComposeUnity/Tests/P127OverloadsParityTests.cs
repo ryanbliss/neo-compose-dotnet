@@ -246,8 +246,8 @@ namespace NeoCompose.Tests
             TypeInfo[] required = { new PrimitiveTypeInfo { type = MemberKind.String, required = true } };
             for (int i = 0; i < 2; i++)
             {
-                Assert.That(function.InvokeGenericStatic(new object?[] { "s", null }, nullable), Is.EqualTo(1));
-                AssertNullArgument(() => function.InvokeGenericStatic(new object?[] { "s", null }, required),
+                Assert.That(function.InvokeGenericStatic(nullable, "s", null), Is.EqualTo(1));
+                AssertNullArgument(() => function.InvokeGenericStatic(required, "s", null),
                     "Function 'G' was passed null for non-nullable parameter 'x'.");
             }
         }
@@ -264,7 +264,7 @@ namespace NeoCompose.Tests
             };
             using var client = NeoTestSaveStack.ClientFromSchema(schema, assumeCurrentSchema: false);
             var function = NeoMemberNSFunction.GetOrCreateStatic(client, member.id);
-            Assert.That(function.InvokeGenericStatic(new object?[] { "s" }, new TypeInfo[] { new PrimitiveTypeInfo { type = MemberKind.String, required = true } }), Is.Null);
+            Assert.That(function.InvokeGenericStatic(new TypeInfo[] { new PrimitiveTypeInfo { type = MemberKind.String, required = true } }, "s"), Is.Null);
         }
 
         [TestCase(false)]
@@ -277,9 +277,9 @@ namespace NeoCompose.Tests
             var function = NeoMemberNSFunction.GetOrCreateStatic(client, owner.schema["F"]);
             TypeInfo[] typeArguments = { new PrimitiveTypeInfo { type = MemberKind.String, required = true } };
             if (omitted)
-                Assert.That(function.InvokeGenericStatic(Array.Empty<object?>(), typeArguments), Is.True);
+                Assert.That(function.InvokeGenericStatic(typeArguments), Is.True);
             else
-                AssertNullArgument(() => function.InvokeGenericStatic(new object?[] { null }, typeArguments),
+                AssertNullArgument(() => function.InvokeGenericStatic(typeArguments, (object?)null),
                     "Function 'F' was passed null for non-nullable parameter 'x'.");
             var signature = NeoNSFunctionRuntime.ResolveSignature(client, owner.schema["F"]);
             Assert.That(((FunctionArgumentTypeInfo)signature.BoundSignatures!.ArgumentTypes[0]).defaultValue!.isDefault, Is.True);

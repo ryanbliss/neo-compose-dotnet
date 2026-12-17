@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 #nullable enable
 using System;
+using UnityEngine;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
 
@@ -22,10 +23,15 @@ namespace NeoCompose.Runtime
                 return false;
             var cell = NeoGeneratedTypesSupport.ReadVector2IntValue(args[0])
                 ?? throw new NSGetterRuntimeError("Placement cell must be a Vector2Int.");
+            if (memberId == TrySpawnChildId)
+            {
+                result = SpawnChild(receiver, cell, args[1], ctx);
+                return true;
+            }
             NSGetterEvaluator.TrackPlacementAlias(args[1], ctx);
             string? entryId = NSGetterEvaluator.FindRowReference(args[1], ctx, observe: false)?.valueId
                 ?? (args[1] as INeoValueReference)?.valueId;
-            if (memberId != TrySpawnChildId && entryId is not null && ctx.client.PendingScriptWrites is { } batch
+            if (entryId is not null && ctx.client.PendingScriptWrites is { } batch
                 && batch.TryGetEntryParent(entryId, out string? pendingParent) && pendingParent is null)
             {
                 NeoPlacementOutcome outcome;
@@ -65,11 +71,17 @@ namespace NeoCompose.Runtime
             ctx.client.CommitScriptWritesForGrid();
             NeoGeneratedClassValue link = View(receiver, ctx);
             NeoGeneratedClassValue entry = View(args[1], ctx);
-            NeoPlacementOutcome placed = memberId == TrySpawnChildId
-                ? ctx.client.TrySpawnChild(link, cell, entry, ctx)
-                : ctx.client.TryPlaceLayerEntry(link, cell, entry, memberId == TrySetId, aliasContext: ctx);
+            NeoPlacementOutcome placed = ctx.client.TryPlaceLayerEntry(link, cell, entry, memberId == TrySetId, aliasContext: ctx);
             result = ConstructResult(placed, ctx);
             return true;
+        }
+
+        internal static object SpawnChild(object? receiver, Vector2Int cell, object? obj, NSGetterEvaluator.Context ctx)
+        {
+            NSGetterEvaluator.TrackPlacementAlias(obj, ctx);
+            ctx.client.CommitScriptWritesForGrid();
+            var outcome = ctx.client.TrySpawnChild(View(receiver, ctx), cell, View(obj, ctx), ctx);
+            return ConstructResult(outcome, ctx);
         }
 
         private sealed class RejectedPlacement : Exception

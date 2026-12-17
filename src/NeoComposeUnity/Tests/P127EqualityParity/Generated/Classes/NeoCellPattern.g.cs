@@ -300,8 +300,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         /// </summary>
         public IReadOnlyList<Vector2Int> Cells(Vector2Int origin)
         {
-            var result = client.ScriptGridQueries.Invoke("system_c72d9b09-fc4c-55db-b763-f1954a536069", this, new object?[] { origin });
-            return NeoGeneratedTypesSupport.ReadScriptList<Vector2Int>(result, resultEntry => { var resolvedVector = NeoGeneratedTypesSupport.ReadVector2IntValue(resultEntry); return resolvedVector ?? throw new InvalidOperationException("NSFunction returned null for a required Vector2Int value."); });
+            return PatternCells(origin);
         }
 
         /// <summary>
@@ -309,8 +308,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         /// </summary>
         public bool Contains(Vector2Int offset)
         {
-            var result = client.ScriptGridQueries.Invoke("system_65a16908-05a6-52f9-a467-4e37e95ba0be", this, new object?[] { offset });
-            return (bool)result!;
+            return PatternContains(offset);
         }
 
         /// <summary>
@@ -318,7 +316,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         /// </summary>
         public IReadOnlyNeoCellPattern Translate(Vector2Int offset)
         {
-            var result = client.ScriptGridQueries.Invoke("system_efc67858-0c95-573f-a8a9-d7e07d0a1d55", this, new object?[] { offset });
+            var result = PatternTranslate(offset);
             return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoCellPattern.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoCellPattern.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoCellPattern.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction");
         }
 
@@ -327,7 +325,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         /// </summary>
         public IReadOnlyNeoCellPattern Union(IReadOnlyNeoCellPattern other)
         {
-            var result = client.ScriptGridQueries.Invoke("system_77b14581-e34c-5eb1-a820-788618276e46", this, new object?[] { other });
+            var result = PatternUnion(other);
             return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoCellPattern.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoCellPattern.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoCellPattern.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction");
         }
 
@@ -336,7 +334,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         /// </summary>
         public IReadOnlyNeoCellPattern WithCenter()
         {
-            var result = client.ScriptGridQueries.Invoke("system_1da9303d-c362-541a-a77b-244fb0ffcbb6", this, new object?[] { });
+            var result = PatternWithCenter();
             return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoCellPattern.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoCellPattern.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoCellPattern.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction");
         }
 
@@ -345,7 +343,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         /// </summary>
         public IReadOnlyNeoCellPattern WithoutCenter()
         {
-            var result = client.ScriptGridQueries.Invoke("system_7dce7f78-2c8f-5a1f-aa80-89dc217dcdff", this, new object?[] { });
+            var result = PatternWithoutCenter();
             return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoCellPattern.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoCellPattern.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoCellPattern.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction");
         }
 

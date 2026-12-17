@@ -105,7 +105,7 @@ namespace NeoCompose.Tests.P127EqualityParity
 
         public T Echo<T>(T x)
         {
-            var result = InvokeGenericFunction("Echo", client.TypeArguments.Table<System.ValueTuple<T>>(), new object?[] { x });
+            var result = InvokeGenericFunction("Echo", client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(x));
             return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, result, "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
         }
 

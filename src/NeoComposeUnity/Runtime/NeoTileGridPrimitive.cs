@@ -2129,32 +2129,9 @@ namespace NeoCompose.Runtime
             HashSet<string>? dependencyIds)
         {
             dependencyIds?.Add(listValueId);
-            var ids = new List<string>();
-            if (client.ResolveValueRow(listValueId) is not ArrayMemberValue listRow)
-                return ids;
-            if (listRow.IsRemoved)
-                return ids;
-            if (listRow.value is null)
-                return ids;
-            var seen = new HashSet<string>();
-            foreach (var entryId in listRow.value)
-            {
-                if (string.IsNullOrEmpty(entryId))
-                    continue;
-                if (!seen.Add(entryId))
-                    continue;
-                var entryRow = client.ResolveValueRow(entryId);
-                if (entryRow is null || entryRow.IsRemoved)
-                    continue;
-                ids.Add(entryId);
-            }
-            foreach (var entryId in client.GetUnorderedListEntryIds(listValueId))
-            {
-                if (!seen.Add(entryId))
-                    continue;
-                ids.Add(entryId);
-            }
-            return ids;
+            return client.ResolveValueRow(listValueId) is ArrayMemberValue { IsRemoved: false } list
+                ? NeoMemberList.ResolveEntryValueIds(client, list, isUnordered: true)
+                : Array.Empty<string>();
         }
 
         internal NeoTileLayerBuild BuildTileLayerRecords(string layerId)
@@ -2172,8 +2149,6 @@ namespace NeoCompose.Runtime
                 }
                 if (node.PositionRowId is string positionId)
                     build.DependencyIds.Remove(positionId);
-                if (node.EnabledRowId is string ignoredEnabledId)
-                    build.DependencyIds.Remove(ignoredEnabledId);
             }
             foreach (var node in graph.Ordered)
             {
@@ -2248,38 +2223,6 @@ namespace NeoCompose.Runtime
                     return false;
             }
             return true;
-        }
-
-        /// <summary>A world object's Enabled, true when its class declares none.</summary>
-        private bool ReadEnabled(
-            ObjectMemberValue row,
-            HashSet<string>? dependencyIds,
-            HashSet<string>? leafDependencyIds)
-        {
-            string? key = FindSchemaKey(row.classId!, EnabledKeyCandidates);
-            if (key is null)
-                return true;
-            if (client.ResolveClassChildRow(row, key) is not BoolMemberValue enabled)
-                return true;
-            dependencyIds?.Add(enabled.id);
-            leafDependencyIds?.Add(enabled.id);
-            return enabled.value != false;
-        }
-
-        /// <summary>A nested world object's Position, relative to its parent.</summary>
-        private (double x, double y) ReadPosition(
-            ObjectMemberValue row,
-            HashSet<string>? dependencyIds,
-            HashSet<string>? leafDependencyIds)
-        {
-            string? key = FindSchemaKey(row.classId!, PositionKeyCandidates);
-            if (key is null)
-                return (0, 0);
-            if (client.ResolveClassChildRow(row, key) is not MemberValue position)
-                return (0, 0);
-            dependencyIds?.Add(position.id);
-            leafDependencyIds?.Add(position.id);
-            return ReadVector(position) ?? (0, 0);
         }
 
         private NeoTilePlacementRecord? ResolvePlacementRecord(
@@ -3163,7 +3106,7 @@ namespace NeoCompose.Runtime
             client.PrepareConstructedObjectPlacement(plan, objects, generatedObject, cell, targetLink.LinkValueId);
             plan.ObjectInsertion = (GridValueId, layerId, targetLink.ListValueId, instanceId);
             if (Lifecycle is not null)
-                client.ValidateWritePlan(plan);
+                client.ValidatePlacementCandidate(plan);
             Lifecycle?.BeforeSpawnObject(new NeoObjectSpawnContext(
                 this,
                 layerId,
@@ -3214,14 +3157,11 @@ namespace NeoCompose.Runtime
         {
             foreach (var candidateLayerId in ResolveTileLayerIds())
             {
-                foreach (var candidate in LookupCache.TileRecords(candidateLayerId))
-                {
-                    if (candidate.InstanceId != instanceId)
-                        continue;
-                    record = candidate;
-                    layerId = candidateLayerId;
-                    return true;
-                }
+                if (LookupCache.ExactTileInstanceRecord(candidateLayerId, instanceId) is not { } candidate)
+                    continue;
+                record = candidate;
+                layerId = candidateLayerId;
+                return true;
             }
             record = null;
             layerId = "";
@@ -3235,14 +3175,11 @@ namespace NeoCompose.Runtime
         {
             foreach (var candidateLayerId in ResolveObjectLayerIds())
             {
-                foreach (var candidate in LookupCache.ObjectRecords(candidateLayerId))
-                {
-                    if (candidate.InstanceId != instanceId)
-                        continue;
-                    record = candidate;
-                    layerId = candidateLayerId;
-                    return true;
-                }
+                if (LookupCache.ObjectRecord(candidateLayerId, instanceId) is not { } candidate)
+                    continue;
+                record = candidate;
+                layerId = candidateLayerId;
+                return true;
             }
             record = null;
             layerId = "";

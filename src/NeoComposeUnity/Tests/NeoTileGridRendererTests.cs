@@ -2695,11 +2695,13 @@ namespace NeoCompose.Tests
             Assert.AreEqual(ownership, ((NeoGeneratedClassValue)layer.GetObjectProjection(new Vector2Int(10, 20))!.Info).ValueOwnership);
         }
 
-        [TestCase(false, false)]
-        [TestCase(true, false)]
-        [TestCase(false, true)]
-        [TestCase(true, true)]
-        public void ObjectInsertionKeepsExistingIndexesAndUpdatesOnlyItsOccupiedCells(bool session, bool multipleSources)
+        [TestCase(false, false, false)]
+        [TestCase(true, false, false)]
+        [TestCase(false, true, false)]
+        [TestCase(true, true, false)]
+        [TestCase(false, false, true)]
+        [TestCase(true, true, true)]
+        public void ObjectInsertionKeepsExistingIndexesAndUpdatesOnlyItsOccupiedCells(bool session, bool multipleSources, bool withLifecycle)
         {
             var data = BuildClassBackedTileGridProjectData();
             ConfigureObjectPlacementFootprint(data, "shop-object", new Vector2Int(5, 5),
@@ -2730,6 +2732,9 @@ namespace NeoCompose.Tests
             var primitive = session
                 ? NeoTileGridPrimitive.ResolveForSession(client, "town-grid", factories, writable, types)
                 : NeoTileGridPrimitive.ResolveForSave(client, "town-grid", factories, writable, types);
+            var lifecycle = new CountingSpawnLifecycle();
+            if (withLifecycle)
+                primitive.Lifecycle = lifecycle;
             var layer = primitive.BindWritableObjectLayer<TestAuthoredObjectLayer>(ObjectsLayerClassId, new[] { ObjectClassId });
             var asset = (TestComposedObject)NeoGeneratedTypesSupport.ResolveClassValue(client, "shop-object", factories, writable)!;
             var objects = primitive.LookupCache.ObjectRecords(ObjectsLayerClassId);
@@ -2737,9 +2742,12 @@ namespace NeoCompose.Tests
             int insertions = 0;
             client.OnWritableValuesPublished += (_, plan) =>
             {
-                if (plan.ObjectInsertion is null)
+                if (plan.ObjectInsertion is not { } insertion)
                     return;
-                Assert.AreEqual("town-grid", plan.ValidatedObjectInsertionGrid);
+                Assert.AreEqual("town-grid", insertion.gridId);
+                Assert.That(plan.ValidatedObjectSlot, Is.Not.Null);
+                var entries = primitive.ResolveListEntryIds(insertion.listId, null);
+                Assert.AreEqual(insertion.instanceId, entries[plan.ValidatedObjectSlot!.Value]);
                 Assert.That(plan.PreparedObjectLayers, Is.Null.Or.Empty);
                 Assert.That(plan.PreparedTileLayers, Is.Null.Or.Empty);
                 insertions++;
@@ -2748,6 +2756,7 @@ namespace NeoCompose.Tests
             using var subscription = primitive.OnChanged(changes.Add);
             var placed = layer.SpawnClone(new Vector2Int(4, 5), asset);
             Assert.IsTrue(placed.Ok, placed.Message);
+            Assert.AreEqual(withLifecycle ? 1 : 0, lifecycle.Spawns);
             Assert.AreEqual(1, insertions);
             Assert.AreSame(objects, primitive.LookupCache.ObjectRecords(ObjectsLayerClassId));
             Assert.AreSame(tiles, primitive.LookupCache.TileRecords(BackgroundLayerClassId));

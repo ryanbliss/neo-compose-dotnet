@@ -251,16 +251,7 @@ namespace NeoCompose.Runtime
         /// <summary>The children bound so far, without binding a deferred function or getter.</summary>
         internal Dictionary<string, NeoMember>.ValueCollection BoundChildren => childMembers.Values;
 
-        /// <summary>The computed member child whose getter is <paramref name="memberId"/>, if this node holds one.</summary>
-        internal NeoMemberNSProperty? FindGetterChild(string memberId)
-        {
-            if (callablesDeferred)
-                BindDeferred(callables: true);
-            foreach (var pair in childMembers)
-                if (pair.Value is NeoMemberNSProperty getter && getter.member.id == memberId)
-                    return getter;
-            return null;
-        }
+        internal string? KeyForChild(string memberId) => classNode?.KeyForChild(memberId);
 
         /// <summary>
         /// Whether <paramref name="child"/> is the child bound at
@@ -274,6 +265,12 @@ namespace NeoCompose.Runtime
             NeoMember child,
             [NotNullWhen(true)] out string? schemaKey)
         {
+            if (KeyForChild(child.member.id) is string key && HoldsChildAt(key, child))
+            {
+                schemaKey = key;
+                return true;
+            }
+            // A hand-built node or a second alias may not use the canonical key.
             foreach (var pair in childMembers)
             {
                 if (ReferenceEquals(pair.Value, child))

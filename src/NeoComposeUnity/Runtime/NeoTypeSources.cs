@@ -1696,16 +1696,29 @@ namespace NeoCompose.Runtime
 
         /// <summary>A class row's environment from its typeSource alone, including constructor arguments with no member.</summary>
         internal static IReadOnlyDictionary<string, NeoGenericEnvEntry> TypeSourcedClassRowEnv(
-            NeoClient client, MemberValue row, string classId) =>
-            NeoGenericResolution.EnvFromStamp(client, TypeSourcedClassRowStamp(client, row, classId));
+            NeoClient client, MemberValue row, string classId)
+        {
+            // Resolve the source on every read so a changed placement or
+            // rebound source is visible. Only the projection is schema-local.
+            var concrete = RowSource(client, row);
+            var node = client.ResolveClassNode(classId);
+            if (concrete.Equals(node.LastSourceEnvironment.Source))
+                return node.LastSourceEnvironment.Environment;
+            var env = NeoGenericResolution.EnvFromStamp(client, ClosedOnly(ConcreteClassEnv(client, classId, concrete)));
+            node.LastSourceEnvironment = (concrete, env);
+            return env;
+        }
 
         internal static Dictionary<string, TypeBinding> TypeSourcedClassRowStamp(
-            NeoClient client, MemberValue row, string classId)
+            NeoClient client, MemberValue row, string classId) =>
+            ClosedOnly(ConcreteClassEnv(client, classId, RowSource(client, row)));
+
+        private static TypeBinding RowSource(NeoClient client, MemberValue row)
         {
             NeoTypeSource source = row.typeSource
                 ?? throw new InvalidOperationException($"Value \"{row.id}\" stores no typeSource.");
             MemberValue? target = source.ValueId is string id && client.TryGetValue(id, out MemberValue? found) ? found : null;
-            return ClosedOnly(ConcreteClassEnv(client, classId, TypeSourceType(row.id, source, target)));
+            return TypeSourceType(row.id, source, target);
         }
 
         /// <summary>

@@ -135,11 +135,14 @@ namespace NeoCompose.Runtime
             return index.Records[slot];
         }
 
-        internal NeoTilePlacementRecord? TileInstanceRecord(string layerId, string instanceId)
+        internal NeoTilePlacementRecord? TileInstanceRecord(string layerId, string instanceId) =>
+            ExactTileInstanceRecord(layerId, instanceId) ?? TileRecord(layerId, instanceId);
+
+        internal NeoTilePlacementRecord? ExactTileInstanceRecord(string layerId, string instanceId)
         {
             var index = GetTileLayerIndex(layerId);
             return index.RecordIndicesByInstanceId.TryGetValue(instanceId, out int slot)
-                ? index.Records[slot] : TileRecord(layerId, instanceId);
+                ? index.Records[slot] : null;
         }
 
         public IReadOnlyList<List<NeoTilePlacementRecord>> TileCandidatesInCellOrder(
@@ -161,6 +164,9 @@ namespace NeoCompose.Runtime
 
         public IReadOnlyList<NeoObjectPlacementRecord> ObjectRecords(string layerId) =>
             GetObjectLayerIndex(layerId).Records;
+
+        internal int ObjectIndex(string layerId, string id) =>
+            GetObjectLayerIndex(layerId).RecordIndices.TryGetValue(id, out int slot) ? slot : -1;
 
         public NeoObjectPlacementRecord? ObjectRecord(string layerId, string instanceId) =>
             GetObjectLayerIndex(layerId).ById.TryGetValue(instanceId, out var record) ? record : null;
@@ -230,9 +236,10 @@ namespace NeoCompose.Runtime
         {
             if (plan.ValidatedObjectRemovalGrid == primitive.GridValueId)
                 return;
-            if (plan.ValidatedObjectInsertionGrid == primitive.GridValueId && plan.ObjectInsertion is { } insertion)
+            if (plan.ValidatedObjectSlot is int slot && plan.ObjectInsertion is { } insertion
+                && insertion.gridId == primitive.GridValueId)
             {
-                primitive.InsertPlacementGraphObject(insertion.listId, insertion.instanceId);
+                primitive.InsertPlacementGraphObject(insertion.listId, insertion.instanceId, slot);
                 return;
             }
             if (plan.ValidatedTileConversions is { Count: not 0 } conversions)

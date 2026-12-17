@@ -113,7 +113,7 @@ namespace NeoCompose.Runtime
         {
             if (registeredProjects.TryGetValue(projectType, out var create))
                 return create(client);
-            throw new InvalidOperationException($"No factory for '{NeoDiagnostic.FullNameOf(projectType)}'. Regenerate the project with Neo CLI 0.110.0 or newer.");
+            throw new InvalidOperationException($"No factory for '{NeoDiagnostic.FullNameOf(projectType)}'. Regenerate the project with Neo CLI 0.111.0 or newer.");
         }
     }
 }

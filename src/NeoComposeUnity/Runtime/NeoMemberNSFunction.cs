@@ -102,63 +102,32 @@ namespace NeoCompose.Runtime
 
         // Generated static calls pass their arguments positionally, so a
         // call allocates no argument array: the scope copies the arguments in.
-        public object? InvokeStatic() => InvokeStatic(Array.Empty<object?>());
+        public object? InvokeStatic() => InvokeStaticCore(Array.Empty<object?>(), null);
+        public object? InvokeGenericStatic(TypeInfo[] typeArguments) => InvokeStaticCore(Array.Empty<object?>(), typeArguments);
+        public object? InvokeGenericStatic(TypeInfo[] typeArguments, object?[] args) => InvokeStaticCore(args, typeArguments);
 
-        public object? InvokeStatic(object? arg0)
+        public object? InvokeStatic(object? arg0) => InvokeGenericStatic(null, arg0);
+
+        public object? InvokeGenericStatic(TypeInfo[]? typeArguments, object? arg0) =>
+            InvokeBorrowed(typeArguments, NeoArgumentArrays.RentWith(arg0));
+
+        public object? InvokeStatic(object? arg0, object? arg1) => InvokeGenericStatic(null, arg0, arg1);
+        public object? InvokeGenericStatic(TypeInfo[]? typeArguments, object? arg0, object? arg1) =>
+            InvokeBorrowed(typeArguments, NeoArgumentArrays.RentWith(arg0, arg1));
+
+        public object? InvokeStatic(object? arg0, object? arg1, object? arg2) => InvokeGenericStatic(null, arg0, arg1, arg2);
+        public object? InvokeGenericStatic(TypeInfo[]? typeArguments, object? arg0, object? arg1, object? arg2) =>
+            InvokeBorrowed(typeArguments, NeoArgumentArrays.RentWith(arg0, arg1, arg2));
+
+        public object? InvokeStatic(object? arg0, object? arg1, object? arg2, object? arg3) => InvokeGenericStatic(null, arg0, arg1, arg2, arg3);
+        public object? InvokeGenericStatic(TypeInfo[]? typeArguments, object? arg0, object? arg1, object? arg2, object? arg3) =>
+            InvokeBorrowed(typeArguments, NeoArgumentArrays.RentWith(arg0, arg1, arg2, arg3));
+
+        private object? InvokeBorrowed(TypeInfo[]? typeArguments, object?[] args)
         {
-            object?[] args = NeoArgumentArrays.Rent(1);
-            args[0] = arg0;
             try
             {
-                return InvokeStatic(args);
-            }
-            finally
-            {
-                NeoArgumentArrays.Return(args);
-            }
-        }
-
-        public object? InvokeStatic(object? arg0, object? arg1)
-        {
-            object?[] args = NeoArgumentArrays.Rent(2);
-            args[0] = arg0;
-            args[1] = arg1;
-            try
-            {
-                return InvokeStatic(args);
-            }
-            finally
-            {
-                NeoArgumentArrays.Return(args);
-            }
-        }
-
-        public object? InvokeStatic(object? arg0, object? arg1, object? arg2)
-        {
-            object?[] args = NeoArgumentArrays.Rent(3);
-            args[0] = arg0;
-            args[1] = arg1;
-            args[2] = arg2;
-            try
-            {
-                return InvokeStatic(args);
-            }
-            finally
-            {
-                NeoArgumentArrays.Return(args);
-            }
-        }
-
-        public object? InvokeStatic(object? arg0, object? arg1, object? arg2, object? arg3)
-        {
-            object?[] args = NeoArgumentArrays.Rent(4);
-            args[0] = arg0;
-            args[1] = arg1;
-            args[2] = arg2;
-            args[3] = arg3;
-            try
-            {
-                return InvokeStatic(args);
+                return InvokeStaticCore(args, typeArguments);
             }
             finally
             {
@@ -311,10 +280,6 @@ namespace NeoCompose.Runtime
 
         /// <summary>Invokes a receiverless static NSFunction.</summary>
         public object? InvokeStatic(object?[] args) => InvokeStaticCore(args, null);
-
-        /// <summary>Invokes a receiverless generic static NSFunction with <paramref name="typeArguments"/>.</summary>
-        public object? InvokeGenericStatic(object?[] args, TypeInfo[] typeArguments) =>
-            InvokeStaticCore(args, typeArguments);
 
         private object? InvokeStaticCore(object?[] args, TypeInfo[]? typeArguments)
         {
@@ -494,6 +459,8 @@ namespace NeoCompose.Runtime
             ArgumentTypes = projected ?? declared;
             Deferred = deferred;
             IsStatic = member.Modifier == NeoMemberModifierKind.Static;
+            IsExtension = NeoExtensionRuntime.Descriptor(member) is not null;
+            HasParameterSlots = action.parameters?.Length == ArgumentTypes.Length + 2;
 #if NEO_COMPOSE_PROFILING
             Profile = new Unity.Profiling.ProfilerMarker("NeoScript." + member.name);
 #endif
@@ -553,6 +520,8 @@ namespace NeoCompose.Runtime
         }
 #endif
         // Receiver-bound generics are a property of the signature, not the call.
+        internal readonly bool HasParameterSlots;
+        internal readonly bool IsExtension;
         internal bool HasGenericSignature
         {
             get;
@@ -570,6 +539,10 @@ namespace NeoCompose.Runtime
         // Bindings for C# calls, keyed by their cached table, and for calls
         // that write no type arguments. A NeoScript site keeps its own.
         internal NeoBoundNSFunctionSignature? BoundSignatures;
+        // One hot specialization. Identity includes both the loaded class
+        // environment and the method's own type arguments, never a row.
+        internal (IReadOnlyDictionary<string, NeoGenericEnvEntry> Environment, NeoBoundNSFunctionSignature? Method,
+            NeoBoundNSFunctionSignature Signature) ReceiverSignature;
         // Terminal marshalling for the declared (non-generic) return type;
         // the resolved function is cached per client, so one delegate serves
         // every invocation. A C# caller's result also has its resolved
@@ -811,19 +784,12 @@ namespace NeoCompose.Runtime
             NeoBoundNSFunctionSignature? bound = function.GenericParams is null
                 ? null
                 : BindTypeArguments(function, typeArguments, site, ctx);
-            NeoExtensionRuntime.ValidateReceiver(function.Member, receiver, bound?.TypeArguments, ctx);
-            TypeInfo effectiveReturnType = bound?.ReturnTypeInfo ?? function.ReturnTypeInfo;
-            TypeInfo[] effectiveArgumentTypes = bound?.ArgumentTypes ?? function.ArgumentTypes;
-            if (function.HasGenericSignature)
-            {
-                effectiveReturnType = ResolveInvocationSignature(
-                    client,
-                    function,
-                    receiver!,
-                    ctx,
-                    effectiveReturnType,
-                    ref effectiveArgumentTypes, staticConstruction ?? interfaceConstruction);
-            }
+            if (function.IsExtension)
+                NeoExtensionRuntime.ValidateReceiver(function.Member, receiver, bound?.TypeArguments, ctx);
+            var signature = function.HasGenericSignature
+                ? ResolveInvocationSignature(client, function, receiver!, ctx, bound, staticConstruction ?? interfaceConstruction)
+                : bound;
+            TypeInfo[] effectiveArgumentTypes = signature?.ArgumentTypes ?? function.ArgumentTypes;
 
             var hostOut = site is null ? NeoOutArgument.Bind(ref args, function.ArgumentTypes) : null;
 
@@ -873,14 +839,12 @@ namespace NeoCompose.Runtime
                 // Only the C# entry points own their context.
                 bool boundary = ownsContext;
                 NeoScriptTerminalNormalizer normalizer;
-                if (!ReferenceEquals(effectiveReturnType, bound?.ReturnTypeInfo ?? function.ReturnTypeInfo))
-                    normalizer = CreateTerminalNormalizer(client, function, effectiveReturnType, boundary);
-                else if (bound is not null)
-                    normalizer = BoundTerminalNormalizer(client, function, bound, boundary);
+                if (signature is not null)
+                    normalizer = BoundTerminalNormalizer(client, function, signature, boundary);
                 else if (boundary)
-                    normalizer = function.BoundaryTerminalNormalizer ??= CreateTerminalNormalizer(client, function, effectiveReturnType, true);
+                    normalizer = function.BoundaryTerminalNormalizer ??= CreateTerminalNormalizer(client, function, function.ReturnTypeInfo, true);
                 else
-                    normalizer = function.TerminalNormalizer ??= CreateTerminalNormalizer(client, function, effectiveReturnType, false);
+                    normalizer = function.TerminalNormalizer ??= CreateTerminalNormalizer(client, function, function.ReturnTypeInfo, false);
                 if (hostOut is not null)
                     normalizer = CompletingOutArguments(normalizer, hostOut);
                 started = true;
@@ -939,7 +903,7 @@ namespace NeoCompose.Runtime
             if ((receiver is null) == isStatic
                 && argumentCount == function.ArgumentTypes.Length
                 && ctx.functionDepth < MaxCallableDepth
-                && function.Action.parameters?.Length == argumentCount + 2
+                && function.HasParameterSlots
                 && !(isStatic && function.HasGenericSignature && !hasStaticConstruction))
             {
                 return;
@@ -1011,17 +975,21 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>A receiver-bound Generic signature's return type and argument types.</summary>
-        private static TypeInfo ResolveInvocationSignature(
+        private static NeoBoundNSFunctionSignature ResolveInvocationSignature(
             NeoClient client,
             NeoResolvedNSFunction function,
             object receiver,
             NSGetterEvaluator.Context ctx,
-            TypeInfo returnTypeInfo,
-            ref TypeInfo[] argumentTypes, TypeBinding? construction = null)
+            NeoBoundNSFunctionSignature? method, TypeBinding? construction)
         {
             IReadOnlyDictionary<string, NeoGenericEnvEntry> genericEnv = construction is not null
                 ? NeoInterfaceDispatch.Of(client).Environment(construction)
                 : ResolveReceiverGenericEnv(client, receiver, ctx, function);
+            var cached = function.ReceiverSignature;
+            if (ReferenceEquals(cached.Environment, genericEnv) && ReferenceEquals(cached.Method, method))
+                return cached.Signature;
+            var returnTypeInfo = method?.ReturnTypeInfo ?? function.ReturnTypeInfo;
+            var argumentTypes = method?.ArgumentTypes ?? function.ArgumentTypes;
             TypeInfo returnType = ResolveInvocationTypeInfo(
                 client,
                 returnTypeInfo,
@@ -1043,8 +1011,10 @@ namespace NeoCompose.Runtime
                     genericEnv,
                     visitingMembers: null);
             }
-            argumentTypes = resolved;
-            return returnType;
+            var signature = new NeoBoundNSFunctionSignature(function, null, null,
+                method?.TypeArguments ?? Array.Empty<TypeInfo>(), returnType, resolved);
+            function.ReceiverSignature = (genericEnv, method, signature);
+            return signature;
         }
 
         /// <summary>
@@ -1481,7 +1451,7 @@ namespace NeoCompose.Runtime
                 object receiver,
                 NSGetterEvaluator.Context ctx,
                 NeoResolvedNSFunction function) =>
-            ResolveReceiverGenericEnv(client, receiver, ctx, $"NSFunction '{function.Member.name}'");
+            ResolveReceiverGenericEnv(client, receiver, ctx, function.CallSubject);
 
         internal static IReadOnlyDictionary<string, NeoGenericEnvEntry> ResolveReceiverGenericEnv(
             NeoClient client, object? receiver, NSGetterEvaluator.Context ctx, string subject)
@@ -1495,23 +1465,15 @@ namespace NeoCompose.Runtime
                     $"{subject} uses generic types, but its receiver has no runtime class.");
             }
 
-            string? receiverValueId = NSGetterEvaluator.FindRowIdByReference(
-                receiver,
-                ctx);
-            string? cacheKey = string.IsNullOrEmpty(receiverValueId)
-                ? null
-                : runtimeClassId + "\n" + NSGetterEvaluator.FindRowOwnershipByReference(receiver, ctx) + "\n" + receiverValueId;
-            if (cacheKey is not null
-                && ctx.genericEnvironmentCache.TryGetValue(
-                    cacheKey, out IReadOnlyDictionary<
-                        string, NeoGenericEnvEntry>? cached))
-            {
+            var ownership = NSGetterEvaluator.FindRowOwnershipByReference(receiver, ctx, out var receiverRow);
+            string? receiverValueId = receiverRow?.valueId;
+            var cacheKey = (runtimeClassId!, ownership, receiverValueId!);
+            if (receiverValueId is not null && ctx.genericEnvironmentCache.TryGetValue(cacheKey, out var cached))
                 return cached;
-            }
 
             // A persisted closure closes forwarded placement parameters, and
             // the placement reads its arguments in its owner's environment.
-            NeoValueOwnership receiverOwnership = NSGetterEvaluator.FindRowOwnershipByReference(receiver, ctx) ?? ctx.valueOwnership;
+            NeoValueOwnership receiverOwnership = ownership ?? ctx.valueOwnership;
             MemberValue? row = null;
             if (receiverValueId is not null)
                 client.TryGetValue(receiverOwnership, receiverValueId, out row);
@@ -1530,7 +1492,7 @@ namespace NeoCompose.Runtime
                     placement?.ownerEnvironment,
                     row?.genericBindings,
                     runtimeClassId!);
-                if (cacheKey is not null)
+                if (receiverValueId is not null)
                 {
                     ctx.genericEnvironmentCache[cacheKey] = resolved;
                 }

@@ -817,8 +817,12 @@ namespace NeoCompose.Tests
                 valueId,
                 ownership));
 
-        internal object? Invoke(string memberId, params object?[] args) =>
-            Client.ScriptGridQueries.Invoke(memberId, this, args);
+        internal object? Invoke(string memberId, params object?[] args)
+        {
+            var context = Client.CreateGetterContext(NeoValueOwnership.Session);
+            Assert.IsTrue(NeoCellPatternRuntime.TryInvoke(memberId, this, args, context, out var result));
+            return result;
+        }
 
         internal TestCellPattern Helper(string memberId, params object?[] args) =>
             Read(Client, Invoke(memberId, args));

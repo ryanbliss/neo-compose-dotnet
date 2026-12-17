@@ -95,7 +95,7 @@ namespace NeoCompose.Tests.P127EqualityParity
 
         int global::System.Collections.IComparer.Compare(object? x, object? y)
         {
-            var result = InvokeFunction("Compare#system_37a5ce29-bc05-4fbf-b752-82caebe71e89", x, y);
+            var result = InvokeSystemFunction("Compare#system_37a5ce29-bc05-4fbf-b752-82caebe71e89", null, x, y);
             return Convert.ToInt32(result);
         }
 
