@@ -375,9 +375,16 @@ namespace NeoCompose.Tests
                 string rejected = incompatible.ToString();
                 await folder.CommitSaveAsync(customId, rejected);
                 var rejectedSync = reopened.Open(customId);
-                var error = Assert.ThrowsAsync<NeoUnsupportedSaveFormatException>(
-                    async () => await rejectedSync.LoadSaveContentAsync());
-                Assert.That(error!.Message, Does.Contain("requires format revision"));
+                // ThrowsAsync blocks Unity's main thread, where the file read resumes.
+                try
+                {
+                    await rejectedSync.LoadSaveContentAsync();
+                    Assert.Fail("Expected a newer save format to be rejected.");
+                }
+                catch (NeoUnsupportedSaveFormatException error)
+                {
+                    Assert.That(error.Message, Does.Contain("requires format revision"));
+                }
                 Assert.That(await folder.LoadSaveAsync(customId), Is.EqualTo(rejected));
 
                 incompatible.Remove("requiredSaveFormatRevision");

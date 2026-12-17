@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using NeoCompose.Runtime;
@@ -812,6 +813,53 @@ namespace NeoCompose.Tests
             Assert.That(api.chunkedAppendBaseRevisions, Is.EqualTo(new long[] { 1 }));
             Assert.That(api.transitionStatusRequests, Is.Empty);
             Assert.That(sync.ActiveSave!.snapshotId, Is.EqualTo("snap-large"));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task Load_LocalFile_PreservesContentAndDispatchesOnCallerThread(bool migrate)
+        {
+            var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            var files = new NeoFileLocalSaveStore(directory);
+            try
+            {
+                string original = "  " + NeoSaveTestSupport.SaveContent("Local", migrate ? "[1]" : "{}");
+                await files.CommitSaveAsync("save-1", original);
+                using var store = new NeoProjectStore(
+                    dataSource: NeoTestExport.Source(NeoSaveTestSupport.ProjectJson),
+                    localStore: files, targetReleaseChannelId: NeoSaveTestSupport.TargetChannel,
+                    loadUserFile: false);
+                await store.LoadAsync();
+                using var sync = store.Open("save-1");
+                int mainThread = Environment.CurrentManagedThreadId;
+                string replacement = NeoSaveTestSupport.SaveContent("Migrated");
+                int migrationCalls = 0;
+                LocalGameSave? published = null;
+                sync.OnMigrationRequired += (_, continuation) =>
+                {
+                    Assert.That(Environment.CurrentManagedThreadId, Is.EqualTo(mainThread));
+                    migrationCalls++;
+                    continuation.ResolveWith(replacement);
+                };
+                sync.OnLoaded += save =>
+                {
+                    Assert.That(Environment.CurrentManagedThreadId, Is.EqualTo(mainThread));
+                    published = save;
+                };
+
+                string? content = await sync.LoadSaveContentAsync();
+
+                Assert.That(migrationCalls, Is.EqualTo(migrate ? 1 : 0));
+                Assert.That(content, Is.EqualTo(migrate ? replacement : original));
+                Assert.That(sync.State, Is.EqualTo(NeoSaveSynchronizerState.Ready));
+                Assert.That(published, Is.SameAs(sync.ActiveSave));
+                Assert.That(published!.name, Is.EqualTo(migrate ? "Migrated" : "Local"));
+                Assert.That(await files.LoadSaveAsync("save-1"), Is.EqualTo(original));
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
         }
 
         [Test]
