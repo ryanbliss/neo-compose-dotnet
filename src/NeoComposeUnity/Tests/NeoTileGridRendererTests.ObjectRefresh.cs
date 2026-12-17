@@ -17,6 +17,25 @@ namespace NeoCompose.Tests
     {
         [TestCase(false)]
         [TestCase(true)]
+        public void GraphTracksEnabledOnlyForCarriedTiles(bool carriesTiles)
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            var shop = (ObjectMemberValue)data.values["shop-1"];
+            if (!carriesTiles)
+                shop.value!.Remove("Children");
+            shop.value!["Enabled"] = "shop-active";
+            data.values["shop-active"] = new BoolMemberValue { id = "shop-active", value = true };
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var primitive = NeoTileGridPrimitive.ResolveForSave(client, "town-grid",
+                BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            var graph = primitive.LookupCache.Primitive.PlacementGraph;
+            Assert.That(graph.Dependencies.Contains("shop-active"), Is.EqualTo(carriesTiles));
+            Assert.That(primitive.LookupCache.ObjectIndex(ObjectsLayerClassId, "shop-1"), Is.EqualTo(0));
+            Assert.That(primitive.LookupCache.ObjectIndex(ObjectsLayerClassId, "missing"), Is.EqualTo(-1));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
         public void UnmovedObjectWriteKeepsGridIndexesAndReportsTheObject(bool carriesTiles)
         {
             var data = BuildClassBackedTileGridProjectData();

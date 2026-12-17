@@ -63,10 +63,10 @@ namespace NeoCompose.Runtime
         internal static object ResolveLayer(object? receiver, string layerId, string source, NSGetterEvaluator.Context ctx)
         {
             ctx.client.CommitScriptWritesForGrid();
-            var value = NeoLayerLinkRuntime.View(receiver, ctx);
             string gridId;
             if (source == "link")
             {
+                var value = NeoLayerLinkRuntime.View(receiver, ctx);
                 bool tile = ctx.client.HasWorldKind(value.classId, "tileLayerLink");
                 string target = NeoWorldLayerLinkResolver.ResolveTargetLayerClassId(ctx.client, value.valueId!, value.classId!, tile);
                 if (target != layerId)
@@ -74,8 +74,13 @@ namespace NeoCompose.Runtime
                 gridId = ctx.client.WorldPlacementOrigin(value.valueId!).gridId
                     ?? throw new NSGetterRuntimeError("A detached layer link has no owning grid Layer.");
             }
-            else if (source == "grid" && ctx.client.HasWorldKind(value.classId, "tileGrid"))
-                gridId = value.valueId!;
+            else if (source == "grid")
+            {
+                // Layer access needs only the grid identity and its stored class.
+                gridId = NSGetterEvaluator.FindRowIdByReference(receiver, ctx)
+                    ?? (receiver as INeoValueReference)?.valueId
+                    ?? NeoLayerLinkRuntime.View(receiver, ctx).valueId!;
+            }
             else
                 throw new NSGetterRuntimeError("Content requires a NeoTileGrid receiver.");
             bool tileLayer = ctx.client.HasWorldKind(layerId, "tileLayer");
@@ -84,7 +89,9 @@ namespace NeoCompose.Runtime
                 throw new NSGetterRuntimeError($"Grid '{gridId}' has no stored object value.");
             string gridClass = NeoGeneratedTypesSupport.ResolveClassValueClassId(ctx.client, gridId, gridRow)
                 ?? throw new NSGetterRuntimeError($"Grid '{gridId}' has no class.");
-            if (!NeoCollections.Includes(ctx.client.InternalRecordRelations.ResolveTargetIds(relation, gridClass), layerId))
+            if (!ctx.client.HasWorldKind(gridClass, "tileGrid"))
+                throw new NSGetterRuntimeError("Content requires a NeoTileGrid receiver.");
+            if (!ctx.client.InternalRecordRelations.HasTarget(relation, gridClass, layerId))
                 throw new NSGetterRuntimeError($"Grid '{gridClass}' has no declared layer '{layerId}'.");
             var content = ctx.client.ScriptGridQueries.ResolveContent(gridId);
             foreach (var layer in content.TileLayersInOrder)
@@ -105,305 +112,371 @@ namespace NeoCompose.Runtime
             if (!Methods.TryGetValue(memberId, out var method))
                 return false;
             ctx.client.CommitScriptWritesForGrid();
-            var scope = new Scope(receiver, method.tile, method.link, ctx);
+            var scope = new NeoLayerQuery(ctx.client, method.link ? NeoLayerLinkRuntime.View(receiver, ctx) : receiver, method.tile, method.link, ctx);
             string op = method.operation;
-            TypeInfo element = types is { Length: > 0 } ? types[0] : new ClassTypeInfo
-            {
-                type = MemberKind.Class,
-                required = true,
-                classId = method.tile ? "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0" : "system_61b30a92-90dc-4bf8-8503-ee4f6414effc"
-            };
-            IEnumerable<string> rows;
             if (op is "TrySpawn" or "TrySet")
             {
                 var cell = Cell(args[0]);
-                var entry = NeoLayerLinkRuntime.View(args[1], ctx);
+                NSGetterEvaluator.TrackPlacementAlias(args[1], ctx);
+                var entry = NeoPlacementEntry.FromScript(args[1], method.tile, ctx);
                 var grid = scope.Grid!;
                 result = NeoLayerLinkRuntime.ConstructResult(grid.TryPlaceConstructedLayerEntry(scope.LayerId, cell, entry, method.tile,
-                    ctx.valueOwnership == NeoValueOwnership.Session ? NeoValueOwnership.Session : NeoValueOwnership.Save), ctx);
+                    ctx.valueOwnership == NeoValueOwnership.Session ? NeoValueOwnership.Session : NeoValueOwnership.Save, ctx), ctx);
                 return true;
             }
-            if (op.EndsWith("Pattern", StringComparison.Ordinal))
-            {
-                var pattern = NeoCellPatternOffsets.Read(args[0], ctx);
-                rows = scope.Pattern(Cell(args[1]), pattern);
-            }
-            else if (op.EndsWith("Cell", StringComparison.Ordinal))
-                rows = scope.At(Cell(args[0]));
-            else if (op.EndsWith("Id", StringComparison.Ordinal))
-                rows = scope.ById(args[0] as string);
-            else
-                rows = scope.All();
-            var sequence = new NeoWorldQuerySequence(ctx.client, element, rows);
-            if (op.StartsWith("GetObjects", StringComparison.Ordinal) || op.StartsWith("GetTiles", StringComparison.Ordinal))
-                result = sequence;
-            else if (op == "GetEnumerator")
-                result = sequence.GetEnumerator(ctx);
-            else if (op.StartsWith("GetObject", StringComparison.Ordinal) || op.StartsWith("GetTile", StringComparison.Ordinal))
-            {
-                var cursor = sequence.GetEnumerator(ctx);
-                try
-                {
-                    result = cursor.MoveNext(ctx) ? cursor.Current(ctx) : null;
-                }
-                finally { cursor.Dispose(ctx); }
-            }
-            else if (op == "GetCount")
-            {
-                int count = 0;
-                foreach (var row in rows)
-                    count = checked(count + 1);
-                result = (long)count;
-            }
+            if (op == "GetCount")
+                result = (long)scope.GetCount();
             else if (op is "Contains" or "IndexOf" or "Remove")
             {
                 string? id = NSGetterEvaluator.FindRowIdByReference(args[0], ctx) ?? (args[0] as INeoValueReference)?.valueId;
-                int index = 0;
-                bool found = false;
-                foreach (string candidate in rows)
-                {
-                    if (candidate == id)
-                    {
-                        found = true;
-                        break;
-                    }
-                    index++;
-                }
-                if (op == "Remove" && found)
-                    scope.Remove(id!, ctx);
-                result = op == "IndexOf" ? (object)(long)(found ? index : -1) : found;
+                if (op == "IndexOf")
+                    result = (long)scope.IndexOfId(id);
+                else
+                    result = scope.ContainsId(id, remove: op == "Remove");
             }
             else if (op == "RemoveAt")
-            {
-                int index = checked(Convert.ToInt32(args[0]));
-                if (index < 0)
-                    throw new NSGetterRuntimeError("Layer index must be nonnegative.");
-                string? id = null;
-                foreach (var row in rows)
-                {
-                    if (index-- != 0)
-                        continue;
-                    id = row;
-                    break;
-                }
-                if (id is null)
-                    throw new NSGetterRuntimeError("Layer index is out of range.");
-                scope.Remove(id, ctx);
-            }
+                scope.RemoveAt(checked(Convert.ToInt32(args[0])));
             else if (op == "Clear")
-                scope.Clear(ctx);
+                scope.Clear();
+            else
+            {
+                TypeInfo element = scope.Element(types);
+
+                if (op == "GetEnumerator")
+                    result = scope.Enumerator(element);
+                else if (op.EndsWith("Pattern", StringComparison.Ordinal))
+                    result = scope.InPattern(args[0], Cell(args[1]), element);
+                else if (op == "GetObjectsCell")
+                    result = scope.AllAt(Cell(args[0]), element);
+                else if (op.EndsWith("Cell", StringComparison.Ordinal))
+                    result = scope.FirstAt(Cell(args[0]), element);
+                else
+                    result = scope.FirstById(args[0] as string, element);
+            }
             return true;
         }
 
         private static Vector2Int Cell(object? value) => NeoGeneratedTypesSupport.ReadVector2IntValue(value)
             ?? throw new NSGetterRuntimeError("A layer cell must be a Vector2Int.");
+    }
 
-        private sealed class Scope
+    /// <summary>One generated layer operation, bound after pending grid writes are visible.</summary>
+    public readonly struct NeoLayerQuery
+    {
+        private readonly NeoClient client;
+        private readonly bool tile;
+        private readonly NeoGeneratedClassValue? link;
+        internal readonly NeoReadOnlyTileGridPrimitive? Grid;
+        internal readonly string LayerId;
+
+        private readonly NSGetterEvaluator.Context? context;
+        private readonly NeoValueOwnership ownership;
+        private NSGetterEvaluator.Context Context => context ?? client.CreateGetterContext(ownership);
+
+        internal NeoLayerQuery(NeoClient client, object? receiver, bool tile, bool directLink, NSGetterEvaluator.Context? ctx)
         {
-            private readonly NeoClient client;
-            private readonly bool tile;
-            private readonly NeoGeneratedClassValue? link;
-            internal readonly NeoReadOnlyTileGridPrimitive? Grid;
-            internal readonly string LayerId;
-
-            internal Scope(object? receiver, bool tile, bool directLink, NSGetterEvaluator.Context ctx)
+            this.client = client;
+            context = ctx;
+            ownership = (receiver as NeoGeneratedClassValue)?.StorageOwnership ?? NeoValueOwnership.Asset;
+            link = null;
+            this.tile = tile;
+            if (directLink)
             {
-                client = ctx.client;
-                this.tile = tile;
-                if (directLink)
-                {
-                    link = NeoLayerLinkRuntime.View(receiver, ctx);
-                    LayerId = NeoWorldLayerLinkResolver.ResolveTargetLayerClassId(client, link.valueId!, link.classId!, tile);
-                    var placement = client.WorldPlacementOrigin(link.valueId!);
-                    Grid = placement.gridId is null ? null : NeoReadOnlyTileGridPrimitive.Resolve(client, placement.gridId);
-                }
-                else if (receiver is LayerView view)
-                {
-                    Grid = view.Grid;
-                    LayerId = view.LayerId;
-                }
-                else if (receiver is NeoGeneratedTileLayerValue tiles)
-                {
-                    Grid = tiles.BoundPrimitive;
-                    LayerId = tiles.LayerId;
-                }
-                else if (receiver is NeoGeneratedObjectLayerValue objects)
-                {
-                    Grid = objects.BoundPrimitive;
-                    LayerId = objects.LayerId;
-                }
-                else
-                    throw new NSGetterRuntimeError("Layer APIs require a layer bound to a grid.");
+                link = (NeoGeneratedClassValue)receiver!;
+                LayerId = NeoWorldLayerLinkResolver.ResolveTargetLayerClassId(client, link.valueId!, link.classId!, tile);
+                var placement = client.WorldPlacementOrigin(link.valueId!);
+                Grid = placement.gridId is null ? null : NeoReadOnlyTileGridPrimitive.Resolve(client, placement.gridId);
             }
-
-            internal IEnumerable<string> All()
+            else if (receiver is NeoWorldLayerRuntime.LayerView view)
             {
-                if (link is not null)
-                {
-                    var list = link.BackingNode.Get<NeoMemberList>(tile ? "Tiles" : "Objects");
-                    client.NoteRowRead(link.valueId!);
-                    if (list.value is { } listRow)
-                        client.NoteRowRead(listRow.id);
-                    foreach (string id in list.ResolveEntryValueIds())
-                        yield return id;
-                }
-                else if (tile)
-                {
-                    NoteMembership();
-                    foreach (var candidates in Grid!.LookupCache.TileCandidatesInCellOrder(LayerId))
-                        if (candidates.Count != 0)
-                            yield return candidates[candidates.Count - 1].PlacementValueId;
-                }
-                else
-                {
-                    NoteMembership();
-                    foreach (var row in Grid!.LookupCache.ObjectRecords(LayerId))
-                        yield return row.InstanceId;
-                }
+                Grid = view.Grid;
+                LayerId = view.LayerId;
             }
-
-            private void NoteMembership()
+            else if (receiver is NeoGeneratedTileLayerValue tiles)
             {
-                client.NoteGridLayerRead(client.ScriptGridQueries.ResolveContent(Grid!.GridValueId), LayerId, tile);
+                Grid = tiles.BoundPrimitive;
+                LayerId = tiles.LayerId;
             }
-
-            internal IEnumerable<string> At(Vector2Int cell)
+            else if (receiver is NeoGeneratedObjectLayerValue objects)
             {
-                if (Grid is not null)
+                Grid = objects.BoundPrimitive;
+                LayerId = objects.LayerId;
+            }
+            else
+                throw new NSGetterRuntimeError("Layer APIs require a layer bound to a grid.");
+        }
+
+        public int GetCount()
+        {
+            if (!tile && link is null)
+            {
+                NoteMembership();
+                return Grid!.LookupCache.ObjectCount(LayerId);
+            }
+            int count = 0;
+            foreach (string _ in All())
+                count = checked(count + 1);
+            return count;
+        }
+
+        public bool Contains(INeoValueReference? entry) => ContainsId(entry?.valueId, remove: false);
+        public bool Remove(INeoValueReference? entry) => ContainsId(entry?.valueId, remove: true);
+        public int IndexOf(INeoValueReference? entry) => IndexOfId(entry?.valueId);
+
+        internal bool ContainsId(string? id, bool remove)
+        {
+            if (!tile && link is null)
+            {
+                NoteMembership();
+                if (id is null || Grid!.LookupCache.ObjectPlacement(LayerId, id) is null)
+                    return false;
+            }
+            else if (IndexOfId(id) < 0)
+                return false;
+            if (remove)
+                Remove(id!, Context);
+            return true;
+        }
+
+        internal int IndexOfId(string? id)
+        {
+            if (!tile && link is null)
+            {
+                NoteMembership();
+                return id is null ? -1 : Grid!.LookupCache.ObjectIndex(LayerId, id);
+            }
+            int index = 0;
+            foreach (string candidate in All())
+            {
+                if (candidate == id)
+                    return index;
+                index++;
+            }
+            return -1;
+        }
+
+        public void RemoveAt(int index)
+        {
+            if (index < 0)
+                throw new NSGetterRuntimeError("Layer index must be nonnegative.");
+            string? target = null;
+            if (!tile && link is null)
+            {
+                NoteMembership();
+                var records = Grid!.LookupCache.ObjectRecords(LayerId);
+                if (index < records.Count)
+                    target = records[index].InstanceId;
+            }
+            else
+            {
+                foreach (var id in All())
                 {
-                    client.NoteGridRead(client.ScriptGridQueries.ResolveContent(Grid.GridValueId), link?.valueId ?? Grid.GridValueId, cell, tile);
-                    if (tile)
-                    {
-                        var candidates = Grid.LookupCache.TileCandidatesAt(LayerId, cell);
-                        for (int i = candidates.Count - 1; i >= 0; i--)
-                            if (link is null || candidates[i].SourceTileLayerLinkId == link.valueId)
-                            {
-                                yield return candidates[i].PlacementValueId;
-                                break;
-                            }
-                    }
-                    else
-                        foreach (var row in Grid.LookupCache.ObjectCandidatesAt(LayerId, cell))
-                            if (link is null || row.SourceLayerLinkId == link.valueId)
-                                yield return row.InstanceId;
-                    yield break;
-                }
-                var primitive = NeoReadOnlyTileGridPrimitive.Resolve(client, link!.valueId!);
-                foreach (string id in All())
-                {
-                    if (client.ResolveValueRow(id) is not ObjectMemberValue row)
+                    if (index-- != 0)
                         continue;
-                    client.NoteRowRead(id);
-                    if (tile)
-                    {
-                        if (client.ResolveClassChildRow(row, "Cell") is Vector2MemberValue { value: not null } local)
+                    target = id;
+                    break;
+                }
+            }
+            if (target is null)
+                throw new NSGetterRuntimeError("Layer index is out of range.");
+            Remove(target, Context);
+        }
+
+        internal TypeInfo Element(TypeInfo[]? types) => types is { Length: > 0 } ? types[0] : tile ? TileType : ObjectType;
+        public object GetEnumerator() => Enumerator(Element(null));
+        private static readonly ClassTypeInfo TileType = new() { type = MemberKind.Class, required = true, classId = "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0" };
+        private static readonly ClassTypeInfo ObjectType = new() { type = MemberKind.Class, required = true, classId = "system_61b30a92-90dc-4bf8-8503-ee4f6414effc" };
+
+        internal object Enumerator(TypeInfo element) => new NeoWorldQuerySequence(client, element, All()).GetEnumerator(Context);
+        public object? FirstAt(Vector2Int cell, TypeInfo[] types) => FirstAt(cell, types[0]);
+        public object? FirstById(string id, TypeInfo[] types) => FirstById(id, types[0]);
+        public object AllAt(Vector2Int cell, TypeInfo[] types) => AllAt(cell, types[0]);
+        public object InPattern(INeoCellPattern pattern, Vector2Int cell, TypeInfo[] types) => InPattern(pattern, cell, types[0]);
+
+        internal object? FirstAt(Vector2Int cell, TypeInfo element) => First(At(cell), element);
+        internal object? FirstById(string? id, TypeInfo element) => First(ById(id), element);
+        internal object AllAt(Vector2Int cell, TypeInfo element) => new NeoWorldQuerySequence(client, element, At(cell));
+        internal object InPattern(object? pattern, Vector2Int cell, TypeInfo element) =>
+            new NeoWorldQuerySequence(client, element, Pattern(cell, pattern is NeoGeneratedCellPatternValue view
+                ? view.Offsets : NeoCellPatternOffsets.Read(pattern, Context)));
+
+        private object? First(IEnumerable<string> rows, TypeInfo element)
+        {
+            var ctx = Context;
+            using var liveRows = client.ReadLiveRows();
+            foreach (string id in rows)
+                if (NeoWorldQuerySequence.TryRead(client, id, element, ctx, out var result))
+                    return result;
+            return null;
+        }
+
+        private IEnumerable<string> All()
+        {
+            if (link is not null)
+            {
+                var list = link.BackingNode.Get<NeoMemberList>(tile ? "Tiles" : "Objects");
+                client.NoteRowRead(link.valueId!);
+                if (list.value is { } listRow)
+                    client.NoteRowRead(listRow.id);
+                foreach (string id in list.ResolveEntryValueIds())
+                    yield return id;
+            }
+            else if (tile)
+            {
+                NoteMembership();
+                foreach (var candidates in Grid!.LookupCache.TileCandidatesInCellOrder(LayerId))
+                    if (candidates.Count != 0)
+                        yield return candidates[candidates.Count - 1].PlacementValueId;
+            }
+            else
+            {
+                NoteMembership();
+                foreach (var row in Grid!.LookupCache.ObjectRecords(LayerId))
+                    yield return row.InstanceId;
+            }
+        }
+
+        private void NoteMembership()
+        {
+            client.NoteGridLayerRead(client.ScriptGridQueries.ResolveContent(Grid!.GridValueId), LayerId, tile);
+        }
+
+        private IEnumerable<string> At(Vector2Int cell)
+        {
+            if (Grid is not null)
+            {
+                client.NoteGridRead(client.ScriptGridQueries.ResolveContent(Grid.GridValueId), link?.valueId ?? Grid.GridValueId, cell, tile);
+                if (tile)
+                {
+                    var candidates = Grid.LookupCache.TileCandidatesAt(LayerId, cell);
+                    for (int i = candidates.Count - 1; i >= 0; i--)
+                        if (link is null || candidates[i].SourceTileLayerLinkId == link.valueId)
                         {
-                            client.NoteRowRead(local.id);
-                            if (NeoReadOnlyTileGridPrimitive.RoundedPlacementCell(local.value.x, local.value.y) == cell)
-                                yield return id;
+                            yield return candidates[i].PlacementValueId;
+                            break;
                         }
-                    }
-                    else
+                }
+                else
+                    foreach (var row in Grid.LookupCache.PlacementsAt(LayerId, cell))
+                        if (link is null || row.SourceLayerLinkId == link.valueId)
+                            yield return row.InstanceId;
+                yield break;
+            }
+            var primitive = NeoReadOnlyTileGridPrimitive.Resolve(client, link!.valueId!);
+            foreach (string id in All())
+            {
+                if (client.ResolveValueRow(id) is not ObjectMemberValue row)
+                    continue;
+                client.NoteRowRead(id);
+                if (tile)
+                {
+                    if (client.ResolveClassChildRow(row, "Cell") is Vector2MemberValue { value: not null } local)
                     {
-                        var dependencies = new HashSet<string>();
-                        bool found = NeoCollections.Includes(primitive.ReadObjectFootprint(row, primitive.ReadObjectOrigin(row, dependencies), dependencies), cell);
-                        foreach (string dependency in dependencies)
-                            client.NoteRowRead(dependency);
-                        if (found)
+                        client.NoteRowRead(local.id);
+                        if (NeoReadOnlyTileGridPrimitive.RoundedPlacementCell(local.value.x, local.value.y) == cell)
                             yield return id;
                     }
                 }
-            }
-
-            internal IEnumerable<string> Pattern(Vector2Int cell, Vector2Int[] offsets)
-            {
-                foreach (var offset in offsets)
-                    foreach (string id in At(NeoReadOnlyTileGridPrimitive.CheckedPlacementCell(cell, offset)))
-                        yield return id;
-            }
-
-            internal IEnumerable<string> ById(string? instanceId)
-            {
-                if (instanceId is null)
-                    yield break;
-                if (tile && Grid is not null)
+                else
                 {
-                    NoteMembership();
-                    var record = Grid.LookupCache.TileInstanceRecord(LayerId, instanceId);
-                    if (record is not null && (link is null || record.SourceTileLayerLinkId == link.valueId))
-                        yield return record.PlacementValueId;
-                    yield break;
-                }
-                if (!tile && Grid is not null)
-                {
-                    NoteMembership();
-                    var record = Grid.LookupCache.ObjectRecord(LayerId, instanceId);
-                    if (record is not null && (link is null || record.SourceLayerLinkId == link.valueId))
-                        yield return record.InstanceId;
-                    yield break;
-                }
-                foreach (string id in All())
-                    if (id == instanceId)
-                    {
+                    var dependencies = new HashSet<string>();
+                    bool found = NeoCollections.Includes(primitive.ReadObjectFootprint(row, primitive.ReadObjectOrigin(row, dependencies), dependencies), cell);
+                    foreach (string dependency in dependencies)
+                        client.NoteRowRead(dependency);
+                    if (found)
                         yield return id;
-                        yield break;
-                    }
+                }
             }
+        }
 
-            internal IEnumerable<string> Stored()
+        private IEnumerable<string> Pattern(Vector2Int cell, Vector2Int[] offsets)
+        {
+            foreach (var offset in offsets)
+                foreach (string id in At(NeoReadOnlyTileGridPrimitive.CheckedPlacementCell(cell, offset)))
+                    yield return id;
+        }
+
+        private IEnumerable<string> ById(string? instanceId)
+        {
+            if (instanceId is null)
+                yield break;
+            if (tile && Grid is not null)
             {
-                if (link is not null || !tile)
-                {
-                    foreach (string id in All())
-                        yield return id;
-                    yield break;
-                }
                 NoteMembership();
-                foreach (var record in Grid!.LookupCache.TileRecords(LayerId))
+                var record = Grid.LookupCache.TileInstanceRecord(LayerId, instanceId);
+                if (record is not null && (link is null || record.SourceTileLayerLinkId == link.valueId))
                     yield return record.PlacementValueId;
+                yield break;
             }
-
-            internal void Clear(NSGetterEvaluator.Context context)
+            if (!tile && Grid is not null)
             {
-                var plan = new NeoWritePlan(client);
-                foreach (string id in Stored())
-                    PrepareRemove(plan, id, context);
-                plan.Commit();
+                NoteMembership();
+                var record = Grid.LookupCache.ObjectPlacement(LayerId, instanceId);
+                if (record is not null && (link is null || record.SourceLayerLinkId == link.valueId))
+                    yield return record.InstanceId;
+                yield break;
             }
-
-            internal void Remove(string id, NSGetterEvaluator.Context context)
-            {
-                var plan = new NeoWritePlan(client);
-                PrepareRemove(plan, id, context);
-                plan.Commit();
-            }
-
-            private void PrepareRemove(NeoWritePlan plan, string id, NSGetterEvaluator.Context context)
-            {
-                if (plan.Resolve(id) is not { IsRemoved: false })
-                    return;
-                string? sourceLink = tile
-                    ? Grid!.LookupCache.TileRecord(LayerId, id)?.SourceTileLayerLinkId
-                    : Grid!.LookupCache.ObjectRecord(LayerId, id)?.SourceLayerLinkId;
-                if (sourceLink is null)
-                    throw new NSGetterRuntimeError("Layer entry has no owning link.");
-                NeoValueNode? linkNode = null;
-                var owner = NeoLayerLinkRuntime.View(NSGetterEvaluator.ReadReference(sourceLink, false, ref linkNode, context), context);
-                var list = NeoGeneratedTypesSupport.AsWritable(owner.BackingNode, owner.StorageOwnership).Get<NeoMemberList>(tile ? "Tiles" : "Objects");
-                if (tile && list.ownership == NeoValueOwnership.Asset)
+            foreach (string id in All())
+                if (id == instanceId)
                 {
-                    var ownership = context.valueOwnership == NeoValueOwnership.Session ? NeoValueOwnership.Session : NeoValueOwnership.Save;
-                    if (context.valueOwnership == NeoValueOwnership.Asset && Grid is NeoTileGridPrimitive mutable)
-                        ownership = mutable.WriteOwnership;
-                    bool tombstone = client.values.ContainsKey(id) || !plan.TryGetWritable(ownership, id, out _);
-                    client.StageOwnedRemoval(plan, ownership, id, list.EntryMember, tombstone);
-                    return;
+                    yield return id;
+                    yield break;
                 }
-                if (list is not NeoMemberListWritable writable || list.ownership == NeoValueOwnership.Asset)
-                    throw new NSGetterRuntimeError("Layer content is immutable.");
-                writable.PrepareRemoveUnorderedEntry(plan, id);
-            }
+        }
 
+        private IEnumerable<string> Stored()
+        {
+            if (link is not null || !tile)
+            {
+                foreach (string id in All())
+                    yield return id;
+                yield break;
+            }
+            NoteMembership();
+            foreach (var record in Grid!.LookupCache.TileRecords(LayerId))
+                yield return record.PlacementValueId;
+        }
+
+        public void Clear()
+        {
+            var context = Context;
+            var plan = new NeoWritePlan(client);
+            foreach (string id in Stored())
+                PrepareRemove(plan, id, context);
+            plan.Commit();
+        }
+
+        private void Remove(string id, NSGetterEvaluator.Context context)
+        {
+            var plan = new NeoWritePlan(client);
+            PrepareRemove(plan, id, context);
+            plan.Commit();
+        }
+
+        private void PrepareRemove(NeoWritePlan plan, string id, NSGetterEvaluator.Context context)
+        {
+            if (plan.Resolve(id) is not { IsRemoved: false })
+                return;
+            string? sourceLink = tile
+                ? Grid!.LookupCache.TileRecord(LayerId, id)?.SourceTileLayerLinkId
+                : Grid!.LookupCache.ObjectPlacement(LayerId, id)?.SourceLayerLinkId;
+            if (sourceLink is null)
+                throw new NSGetterRuntimeError("Layer entry has no owning link.");
+            NeoValueNode? linkNode = null;
+            var owner = NeoLayerLinkRuntime.View(NSGetterEvaluator.ReadReference(sourceLink, false, ref linkNode, context), context);
+            var list = owner.WritableBackingNode.Get<NeoMemberList>(tile ? "Tiles" : "Objects");
+            if (tile && list.ownership == NeoValueOwnership.Asset)
+            {
+                var ownership = context.valueOwnership == NeoValueOwnership.Session ? NeoValueOwnership.Session : NeoValueOwnership.Save;
+                if (context.valueOwnership == NeoValueOwnership.Asset && Grid is NeoTileGridPrimitive mutable)
+                    ownership = mutable.WriteOwnership;
+                bool tombstone = client.values.ContainsKey(id) || !plan.TryGetWritable(ownership, id, out _);
+                client.StageOwnedRemoval(plan, ownership, id, list.EntryMember, tombstone);
+                return;
+            }
+            if (list is not NeoMemberListWritable writable || list.ownership == NeoValueOwnership.Asset)
+                throw new NSGetterRuntimeError("Layer content is immutable.");
+            writable.PrepareRemoveUnorderedEntry(plan, id);
         }
     }
 }

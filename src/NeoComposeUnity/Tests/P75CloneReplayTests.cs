@@ -109,6 +109,71 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void DetachedCopiesOfAnAuthoredRecipeHaveIndependentResolvedFields()
+        {
+            var data = BuildProjectData();
+            data.classes["save-root-class"].schema.Remove("Thing");
+            ((ObjectMemberValue)data.values["value-save"]).value!.Remove("Thing");
+            data.classes["thing-class"].allowedStorage = NeoMemberStorage.Inherit;
+            var member = (ClassMember)data.members["thing-member"];
+            member.Storage = NeoMemberStorage.Inherit;
+            data.classes["assets-root-class"].schema["Thing"] = member.id;
+            ((ObjectMemberValue)data.values["value-assets"]).value!["Thing"] = "thing-instance";
+
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var original = client.assets.Get<NeoMemberClass>("Thing").Get<NeoMemberInt>("Count");
+            long revision = client.WriteRevision;
+            NeoMemberIntWritable CopyCount()
+            {
+                string id = client.CloneValueReference("thing-instance", NeoValueOwnership.Asset, member);
+                var copy = new NeoMemberClassWritable(client, member, id, NeoValueOwnership.Session);
+                var count = copy.Get<NeoMemberIntWritable>("Count");
+                const string identity = "path:thing-count:$/{\"kind\":\"class\",\"schemaKey\":\"Count\"}";
+                Assert.AreEqual(NeoClient.VirtualValueId(id, identity), count.value!.id);
+                return count;
+            }
+            var first = CopyCount();
+            var second = CopyCount();
+            Assert.AreEqual(revision, client.WriteRevision);
+            Assert.AreNotEqual(original.value!.id, first.value!.id);
+            Assert.AreNotEqual(first.value.id, second.value!.id);
+            first.Set(42);
+            Assert.AreEqual(42, first.value!.value);
+            Assert.AreEqual(5, second.value!.value);
+            Assert.AreEqual(5, original.value!.value);
+        }
+
+        [Test]
+        public void DetachedCloneSharesAuthoredAssetsWithoutReadingTheirSubtrees()
+        {
+            var data = BuildNestedProjectData();
+            data.members["thing-nested"].Storage = NeoMemberStorage.Immutable;
+            data.classes["nested-class"].allowedStorage = NeoMemberStorage.Immutable;
+            data.classes["deep-class"].allowedStorage = NeoMemberStorage.Immutable;
+            ((ObjectMemberValue)data.values["thing-instance"]).value!["Nested"] = "shared";
+            data.values["shared"] = ObjectValue("shared", "nested-class",
+                new Dictionary<string, string> { ["Deep"] = "shared-deep" });
+            data.values["shared-deep"] = ObjectValue("shared-deep", "deep-class",
+                new Dictionary<string, string> { ["Count"] = "shared-count" });
+            data.values["shared-count"] = new NumberMemberValue { id = "shared-count", value = 42 };
+
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var reads = new HashSet<string>();
+            string id;
+            long revision = client.WriteRevision;
+            using (client.CaptureValueReads(reads))
+                id = client.CloneValueReference("thing-instance", NeoValueOwnership.Save);
+            Assert.AreEqual(revision, client.WriteRevision, "An independent fresh Session clone needs no general write commit.");
+            Assert.IsFalse(reads.Contains("shared-deep"));
+            Assert.IsFalse(reads.Contains("shared-count"));
+            Assert.AreNotEqual("thing-instance", id);
+            var clone = new NeoMemberClassWritable(client, (ClassMember)data.members["thing-member"], id, NeoValueOwnership.Session);
+            var nested = clone.Get<NeoMemberClass>("Nested");
+            Assert.AreEqual("shared", nested.value!.id);
+            Assert.AreEqual(42, nested.Get<NeoMemberClass>("Deep").Get<NeoMemberInt>("Count").value!.value);
+        }
+
+        [Test]
         public void ClonePreservesSaveStateInsideImmutableObject()
         {
             var data = BuildNestedProjectData();

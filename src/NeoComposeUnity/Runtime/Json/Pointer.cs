@@ -536,6 +536,10 @@ namespace NeoCompose.Runtime.Json
     {
         public Variable receiver = null!;
         public AssignInstruction[] assignments = null!;
+
+        // The instruction sequence belongs to this loaded script. Each
+        // execution still has its own receiver, locals and continuation.
+        [JsonIgnore] internal Instruction[]? instructions;
     }
 
     /// <summary>

@@ -18,10 +18,11 @@ namespace NeoCompose.Runtime
                 InvalidateListenerOwner(previous, pair.Key);
                 InvalidateListenerOwner(pair.Value, pair.Key);
                 virtualValueOwnership[pair.Key] = pair.Value;
-                NoteEffectRowChange(previous, pair.Key, expansion.Values[pair.Key]);
-                NoteEffectRowChange(pair.Value, pair.Key, expansion.Values[pair.Key]);
+                var row = expansion.Values[pair.Key];
+                NoteEffectRowChange(previous, pair.Key, row);
+                NoteEffectRowChange(pair.Value, pair.Key, row);
                 EvictSharedEvaluationRow(pair.Key);
-                SyncValueNode(pair.Key);
+                SyncVirtualValueNode(pair.Key, row, pair.Value);
             }
             if (virtualClassParentIdsByRoot.TryGetValue(expansion.Root.id, out var parents))
                 foreach (var pair in expansion.ClassParentOwnership)

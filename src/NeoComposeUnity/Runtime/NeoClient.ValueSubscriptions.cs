@@ -227,7 +227,12 @@ namespace NeoCompose.Runtime
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void EndChangeBatch()
         {
-            if (--changeBatchDepth <= 0 && (pendingChanges.Count != 0 || !pendingListenerChanges.IsEmpty || pendingFieldChanges is not null))
+            if (--changeBatchDepth > 0)
+                return;
+            if (!isInitializingVirtualInstanceValues && (spareReplayIndex is not null || replayChildPaths is not null
+                || replaySurfaceDeclarations is not null || replayPositions is not null))
+                ReleaseReplayScratch();
+            if (pendingChanges.Count != 0 || !pendingListenerChanges.IsEmpty || pendingFieldChanges is not null)
                 RaisePendingChanges();
         }
 
@@ -383,6 +388,12 @@ namespace NeoCompose.Runtime
             NeoValueOwnership ownership, string valueId, NeoWritePlan? plan = null, NeoValueNode? node = null)
         {
             RefreshSharedEvaluationRow(ownership, valueId, plan);
+            DispatchWritableValueChange(ownership, valueId, plan, node);
+        }
+
+        private void DispatchWritableValueChange(
+            NeoValueOwnership ownership, string valueId, NeoWritePlan? plan, NeoValueNode? node = null)
+        {
             object? listeners = node is { live: true }
                 ? node.subscribers
                 : writableValueSubscriptions.TryGetValue(valueId, out var found) ? found : null;

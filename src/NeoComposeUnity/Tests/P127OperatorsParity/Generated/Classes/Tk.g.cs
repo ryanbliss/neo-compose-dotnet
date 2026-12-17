@@ -47,7 +47,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             {
                 var client = TestProjectNeo.RequireInstance().Client;
                 var node = NeoMemberNSFunction.GetOrCreateStatic(client, "fcf12355-fc77-4659-b1a0-6cc8ffd5c782");
-                var result = node.InvokeGenericStatic(new object?[] { v, rOut }, client.TypeArguments.Table<System.ValueTuple<TOther>>());
+                var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<TOther>>(), v, rOut);
                 return (bool)result!;
             }
 

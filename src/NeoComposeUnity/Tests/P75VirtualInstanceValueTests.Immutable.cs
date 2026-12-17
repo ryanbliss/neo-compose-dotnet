@@ -503,6 +503,40 @@ namespace NeoCompose.Tests
             NeoMemberStorage entryStorage,
             bool constant)
         {
+            ProjectData data = BuildTagsProjectData(storage, mutability, entryStorage);
+            using NeoClient client = NeoTestSaveStack.ClientFromSchema(data);
+            Assert.AreEqual(constant, NeoGeneratedTypesSupport.IsConstantMember(client, MemberOf(client, "thing-tags")));
+        }
+
+        [Test]
+        public void MovingACloneWithASharedListDoesNotReplayItsConstructor()
+        {
+            ProjectData data = BuildTagsProjectData(NeoMemberStorage.Immutable,
+                NeoMemberMutabilityKind.Mutable, NeoMemberStorage.Inherit);
+            string saved;
+            using (NeoClient client = NeoTestSaveStack.ClientFromSchema(data))
+            {
+                var source = NeoGeneratedTypesSupport.CreateWritableClassValue(client, "thing-class");
+                var clone = NeoGeneratedTypesSupport.CloneClassValue(client,
+                    new ImmutableProbeReference { valueId = source.value!.id });
+                Assert.IsFalse(((ObjectMemberValue)clone.value!).value!.ContainsKey("Tags"));
+                int before = client.VirtualReplayCount;
+                client.save.Get<NeoMemberListWritable>("Things").AddSerialized(
+                    NeoGeneratedTypesSupport.ValueReference(new ImmutableProbeReference { valueId = clone.value!.id }));
+                Assert.AreEqual(before, client.VirtualReplayCount);
+                var tag = SavedThing(client).Get<NeoMemberList>("Tags")[0];
+                Assert.AreEqual(source.Get<NeoMemberList>("Tags")[0].value!.id, tag.value!.id);
+                Assert.AreEqual("shiny", ((StringMemberValue)tag.value).value);
+                saved = client.SerializeSaveData();
+            }
+            using NeoClient reopened = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: saved);
+            var reloaded = SavedThing(reopened).Get<NeoMemberList>("Tags")[0];
+            Assert.AreEqual("shiny", ((StringMemberValue)reloaded.value!).value);
+        }
+
+        private static ProjectData BuildTagsProjectData(NeoMemberStorage storage,
+            NeoMemberMutabilityKind mutability, NeoMemberStorage entryStorage)
+        {
             ProjectData data = BuildHostSlotProjectData();
             data.classes["thing-class"].schema["Tags"] = "thing-tags";
             data.members["thing-tag"] = new StringMember
@@ -525,8 +559,7 @@ namespace NeoCompose.Tests
                 defaultValue = new ArrayMemberValueBase { value = new[] { "thing-tag-row" } },
             };
             data.values["thing-tag-row"] = new StringMemberValue { id = "thing-tag-row", value = "shiny" };
-            using NeoClient client = NeoTestSaveStack.ClientFromSchema(data);
-            Assert.AreEqual(constant, NeoGeneratedTypesSupport.IsConstantMember(client, MemberOf(client, "thing-tags")));
+            return data;
         }
 
         [Test]

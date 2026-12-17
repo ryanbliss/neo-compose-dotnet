@@ -148,7 +148,7 @@ namespace NeoCompose.Runtime
                     RegisterContent(content);
                     foreach (var layer in content.ObjectLayersInOrder)
                     {
-                        var placement = content.Primitive.LookupCache.ObjectRecord(layer.LayerId, receiverId);
+                        var placement = content.Primitive.LookupCache.ObjectPlacement(layer.LayerId, receiverId);
                         if (placement is null)
                             continue;
                         Bind(receiverId, current, layer.LayerId, placement.InstanceId);
@@ -178,7 +178,7 @@ namespace NeoCompose.Runtime
         private bool HoldPlacement(PlacementBinding binding, INeoTileGridContent content)
         {
             NeoTileGridLookupCache cache = content.Primitive.LookupCache;
-            binding.record = cache.ObjectRecord(binding.layer, binding.instance);
+            binding.record = cache.ObjectPlacement(binding.layer, binding.instance);
             if (binding.record is null)
                 return false;
             binding.content = content;
@@ -186,38 +186,6 @@ namespace NeoCompose.Runtime
             binding.layersVersion = cache.ObjectLayersVersion;
             binding.changeEpoch = changeEpoch;
             return true;
-        }
-
-        /// <param name="typeArguments">A generic query's type arguments, from <see cref="NeoTypeArguments.Of{T}"/>.</param>
-        public object? Invoke(string memberId, INeoValueReference receiver, object?[] args, TypeInfo[]? typeArguments = null)
-        {
-            // A pattern view reads as itself, so a pending one makes no rows
-            // and a no-op hands back the same view.
-            if (NeoCellPatternRuntime.Handles(memberId))
-            {
-                NeoCellPatternRuntime.TryInvoke(memberId, receiver, args, client.CreateGetterContext(NeoValueOwnership.Session), out object? pattern);
-                return pattern;
-            }
-            if (NeoWorldLayerRuntime.Handles(memberId) || memberId == NeoLayerLinkRuntime.TrySpawnChildId)
-            {
-                var context = client.CreateGetterContext((receiver as NeoGeneratedClassValue)?.StorageOwnership ?? NeoValueOwnership.Asset);
-                if (NeoWorldLayerRuntime.TryInvoke(memberId, receiver, args, typeArguments, context, out object? native)
-                    || NeoLayerLinkRuntime.TryInvoke(memberId, receiver, args, context, out native))
-                    return native;
-            }
-            if (receiver.valueId is not string id || !client.TryGetValue(id, out MemberValue? row))
-            {
-                // P114 §2. A value with no row is in no area.
-                if (memberId is GetObjectAreaId or GetTileAreaId)
-                    return null;
-                throw new NSGetterRuntimeError("Grid query receiver has no placement identity.");
-            }
-            var ownership = client.TryGetValueOwnership(id, out NeoValueOwnership found) ? found : NeoValueOwnership.Asset;
-            var ctx = client.CreateGetterContext(ownership);
-            object? value = NSGetterEvaluator.UnwrapRow(row, ctx, ownership);
-            if (!TryInvoke(memberId, value, args, typeArguments, ctx, out object? result))
-                throw new NSGetterRuntimeError("Unknown grid query member.");
-            return result;
         }
 
         public TLayer Layer<TLayer>(INeoValueReference link, string layerId) where TLayer : class
@@ -303,49 +271,107 @@ namespace NeoCompose.Runtime
             string? receiverId = NSGetterEvaluator.FindRowIdByReference(receiver, ctx)
                 ?? (receiver as INeoValueReference)?.valueId;
             if (memberId is GetObjectAreaId or GetTileAreaId)
-            {
-                // The climb reads rows, not the grid's indexes, so pending writes stay pending.
-                string? areaId = receiverId is null ? null : AreaOf(receiverId);
-                result = areaId is null ? null : RuntimeValue(areaId, ctx);
-                if (FilterClassId(typeArguments) is string areaClassId && !NSGetterEvaluator.RuntimeClassExtends(result, areaClassId, ctx))
-                    result = null;
-                return true;
-            }
-            if (receiverId is null)
+                result = Area(receiverId, typeArguments, ctx);
+            else if (receiverId is null)
                 throw new NSGetterRuntimeError("Grid query receiver has no placement identity.");
-            if (memberId == GetCellId)
+            else if (memberId == GetCellId)
+                result = NeoVectorValues.FromVector2Int(LocalCell(receiverId));
+            else if (memberId is ObjectGridCellId or TileGridCellId)
             {
-                var row = client.ResolveValueRow(receiverId) as ObjectMemberValue
-                    ?? throw new NSGetterRuntimeError("Cell requires a world object.");
-                client.NoteRowRead(row.id);
-                var positionRow = client.ResolveClassChildRow(row, "Position") as Vector3MemberValue;
-                if (positionRow is not null)
-                    client.NoteRowRead(positionRow.id);
-                var position = positionRow?.value;
-                result = NeoVectorValues.FromVector2Int(NeoReadOnlyTileGridPrimitive.RoundedPlacementCell(position?.x ?? 0, position?.y ?? 0));
-                return true;
+                if (GridCell(receiverId, memberId == TileGridCellId) is { } cell)
+                    result = NeoVectorValues.FromVector2Int(cell);
             }
-            if (memberId is ObjectGridCellId or TileGridCellId)
+            else
             {
-                var (gridId, worldOrigin) = client.WorldPlacementOrigin(receiverId);
-                if (gridId is not null)
-                {
-                    if (memberId == TileGridCellId && client.ResolveValueRow(receiverId) is ObjectMemberValue tile
-                        && client.ResolveClassChildRow(tile, "Cell") is Vector2MemberValue { value: not null } local)
-                    {
-                        client.NoteRowRead(local.id);
-                        worldOrigin = Cell(worldOrigin, NeoReadOnlyTileGridPrimitive.RoundedPlacementCell(local.value.x, local.value.y));
-                    }
-                    result = NeoVectorValues.FromVector2Int(worldOrigin);
-                }
-                return true;
+                bool tile = memberId is TileGetObjectsId or TileGetTileId or TileGetTilesId;
+                var query = memberId is GetTileId or TileGetTileId ? Query.Tile
+                    : memberId is GetTilesId or TileGetTilesId ? Query.Tiles : Query.Objects;
+                Vector2Int offset = args.Length > 1 && args[1] is { } shift
+                    ? NeoGeneratedTypesSupport.ReadVector2IntValue(shift)
+                        ?? throw new NSGetterRuntimeError("Grid query offset must be a Vector2Int.")
+                    : default;
+                result = Nearby(receiverId, tile, query, args[0], offset, typeArguments, ctx);
             }
-            bool getObjects = memberId is GetObjectsId or TileGetObjectsId;
-            bool getTile = memberId is GetTileId or TileGetTileId;
-            bool getTiles = memberId is GetTilesId or TileGetTilesId;
-            // The grid indexes only committed placements.
-            ctx.client.CommitScriptWritesForGrid();
-            bool tileReceiver = memberId is TileGetObjectsId or TileGetTileId or TileGetTilesId;
+            return true;
+        }
+
+        public NeoLayerQuery LayerOperations(NeoGeneratedClassValue receiver, bool tile, bool link)
+        {
+            client.CommitScriptWritesForGrid();
+            return new NeoLayerQuery(client, receiver, tile, link, null);
+        }
+
+        public object TrySpawn(NeoGeneratedClassValue receiver, Vector2Int cell, INeoValueReference obj) =>
+            NeoLayerLinkRuntime.SpawnChild(receiver, cell, obj, client.CreateGetterContext(receiver.StorageOwnership));
+
+        private static string ReceiverId(INeoValueReference receiver) => receiver.valueId
+            ?? throw new NSGetterRuntimeError("Grid query receiver has no placement identity.");
+
+        public Vector2Int GetCell(INeoValueReference receiver) => LocalCell(ReceiverId(receiver));
+
+        private Vector2Int LocalCell(string receiverId)
+        {
+            var row = client.ResolveValueRow(receiverId) as ObjectMemberValue
+                ?? throw new NSGetterRuntimeError("Cell requires a world object.");
+            client.NoteRowRead(row.id);
+            var positionRow = client.ResolveClassChildRow(row, "Position") as Vector3MemberValue;
+            if (positionRow is not null)
+                client.NoteRowRead(positionRow.id);
+            var position = positionRow?.value;
+            return NeoReadOnlyTileGridPrimitive.RoundedPlacementCell(position?.x ?? 0, position?.y ?? 0);
+        }
+
+        public Vector2Int? GetGridCell(INeoValueReference receiver, bool tile) => GridCell(ReceiverId(receiver), tile);
+
+        private Vector2Int? GridCell(string receiverId, bool tile)
+        {
+            var (gridId, origin) = client.WorldPlacementOrigin(receiverId);
+            if (gridId is null)
+                return null;
+            if (tile && client.ResolveValueRow(receiverId) is ObjectMemberValue row
+                && client.ResolveClassChildRow(row, "Cell") is Vector2MemberValue { value: not null } local)
+            {
+                client.NoteRowRead(local.id);
+                origin = Cell(origin, NeoReadOnlyTileGridPrimitive.RoundedPlacementCell(local.value.x, local.value.y));
+            }
+            return origin;
+        }
+
+        public object? GetArea(INeoValueReference receiver, TypeInfo[] types) =>
+            receiver.valueId is string id ? Area(id, types, QueryContext(id)) : null;
+
+        private object? Area(string? receiverId, TypeInfo[]? types, NSGetterEvaluator.Context ctx)
+        {
+            // This climb only reads rows. It never needs to flush pending grid writes.
+            if (receiverId is null || AreaOf(receiverId) is not string areaId)
+                return null;
+            var area = RuntimeValue(areaId, ctx);
+            return FilterClassId(types) is string filter && !NSGetterEvaluator.RuntimeClassExtends(area, filter, ctx) ? null : area;
+        }
+
+        private NSGetterEvaluator.Context QueryContext(string id) =>
+            client.CreateGetterContext(client.TryGetValueOwnership(id, out var ownership) ? ownership : NeoValueOwnership.Asset);
+
+        private enum Query
+        {
+            Objects, Tile, Tiles
+        }
+
+        public object? GetObjects(INeoValueReference receiver, bool tile, INeoCellPattern pattern, Vector2Int? offset, TypeInfo[] types) =>
+            Nearby(ReceiverId(receiver), tile, Query.Objects, pattern, offset.GetValueOrDefault(), types, null);
+
+        public object? GetTile(INeoValueReference receiver, bool tile, INeoCellPattern pattern, Vector2Int? offset, TypeInfo[] types) =>
+            Nearby(ReceiverId(receiver), tile, Query.Tile, pattern, offset.GetValueOrDefault(), types, null);
+
+        public object? GetTiles(INeoValueReference receiver, bool tile, INeoCellPattern pattern, Vector2Int? offset, TypeInfo[] types) =>
+            Nearby(ReceiverId(receiver), tile, Query.Tiles, pattern, offset.GetValueOrDefault(), types, null);
+
+        private object? Nearby(string receiverId, bool tileReceiver, Query query, object? source,
+            Vector2Int offset, TypeInfo[]? typeArguments, NSGetterEvaluator.Context? ctx)
+        {
+            bool getTile = query == Query.Tile;
+            bool getTiles = query == Query.Tiles;
+            client.CommitScriptWritesForGrid();
             PlacementBinding? binding = null;
             INeoTileGridContent content;
             Vector2Int receiverCell;
@@ -372,8 +398,8 @@ namespace NeoCompose.Runtime
                     placementId = receiverId;
                 }
             }
-            Vector2Int[] pattern = NeoCellPatternOffsets.Read(args[0], ctx);
-            string? filterClassId = FilterClassId(typeArguments);
+            var pattern = source is NeoGeneratedCellPatternValue view ? view.Offsets : NeoCellPatternOffsets.Read(source, ctx ??= QueryContext(receiverId));
+
             // Only the origin is historical. Index rebuilds and target values must
             // read the surviving rows, even inside a departure hook.
             using var liveRows = client.ReadLiveRows();
@@ -385,34 +411,31 @@ namespace NeoCompose.Runtime
                 // or resolve a replacement grid with the same id.
                 if (!getTile)
                 {
-                    result = new NeoWorldQuerySequence(client,
+                    return new NeoWorldQuerySequence(client,
                         new ClassTypeInfo { type = MemberKind.Class, required = true, classId = getTiles ? NeoTileClassId : NeoObjectClassId },
                         Array.Empty<string>());
                 }
-                return true;
+                return null;
             }
-            ctx.client.NoteGridRead(content, placementId, null, false);
-            // Bodies compiled before the offset existed pass only the pattern.
-            Vector2Int origin = Shifted(receiverCell, args.Length > 1 ? args[1] : null);
+            client.NoteGridRead(content, placementId, null, false);
+            Vector2Int origin = Cell(receiverCell, offset);
             bool tiles = getTile || getTiles;
             var ids = QueryRows(content, placementId, origin, pattern, tiles);
-            var element = typeArguments is { Length: > 0 } ? typeArguments[0]
-                : new ClassTypeInfo { type = MemberKind.Class, required = true, classId = tiles ? NeoTileClassId : NeoObjectClassId };
-            if (getTile)
+            if (!getTile)
             {
-                foreach (string id in ids)
-                {
-                    object? tile = RuntimeValue(id, ctx);
-                    if (filterClassId is null || NSGetterEvaluator.RuntimeClassExtends(tile, filterClassId, ctx))
-                    {
-                        result = tile;
-                        break;
-                    }
-                }
+                var element = typeArguments is { Length: > 0 } ? typeArguments[0]
+                    : new ClassTypeInfo { type = MemberKind.Class, required = true, classId = tiles ? NeoTileClassId : NeoObjectClassId };
+                return new NeoWorldQuerySequence(client, element, ids);
             }
-            else
-                result = new NeoWorldQuerySequence(client, element, ids);
-            return true;
+            string? filterClassId = FilterClassId(typeArguments);
+            foreach (string id in ids)
+            {
+                ctx ??= QueryContext(receiverId);
+                object? tile = RuntimeValue(id, ctx);
+                if (filterClassId is null || NSGetterEvaluator.RuntimeClassExtends(tile, filterClassId, ctx))
+                    return tile;
+            }
+            return null;
         }
 
         private IEnumerable<string> QueryRows(INeoTileGridContent content, string receiverId,
@@ -429,7 +452,7 @@ namespace NeoCompose.Runtime
                     continue;
                 }
                 foreach (var layer in content.ObjectLayersInOrder)
-                    foreach (var row in content.Primitive.LookupCache.ObjectCandidatesAt(layer.LayerId, cell))
+                    foreach (var row in content.Primitive.LookupCache.PlacementsAt(layer.LayerId, cell))
                         yield return row.InstanceId;
             }
         }
@@ -475,6 +498,8 @@ namespace NeoCompose.Runtime
         /// </summary>
         private string? AreaOf(string valueId)
         {
+            if (client.IndexedGridOf(valueId, out _) is string grid)
+                return grid;
             client.NoteRowRead(valueId);
             string current = valueId;
             bool stamped = false;
@@ -504,16 +529,6 @@ namespace NeoCompose.Runtime
                 && placing.TryGetDeclaredClassId(out string declaredClassId)
                 ? declaredClassId
                 : null);
-
-        /// <summary>The placement cell moved by the query's optional offset; null is zero.</summary>
-        private static Vector2Int Shifted(Vector2Int cell, object? offset)
-        {
-            if (offset is null)
-                return cell;
-            Vector2Int shift = NeoGeneratedTypesSupport.ReadVector2IntValue(offset)
-                ?? throw new NSGetterRuntimeError("Grid query offset must be a Vector2Int.");
-            return Cell(cell, shift);
-        }
 
         private static Vector2Int Cell(Vector2Int origin, Vector2Int offset)
         {

@@ -835,17 +835,14 @@ namespace NeoCompose.Runtime
         /// <returns>False when no stored row pinned the member.</returns>
         internal bool ClearInstanceOverride()
         {
-            var plan = new NeoWritePlan(client);
             NeoMember leaf = ResolveLeafNode();
             string? valueId = leaf.overrideValueId ?? leaf.value?.id;
             if (string.IsNullOrEmpty(valueId))
                 return false;
             string? parentValueId = writableParent.overrideValueId
                 ?? writableParent.value?.id;
-            bool detached = false;
-            string? detachedValueId = null;
             if (string.IsNullOrEmpty(parentValueId)
-                || !plan.TryGetWritable(
+                || !client.TryGetWritableValue(
                     writableParent.ownership,
                     parentValueId!,
                     out ObjectMemberValue? storedParent)
@@ -866,7 +863,7 @@ namespace NeoCompose.Runtime
                         leaf.ownership,
                         valueId!,
                         out string? indexedParentId)
-                    && plan.TryGetWritable(
+                    && client.TryGetWritableValue(
                         writableParent.ownership,
                         indexedParentId,
                         out storedParent))
@@ -878,34 +875,20 @@ namespace NeoCompose.Runtime
                     storedParent = null;
                 }
             }
-            if (storedParent?.value is not null)
+            // Most answers are virtual. Allocate a plan only for an actual pin.
+            var detached = storedParent?.value?.GetValueOrDefault(writableKey);
+            if (detached is null && !client.TryGetWritableValue(leaf.ownership, valueId!, out _))
+                return false;
+            var plan = new NeoWritePlan(client);
+            if (detached is not null)
             {
-                if (client.CloneRowForWrite(storedParent) is not ObjectMemberValue next
-                    || next.value is not Dictionary<string, string> nextBody)
-                {
-                    throw new InvalidOperationException(
-                        $"Variant override parent '{storedParent.id}' is not a writable Class row.");
-                }
-                if (nextBody.TryGetValue(writableKey, out detachedValueId))
-                {
-                    nextBody.Remove(writableKey);
-                    plan.Set(writableParent.ownership, next, "value");
-                    detached = true;
-                }
-            }
-            if (detached)
-            {
-                client.StageUnlinkedRemovals(plan, leaf.ownership, detachedValueId!, leaf.member);
-            }
-            else if (plan.TryGetWritable(leaf.ownership, valueId!, out _))
-            {
-                plan.Remove(leaf.ownership, valueId!);
+                var next = (ObjectMemberValue)client.CloneRowForWrite(storedParent!);
+                next.value!.Remove(writableKey);
+                plan.Set(writableParent.ownership, next, "value");
+                client.StageUnlinkedRemovals(plan, leaf.ownership, detached, leaf.member);
             }
             else
-            {
-                // A virtual answer: nothing is pinned.
-                return false;
-            }
+                plan.Remove(leaf.ownership, valueId!);
             plan.Commit();
             return true;
         }

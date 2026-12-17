@@ -161,7 +161,7 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         public T? GetTile<T>(Vector2Int cell) where T : class, IReadOnlyNeoTile
         {
-            var result = client.ScriptGridQueries.Invoke("system_d8484b9c-4463-504e-a9e6-f20a0ebcd9d0", this, new object?[] { cell }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = client.ScriptGridQueries.LayerOperations(this, tile: true, link: true).FirstAt(cell, client.TypeArguments.Table<System.ValueTuple<T>>());
             return result is null ? null : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoTile.CreateWritable(factoryClient, factoryNode), source: "NSFunction"), "T", HelloWorldNeo.NeoReadOnlyValueFactories, HelloWorldNeo.NeoWritableValueFactories);
         }
 
@@ -170,7 +170,7 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         public T? GetTile<T>(string instanceId) where T : class, IReadOnlyNeoTile
         {
-            var result = client.ScriptGridQueries.Invoke("system_ed52c435-3d4a-555c-bc63-9db796f471fe", this, new object?[] { instanceId }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = client.ScriptGridQueries.LayerOperations(this, tile: true, link: true).FirstById(instanceId, client.TypeArguments.Table<System.ValueTuple<T>>());
             return result is null ? null : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoTile.CreateWritable(factoryClient, factoryNode), source: "NSFunction"), "T", HelloWorldNeo.NeoReadOnlyValueFactories, HelloWorldNeo.NeoWritableValueFactories);
         }
 
@@ -179,7 +179,7 @@ namespace HelloWorld.Assets.Scripts.Neo
 
         public global::System.Collections.Generic.IEnumerable<T> GetTiles<T>(IReadOnlyNeoCellPattern pattern, Vector2Int cell) where T : class, IReadOnlyNeoTile
         {
-            var result = client.ScriptGridQueries.Invoke("system_87bc5708-4c9f-5263-91c2-c83cb76f9357", this, new object?[] { pattern, cell }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = client.ScriptGridQueries.LayerOperations(this, tile: true, link: true).InPattern(pattern, cell, client.TypeArguments.Table<System.ValueTuple<T>>());
             return NeoSequences.ReadEnumerable<T>(client, result, NeoSequences.ElementType<T>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoTile.CreateWritable(factoryClient, factoryNode), source: "NSFunction"), "T", HelloWorldNeo.NeoReadOnlyValueFactories, HelloWorldNeo.NeoWritableValueFactories); }) ?? throw new InvalidOperationException("Required sequence returned null.");
         }
 

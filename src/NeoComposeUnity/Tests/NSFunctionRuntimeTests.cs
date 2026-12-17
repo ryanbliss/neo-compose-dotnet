@@ -4929,6 +4929,60 @@ namespace NeoCompose.Tests
             Assert.AreEqual(false, flag!.value);
         }
 
+        [Test]
+        public void ObjectInitializer_UsesCurrentLocalsForPlainFields()
+        {
+            var first = new IntMember { id = "init-first", name = "First", kind = MemberKind.Int };
+            var shape = new NeoSchemaClass
+            {
+                id = "init-class",
+                name = "Initialized",
+                projectId = ProjectId,
+                schema = new Dictionary<string, string> { ["First"] = first.id },
+            };
+            var type = new ClassTypeInfo { type = MemberKind.Class, required = true, classId = shape.id };
+            var target = Key(Variable("bound"), "First");
+            target.memberId = first.id;
+            var initializer = new ObjectInitializerPointer
+            {
+                type = PointerKind.ObjectInitializer,
+                receiver = LocalVariable("created", new FunctionPointer
+                {
+                    type = PointerKind.Function,
+                    function = new ClassConstructorFunction
+                    {
+                        type = FunctionKind.ClassConstructor,
+                        info = new FunctionClassConstructorInfo
+                        {
+                            schemaClassInfo = type,
+                            fields = Array.Empty<FunctionClassConstructorField>(),
+                        },
+                    },
+                }, type),
+                assignments = new[]
+                {
+                    new AssignInstruction
+                    {
+                        type = InstructionKind.Assign,
+                        bindings = new[] { LocalVariable("bound", Variable("created"), type) },
+                        operatorValue = "=",
+                        pointer = Variable("__arg_0__"),
+                        target = new WriteTarget { pointer = target, typeInfo = IntType(), writability = WritabilityKind.Session },
+                    },
+                },
+            };
+            var args = new[] { Argument("input", MemberKind.Int) };
+            var body = Action(IntType(), args, Return(Key(initializer, "First")));
+            var function = ScriptFunction("init-script", "Initialize", false, IntType(), args, body);
+            using var client = BuildClient(new JsonMember[] { first, function },
+                ReceiverClass(("Initialize", function.id)), new[] { shape });
+            var node = new NeoMemberNSFunction(client, function, null);
+            Assert.That(node.Invoke("receiver-value", new object?[] { 7 }), Is.EqualTo(7));
+            Assert.That(node.Invoke("receiver-value", new object?[] { 11 }), Is.EqualTo(11));
+            Assert.That(initializer.instructions, Is.Null);
+
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void ObjectInitializer_ResumesWithoutRepeatingConstructionOrAssignments(bool fail)

@@ -13,7 +13,7 @@ namespace NeoCompose.Runtime.NeoScript
 {
     public static partial class NSGetterEvaluator
     {
-        private sealed class DelegateCaches
+        internal sealed class DelegateCaches
         {
             internal readonly Dictionary<string, (string Container, TypeInfo? Type)> Sites = new(StringComparer.Ordinal);
             internal Dictionary<string, string>? InterfaceOwners;
@@ -26,7 +26,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         // Values can refer back to their root or receiver through lexical
         // captures. Weak keys let those cycles die with the owning scope.
-        private sealed class RootDelegateCaches
+        internal sealed class RootDelegateCaches
         {
             internal readonly Dictionary<string, NeoDelegateValue> Closures = new(StringComparer.Ordinal);
             internal readonly ConditionalWeakTable<object, Dictionary<(object Literal, string Frame), NeoDelegateValue>> Literals = new();

@@ -251,16 +251,7 @@ namespace NeoCompose.Runtime
         /// <summary>The children bound so far, without binding a deferred function or getter.</summary>
         internal Dictionary<string, NeoMember>.ValueCollection BoundChildren => childMembers.Values;
 
-        /// <summary>The computed member child whose getter is <paramref name="memberId"/>, if this node holds one.</summary>
-        internal NeoMemberNSProperty? FindGetterChild(string memberId)
-        {
-            if (callablesDeferred)
-                BindDeferred(callables: true);
-            foreach (var pair in childMembers)
-                if (pair.Value is NeoMemberNSProperty getter && getter.member.id == memberId)
-                    return getter;
-            return null;
-        }
+        internal string? KeyForChild(string memberId) => classNode?.KeyForChild(memberId);
 
         /// <summary>
         /// Whether <paramref name="child"/> is the child bound at
@@ -274,6 +265,12 @@ namespace NeoCompose.Runtime
             NeoMember child,
             [NotNullWhen(true)] out string? schemaKey)
         {
+            if (KeyForChild(child.member.id) is string key && HoldsChildAt(key, child))
+            {
+                schemaKey = key;
+                return true;
+            }
+            // A hand-built node or a second alias may not use the canonical key.
             foreach (var pair in childMembers)
             {
                 if (ReferenceEquals(pair.Value, child))
@@ -452,7 +449,7 @@ namespace NeoCompose.Runtime
         protected void ReinitializeChildren(bool recordRebound = false)
         {
             var previousChildren = childMembers;
-            childMembers = new(mergedSchema.Count);
+            childMembers = bindsOnRead ? new(previousChildren.Count) : new(mergedSchema.Count);
             callablesDeferred = false;
             storedDeferred = false;
             // A Class member explicitly bound to a Null row has no object
@@ -476,6 +473,23 @@ namespace NeoCompose.Runtime
             if (member.Requirement != NeoMemberRequirementKind.Required
                 && value?.value is null)
             {
+                DisposeChildren(previousChildren);
+                return;
+            }
+            // A lazy view only rebinds fields someone has opened. Visit
+            // those in schema order, as in sparse type placement.
+            if (bindsOnRead && classNode is not null && classNode.StoresFew(previousChildren))
+            {
+                storedDeferred = true;
+                callablesDeferred = true;
+                System.Span<int> indexes = stackalloc int[previousChildren.Count];
+                int count = classNode.SurfaceIndexes(previousChildren, indexes);
+                for (int i = 0; i < count; i++)
+                {
+                    var entry = mergedSchema[indexes[i]];
+                    if (HasChild(entry))
+                        BindChild(entry, previousChildren, resolvedValueId, recordRebound, committed: false);
+                }
                 DisposeChildren(previousChildren);
                 return;
             }
@@ -579,7 +593,12 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private protected override void OnWatched() => BindAllChildren();
+        private protected override void OnWatched()
+        {
+            BindAllChildren();
+            foreach (var child in childMembers.Values)
+                child.WatchSubtree();
+        }
 
         /// <param name="committed">
         /// Create the child in the committed graph: a node that outlives a

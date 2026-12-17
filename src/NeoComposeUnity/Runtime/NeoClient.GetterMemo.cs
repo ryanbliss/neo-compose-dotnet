@@ -1730,11 +1730,20 @@ namespace NeoCompose.Runtime
             }
         }
 
-        // The views that hear a getter on the row they show change, by row
-        // id, once per subscription. A getter's node is shared by every
-        // instance of its class, so a change raises on the view's node
-        // instead, naming that instance alone.
-        private readonly Dictionary<string, List<NeoMemberClass>> getterWatchersByRow = new(StringComparer.Ordinal);
+        // Keep first-subscription order across distinct views of the same row.
+        // Each node already fans one change out to all its subscribed handlers.
+        private sealed class GetterWatch
+        {
+            internal readonly NeoMemberClass Node;
+            internal int Count;
+            internal int AllFields;
+            internal string? LastField;
+            internal NeoMemberNSProperty? LastGetter;
+
+            internal GetterWatch(NeoMemberClass node) => Node = node;
+        }
+
+        private readonly Dictionary<string, List<GetterWatch>> getterWatchersByRow = new(StringComparer.Ordinal);
         private List<(NeoMemberClass node, NeoMemberNSProperty getter)> pendingGetterChanges = new();
         private List<(NeoMemberClass node, NeoMemberNSProperty getter)>? spareGetterChanges;
         private readonly HashSet<(NeoMemberClass node, NeoMemberNSProperty getter)> pendingGetterChangeSet = new();
@@ -1747,19 +1756,33 @@ namespace NeoCompose.Runtime
         /// watch hears a getter once per read: the first change drops the
         /// entry, and the next read records it again.
         /// </summary>
-        internal IDisposable WatchGetters(string rowId, NeoMemberClass node, IReadOnlyList<string>? readKeys = null)
+        internal IDisposable WatchGetters(string rowId, NeoMemberClass node, IReadOnlyList<string>? readKeys = null, bool allFields = false)
         {
-            if (!getterWatchersByRow.TryGetValue(rowId, out List<NeoMemberClass>? nodes))
-                getterWatchersByRow[rowId] = nodes = new List<NeoMemberClass>(1);
-            nodes.Add(node);
+            if (!getterWatchersByRow.TryGetValue(rowId, out var nodes))
+                getterWatchersByRow[rowId] = nodes = new List<GetterWatch>(1);
+            GetterWatch? watch = null;
+            foreach (var candidate in nodes)
+                if (ReferenceEquals(candidate.Node, node))
+                {
+                    watch = candidate;
+                    break;
+                }
+            if (watch is null)
+                nodes.Add(watch = new GetterWatch(node));
+            watch.Count++;
+            if (allFields || readKeys is null)
+                watch.AllFields++;
             RetainGetterWatchShape(node, readKeys, 1);
             return new NeoDisposableSubscription(() =>
             {
                 RetainGetterWatchShape(node, readKeys, -1);
-                if (!getterWatchersByRow.TryGetValue(rowId, out List<NeoMemberClass>? watching))
+                watch.LastGetter = null;
+                if (allFields || readKeys is null)
+                    watch.AllFields--;
+                if (--watch.Count != 0)
                     return;
-                watching.Remove(node);
-                if (watching.Count == 0)
+                nodes.Remove(watch);
+                if (nodes.Count == 0)
                     getterWatchersByRow.Remove(rowId);
                 RetireUnwatchedSequenceRow(rowId);
             });
@@ -1777,16 +1800,26 @@ namespace NeoCompose.Runtime
         private bool QueueGetterChange(GetterMemoKey key)
         {
             QueueGetterSubscription(key);
-            if (!getterWatchersByRow.TryGetValue(key.rowId, out List<NeoMemberClass>? nodes))
+            if (!getterWatchersByRow.TryGetValue(key.rowId, out var nodes))
                 return false;
             bool queued = false;
             for (int i = 0; i < nodes.Count; i++)
             {
-                NeoMemberClass node = nodes[i];
-                // The view names the getter by its own child, so a key-filtered
-                // listener finds it.
-                if (node.FindGetterChild(key.memberId) is not { } getter)
-                    continue;
+                GetterWatch watch = nodes[i];
+                NeoMemberClass node = watch.Node;
+                // Repeated writes often invalidate the same getter. A rebuilt node
+                // can replace the child, and disposing a listener clears the match.
+                var getter = watch.LastGetter;
+                if (getter is null || getter.member.id != key.memberId || !node.HoldsChildAt(watch.LastField!, getter))
+                {
+                    if (node.KeyForChild(key.memberId) is not string field
+                        || (watch.AllFields == 0 && !RereadsGetter(node, field))
+                        || !node.TryGet<NeoMemberNSProperty>(field, out getter)
+                        || getter.member.id != key.memberId)
+                        continue;
+                    watch.LastField = field;
+                    watch.LastGetter = getter;
+                }
                 queued = true;
                 if (pendingGetterChangeSet.Add((node, getter)))
                 {

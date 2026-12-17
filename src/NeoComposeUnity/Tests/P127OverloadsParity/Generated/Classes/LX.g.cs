@@ -44,7 +44,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "1724cf07-1c47-448a-88d1-7d6e34bba13e");
-            var result = node.InvokeGenericStatic(new object?[] { f }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(f));
             return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, result, "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
         }
 

@@ -1515,7 +1515,7 @@ namespace NeoCompose.Tests.SequenceGenerated
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "12500000-0000-4000-8000-000000000064");
-            var result = node.InvokeGenericStatic(new object?[] { items }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(items));
             return NeoGeneratedTypesSupport.ReadScriptList<T>(result, resultEntry => { return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, resultEntry, "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories); });
         }
 
@@ -1523,7 +1523,7 @@ namespace NeoCompose.Tests.SequenceGenerated
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "12500000-0000-4000-8000-000000000060");
-            var result = node.InvokeGenericStatic(new object?[] { NeoSequences.WriteEnumerable<T>(client, items, NeoSequences.ElementType<T>(client, false), itemsSequenceElement => itemsSequenceElement) }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(NeoSequences.WriteEnumerable<T>(client, items, NeoSequences.ElementType<T>(client, false), itemsSequenceElement => itemsSequenceElement)));
             return Convert.ToInt32(result);
         }
 
@@ -1547,7 +1547,7 @@ namespace NeoCompose.Tests.SequenceGenerated
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "12500000-0000-4000-8000-000000000067");
-            var result = node.InvokeGenericStatic(new object?[] { value }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(value));
             return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, result, "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
         }
 
@@ -1555,7 +1555,7 @@ namespace NeoCompose.Tests.SequenceGenerated
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "12500000-0000-4000-8000-000000000068");
-            var result = node.InvokeGenericStatic(new object?[] { value }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(value));
             return result is null ? null : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, result, "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
         }
 
@@ -1563,7 +1563,7 @@ namespace NeoCompose.Tests.SequenceGenerated
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "12500000-0000-4000-8000-000000000065");
-            var result = node.InvokeGenericStatic(new object?[] { }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>());
             return NeoSequences.ReadEnumerable<T>(client, result, NeoSequences.ElementType<T>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, resultSequenceElement, "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories); }) ?? throw new InvalidOperationException("Required sequence returned null.");
         }
 
@@ -1579,7 +1579,7 @@ namespace NeoCompose.Tests.SequenceGenerated
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "12500000-0000-4000-8000-000000000047");
-            var result = node.InvokeGenericStatic(new object?[] { values }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(values));
             return (bool)result!;
         }
 
@@ -1595,7 +1595,7 @@ namespace NeoCompose.Tests.SequenceGenerated
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "12500000-0000-4000-8000-000000000098");
-            var result = node.InvokeGenericStatic(new object?[] { value }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(value));
             return (string)result!;
         }
 
@@ -1627,7 +1627,7 @@ namespace NeoCompose.Tests.SequenceGenerated
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "12500000-0000-4000-8000-000000000081");
-            var result = node.InvokeGenericStatic(new object?[] { value }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(value));
             return NeoSequences.ReadEnumerable<T>(client, result, NeoSequences.ElementType<T>(client, true), resultSequenceElement => { return resultSequenceElement is null ? default! : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, resultSequenceElement, "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories); }) ?? throw new InvalidOperationException("Required sequence returned null.");
         }
 
@@ -1659,7 +1659,7 @@ namespace NeoCompose.Tests.SequenceGenerated
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "12500000-0000-4000-8000-000000000013");
-            var result = node.InvokeGenericStatic(new object?[] { value }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(value));
             return NeoSequences.ReadEnumerable<T>(client, result, NeoSequences.ElementType<T>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, resultSequenceElement, "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories); }) ?? throw new InvalidOperationException("Required sequence returned null.");
         }
 
@@ -1699,7 +1699,7 @@ namespace NeoCompose.Tests.SequenceGenerated
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "12500000-0000-4000-8000-000000000048");
-            var result = node.InvokeGenericStatic(new object?[] { values }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(values));
             return Convert.ToInt32(result);
         }
 
@@ -1707,7 +1707,7 @@ namespace NeoCompose.Tests.SequenceGenerated
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "12500000-0000-4000-8000-000000000053");
-            var result = node.InvokeGenericStatic(new object?[] { values }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(values));
             return Convert.ToInt32(result);
         }
 

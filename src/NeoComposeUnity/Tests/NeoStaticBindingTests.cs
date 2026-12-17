@@ -21,6 +21,14 @@ namespace NeoCompose.Tests
     public class NeoStaticBindingTests
     {
         [Test]
+        public void AuthoredSessionStaticDefaultIsReachableBeforeTheFirstWrite()
+        {
+            using var client = BuildClient();
+            Assert.IsTrue(client.CanProveUnreachable(NeoValueOwnership.Session, new[] { "no-incoming-edges" }));
+            Assert.IsFalse(client.CanProveUnreachable(NeoValueOwnership.Session, new[] { "static-count-authored" }));
+        }
+
+        [Test]
         public void SessionScalar_ReadsAuthoredThenWritesSameStableValueId()
         {
             NeoClient client = BuildClient();

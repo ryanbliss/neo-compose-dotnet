@@ -14,17 +14,25 @@ namespace NeoCompose.Runtime
     public partial class NeoClient
     {
         private AuthoredValueInferenceIndex? authoredValueInferenceIndex;
-        private readonly Dictionary<(NeoValueOwnership ownership, string child), string[]> orderedInferenceParents = new();
 
         private string[] OrderedCommittedParents(NeoValueOwnership ownership, string childId, IReadOnlyDictionary<string, MemberValue> rows)
         {
             NeoClient owner = PlacementIndexOwner(ownership);
-            var key = (ownership, childId);
-            if (owner.orderedInferenceParents.TryGetValue(key, out var ordered))
+            owner.EnsureWritablePlacementParents();
+            var edges = owner.Edges(ownership);
+            if (edges.Ordered.TryGetValue(childId, out var ordered))
                 return ordered;
-            object? parents = IndexedPlacementParents(ownership, childId);
-            var result = new List<string>();
-            int count = parents is HashSet<string> set ? set.Count : parents is string ? 1 : 0;
+            object? parents = edges.Parents.GetValueOrDefault(childId);
+            // A staged parent can make the candidate set ambiguous while the
+            // committed store still has zero or one parent. Neither needs sorting.
+            if (parents is string single)
+                return edges.Ordered[childId] = new[] { single };
+            if (parents is not HashSet<string> set || set.Count == 0)
+                return Array.Empty<string>();
+            if (set.Count == 1)
+                return edges.Ordered[childId] = new[] { NeoCollections.Only(set) };
+            int count = set.Count;
+            var result = new List<string>(count);
             foreach (string id in rows.Keys)
                 if (HasPlacementParent(parents, id))
                 {
@@ -32,7 +40,7 @@ namespace NeoCompose.Runtime
                     if (result.Count == count)
                         break;
                 }
-            return owner.orderedInferenceParents[key] = result.ToArray();
+            return edges.Ordered[childId] = result.ToArray();
         }
 
         // Authored rows are immutable between partition/schema changes.
@@ -55,8 +63,7 @@ namespace NeoCompose.Runtime
             if (candidateReadPlan is null)
                 return;
             candidateReadPlan.CollectParentCandidates(childId, candidates);
-            if (candidateReplay?.Parents.TryGetValue(childId, out var allocatedParents) == true)
-                candidates.UnionWith(allocatedParents);
+            candidateReplay?.CollectParents(childId, candidates);
         }
 
         /// <summary>Whether an indexed parent places the row through a field or collection entry.</summary>
@@ -126,9 +133,9 @@ namespace NeoCompose.Runtime
             ValueInferenceIndex.Parents.TryGetValue(childId, out var parents);
             if (sessionData.values.Count != 0 || saveData.values.Count != 0 || userSource.userData.values.Count != 0)
             {
-                if (sessionData.values.Count != 0 && writablePlacementParents!.ContainsKey((NeoValueOwnership.Session, childId))
-                    || saveData.values.Count != 0 && writablePlacementParents!.ContainsKey((NeoValueOwnership.Save, childId))
-                    || userSource.userData.values.Count != 0 && userSource.writablePlacementParents!.ContainsKey((NeoValueOwnership.User, childId))
+                if (sessionData.values.Count != 0 && Edges(NeoValueOwnership.Session).Parents.ContainsKey(childId)
+                    || saveData.values.Count != 0 && Edges(NeoValueOwnership.Save).Parents.ContainsKey(childId)
+                    || userSource.userData.values.Count != 0 && userSource.Edges(NeoValueOwnership.User).Parents.ContainsKey(childId)
                     || TryResolveVirtualPlacement(childId, out _))
                     return InferMemberParents(childId);
                 if (parents is not null)
@@ -369,7 +376,41 @@ namespace NeoCompose.Runtime
             private readonly ProjectData data;
             private Dictionary<string, HashSet<string>>? schemaKeysByMember;
             private Dictionary<string, List<ObjectMemberValue>>? objectRowsByField;
-            internal readonly List<Member> StaticMembers = new();
+            private Dictionary<NeoValueOwnership, List<Member>>? staticMembers;
+            private readonly Dictionary<NeoValueOwnership, HashSet<string>> staticDefaults = new();
+
+            internal HashSet<string> StaticDefaults(NeoClient client, NeoValueOwnership ownership)
+            {
+                if (staticDefaults.TryGetValue(ownership, out var roots))
+                    return roots;
+                roots = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var member in StaticMembers(client, ownership))
+                    if (member.valueId is string id)
+                        roots.Add(id);
+                return staticDefaults[ownership] = roots;
+            }
+
+            // Ownership belongs to the loaded schema. Only the target of each
+            // binding can change between reachability walks.
+            internal IReadOnlyList<Member> StaticMembers(NeoClient client, NeoValueOwnership ownership)
+            {
+                if (staticMembers is null)
+                {
+                    var groups = new Dictionary<NeoValueOwnership, List<Member>>();
+                    foreach (var member in data.members.Values)
+                    {
+                        if (member.Modifier != NeoMemberModifierKind.Static || NeoExtensionRuntime.Descriptor(member) is not null)
+                            continue;
+                        var scope = client.ResolveStaticOwnership(member);
+                        if (!groups.TryGetValue(scope, out var group))
+                            groups.Add(scope, group = new List<Member>());
+                        group.Add(member);
+                    }
+                    staticMembers = groups;
+                }
+                return staticMembers.TryGetValue(ownership, out var entries) ? entries : Array.Empty<Member>();
+            }
+
             internal readonly Dictionary<string, Member> Members = new(StringComparer.Ordinal);
             internal readonly Dictionary<string, bool> Partials = new(StringComparer.Ordinal);
             internal readonly Dictionary<string, List<Member>> MembersByValueId = new(StringComparer.Ordinal);
@@ -427,8 +468,6 @@ namespace NeoCompose.Runtime
                 // by the ordinary inference path, including ambiguous references.
                 foreach (Member member in data.members.Values)
                 {
-                    if (member.Modifier == NeoMemberModifierKind.Static && NeoExtensionRuntime.Descriptor(member) is null)
-                        StaticMembers.Add(member);
                     if (member.valueId != null)
                     {
                         Members.TryAdd(member.valueId, member);

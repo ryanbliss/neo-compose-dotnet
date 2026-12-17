@@ -35,7 +35,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         int IR20I<U>.G<X>()
         {
-            var result = InvokeGenericFunction("G", client.TypeArguments.Table<System.ValueTuple<X>>(), new object?[] { });
+            var result = InvokeGenericFunction("G", client.TypeArguments.Table<System.ValueTuple<X>>());
             return Convert.ToInt32(result);
         }
 
@@ -123,12 +123,12 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             if (typeof(IR20I<T>) == typeof(IR20I<U>))
             {
-                var result = InvokeGenericFunction("G", client.TypeArguments.Table<System.ValueTuple<X>>(), new object?[] { });
+                var result = InvokeGenericFunction("G", client.TypeArguments.Table<System.ValueTuple<X>>());
                 return Convert.ToInt32(result);
             }
             else
             {
-                var result = InvokeGenericFunction("G#6f6aaaf2-97b6-4dce-ac89-26b431e4adf1", client.TypeArguments.Table<System.ValueTuple<X>>(), new object?[] { });
+                var result = InvokeGenericFunction("G#6f6aaaf2-97b6-4dce-ac89-26b431e4adf1", client.TypeArguments.Table<System.ValueTuple<X>>());
                 return Convert.ToInt32(result);
             }
         }

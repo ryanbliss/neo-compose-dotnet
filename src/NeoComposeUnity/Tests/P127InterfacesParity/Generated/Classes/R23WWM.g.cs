@@ -159,7 +159,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         public int G<X>()
         {
-            var result = InvokeGenericFunction("G", client.TypeArguments.Table<System.ValueTuple<X>>(), new object?[] { });
+            var result = InvokeGenericFunction("G", client.TypeArguments.Table<System.ValueTuple<X>>());
             return Convert.ToInt32(result);
         }
 
@@ -171,7 +171,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         int R23WIW.G<X>()
         {
-            var result = InvokeGenericFunction("G#a374f1c0-f38e-4fc3-93a2-bd8afad52c54", client.TypeArguments.Table<System.ValueTuple<X>>(), new object?[] { });
+            var result = InvokeGenericFunction("G#a374f1c0-f38e-4fc3-93a2-bd8afad52c54", client.TypeArguments.Table<System.ValueTuple<X>>());
             return Convert.ToInt32(result);
         }
 

@@ -21,6 +21,7 @@ namespace NeoCompose.Runtime
         private readonly Dictionary<string, int> surfaceIndexByKey;
         private Dictionary<string, MergedSchemaEntry>? surfaceByKeyIgnoreCase;
         private HashSet<string>? ancestorIds;
+        private Dictionary<string, string>? keysByMemberId;
         private string? generatedClassId;
         private int typeRevision;
 
@@ -46,9 +47,25 @@ namespace NeoCompose.Runtime
         // What the type-source walk has read of this class (NeoTypeSources).
         internal NeoTypeSources.ClassPlacements? typeSourcePlacements;
 
+        internal (TypeBinding Source, IReadOnlyDictionary<string, NeoGenericEnvEntry> Environment) LastSourceEnvironment;
+
         private bool checkedClosedEnvironment;
         private IReadOnlyDictionary<string, NeoGenericEnvEntry>? closedEnvironment;
         private Dictionary<Member, Member?>? closedOwnedMembers;
+
+        // Shared by every row of the class. A stored override binds its
+        // ancestor's member, even when dispatch uses the override's id.
+        internal string? KeyForChild(string memberId)
+        {
+            if (keysByMemberId is null)
+            {
+                keysByMemberId = new(Surface.Count, System.StringComparer.Ordinal);
+                foreach (var entry in Surface)
+                    if (entry.member is { } member)
+                        keysByMemberId.TryAdd(member.id, entry.schemaKey);
+            }
+            return keysByMemberId.GetValueOrDefault(memberId);
+        }
 
         // A closed named class fixes these types for every instance. Open
         // classes still need each row's stamp and its placement arguments.
@@ -272,19 +289,34 @@ namespace NeoCompose.Runtime
         internal MergedSchemaEntry? SurfaceMember(string schemaKey) =>
             surfaceIndexByKey.TryGetValue(schemaKey, out int index) ? Surface[index] : null;
 
+        // Ordering a row's stored members costs their count squared.
+        private const int SparseFieldLimit = 32;
+
+        /// <summary>
+        /// Whether a class row stores few enough of its class's
+        /// members to visit by the keys it
+        /// stores. The class indexes its members by ordinal key, so a row
+        /// that compares keys any other way is read member by member.
+        /// </summary>
+        internal bool StoresFew<T>(Dictionary<string, T> fields) =>
+            fields.Count <= SparseFieldLimit
+            && fields.Count * 2 < Surface.Count
+            && (ReferenceEquals(fields.Comparer, EqualityComparer<string>.Default)
+                || ReferenceEquals(fields.Comparer, System.StringComparer.Ordinal));
+
         /// <summary>
         /// Writes the <see cref="Surface"/> index of each member
-        /// <paramref name="schemaKeys"/> names into <paramref name="indexes"/>,
+        /// <paramref name="fields"/> names into <paramref name="indexes"/>,
         /// ascending, and returns how many it wrote. A sparse row stores few
         /// of its class's members, so a reader visits those it stores, in
         /// surface order, without probing the row for every member.
         /// </summary>
-        internal int SurfaceIndexes(Dictionary<string, string>.KeyCollection schemaKeys, System.Span<int> indexes)
+        internal int SurfaceIndexes<T>(Dictionary<string, T> fields, System.Span<int> indexes)
         {
             int count = 0;
-            foreach (string schemaKey in schemaKeys)
+            foreach (var field in fields)
             {
-                if (!surfaceIndexByKey.TryGetValue(schemaKey, out int index))
+                if (!surfaceIndexByKey.TryGetValue(field.Key, out int index))
                     continue;
                 int at = count++;
                 while (at > 0 && indexes[at - 1] > index)

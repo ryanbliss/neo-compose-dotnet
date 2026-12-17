@@ -45,6 +45,17 @@ namespace NeoCompose.Tests
             Object.DestroyImmediate(readySprite.texture);
         }
 
+        [Test]
+        public void BoundLayerCountTracksSpawnAndReloadWithoutAnInstanceRow()
+        {
+            var garden = Stored.Grid.Content.Garden;
+            int initial = garden.Count;
+            Spawn();
+            Assert.AreEqual(initial + 1, garden.Count);
+            Reload();
+            Assert.AreEqual(initial + 1, Stored.Grid.Content.Garden.Count);
+        }
+
         // After a spawn, the first swap also clears the pins Initialize() left.
         private static readonly object[] Swaps =
         {
@@ -52,6 +63,7 @@ namespace NeoCompose.Tests
             new object[] { new[] { "Ready" } },
             new object[] { new[] { "Ready", "Idle", "Ready" } },
             new object[] { new[] { "Ready", "Base" } },
+            new object[] { new[] { "Ready", "Base", "Idle", "Base" } },
         };
 
         // #637: a same-class ToVariant writes the new layer onto the placed
@@ -72,6 +84,29 @@ namespace NeoCompose.Tests
             Reload();
 
             AssertSwapsInPlace(PlacedMachine(), variants);
+        }
+
+        [Test]
+        public void TwoSwapsInOneTransactionKeepIndependentFieldsAcrossReload()
+        {
+            var first = Spawn();
+            var second = (Machine)Machine.Variants.Built.Initialize();
+            Assert.IsTrue(((GardenLink)Probe.Link()).TrySpawn(new Vector2Int(3, 1), second).Ok);
+
+            project.RunTransaction(() =>
+            {
+                Probe.ToReady(first);
+                Probe.ToIdle(second);
+            });
+
+            var ready = Observe(first);
+            var idle = Observe(second);
+            Assert.AreNotEqual(ready, idle);
+            Reload();
+            CollectionAssert.AreEquivalent(
+                new[] { ready, idle },
+                Stored.Grid.Content.Garden.OfType<Machine>().Select(Observe).ToArray()
+            );
         }
 
         [TestCaseSource(nameof(Swaps))]

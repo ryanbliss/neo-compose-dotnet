@@ -83,7 +83,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
 
         int IR20I<T>.G<X>()
         {
-            var result = InvokeGenericFunction("G#142f38b3-4bfb-4659-89e7-746ed9878851", client.TypeArguments.Table<System.ValueTuple<X>>(), new object?[] { });
+            var result = InvokeGenericFunction("G#142f38b3-4bfb-4659-89e7-746ed9878851", client.TypeArguments.Table<System.ValueTuple<X>>());
             return Convert.ToInt32(result);
         }
 

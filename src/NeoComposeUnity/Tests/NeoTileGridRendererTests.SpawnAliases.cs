@@ -14,6 +14,28 @@ namespace NeoCompose.Tests
 {
     public partial class NeoTileGridRendererTests
     {
+        [Test]
+        public void FreshScriptEntryCanMoveWithoutCreatingANativeView()
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            AddPlacementResultSchema(data);
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            client.RegisterGeneratedClassFactories(BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            var ctx = new NSGetterEvaluator.Context(client, null, null, valueOwnership: NeoValueOwnership.Session);
+            string id = client.CloneValueReference("shop-object");
+            ctx.allocationTracker.RegisterSessionRoot(client, id);
+            var local = NSGetterEvaluator.EvaluatePointer(Reference(id), new NeoScriptScope(0), ctx);
+            var entry = NeoPlacementEntry.FromScript(local, false, ctx);
+            Assert.IsNull(entry.View);
+            var link = WritableObjectLink(client, "objects-link");
+            Assert.IsTrue(NeoLayerLinkRuntime.TryInvoke(NeoLayerLinkRuntime.TrySpawnId, link,
+                new object?[] { new Vector2Int(80, 90), local }, ctx, out _));
+            Assert.AreEqual(NeoValueOwnership.Save, NSGetterEvaluator.FindRowOwnershipByReference(local, ctx));
+            Assert.AreEqual(80d, ReadField(local, ctx, "Position", "x"));
+            Assert.IsFalse(client.TryGetGeneratedClassValue(NeoGeneratedTypesSupport.UnplacedClassMemberId(entry.ClassId!),
+                id, NeoValueOwnership.Session, out _));
+        }
+
         [TestCase("shared")]
         [TestCase("private")]
         [TestCase("retired")]

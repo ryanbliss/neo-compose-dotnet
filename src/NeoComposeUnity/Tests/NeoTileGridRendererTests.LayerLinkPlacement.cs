@@ -83,7 +83,14 @@ namespace NeoCompose.Tests
                 return;
             }
 
+            var writable = native ? null : link.WritableBackingNode;
             Place();
+            if (writable is not null)
+            {
+                Assert.That(client.TryGetNode(writable.RegistryKey, out var current), Is.True);
+                Assert.That(current, Is.SameAs(writable),
+                    "A fresh writable view per placement leaves another holder on the shared list.");
+            }
             NeoValueOwnership expected = storage == NeoMemberStorage.Save ? NeoValueOwnership.Save : NeoValueOwnership.Session;
             Assert.AreEqual(expected, entry.ValueOwnership);
             Assert.IsTrue(client.TryGetValue(expected, entryId, out ObjectMemberValue? placed));
@@ -205,6 +212,8 @@ namespace NeoCompose.Tests
                 "shop-floor-link", NeoValueOwnership.Save);
             var link = new TestTileLayerLink(client, linkNode, false);
             var cell = new Vector2Int(9, 22);
+            Assert.That(primitive.LookupCache.TileCandidatesAt(BackgroundLayerClassId, cell)
+                .Any(row => row.PlacementValueId == "floor-local"), Is.True);
             var tileNode = NeoGeneratedTypesSupport.CreateWritableClassValue(client, TileClassId, Array.Empty<NeoGeneratedConstructorValue>());
             var tile = new TestTile(client, tileNode, false);
             NeoPlacementOutcome result = link.TrySet(cell, tile);

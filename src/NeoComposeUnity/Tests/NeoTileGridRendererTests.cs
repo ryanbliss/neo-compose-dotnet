@@ -2695,11 +2695,13 @@ namespace NeoCompose.Tests
             Assert.AreEqual(ownership, ((NeoGeneratedClassValue)layer.GetObjectProjection(new Vector2Int(10, 20))!.Info).ValueOwnership);
         }
 
-        [TestCase(false, false)]
-        [TestCase(true, false)]
-        [TestCase(false, true)]
-        [TestCase(true, true)]
-        public void ObjectInsertionKeepsExistingIndexesAndUpdatesOnlyItsOccupiedCells(bool session, bool multipleSources)
+        [TestCase(false, false, false)]
+        [TestCase(true, false, false)]
+        [TestCase(false, true, false)]
+        [TestCase(true, true, false)]
+        [TestCase(false, false, true)]
+        [TestCase(true, true, true)]
+        public void ObjectInsertionKeepsExistingIndexesAndUpdatesOnlyItsOccupiedCells(bool session, bool multipleSources, bool withLifecycle)
         {
             var data = BuildClassBackedTileGridProjectData();
             ConfigureObjectPlacementFootprint(data, "shop-object", new Vector2Int(5, 5),
@@ -2730,6 +2732,9 @@ namespace NeoCompose.Tests
             var primitive = session
                 ? NeoTileGridPrimitive.ResolveForSession(client, "town-grid", factories, writable, types)
                 : NeoTileGridPrimitive.ResolveForSave(client, "town-grid", factories, writable, types);
+            var lifecycle = new CountingSpawnLifecycle();
+            if (withLifecycle)
+                primitive.Lifecycle = lifecycle;
             var layer = primitive.BindWritableObjectLayer<TestAuthoredObjectLayer>(ObjectsLayerClassId, new[] { ObjectClassId });
             var asset = (TestComposedObject)NeoGeneratedTypesSupport.ResolveClassValue(client, "shop-object", factories, writable)!;
             var objects = primitive.LookupCache.ObjectRecords(ObjectsLayerClassId);
@@ -2737,9 +2742,12 @@ namespace NeoCompose.Tests
             int insertions = 0;
             client.OnWritableValuesPublished += (_, plan) =>
             {
-                if (plan.ObjectInsertion is null)
+                if (plan.ObjectInsertion is not { } insertion)
                     return;
-                Assert.AreEqual("town-grid", plan.ValidatedObjectInsertionGrid);
+                Assert.AreEqual("town-grid", insertion.gridId);
+                Assert.That(plan.ValidatedObjectSlot, Is.Not.Null);
+                var entries = primitive.ResolveListEntryIds(insertion.listId, null);
+                Assert.AreEqual(insertion.instanceId, entries[plan.ValidatedObjectSlot!.Value]);
                 Assert.That(plan.PreparedObjectLayers, Is.Null.Or.Empty);
                 Assert.That(plan.PreparedTileLayers, Is.Null.Or.Empty);
                 insertions++;
@@ -2748,6 +2756,7 @@ namespace NeoCompose.Tests
             using var subscription = primitive.OnChanged(changes.Add);
             var placed = layer.SpawnClone(new Vector2Int(4, 5), asset);
             Assert.IsTrue(placed.Ok, placed.Message);
+            Assert.AreEqual(withLifecycle ? 1 : 0, lifecycle.Spawns);
             Assert.AreEqual(1, insertions);
             Assert.AreSame(objects, primitive.LookupCache.ObjectRecords(ObjectsLayerClassId));
             Assert.AreSame(tiles, primitive.LookupCache.TileRecords(BackgroundLayerClassId));
@@ -2765,6 +2774,181 @@ namespace NeoCompose.Tests
             Assert.AreEqual(multipleSources ? 3 : 2, objects.Count);
             if (multipleSources)
                 Assert.AreEqual(2, objects.Single(record => record.InstanceId == "additional-object").Order);
+        }
+
+        private sealed class DespawnOrderLifecycle : NeoTileGridLifecycle
+        {
+            internal readonly List<int> Orders = new();
+
+            public override void BeforeDespawnObject(NeoObjectDespawnContext context)
+            {
+                Orders.Add((int)context.ExistingInstance!["order"]!);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void RemovingObjectsPreservesSnapshotsAndDensifiesRanksBeforeTheNextOrderedRead(bool hooks)
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            const string listId = "objects-link-objects";
+            ((ArrayMemberValue)data.values[listId]).value = Array.Empty<string>();
+            data.values["shop-1"].containerId = listId;
+            ConfigureObjectPlacementFootprint(data, "shop-object", Vector2Int.one, Vector2Int.zero);
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var factories = BuildClassBackedReadOnlyFactories();
+            var writable = BuildClassBackedWritableFactories();
+            var types = new Dictionary<Type, string> { [typeof(TestComposedObject)] = ObjectClassId };
+            var primitive = NeoTileGridPrimitive.ResolveForSave(client, "town-grid", factories, writable, types);
+            var layer = primitive.BindWritableObjectLayer<TestAuthoredObjectLayer>(ObjectsLayerClassId, new[] { ObjectClassId });
+            var asset = (TestComposedObject)NeoGeneratedTypesSupport.ResolveClassValue(client, "shop-object", factories, writable)!;
+            var cache = primitive.LookupCache;
+            // Fresh hexadecimal ids sort before the existing shop from another session.
+            var slots = new List<int?>();
+            client.OnWritableValuesPublished += (_, plan) =>
+            {
+                if (plan.ObjectInsertion is not null)
+                    slots.Add(plan.ValidatedObjectSlot);
+            };
+            for (int x = 101; x <= 103; x++)
+                Assert.IsTrue(layer.SpawnClone(new Vector2Int(x, 0), asset).Ok);
+            CollectionAssert.AreEqual(new[] { 0, 1, 2 }, slots);
+            var before = cache.ObjectRecords(ObjectsLayerClassId);
+            Assert.AreEqual(4, before.Count);
+            Assert.AreEqual("shop-1", before[3].InstanceId);
+            var originalOrder = cache.Primitive.PlacementGraph.Ordered;
+            CollectionAssert.AreEqual(before.Select(record => record.InstanceId),
+                originalOrder.Where(node => node.PlacementLayerId == ObjectsLayerClassId).Select(node => node.Row.id));
+            for (int i = 0; i < before.Count; i++)
+            {
+                Assert.AreEqual(i, before[i].Order);
+                Assert.AreEqual(i, cache.ObjectIndex(ObjectsLayerClassId, before[i].InstanceId));
+            }
+            Assert.IsTrue(client.TryInferMemberForValueId(listId, out var member));
+            var list = (NeoMemberListWritable)NeoMember.CreateWritable(client, member!, listId, NeoValueOwnership.Save);
+            var survivor = list[1];
+            using var cursor = list.GetEnumerator();
+            Assert.IsTrue(cursor.MoveNext());
+            var lifecycle = new DespawnOrderLifecycle();
+            if (hooks)
+                primitive.Lifecycle = lifecycle;
+            foreach (var removed in new[] { before[0], before[2] })
+            {
+                using var atCell = cache.PlacementsAt(ObjectsLayerClassId, removed.Cell).GetEnumerator();
+                Assert.IsTrue(atCell.MoveNext());
+                Assert.AreEqual(removed.InstanceId, atCell.Current.InstanceId);
+                var outcome = primitive.TryDespawnObject(removed.InstanceId);
+                Assert.IsFalse(atCell.MoveNext());
+                Assert.IsTrue(outcome.Ok, outcome.Message);
+                Assert.IsNull(cache.ObjectPlacement(ObjectsLayerClassId, removed.InstanceId));
+            }
+            if (hooks)
+                CollectionAssert.AreEqual(new[] { 0, 1 }, lifecycle.Orders);
+            int remaining = 0;
+            while (cursor.MoveNext())
+                remaining++;
+            Assert.AreEqual(3, remaining);
+            Assert.AreEqual(4, before.Count);
+            Assert.AreEqual(2, list.Count);
+            Assert.AreSame(survivor, list[0]);
+            Assert.AreEqual(2, cache.ObjectCount(ObjectsLayerClassId));
+            Assert.AreEqual(1, cache.ObjectIndex(ObjectsLayerClassId, before[3].InstanceId));
+            var current = cache.ObjectRecords(ObjectsLayerClassId);
+            Assert.AreEqual(4, originalOrder.Count(node => node.PlacementLayerId == ObjectsLayerClassId));
+            CollectionAssert.AreEqual(current.Select(record => record.InstanceId),
+                cache.Primitive.PlacementGraph.Ordered.Where(node => node.PlacementLayerId == ObjectsLayerClassId)
+                    .Select(node => node.Row.id));
+            for (int i = 0; i < current.Count; i++)
+            {
+                Assert.AreEqual(before[2 * i + 1].InstanceId, current[i].InstanceId);
+                Assert.AreEqual(current[i].InstanceId, list.EntryValueId(list[i]));
+                Assert.AreEqual(i, current[i].Order);
+                foreach (var cell in current[i].Footprint)
+                    CollectionAssert.Contains(cache.ObjectCandidatesAt(ObjectsLayerClassId, cell), current[i]);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void NativeReceiverAndGridQueryShareTheSamePlacement(bool unordered)
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            if (unordered)
+            {
+                const string listId = "objects-link-objects";
+                ((ArrayMemberValue)data.values[listId]).value = Array.Empty<string>();
+                data.values["shop-1"].containerId = listId;
+            }
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var read = BuildClassBackedReadOnlyFactories();
+            var write = BuildClassBackedWritableFactories();
+            var selection = new NeoLookupSelection("shop-1");
+            var queried = NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass<TestComposedObject>(
+                client, selection, false,
+                (owner, node) => (TestComposedObject)read[ObjectClassId](owner, node),
+                (owner, node) => (TestComposedObject)write[ObjectClassId](owner, node));
+            var receiver = NeoGeneratedTypesSupport.ResolveNativeFunctionReceiver<TestComposedObject>(
+                client, selection, read, write, "Hit", "hit");
+            Assert.AreSame(queried, receiver, "Function handlers belong to the queried wrapper.");
+        }
+
+        [Test]
+        public void PlacementRejectsASavedChildCollisionWithoutMovingTheRoot()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid",
+                BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories(),
+                new Dictionary<Type, string> { [typeof(TestComposedObject)] = ObjectClassId });
+            var layer = grid.BindWritableObjectLayer<TestAuthoredObjectLayer>(ObjectsLayerClassId, new[] { ObjectClassId });
+            var constructed = NeoGeneratedTypesSupport.CreateWritableClassValue(
+                client, ObjectClassId, Array.Empty<NeoGeneratedConstructorValue>());
+            var obj = new TestComposedObject(client, constructed, false);
+            NeoGeneratedTypesSupport.SetPlacementVector3(constructed, "Position", new NeoVector3(1, 2, 0));
+            var root = (ObjectMemberValue)client.sessionValues[obj.valueId!];
+            string positionId = root.value!["Position"];
+            var original = client.sessionValues[positionId];
+            client.SetWritableValue(NeoValueOwnership.Save, new Vector3MemberValue
+            {
+                id = positionId,
+                value = new NeoVector3Value { x = 77 },
+            });
+
+            var error = Assert.Throws<InvalidOperationException>(() => layer.Spawn(new Vector2Int(4, 5), obj));
+            StringAssert.Contains("already owned by the destination", error!.Message);
+            Assert.AreSame(root, client.sessionValues[root.id]);
+            Assert.AreSame(original, client.sessionValues[positionId]);
+            Assert.IsFalse(client.saveValues.ContainsKey(root.id));
+            Assert.AreEqual(77, ((Vector3MemberValue)client.saveValues[positionId]).value!.x);
+        }
+
+        [Test]
+        public void SessionStaticClaimPreventsObjectPlacementInSave()
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            const string key = "HeldObject";
+            data.members[key] = new ClassMember
+            {
+                id = key,
+                name = key,
+                kind = MemberKind.Class,
+                Requirement = NeoMemberRequirementKind.Optional,
+                Storage = NeoMemberStorage.Session,
+                DeclaredClassId = ObjectClassId,
+                Modifier = NeoMemberModifierKind.Static,
+            };
+            data.classes[ObjectClassId].schema[key] = key;
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var primitive = NeoTileGridPrimitive.ResolveForSave(client, "town-grid",
+                BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories(),
+                new Dictionary<Type, string> { [typeof(TestComposedObject)] = ObjectClassId });
+            var layer = primitive.BindWritableObjectLayer<TestAuthoredObjectLayer>(ObjectsLayerClassId, new[] { ObjectClassId });
+            var constructed = NeoGeneratedTypesSupport.CreateWritableClassValue(
+                client, ObjectClassId, Array.Empty<NeoGeneratedConstructorValue>());
+            var obj = new TestComposedObject(client, constructed, false);
+            client.SetStaticBinding(key, NeoValueOwnership.Session, obj.valueId!);
+            var error = Assert.Throws<InvalidOperationException>(() => layer.Spawn(new Vector2Int(4, 5), obj));
+            StringAssert.Contains("already owned", error!.Message);
+            Assert.IsFalse(client.saveValues.ContainsKey(obj.valueId!));
         }
 
         [TestCase(false)]

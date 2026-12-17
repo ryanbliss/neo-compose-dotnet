@@ -377,6 +377,10 @@ namespace NeoCompose.Runtime
                         continue;
                     if (within is not null && !within(valueId))
                         continue;
+                    // A moving graph may reference shared assets. Their authored
+                    // placement stays fixed, but remains available for type lookups.
+                    if (graph is PlanGraph && read is MemberValue stored && client.IsImmutableAsset(stored))
+                        continue;
                     // Nothing is required of a row its parent pushed without a position.
                     if (next is null)
                     {
@@ -636,9 +640,9 @@ namespace NeoCompose.Runtime
             IList<MergedSchemaEntry> surface = node.Surface;
             ClassPlacements placements = node.typeSourcePlacements ??= new ClassPlacements(surface.Count);
             // A sparse row stores few of its class's members: visit those.
-            bool sparse = StoresFewOf(fieldValues, surface.Count);
+            bool sparse = node.StoresFew(fieldValues);
             Span<int> held = stackalloc int[sparse ? fieldValues.Count : 0];
-            int count = sparse ? node.SurfaceIndexes(fieldValues.Keys, held) : surface.Count;
+            int count = sparse ? node.SurfaceIndexes(fieldValues, held) : surface.Count;
             for (int at = 0; at < count; at++)
             {
                 int index = sparse ? held[at] : at;
@@ -679,21 +683,6 @@ namespace NeoCompose.Runtime
                 push(new NeoTypeSourcePosition(childId, child, sourced, concrete, env.Origin, declared.type, position.TemplateClassId), childRow);
             }
         }
-
-        // Ordering a row's stored members costs their count squared.
-        private const int SparseFieldLimit = 32;
-
-        /// <summary>
-        /// Whether a class row stores few enough of its class's
-        /// <paramref name="surfaceCount"/> members to visit by the keys it
-        /// stores. The class indexes its members by ordinal key, so a row
-        /// that compares keys any other way is read member by member.
-        /// </summary>
-        private static bool StoresFewOf(Dictionary<string, string> fields, int surfaceCount) =>
-            fields.Count <= SparseFieldLimit
-            && fields.Count * 2 < surfaceCount
-            && (ReferenceEquals(fields.Comparer, EqualityComparer<string>.Default)
-                || ReferenceEquals(fields.Comparer, StringComparer.Ordinal));
 
         /// <summary>
         /// Whether a row's kind takes no type from its position: a scalar
@@ -1696,16 +1685,29 @@ namespace NeoCompose.Runtime
 
         /// <summary>A class row's environment from its typeSource alone, including constructor arguments with no member.</summary>
         internal static IReadOnlyDictionary<string, NeoGenericEnvEntry> TypeSourcedClassRowEnv(
-            NeoClient client, MemberValue row, string classId) =>
-            NeoGenericResolution.EnvFromStamp(client, TypeSourcedClassRowStamp(client, row, classId));
+            NeoClient client, MemberValue row, string classId)
+        {
+            // Resolve the source on every read so a changed placement or
+            // rebound source is visible. Only the projection is schema-local.
+            var concrete = RowSource(client, row);
+            var node = client.ResolveClassNode(classId);
+            if (concrete.Equals(node.LastSourceEnvironment.Source))
+                return node.LastSourceEnvironment.Environment;
+            var env = NeoGenericResolution.EnvFromStamp(client, ClosedOnly(ConcreteClassEnv(client, classId, concrete)));
+            node.LastSourceEnvironment = (concrete, env);
+            return env;
+        }
 
         internal static Dictionary<string, TypeBinding> TypeSourcedClassRowStamp(
-            NeoClient client, MemberValue row, string classId)
+            NeoClient client, MemberValue row, string classId) =>
+            ClosedOnly(ConcreteClassEnv(client, classId, RowSource(client, row)));
+
+        private static TypeBinding RowSource(NeoClient client, MemberValue row)
         {
             NeoTypeSource source = row.typeSource
                 ?? throw new InvalidOperationException($"Value \"{row.id}\" stores no typeSource.");
             MemberValue? target = source.ValueId is string id && client.TryGetValue(id, out MemberValue? found) ? found : null;
-            return ClosedOnly(ConcreteClassEnv(client, classId, TypeSourceType(row.id, source, target)));
+            return TypeSourceType(row.id, source, target);
         }
 
         /// <summary>
@@ -2065,10 +2067,31 @@ namespace NeoCompose.Runtime
             Member parentMember,
             string childId)
         {
-            if (plan.Resolve(childId) is not (ObjectMemberValue or ArrayMemberValue))
+            MemberValue? child = plan.Resolve(childId);
+            if (child is not (ObjectMemberValue or ArrayMemberValue))
                 return;
             var graph = new PlanGraph(client, plan);
-            Walk(client, graph, ChildPosition(client, childId, parentId, parent, parentMember, graph.Row), graph.Apply);
+            var position = ChildPosition(client, childId, parentId, parent, parentMember, graph.Row);
+            if (position is null)
+                return;
+
+            // Moving an ownerless class keeps every descendant id. When the
+            // destination supplies no type arguments either, the subtree
+            // already has the placement its constructor or clone gave it.
+            if (plan.CheckedSessionMove?.id == childId && plan.PromotedRows is not null
+                && child is ObjectMemberValue
+                {
+                    classId: string classId, typeSource: null,
+                    genericBindings: null, valueType: null
+                } && position.TemplateClassId is null
+                && ReadsNoParam(client.ResolveClassNode(classId), child, null, position,
+                    IsBindingNodePlacement(client, position.Placement)))
+            {
+                if (NeoClient.VerifiesReplayShortcuts)
+                    Walk(client, graph, position, VerifyUnchangedPlacement);
+                return;
+            }
+            Walk(client, graph, position, graph.Apply);
         }
 
         /// <summary>
@@ -2268,9 +2291,9 @@ namespace NeoCompose.Runtime
         /// <param name="localReplay">Whether a replay built every row here, so the rows may already sit as placed.</param>
         internal static List<MemberValue>? PlaceConstructed(
             NeoClient client, ObjectMemberValue root, IReadOnlyList<MemberValue> rows,
-            Dictionary<string, MemberValue>? staged = null, bool localReplay = false)
+            Dictionary<string, MemberValue>? staged = null, bool localConstruction = false)
         {
-            bool alreadyPlaced = localReplay && staged is not null && NeedsNoConstructionPlacement(client, root, staged);
+            bool alreadyPlaced = localConstruction && staged is not null && NeedsNoConstructionPlacement(client, root, rows, staged);
             if (alreadyPlaced && !NeoClient.VerifiesReplayShortcuts)
                 return null;
             // Binding delegates added imported rows. An import must be read
@@ -2284,18 +2307,21 @@ namespace NeoCompose.Runtime
             return PlaceConstructedRows(client, rows, new[] { OwnerlessPosition(root.id) }, staged, alreadyPlaced);
         }
 
-        // Without imports, boxes or recipes, the staged rows cover the
-        // whole construction. No class parameter can type a container if
+        // Check the fresh rows. Imported subtrees were already placed
+        // before attachment. No class parameter can type a container if
         // every class is non-generic. A stamped generic root is also fine
         // when all its children are untyped leaves.
         private static bool NeedsNoConstructionPlacement(
-            NeoClient client, ObjectMemberValue root, Dictionary<string, MemberValue> staged)
+            NeoClient client, ObjectMemberValue root, IReadOnlyList<MemberValue> rows,
+            Dictionary<string, MemberValue> staged)
         {
             NeoClassNode owner = client.ResolveClassNode(root.classId!);
-            if ((owner.OwnParamIds.Length == 0) != (root.genericBindings is null))
+            if ((owner.OwnParamIds.Length == 0) != (root.genericBindings is null)
+                || staged.Count != rows.Count && owner.DeclaresParam)
                 return false;
-            foreach (MemberValue row in staged.Values)
+            for (int i = 0; i < rows.Count; i++)
             {
+                MemberValue row = rows[i];
                 if (row.typeSource is not null || row.valueType is not null || row.constructorArgs is not null)
                     return false;
                 if (!ReferenceEquals(root, row))
@@ -2447,6 +2473,12 @@ namespace NeoCompose.Runtime
                 (imports ??= new Dictionary<string, MemberValue>(StringComparer.Ordinal))[copy.id] = copy;
             });
             return imports is null ? null : new List<MemberValue>(imports.Values);
+        }
+
+        private static void VerifyUnchangedPlacement(NeoTypeSourceRequirement placed)
+        {
+            if (Changes(placed))
+                throw new InvalidOperationException($"Moving '{placed.RowId}' changed its type source.");
         }
 
         /// <summary>Whether applying <paramref name="placed"/> would change its row.</summary>

@@ -10,6 +10,27 @@ namespace NeoCompose.Runtime
 {
     public partial class NeoClient
     {
+        // Another instance can still depend on a shared default or nested root.
+        internal void ForgetPlacementDependencies(NeoTileGridLookupCache cache, string id, string? position)
+        {
+            if (!IsSharedValue(id))
+                cache.ForgetPlacementDependency(id);
+            if (position is not null && !IsSharedValue(position) && !values.ContainsKey(position))
+                cache.ForgetPlacementDependency(position);
+            if (virtualFootprintByRoot.TryGetValue(id, out var footprint))
+                foreach (var child in footprint)
+                    if (child != id && child != position && !IsSharedValue(child)
+                        && virtualRootByFootprintId.GetValueOrDefault(child) == id)
+                        cache.ForgetPlacementDependency(child);
+        }
+
+        private static bool Detaches(NeoWritePlan plan, string id, MemberValue? row) =>
+            row is not null && plan.DetachedObjects?.TryGetValue(id, out var detached) == true
+                && ReferenceEquals(row, detached);
+
+        private static bool LeavesLayer(NeoWritePlan plan, string id, MemberValue? row) =>
+            Detaches(plan, id, row) || row is not { IsRemoved: false } && plan.Resolve(id) is not { IsRemoved: false };
+
         // A pure removal can prove safety without first walking every removed
         // child's ancestors. New rows must be complete clone graphs; arbitrary
         // new values still go through shape and placement validation.
@@ -20,7 +41,7 @@ namespace NeoCompose.Runtime
             HashSet<string>? grids = null;
             foreach (var write in plan.Rows)
             {
-                if (write.Value is { IsRemoved: false } || plan.Resolve(write.Key.id) is { IsRemoved: false }
+                if (!LeavesLayer(plan, write.Key.id, write.Value)
                     || !TryGetCommittedValue(write.Key.id, out MemberValue? previous)
                     || previous is not ObjectMemberValue { classId: not null }
                     || !HasWorldKind(previous.classId, "object"))
@@ -32,20 +53,12 @@ namespace NeoCompose.Runtime
             if (grids is not { Count: 1 }
                 || plan.PlacementGridId is string grid && !grids.Contains(grid))
                 return false;
-            HashSet<string>? copies = null;
+            var copies = CurrentCloneIds(plan);
             foreach (var write in plan.Rows)
             {
                 if (write.Value is null || TryGetCommittedValue(write.Key.id, out MemberValue? _))
                     continue;
-                if (copies is null)
-                {
-                    copies = new();
-                    if (plan.ClonedGraphs is not null)
-                        foreach (var clone in plan.ClonedGraphs)
-                            if (clone.IsCurrent(plan))
-                                copies.UnionWith(clone.Rows.Keys);
-                }
-                if (!copies.Contains(write.Key.id))
+                if (copies?.Contains(write.Key.id) != true)
                     return false;
             }
             return TryValidateObjectRemoval(plan, grids);
@@ -59,16 +72,17 @@ namespace NeoCompose.Runtime
             if (grids.Count != 1 || plan.Bindings.Count != 0)
                 return false;
             string gridId = NeoCollections.Only(grids);
-            if (!gridLookupCaches.TryGetValue(gridId, out var cache)
-                || cache.Primitive.CachedPlacementGraph is not { } graph)
+            if (!gridLookupCaches.TryGetValue(gridId, out var cache))
                 return false;
             var removed = new Dictionary<string, (string layer, NeoObjectPlacementRecord record)>();
             foreach (var write in plan.Rows)
             {
-                if (plan.Resolve(write.Key.id) is { IsRemoved: false }
+                if (!LeavesLayer(plan, write.Key.id, write.Value)
                     || !cache.TryGetIndexedObject(write.Key.id, out var layer, out var record))
                     continue;
-                if (!graph.Nodes.TryGetValue(write.Key.id, out var node)
+                // Layer indexes can outlive the graph. Rebuild from committed
+                // rows once, before dropping the first indexed object.
+                if (!cache.Primitive.PlacementGraph.Nodes.TryGetValue(write.Key.id, out var node)
                     || node.Children.Count != 0 || cache.CarriesTiles(write.Key.id))
                     return false;
                 removed[write.Key.id] = (layer!, record!);
@@ -79,7 +93,8 @@ namespace NeoCompose.Runtime
             var visiting = new HashSet<string>();
             bool HasCommittedParent(string id)
             {
-                foreach (var parent in PlacementParents(id))
+                using var parents = new PlacementParents(this, id);
+                foreach (var parent in parents.Ids)
                     if (!plan.Rows.ContainsKey((NeoValueOwnership.Session, parent)) || TryGetCommittedValue(parent, out MemberValue? _))
                         return true;
                 return false;
@@ -92,7 +107,7 @@ namespace NeoCompose.Runtime
                     if (write.Value is null)
                         continue;
                     if (write.Key.ownership != NeoValueOwnership.Session
-                        || graph.Dependencies.Contains(write.Key.id) || cache.DependsOn(write.Key.id)
+                        || cache.Primitive.PlacementGraph.Dependencies.Contains(write.Key.id) || cache.DependsOn(write.Key.id)
                         || HasCommittedParent(write.Key.id)
                         || write.Value.containerId is string container &&
                             (!plan.Rows.ContainsKey((NeoValueOwnership.Session, container))
@@ -100,6 +115,8 @@ namespace NeoCompose.Runtime
                         return false;
                     continue;
                 }
+                if (removed.ContainsKey(write.Key.id) && Detaches(plan, write.Key.id, write.Value))
+                    continue;
                 if (NeoSemanticJson.MemberRowsEqual(previous, write.Value))
                 {
                     if (!TryGetCommittedValue(write.Key.ownership, write.Key.id, out MemberValue? _))
@@ -114,6 +131,18 @@ namespace NeoCompose.Runtime
                     if (!BelongsToRemoved(root))
                         return false;
             plan.ValidatedObjectRemovalGrid = gridId;
+            var removals = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            foreach (string id in removed.Keys)
+            {
+                if (!TryGetCommittedValue(id, out MemberValue? row) || row.containerId is not string listId)
+                    continue;
+                if (!removals.TryGetValue(listId, out var ids))
+                    removals.Add(listId, ids = new());
+                ids.Add(id);
+            }
+            foreach (var ids in removals.Values)
+                ids.Sort(StringComparer.Ordinal);
+            plan.RemovedObjectEntries = removals;
             cache.PrepareObjectRemoval(plan, removed);
             return true;
 
@@ -123,13 +152,13 @@ namespace NeoCompose.Runtime
                     return true;
                 if (!visiting.Add(id))
                     return false;
-                var parents = new HashSet<string>(PlacementParents(id));
+                using var parents = new PlacementParents(this, id);
                 if (virtualClassPlacementByChildId.TryGetValue(id, out var placement))
-                    parents.Add(placement.parentValueId);
+                    parents.Ids.Add(placement.parentValueId);
                 if (TryGetCommittedValue(id, out MemberValue? row) && row.containerId is string container)
-                    parents.Add(container);
-                bool belongs = parents.Count != 0;
-                foreach (var parent in parents)
+                    parents.Ids.Add(container);
+                bool belongs = parents.Ids.Count != 0;
+                foreach (var parent in parents.Ids)
                     if (!BelongsToRemoved(parent))
                     {
                         belongs = false;
@@ -145,6 +174,16 @@ namespace NeoCompose.Runtime
 
     internal sealed partial class NeoTileGridLookupCache
     {
+        // Later writes to a detached object must not rebuild the grid it left.
+        internal void ForgetPlacementDependency(string rowId)
+        {
+            primitive.CachedPlacementGraph?.Dependencies.Remove(rowId);
+            foreach (var index in objectLayers.Values)
+                index.DependencyIds.Remove(rowId);
+            foreach (var index in tileLayers.Values)
+                index.DependencyIds.Remove(rowId);
+        }
+
         internal void PrepareObjectRemoval(NeoWritePlan plan,
             Dictionary<string, (string layer, NeoObjectPlacementRecord record)> removed)
         {
@@ -167,23 +206,33 @@ namespace NeoCompose.Runtime
                 {
                     var index = objectLayers[layer];
                     var group = layers[layer];
-                    var ids = new HashSet<string>(group);
                     var removedIds = new NeoObjectInstanceId[group.Count];
                     var cells = new HashSet<Vector2Int>();
                     for (int i = 0; i < group.Count; i++)
                     {
                         string id = group[i];
+                        if (primitive.CachedPlacementGraph is { } graph && graph.Nodes.TryGetValue(id, out var node))
+                            primitive.Client.ForgetPlacementDependencies(this, id, node.PositionRowId);
                         primitive.RemovePlacementGraphObject(id);
-                        cells.UnionWith(removed[id].record.Footprint);
+                        var record = index.ById[id];
+                        index.ById.Remove(id);
+                        index.RecordIndices.Remove(id);
+                        foreach (var cell in record.Footprint)
+                        {
+                            cells.Add(cell);
+                            // A script may be iterating this very bucket.
+                            var bucket = index.CandidatesByCell[cell];
+                            if (bucket.Count == 1)
+                                index.CandidatesByCell.Remove(cell);
+                            else
+                            {
+                                var survivors = new List<NeoObjectPlacementRecord>(bucket);
+                                survivors.Remove(record);
+                                index.CandidatesByCell[cell] = survivors;
+                            }
+                        }
                         removedIds[i] = new NeoObjectInstanceId(id);
                     }
-                    // Keep lists already handed to an iterator stable. Reindex
-                    // cached records without rereading any surviving value graph.
-                    var records = new List<NeoObjectPlacementRecord>(index.Records.Count - ids.Count);
-                    foreach (var record in index.Records)
-                        if (!ids.Contains(record.InstanceId))
-                            records.Add(record.Order == records.Count ? record : WithOrder(record, records.Count));
-                    objectLayers[layer] = BuildObjectLayerIndex(records, index.DependencyIds);
                     changes.Add(new NeoObjectLayerChangedArgs(layer,
                         removedIds,
                         Array.Empty<NeoObjectInstanceId>(), new List<Vector2Int>(cells),

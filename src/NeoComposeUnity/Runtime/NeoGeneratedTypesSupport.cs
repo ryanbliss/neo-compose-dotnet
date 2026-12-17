@@ -555,6 +555,9 @@ namespace NeoCompose.Runtime
 
         internal sealed class RuntimeClassPlan
         {
+            // Keep declaration order for initializers. The list holds the
+            // resolved declarations, never their evaluated defaults.
+            internal List<(MergedSchemaEntry entry, Member member)> stored = null!;
             internal IList<MergedSchemaEntry> schema = null!;
             internal IReadOnlyDictionary<string, NeoGenericEnvEntry> genericEnv =
                 null!;
@@ -2114,25 +2117,23 @@ namespace NeoCompose.Runtime
             if (string.IsNullOrEmpty(classId))
                 return null;
 
-            if (member is null)
-            {
-                member = TryInferMemberForValueId(
-                        client,
-                        valueId,
-                        new HashSet<string>(),
-                        out Member? inferredMember)
-                    && inferredMember is ClassMember inferredClassMember
-                    ? inferredClassMember
-                    : UnplacedClassMember(client, classId, null, value);
-            }
+            // Grid queries return objects by row id, including those stored
+            // inline. Native calls must find the handler on that same view.
+            bool byId = member is null && (!string.IsNullOrEmpty(value.containerId)
+                || client.HasWorldKind(classId, "object"));
+            if (member is null && !byId && client.TryInferMemberForValueId(valueId, out Member? inferred, ownership))
+                member = inferred as ClassMember;
 
             // Generated factories memoize by declaration, placement and storage.
             // Check before constructing a node: registering a replacement would
             // strand the cached view outside subsequent replay refreshes.
-            var key = new NeoNodeKey(member.RuntimeDeclarationIdentity, valueId, ownership);
+            var key = new NeoNodeKey(member?.RuntimeDeclarationIdentity ?? UnplacedClassMemberId(classId!), valueId, ownership);
             if (client.TryGetGeneratedClassValue(key, out var cached)
                 && cached.classId == classId)
                 return cached;
+            member ??= byId
+                ? ClassValueMember(client, valueId, value, classId!)
+                : UnplacedClassMember(client, classId!, null, value);
 
             bool saved = ownership is NeoValueOwnership.Save or NeoValueOwnership.Session or NeoValueOwnership.User;
             if (saved && savedFactories.TryGetValue(classId, out var savedFactory))
@@ -2876,178 +2877,10 @@ namespace NeoCompose.Runtime
         {
             if (!string.IsNullOrEmpty(value.classId))
                 return value.classId;
-            return TryInferNeoSchemaClassId(
-                client,
-                valueId,
-                new HashSet<string>(),
-                out string? classId)
-                ? classId
-                : null;
-        }
-
-        private static bool TryInferNeoSchemaClassId(
-            NeoClient client,
-            string valueId,
-            HashSet<string> visitingValueIds,
-            out string? classId)
-        {
-            if (!visitingValueIds.Add(valueId))
-            {
-                classId = null;
-                return false;
-            }
-
-            if (client.TryGetValue(valueId, out ObjectMemberValue? value)
-                && !string.IsNullOrEmpty(value.classId))
-            {
-                classId = value.classId;
-                return true;
-            }
-
-            if (TryInferMemberForValueId(
-                    client,
-                    valueId,
-                    visitingValueIds,
-                    out Member? member)
-                && member != null
-                && TryResolveDirectNeoSchemaClassIdFromMember(member, out classId))
-            {
-                return true;
-            }
-
-            classId = null;
-            return false;
-        }
-
-        private static bool TryInferMemberForValueId(
-            NeoClient client,
-            string valueId,
-            HashSet<string> visitingValueIds,
-            out Member? member)
-        {
-            if (client.TryInferDirectMemberForValueId(valueId, out member))
-                return true;
-
-            foreach (var parent in client.InferMemberParents(valueId))
-            {
-                if (parent.Value is not ObjectMemberValue objectValue
-                    || objectValue.value == null)
-                {
-                    continue;
-                }
-
-                if (objectValue.classId is null && objectValue.value.ContainsKey(valueId)
-                    && client.TryInferMemberForValueId(parent.Key, out Member? dictionary)
-                    && client.TryResolveDictionaryKeyMember(dictionary, objectValue) is Member keyMember)
-                {
-                    member = keyMember;
-                    return true;
-                }
-                foreach (var pair in objectValue.value)
-                {
-                    if (pair.Value != valueId)
-                        continue;
-                    if (TryInferMemberForValueId(
-                            client,
-                            parent.Key,
-                            new HashSet<string>(visitingValueIds),
-                            out Member? parentMember)
-                        && TryResolveCollectionEntryMember(
-                            client,
-                            parentMember,
-                            out Member? parentEntryMember))
-                    {
-                        member = parentEntryMember;
-                        return true;
-                    }
-
-                    if (!TryInferNeoSchemaClassId(
-                            client,
-                            parent.Key,
-                            new HashSet<string>(visitingValueIds),
-                            out string? parentClassId)
-                        || string.IsNullOrEmpty(parentClassId)
-                        || !client.classes.TryGetValue(parentClassId, out NeoSchemaClass? parentClass))
-                    {
-                        continue;
-                    }
-
-                    MergedSchemaEntry? matchedEntry = null;
-                    foreach (MergedSchemaEntry entry in client.ResolveInstanceSurfaceSchema(parentClass.id))
-                    {
-                        if (entry.schemaKey == pair.Key)
-                        {
-                            matchedEntry = entry;
-                            break;
-                        }
-                    }
-                    if (matchedEntry is null
-                        || !client.TryGetMember(
-                            matchedEntry.memberId,
-                            out Member? childMember))
-                    {
-                        continue;
-                    }
-
-                    member = childMember;
-                    return true;
-                }
-            }
-
-            foreach (var parent in client.InferMemberParents(valueId))
-            {
-                if (parent.Value is ArrayMemberValue arrayValue
-                    && arrayValue.value != null
-                    && Contains(arrayValue.value, valueId)
-                    && TryInferMemberForValueId(
-                        client,
-                        parent.Key,
-                        new HashSet<string>(visitingValueIds),
-                        out Member? collectionMember)
-                    && TryResolveCollectionEntryMember(
-                        client,
-                        collectionMember,
-                        out Member? entryMember))
-                {
-                    member = entryMember;
-                    return true;
-                }
-
-                if (parent.Value is ObjectMemberValue dictionaryValue
-                    && dictionaryValue.value != null
-                    && dictionaryValue.value.ContainsValue(valueId)
-                    && TryInferMemberForValueId(
-                        client,
-                        parent.Key,
-                        new HashSet<string>(visitingValueIds),
-                        out collectionMember)
-                    && TryResolveCollectionEntryMember(
-                        client,
-                        collectionMember,
-                        out entryMember))
-                {
-                    member = entryMember;
-                    return true;
-                }
-            }
-
-            member = null;
-            return false;
-        }
-
-        private static bool TryResolveDirectNeoSchemaClassIdFromMember(
-            Member member,
-            out string? classId)
-        {
-            if (member is ClassMember classMember
-                && classMember.TryGetDeclaredClassId(out string declaredClassId))
-            {
-                classId = declaredClassId;
-                return true;
-            }
-
-            classId = null;
-            return false;
+            return client.TryInferMemberForValueId(valueId, out Member? member)
+                && member is ClassMember placement
+                && placement.TryGetDeclaredClassId(out string declaredClassId)
+                ? declaredClassId : null;
         }
 
         private static bool TryResolveCollectionEntryMember(
@@ -3081,16 +2914,6 @@ namespace NeoCompose.Runtime
 
             entryMember = resolved;
             return true;
-        }
-
-        private static bool Contains(string[] values, string value)
-        {
-            foreach (var item in values)
-            {
-                if (item == value)
-                    return true;
-            }
-            return false;
         }
 
         private static bool TryReadVectorComponents(
@@ -3777,7 +3600,7 @@ namespace NeoCompose.Runtime
                     trustedRootPlan);
                 return NeoTypeSources.PlaceConstructed(
                     client, root, rows, scratch.stagedById,
-                    trustedMaterialization && client.IsReplayingVirtualInstance && scratch.pending.Count == 0);
+                    trustedMaterialization && scratch.LocalConstruction);
             }
             finally
             {
@@ -3796,6 +3619,7 @@ namespace NeoCompose.Runtime
             // Evaluation is single-threaded, so one free instance serves every client.
             private static ConstructedGraphScratch? free;
 
+            internal bool LocalConstruction;
             internal readonly Dictionary<string, MemberValue> stagedById = new();
             internal readonly HashSet<string> reachableStagedIds = new();
             internal readonly Dictionary<string, string> ownedByPath = new();
@@ -3970,7 +3794,13 @@ namespace NeoCompose.Runtime
 
             List<(string valueId, Member member)> attachedRoots = scratch.attachedRoots;
             NeoWritePlan? enclosingPlan = client.EnclosingWritePlan;
-            NeoWritePlan? adoptionPlan = pending.Count == 0 ? null : enclosingPlan ?? new NeoWritePlan(client);
+            // A constructor receiving only fresh roots in their final partition
+            // links them in the new graph. There are no earlier rows to edit.
+            bool alreadyPlaced = pending.Count == 0 || enclosingPlan is null
+                && scope.ExistingEvaluationContext is { } context
+                && CanAttachDirectly(client, pending, context.allocationTracker);
+            scratch.LocalConstruction = alreadyPlaced;
+            NeoWritePlan? adoptionPlan = alreadyPlaced ? null : enclosingPlan ?? new NeoWritePlan(client);
             var checkpoint = adoptionPlan?.Open();
             NeoClient.CandidateReadScope? candidateRead = adoptionPlan is null ? null : client.ReadCandidate(adoptionPlan);
             try
@@ -3978,19 +3808,12 @@ namespace NeoCompose.Runtime
                 Dictionary<ObjectMemberValue, Dictionary<string, string>>? keyImports = null;
                 foreach (PendingConstructorReference reference in pending)
                 {
-                    bool existedInSession =
-                        reference.sourceOwnership == NeoValueOwnership.Session
-                        && client.HasWritableValue(
-                            NeoValueOwnership.Session,
-                            reference.sourceValueId);
-                    bool isKnownParentlessConstructorRoot =
-                        reference.sourceOwnership == NeoValueOwnership.Session
-                        && existedInSession
-                        && client.ExistingValueNode(reference.sourceValueId)?.sharedGetterResult != true
-                        && scope.ExistingEvaluationContext is { } importContext
-                        && importContext.allocationTracker
-                            .IsKnownParentlessAllocatedRoot(
-                                reference.sourceValueId);
+                    bool isKnownParentlessConstructorRoot = alreadyPlaced
+                        || reference.sourceOwnership == NeoValueOwnership.Session
+                            && client.HasWritableValue(NeoValueOwnership.Session, reference.sourceValueId)
+                            && client.ExistingValueNode(reference.sourceValueId)?.sharedGetterResult != true
+                            && scope.ExistingEvaluationContext is { } importContext
+                            && importContext.allocationTracker.IsKnownParentlessAllocatedRoot(reference.sourceValueId);
                     InitializedListenerOccurrence? listenerInitializer = null;
                     scope.listenerInitializers?.TryGetValue(reference.path, out listenerInitializer);
                     string importedValueId = isKnownParentlessConstructorRoot
@@ -4014,7 +3837,8 @@ namespace NeoCompose.Runtime
                                 listenerInitializer?.ClonedIds);
                     if (listenerInitializer is not null)
                         listenerInitializer.ValueId = importedValueId;
-                    parentByChildId.Remove(reference.sourceValueId);
+                    if (importedValueId != reference.sourceValueId)
+                        parentByChildId.Remove(reference.sourceValueId);
                     parentByChildId[importedValueId] = reference.parentValueId;
                     attachedRoots.Add((importedValueId, reference.member));
                     if (reference.keyParent is { } dictionary)
@@ -4029,8 +3853,8 @@ namespace NeoCompose.Runtime
                     }
                     else
                         reference.replaceValueId!(importedValueId);
-                    bool retainsValidatedConstructionStamp =
-                        isKnownParentlessConstructorRoot
+                    bool retainsValidatedConstructionStamp = alreadyPlaced
+                        || isKnownParentlessConstructorRoot
                         && scope.ExistingEvaluationContext is { } stampContext
                         && client.TryGetValue(
                             NeoValueOwnership.Session,
@@ -4067,6 +3891,23 @@ namespace NeoCompose.Runtime
                     }
                 }
                 BindConstructedDelegateTargets(client, attachedRoots, stagedById, parentByChildId, scratch.attachedWalk);
+                // A normalized, non-generic root keeps its type environment
+                // when attached to a plain field on another such root.
+                if (scratch.LocalConstruction)
+                    foreach (var reference in pending)
+                        if (reference.parentValueId != root.id
+                            || reference.member is not ClassMember { TypeArguments: null }
+                            || !stagedById.TryGetValue(reference.sourceValueId, out var child)
+                            || child is not ObjectMemberValue
+                            {
+                                classId: string childClass, typeSource: null,
+                                genericBindings: null, valueType: null
+                            }
+                            || client.ResolveClassNode(childClass).DeclaresParam)
+                        {
+                            scratch.LocalConstruction = false;
+                            break;
+                        }
                 if (scope.listenerInitializers is { Count: > 0 } initializers)
                 {
                     foreach (var occurrence in initializers.Values)
@@ -4099,6 +3940,113 @@ namespace NeoCompose.Runtime
                 if (enclosingPlan is null)
                     adoptionPlan.Commit();
             }
+        }
+
+        // A plain initializer that only passes locals to stored fields can
+        // build those fields in the constructor's own graph. Any user code
+        // that could observe the intermediate object keeps assignment order.
+        internal static FunctionPointer? ConstructorForInitializer(ObjectInitializerPointer site,
+            NeoScript.NeoScriptScope scope, NeoScript.NSGetterEvaluator.Context context)
+        {
+            NeoClient client = context.client;
+            if (!TryGetResolvedSite(client, site, out object cached))
+            {
+                var constructor = BindInitializer(client, site, out var child);
+                cached = new InitializerSite(constructor, child);
+                CacheResolvedSite(client, site, cached);
+            }
+            var binding = (InitializerSite)cached;
+            if (binding.Constructor is null || binding.Child is null)
+                return binding.Constructor;
+            // Assignment of an existing class may copy or retain an alias.
+            // Only adopt an unplaced value made in this invocation.
+            return scope.TryReadSlotValue(binding.Child, out object? value)
+                && NeoScript.NSGetterEvaluator.FindRowReference(value, context, observe: false)
+                    is { ownership: NeoValueOwnership.Session } reference
+                && context.allocationTracker.IsKnownParentlessAllocatedRoot(reference.valueId)
+                ? binding.Constructor : null;
+        }
+
+        private sealed record InitializerSite(FunctionPointer? Constructor, VariablePointer? Child);
+
+        private static FunctionPointer? BindInitializer(NeoClient client, ObjectInitializerPointer site, out VariablePointer? child)
+        {
+            child = null;
+            if (site.receiver.pointer is not FunctionPointer { function: ClassConstructorFunction constructor }
+                || constructor.info.fields.Length != 0 || site.assignments.Length == 0
+                || constructor.info.schemaClassInfo.typeArguments is { Count: > 0 })
+                return null;
+            var type = constructor.info.schemaClassInfo;
+            if (!client.TryGetClass(type.classId, out _) || HasImplicitBaseConstructor(client, type.classId)
+                || client.ResolveClassNode(type.classId).Tracked)
+                return null;
+            var plan = ResolveRuntimeClassPlan(client, type.classId);
+            if (plan.genericEnv.Count != 0)
+                return null;
+            foreach (var (_, member) in plan.stored)
+                if (InitializerOf(member) is not null
+                    || HasExplicitDefaultValue(member) && DefaultGraphHasInitializer(client, member))
+                    return null;
+
+            var fields = new FunctionClassConstructorField[site.assignments.Length];
+            var assigned = new HashSet<string>(StringComparer.Ordinal);
+            for (int index = 0; index < fields.Length; index++)
+            {
+                var assignment = site.assignments[index];
+                if (assignment.operatorValue != "=" || assignment.bindings is not { Length: 1 } bindings
+                    || bindings[0].pointer is not VariablePointer receiver || receiver.variableId != site.receiver.id
+                    || assignment.pointer is not VariablePointer local || local.variableId == receiver.variableId
+                    || local.variableId == bindings[0].id
+                    || assignment.target.pointer is not KeyOfPointer { memberId: string id } target
+                    || target.optional == true || target.keyOf.pointer is not VariablePointer owner
+                    || owner.variableId != bindings[0].id || target.keyOf.key is not ValuePointer key
+                    || key.value?.value?.Type != JTokenType.String)
+                    return null;
+                string name = key.value.value.ToString();
+                if (!assigned.Add(name) || !plan.membersBySchemaKey.TryGetValue(name, out var member)
+                    || member.id != id || !IsStoredConstructorMember(member)
+                    || FixednessOf(member, Fixedness.Writable) != Fixedness.Writable
+                    || client.ChildOwnership(member, NeoValueOwnership.Session) != NeoValueOwnership.Session
+                    || member is not (BoolMember or IntMember or FloatMember or SpriteMember or ClassMember)
+                    || member is ClassMember && MemberValueFactory.DefaultOf(member) is IMemberValueBase<Dictionary<string, string>?> { value: not null })
+                    return null;
+                if (member is ClassMember)
+                {
+                    if (child is not null)
+                        return null;
+                    child = local;
+                }
+                fields[index] = new FunctionClassConstructorField
+                {
+                    schemaKey = name,
+                    memberId = id,
+                    valuePointer = local,
+                };
+            }
+            return new FunctionPointer
+            {
+                type = PointerKind.Function,
+                function = new ClassConstructorFunction
+                {
+                    type = FunctionKind.ClassConstructor,
+                    info = new FunctionClassConstructorInfo { schemaClassInfo = type, fields = fields },
+                },
+            };
+        }
+
+        private static bool CanAttachDirectly(NeoClient client, List<PendingConstructorReference> pending,
+            NeoScript.NeoScriptAllocationTracker allocations)
+        {
+            foreach (var reference in pending)
+            {
+                if (reference.sourceOwnership != NeoValueOwnership.Session
+                    || client.ExistingValueNode(reference.sourceValueId)?.sharedGetterResult == true
+                    || !client.TryGetWritableValue(NeoValueOwnership.Session, reference.sourceValueId, out MemberValue? row)
+                    || !allocations.IsKnownNormalizedParentlessGraph(reference.sourceValueId, row,
+                        reference.expectedMapKey, reference.expectedContainerId))
+                    return false;
+            }
+            return true;
         }
 
         private static void BindConstructedDelegateTargets(
@@ -6716,16 +6664,8 @@ namespace NeoCompose.Runtime
             // completeness.
             if (client.IsReplayingVirtualInstance)
                 return;
-            foreach (MergedSchemaEntry entry in resolved.metadata.classPlan.schema)
+            foreach (var (entry, member) in resolved.metadata.classPlan.stored)
             {
-                if (!resolved.membersBySchemaKey.TryGetValue(
-                        entry.schemaKey,
-                        out Member? member))
-                {
-                    continue;
-                }
-                if (!IsStoredConstructorMember(member))
-                    continue;
                 if (member.Requirement != NeoMemberRequirementKind.Required)
                     continue;
                 if (root.value.TryGetValue(entry.schemaKey, out var fieldId))
@@ -7731,13 +7671,24 @@ namespace NeoCompose.Runtime
         {
             if (reference.ownership is not NeoValueOwnership ownership)
                 throw new InvalidOperationException($"Stored {subject} has no storage ownership.");
+            var declared = NeoTypeRules.Declared(declaredType);
             Member? member;
             using (client.SuppressValueReads())
-                client.TryInferMemberForValueId(reference.valueId, out member);
+            {
+                // Keep the authored field when present. A non-generic class
+                // parameter already describes a detached asset, so avoid
+                // searching every saved recipe that references the asset.
+                if (ownership == NeoValueOwnership.Asset
+                    && declared is ClassTypeInfo { typeArguments: not { Count: > 0 } } slot
+                    && !client.ResolveClassNode(slot.classId).DeclaresParam)
+                    client.TryInferDirectMemberForValueId(reference.valueId, out member);
+                else
+                    client.TryInferMemberForValueId(reference.valueId, out member);
+            }
             // Resolve typed row links before Normalize validates their values.
             // Keep Class rows in this evaluator context so they retain identity.
             var active = new HashSet<(NeoValueOwnership, string)>();
-            return Read(reference.valueId, member, ownership, NeoTypeRules.Declared(declaredType));
+            return Read(reference.valueId, member, ownership, declared);
 
             object? Read(
                 string valueId, Member? sourceMember, NeoValueOwnership storage, TypeInfo expectedType)
@@ -7976,7 +7927,6 @@ namespace NeoCompose.Runtime
                 classTypeInfo.classId,
                 genericEnv,
                 classArguments);
-            IList<MergedSchemaEntry> schema = classPlan.schema;
             Dictionary<string, MergedSchemaEntry> schemaByKey =
                 classPlan.schemaByKey;
             Dictionary<string, Member> membersBySchemaKey =
@@ -7992,11 +7942,8 @@ namespace NeoCompose.Runtime
                         $"Class constructor for '{classTypeInfo.classId}' contains duplicate field '{field.schemaKey}'.");
                 }
             }
-            foreach (MergedSchemaEntry entry in schema)
+            foreach (var (entry, member) in classPlan.stored)
             {
-                Member member = membersBySchemaKey[entry.schemaKey];
-                if (!IsStoredConstructorMember(member))
-                    continue;
                 if (!replayStoredInstance
                     && RejectsImmutableMember(client, member)
                     && RequiresRuntimeConstructorArgument(member))
@@ -8787,40 +8734,8 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private static bool HasExplicitDefaultValue(Member schemaMember)
-        {
-            return schemaMember switch
-            {
-                NullMember member => member.defaultValue is not null,
-                BoolMember member => member.defaultValue is not null,
-                IntMember member => member.defaultValue is not null,
-                FloatMember member => member.defaultValue is not null,
-                StringMember member => member.defaultValue is not null,
-                DictionaryMember member => member.defaultValue is not null,
-                ListMember member => member.defaultValue is not null,
-                TupleMember member => member.defaultValue is not null,
-                ClassMember member => member.defaultValue is not null,
-                GenericMember member => member.defaultValue is not null,
-                ObjectMember member => member.defaultValue is not null,
-                EnumMember member => member.defaultValue is not null,
-                LookupMember member => member.defaultValue is not null,
-                DialogueLookupMember member => member.defaultValue is not null,
-                SpriteMember member => member.defaultValue is not null,
-                AudioMember member => member.defaultValue is not null,
-                Vector2Member member => member.defaultValue is not null,
-                Vector2IntMember member => member.defaultValue is not null,
-                Vector3Member member => member.defaultValue is not null,
-                Vector3IntMember member => member.defaultValue is not null,
-                ColorMember member => member.defaultValue is not null,
-                DecimalMember member => member.defaultValue is not null,
-                // P67 §6 — a defaulted variant member is settled, so it must
-                // stop being demanded as a runtime constructor argument.
-                VariantMember member => member.defaultValue is not null,
-                DelegateMember member => member.defaultValue is not null,
-                ActionMember member => member.defaultValue is not null,
-                _ => false,
-            };
-        }
+        private static bool HasExplicitDefaultValue(Member schemaMember) =>
+            MemberValueFactory.DefaultOf(schemaMember) is not null;
 
         /// <summary>
         /// P43 §1 — the member's <b>computed</b> default, or null when its
@@ -9731,20 +9646,12 @@ namespace NeoCompose.Runtime
 
                 RuntimeClassPlan resolvedClassPlan = classPlan
                     ?? ResolveRuntimeClassPlan(client, classId, classArguments: classArguments);
-                IList<MergedSchemaEntry> mergedSchema = resolvedClassPlan.schema;
                 IReadOnlyDictionary<string, NeoGenericEnvEntry> env = resolvedClassPlan.genericEnv;
-                // Indexed: an interface foreach would box its enumerator per row.
-                for (int entryIndex = 0; entryIndex < mergedSchema.Count; entryIndex++)
+                foreach (var (entry, member) in resolvedClassPlan.stored)
                 {
-                    MergedSchemaEntry entry = mergedSchema[entryIndex];
-                    if (value.ContainsKey(entry.schemaKey))
+                    if (value.ContainsKey(entry.schemaKey) || declarationRoot?.row.value?.ContainsKey(entry.schemaKey) == true)
                         continue;
-                    if (declarationRoot?.row.value?.ContainsKey(entry.schemaKey) == true)
-                        continue;
-                    Member member = resolvedClassPlan.membersBySchemaKey[entry.schemaKey];
                     var memberEnv = member.ownerEnvironment ?? env;
-                    if (!IsStoredConstructorMember(member))
-                        continue;
                     // A declaration's own root keeps direct authored bindings.
                     if (declarationRoot?.usesOwnBindings == true && member.valueId is not null)
                         continue;
@@ -9761,13 +9668,13 @@ namespace NeoCompose.Runtime
                     // of `required`: an initializer is an explicit statement
                     // that this member has a value, which is exactly the
                     // signal also carried by an explicit literal default.
-                    InitializerBody? init = InitializerOf(member);
-                    if (init is not null)
+                    var authored = MemberValueFactory.DefaultOf(member);
+                    if (authored?.init is not null)
                     {
                         string? initValueId = MaterializeInitializedValue(
                             client,
                             member,
-                            MemberValueFactory.DefaultOf(member)!,
+                            authored,
                             rows,
                             nowIso,
                             scope,
@@ -9778,7 +9685,7 @@ namespace NeoCompose.Runtime
                             value[entry.schemaKey] = initValueId;
                         }
                     }
-                    else if (HasExplicitDefaultValue(member))
+                    else if (authored is not null)
                     {
                         var defaultRow = CreateDefaultValueRow(
                             client,
@@ -9965,6 +9872,7 @@ namespace NeoCompose.Runtime
             var membersBySchemaKey = new Dictionary<string, Member>(schema.Count);
             bool closed = genericEnv.Count > 0
                 && NeoGenericResolution.FirstUnboundParamId(genericEnv) is null;
+            var stored = new List<(MergedSchemaEntry, Member)>();
             int defaultedMemberCount = 0;
             foreach (MergedSchemaEntry entry in schema)
             {
@@ -9985,14 +9893,17 @@ namespace NeoCompose.Runtime
                     ? NeoGenericResolution.SubstituteOwnedMember(client, member, genericEnv)
                     : NeoGenericResolution.SubstituteMember(client, member, genericEnv);
                 membersBySchemaKey[entry.schemaKey] = resolvedMember;
-                if (IsStoredConstructorMember(resolvedMember)
-                    && (InitializerOf(resolvedMember) is not null || HasExplicitDefaultValue(resolvedMember)))
+                if (!IsStoredConstructorMember(resolvedMember))
+                    continue;
+                stored.Add((entry, resolvedMember));
+                if (HasExplicitDefaultValue(resolvedMember))
                 {
                     defaultedMemberCount++;
                 }
             }
             var resolved = new RuntimeClassPlan
             {
+                stored = stored,
                 schema = schema,
                 genericEnv = genericEnv,
                 schemaByKey = schemaByKey,
@@ -10069,14 +9980,8 @@ namespace NeoCompose.Runtime
             string ownerPath,
             string key)
         {
-            if (InitializerOf(schemaMember) is not null)
-            {
-                // Every caller must route a computed default through
-                // MaterializeInitializedValue; reading one as a literal would
-                // silently produce "no value" (P43 §1.1).
-                throw new InvalidOperationException(
-                    $"Member '{schemaMember.name}' has a computed default and cannot be materialized as a literal.");
-            }
+            // Both callers have already dispatched computed defaults to
+            // MaterializeInitializedValue. Only literal payloads reach here.
             switch (schemaMember)
             {
                 case NullMember member:

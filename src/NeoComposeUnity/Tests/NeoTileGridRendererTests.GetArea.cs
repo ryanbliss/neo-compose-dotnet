@@ -54,7 +54,7 @@ namespace NeoCompose.Tests
             var ctx = client.CreateGetterContext(NeoValueOwnership.Asset);
             Assert.IsTrue(client.ScriptGridQueries.TryInvoke(GetObjectAreaId, null, Array.Empty<object?>(), null, ctx, out object? none));
             Assert.IsNull(none);
-            Assert.IsNull(client.ScriptGridQueries.Invoke(GetObjectAreaId, new RowlessValue(), Array.Empty<object?>()),
+            Assert.IsNull(client.ScriptGridQueries.GetArea(new RowlessValue(), Array.Empty<TypeInfo>()),
                 "A value with no row is in no area, not an error.");
             var garden = new[] { new ClassTypeInfo { type = MemberKind.Class, classId = GardenGridClassId, required = true } };
             Assert.IsNull(AreaId(client, "shop-1", typeArguments: garden), "The town is not a Garden.");

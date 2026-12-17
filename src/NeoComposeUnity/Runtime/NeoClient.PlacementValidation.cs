@@ -11,10 +11,18 @@ namespace NeoCompose.Runtime
 {
     public partial class NeoClient
     {
-        // A child's parents in one writable scope: one id, or a HashSet in the rare
-        // case of several. Owned children almost always have exactly one.
-        private Dictionary<(NeoValueOwnership scope, string id), object>? writablePlacementParents;
-        private readonly Dictionary<(NeoValueOwnership ownership, string id), string[]> writablePlacementChildren = new();
+        // Edges belong to a single store. Keep both directions and their
+        // cached traversal order together so each lookup uses only the row id.
+        private sealed class PlacementEdges
+        {
+            internal readonly Dictionary<string, object> Parents = new(StringComparer.Ordinal);
+            internal readonly Dictionary<string, string[]> Children = new(StringComparer.Ordinal);
+            internal readonly Dictionary<string, string[]> Ordered = new(StringComparer.Ordinal);
+        }
+
+        private PlacementEdges[]? placementEdges;
+        private PlacementEdges Edges(NeoValueOwnership scope) => placementEdges![(int)scope];
+
         private readonly List<string> placementChildScratch = new();
 
         internal static IEnumerable<string> PlacementChildIds(MemberValue row)
@@ -78,7 +86,7 @@ namespace NeoCompose.Runtime
 
         private void IndexConstructedParent(MemberValue row)
         {
-            if (writablePlacementParents is null || (row is not (ObjectMemberValue or ArrayMemberValue) && row.comparer is null))
+            if (placementEdges is null || (row is not (ObjectMemberValue or ArrayMemberValue) && row.comparer is null))
                 return;
             if (!isReplayingVirtualInstance || replayAllocationScope is null)
             {
@@ -107,7 +115,7 @@ namespace NeoCompose.Runtime
 
         private void IndexPlacementParent(NeoValueOwnership ownership, MemberValue row)
         {
-            if (writablePlacementParents is null)
+            if (placementEdges is null)
                 return;
             if (heldReplayParentAt.Count != 0)
             {
@@ -133,12 +141,18 @@ namespace NeoCompose.Runtime
             if (ids is null)
                 CollectPlacementChildIds(row, scratch);
             IReadOnlyList<string> next = (IReadOnlyList<string>?)ids ?? scratch;
-            var key = (ownership, row.id);
-            if (!writablePlacementChildren.TryGetValue(key, out string[]? previous))
+            var children = Edges(ownership).Children;
+            if (!children.TryGetValue(row.id, out string[]? previous))
             {
                 if (next.Count == 0)
                     return;
-                writablePlacementChildren[key] = ids ?? scratch.ToArray();
+                // A promotion keeps its child ids. The committed array is
+                // immutable, so both indexes can share it until Session drops it.
+                if (ids is null && ownership == NeoValueOwnership.Save
+                    && Edges(NeoValueOwnership.Session).Children.TryGetValue(row.id, out var source)
+                    && source.Length == next.Count && SharedPrefix(source, null, scratch) == source.Length)
+                    ids = source;
+                children[row.id] = ids ?? scratch.ToArray();
                 AddPlacementParents(ownership, ids, scratch, 0, next.Count, row.id);
                 return;
             }
@@ -163,9 +177,9 @@ namespace NeoCompose.Runtime
             // Committed id arrays are never written in place, so an array
             // row's own ids are already the snapshot the next relink diffs.
             if (next.Count == 0)
-                writablePlacementChildren.Remove(key);
+                children.Remove(row.id);
             else
-                writablePlacementChildren[key] = ids ?? scratch.ToArray();
+                children[row.id] = ids ?? scratch.ToArray();
         }
 
         // Indexes an id array directly; Mono calls an array's IReadOnlyList
@@ -250,35 +264,37 @@ namespace NeoCompose.Runtime
 
         private void AddPlacementParent(NeoValueOwnership ownership, string child, string parent)
         {
-            if (!writablePlacementParents!.TryGetValue((ownership, child), out object? parents))
+            var edges = Edges(ownership);
+            if (!edges.Parents.TryGetValue(child, out object? parents))
             {
-                orderedInferenceParents.Remove((ownership, child));
-                writablePlacementParents[(ownership, child)] = parent;
+                edges.Ordered.Remove(child);
+                edges.Parents[child] = parent;
             }
             else if (parents is HashSet<string> set)
             {
                 if (set.Add(parent))
-                    orderedInferenceParents.Remove((ownership, child));
+                    edges.Ordered.Remove(child);
             }
             else if (!string.Equals((string)parents, parent, StringComparison.Ordinal))
             {
-                orderedInferenceParents.Remove((ownership, child));
-                writablePlacementParents[(ownership, child)] = NeoCollections.Pair((string)parents, parent, StringComparer.Ordinal);
+                edges.Ordered.Remove(child);
+                edges.Parents[child] = NeoCollections.Pair((string)parents, parent, StringComparer.Ordinal);
             }
         }
 
         private void RemovePlacementParent(NeoValueOwnership ownership, string child, string parent)
         {
-            if (!writablePlacementParents!.TryGetValue((ownership, child), out object? parents))
+            var edges = Edges(ownership);
+            if (!edges.Parents.TryGetValue(child, out object? parents))
                 return;
-            orderedInferenceParents.Remove((ownership, child));
+            edges.Ordered.Remove(child);
             if (parents is HashSet<string> set)
             {
                 if (set.Remove(parent) && set.Count == 0)
-                    writablePlacementParents.Remove((ownership, child));
+                    edges.Parents.Remove(child);
             }
             else if (string.Equals((string)parents, parent, StringComparison.Ordinal))
-                writablePlacementParents.Remove((ownership, child));
+                edges.Parents.Remove(child);
         }
 
         private void UnindexPlacementParent(NeoValueOwnership ownership, string id)
@@ -288,8 +304,8 @@ namespace NeoCompose.Runtime
                 heldReplayParents[at] = null;
                 return;
             }
-            if (writablePlacementParents is null
-                || !writablePlacementChildren.Remove((ownership, id), out string[]? children))
+            if (placementEdges is null
+                || !Edges(ownership).Children.Remove(id, out string[]? children))
                 return;
             foreach (string child in children)
                 RemovePlacementParent(ownership, child, id);
@@ -300,7 +316,7 @@ namespace NeoCompose.Runtime
         {
             NeoClient index = PlacementIndexOwner(ownership);
             index.EnsureWritablePlacementParents();
-            return index.writablePlacementChildren.TryGetValue((ownership, id), out string[]? children) ? children : null;
+            return index.Edges(ownership).Children.TryGetValue(id, out string[]? children) ? children : null;
         }
 
         // The user client keeps the User layer's placement index (P104 §4.3).
@@ -311,15 +327,17 @@ namespace NeoCompose.Runtime
         {
             NeoClient index = PlacementIndexOwner(ownership);
             index.EnsureWritablePlacementParents();
-            return index.writablePlacementParents!.TryGetValue((ownership, childId), out object? parents) ? parents : null;
+            return index.Edges(ownership).Parents.TryGetValue(childId, out object? parents) ? parents : null;
         }
 
         private void EnsureWritablePlacementParents()
         {
             FlushReplayParents();
-            if (writablePlacementParents is not null)
+            if (placementEdges is not null)
                 return;
-            writablePlacementParents = new();
+            placementEdges = new PlacementEdges[(int)NeoValueOwnership.User + 1];
+            for (int i = 0; i < placementEdges.Length; i++)
+                placementEdges[i] = new PlacementEdges();
             foreach (MemberValue row in saveData.values.Values)
                 IndexPlacementParent(NeoValueOwnership.Save, row);
             foreach (MemberValue row in sessionData.values.Values)
@@ -332,47 +350,28 @@ namespace NeoCompose.Runtime
         private static bool HasPlacementParent(object? parents, string parent) =>
             parents is HashSet<string> set ? set.Contains(parent) : string.Equals(parents as string, parent, StringComparison.Ordinal);
 
-        private IEnumerable<string> PlacementParents(string childId)
+        // Each level of a recursive walk borrows its own buffer. Keep
+        // the same parent sources and ordering for validation and replay.
+        private readonly struct PlacementParents : IDisposable
         {
-            EnsureWritablePlacementParents();
-            writablePlacementParents!.TryGetValue((NeoValueOwnership.Save, childId), out object? saved);
-            writablePlacementParents.TryGetValue((NeoValueOwnership.Session, childId), out object? session);
-            if (saved is HashSet<string> savedSet)
-                foreach (string parent in savedSet)
-                    yield return parent;
-            else if (saved is string savedParent)
-                yield return savedParent;
-            if (session is HashSet<string> sessionSet)
+            private readonly NeoClient client;
+            internal readonly List<string> Ids;
+
+            internal PlacementParents(NeoClient client, string id)
             {
-                foreach (string parent in sessionSet)
-                {
-                    if (!HasPlacementParent(saved, parent))
-                        yield return parent;
-                }
+                this.client = client;
+                Ids = client.RentIdList();
+                client.CollectPlacementParents(id, Ids);
             }
-            else if (session is string sessionParent && !HasPlacementParent(saved, sessionParent))
-            {
-                yield return sessionParent;
-            }
-            object? user = IndexedPlacementParents(NeoValueOwnership.User, childId);
-            if (user is HashSet<string> userSet)
-                foreach (string parent in userSet)
-                    yield return parent;
-            else if (user is string userParent)
-                yield return userParent;
-            if (ValueInferenceIndex.Parents.TryGetValue(childId, out var authored))
-                foreach (var parent in authored)
-                    yield return parent.Key;
-            if (TryResolveVirtualPlacement(childId, out var placement))
-                yield return placement.parentValueId;
+
+            public void Dispose() => client.ReturnIdList(Ids);
         }
 
-        /// <summary>The iterator above without its enumerator objects, for the per-commit walk.</summary>
         private void CollectPlacementParents(string childId, ICollection<string> into)
         {
             EnsureWritablePlacementParents();
-            writablePlacementParents!.TryGetValue((NeoValueOwnership.Save, childId), out object? saved);
-            writablePlacementParents.TryGetValue((NeoValueOwnership.Session, childId), out object? session);
+            Edges(NeoValueOwnership.Save).Parents.TryGetValue(childId, out object? saved);
+            Edges(NeoValueOwnership.Session).Parents.TryGetValue(childId, out object? session);
             if (saved is HashSet<string> savedSet)
                 foreach (string parent in savedSet)
                     into.Add(parent);
@@ -537,10 +536,27 @@ namespace NeoCompose.Runtime
             internal readonly HashSet<string> objects = new(StringComparer.Ordinal);
             internal readonly List<string> parents = new();
             internal readonly Dictionary<string, NeoReadOnlyTileGridPrimitive> primitives = new(StringComparer.Ordinal);
-            internal readonly Dictionary<(bool tile, string classId), HashSet<string>> compatibleLayers = new();
             internal readonly CollectionMembership children = new();
             // Each array parent's member, which every child's edge asks for.
             internal readonly Dictionary<string, Member?> arrayMembers = new(StringComparer.Ordinal);
+            // Siblings and the subsequent walk of their parent all see one
+            // candidate. Never carry those answers across validation passes.
+            private readonly Dictionary<string, (MemberValue? next, MemberValue? before)> parentsById = new(StringComparer.Ordinal);
+
+            internal (MemberValue? next, MemberValue? before) Parent(NeoWritePlan plan, string id)
+            {
+                if (!parentsById.TryGetValue(id, out var pair))
+                {
+                    var next = plan.Resolve(id);
+                    plan.Client.TryGetCommittedValue(id, out MemberValue? previous);
+                    pair = (next, previous);
+                    parentsById.Add(id, pair);
+                }
+                return pair;
+            }
+
+            // Every changed child of an object asks about the same three edges.
+            internal readonly Dictionary<ObjectMemberValue, (string? position, string? tiles, string? children)> geometry = new();
             internal readonly List<NeoValidatedObjectRefresh> refreshes = new();
             internal readonly List<ObjectCellConflict> objectConflicts = new();
             internal bool inUse;
@@ -555,9 +571,10 @@ namespace NeoCompose.Runtime
                 objects.Clear();
                 parents.Clear();
                 primitives.Clear();
-                compatibleLayers.Clear();
                 children.Clear();
                 arrayMembers.Clear();
+                parentsById.Clear();
+                geometry.Clear();
                 refreshes.Clear();
                 objectConflicts.Clear();
             }
@@ -627,13 +644,9 @@ namespace NeoCompose.Runtime
 
         private void ValidateWritePlan(NeoWritePlan plan, WriteValidationScratch scratch)
         {
-            if (TryValidateCachedObjectRemoval(plan))
+            if (plan.ObjectInsertion is null && TryValidateCachedObjectRemoval(plan))
                 return;
-            HashSet<string>? copied = null;
-            if (plan.ClonedGraphs is not null)
-                foreach (var graph in plan.ClonedGraphs)
-                    if (graph.IsCurrent(plan))
-                        (copied ??= new()).UnionWith(graph.Rows.Keys);
+            var copied = CurrentCloneIds(plan);
             Queue<string> pending = scratch.pending;
             if (plan.PlacementGridId is not null)
                 pending.Enqueue(plan.PlacementGridId);
@@ -671,8 +684,7 @@ namespace NeoCompose.Runtime
                 string id = pending.Dequeue();
                 if (!visited.Add(id))
                     continue;
-                MemberValue? candidate = plan.Resolve(id);
-                TryGetCommittedValue(id, out MemberValue? previous);
+                var (candidate, previous) = scratch.Parent(plan, id);
                 string[] kinds = WorldKinds(candidate?.classId);
                 string? gridClass = (candidate ?? previous) is ObjectMemberValue placementOwner
                     ? NeoGeneratedTypesSupport.ResolveClassValueClassId(this, id, placementOwner) : null;
@@ -700,9 +712,10 @@ namespace NeoCompose.Runtime
                     string parent = parentList[parentIndex];
                     if (!IsPlacementEdge(plan, scratch, parent, id))
                         continue;
-                    if (writtenDescendants.Contains(id))
+                    bool written = writtenDescendants.Contains(id);
+                    if (written)
                         writtenDescendants.Add(parent);
-                    if (writtenDescendants.Contains(id) && plan.Resolve(parent) is ObjectMemberValue owner && HasWorldKind(owner.classId, "tile"))
+                    if (written && scratch.Parent(plan, parent).next is ObjectMemberValue owner && HasWorldKind(owner.classId, "tile"))
                     {
                         CheckFields(owner.value);
                         if (TryResolveVirtualClassChildren(parent, out var defaults))
@@ -739,13 +752,12 @@ namespace NeoCompose.Runtime
             }
             using (ReadCandidate(plan))
             {
-                Dictionary<(bool tile, string classId), HashSet<string>> compatibleLayers = scratch.compatibleLayers;
                 foreach (string objectId in objects)
                     if (ResolveValueRow(objectId) is ObjectMemberValue obj && !obj.IsRemoved)
                         ValidateObjectFootprint(obj);
                 if (TryValidateObjectRemoval(plan, grids))
                     return;
-                if (TryValidateObjectInsertion(plan, primitives, compatibleLayers))
+                if (TryValidateObjectInsertion(plan, primitives))
                     return;
                 if (TryValidateDirectTileConversions(plan, scratch))
                     return;
@@ -755,7 +767,7 @@ namespace NeoCompose.Runtime
                 using var gridSample = ValidateGridMarker.Auto();
 #endif
                 foreach (string gridId in grids)
-                    ValidateGridPlacements(plan, gridId, primitives[gridId], compatibleLayers, scratch.objectConflicts);
+                    ValidateGridPlacements(plan, gridId, primitives[gridId], scratch.objectConflicts);
             }
             RejectIntroducedObjectConflicts(scratch.objectConflicts);
         }
@@ -820,10 +832,10 @@ namespace NeoCompose.Runtime
         // Replayed outputs are validated separately above.
         private bool IsPlacementEdge(NeoWritePlan plan, WriteValidationScratch scratch, string parentId, string childId)
         {
-            MemberValue? next = plan.Resolve(parentId);
-            TryGetCommittedValue(parentId, out MemberValue? previous);
+            var (next, previous) = scratch.Parent(plan, parentId);
             if (HasWorldKind(next?.classId ?? previous?.classId, "object"))
-                return GeometryChild(next as ObjectMemberValue) || GeometryChild(previous as ObjectMemberValue);
+                return GeometryChild(next as ObjectMemberValue)
+                    || !ReferenceEquals(next, previous) && GeometryChild(previous as ObjectMemberValue);
             if (TryResolveVirtualPlacement(childId, out var placement)
                 && placement.parentValueId == parentId)
                 return true;
@@ -833,9 +845,14 @@ namespace NeoCompose.Runtime
             {
                 if (row is null)
                     return false;
-                return ResolveClassChildRow(row, "Position")?.id == childId
-                    || ResolveClassChildRow(row, "PlacementTiles")?.id == childId
-                    || ResolveClassChildRow(row, "Children")?.id == childId;
+                if (!scratch.geometry.TryGetValue(row, out var ids))
+                {
+                    ids = (ResolveClassChildRow(row, "Position")?.id,
+                        ResolveClassChildRow(row, "PlacementTiles")?.id,
+                        ResolveClassChildRow(row, "Children")?.id);
+                    scratch.geometry.Add(row, ids);
+                }
+                return ids.position == childId || ids.tiles == childId || ids.children == childId;
             }
 
             bool Owns(MemberValue? row)
@@ -906,7 +923,6 @@ namespace NeoCompose.Runtime
 
         private void ValidateGridPlacements(
             NeoWritePlan plan, string gridId, NeoReadOnlyTileGridPrimitive primitive,
-            Dictionary<(bool tile, string classId), HashSet<string>> compatibleLayers,
             List<ObjectCellConflict> objectConflicts)
         {
             if (ResolveValueRow(gridId) is not ObjectMemberValue grid || grid.IsRemoved)
@@ -914,7 +930,7 @@ namespace NeoCompose.Runtime
             string gridClass = NeoGeneratedTypesSupport.ResolveClassValueClassId(this, gridId, grid)
                 ?? throw PlacementError("placement-class-missing", $"Grid '{gridId}' has no class.");
             if (ValidatePlacementCollectionField(grid, "Children") is ArrayMemberValue children)
-                foreach (string childId in PlacementListEntries(children.id))
+                foreach (string childId in PlacementListEntries(children))
                 {
                     ObjectMemberValue link = RequirePlacementClass(childId, null);
                     if (HasWorldKind(link.classId, "tileLayerLink"))
@@ -936,8 +952,6 @@ namespace NeoCompose.Runtime
                     }
                 }
             }
-            var tileImports = new HashSet<string>(InternalRecordRelations.ResolveTargetIds(InternalRecordRelationKinds.WorldGridTileImport, gridClass));
-            var objectImports = new HashSet<string>(InternalRecordRelations.ResolveTargetIds(InternalRecordRelationKinds.WorldGridObjectImport, gridClass));
             foreach (string layerId in primitive.ResolveTileLayerIds())
             {
                 var occupied = new HashSet<(string source, Vector2Int cell)>();
@@ -946,7 +960,7 @@ namespace NeoCompose.Runtime
                 foreach (NeoTilePlacementRecord tile in build.Records)
                 {
                     ValidateTileRow(tile.PlacementValueId);
-                    ValidateLayerClass(tile.AssetClassId, layerId, tileImports, true, compatibleLayers);
+                    ValidateLayerClass(tile.AssetClassId, layerId, gridClass, true);
                     if (!occupied.Add((tile.SourceTileLayerLinkId, tile.Cell)))
                         throw PlacementError("tile-cell-occupied", $"Tile link '{tile.SourceTileLayerLinkId}' has more than one tile at {tile.Cell}.");
                 }
@@ -959,7 +973,7 @@ namespace NeoCompose.Runtime
                 (plan.PreparedObjectLayers ??= new())[(gridId, layerId)] = new NeoPreparedLayerRecords<NeoObjectPlacementRecord>(records, dependencies);
                 foreach (NeoObjectPlacementRecord obj in records)
                 {
-                    ValidateLayerClass(obj.AssetClassId, layerId, objectImports, false, compatibleLayers);
+                    ValidateLayerClass(obj.AssetClassId, layerId, gridClass, false);
                     if (ResolveValueRow(obj.InstanceId) is ObjectMemberValue row)
                     {
                         RequirePlacementClass(row.id, "object");
@@ -1008,7 +1022,7 @@ namespace NeoCompose.Runtime
 
         private void ValidateObjectFootprint(ObjectMemberValue owner)
         {
-            ValidateCompositionChildren(owner, new HashSet<string>());
+            ValidateCompositionChildren(owner);
             if (ValidatePlacementCollectionField(owner, "PlacementTiles") is not ArrayMemberValue footprint)
                 return;
             string? entryClassId = null;
@@ -1022,7 +1036,7 @@ namespace NeoCompose.Runtime
                 }
             if (string.IsNullOrEmpty(entryClassId))
                 throw PlacementError("placement-list-invalid", $"Object '{owner.id}' PlacementTiles requires a declared class entry type.");
-            foreach (string tileId in PlacementListEntries(footprint.id))
+            foreach (string tileId in PlacementListEntries(footprint))
             {
                 ObjectMemberValue tile = RequirePlacementClass(tileId, null);
                 if (!HasBaseClass(tile.classId!, entryClassId))
@@ -1031,16 +1045,29 @@ namespace NeoCompose.Runtime
             }
         }
 
+        private void ValidateCompositionChildren(ObjectMemberValue owner)
+        {
+            var visiting = RentIdSet();
+            try
+            {
+                ValidateCompositionChildren(owner, visiting);
+            }
+            finally
+            {
+                ReturnIdSet(visiting);
+            }
+        }
+
         private void ValidateCompositionChildren(ObjectMemberValue owner, HashSet<string> visiting)
         {
             if (!visiting.Add(owner.id) || visiting.Count > NeoReadOnlyTileGridPrimitive.MaxCompositionDepth)
                 throw PlacementError("placement-containment-cycle", $"Invalid composition ownership at '{owner.id}'.");
             if (ValidatePlacementCollectionField(owner, "Children") is ArrayMemberValue children)
-                foreach (string id in PlacementListEntries(children.id))
+                foreach (string id in PlacementListEntries(children))
                 {
                     ObjectMemberValue child = RequirePlacementClass(id, null);
                     if (ValidatePlacementCollectionField(child, "PlacementTiles") is ArrayMemberValue footprint
-                        && NeoCollections.HasItems(PlacementListEntries(footprint.id)))
+                        && NeoCollections.HasItems(PlacementListEntries(footprint)))
                         throw PlacementError("composition-child-placement", $"Direct child '{id}' has placement tiles. Place it inside an object layer link instead.");
                     ValidateCompositionChildren(child, visiting);
                 }
@@ -1080,6 +1107,19 @@ namespace NeoCompose.Runtime
         {
             if (ResolveValueRow(listId) is not ArrayMemberValue list)
                 throw PlacementError("placement-list-invalid", $"Placement list '{listId}' is not a List row.");
+            return PlacementListEntries(list);
+        }
+
+        private IEnumerable<string> PlacementListEntries(ArrayMemberValue list)
+        {
+            if (list.value is { Length: 0 })
+                return LiveContainerEntries(list.id);
+            return ValidateInlineEntries(list);
+        }
+
+        private IEnumerable<string> ValidateInlineEntries(ArrayMemberValue list)
+        {
+            string listId = list.id;
             if (list.value is null)
             {
                 if (TryInferMemberForValueId(listId, out Member? member)
@@ -1099,23 +1139,18 @@ namespace NeoCompose.Runtime
                     throw PlacementError("placement-row-duplicate", $"Placement list '{listId}' contains row '{id}' more than once.");
                 yield return id;
             }
-            foreach (string id in GetUnorderedListEntryIds(listId))
+            foreach (string id in LiveContainerEntries(listId))
                 if (seen.Add(id))
                     yield return id;
         }
 
-        private void ValidateLayerClass(
-            string classId, string layerId, HashSet<string> imports, bool tile,
-            Dictionary<(bool tile, string classId), HashSet<string>> compatibleLayers)
+        private void ValidateLayerClass(string classId, string layerId, string gridClass, bool tile)
         {
-            if (!imports.Contains(classId))
+            string imports = tile ? InternalRecordRelationKinds.WorldGridTileImport : InternalRecordRelationKinds.WorldGridObjectImport;
+            if (!InternalRecordRelations.HasTarget(imports, gridClass, classId))
                 throw PlacementError("tile-grid-asset-not-imported", $"Class '{classId}' is not imported by the grid.");
-            if (!compatibleLayers.TryGetValue((tile, classId), out var layers))
-            {
-                string relation = tile ? InternalRecordRelationKinds.WorldTileCompatibleLayer : InternalRecordRelationKinds.WorldObjectCompatibleLayer;
-                compatibleLayers[(tile, classId)] = layers = new HashSet<string>(InternalRecordRelations.ResolveTargetIds(relation, classId));
-            }
-            if (!layers.Contains(layerId))
+            string relation = tile ? InternalRecordRelationKinds.WorldTileCompatibleLayer : InternalRecordRelationKinds.WorldObjectCompatibleLayer;
+            if (!InternalRecordRelations.HasTarget(relation, classId, layerId))
                 throw PlacementError("placement-layer-incompatible", $"Class '{classId}' is not compatible with layer '{layerId}'.");
         }
 

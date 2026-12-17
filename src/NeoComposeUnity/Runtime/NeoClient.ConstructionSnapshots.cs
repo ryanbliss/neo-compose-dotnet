@@ -112,10 +112,23 @@ namespace NeoCompose.Runtime
         /// <summary>The root's construction output as temporary rows, restored from its snapshot.</summary>
         private NeoGeneratedTypesSupport.RuntimeConstructedClassValue RestoreConstruction(ConstructionSnapshot snapshot)
         {
-            var plan = new NeoWritePlan(this);
-            foreach (MemberValue row in snapshot.Rows)
-                plan.Set(NeoValueOwnership.Session, CloneRowForWrite(row));
-            plan.Commit();
+            if (candidateReplay is { } candidate)
+            {
+                // A snapshot contains only the temporary Session rows captured
+                // during construction. Candidate writes replace a row in the
+                // overlay, so untouched rows can stay in the snapshot.
+                foreach (MemberValue row in snapshot.Rows)
+                    candidate.ValidateAllocation(NeoValueOwnership.Session, row.id);
+                foreach (MemberValue row in snapshot.Rows)
+                    candidate.SetAllocation(row.id, row);
+            }
+            else
+            {
+                var plan = new NeoWritePlan(this);
+                foreach (MemberValue row in snapshot.Rows)
+                    plan.Set(NeoValueOwnership.Session, CloneRowForWrite(row));
+                plan.Commit();
+            }
             // Independent child roots need the same declarative answers as a fresh replay.
             declarativeReplayWrites?.AddRange(snapshot.DeclarativeAnswers);
             if (ResolveValueRow(snapshot.Root.id) is not ObjectMemberValue restored)

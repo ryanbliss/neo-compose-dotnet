@@ -254,7 +254,7 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         internal static StoredEqualityIndex? CachedStoredEquality(NeoClient client, NeoValueOwnership ownership, string rowId) =>
-            comparerCaches.TryGetValue(client, out var cache) && cache.StoredIndexes.TryGetValue((ownership, rowId), out var index) && index.Valid
+            client.Comparers is { } cache && cache.StoredIndexes.TryGetValue((ownership, rowId), out var index) && index.Valid
                 ? index : null;
 
         internal static void PreserveStoredEquality(StoredEqualityIndex? index, MemberValue row, NeoWritePlan plan)
@@ -267,7 +267,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal static void DiscardStoredEquality(NeoClient client)
         {
-            if (!comparerCaches.TryGetValue(client, out var cache))
+            if (client.Comparers is not { } cache)
                 return;
             foreach (var index in cache.StoredIndexes.Values)
                 index.Valid = false;
@@ -276,11 +276,11 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         internal static bool HasStoredEqualityIndexes(NeoClient client) =>
-            comparerCaches.TryGetValue(client, out var cache) && cache.StoredIndexes.Count != 0;
+            client.Comparers is { } cache && cache.StoredIndexes.Count != 0;
 
         internal static void InvalidateStoredEquality(NeoClient client, NeoValueOwnership ownership, string rowId, MemberValue? stagedRow = null)
         {
-            if (!comparerCaches.TryGetValue(client, out var cache) || cache.StoredIndexes.Count == 0)
+            if (client.Comparers is not { } cache || cache.StoredIndexes.Count == 0)
                 return;
             // Unless an index reaches below its entries, only the written row
             // and its parent can hold one this write stales. Two steps can't

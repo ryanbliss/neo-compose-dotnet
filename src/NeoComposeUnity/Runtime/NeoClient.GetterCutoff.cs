@@ -124,11 +124,14 @@ namespace NeoCompose.Runtime
                 counts[key] = count;
         }
 
+        internal bool RereadsGetter(NeoMemberClass node, string key) =>
+            fieldReadWatches.ContainsKey((node, key));
+
         private bool EveryListenerRereads(NeoMemberClass node, NeoMemberNSProperty getter) =>
             !anyChangeWatches.ContainsKey(node)
             && node.TryGetSchemaKeyForChild(getter, out string? key)
             && key is not null
-            && fieldReadWatches.ContainsKey((node, key));
+            && RereadsGetter(node, key);
 
         /// <summary>
         /// Whether a queued view change can be dropped: the getter, read

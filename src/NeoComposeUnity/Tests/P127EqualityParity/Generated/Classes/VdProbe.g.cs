@@ -71,7 +71,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         {
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "f2d11048-068e-4277-9107-eab70e67313a");
-            node.InvokeGenericStatic(new object?[] { x }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<T>>(), (object?)(x));
         }
 
         [NeoMemberMethod("c004f305-bb4c-4540-84df-9ce21ad64353")]

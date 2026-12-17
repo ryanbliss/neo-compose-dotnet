@@ -20,6 +20,16 @@ namespace NeoCompose.Tests
     public class NeoListIndexTests
     {
         [Test]
+        public void ClasslessListRowUsesItsEntryDeclaration()
+        {
+            var data = BuildProjectData(1, null);
+            var row = (ObjectMemberValue)data.values["item-0"];
+            row.classId = null;
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            Assert.AreEqual("item-class", NeoGeneratedTypesSupport.ResolveClassValueClassId(client, row.id, row));
+        }
+
+        [Test]
         public void RetiredEntryIsReboundWithoutChangingMembership()
         {
             var node = LoadItems(3, out NeoClient client);
@@ -67,6 +77,26 @@ namespace NeoCompose.Tests
                 Assert.Throws<NotSupportedException>(() => ((IList<string>)retained.ReplacedValueIds)[0] = "corrupt");
                 first.Set("later");
                 Assert.That(retained.ReplacedValueIds[0], Is.EqualTo("item-0"));
+            }
+        }
+
+        [Test]
+        public void IndexBindsOnlyItsKeyUntilAListenerNeedsTheWholeEntry()
+        {
+            var node = LoadItems(3, out NeoClient client);
+            using (client)
+            {
+                var slug = new NeoUniqueListIndex<string, TestItem>(client, node, "Slug", CreateItem);
+                Assert.AreEqual("item-1", slug["slug-1"]!.Id);
+                var entry = (NeoMemberClassWritable)node[1];
+                Assert.That(entry.BoundChildren.Count, Is.EqualTo(1));
+                var key = entry.Get<NeoMemberStringWritable>("Slug");
+                key.Set("edited");
+                Assert.IsNull(slug["slug-1"]);
+                Assert.AreEqual("item-1", slug["edited"]!.Id);
+                Assert.That(entry.BoundChildren.Count, Is.EqualTo(1));
+                using var subscription = Wrap(client, node).OnChanged((_, _, _) => { });
+                Assert.That(entry.BoundChildren.Count, Is.EqualTo(2));
             }
         }
 

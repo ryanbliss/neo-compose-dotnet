@@ -1203,6 +1203,9 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal object SchemaResolution { get; private set; } = new();
 
+        // Row writes check stored equality indexes even when no script is running.
+        internal NeoScript.NSGetterEvaluator.ComparerSchemaCache? Comparers;
+
         /// <summary><see cref="NeoInterfaceDispatch.Of"/>'s graph for <see cref="SchemaResolution"/>.</summary>
         internal NeoInterfaceDispatch? interfaceDispatch;
 
@@ -1965,6 +1968,11 @@ namespace NeoCompose.Runtime
                     WalkAuthoredOwnership(entryId, entryMember, effective, visited, row, member);
             }
         }
+
+        internal bool IsImmutableAsset(MemberValue row) =>
+            row is ObjectMemberValue { classId: string classId }
+            && data.values.TryGetValue(row.id, out var authored) && ReferenceEquals(row, authored)
+            && TryResolveSchemaClassAllowedOwnership(classId, out var allowed) && allowed == NeoValueOwnership.Asset;
 
         internal bool IsAuthoredClassOwnedBy(string id, NeoValueOwnership ownership) =>
             data.values.TryGetValue(id, out var row) && row is ObjectMemberValue { classId: string classId }
@@ -2879,6 +2887,7 @@ namespace NeoCompose.Runtime
             ScriptCallableDispatch.Clear();
             ForgetSchemaResolutionSites();
             SchemaResolution = new object();
+            Comparers = null;
             staticReadKeys.Clear();
             staticBindings.Clear();
             staticBindingIndex.revision = (-1, -1);
@@ -3760,8 +3769,23 @@ namespace NeoCompose.Runtime
         // Import/adoption establishes ownership first. Partition stamps describe
         // placement, so a detached graph inherits its new slot's partition.
         internal void RestampAdoptedValue(NeoWritePlan plan, NeoValueOwnership ownership,
-            string valueId, Member member, MemberValue parent, string? parentClassId = null)
+            string valueId, Member member, MemberValue parent, string? parentClassId = null,
+            NeoScript.NeoScriptAllocationTracker? allocations = null)
         {
+            string? mapKey = AdoptedMapKey(plan, member, parent, parentClassId);
+            // Assignment can adopt a fresh constructor graph just as a constructor
+            // argument can. Its descendants already have their inherited stamps.
+            if (ownership == NeoValueOwnership.Session && allocations is not null
+                && plan.TryGetWritable(ownership, valueId, out var root)
+                && allocations.IsKnownNormalizedParentlessGraph(valueId, root, mapKey, null))
+                return;
+            RestampAdoptedGraph(plan, ownership, valueId, member, mapKey, new());
+        }
+
+        private string? AdoptedMapKey(NeoWritePlan plan, Member member, MemberValue parent, string? parentClassId = null)
+        {
+            if (member.extendsMemberId is null && member.storageKey is null)
+                return NormalizeMapKey(parent.mapKey);
             parentClassId ??= parent.classId;
             if (parentClassId is null)
             {
@@ -3769,8 +3793,7 @@ namespace NeoCompose.Runtime
                 if (TryInferMemberForValueId(parent.id, out Member? slot) && slot is ClassMember parentMember)
                     parentClassId = parentMember.DeclaredClassId;
             }
-            RestampAdoptedGraph(plan, ownership, valueId, member,
-                ResolveCreatedValueMapKey(member, parent.mapKey, parentClassId), new());
+            return ResolveCreatedValueMapKey(member, parent.mapKey, parentClassId);
         }
 
         internal void RestampAdoptedGraph(NeoWritePlan plan, NeoValueOwnership ownership,
@@ -3911,7 +3934,8 @@ namespace NeoCompose.Runtime
             Dictionary<string, string>? clonedValueIds = null,
             string? destinationParentId = null,
             (string? parentId, string? key) requestedSlot = default,
-            string? destinationMemberId = null)
+            string? destinationMemberId = null,
+            (Member member, MemberValue parent)? unorderedSlot = null)
         {
             string? slotClassId = SlotSuppliedClassId(plan, sourceValueId);
             string imported = ImportValueReferenceGraph(
@@ -3922,7 +3946,7 @@ namespace NeoCompose.Runtime
                 currentDestinationValueId,
                 listenerCopyIntent,
                 clonedValueIds,
-                destinationParentId, requestedSlot, destinationMemberId);
+                destinationParentId, requestedSlot, destinationMemberId, unorderedSlot);
             if (slotClassId is not null)
                 NameCopiedRootClass(plan, targetOwnership, imported, slotClassId);
             return imported;
@@ -3978,7 +4002,8 @@ namespace NeoCompose.Runtime
             Dictionary<string, string>? clonedValueIds,
             string? destinationParentId = null,
             (string? parentId, string? key) requestedSlot = default,
-            string? destinationMemberId = null)
+            string? destinationMemberId = null,
+            (Member member, MemberValue parent)? unorderedSlot = null)
         {
             if (targetOwnership == NeoValueOwnership.Asset)
             {
@@ -4068,7 +4093,8 @@ namespace NeoCompose.Runtime
             // for unscoped readers, so a write through the new slot would
             // rewrite the parent's value. Either way the new owner takes a
             // fresh-id copy, unless the slot already holds this row.
-            if (currentDestinationValueId != sourceValueId
+            bool checkedPlacement = plan.CheckedSessionMove is { } check && check.id == sourceValueId && check.revision == WriteRevision;
+            if (!checkedPlacement && currentDestinationValueId != sourceValueId
                 && (TryFindOwnedParent(targetOwnership, sourceValueId, out _)
                     || TryFindOwnedParent(sourceOwnership, sourceValueId, out _)))
             {
@@ -4083,7 +4109,7 @@ namespace NeoCompose.Runtime
                 // An entry a pending collection released is unreachable, which
                 // the committed rows can't show yet.
                 bool released = scriptWriteBatch?.TryGetEntryParent(sourceOwnership, sourceValueId, out _) == true;
-                if (!released
+                if (!checkedPlacement && !released
                     && !CanProveUnreachable(NeoValueOwnership.Session, new[] { sourceValueId })
                     && BuildReachableWritableValueIds(NeoValueOwnership.Session).Contains(sourceValueId))
                 {
@@ -4099,7 +4125,7 @@ namespace NeoCompose.Runtime
                 // row id already participates in the Save graph, moving would
                 // overwrite that row and silently give it two parents. Clone
                 // the complete source graph with fresh ids instead.
-                bool collides = OwnedValueGraphCollidesWithOwnership(
+                bool collides = !checkedPlacement && OwnedValueGraphCollidesWithOwnership(
                         sourceOwnership,
                         targetOwnership,
                         sourceValueId,
@@ -4114,14 +4140,32 @@ namespace NeoCompose.Runtime
                         sourceMember, listenerCopyIntent, clonedValueIds);
                 }
                 CaptureListenerMove(plan, sourceOwnership, targetOwnership, sourceValueId, sourceMember);
+                // When the destination is already known, apply its partition and
+                // containment stamps to the promoted copies in the same walk.
+                string? containerId = null;
+                string? mapKey = null;
+                if (checkedPlacement && unorderedSlot is { } slot)
+                {
+                    containerId = slot.parent.id;
+                    mapKey = AdoptedMapKey(plan, slot.member, slot.parent);
+                    sourceMember = slot.member;
+                }
                 movedValueIds = new HashSet<string>(System.StringComparer.Ordinal);
+                int localRows = checkedPlacement && containerId is not null && candidateReadPlan is null
+                    && candidateReplay is null && scriptWriteBatch is null && plan.HeldBy is null ? 0 : -1;
                 PromoteValueGraph(
                     plan,
                     NeoValueOwnership.Session,
                     targetOwnership,
                     sourceValueId,
-                    movedValueIds,
-                    sourceMember);
+                    movedValueIds, ref localRows,
+                    sourceMember, checkedPlacement ? sourceValueId : null, containerId, mapKey);
+                if (checkedPlacement)
+                {
+                    plan.PromotedRows = movedValueIds;
+                    if (localRows > 0 && plan.Rows.Count == localRows * 2)
+                        plan.DetachedMoveVersion = plan.Version;
+                }
                 return sourceValueId;
             }
             return CloneValueGraphToOwnership(
@@ -4273,14 +4317,16 @@ namespace NeoCompose.Runtime
                     throw;
                 }
             }
+            if (detached && sourceOwnership == NeoValueOwnership.Asset && targetOwnership == NeoValueOwnership.Session
+                && intent == ListenerCopyIntent.IndependentCopy && clonedValueIds is null
+                && sourceMember is ClassMember { Payload: not NeoMemberPayloadKind.Partial } declaration
+                && CloneFlatAsset(sourceValueId, declaration) is string fresh)
+                return fresh;
             var plan = new NeoWritePlan(this);
             string result = PrepareFreshClone(plan, targetOwnership, sourceOwnership, sourceValueId, sourceMember, intent, clonedValueIds);
             if (detached)
-            {
                 PlaceDetachedCopy(plan, targetOwnership, result, sourceOwnership, sourceValueId, sourceMember);
-                plan.Commit();
-            }
-            else if (!TryPublishFreshSessionClone(plan))
+            if (!TryPublishFreshSessionClone(plan))
                 plan.Commit();
             return result;
         }
@@ -4378,8 +4424,7 @@ namespace NeoCompose.Runtime
             Dictionary<(NeoValueOwnership scope, string id), string>? retainedRows = null,
             IReadOnlyDictionary<string, Member?>? kept = null)
         {
-            using var cloneHash = System.Security.Cryptography.SHA1.Create();
-            var copies = new ClonedValueOccurrence(null, cloneHash) { Kept = kept };
+            using var copies = new ClonedValueOccurrence { Kept = kept };
             // Identity-seeded defaults must evaluate under the new identity,
             // matching what save/reload reconstructs without storing defaults.
             bool identitySensitive = identitySensitiveExpansionRoots.Contains(sourceValueId)
@@ -4427,6 +4472,20 @@ namespace NeoCompose.Runtime
                 }
             }
             return clonedId;
+        }
+
+        private MemberValue FreshCopy(MemberValue sourceRow, string id, bool clonedSpine, string? clonedContainerId = null)
+        {
+            NotePendingRead(sourceRow.id);
+            MemberValue clone = CloneValueRow(sourceRow);
+            clone.id = id;
+            clone.changeListeners = null;
+            clone.changeListenerEndpoints = null;
+            clone.copiedChangeListeners = null;
+            clone.copiedListenersAdopted = false;
+            clone.sourceValueId = clonedSpine ? sourceRow.sourceValueId : sourceRow.sourceValueId ?? sourceRow.id;
+            clone.containerId = clonedContainerId;
+            return clone;
         }
 
         private string ClonedGraphId(NeoValueOwnership ownership, MemberValue row, ClonedValueOccurrence copies, out bool spine)
@@ -4490,7 +4549,7 @@ namespace NeoCompose.Runtime
                 return sharedId;
             if (copies.Values.ContainsKey((sourceOwnership, sourceValueId)) && !path.Contains(sourceValueId))
             {
-                var occurrence = new ClonedValueOccurrence(copies, copies.Hash);
+                var occurrence = new ClonedValueOccurrence(copies);
                 string repeated = CloneOwnedValueGraphWithFreshIds(plan, targetOwnership, sourceOwnership, sourceValueId,
                     sourceMember, occurrence, path, ref repeatedCopies, clonedContainerId, partial, virtualCopy);
                 (repeatedCopies ??= new()).Add(occurrence);
@@ -4511,16 +4570,9 @@ namespace NeoCompose.Runtime
 
                 // The copy reads the plan's pending source as-is. Track its
                 // inputs without flushing that plan while the clone is staged.
-                NotePendingRead(sourceValueId);
-                MemberValue clone = CloneValueRow(sourceRow);
-                clone.id = ClonedGraphId(sourceOwnership, sourceRow, copies, out bool clonedSpine);
-                clone.changeListeners = null;
-                clone.changeListenerEndpoints = null;
-                clone.copiedChangeListeners = null;
-                clone.copiedListenersAdopted = false;
+                string freshId = ClonedGraphId(sourceOwnership, sourceRow, copies, out bool clonedSpine);
+                MemberValue clone = FreshCopy(sourceRow, freshId, clonedSpine, clonedContainerId);
                 copies.Values.Add((sourceOwnership, sourceValueId), (clone.id, sourceMember));
-                clone.sourceValueId = clonedSpine ? sourceRow.sourceValueId : sourceRow.sourceValueId ?? sourceRow.id;
-                clone.containerId = clonedContainerId;
                 // P127 §1.3: a box's payload owns rows as a field of its held
                 // type; a held comparer or new object() owns none.
                 bool ownsPayloadRows = true;
@@ -5238,8 +5290,7 @@ namespace NeoCompose.Runtime
             {
                 CollectPlacementParents(childValueId, candidates);
                 candidateReadPlan?.CollectParentCandidates(childValueId, candidates);
-                if (candidateReplay?.Parents.TryGetValue(childValueId, out var allocatedParents) == true)
-                    candidates.UnionWith(allocatedParents);
+                candidateReplay?.CollectParents(childValueId, candidates);
                 pending?.CollectPendingCollectionIds(candidates);
                 foreach (NeoValueOwnership scope in WritableParentScopes)
                     foreach (string id in candidates)
@@ -5322,12 +5373,25 @@ namespace NeoCompose.Runtime
             // A concrete Class field states its own ownership. Infer the
             // parent's placement only for generic fields and aggregate rows.
             if (parent is ObjectMemberValue { classId: { } objectClassId, value: not null } obj)
+            {
+                bool resolved = true;
                 foreach (var field in obj.value)
-                    if (field.Value == childValueId
-                        && ResolveInstanceSurfaceMember(objectClassId, field.Key)?.member is Member fieldMember
-                        && !NeedsOwnedMemberContext(fieldMember)
-                        && ChildOwnership(fieldMember, parentOwnership) == childOwnership)
+                {
+                    if (field.Value != childValueId)
+                        continue;
+                    if (ResolveInstanceSurfaceMember(objectClassId, field.Key)?.member is not Member fieldMember
+                        || NeedsOwnedMemberContext(fieldMember))
+                        resolved = false;
+                    else if (ChildOwnership(fieldMember, parentOwnership) == childOwnership)
                         return true;
+                }
+                // Moving a Session graph into Save checks each child for a
+                // second owner. A closed field also settles a negative match
+                // when no box, comparer or constructor can supply another edge.
+                if (resolved && obj.valueType is null && OwnedComparerValueId(obj) != childValueId
+                    && SettledAggregateConstructor(obj) is null)
+                    return false;
+            }
             Member? parentMember = TryInferMemberForValueId(
                 parentId,
                 out Member? inferredParent, parentOwnership)
@@ -5403,26 +5467,117 @@ namespace NeoCompose.Runtime
             return NeoValueOwnership.Asset;
         }
 
+        private static InvalidOperationException PlacementOwnershipConflict(string id) =>
+            new($"Object '{id}' has rows already owned by the destination graph.");
+
+        private bool HasDestinationConflict(NeoValueOwnership targetOwnership, string valueId, HashSet<string> visited)
+        {
+            ProjectSaveData targetStore = GetWritableStore(targetOwnership);
+            bool targetHit = targetStore.values.ContainsKey(valueId)
+                || data.values.TryGetValue(valueId, out var authored)
+                    && ResolveAuthoredOwnership(valueId, authored) == targetOwnership;
+            return targetHit || TryFindOwnedParent(targetOwnership, valueId, out string? owner)
+                && !visited.Contains(owner!);
+        }
+
+        // A clean promotion visits each row after its parent and stages
+        // exactly two changes per id. Check isolation while both rows and
+        // the parent's destination are already in hand.
+        private bool IsLocalTransferRow(NeoWritePlan plan, MemberValue row, MemberValue? source, bool root)
+        {
+            string id = row.id;
+            if (source is null || source.containerId is not null
+                || source.IsRemoved || row.IsRemoved || source.classId != row.classId || data.values.ContainsKey(id)
+                || userSource.userData.values.ContainsKey(id) || saveData.values.ContainsKey(id)
+                || sharedValueIds.ContainsKey(id) || virtualRootByFootprintId.ContainsKey(id)
+                || virtualFootprintByRoot.ContainsKey(id) || TryResolveVirtualPlacement(id, out _)
+                || !root && (row.containerId is not null || row is ObjectMemberValue
+                    && (row.classId is null || WorldKinds(row.classId).Length != 0))
+                || !ReferenceEquals(source, row) && row is ObjectMemberValue obj
+                    && (source is not ObjectMemberValue previous || ChangesConstruction(previous, obj)
+                        || !NeoSemanticJson.MapsEqual(previous.value, obj.value))
+                || TryFindBindingOwner(PersistedOwnership, id, out _))
+                return false;
+            // Every incoming edge must come from the moving tree. A shared
+            // or foreign parent needs the full ownership check.
+            var sessionParent = IndexedPlacementParents(NeoValueOwnership.Session, id);
+            return sessionParent is not HashSet<string>
+                && IndexedPlacementParents(NeoValueOwnership.Save, id) is null
+                && IndexedPlacementParents(NeoValueOwnership.User, id) is null
+                && !ValueInferenceIndex.Parents.ContainsKey(id)
+                && (sessionParent is not string parent
+                    || plan.Rows.ContainsKey((PersistedOwnership, parent)));
+        }
+
         private void PromoteValueGraph(
             NeoWritePlan plan,
             NeoValueOwnership sourceOwnership,
             NeoValueOwnership targetOwnership,
             string valueId,
-            HashSet<string> visited,
-            Member? sourceMember = null)
+            HashSet<string> visited, ref int localRows,
+            Member? sourceMember, string? placementRoot,
+            string? containerId = null, string? mapKey = null)
         {
             if (!visited.Add(valueId))
                 return;
-            MemberValue? row = plan.HeldBy?.PendingRow(sourceOwnership, valueId);
-            if (row is null && !plan.TryGetWritable(sourceOwnership, valueId, out row))
+            // Outside a batch or replay the plan shadows exactly one Session
+            // store. Keep its original row for the transfer and equality checks.
+            MemberValue? source = null;
+            MemberValue? row;
+            if (localRows >= 0)
+            {
+                sessionValues.TryGetValue(valueId, out source);
+                if (!plan.Rows.TryGetValue((sourceOwnership, valueId), out row))
+                    row = source;
+            }
+            else
+            {
+                row = plan.HeldBy?.PendingRow(sourceOwnership, valueId);
+                if (row is null)
+                    plan.TryGetWritable(sourceOwnership, valueId, out row);
+            }
+            if (row is null)
                 return;
+
+            if (placementRoot is not null)
+            {
+                if (localRows >= 0 && IsLocalTransferRow(plan, row, source, placementRoot == valueId))
+                {
+                    if (localRows == 0 && row is ObjectMemberValue { value: { } fields })
+                    {
+                        int size = fields.Count + 1;
+                        plan.ReserveTransfer(size);
+                        visited.EnsureCapacity(size);
+                    }
+                    localRows++;
+                }
+                else
+                {
+                    localRows = -1;
+                    if (HasDestinationConflict(targetOwnership, valueId, visited))
+                        throw PlacementOwnershipConflict(placementRoot);
+                }
+            }
 
             // Promotion changes residency, not the logical value. A staged edit
             // made before promotion still participates in the notification batch.
-            bool unchanged = !TryGetCommittedValue(sourceOwnership, valueId, out MemberValue? committed)
+            bool unchanged = ReferenceEquals(source, row) || !TryGetCommittedValue(sourceOwnership, valueId, out MemberValue? committed)
                 || NeoSemanticJson.MemberRowsEqual(committed, row, ignoreChangeListeners: true);
             Random.PreserveInstanceOnMove(plan, sourceOwnership, valueId, targetOwnership, valueId);
-            plan.Set(targetOwnership, CloneValueRow(row), silent: unchanged);
+            MemberValue copy = localRows >= 0 ? row.ForTransfer() : CloneValueRow(row);
+            if (containerId is not null)
+            {
+                if (placementRoot == valueId)
+                {
+                    if (!string.IsNullOrEmpty(row.containerId) && row.containerId != containerId)
+                        throw new InvalidOperationException($"Value '{valueId}' already belongs to unordered list '{row.containerId}'.");
+                    copy.containerId = containerId;
+                }
+                unchanged &= copy.containerId == row.containerId && row.mapKey == mapKey;
+                copy.mapKey = mapKey;
+            }
+            plan.Set(targetOwnership, copy, silent: unchanged, explicitPartition: containerId is not null);
+            string? parentClassId = sourceMember is ClassMember field ? field.RowClassId(row.classId) : row.classId;
             foreach (var child in EnumerateOwnedChildLinks(row, sourceMember))
             {
                 // Inherited children follow the adopted root. Explicit Session
@@ -5436,8 +5591,9 @@ namespace NeoCompose.Runtime
                     sourceOwnership,
                     targetOwnership,
                     child.valueId,
-                    visited,
-                    child.member);
+                    visited, ref localRows,
+                    child.member, placementRoot, child.member is null ? null : containerId,
+                    containerId is null || child.member is null ? null : ResolveCreatedValueMapKey(child.member, mapKey, parentClassId));
             }
             if (sourceMember is ListMember list && IsUnorderedList(list)
                 && TryResolveCollectionEntryMember(list, row) is Member entry
@@ -5446,11 +5602,12 @@ namespace NeoCompose.Runtime
                 var entries = new HashSet<string>(EnumerateContainerMemberValueIds(sourceOwnership, valueId));
                 entries.UnionWith(plan.ContainerCandidates(valueId));
                 foreach (string id in entries)
-                    PromoteValueGraph(plan, sourceOwnership, targetOwnership, id, visited, entry);
+                    PromoteValueGraph(plan, sourceOwnership, targetOwnership, id, visited, ref localRows, entry, placementRoot, containerId,
+                        containerId is null ? null : ResolveCreatedValueMapKey(entry, mapKey, parentClassId));
             }
             if (WrittenVirtualOverlays(plan, sourceOwnership, targetOwnership, valueId) is { } overlays)
                 foreach (var (overlayId, overlayMember) in overlays)
-                    PromoteValueGraph(plan, sourceOwnership, targetOwnership, overlayId, visited, overlayMember);
+                    PromoteValueGraph(plan, sourceOwnership, targetOwnership, overlayId, visited, ref localRows, overlayMember, placementRoot);
             plan.Remove(sourceOwnership, valueId);
             plan.HeldBy?.Rehome(valueId, sourceOwnership, targetOwnership);
         }
@@ -5495,16 +5652,8 @@ namespace NeoCompose.Runtime
             bool writable = TryGetWritableValue(sourceOwnership, valueId, out MemberValue? _);
             if (!writable)
                 return false;
-            ProjectSaveData targetStore = GetWritableStore(targetOwnership);
-            bool targetHit = targetStore.values.ContainsKey(valueId)
-                || data.values.TryGetValue(valueId, out var authored)
-                    && ResolveAuthoredOwnership(valueId, authored) == targetOwnership;
-            bool parentHit = !targetHit && TryFindOwnedParent(targetOwnership, valueId, out string? owner)
-                    && !visited.Contains(owner!);
-            if (targetHit || parentHit)
-            {
+            if (HasDestinationConflict(targetOwnership, valueId, visited))
                 return true;
-            }
             if (!TryGetValue(
                     sourceOwnership,
                     valueId,
@@ -6362,7 +6511,7 @@ namespace NeoCompose.Runtime
         // so that clearing a pooled set stays cheap.
         private readonly Stack<HashSet<string>> idSetPool = new();
 
-        private HashSet<string> RentIdSet() => idSetPool.Count != 0 ? idSetPool.Pop() : new HashSet<string>();
+        internal HashSet<string> RentIdSet() => idSetPool.Count != 0 ? idSetPool.Pop() : new HashSet<string>();
 
         // The walks' pending queues, pooled the same way.
         private readonly Stack<Queue<string>> idQueuePool = new();
@@ -6388,7 +6537,7 @@ namespace NeoCompose.Runtime
             idListPool.Push(list);
         }
 
-        private void ReturnIdSet(HashSet<string> set)
+        internal void ReturnIdSet(HashSet<string> set)
         {
             if (set.Count > 64)
                 return;
@@ -7296,17 +7445,17 @@ namespace NeoCompose.Runtime
         internal bool TryGetWritableValue(
             NeoValueOwnership ownership,
             string id,
-            [NotNullWhen(true)] out MemberValue? value) =>
-            TryGetWritableValueBeneath(null, ownership, id, out value);
+            [NotNullWhen(true)] out MemberValue? value)
+        {
+            bool observed = false;
+            return TryGetWritableValueBeneath(null, ownership, id, ref observed, out value);
+        }
 
-        /// <summary>
-        /// <see cref="TryGetWritableValue(NeoValueOwnership, string, out MemberValue)"/>
-        /// for a plan that already found no row of its own at the id.
-        /// </summary>
         internal bool TryGetWritableValueBeneath(
             NeoWritePlan? searched,
             NeoValueOwnership ownership,
             string id,
+            ref bool observed,
             [NotNullWhen(true)] out MemberValue? value)
         {
             if (ownership == NeoValueOwnership.Session && candidateReplay?.Allocations.TryGetValue(id, out MemberValue? allocated) == true)
@@ -7322,7 +7471,11 @@ namespace NeoCompose.Runtime
                 return value is not null;
             }
 
-            NoteValueRead(id);
+            if (!observed)
+            {
+                NoteValueRead(id);
+                observed = true;
+            }
             if (ownership == NeoValueOwnership.Asset)
             {
                 value = null;
@@ -7972,31 +8125,44 @@ namespace NeoCompose.Runtime
             if (arrayRow.value is null)
                 return System.Array.Empty<string>();
 
+            return LiveContainerEntries(containerValueId, order);
+        }
+
+        // The caller has already resolved a non-null list in the active view.
+        private IReadOnlyList<string> LiveContainerEntries(string containerValueId, IComparer<string>? order = null)
+        {
             var members = new List<string>();
-            var seen = new HashSet<string>();
-            CollectLiveMembers(authoredEntriesByContainer, containerValueId, seen, members);
-            CollectLiveMembers(virtualEntriesByContainer, containerValueId, seen, members);
-            if (AttachedUserClient is { } userClient)
-                CollectLiveMembers(userClient.virtualEntriesByContainer, containerValueId, seen, members);
-            CollectLiveMembers(saveEntriesByContainer, containerValueId, seen, members, NeoValueOwnership.Save);
-            CollectLiveMembers(sessionEntriesByContainer, containerValueId, seen, members, NeoValueOwnership.Session);
-            CollectLiveMembers(userSource.userEntriesByContainer, containerValueId, seen, members, NeoValueOwnership.User);
-            if (candidateReplay is not null)
+            var seen = RentIdSet();
+            try
             {
-                CollectLiveMembers(candidateReplay.ContainerMembers, containerValueId, seen, members);
-                CollectLiveMembers(candidateReplay.VirtualContainerMembers, containerValueId, seen, members);
-            }
-            if (candidateReadPlan is not null)
-            {
-                foreach (string memberId in candidateReadPlan.ContainerCandidates(containerValueId))
+                CollectLiveMembers(authoredEntriesByContainer, containerValueId, seen, members);
+                CollectLiveMembers(virtualEntriesByContainer, containerValueId, seen, members);
+                if (AttachedUserClient is { } userClient)
+                    CollectLiveMembers(userClient.virtualEntriesByContainer, containerValueId, seen, members);
+                CollectLiveMembers(saveEntriesByContainer, containerValueId, seen, members, NeoValueOwnership.Save);
+                CollectLiveMembers(sessionEntriesByContainer, containerValueId, seen, members, NeoValueOwnership.Session);
+                CollectLiveMembers(userSource.userEntriesByContainer, containerValueId, seen, members, NeoValueOwnership.User);
+                if (candidateReplay is not null)
                 {
-                    if (!seen.Add(memberId))
-                        continue;
-                    MemberValue? row = ResolveValueRow(memberId);
-                    if (row is null || row.IsRemoved || row.containerId != containerValueId)
-                        continue;
-                    members.Add(memberId);
+                    CollectLiveMembers(candidateReplay.ContainerMembers, containerValueId, seen, members);
+                    CollectLiveMembers(candidateReplay.VirtualContainerMembers, containerValueId, seen, members);
                 }
+                if (candidateReadPlan is not null)
+                {
+                    foreach (string memberId in candidateReadPlan.ContainerCandidates(containerValueId))
+                    {
+                        if (!seen.Add(memberId))
+                            continue;
+                        MemberValue? row = ResolveValueRow(memberId);
+                        if (row is null || row.IsRemoved || row.containerId != containerValueId)
+                            continue;
+                        members.Add(memberId);
+                    }
+                }
+            }
+            finally
+            {
+                ReturnIdSet(seen);
             }
             members.Sort(order ?? System.StringComparer.Ordinal);
             return members;
@@ -8025,6 +8191,11 @@ namespace NeoCompose.Runtime
                 if (effective is null)
                     continue;
                 if (effective.IsRemoved)
+                    continue;
+                // A null stamp normally inherits authored membership. An explicit
+                // layer removal masks it until the script reattaches or retires the row.
+                if (effective.containerId is null && (candidateReadPlan?.DetachedObjects?.ContainsKey(memberId) == true
+                    || ActiveScriptContext?.allocationTracker.DetachedStore(memberId) is not null))
                     continue;
                 if (!string.IsNullOrEmpty(effective.containerId) && effective.containerId != containerValueId)
                     continue;
@@ -11429,7 +11600,7 @@ namespace NeoCompose.Runtime
         // The unreachability walk's membership memo, kept between walks.
         private CollectionMembership? idleMembership;
 
-        private bool CanProveUnreachable(NeoValueOwnership ownership, IReadOnlyList<string> valueIds)
+        internal bool CanProveUnreachable(NeoValueOwnership ownership, IReadOnlyList<string> valueIds)
         {
             HashSet<string> staticRoots = RentIdSet();
             HashSet<string> visited = RentIdSet();
@@ -11461,10 +11632,14 @@ namespace NeoCompose.Runtime
             Queue<string> pending,
             CollectionMembership membership)
         {
-            foreach (var member in ValueInferenceIndex.StaticMembers)
-                if (ResolveStaticOwnership(member) == ownership
-                    && TryResolveStaticBinding(member.id, out _, out _, out string? target))
-                    staticRoots.Add(target);
+            // Default targets are immutable until the next schema/partition
+            // change. Only a static overlay can redirect or unset one.
+            var defaults = GetWritableStore(ownership).staticBindings.Count == 0 && !(candidateReadPlan?.Bindings.Count > 0)
+                ? ValueInferenceIndex.StaticDefaults(this, ownership) : null;
+            if (defaults is null)
+                foreach (var member in ValueInferenceIndex.StaticMembers(this, ownership))
+                    if (TryResolveStaticBinding(member, ownership, out string? target))
+                        staticRoots.Add(target);
             foreach (var root in ConstructionRoots(ownership))
                 staticRoots.Add(root.valueId);
             for (int index = 0; index < valueIds.Count; index++)
@@ -11479,7 +11654,7 @@ namespace NeoCompose.Runtime
                     continue;
                 if (rootValueId is not null && rootValueId == id
                     || authoredStorageRoots.TryGetValue(id, out var rootOwnership) && rootOwnership == ownership
-                    || staticRoots.Contains(id)
+                    || defaults?.Contains(id) == true || staticRoots.Contains(id)
                     || candidateReadPlan is not null && BindsValue(candidateReadPlan, ownership, id))
                     return false;
                 if (IsAuthoredClassOwnedBy(id, ownership))
@@ -11526,8 +11701,7 @@ namespace NeoCompose.Runtime
                             if (proposed.Key != proposedPlacement.parentValueId && proposed.Value.ContainsValue(id))
                                 return false;
                     }
-                    if (candidateReplay.Parents.TryGetValue(id, out var allocationParents))
-                        parents.UnionWith(allocationParents);
+                    candidateReplay.CollectParents(id, parents);
                     // The replay hides a placement by its root, the collector
                     // a parent's links by the parent's own root. Offer the
                     // committed parent too; its link test below decides.
@@ -11649,15 +11823,9 @@ namespace NeoCompose.Runtime
             // selected Save/Session binding layer so a rebound graph remains
             // live while an overwritten or tombstoned target becomes eligible
             // for ordinary orphan collection.
-            foreach (Member staticMember in ValueInferenceIndex.StaticMembers)
+            foreach (Member staticMember in ValueInferenceIndex.StaticMembers(this, ownership))
             {
-                if (ResolveStaticOwnership(staticMember) != ownership)
-                    continue;
-                if (TryResolveStaticBinding(
-                        staticMember.id,
-                        out _,
-                        out _,
-                        out string? staticValueId))
+                if (TryResolveStaticBinding(staticMember, ownership, out string? staticValueId))
                 {
                     MarkReachableValue(
                         ownership,

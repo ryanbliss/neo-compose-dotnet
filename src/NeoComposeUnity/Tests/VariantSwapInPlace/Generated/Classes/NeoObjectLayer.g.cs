@@ -66,7 +66,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         new int SortingOrder { get; }
     }
 
-    public abstract partial class NeoObjectLayer : NeoGeneratedObjectLayerValue, IReadOnlyNeoObjectLayer
+    public abstract partial class NeoObjectLayer : NeoGeneratedObjectLayerValue, IReadOnlyNeoObjectLayer, INeoNamedValue
     {
         internal NeoObjectLayer(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, "system_5c912ecc-a323-41c1-a3ee-1a143b72b3d3", isReadOnly, inheritedStorageOwnership)
@@ -125,9 +125,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             get
             {
-                var result = ComputeProperty("Count");
-                result.ThrowIfFailed();
-                return Convert.ToInt32(result.value);
+                return GetCount();
             }
         }
 
@@ -184,30 +182,28 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         [NeoMemberMethod("system_0a1422c9-62b4-59d9-aafc-dadabfc710d3")]
         public void Clear()
         {
-            client.ScriptGridQueries.Invoke("system_0a1422c9-62b4-59d9-aafc-dadabfc710d3", this, new object?[] { });
+            client.ScriptGridQueries.LayerOperations(this, tile: false, link: false).Clear();
         }
 
         public bool Contains(IReadOnlyNeoObjectBase obj)
         {
-            var result = client.ScriptGridQueries.Invoke("system_cd0cbb0e-8baf-5c93-884f-6921b1e5be23", this, new object?[] { obj });
-            return (bool)result!;
+            return client.ScriptGridQueries.LayerOperations(this, tile: false, link: false).Contains(obj);
         }
 
         private int GetCount()
         {
-            var result = client.ScriptGridQueries.Invoke("system_e2575ec5-04b2-5f6b-8c8e-0ce04387308c", this, new object?[] { });
-            return Convert.ToInt32(result);
+            return client.ScriptGridQueries.LayerOperations(this, tile: false, link: false).GetCount();
         }
 
         public global::System.Collections.Generic.IEnumerator<IReadOnlyNeoObjectBase> GetEnumerator()
         {
-            var result = client.ScriptGridQueries.Invoke("system_3c9d3213-1ded-5ade-9e86-a8a698fadbaa", this, new object?[] { });
+            var result = client.ScriptGridQueries.LayerOperations(this, tile: false, link: false).GetEnumerator();
             return NeoSequences.ReadEnumerator<IReadOnlyNeoObjectBase>(client, result, NeoSequences.ElementType<IReadOnlyNeoObjectBase>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObjectBase.CreateWritable(factoryClient, factoryNode), source: "NSFunction"); }) ?? throw new InvalidOperationException("Required sequence returned null.");
         }
 
         public T? GetObject<T>(Vector2Int cell) where T : class, IReadOnlyNeoObjectBase
         {
-            var result = client.ScriptGridQueries.Invoke("system_1362a56e-3d3d-56e6-b115-24a78f216b1b", this, new object?[] { cell }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = client.ScriptGridQueries.LayerOperations(this, tile: false, link: false).FirstAt(cell, client.TypeArguments.Table<System.ValueTuple<T>>());
             return result is null ? null : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObjectBase.CreateWritable(factoryClient, factoryNode), source: "NSFunction"), "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
         }
 
@@ -216,7 +212,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
 
         public T? GetObject<T>(string instanceId) where T : class, IReadOnlyNeoObjectBase
         {
-            var result = client.ScriptGridQueries.Invoke("system_d0cba2de-82ee-56b9-8b47-61ebc1e6153e", this, new object?[] { instanceId }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = client.ScriptGridQueries.LayerOperations(this, tile: false, link: false).FirstById(instanceId, client.TypeArguments.Table<System.ValueTuple<T>>());
             return result is null ? null : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObjectBase.CreateWritable(factoryClient, factoryNode), source: "NSFunction"), "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
         }
 
@@ -225,7 +221,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
 
         public global::System.Collections.Generic.IEnumerable<T> GetObjects<T>(IReadOnlyNeoCellPattern pattern, Vector2Int cell) where T : class, IReadOnlyNeoObject
         {
-            var result = client.ScriptGridQueries.Invoke("system_0b9f7ba6-987a-597d-8fd3-f7604b91ff36", this, new object?[] { pattern, cell }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = client.ScriptGridQueries.LayerOperations(this, tile: false, link: false).InPattern(pattern, cell, client.TypeArguments.Table<System.ValueTuple<T>>());
             return NeoSequences.ReadEnumerable<T>(client, result, NeoSequences.ElementType<T>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoObject.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObject.CreateWritable(factoryClient, factoryNode), source: "NSFunction"), "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories); }) ?? throw new InvalidOperationException("Required sequence returned null.");
         }
 
@@ -234,7 +230,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
 
         public global::System.Collections.Generic.IEnumerable<T> GetObjects<T>(Vector2Int cell) where T : class, IReadOnlyNeoObjectBase
         {
-            var result = client.ScriptGridQueries.Invoke("system_2efd48d3-ab2e-52e6-a6ed-8a67513ea63d", this, new object?[] { cell }, client.TypeArguments.Table<System.ValueTuple<T>>());
+            var result = client.ScriptGridQueries.LayerOperations(this, tile: false, link: false).AllAt(cell, client.TypeArguments.Table<System.ValueTuple<T>>());
             return NeoSequences.ReadEnumerable<T>(client, result, NeoSequences.ElementType<T>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObjectBase.CreateWritable(factoryClient, factoryNode), source: "NSFunction"), "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories); }) ?? throw new InvalidOperationException("Required sequence returned null.");
         }
 
@@ -243,20 +239,18 @@ namespace NeoCompose.Tests.VariantSwapInPlace
 
         public int IndexOf(IReadOnlyNeoObjectBase obj)
         {
-            var result = client.ScriptGridQueries.Invoke("system_1be7077b-1cb3-51c3-8a76-b77fd3c5cc7c", this, new object?[] { obj });
-            return Convert.ToInt32(result);
+            return client.ScriptGridQueries.LayerOperations(this, tile: false, link: false).IndexOf(obj);
         }
 
         public bool Remove(IReadOnlyNeoObjectBase obj)
         {
-            var result = client.ScriptGridQueries.Invoke("system_6d61ff59-58dc-5c14-9a0d-e36aa8d1885a", this, new object?[] { obj });
-            return (bool)result!;
+            return client.ScriptGridQueries.LayerOperations(this, tile: false, link: false).Remove(obj);
         }
 
         [NeoMemberMethod("system_529499bf-265c-5e98-b474-bee69567a1f3")]
         public void RemoveAt(int index)
         {
-            client.ScriptGridQueries.Invoke("system_529499bf-265c-5e98-b474-bee69567a1f3", this, new object?[] { index });
+            client.ScriptGridQueries.LayerOperations(this, tile: false, link: false).RemoveAt(index);
         }
 
 
@@ -300,5 +294,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             return WatchChanges(Fields.__fields, handler);
         }
+
+        string? INeoNamedValue.NeoName => Name;
     }
 }

@@ -40,6 +40,22 @@ namespace NeoCompose.Runtime
 
         internal Vector2Int[] Offsets => NeoCellPatternOffsets.Read(this, ref rowNode);
 
+        protected bool PatternContains(Vector2Int offset) => System.Array.IndexOf(Offsets, offset) >= 0;
+
+        protected IReadOnlyList<Vector2Int> PatternCells(Vector2Int origin)
+        {
+            var offsets = Offsets;
+            var cells = new Vector2Int[offsets.Length];
+            for (int i = 0; i < offsets.Length; i++)
+                cells[i] = NeoCellPatternRuntime.Translated(offsets[i], origin);
+            return cells;
+        }
+
+        protected object? PatternWithCenter() => NeoCellPatternRuntime.WithCenter(this, Offsets, Client.CreateGetterContext(NeoValueOwnership.Session));
+        protected object? PatternWithoutCenter() => NeoCellPatternRuntime.WithoutCenter(this, Offsets, Client.CreateGetterContext(NeoValueOwnership.Session));
+        protected object? PatternTranslate(Vector2Int offset) => NeoCellPatternRuntime.Translate(this, Offsets, Client.CreateGetterContext(NeoValueOwnership.Session), offset);
+        protected object? PatternUnion(INeoCellPattern other) => NeoCellPatternRuntime.Union(Offsets, Client.CreateGetterContext(NeoValueOwnership.Session), other);
+
         // Explicit, so the generated NeoScript Count keeps its ordinary meaning.
         int IReadOnlyCollection<Vector2Int>.Count => Offsets.Length;
 

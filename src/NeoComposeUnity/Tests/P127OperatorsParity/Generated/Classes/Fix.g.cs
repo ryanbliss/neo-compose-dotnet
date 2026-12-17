@@ -295,7 +295,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             {
                 var client = TestProjectNeo.RequireInstance().Client;
                 var node = NeoMemberNSFunction.GetOrCreateStatic(client, "edb80e81-5765-42f0-9fd0-d4c9a5b9355f");
-                var result_ = node.InvokeGenericStatic(new object?[] { value, resultOut }, client.TypeArguments.Table<System.ValueTuple<TOther>>());
+                var result_ = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<TOther>>(), value, resultOut);
                 return (bool)result_!;
             }
 
@@ -317,7 +317,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             {
                 var client = TestProjectNeo.RequireInstance().Client;
                 var node = NeoMemberNSFunction.GetOrCreateStatic(client, "5b924290-a940-4ca2-a34b-6297913f0620");
-                var result_ = node.InvokeGenericStatic(new object?[] { value, resultOut }, client.TypeArguments.Table<System.ValueTuple<TOther>>());
+                var result_ = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<TOther>>(), value, resultOut);
                 return (bool)result_!;
             }
 
@@ -339,7 +339,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             {
                 var client = TestProjectNeo.RequireInstance().Client;
                 var node = NeoMemberNSFunction.GetOrCreateStatic(client, "7c79304a-4a27-4cc2-86be-357d2f228f9c");
-                var result_ = node.InvokeGenericStatic(new object?[] { value, resultOut }, client.TypeArguments.Table<System.ValueTuple<TOther>>());
+                var result_ = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<TOther>>(), value, resultOut);
                 return (bool)result_!;
             }
 
@@ -361,7 +361,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             {
                 var client = TestProjectNeo.RequireInstance().Client;
                 var node = NeoMemberNSFunction.GetOrCreateStatic(client, "4c77d470-22b3-455d-bdbc-22bc0e891bd9");
-                var result_ = node.InvokeGenericStatic(new object?[] { value, resultOut }, client.TypeArguments.Table<System.ValueTuple<TOther>>());
+                var result_ = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<TOther>>(), value, resultOut);
                 return (bool)result_!;
             }
 
@@ -383,7 +383,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             {
                 var client = TestProjectNeo.RequireInstance().Client;
                 var node = NeoMemberNSFunction.GetOrCreateStatic(client, "9ea03e18-1bed-49cf-9b5e-1e08c8a7c9e9");
-                var result_ = node.InvokeGenericStatic(new object?[] { value, resultOut }, client.TypeArguments.Table<System.ValueTuple<TOther>>());
+                var result_ = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<TOther>>(), value, resultOut);
                 return (bool)result_!;
             }
 
@@ -405,7 +405,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             {
                 var client = TestProjectNeo.RequireInstance().Client;
                 var node = NeoMemberNSFunction.GetOrCreateStatic(client, "789ecfe0-6c65-491e-b374-153ff62f896d");
-                var result_ = node.InvokeGenericStatic(new object?[] { value, resultOut }, client.TypeArguments.Table<System.ValueTuple<TOther>>());
+                var result_ = node.InvokeGenericStatic(client.TypeArguments.Table<System.ValueTuple<TOther>>(), value, resultOut);
                 return (bool)result_!;
             }
 

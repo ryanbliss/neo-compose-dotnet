@@ -36,7 +36,10 @@ namespace NeoCompose.Runtime
             Asset,
         }
 
-        private readonly Dictionary<string, NeoValueNode> departedNodes = new(StringComparer.Ordinal);
+        // Most departing rows are virtual defaults. Keep just the original
+        // row and its store until a hook actually reads one.
+        private readonly Dictionary<string, (NeoValueNode? node, MemberValue? row, NeoValueOwnership store)>
+            departedNodes = new(StringComparer.Ordinal);
         private readonly Dictionary<string, Dictionary<string, string>> departedClassChildren = new(StringComparer.Ordinal);
         // Nodes made for a departed id's replacement. They stay out of
         // live so every holder resolves through ValueNode until the drain ends.
@@ -129,7 +132,10 @@ namespace NeoCompose.Runtime
                 return;
             if (previous is ObjectMemberValue && HasWorldKind(previous.classId, "object"))
                 scriptGridQueries?.CaptureDeparture(id);
-            departedNodes.Add(id, NeoValueNode.Departed(id, session, save, user, asset, virtualRow, virtualOwnership));
+            if (session is null && save is null && user is null && asset is null)
+                departedNodes.Add(id, (null, virtualRow, virtualOwnership));
+            else
+                departedNodes.Add(id, (NeoValueNode.Departed(id, session, save, user, asset, virtualRow, virtualOwnership), null, default));
             // Sparse fields live in the replay's child map, not the stored
             // object row. Published maps are replaced, never mutated, so retain
             // this map with the rows until departure hooks finish.
@@ -154,17 +160,27 @@ namespace NeoCompose.Runtime
             _ => RowLayer.Save,
         };
 
+        private NeoValueNode ReadDepartedNode(string id)
+        {
+            var entry = departedNodes[id];
+            if (entry.node is not null)
+                return entry.node;
+            var node = NeoValueNode.Departed(id, null, null, null, null, entry.row, entry.store);
+            departedNodes[id] = (node, null, default);
+            return node;
+        }
+
         /// <summary>ValueNode's miss path while departed rows are kept.</summary>
         private NeoValueNode? DepartedValueNode(string id)
         {
             NeoValueNode? node = CreateValueNode(id);
-            if (!departedNodes.TryGetValue(id, out NeoValueNode? departed))
-                return node;
             if (node is null)
-                return departedReads == DepartedReads.None ? null : departed;
+                return departedReads != DepartedReads.None && departedNodes.ContainsKey(id) ? ReadDepartedNode(id) : null;
+            if (!departedNodes.ContainsKey(id))
+                return node;
             node.live = false;
             heldReplacements.Add(node);
-            return departedReads == DepartedReads.Prefer ? departed : node;
+            return departedReads == DepartedReads.Prefer ? ReadDepartedNode(id) : node;
         }
 
         internal bool ReadsDepartedRows(string id) => departedReads != DepartedReads.None

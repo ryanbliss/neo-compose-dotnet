@@ -104,13 +104,13 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
 
         bool global::System.Collections.IEqualityComparer.Equals(object? x, object? y)
         {
-            var result = InvokeFunction("Equals#system_5df2ea47-f04b-4e44-b6ba-30d40e938483", x, y);
+            var result = InvokeSystemFunction("Equals#system_5df2ea47-f04b-4e44-b6ba-30d40e938483", null, x, y);
             return (bool)result!;
         }
 
         int global::System.Collections.IEqualityComparer.GetHashCode(object obj)
         {
-            var result = InvokeFunction("GetHashCode#system_954562aa-03c7-46bf-be0e-bd0a58e88337", (object?)(obj));
+            var result = InvokeSystemFunction("GetHashCode#system_954562aa-03c7-46bf-be0e-bd0a58e88337", null, (object?)(obj));
             return Convert.ToInt32(result);
         }
 

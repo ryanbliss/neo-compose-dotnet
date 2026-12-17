@@ -42,13 +42,15 @@ namespace NeoCompose.Runtime
             && getterReadCapture is null
             && getterOwnReadCapture is null
             && readFrame is null
-            && departedNodes.Count == 0;
+            // Removed rows can wait for a lifecycle callback for the entire
+            // transaction. Only a callback reading that history sees an overlay.
+            && (departedReads == DepartedReads.None || departedNodes.Count == 0);
 
         /// <summary>The node for <paramref name="id"/>, or null when no store holds it.</summary>
         internal NeoValueNode? ValueNode(string id)
         {
             if (valueNodes.TryGetValue(id, out var node))
-                return departedReads == DepartedReads.Prefer && !node.live ? departedNodes[id] : node;
+                return departedReads == DepartedReads.Prefer && !node.live ? ReadDepartedNode(id) : node;
             return departedNodes.Count == 0 ? CreateValueNode(id) : DepartedValueNode(id);
         }
 
@@ -76,6 +78,19 @@ namespace NeoCompose.Runtime
             writableValueSubscriptions.TryGetValue(id, out node.subscribers);
             valueNodes.Add(id, node);
             return node;
+        }
+
+        private bool HasReplayCollision(string id)
+        {
+            // A collision probe has no consumer for a value node. Test the
+            // stores directly, including rows hidden or added by this replay.
+            if (departedReads == DepartedReads.None)
+                return sessionData.values.ContainsKey(id) || saveData.values.ContainsKey(id)
+                    || userSource.userData.values.ContainsKey(id) || data.values.ContainsKey(id)
+                    || TryResolveVirtualValue(id, out _);
+            NeoValueNode? node = ValueNode(id);
+            return node?.session is not null || node?.save is not null || node?.user is not null
+                || node?.Asset(data) is not null || CommittedVirtualRow(id, node) is not null;
         }
 
         private bool HoldsRow(string id) =>
@@ -182,6 +197,21 @@ namespace NeoCompose.Runtime
                 || node.user is not null
                 || node.virtualRow is not null
                 || node.Asset(data) is not null;
+        }
+
+        // Replay changes only the virtual layer. The other slots are maintained
+        // by store writes, even while an expansion is being replaced.
+        private void SyncVirtualValueNode(string id, MemberValue? row, NeoValueOwnership ownership)
+        {
+            NodeRevision++;
+            if (!valueNodes.TryGetValue(id, out var node))
+                return;
+            if (row is null && !ReferenceEquals(userSource, this) && userSource.virtualValues.TryGetValue(id, out row))
+                ownership = NeoValueOwnership.User;
+            node.virtualRow = row;
+            node.virtualOwnership = row is null ? default : ownership;
+            if (row is null && node.session is null && node.save is null && node.user is null && node.Asset(data) is null)
+                DropValueNode(node);
         }
 
         private void ClearVirtualValueNodes()

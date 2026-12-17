@@ -35,6 +35,7 @@ namespace NeoCompose.Runtime
         // Most views never subscribe; the list comes with the first.
         private List<IDisposable>? subscriptions;
         private Action? retargetSubscriptions;
+        private int getterReaders;
         private NeoMemberClassWritable? writableNodeCache;
         // A view's member views, by key and view type. A class has few and
         // generated accessors read them by literal key, so a scan by
@@ -212,63 +213,31 @@ namespace NeoCompose.Runtime
 
         // Generated calls pass their arguments positionally, so a call
         // allocates no argument array: the scope copies the arguments in.
-        protected object? InvokeFunction(string key) => InvokeFunction(key, Array.Empty<object?>());
+        protected object? InvokeFunction(string key) => InvokeGenericFunction(key, null, Array.Empty<object?>());
+        protected object? InvokeGenericFunction(string key, TypeInfo[] typeArguments) => InvokeGenericFunction(key, typeArguments, Array.Empty<object?>());
 
-        protected object? InvokeFunction(string key, object? arg0)
+        protected object? InvokeFunction(string key, object? arg0) => InvokeGenericFunction(key, null, arg0);
+
+        protected object? InvokeGenericFunction(string key, TypeInfo[]? typeArguments, object? arg0) =>
+            InvokeBorrowed(key, typeArguments, NeoArgumentArrays.RentWith(arg0));
+
+        protected object? InvokeFunction(string key, object? arg0, object? arg1) => InvokeGenericFunction(key, null, arg0, arg1);
+        protected object? InvokeGenericFunction(string key, TypeInfo[]? typeArguments, object? arg0, object? arg1) =>
+            InvokeBorrowed(key, typeArguments, NeoArgumentArrays.RentWith(arg0, arg1));
+
+        protected object? InvokeFunction(string key, object? arg0, object? arg1, object? arg2) => InvokeGenericFunction(key, null, arg0, arg1, arg2);
+        protected object? InvokeGenericFunction(string key, TypeInfo[]? typeArguments, object? arg0, object? arg1, object? arg2) =>
+            InvokeBorrowed(key, typeArguments, NeoArgumentArrays.RentWith(arg0, arg1, arg2));
+
+        protected object? InvokeFunction(string key, object? arg0, object? arg1, object? arg2, object? arg3) => InvokeGenericFunction(key, null, arg0, arg1, arg2, arg3);
+        protected object? InvokeGenericFunction(string key, TypeInfo[]? typeArguments, object? arg0, object? arg1, object? arg2, object? arg3) =>
+            InvokeBorrowed(key, typeArguments, NeoArgumentArrays.RentWith(arg0, arg1, arg2, arg3));
+
+        private object? InvokeBorrowed(string key, TypeInfo[]? typeArguments, object?[] args)
         {
-            object?[] args = NeoArgumentArrays.Rent(1);
-            args[0] = arg0;
             try
             {
-                return InvokeFunction(key, args);
-            }
-            finally
-            {
-                NeoArgumentArrays.Return(args);
-            }
-        }
-
-        protected object? InvokeFunction(string key, object? arg0, object? arg1)
-        {
-            object?[] args = NeoArgumentArrays.Rent(2);
-            args[0] = arg0;
-            args[1] = arg1;
-            try
-            {
-                return InvokeFunction(key, args);
-            }
-            finally
-            {
-                NeoArgumentArrays.Return(args);
-            }
-        }
-
-        protected object? InvokeFunction(string key, object? arg0, object? arg1, object? arg2)
-        {
-            object?[] args = NeoArgumentArrays.Rent(3);
-            args[0] = arg0;
-            args[1] = arg1;
-            args[2] = arg2;
-            try
-            {
-                return InvokeFunction(key, args);
-            }
-            finally
-            {
-                NeoArgumentArrays.Return(args);
-            }
-        }
-
-        protected object? InvokeFunction(string key, object? arg0, object? arg1, object? arg2, object? arg3)
-        {
-            object?[] args = NeoArgumentArrays.Rent(4);
-            args[0] = arg0;
-            args[1] = arg1;
-            args[2] = arg2;
-            args[3] = arg3;
-            try
-            {
-                return InvokeFunction(key, args);
+                return InvokeGenericFunction(key, typeArguments, args);
             }
             finally
             {
@@ -278,7 +247,7 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// Calls an immediate instance function <paramref name="key"/> on this
-        /// view's receiver, including inherited system functions. A pending
+        /// view's receiver, using the loaded implementation. A pending
         /// temporary is called as itself, so the
         /// call makes no rows.
         /// </summary>
@@ -290,12 +259,6 @@ namespace NeoCompose.Runtime
         /// </summary>
         protected object? InvokeGenericFunction(string key, TypeInfo[]? typeArguments, object?[] args)
         {
-            if (classId is { } owner
-                && client.ResolveInstanceSurfaceMember(owner, key)?.memberId is { } memberId
-                && memberId.StartsWith("system_", StringComparison.Ordinal)
-                && client.TryGetMember(memberId, out Member? declaration)
-                && declaration is FunctionMember function && declaration.kind == MemberKind.Function)
-                return NSGetterEvaluator.InvokeGeneratedSystemFunction(this, function, args, typeArguments);
             if (detached is { attachedId: null } pending)
                 return NeoNSFunctionRuntime.InvokeDetached(pending, key, args, typeArguments);
             if (valueId is null)
@@ -305,6 +268,44 @@ namespace NeoCompose.Runtime
             }
             // The writable view keeps an inherited Save/Session ownership.
             return writableNode.Get<NeoMemberNSFunction>(key).Invoke(valueId!, args, typeArguments);
+        }
+
+        // Explicit implementations can be inherited system members or script overrides.
+        protected object? InvokeSystemFunction(string key, TypeInfo[]? typeArguments) =>
+            InvokeBorrowedSystemFunction(key, typeArguments, Array.Empty<object?>());
+
+        protected object? InvokeSystemFunction(string key, TypeInfo[]? typeArguments, object? arg0) =>
+            InvokeBorrowedSystemFunction(key, typeArguments, NeoArgumentArrays.RentWith(arg0));
+
+        protected object? InvokeSystemFunction(string key, TypeInfo[]? typeArguments, object? arg0, object? arg1) =>
+            InvokeBorrowedSystemFunction(key, typeArguments, NeoArgumentArrays.RentWith(arg0, arg1));
+
+        protected object? InvokeSystemFunction(string key, TypeInfo[]? typeArguments, object? arg0, object? arg1, object? arg2) =>
+            InvokeBorrowedSystemFunction(key, typeArguments, NeoArgumentArrays.RentWith(arg0, arg1, arg2));
+
+        protected object? InvokeSystemFunction(string key, TypeInfo[]? typeArguments, object? arg0, object? arg1, object? arg2, object? arg3) =>
+            InvokeBorrowedSystemFunction(key, typeArguments, NeoArgumentArrays.RentWith(arg0, arg1, arg2, arg3));
+
+        /// <summary>Consumes a fresh argument array. The bridge normalizes its entries in place.</summary>
+        protected object? InvokeSystemFunction(string key, TypeInfo[]? typeArguments, object?[] arguments) =>
+            InvokeBorrowedSystemFunction(key, typeArguments, arguments);
+
+        private object? InvokeBorrowedSystemFunction(string key, TypeInfo[]? typeArguments, object?[] args)
+        {
+            try
+            {
+                if (classId is { } owner
+                    && client.ResolveInstanceSurfaceMember(owner, key)?.memberId is { } memberId
+                    && memberId.StartsWith("system_", StringComparison.Ordinal)
+                    && client.TryGetMember(memberId, out Member? declaration)
+                    && declaration is FunctionMember function && declaration.kind == MemberKind.Function)
+                    return NSGetterEvaluator.InvokeGeneratedSystemFunction(this, function, args, typeArguments);
+                return InvokeGenericFunction(key, typeArguments, args);
+            }
+            finally
+            {
+                NeoArgumentArrays.Return(args);
+            }
         }
 
         public override bool Equals(object? obj) =>
@@ -570,11 +571,14 @@ namespace NeoCompose.Runtime
                 return;
             }
 
+            // Moving a lazy view to a different store must not open its
+            // entire subtree. Subscriptions rebind the fields they need.
             var next = NeoMember.CreateWritable(
                 client,
                 member,
                 valueId,
-                ownership) as NeoMemberClassWritable;
+                ownership,
+                bindsOnRead: previous?.BindsOnRead ?? true) as NeoMemberClassWritable;
             if (next is null)
             {
                 throw new InvalidOperationException(
@@ -585,6 +589,8 @@ namespace NeoCompose.Runtime
             if (previous is not null)
             {
                 previous.OnDisposed -= HandleNodeDisposed;
+                if (getterReaders != 0)
+                    previous.PrepareChanged -= PrepareGetter;
                 client.UnregisterGeneratedClassValue(this, previous);
             }
             else
@@ -602,6 +608,8 @@ namespace NeoCompose.Runtime
             writableNodeCache = next;
             node.OnDisposed += HandleNodeDisposed;
             client.RegisterGeneratedClassValue(this, node);
+            if (getterReaders != 0)
+                node.PrepareChanged += PrepareGetter;
             retargetSubscriptions?.Invoke();
 
             if (previous is not null && !ReferenceEquals(previous, next))
@@ -698,9 +706,7 @@ namespace NeoCompose.Runtime
                 NeoMemberClass watchedNode = node;
                 void Handle(NeoMember changed)
                 {
-                    if (!CanReadChange())
-                        return;
-                    if (node.HoldsChildAt(field.Key, changed))
+                    if (node.HoldsChildAt(field.Key, changed) && CanReadChange())
                     {
                         handler(readValue is null ? field.Read!(this) : readValue(), client.CurrentChangeSource);
                     }
@@ -721,11 +727,7 @@ namespace NeoCompose.Runtime
                     watchedNode.OnChanged -= Handle;
                     getters?.Dispose();
                 });
-            }, changed =>
-            {
-                if (node.HoldsChildAt(field.Key, changed))
-                    ReadGetter(field.Key);
-            });
+            }, readsGetters: true);
         }
 
         private IDisposable WatchReferenceField<T>(
@@ -832,7 +834,7 @@ namespace NeoCompose.Runtime
                     handler(new NeoChangedArgs<TFields>(changes, client.CurrentChangeSource));
                 }
                 watchedNode.OnChanged += Handle;
-                IDisposable? getters = WatchGetters(fields.Keys);
+                IDisposable? getters = WatchGetters(fields.Keys, allFields: true);
                 if (getters is not null)
                     foreach (var field in fields.Ordered)
                         ReadGetter(field.Key);
@@ -841,11 +843,7 @@ namespace NeoCompose.Runtime
                     watchedNode.OnChanged -= Handle;
                     getters?.Dispose();
                 });
-            }, changed =>
-            {
-                if (node.TryGetSchemaKeyForChild(changed, out string? key) && readersByKey.ContainsKey(key))
-                    ReadGetter(key);
-            });
+            }, readsGetters: true);
         }
 
         /// <summary>
@@ -855,10 +853,10 @@ namespace NeoCompose.Runtime
         /// </summary>
         // readKeys names the getters the handler re-reads; null is a handler
         // that hears every change without reading.
-        private IDisposable? WatchGetters(IReadOnlyList<string>? readKeys = null) =>
+        private IDisposable? WatchGetters(IReadOnlyList<string>? readKeys = null, bool allFields = false) =>
             isClassDefaultReference || valueId is not string id
                 ? null
-                : client.WatchGetters(id, node, readKeys);
+                : client.WatchGetters(id, node, readKeys, allFields);
 
         /// <summary>Reads getter <paramref name="key"/>, if it is one, so its reads are recorded.</summary>
         private void ReadGetter(string key)
@@ -888,31 +886,33 @@ namespace NeoCompose.Runtime
                 || client.TryGetValue(node.ownership, id, out MemberValue? _));
         }
 
-        private IDisposable TrackRetargetableSubscription(Func<IDisposable> subscribe, Action<NeoMember>? prepare = null)
+        // Re-arm a computed field once before any user handler can write or
+        // throw. Each handler still reads the live value when its turn comes.
+        private void PrepareGetter(NeoMember changed)
         {
-            NeoMemberClass watchedNode = node;
+            if (changed is NeoMemberNSProperty
+                && node.TryGetSchemaKeyForChild(changed, out var key)
+                && client.RereadsGetter(node, key)
+                && CanReadChange())
+                ReadGetter(key);
+        }
+
+        private IDisposable TrackRetargetableSubscription(Func<IDisposable> subscribe, bool readsGetters = false)
+        {
             IDisposable current = subscribe();
-            void Prepare(NeoMember changed)
-            {
-                if (changed is NeoMemberNSProperty && CanReadChange())
-                    prepare?.Invoke(changed);
-            }
-            if (prepare is not null)
-                watchedNode.PrepareChanged += Prepare;
+            if (readsGetters && ++getterReaders == 1)
+                node.PrepareChanged += PrepareGetter;
             void Rebind()
             {
-                watchedNode.PrepareChanged -= Prepare;
                 current.Dispose();
-                watchedNode = node;
                 current = subscribe();
-                if (prepare is not null)
-                    watchedNode.PrepareChanged += Prepare;
             }
             retargetSubscriptions += Rebind;
             return TrackSubscription(new NeoDisposableSubscription(() =>
             {
                 retargetSubscriptions -= Rebind;
-                watchedNode.PrepareChanged -= Prepare;
+                if (readsGetters && --getterReaders == 0)
+                    node.PrepareChanged -= PrepareGetter;
                 current.Dispose();
             }));
         }

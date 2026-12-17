@@ -427,12 +427,12 @@ namespace NeoCompose.Runtime.NeoScript
                 ctx.BindFunctionTypeArguments(typeArguments);
                 if (arguments.Length != function.argumentTypes.Length)
                     throw new System.ArgumentException($"Function '{function.name}' expects {function.argumentTypes.Length} arguments.");
-                var args = new object?[arguments.Length];
-                for (int index = 0; index < args.Length; index++)
-                    args[index] = NeoScriptValueMarshaller.Normalize(client, ctx.valueOwnership, arguments[index],
+                // The generated bridge owns this rented buffer until the call returns.
+                for (int index = 0; index < arguments.Length; index++)
+                    arguments[index] = NeoScriptValueMarshaller.Normalize(client, ctx.valueOwnership, arguments[index],
                         CloseContextType(function.argumentTypes[index], ctx), ctx,
                         $"{function.name} argument '{function.argumentTypes[index].name}'");
-                result = InvokeNativeFunction(function.id, null, receiver, args, ctx,
+                result = InvokeNativeFunction(function.id, null, receiver, arguments, ctx,
                     delegateTypeArguments: typeArguments);
                 return result = NeoGeneratedTypesSupport.GeneratedResult(result,
                     CloseContextType(function.returnTypeInfo!, ctx), ctx);

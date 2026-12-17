@@ -133,17 +133,51 @@ namespace NeoCompose.Runtime
             };
 
         private readonly ProjectData data;
-        private readonly Dictionary<string, IReadOnlyList<NeoResolvedInternalRecordRelation>> cache =
-            new(StringComparer.Ordinal);
+        // Ordered layer lists and membership checks share the same schema
+        // lifetime. A new project graph resolves its own imports and overrides.
+        private readonly Dictionary<(string kind, string source), ResolvedTargets> cache = new();
+
+        private sealed class ResolvedTargets
+        {
+            internal readonly IReadOnlyList<NeoResolvedInternalRecordRelation> Relations;
+            private IReadOnlyList<string>? ids;
+            private HashSet<string>? membership;
+
+            internal ResolvedTargets(IReadOnlyList<NeoResolvedInternalRecordRelation> relations) => Relations = relations;
+
+            internal IReadOnlyList<string> Ids
+            {
+                get
+                {
+                    if (ids is not null)
+                        return ids;
+                    var ordered = new string[Relations.Count];
+                    for (int i = 0; i < ordered.Length; i++)
+                        ordered[i] = Relations[i].TargetRecordId;
+                    return ids = Array.AsReadOnly(ordered);
+                }
+            }
+
+            internal bool Contains(string target) =>
+                Relations.Count == 1 ? Relations[0].TargetRecordId == target
+                    : Relations.Count != 0 && (membership ??= new HashSet<string>(Ids, StringComparer.Ordinal)).Contains(target);
+        }
 
         public NeoInternalRecordRelationGraph(ProjectData data)
         {
             this.data = data ?? throw new ArgumentNullException(nameof(data));
         }
 
-        public IReadOnlyList<NeoResolvedInternalRecordRelation> Resolve(
-            string relationKind,
-            string sourceClassId)
+        public IReadOnlyList<NeoResolvedInternalRecordRelation> Resolve(string relationKind, string sourceClassId) =>
+            Targets(relationKind, sourceClassId).Relations;
+
+        public IReadOnlyList<string> ResolveTargetIds(string relationKind, string sourceClassId) =>
+            Targets(relationKind, sourceClassId).Ids;
+
+        internal bool HasTarget(string relationKind, string sourceClassId, string targetId) =>
+            Targets(relationKind, sourceClassId).Contains(targetId);
+
+        private ResolvedTargets Targets(string relationKind, string sourceClassId)
         {
             if (!Contracts.TryGetValue(relationKind, out Contract? contract))
             {
@@ -155,7 +189,7 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException(
                     $"Internal record relation source class '{sourceClassId}' does not exist.");
             }
-            string cacheKey = relationKind + "\n" + sourceClassId;
+            var cacheKey = (relationKind, sourceClassId);
             if (cache.TryGetValue(cacheKey, out var cached))
                 return cached;
 
@@ -286,20 +320,7 @@ namespace NeoCompose.Runtime
                 }
                 result = effective;
             }
-            cache[cacheKey] = result;
-            return result;
-        }
-
-        public IReadOnlyList<string> ResolveTargetIds(
-            string relationKind,
-            string sourceClassId)
-        {
-            var result = new List<string>();
-            foreach (var relation in Resolve(relationKind, sourceClassId))
-            {
-                result.Add(relation.TargetRecordId);
-            }
-            return result;
+            return cache[cacheKey] = new ResolvedTargets(result);
         }
 
         /// <summary>

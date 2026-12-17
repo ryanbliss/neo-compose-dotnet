@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.93.0] - 2026-12-17
+
+- Upgrade to CLI 0.111.0 and regenerate together. Generated grid, layer and cell pattern calls now use typed operations in place of the removed `NeoScriptGridQueries.Invoke` method. Immediate generic calls reuse argument buffers for up to four arguments. Handwritten calls to `InvokeGenericStatic` now pass type arguments first.
+- Share getter notifications across listeners on the same node, use placement indexes for instance and membership queries, and reduce repeated placement and ownership checks during world edits.
+- Keep object layer indexes and unordered list views current across insertion and removal without rebuilding unaffected rows. Read bound layer counts without an instance row. Preserve shared references when scripts keep a removed object and its children.
+- Removing a referenced tile or object from a writable layer keeps its identity until the script finishes. This includes tiles displaced by a replacement. The script can place it again using its original read-only reference. The layer writes membership and position. Unplaced objects are reclaimed when the invocation ends.
+- Publish independent Session clones directly and stop at shared immutable assets when placing copied values. Reuse ownership checks across grid and layer writes. Moving an unchanged object tree into Save reuses its resolved defaults and the grid’s indexed layer links.
+- Reuse resolved generic signatures while continuing to read current receiver bindings and authored implementations. Function bodies remain patchable. Changing a signature, including adding an optional parameter, requires regeneration. The evaluator's generic environment cache now uses a tuple of class ID, ownership and row ID.
+
 ## [0.92.0] - 2026-12-16
 
 - Upgrade to CLI 0.110.0 and regenerate once. Changing scripts or initializers can now introduce new combinations of existing generic types without requiring a new Unity build. Generated registrations cover schema declarations. The SDK binds additional class factories, collection views, references and boxed delegates on first use and caches them for subsequent reads.

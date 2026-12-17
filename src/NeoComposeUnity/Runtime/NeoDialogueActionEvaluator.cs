@@ -4022,7 +4022,9 @@ namespace NeoCompose.Runtime
             ExpressionResumeState expressionState,
             NeoScriptExecutionOptions? options)
         {
-            string resumeKey = expressionState.NextInvocationKey("initializer:" + pointer.receiver.id);
+            string resumeKey = expressionState.Recording
+                ? expressionState.NextInvocationKey("initializer:" + pointer.receiver.id)
+                : pointer.receiver.id;
             if (expressionState.TryGet(resumeKey, out object? cached, out Exception? error))
             {
                 if (error is not null)
@@ -4031,15 +4033,14 @@ namespace NeoCompose.Runtime
             }
             try
             {
+                if (!expressionState.Recording && !ctx.IsEvaluatingInitializer
+                    && !ctx.client.IsReplayingVirtualInstance && !ctx.client.IsPreparingVariant
+                    && NeoGeneratedTypesSupport.ConstructorForInitializer(pointer, scope, ctx) is { } constructor)
+                    return NSGetterEvaluator.EvalPointer(constructor, scope, ctx);
+
                 // Execute as inline instructions, with no callable return validation.
                 // A suspended child retains its receiver and completed assignments.
-                var instructions = new Instruction[pointer.assignments.Length + 2];
-                instructions[0] = new VariableInstruction { variable = pointer.receiver };
-                Array.Copy(pointer.assignments, 0, instructions, 1, pointer.assignments.Length);
-                instructions[instructions.Length - 1] = new ReturnInstruction
-                {
-                    pointer = new VariablePointer { variableId = pointer.receiver.id },
-                };
+                var instructions = pointer.instructions ??= InitializerInstructions(pointer);
                 NeoScriptExecutionResult result = ExecuteInstructions(ctx.client, instructions,
                     pointer.receiver.typeInfo, scope.CreateBlock(), ctx, 0, null, options);
                 if (result.IsPaused)
@@ -4053,6 +4054,18 @@ namespace NeoCompose.Runtime
                 expressionState.StoreError(resumeKey, exception);
                 throw;
             }
+        }
+
+        private static Instruction[] InitializerInstructions(ObjectInitializerPointer pointer)
+        {
+            var instructions = new Instruction[pointer.assignments.Length + 2];
+            instructions[0] = new VariableInstruction { variable = pointer.receiver };
+            Array.Copy(pointer.assignments, 0, instructions, 1, pointer.assignments.Length);
+            instructions[instructions.Length - 1] = new ReturnInstruction
+            {
+                pointer = new VariablePointer { variableId = pointer.receiver.id },
+            };
+            return instructions;
         }
 
         /// <summary>Captures an out target once and routes writes through ordinary assignment.</summary>
@@ -7058,7 +7071,7 @@ namespace NeoCompose.Runtime
                             if (importedId == existingId)
                                 return;
                             ObjectMemberValue rebound = WritableParent();
-                            client.RestampAdoptedValue(plan, ownership, importedId, member, rebound);
+                            client.RestampAdoptedValue(plan, ownership, importedId, member, rebound, allocations: ctx.allocationTracker);
                             rebound.value![key] = importedId;
                             plan.AfterCommit(() => ctx.allocationTracker.RegisterConstructedParent(
                                 importedId,
@@ -7108,7 +7121,7 @@ namespace NeoCompose.Runtime
                             ReplayedFieldDestination(plan, client, parentRowId, key, null, linkedReferenceId!),
 
                             parentRowId, key);
-                        client.RestampAdoptedValue(plan, ownership, linked.value[key], member, linked);
+                        client.RestampAdoptedValue(plan, ownership, linked.value[key], member, linked, allocations: ctx.allocationTracker);
                         plan.AfterCommit(() => ctx.allocationTracker.RegisterConstructedParent(
                             linked.value[key],
                             parentRowId));
@@ -7700,7 +7713,7 @@ namespace NeoCompose.Runtime
                         listRow.id);
                     if (importedId == childId)
                         return;
-                    client.RestampAdoptedValue(plan, ownership, importedId, entryMember, listRow);
+                    client.RestampAdoptedValue(plan, ownership, importedId, entryMember, listRow, allocations: ctx.allocationTracker);
                     // The list changes last: one that throws leaves it as it was.
                     NeoWriteBatch.PendingList list = batch.List(ownership, parentRowId, ctx, null);
                     PlaceEntry(batch, list, importedId);
@@ -7959,7 +7972,7 @@ namespace NeoCompose.Runtime
 
                                         destinationParentId: list.Row.id);
                                     client.RestampAdoptedValue(batch.Plan, ownership, childId,
-                                        entryMember ?? EntryMember(client, list.Row, entryTypeInfo), list.Row);
+                                        entryMember ?? EntryMember(client, list.Row, entryTypeInfo), list.Row, allocations: ctx.allocationTracker);
                                     string importedId = childId;
                                     batch.AfterCommit(() => ctx.allocationTracker.RegisterConstructedParent(
                                         importedId,
@@ -8427,7 +8440,7 @@ namespace NeoCompose.Runtime
                             current!.id, key);
                         if (replacementId == existingId)
                             return;
-                        client.RestampAdoptedValue(plan, ownership, replacementId, entryMember, current!);
+                        client.RestampAdoptedValue(plan, ownership, replacementId, entryMember, current!, allocations: ctx.allocationTracker);
                         batch.AfterCommit(() => ctx.allocationTracker.RegisterConstructedParent(
                             replacementId,
                             rowId));
@@ -8452,7 +8465,7 @@ namespace NeoCompose.Runtime
                             ReplayedDestination(plan, client, referenceId),
 
                             destinationParentId: current!.id, destinationKey: key);
-                        client.RestampAdoptedValue(plan, ownership, childId, entryMember, current!);
+                        client.RestampAdoptedValue(plan, ownership, childId, entryMember, current!, allocations: ctx.allocationTracker);
                         string importedId = childId;
                         batch.AfterCommit(() => ctx.allocationTracker.RegisterConstructedParent(
                             importedId,
