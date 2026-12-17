@@ -33,7 +33,7 @@ namespace NeoCompose.Runtime
             if (reference is null)
                 throw new NSGetterRuntimeError("Cannot write through a null reference. Check it for null first.");
             if (reference is not NSSlotReference slot)
-                throw new NSGetterRuntimeError($"A write through a reference reached a {reference.GetType().Name}, not a reference.");
+                throw new NSGetterRuntimeError($"A write through a reference reached a {NeoDiagnostic.NameOf(reference)}, not a reference.");
             NSSlotPlace? place = WritePlace(slot, ctx, out string? containerId);
             WriteThrough(client, target, slot, place, containerId, assigned, scope, ctx);
         }
@@ -354,7 +354,7 @@ namespace NeoCompose.Runtime
                     ? StoredReferenceId(reference, scope, ctx)
                     : entry as string
                         ?? throw new NSGetterRuntimeError(
-                            $"{subject} was assigned a {entry?.GetType().Name ?? "null"}, not a reference.");
+                            $"{subject} was assigned a {NeoDiagnostic.NameOf(entry)}, not a reference.");
                 NSGetterEvaluator.AssertReferencedRow(new NSSlotReference(id, null, target, lookup.id), ctx);
                 AssertReferenceLifetime(subject, holder, id, ctx);
                 ids.Add(id);
@@ -713,7 +713,7 @@ namespace NeoCompose.Runtime
                 INeoCollectionView { CollectionNode: { value: { } row } } => row.id,
                 INeoCollectionView => throw new InvalidOperationException($"{subject} was assigned a collection that has no row yet."),
                 null => throw new InvalidOperationException($"{subject} was assigned a null entry."),
-                _ => throw new InvalidOperationException($"{subject} was assigned a {assigned.GetType().Name}, not a reference, class, or collection."),
+                _ => throw new InvalidOperationException($"{subject} was assigned a {NeoDiagnostic.NameOf(assigned)}, not a reference, class, or collection."),
             };
             NSGetterEvaluator.AssertReferencedRow(new NSSlotReference(id, null, NSGetterEvaluator.LookupTargetTypeInfo(lookup, ctx), lookup.id), ctx);
             AssertReferenceLifetime(subject, holder, id, ctx);
@@ -735,7 +735,7 @@ namespace NeoCompose.Runtime
                         selected.Add(HostSelected(entry, ctx));
                     return selected.ToArray();
                 default:
-                    throw new InvalidOperationException($"A reference was assigned a {assigned.GetType().Name}, not a reference.");
+                    throw new InvalidOperationException($"A reference was assigned a {NeoDiagnostic.NameOf(assigned)}, not a reference.");
             }
         }
 

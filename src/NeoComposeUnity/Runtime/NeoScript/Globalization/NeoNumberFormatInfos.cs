@@ -60,7 +60,7 @@ namespace NeoCompose.Runtime.NeoScript.Globalization
                 case IFormatProvider clr:
                     return clr.GetFormat(typeof(NumberFormatInfo)) as NumberFormatInfo ?? CurrentInfo;
                 default:
-                    throw new ArgumentException($"'{provider.GetType().Name}' is not an IFormatProvider.", nameof(provider));
+                    throw new ArgumentException($"'{NeoDiagnostic.NameOf(provider)}' is not an IFormatProvider.", nameof(provider));
             }
         }
 

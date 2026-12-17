@@ -13,6 +13,16 @@ namespace NeoCompose.Tests
 {
     public class NeoTupleConstructorTests
     {
+        [OneTimeSetUp]
+        public void RegisterTupleCollections()
+        {
+            NeoGenericBindings.RegisterList<(int, int)>();
+            NeoGenericBindings.RegisterDictionary<(int, int)>();
+            NeoGenericBindings.RegisterSet<(int, int)>();
+            NeoGenericBindings.RegisterSet<((int, int), string)>();
+            NeoGenericBindings.RegisterSet<(string, int)>();
+        }
+
         private static ProjectData Data(bool optional = false, bool classes = false)
         {
             ProjectData data = NeoGenericTestFixture.BuildProjectData();

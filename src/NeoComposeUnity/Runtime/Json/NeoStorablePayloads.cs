@@ -142,7 +142,7 @@ namespace NeoCompose.Runtime.Json
             }
             if (value is NumberFormatInfo format)
                 return EncodeNumberFormat(format);
-            throw new ArgumentException($"{value.GetType().Name} has no storable payload.", nameof(value));
+            throw new ArgumentException($"{NeoDiagnostic.NameOf(value)} has no storable payload.", nameof(value));
         }
 
         private static JObject? EncodeNumberFormat(NumberFormatInfo format)
@@ -414,10 +414,10 @@ namespace NeoCompose.Runtime.Json
         {
             JToken? token = payload[key];
             if (token?.Type != JTokenType.Integer)
-                throw Error(context, $"'{key}' must be a {typeof(TEnum).Name} ordinal");
+                throw Error(context, $"'{key}' must be a {NeoDiagnostic.NameOf(typeof(TEnum))} ordinal");
             long ordinal = token.Value<long>();
             if (ordinal < int.MinValue || ordinal > int.MaxValue || !System.Enum.IsDefined(typeof(TEnum), (int)ordinal))
-                throw Error(context, $"'{key}' {ordinal} is not a {typeof(TEnum).Name} ordinal");
+                throw Error(context, $"'{key}' {ordinal} is not a {NeoDiagnostic.NameOf(typeof(TEnum))} ordinal");
             return (TEnum)System.Enum.ToObject(typeof(TEnum), (int)ordinal);
         }
 

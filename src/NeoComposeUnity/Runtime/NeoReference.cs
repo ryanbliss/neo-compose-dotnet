@@ -109,6 +109,6 @@ namespace NeoCompose.Runtime
 
         public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(TargetId);
 
-        public override string ToString() => $"NeoReference<{typeof(T).Name}>({TargetId})";
+        public override string ToString() => $"NeoReference<{NeoDiagnostic.NameOf(typeof(T))}>({TargetId})";
     }
 }

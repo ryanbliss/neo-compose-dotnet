@@ -335,7 +335,7 @@ namespace NeoCompose.Runtime
                 {
                     throw new InvalidOperationException(produced is null
                         ? $"Required constructor field '{slot.member.name}' received null."
-                        : $"Cannot set {slot.member.GetType().Name} {slot.member.id} from {produced.GetType().Name}");
+                        : $"Cannot set {NeoDiagnostic.NameOf(slot.member)} {slot.member.id} from {NeoDiagnostic.NameOf(produced)}");
                 }
             }
             return created;

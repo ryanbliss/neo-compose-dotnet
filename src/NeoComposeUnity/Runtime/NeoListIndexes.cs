@@ -306,7 +306,7 @@ namespace NeoCompose.Runtime
                     return optionIds[0];
                 default:
                     throw InvalidKeyKind(entry,
-                        $"field runtime kind '{keyNode.GetType().Name}' is not String or Enum");
+                        $"field runtime kind '{NeoDiagnostic.NameOf(keyNode)}' is not String or Enum");
             }
         }
 
@@ -484,7 +484,7 @@ namespace NeoCompose.Runtime
             if (typeof(TKey) != typeof(string))
             {
                 throw new InvalidOperationException(
-                    $"The codec-free List index constructor only supports String keys, not {typeof(TKey).Name}.");
+                    $"The codec-free List index constructor only supports String keys, not {NeoDiagnostic.NameOf(typeof(TKey))}.");
             }
             return (TKey)(object)key;
         }
@@ -494,7 +494,7 @@ namespace NeoCompose.Runtime
             if (key is string text)
                 return text;
             throw new InvalidOperationException(
-                $"The codec-free List index constructor only supports String keys, not {typeof(TKey).Name}.");
+                $"The codec-free List index constructor only supports String keys, not {NeoDiagnostic.NameOf(typeof(TKey))}.");
         }
     }
 
@@ -625,7 +625,7 @@ namespace NeoCompose.Runtime
             if (typeof(TKey) != typeof(string))
             {
                 throw new InvalidOperationException(
-                    $"The codec-free List index constructor only supports String keys, not {typeof(TKey).Name}.");
+                    $"The codec-free List index constructor only supports String keys, not {NeoDiagnostic.NameOf(typeof(TKey))}.");
             }
             return (TKey)(object)key;
         }
@@ -635,7 +635,7 @@ namespace NeoCompose.Runtime
             if (key is string text)
                 return text;
             throw new InvalidOperationException(
-                $"The codec-free List index constructor only supports String keys, not {typeof(TKey).Name}.");
+                $"The codec-free List index constructor only supports String keys, not {NeoDiagnostic.NameOf(typeof(TKey))}.");
         }
     }
 }

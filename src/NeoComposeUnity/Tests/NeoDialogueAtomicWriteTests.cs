@@ -967,7 +967,7 @@ namespace NeoCompose.Tests
                 ["deferred-count"] = (native, _, _, _, deferred) =>
                 {
                     seen = native.save.Get<NeoMemberListWritable>("Names").Count;
-                    pending = NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<int>>(deferred, "DeferredCount");
+                    pending = NeoDeferredFunction<int>.From(deferred);
                 },
             });
 
@@ -1015,7 +1015,7 @@ namespace NeoCompose.Tests
                 [load.id] = (_, _, _, _, deferred) =>
                 {
                     argumentCalls++;
-                    pending = NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<object?[]>>(deferred, load.name);
+                    pending = NeoDeferredFunction<object?[]>.From(deferred);
                 },
             });
             if (held)
@@ -1387,7 +1387,7 @@ namespace NeoCompose.Tests
             client.RegisterDeferredNativeFunctionInvokers(new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
             {
                 ["deferred-count"] = (_, _, _, _, deferred) =>
-                    pending = NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<int>>(deferred, "DeferredCount"),
+                    pending = NeoDeferredFunction<int>.From(deferred),
             });
 
             // Save.Names.Add("a"); try { await DeferredCount(); } catch (e) { Save.Names.Add("b"); Save.Names.Add("c"); }

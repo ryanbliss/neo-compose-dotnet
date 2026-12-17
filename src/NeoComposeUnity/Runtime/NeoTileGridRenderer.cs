@@ -2304,7 +2304,7 @@ namespace NeoCompose.Runtime
             NeoTileLayerRenderTarget target)
         {
             string description =
-                $"tile layer '{layer.GetType().Name}' (id '{layer.LayerId}')";
+                $"tile layer '{NeoDiagnostic.NameOf(layer)}' (id '{layer.LayerId}')";
             if (target.Root == null)
             {
                 throw new InvalidOperationException(
@@ -2339,14 +2339,14 @@ namespace NeoCompose.Runtime
             {
                 throw new InvalidOperationException(
                     $"Render target Tilemap for {description} is already registered to tile layer " +
-                    $"'{tilemapOwner.Layer.GetType().Name}' (id '{tilemapOwner.Layer.LayerId}').");
+                    $"'{NeoDiagnostic.NameOf(tilemapOwner.Layer)}' (id '{tilemapOwner.Layer.LayerId}').");
             }
 
             if (tileTargetsByRoot.TryGetValue(target.Root, out var rootOwner))
             {
                 throw new InvalidOperationException(
                     $"Render target root for {description} is already registered to tile layer " +
-                    $"'{rootOwner.Layer.GetType().Name}' (id '{rootOwner.Layer.LayerId}').");
+                    $"'{NeoDiagnostic.NameOf(rootOwner.Layer)}' (id '{rootOwner.Layer.LayerId}').");
             }
         }
 

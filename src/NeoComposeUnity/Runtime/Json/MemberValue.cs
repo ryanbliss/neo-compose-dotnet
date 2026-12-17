@@ -848,7 +848,7 @@ namespace NeoCompose.Runtime.Json
         {
             string? name = member.Value<string>("name");
             string? id = member.Value<string>("id");
-            string named = name is null ? concrete.Name : $"{concrete.Name} '{name}'";
+            string named = name is null ? NeoDiagnostic.NameOf(concrete) : $"{NeoDiagnostic.NameOf(concrete)} '{name}'";
             return id is null
                 ? $"The default value of {named}"
                 : $"The default value of {named} ({id})";

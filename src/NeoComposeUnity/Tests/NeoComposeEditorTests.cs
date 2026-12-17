@@ -747,8 +747,12 @@ namespace NeoCompose.Tests
             }
         }
 
-        private sealed class PostSyncTile : NeoGeneratedClassValue
+        private sealed class PostSyncTile : NeoGeneratedClassValue, INeoTileSpriteSource
         {
+            public int SpriteCount => 1;
+            public Sprite? ResolveTileSprite(int index) => Sprite;
+
+
             public PostSyncTile(NeoClient client, NeoMemberClass node, string classId, Sprite? sprite) : base(client, node, classId)
             {
                 Sprite = sprite;

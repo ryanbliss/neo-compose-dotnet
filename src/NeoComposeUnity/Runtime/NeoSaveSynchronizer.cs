@@ -531,7 +531,7 @@ namespace NeoCompose.Runtime
                 {
                     Debug.LogWarning(
                         $"[NeoCompose] Realtime commit for save \"{CustomId}\" failed; retrying " +
-                        $"over REST. {exception.GetType().Name}: {exception.Message}");
+                        $"over REST. {NeoDiagnostic.NameOf(exception)}: {exception.Message}");
                     var fallback = await core.ApiClient!.CommitAsync(
                         request, replaceSnapshot);
                     return await HydrateRealtimeCommitResultAsync(
@@ -645,7 +645,7 @@ namespace NeoCompose.Runtime
                 Debug.LogWarning(
                     $"[NeoCompose] Cloud sync for save \"{CustomId}\" failed; keeping the local " +
                     $"copy (it stays local-only until the next successful commit). " +
-                    $"{ex.GetType().Name}: {ex.Message}");
+                    $"{NeoDiagnostic.NameOf(ex)}: {ex.Message}");
                 return null;
             }
 
@@ -1172,7 +1172,7 @@ namespace NeoCompose.Runtime
                 if (!retryAdoption || listenerAdoptionRetrySeconds == 0)
                     Debug.LogWarning(
                         $"[NeoCompose] Could not apply realtime save updates for \"{CustomId}\". " +
-                        $"{exception.GetType().Name}: {exception.Message}");
+                        $"{NeoDiagnostic.NameOf(exception)}: {exception.Message}");
                 if (retryAdoption)
                     listenerAdoptionRetrySeconds = listenerAdoptionRetrySeconds == 0
                         ? InitialListenerAdoptionRetrySeconds
@@ -1306,7 +1306,7 @@ namespace NeoCompose.Runtime
             {
                 Debug.LogWarning(
                     $"[NeoCompose] Could not apply save record delta for \"{CustomId}\". " +
-                    $"{exception.GetType().Name}: {exception.Message}");
+                    $"{NeoDiagnostic.NameOf(exception)}: {exception.Message}");
             }
         }
 
@@ -1572,7 +1572,7 @@ namespace NeoCompose.Runtime
                 Debug.LogWarning(
                     $"[NeoCompose] Live flush loop for save \"{CustomId}\" stopped unexpectedly; " +
                     $"staged changes are retried on the next save or reconnect. " +
-                    $"{exception.GetType().Name}: {exception.Message}");
+                    $"{NeoDiagnostic.NameOf(exception)}: {exception.Message}");
             }
             finally
             {
@@ -2153,7 +2153,7 @@ namespace NeoCompose.Runtime
                     $"[NeoCompose] Live flush for save \"{CustomId}\" stopped because the " +
                     $"realtime provider is no longer available. The staged change is in the " +
                     $"local store and reconciles on the next load. " +
-                    $"{exception.GetType().Name}: {exception.Message}");
+                    $"{NeoDiagnostic.NameOf(exception)}: {exception.Message}");
                 return;
             }
 
@@ -2170,14 +2170,14 @@ namespace NeoCompose.Runtime
                     $"[NeoCompose] Live flush for save \"{CustomId}\" was rejected by the server; " +
                     $"the staged changes compose into the next flush and keep retrying, but this " +
                     $"payload will be rejected again until the underlying cause is resolved. " +
-                    $"{exception.GetType().Name}: {exception.Message}");
+                    $"{NeoDiagnostic.NameOf(exception)}: {exception.Message}");
                 ReArmLiveFlush();
                 return;
             }
 
             Debug.LogWarning(
                 $"[NeoCompose] Live flush for save \"{CustomId}\" failed; the staged changes " +
-                $"compose into the next flush. {exception.GetType().Name}: {exception.Message}");
+                $"compose into the next flush. {NeoDiagnostic.NameOf(exception)}: {exception.Message}");
             ReArmLiveFlush();
         }
 
@@ -2826,7 +2826,7 @@ namespace NeoCompose.Runtime
                 Debug.LogWarning(
                     $"[NeoCompose] Teardown flush for save \"{CustomId}\" failed; the change " +
                     $"is in the local store and reconciles on the next load. " +
-                    $"{exception.GetType().Name}: {exception.Message}");
+                    $"{NeoDiagnostic.NameOf(exception)}: {exception.Message}");
             }
         }
 

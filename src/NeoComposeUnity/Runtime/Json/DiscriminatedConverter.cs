@@ -87,13 +87,13 @@ namespace NeoCompose.Runtime.Json
             if (disc == null)
             {
                 throw new JsonSerializationException(
-                    $"Missing discriminator field '{DiscriminatorField}' on {typeof(TBase).Name}");
+                    $"Missing discriminator field '{DiscriminatorField}' on {NeoDiagnostic.NameOf(typeof(TBase))}");
             }
             var concrete = ResolveSubclass(obj, disc);
             if (concrete == null)
             {
                 throw new JsonSerializationException(
-                    $"Unknown discriminator value '{disc}' for {typeof(TBase).Name}");
+                    $"Unknown discriminator value '{disc}' for {NeoDiagnostic.NameOf(typeof(TBase))}");
             }
             ValidateObject(obj, concrete);
             // CRITICAL: do NOT call `obj.ToObject(concrete, serializer)`.

@@ -508,7 +508,7 @@ namespace NeoCompose.Runtime
             {
                 Debug.LogWarning(
                     "[NeoCompose] Could not load the signed-in account's user file; keeping the " +
-                    $"current one. {exception.GetType().Name}: {exception.Message}");
+                    $"current one. {NeoDiagnostic.NameOf(exception)}: {exception.Message}");
             }
         }
 
@@ -635,7 +635,7 @@ namespace NeoCompose.Runtime
                 Debug.LogWarning(
                     $"[NeoCompose] Realtime disconnect after sign-out failed; the socket is " +
                     $"torn down locally regardless. " +
-                    $"{exception.GetType().Name}: {exception.Message}");
+                    $"{NeoDiagnostic.NameOf(exception)}: {exception.Message}");
             }
         }
 
@@ -649,7 +649,7 @@ namespace NeoCompose.Runtime
             {
                 Debug.LogWarning(
                     $"[NeoCompose] Realtime connect failed {when}; continuing with " +
-                    $"REST/local saves. {exception.GetType().Name}: {exception.Message}");
+                    $"REST/local saves. {NeoDiagnostic.NameOf(exception)}: {exception.Message}");
             }
         }
 

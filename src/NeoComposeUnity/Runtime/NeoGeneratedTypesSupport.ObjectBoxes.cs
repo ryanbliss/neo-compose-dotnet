@@ -7,7 +7,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
@@ -46,7 +45,27 @@ namespace NeoCompose.Runtime
 
         private static readonly ConditionalWeakTable<NeoClient, ClrBoxIdentities> clrBoxIdentities = new();
 
-        private static readonly ConcurrentDictionary<Type, Func<NeoClient, Member, NeoMember, object?>> codecReaders = new();
+        // A stored object identifies the collection family and its arguments.
+        // Keep the closed type alongside its reader for nested collections.
+        internal readonly struct BoxView
+        {
+            internal readonly Type Type;
+            internal readonly Func<NeoClient, Member, NeoMember, object?> Read;
+
+            private BoxView(Type type, Func<NeoClient, Member, NeoMember, object?> read)
+            {
+                Type = type;
+                Read = read;
+            }
+
+            internal static BoxView For<T>() => new(typeof(T), ReadThroughCodec<T>);
+        }
+
+        private static readonly ConcurrentDictionary<(Type Family, Type Entry, Type? Key), (BoxView ReadOnly, BoxView Writable)> boxViews = new();
+
+        internal static void RegisterBoxViews<TView, TWritable>(Type family, Type entry, Type? key = null) where TWritable : TView =>
+            boxViews[(family, entry, key)] = (BoxView.For<TView>(), BoxView.For<TWritable>());
+
         private static readonly ConcurrentDictionary<Type, Func<NeoMemberDelegate, NeoClient, Delegate>> delegateBinders = new();
 
         /// <summary>
@@ -1088,20 +1107,31 @@ namespace NeoCompose.Runtime
         private static object? ReadNodeBox(NeoClient client, NeoMember node, MemberValue row, Member held, TypeBinding valueType, bool writable)
         {
             NeoMember payloadNode = NeoMember.CreateWritable(client, held, row.id, node.ownership);
+            // Class references project the selected class itself. Only scalar
+            // references use a NeoReference<T> handle.
+            if (valueType.Head!.Type == MemberKind.Reference && valueType.At(0).Head!.Type == MemberKind.Class
+                && payloadNode is NeoMemberLookup lookup)
+            {
+                if (lookup.GetFirstSelected() is not NeoMemberClass { value: not null } selected)
+                    return null;
+                return client.ResolveRegisteredGeneratedClassValue(selected.value.id, selected.ownership);
+            }
             object? box;
             if (held is DelegateMember)
             {
                 Type delegateType = ClrTypeOf(client, valueType)
                     ?? throw new NotSupportedException(
                         $"Object field '{node.member.name}' holds a '{NeoTypeNames.Of(valueType, client.ProjectDataForRuntime)}' box, which has no C# type in this project.");
-                box = delegateBinders.GetOrAdd(delegateType, CreateDelegateBinder)((NeoMemberDelegate)payloadNode, client);
+                if (!delegateBinders.TryGetValue(delegateType, out var bind))
+                    throw new InvalidOperationException($"Object field '{node.member.name}' has no registered binder for '{delegateType}'.");
+                box = bind((NeoMemberDelegate)payloadNode, client);
             }
             else
             {
-                Type view = ViewType(client, valueType, held, writable)
+                BoxView view = FindBoxView(client, valueType, held, writable)
                     ?? throw new NotSupportedException(
-                        $"Object field '{node.member.name}' holds a '{NeoTypeNames.Of(valueType, client.ProjectDataForRuntime)}' box, which has no C# type in this project.");
-                box = codecReaders.GetOrAdd(view, CreateCodecReader)(client, held, payloadNode);
+                        $"Object field '{node.member.name}' has no registered projection for '{NeoTypeNames.Of(valueType, client.ProjectDataForRuntime)}'.");
+                box = view.Read(client, held, payloadNode);
             }
             if (box is not null && !box.GetType().IsValueType)
             {
@@ -1111,40 +1141,13 @@ namespace NeoCompose.Runtime
             return box;
         }
 
-        private static Func<NeoClient, Member, NeoMember, object?> CreateCodecReader(Type view) =>
-            (Func<NeoClient, Member, NeoMember, object?>)typeof(NeoGeneratedTypesSupport)
-                .GetMethod(nameof(ReadThroughCodec), BindingFlags.NonPublic | BindingFlags.Static)!
-                .MakeGenericMethod(view)
-                .CreateDelegate(typeof(Func<NeoClient, Member, NeoMember, object?>));
-
-        // Selected only by reflection; retain it in stripped players.
-        [UnityEngine.Scripting.Preserve]
         private static object? ReadThroughCodec<T>(NeoClient client, Member held, NeoMember node) =>
             NeoGenericBindings.ResolveForMember<T>(client, held, node).Read(node);
 
-        private static Func<NeoMemberDelegate, NeoClient, Delegate> CreateDelegateBinder(Type delegateType)
-        {
-            Type[] arguments = delegateType.GetGenericArguments();
-            foreach (MethodInfo method in typeof(NeoMemberDelegate).GetMethods())
-            {
-                if (method.Name != nameof(NeoMemberDelegate.Bind) || method.GetGenericArguments().Length != arguments.Length)
-                    continue;
-                var factory = (Func<MethodInfo, Func<NeoMemberDelegate, NeoClient, Delegate>>)typeof(NeoGeneratedTypesSupport)
-                    .GetMethod(nameof(BindResult), BindingFlags.NonPublic | BindingFlags.Static)!
-                    .MakeGenericMethod(arguments[0])
-                    .CreateDelegate(typeof(Func<MethodInfo, Func<NeoMemberDelegate, NeoClient, Delegate>>));
-                return factory(method.MakeGenericMethod(arguments));
-            }
-            throw new InvalidOperationException($"No delegate binder for '{delegateType}'.");
-        }
-
-        [UnityEngine.Scripting.Preserve]
-        private static Func<NeoMemberDelegate, NeoClient, Delegate> BindResult<TResult>(MethodInfo method)
-        {
-            var bind = (Func<NeoMemberDelegate, Func<object?, TResult>, Delegate>)method
-                .CreateDelegate(typeof(Func<NeoMemberDelegate, Func<object?, TResult>, Delegate>));
-            return (node, client) => bind(node, DelegateResultConverter<TResult>(client));
-        }
+        /// <summary>Registers the typed Bind overload used when a stored object holds a NeoDelegate.</summary>
+        public static void RegisterDelegate<TDelegate, TResult>(Func<NeoMemberDelegate, Func<object?, TResult>, TDelegate> bind)
+            where TDelegate : Delegate =>
+            delegateBinders[typeof(TDelegate)] = (node, client) => bind(node, DelegateResultConverter<TResult>(client));
 
         private static Func<object?, TResult> DelegateResultConverter<TResult>(NeoClient client) =>
             result => TryConvertValue<TResult>(client, result, null, null, out TResult converted)
@@ -1155,48 +1158,34 @@ namespace NeoCompose.Runtime
         /// The SDK view a collection or reference box reads as: the type a
         /// field of the held type projects, writable when the slot is.
         /// </summary>
-        private static Type? ViewType(NeoClient client, TypeBinding binding, Member held, bool writable)
+        private static BoxView? FindBoxView(NeoClient client, TypeBinding binding, Member held, bool writable)
         {
-            TypeHead head = binding.Head!;
-            switch (head.Type)
+            BoxView? Resolve(Type family, Type? entry, Type? key = null)
+            {
+                if (entry is null || !boxViews.TryGetValue((family, entry, key), out var pair))
+                    return null;
+                return writable ? pair.Writable : pair.ReadOnly;
+            }
+
+            switch (binding.Head!.Type)
             {
                 case MemberKind.List:
-                    return EntryType(client, binding.At(0), writable) is Type listEntry
-                        ? (writable ? typeof(NeoList<>) : typeof(NeoReadOnlyList<>)).MakeGenericType(listEntry)
-                        : null;
+                    return Resolve(typeof(NeoList<>), EntryType(client, binding.At(0), writable));
                 case MemberKind.Set:
-                    {
-                        TypeBinding element = binding.At(0);
-                        switch (held)
-                        {
-                            case EnumMember:
-                                return ClrTypeOf(client, element) is Type option
-                                    ? (writable ? typeof(NeoEnumSet<>) : typeof(NeoReadOnlyEnumSet<>)).MakeGenericType(option)
-                                    : null;
-                            case DialogueLookupMember:
-                                return writable ? typeof(NeoDialogueReferenceSet) : typeof(NeoReadOnlyDialogueReferenceSet);
-                            case LookupMember:
-                                return EntryType(client, element, writable) is Type target
-                                    ? (writable ? typeof(NeoLookupSet<>) : typeof(NeoReadOnlyLookupSet<>)).MakeGenericType(target)
-                                    : null;
-                        }
-                        return EntryType(client, element, writable) is Type setEntry
-                            ? (writable ? typeof(NeoSet<>) : typeof(NeoReadOnlySet<>)).MakeGenericType(setEntry)
-                            : null;
-                    }
+                    TypeBinding element = binding.At(0);
+                    if (held is DialogueLookupMember)
+                        return writable ? BoxView.For<NeoDialogueReferenceSet>() : BoxView.For<NeoReadOnlyDialogueReferenceSet>();
+                    if (held is EnumMember)
+                        return Resolve(typeof(NeoEnumSet<>), ClrTypeOf(client, element));
+                    return Resolve(held is LookupMember ? typeof(NeoLookupSet<>) : typeof(NeoSet<>), EntryType(client, element, writable));
                 case MemberKind.Dictionary:
-                    {
-                        if (EntryType(client, binding.At(1), writable) is not Type value)
-                            return null;
-                        TypeBinding key = binding.At(0);
-                        if (key.Head!.Type == MemberKind.String)
-                            return (writable ? typeof(NeoDictionary<>) : typeof(NeoReadOnlyDictionary<>)).MakeGenericType(value);
-                        return ClrTypeOf(client, key) is Type option
-                            ? (writable ? typeof(NeoDictionary<,>) : typeof(NeoReadOnlyDictionary<,>)).MakeGenericType(option, value)
-                            : null;
-                    }
+                    Type? value = EntryType(client, binding.At(1), writable);
+                    TypeBinding key = binding.At(0);
+                    return key.Head!.Type == MemberKind.String
+                        ? Resolve(typeof(NeoDictionary<>), value)
+                        : Resolve(typeof(NeoDictionary<,>), value, ClrTypeOf(client, key));
                 case MemberKind.Reference:
-                    return EntryType(client, binding, writable);
+                    return Resolve(typeof(NeoReference<>), ClrTypeOf(client, binding.At(0)));
                 default:
                     return null;
             }
@@ -1211,13 +1200,13 @@ namespace NeoCompose.Runtime
                 case MemberKind.List:
                 case MemberKind.Set:
                 case MemberKind.Dictionary:
-                    return ViewType(client, binding, client.TypeRules.Box(binding).Member!, writable);
+                    return FindBoxView(client, binding, client.TypeRules.Box(binding).Member!, writable)?.Type;
                 case MemberKind.Reference:
                     {
                         TypeBinding target = binding.At(0);
                         if (target.Head!.Type is MemberKind.Class)
                             return ClrTypeOf(client, target);
-                        return ClrTypeOf(client, target) is Type referenced ? typeof(NeoReference<>).MakeGenericType(referenced) : null;
+                        return FindBoxView(client, binding, client.TypeRules.Box(binding).Member!, writable)?.Type;
                     }
                 default:
                     return BoxClrType(client, binding);
@@ -1522,7 +1511,6 @@ namespace NeoCompose.Runtime
             internal int Registration = -1;
             internal readonly Dictionary<TypeBinding, Type?> Values = new();
             internal readonly Dictionary<TypeBinding, Type?> Boxes = new();
-            internal readonly Dictionary<TypeBinding, Type?> GeneratedClasses = new();
             internal readonly Dictionary<Type, TypeBinding?> Bindings = new();
         }
         private static readonly ConditionalWeakTable<NeoClient, ClrTypes> clrTypes = new();
@@ -1536,7 +1524,6 @@ namespace NeoCompose.Runtime
                 cache.Registration = client.TypeArguments.RegistrationRevision;
                 cache.Values.Clear();
                 cache.Boxes.Clear();
-                cache.GeneratedClasses.Clear();
                 cache.Bindings.Clear();
             }
             return cache;
@@ -1595,9 +1582,11 @@ namespace NeoCompose.Runtime
                         case NeoSystemComparerClasses.Comparer:
                             return Construct(client, typeof(Comparer<>), binding, null);
                     }
-                    return client.TypeArguments.TryGetClassType(head.ClassId!, out Type schemaClass)
-                        ? Construct(client, schemaClass, binding, ClassParameters(client, head.ClassId!))
-                        : null;
+                    if (!client.TypeArguments.TryGetClassType(head.ClassId!, out Type schemaClass))
+                        return null;
+                    if (schemaClass.IsGenericTypeDefinition && constructions.TryGetValue((schemaClass, Erased(binding)), out var registered))
+                        return registered;
+                    return Construct(client, schemaClass, binding, ClassParameters(client, head.ClassId!));
                 case MemberKind.Interface:
                     return client.TypeArguments.TryGetInterfaceType(head.InterfaceId!, out Type contract)
                         ? Construct(client, contract, binding, client.TryGetInterface(head.InterfaceId!, out Interface? record) ? record.genericParams : null)

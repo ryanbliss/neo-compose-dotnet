@@ -168,7 +168,7 @@ namespace NeoCompose.Runtime
                     return RequireValue(Require(row as FileMemberValue, entryMember).value, entryMember).fileId;
                 default:
                     throw new InvalidOperationException(
-                        $"NeoSetEntryKey: '{entryMember.name}' is a {entryMember.GetType().Name}, which is not a Set element kind.");
+                        $"NeoSetEntryKey: '{entryMember.name}' is a {NeoDiagnostic.NameOf(entryMember)}, which is not a Set element kind.");
             }
         }
 
@@ -507,12 +507,12 @@ namespace NeoCompose.Runtime
         private static TRow Require<TRow>(TRow? row, Member entryMember)
             where TRow : MemberValue =>
             row ?? throw new InvalidOperationException(
-                $"NeoSetEntryKey: '{entryMember.name}' entry is not a {typeof(TRow).Name}.");
+                $"NeoSetEntryKey: '{entryMember.name}' entry is not a {NeoDiagnostic.NameOf(typeof(TRow))}.");
 
         private static TValue RequireValue<TValue>(TValue? value, Member entryMember)
             where TValue : class =>
             value ?? throw new InvalidOperationException(
-                $"NeoSetEntryKey: '{entryMember.name}' entry has no stored {typeof(TValue).Name}.");
+                $"NeoSetEntryKey: '{entryMember.name}' entry has no stored {NeoDiagnostic.NameOf(typeof(TValue))}.");
 
         private static string IntKey(double value) =>
             ((long)value).ToString(CultureInfo.InvariantCulture);

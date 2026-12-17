@@ -318,7 +318,7 @@ namespace NeoCompose.Tests
             client.ScriptDebugSink = events.Add;
             client.RegisterDeferredNativeFunctionInvokers(new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
             {
-                [native.id] = (_, _, _, _, handle) => pending.Add(NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<int>>(handle, native.name)),
+                [native.id] = (_, _, _, _, handle) => pending.Add(NeoDeferredFunction<int>.From(handle)),
             });
             var node = new NeoMemberNSFunction(client, outer, null);
             var first = node.InvokeAsync("receiver-value", Array.Empty<object?>());
@@ -364,7 +364,7 @@ namespace NeoCompose.Tests
             var pending = new List<NeoDeferredFunction<int>>();
             client.RegisterDeferredNativeFunctionInvokers(new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
             {
-                [native.id] = (_, _, _, _, handle) => pending.Add(NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<int>>(handle, native.name)),
+                [native.id] = (_, _, _, _, handle) => pending.Add(NeoDeferredFunction<int>.From(handle)),
             });
             var node = new NeoMemberNSFunction(client, function, null);
             var task = node.InvokeAsync("receiver-value", Array.Empty<object?>());
@@ -459,7 +459,7 @@ namespace NeoCompose.Tests
                 [collectLater.id] = (_, _, args, _, handle) =>
                 {
                     received.Add(args[0]);
-                    NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<int>>(handle, collectLater.name).Complete(0);
+                    NeoDeferredFunction<int>.From(handle).Complete(0);
                 },
             });
 
@@ -5023,7 +5023,7 @@ namespace NeoCompose.Tests
                 [fetch.id] = (_, _, _, _, handle) =>
                 {
                     deferredCalls++;
-                    pending = NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<int>>(handle, fetch.name);
+                    pending = NeoDeferredFunction<int>.From(handle);
                 },
             });
             Task<object?> task = new NeoMemberNSFunction(client, function, null).InvokeAsync("receiver-value", Array.Empty<object?>());
@@ -5086,9 +5086,7 @@ namespace NeoCompose.Tests
                     [native.id] = (_, _, _, _, deferred) =>
                     {
                         invocationCount++;
-                        var typed = NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                            deferred,
-                            native.name);
+                        var typed = NeoDeferredFunction<int>.From(deferred);
                         if (invocationCount == 1)
                             firstPending = typed;
                         else
@@ -5149,10 +5147,7 @@ namespace NeoCompose.Tests
                 new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
                 {
                     [native.id] = (_, _, _, _, deferred) =>
-                        pending = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                                deferred,
-                                native.name),
+                        pending = NeoDeferredFunction<int>.From(deferred),
                 });
             var node = new NeoMemberNSFunction(client, outer, null);
 
@@ -5200,10 +5195,7 @@ namespace NeoCompose.Tests
                 new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
                 {
                     [native.id] = (_, _, _, _, deferred) =>
-                        NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                                deferred,
-                                native.name)
+                        NeoDeferredFunction<int>.From(deferred)
                             .Complete(43),
                 });
             var node = new NeoMemberNSFunction(client, outer, null);
@@ -5302,9 +5294,7 @@ namespace NeoCompose.Tests
                 new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
                 {
                     [native.id] = (_, _, _, _, deferred) =>
-                        pending = NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                            deferred,
-                            native.name),
+                        pending = NeoDeferredFunction<int>.From(deferred),
                 });
             var node = new NeoMemberNSFunction(client, function, null);
             Task<object?> task = node.InvokeAsync(
@@ -5475,7 +5465,7 @@ namespace NeoCompose.Tests
                     [change.id] = (_, _, _, _, handle) =>
                     {
                         ChangePath();
-                        pending = NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<int>>(handle, change.name);
+                        pending = NeoDeferredFunction<int>.From(handle);
                     },
                 });
             else
@@ -7408,26 +7398,17 @@ namespace NeoCompose.Tests
                     [tryPause.id] = (_, _, _, _, deferred) =>
                     {
                         tryCalls++;
-                        pendingTry = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                                deferred,
-                                tryPause.name);
+                        pendingTry = NeoDeferredFunction<int>.From(deferred);
                     },
                     [filterPause.id] = (_, _, _, _, deferred) =>
                     {
                         filterCalls++;
-                        pendingFilter = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                                deferred,
-                                filterPause.name);
+                        pendingFilter = NeoDeferredFunction<int>.From(deferred);
                     },
                     [catchPause.id] = (_, _, _, _, deferred) =>
                     {
                         catchCalls++;
-                        pendingCatch = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                                deferred,
-                                catchPause.name);
+                        pendingCatch = NeoDeferredFunction<int>.From(deferred);
                     },
                 });
 
@@ -7483,10 +7464,7 @@ namespace NeoCompose.Tests
                 new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
                 {
                     [fail.id] = (_, _, _, _, deferred) =>
-                        pending = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                                deferred,
-                                fail.name),
+                        pending = NeoDeferredFunction<int>.From(deferred),
                 });
             Task<object?> caughtTask =
                 new NeoMemberNSFunction(client, caught, null).InvokeAsync(
@@ -7505,10 +7483,7 @@ namespace NeoCompose.Tests
                 new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
                 {
                     [fail.id] = (_, _, _, _, deferred) =>
-                        pending = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                                deferred,
-                                fail.name),
+                        pending = NeoDeferredFunction<int>.From(deferred),
                 });
             Task<object?> hostTask =
                 new NeoMemberNSFunction(client, caught, null).InvokeAsync(
@@ -7554,10 +7529,7 @@ namespace NeoCompose.Tests
                 new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
                 {
                     [filterFail.id] = (_, _, _, _, deferred) =>
-                        pending = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                                deferred,
-                                filterFail.name),
+                        pending = NeoDeferredFunction<int>.From(deferred),
                 });
             Task<object?> filterTask =
                 new NeoMemberNSFunction(client, filterFunction, null).InvokeAsync(
@@ -7618,10 +7590,7 @@ namespace NeoCompose.Tests
                 new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
                 {
                     [fail.id] = (_, _, _, _, deferred) =>
-                        pending = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                                deferred,
-                                fail.name),
+                        pending = NeoDeferredFunction<int>.From(deferred),
                 });
 
             Task<object?> task = new NeoMemberNSFunction(client, function, null)
@@ -7673,10 +7642,7 @@ namespace NeoCompose.Tests
                 new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
                 {
                     [fail.id] = (_, _, _, _, deferred) =>
-                        pending = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                                deferred,
-                                fail.name),
+                        pending = NeoDeferredFunction<int>.From(deferred),
                 });
             task = new NeoMemberNSFunction(client, function, null)
                 .InvokeAsync("receiver-value", Array.Empty<object?>());
@@ -7745,18 +7711,12 @@ namespace NeoCompose.Tests
                     [selector.id] = (_, _, _, _, deferred) =>
                     {
                         selectorCalls++;
-                        pendingSelector = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                                deferred,
-                                selector.name);
+                        pendingSelector = NeoDeferredFunction<int>.From(deferred);
                     },
                     [pause.id] = (_, _, _, _, deferred) =>
                     {
                         bodyCalls++;
-                        pendingBody = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                                deferred,
-                                pause.name);
+                        pendingBody = NeoDeferredFunction<int>.From(deferred);
                     },
                 });
             var node = new NeoMemberNSFunction(client, function, null);
@@ -7862,18 +7822,12 @@ namespace NeoCompose.Tests
                     [initialize.id] = (_, _, _, _, deferred) =>
                     {
                         initializeCalls++;
-                        pendingInitialize = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                                deferred,
-                                initialize.name);
+                        pendingInitialize = NeoDeferredFunction<int>.From(deferred);
                     },
                     [iterate.id] = (_, _, _, _, deferred) =>
                     {
                         iterateCalls++;
-                        pendingIterate = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                                deferred,
-                                iterate.name);
+                        pendingIterate = NeoDeferredFunction<int>.From(deferred);
                     },
                 });
             var node = new NeoMemberNSFunction(client, function, null);
@@ -7948,10 +7902,7 @@ namespace NeoCompose.Tests
                     [pause.id] = (_, _, _, _, deferred) =>
                     {
                         invocationCount++;
-                        pending = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                                deferred,
-                                pause.name);
+                        pending = NeoDeferredFunction<int>.From(deferred);
                     },
                 });
             var node = new NeoMemberNSFunction(client, function, null);
@@ -8020,10 +7971,7 @@ namespace NeoCompose.Tests
                     [check.id] = (_, _, _, _, deferred) =>
                     {
                         invocationCount++;
-                        pending = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<bool>>(
-                                deferred,
-                                check.name);
+                        pending = NeoDeferredFunction<bool>.From(deferred);
                     },
                 });
             var node = new NeoMemberNSFunction(client, function, null);
@@ -8091,10 +8039,7 @@ namespace NeoCompose.Tests
                     [pause.id] = (_, _, _, _, deferred) =>
                     {
                         invocationCount++;
-                        pending = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                                deferred,
-                                pause.name);
+                        pending = NeoDeferredFunction<int>.From(deferred);
                     },
                 });
             var node = new NeoMemberNSFunction(client, function, null);
@@ -8157,10 +8102,7 @@ namespace NeoCompose.Tests
                     [check.id] = (_, _, _, _, deferred) =>
                     {
                         invocationCount++;
-                        pending = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<bool>>(
-                                deferred,
-                                check.name);
+                        pending = NeoDeferredFunction<bool>.From(deferred);
                     },
                 });
             var node = new NeoMemberNSFunction(client, function, null);
@@ -8243,10 +8185,7 @@ namespace NeoCompose.Tests
                     [load.id] = (_, _, _, _, deferred) =>
                     {
                         invocationCount++;
-                        pending = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<object?[]>>(
-                                deferred,
-                                load.name);
+                        pending = NeoDeferredFunction<object?[]>.From(deferred);
                     },
                 });
             var node = new NeoMemberNSFunction(client, function, null);
@@ -8318,10 +8257,7 @@ namespace NeoCompose.Tests
                     [pause.id] = (_, _, _, _, deferred) =>
                     {
                         invocationCount++;
-                        pending = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction<int>>(
-                                deferred,
-                                pause.name);
+                        pending = NeoDeferredFunction<int>.From(deferred);
                     },
                 });
             var node = new NeoMemberNSFunction(client, function, null);

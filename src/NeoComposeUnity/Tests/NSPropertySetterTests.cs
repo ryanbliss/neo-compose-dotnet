@@ -453,10 +453,7 @@ namespace NeoCompose.Tests
                 new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
                 {
                     ["member-deferred"] = (_, _, _, _, deferred) =>
-                        NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction>(
-                                deferred,
-                                "DeferredSetterFunction")
+                        NeoDeferredFunction.From(deferred)
                             .Complete(),
                 });
             Assert.IsTrue(client.TryGetValue(
@@ -627,10 +624,7 @@ namespace NeoCompose.Tests
                 new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
                 {
                     ["member-deferred"] = (_, _, _, _, deferred) =>
-                        NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction>(
-                                deferred,
-                                "DeferredSetterFunction")
+                        NeoDeferredFunction.From(deferred)
                             .Complete(),
                 });
             var node = new NeoMemberNSProperty(client, property, null);
@@ -656,10 +650,7 @@ namespace NeoCompose.Tests
                 new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
                 {
                     ["member-deferred"] = (_, _, _, _, deferred) =>
-                        NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction>(
-                                deferred,
-                                "DeferredSetterFunction")
+                        NeoDeferredFunction.From(deferred)
                             .Fail(new InvalidOperationException("inline boom")),
                 });
             var node = new NeoMemberNSProperty(client, property, null);
@@ -683,10 +674,7 @@ namespace NeoCompose.Tests
                 new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
                 {
                     ["member-deferred"] = (_, _, _, _, deferred) =>
-                        pending = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction>(
-                                deferred,
-                                "DeferredSetterFunction"),
+                        pending = NeoDeferredFunction.From(deferred),
                 });
             var node = new NeoMemberNSProperty(client, property, null);
             LogAssert.Expect(
@@ -726,10 +714,7 @@ namespace NeoCompose.Tests
                 new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
                 {
                     ["member-deferred"] = (_, _, _, _, deferred) =>
-                        pending = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction>(
-                                deferred,
-                                "DeferredSetterFunction"),
+                        pending = NeoDeferredFunction.From(deferred),
                 });
             var node = new NeoMemberNSProperty(client, property, null);
             LogAssert.Expect(LogType.Warning, new Regex("did not call Complete/Fail inline"));
@@ -754,10 +739,7 @@ namespace NeoCompose.Tests
                 new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
                 {
                     ["member-deferred"] = (_, _, _, _, deferred) =>
-                        pending = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction>(
-                                deferred,
-                                "DeferredSetterFunction"),
+                        pending = NeoDeferredFunction.From(deferred),
                 });
             var node = new NeoMemberNSProperty(client, property, null);
             LogAssert.Expect(LogType.Warning, new Regex("did not call Complete/Fail inline"));
@@ -794,10 +776,7 @@ namespace NeoCompose.Tests
                 new Dictionary<string, NeoClient.NeoDeferredNativeFunctionInvoker>
                 {
                     ["member-deferred"] = (_, _, _, _, deferred) =>
-                        pending = NeoGeneratedTypesSupport
-                            .ResolveDeferredFunction<NeoDeferredFunction>(
-                                deferred,
-                                "DeferredSetterFunction"),
+                        pending = NeoDeferredFunction.From(deferred),
                 });
             var node = new NeoMemberNSProperty(client, property, null);
             LogAssert.Expect(LogType.Warning, new Regex("did not call Complete/Fail inline"));

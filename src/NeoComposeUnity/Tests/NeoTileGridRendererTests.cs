@@ -8993,8 +8993,12 @@ namespace NeoCompose.Tests
                     out _));
         }
 
-        private sealed class TestTile : NeoGeneratedClassValue, INeoSmartTileSource
+        private sealed class TestTile : NeoGeneratedClassValue, INeoSmartTileSource, INeoTileSpriteSource
         {
+            public int SpriteCount => 1;
+            public Sprite? ResolveTileSprite(int index) => Sprite;
+
+
             public TestTile(NeoClient client, NeoMemberClass node, bool isReadOnly = true)
                 : base(client, node, TileClassId, isReadOnly)
             {

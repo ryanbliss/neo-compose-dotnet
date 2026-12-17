@@ -2673,7 +2673,7 @@ namespace NeoCompose.Runtime
             if (!valid)
             {
                 throw new InvalidOperationException(
-                    $"{subject} has runtime type '{value.GetType().Name}', expected {typeInfo.type}.");
+                    $"{subject} has runtime type '{NeoDiagnostic.NameOf(value)}', expected {typeInfo.type}.");
             }
         }
 
@@ -3180,34 +3180,6 @@ namespace NeoCompose.Runtime
                     AddDictionaryEntry(result, keyType, pair.Key, pair.Value, entryType, client, ownership, ctx, subject);
                 return NSGetterEvaluator.KeepDerivedOf(value, result, entryType);
             }
-            // External untyped enumerables may expose arbitrary Key/Value objects.
-            if (value is IEnumerable entries && value is not string)
-            {
-                foreach (object? entry in entries)
-                {
-                    if (entry is null)
-                        continue;
-                    Type entryTypeInfo = entry.GetType();
-                    var keyProperty = entryTypeInfo.GetProperty("Key");
-                    var valueProperty = entryTypeInfo.GetProperty("Value");
-                    if (keyProperty is null || valueProperty is null)
-                    {
-                        throw new InvalidOperationException(
-                            $"Dictionary {subject} entry '{entryTypeInfo.FullName}' does not expose Key/Value properties.");
-                    }
-                    AddDictionaryEntry(
-                        result,
-                        keyType,
-                        keyProperty.GetValue(entry),
-                        valueProperty.GetValue(entry),
-                        entryType,
-                        client,
-                        ownership,
-                        ctx,
-                        subject);
-                }
-                return NSGetterEvaluator.KeepDerivedOf(value, result, entryType);
-            }
             throw new InvalidOperationException(
                 $"Expected a dictionary {subject}.");
         }
@@ -3255,16 +3227,7 @@ namespace NeoCompose.Runtime
                 return text;
             if (value is not System.Enum)
                 return null;
-            // Each enum type reflects its conversion once.
-            return BoxedOptionIds.GetOrAdd(
-                value.GetType(),
-                type => (Func<object, string?>)typeof(NeoEnumOptions<>)
-                    .MakeGenericType(type)
-                    .GetMethod(
-                        nameof(NeoEnumOptions<NeoValueOwnership>.BoxedOptionId),
-                        System.Reflection.BindingFlags.Static
-                            | System.Reflection.BindingFlags.NonPublic)!
-                    .CreateDelegate(typeof(Func<object, string?>)))(value);
+            return BoxedOptionIds.TryGetValue(value.GetType(), out var convert) ? convert(value) : null;
         }
 
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, Func<object, string?>>
@@ -3273,16 +3236,7 @@ namespace NeoCompose.Runtime
         /// <summary>The <paramref name="enumType"/> value an option id names; null for an enum without options.</summary>
         internal static object? EnumFromOptionId(Type enumType, string optionId)
         {
-            // Each enum type reflects its conversion once.
-            return BoxedEnumValues.GetOrAdd(
-                enumType,
-                type => (Func<string, object?>)typeof(NeoEnumOptions<>)
-                    .MakeGenericType(type)
-                    .GetMethod(
-                        nameof(NeoEnumOptions<NeoValueOwnership>.BoxedFromOptionId),
-                        System.Reflection.BindingFlags.Static
-                            | System.Reflection.BindingFlags.NonPublic)!
-                    .CreateDelegate(typeof(Func<string, object?>)))(optionId);
+            return BoxedEnumValues.TryGetValue(enumType, out var convert) ? convert(optionId) : null;
         }
 
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, Func<string, object?>>

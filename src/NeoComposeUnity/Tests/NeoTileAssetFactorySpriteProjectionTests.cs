@@ -12,7 +12,7 @@ using UnityEngine.Tilemaps;
 
 namespace NeoCompose.Tests
 {
-    /// <summary>Generated sprite access and compatibility with older or handwritten wrappers.</summary>
+    /// <summary>Typed sprite access through the generated projection contract.</summary>
     public class NeoTileAssetFactorySpriteProjectionTests
     {
         private sealed class GeneratedTile : ReadOnlyWrapperSpriteTile, INeoTileSpriteSource
@@ -45,25 +45,17 @@ namespace NeoCompose.Tests
             }
         }
 
+        private sealed class UnprojectedTile : NeoGeneratedClassValue
+        {
+            public UnprojectedTile(NeoClient client) : base(client, client.save, TileClassId) { }
+            public Sprite Sprite => throw new System.Exception("Unexpected sprite probe.");
+        }
+
         [Test]
-        public void ResolveSprite_DoesNotProbeExtraPropertiesOnARegisteredClassWithoutSprites()
+        public void ResolveSprite_RequiresAnExplicitProjection()
         {
             using var client = NeoTestSaveStack.ClientFromSchema(BuildProjectData());
-            var sprite = MakeSprite();
-            try
-            {
-                var tile = new NativeSpriteTile(client) { Sprite = sprite };
-                client.TypeArguments.Register(
-                    new Dictionary<System.Type, string> { [typeof(NativeSpriteTile)] = "test" },
-                    new Dictionary<System.Type, string>());
-                Assert.AreSame(sprite, NeoTileAssetFactory.ResolveSprite(tile));
-                client.TypeArguments.HasValueAccessors = true;
-                Assert.IsNull(NeoTileAssetFactory.ResolveSprite(tile));
-            }
-            finally
-            {
-                DestroySprite(sprite);
-            }
+            Assert.IsNull(NeoTileAssetFactory.ResolveSprite(new UnprojectedTile(client)));
         }
 
         [Test]
@@ -85,8 +77,12 @@ namespace NeoCompose.Tests
             }
         }
 
-        private sealed class DerivedSpriteTile : ReadOnlyWrapperSpriteTile
+        private sealed class DerivedSpriteTile : ReadOnlyWrapperSpriteTile, INeoTileSpriteSource
         {
+            int INeoTileSpriteSource.SpriteCount => 1;
+            Sprite? INeoTileSpriteSource.ResolveTileSprite(int index) => NeoTileAssetFactory.PreviewSprite(Sprite);
+
+
             public DerivedSpriteTile(NeoClient client) : base(client) { }
             public new NeoSprite? Sprite
             {
@@ -218,14 +214,13 @@ namespace NeoCompose.Tests
         }
 
         // ------------------------------------------------------------------
-        // Generated-value stand-ins. Real generated classes are codegen
-        // output and far too heavy to build here; the factory only ever sees
-        // them through reflection over their public properties, which is
-        // exactly what these reproduce.
-        // ------------------------------------------------------------------
 
-        private sealed class WrapperSpriteTile : NeoGeneratedClassValue
+        private sealed class WrapperSpriteTile : NeoGeneratedClassValue, INeoTileSpriteSource
         {
+            int INeoTileSpriteSource.SpriteCount => 1;
+            Sprite? INeoTileSpriteSource.ResolveTileSprite(int index) => NeoTileAssetFactory.PreviewSprite(Sprite);
+
+
             public WrapperSpriteTile(NeoClient client)
                 : base(client, client.save, TileClassId) { }
 
@@ -235,8 +230,12 @@ namespace NeoCompose.Tests
             }
         }
 
-        private class ReadOnlyWrapperSpriteTile : NeoGeneratedClassValue
+        private class ReadOnlyWrapperSpriteTile : NeoGeneratedClassValue, INeoTileSpriteSource
         {
+            int INeoTileSpriteSource.SpriteCount => 1;
+            Sprite? INeoTileSpriteSource.ResolveTileSprite(int index) => NeoTileAssetFactory.PreviewSprite(Sprite);
+
+
             public ReadOnlyWrapperSpriteTile(NeoClient client)
                 : base(client, client.save, TileClassId) { }
 
@@ -246,8 +245,12 @@ namespace NeoCompose.Tests
             }
         }
 
-        private sealed class NativeSpriteTile : NeoGeneratedClassValue
+        private sealed class NativeSpriteTile : NeoGeneratedClassValue, INeoTileSpriteSource
         {
+            int INeoTileSpriteSource.SpriteCount => 1;
+            Sprite? INeoTileSpriteSource.ResolveTileSprite(int index) => NeoTileAssetFactory.PreviewSprite(Sprite);
+
+
             public NativeSpriteTile(NeoClient client)
                 : base(client, client.save, TileClassId) { }
 
@@ -257,8 +260,12 @@ namespace NeoCompose.Tests
             }
         }
 
-        private sealed class SuffixedWrapperSpriteTile : NeoGeneratedClassValue
+        private sealed class SuffixedWrapperSpriteTile : NeoGeneratedClassValue, INeoTileSpriteSource
         {
+            int INeoTileSpriteSource.SpriteCount => 1;
+            Sprite? INeoTileSpriteSource.ResolveTileSprite(int index) => NeoTileAssetFactory.PreviewSprite(GroundSprite);
+
+
             public SuffixedWrapperSpriteTile(NeoClient client)
                 : base(client, client.save, TileClassId) { }
 
@@ -268,8 +275,12 @@ namespace NeoCompose.Tests
             }
         }
 
-        private sealed class BoundRequiredSpriteTile : NeoGeneratedClassValue
+        private sealed class BoundRequiredSpriteTile : NeoGeneratedClassValue, INeoTileSpriteSource
         {
+            int INeoTileSpriteSource.SpriteCount => 1;
+            Sprite? INeoTileSpriteSource.ResolveTileSprite(int index) => NeoTileAssetFactory.PreviewSprite(Sprite);
+
+
             public BoundRequiredSpriteTile(NeoClient client)
                 : base(client, client.save, TileClassId)
             {

@@ -137,7 +137,7 @@ namespace NeoCompose.Runtime
             if (boundAction is TAction bound)
                 return bound;
             throw new InvalidOperationException(
-                $"NSAction member '{member.name}' is already bound as {boundAction.GetType().Name} and cannot also bind as {typeof(TAction).Name}; the generated property's arity is the member's declared arity.");
+                $"NSAction member '{member.name}' is already bound as {NeoDiagnostic.NameOf(boundAction)} and cannot also bind as {NeoDiagnostic.NameOf(typeof(TAction))}; the generated property's arity is the member's declared arity.");
         }
 
         /// <summary>

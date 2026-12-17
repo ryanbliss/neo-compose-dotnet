@@ -13,6 +13,25 @@ namespace NeoCompose.Tests.P127OrderingParity
 {
     public sealed partial class TestProjectNeo : NeoProjectClient
     {
+        [UnityEditor.InitializeOnLoadMethod]
+        private static void RegisterProjections()
+        {
+            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<IReadOnlyList<int>>, IReadOnlyList<int>>(static (node, convert) => node.Bind<IReadOnlyList<int>>(convert));
+            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<bool, int, int>, bool>(static (node, convert) => node.Bind<bool, int, int>(convert));
+            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, int>, int>(static (node, convert) => node.Bind<int, int>(convert));
+            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<object>, object>(static (node, convert) => node.Bind<object>(convert));
+            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<object?>, object?>(static (node, convert) => node.Bind<object?>(convert));
+            global::NeoCompose.Runtime.NeoEnumOptions<NeoCellPatternExcluding>.Register(NeoCellPatternExcludingOptions.FromOptionId, NeoCellPatternExcludingOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<NeoPlayDirection>.Register(NeoPlayDirectionOptions.FromOptionId, NeoPlayDirectionOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<NeoSelectorRefreshKind>.Register(NeoSelectorRefreshKindOptions.FromOptionId, NeoSelectorRefreshKindOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<NeoSmartTileCollider>.Register(NeoSmartTileColliderOptions.FromOptionId, NeoSmartTileColliderOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<NeoSmartTileCondition>.Register(NeoSmartTileConditionOptions.FromOptionId, NeoSmartTileConditionOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<NeoSmartTileOutput>.Register(NeoSmartTileOutputOptions.FromOptionId, NeoSmartTileOutputOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<NeoSmartTileTransform>.Register(NeoSmartTileTransformOptions.FromOptionId, NeoSmartTileTransformOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<NeoSpriteMaskInteraction>.Register(NeoSpriteMaskInteractionOptions.FromOptionId, NeoSpriteMaskInteractionOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<Rk>.Register(RkOptions.FromOptionId, RkOptions.OptionId);
+        }
+
         public static TestProjectNeo Instance { get; private set; } = null!;
 
         internal static TestProjectNeo RequireInstance() => Instance ?? throw new InvalidOperationException("TestProjectNeo.Instance has not been initialized.");

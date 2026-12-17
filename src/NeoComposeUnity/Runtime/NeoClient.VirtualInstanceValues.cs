@@ -655,7 +655,7 @@ namespace NeoCompose.Runtime
             catch (Exception error)
             {
                 throw new InvalidOperationException(
-                    $"Constructor argument {describeArgument} of runtime type '{value.GetType().FullName}' cannot be recorded as P75 creation data.",
+                    $"Constructor argument {describeArgument} of runtime type '{NeoDiagnostic.FullNameOf(value)}' cannot be recorded as P75 creation data.",
                     error);
             }
         }

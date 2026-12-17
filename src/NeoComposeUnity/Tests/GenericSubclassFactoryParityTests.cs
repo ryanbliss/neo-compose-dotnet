@@ -159,32 +159,38 @@ namespace NeoCompose.Tests
             Assert.That(G.Probe.Listed, Is.SameAs(effect));
         }
 
+        // These tests change the export after generation. Supply the same
+        // factory that the matching declaration in the source would emit.
+        private static TestCaseData Argument<T>(TypeBinding argument) =>
+            new TestCaseData(argument, typeof(G.StatusEffect<T>), (System.Action<TypeBinding>)(binding =>
+                NeoGeneratedTypesSupport.RegisterClass<G.StatusEffect<T>>(
+                    G.StatusEffect<T>.Create, G.StatusEffect<T>.CreateWritable, binding)));
+
         public static IEnumerable<TestCaseData> GeneratedArguments()
         {
             var vector = TestTypeBindings.Of(MemberKind.Vector3);
             var poison = TestTypeBindings.Class(G.TestProjectNeo.NeoTypeArgumentClassIds[typeof(G.Poison)]);
-            yield return new TestCaseData(poison, typeof(G.StatusEffect<G.IReadOnlyPoison>)).SetName("BaseRead_ImmutableClassArgument");
+            yield return Argument<G.IReadOnlyPoison>(poison).SetName("BaseRead_ImmutableClassArgument");
             var user = TestTypeBindings.Class(G.TestProjectNeo.NeoTypeArgumentClassIds[typeof(G.User)]);
-            yield return new TestCaseData(TestTypeBindings.List(TestTypeBindings.Reference(user)),
-                typeof(G.StatusEffect<NeoList<G.IReadOnlyUser>>)).SetName("BaseRead_UserReferenceListArgument");
-            yield return new TestCaseData(TestTypeBindings.List(user), typeof(G.StatusEffect<NeoList<G.User>>)).SetName("BaseRead_UserListArgument");
-            yield return new TestCaseData(TestTypeBindings.List(poison),
-                typeof(G.StatusEffect<NeoList<G.IReadOnlyPoison>>)).SetName("BaseRead_ImmutableListClassArgument");
-            yield return new TestCaseData(vector, typeof(G.StatusEffect<NeoVector3>)).SetName("BaseRead_VectorArgument");
-            yield return new TestCaseData(TestTypeBindings.List(vector), typeof(G.StatusEffect<NeoList<NeoVector3>>)).SetName("BaseRead_ListArgument");
-            yield return new TestCaseData(TestTypeBindings.Set(vector), typeof(G.StatusEffect<NeoSet<NeoReadOnlyVector3>>)).SetName("BaseRead_SetArgument");
-            yield return new TestCaseData(TestTypeBindings.Dictionary(TestTypeBindings.Of(MemberKind.String), vector),
-                typeof(G.StatusEffect<NeoDictionary<NeoVector3>>)).SetName("BaseRead_DictionaryArgument");
+            yield return Argument<NeoList<G.IReadOnlyUser>>(TestTypeBindings.List(TestTypeBindings.Reference(user))).SetName("BaseRead_UserReferenceListArgument");
+            yield return Argument<NeoList<G.User>>(TestTypeBindings.List(user)).SetName("BaseRead_UserListArgument");
+            yield return Argument<NeoList<G.IReadOnlyPoison>>(TestTypeBindings.List(poison)).SetName("BaseRead_ImmutableListClassArgument");
+            yield return Argument<NeoVector3>(vector).SetName("BaseRead_VectorArgument");
+            yield return Argument<NeoList<NeoVector3>>(TestTypeBindings.List(vector)).SetName("BaseRead_ListArgument");
+            yield return Argument<NeoSet<NeoReadOnlyVector3>>(TestTypeBindings.Set(vector)).SetName("BaseRead_SetArgument");
+            yield return Argument<NeoDictionary<NeoVector3>>(TestTypeBindings.Dictionary(TestTypeBindings.Of(MemberKind.String), vector)).SetName("BaseRead_DictionaryArgument");
         }
 
         [TestCaseSource(nameof(GeneratedArguments))]
-        public void GeneratedBaseReadsUseTheDeclaredArgumentFamily(TypeBinding argument, System.Type expected)
+        public void GeneratedBaseReadsUseTheDeclaredArgumentFamily(TypeBinding argument, System.Type expected, System.Action<TypeBinding> register)
         {
             var data = NeoTestExport.Read(File.ReadAllText(Export));
             data.classes[G.TestProjectNeo.NeoTypeArgumentClassIds[typeof(G.Poison)]].allowedStorage = NeoMemberStorage.Immutable;
             var member = data.members.Values.Single(item => item.name == "Listed");
             var bindings = data.values[member.valueId!].genericBindings!;
-            bindings[bindings.Keys.Single()] = argument;
+            string key = bindings.Keys.Single();
+            bindings[key] = argument;
+            register(TestTypeBindings.Class(G.TestProjectNeo.NeoTypeArgumentClassIds[typeof(G.StatusEffect<>)], true, (key, argument)));
             using var client = NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
             using var project = new G.TestProjectNeo(client);
             Assert.That(G.Probe.Listed, Is.TypeOf(expected));

@@ -276,7 +276,7 @@ namespace NeoCompose.Runtime
                     break;
                 default:
                     Fail(new InvalidOperationException(
-                        $"Dialogue '{Id}' has unsupported node type '{node.GetType().Name}'."));
+                        $"Dialogue '{Id}' has unsupported node type '{NeoDiagnostic.NameOf(node)}'."));
                     break;
             }
         }
@@ -504,7 +504,7 @@ namespace NeoCompose.Runtime
                         return;
                     }
                     throw new NotSupportedException(
-                        $"Dialogue action '{action.id}' has unsupported action type '{action.GetType().Name}'.");
+                        $"Dialogue action '{action.id}' has unsupported action type '{NeoDiagnostic.NameOf(action)}'.");
                 }
             }
             catch (Exception ex)

@@ -2830,7 +2830,7 @@ namespace NeoCompose.Runtime.NeoScript
                     return EvalGlobalizationMember(globalization, scope, ctx);
                 default:
                     throw new NSGetterRuntimeError(
-                        $"Unknown pointer kind {pointer.GetType().Name}");
+                        $"Unknown pointer kind {NeoDiagnostic.NameOf(pointer)}");
             }
         }
 
@@ -3954,7 +3954,7 @@ namespace NeoCompose.Runtime.NeoScript
                 case CallActionPointer:
                     return "actionCall";
                 default:
-                    return pointer.GetType().Name;
+                    return NeoDiagnostic.NameOf(pointer);
             }
         }
 
@@ -4474,7 +4474,7 @@ namespace NeoCompose.Runtime.NeoScript
                     return json.ToObject<NeoActionValue>(NeoInterningJsonReader.ProjectSerializer);
                 default:
                     throw new NSGetterRuntimeError(
-                        $"NSAction value is not a listener set; received {value.GetType().Name}.");
+                        $"NSAction value is not a listener set; received {NeoDiagnostic.NameOf(value)}.");
             }
         }
 
@@ -7293,7 +7293,7 @@ namespace NeoCompose.Runtime.NeoScript
                     return Box(EvalBooleanExpression(boolOp.expression, scope, ctx));
                 default:
                     throw new NSGetterRuntimeError(
-                        $"Unknown operation kind {operation.GetType().Name}");
+                        $"Unknown operation kind {NeoDiagnostic.NameOf(operation)}");
             }
         }
 
@@ -8949,7 +8949,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (value is NeoVariantReference reference)
                 return reference;
             throw new NSGetterRuntimeError(
-                $"{usage} expected a NeoVariant value, got '{value?.GetType().Name ?? "null"}'.");
+                $"{usage} expected a NeoVariant value, got '{NeoDiagnostic.NameOf(value)}'.");
         }
 
         private static (object? value, string? valueId) ResolveVariantLookupRow(
@@ -9070,7 +9070,7 @@ namespace NeoCompose.Runtime.NeoScript
                     return EvalListRepeat(lrf.info, scope, ctx);
                 default:
                     throw new NSGetterRuntimeError(
-                        $"Unknown function kind {fn.GetType().Name}");
+                        $"Unknown function kind {NeoDiagnostic.NameOf(fn)}");
             }
         }
 
@@ -15075,7 +15075,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return "array";
             if (receiver is IDictionary<string, object?>)
                 return "object";
-            return receiver.GetType().Name;
+            return NeoDiagnostic.NameOf(receiver);
         }
 
         // ---------------------------------------------------------------

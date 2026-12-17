@@ -219,7 +219,7 @@ namespace Assets.Scripts.Neo
                         throw new NeoFunctionHandlerMissingException(
                             "Cannot invoke Function 'EchoLater' because FunctionHandler is not set.");
                     }
-                    var typedDeferred = NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<float>>(deferred, "EchoLater");
+                    var typedDeferred = NeoDeferredFunction<float>.From(deferred);
                     target1.FunctionHandler.EchoLater(value, typedDeferred);
                     return;
                 }
@@ -231,7 +231,7 @@ namespace Assets.Scripts.Neo
                         throw new NeoFunctionHandlerMissingException(
                             "Cannot invoke Function 'EchoLater' because FunctionHandler is not set.");
                     }
-                    var typedDeferred = NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<string>>(deferred, "EchoLater");
+                    var typedDeferred = NeoDeferredFunction<string>.From(deferred);
                     target2.FunctionHandler.EchoLater(value, typedDeferred);
                     return;
                 }
@@ -252,7 +252,7 @@ namespace Assets.Scripts.Neo
                     throw new NeoFunctionHandlerMissingException(
                         "Cannot invoke Function 'TransformLater' because FunctionHandler is not set.");
                 }
-                var typedDeferred = NeoGeneratedTypesSupport.ResolveDeferredFunction<NeoDeferredFunction<Hero>>(deferred, "TransformLater");
+                var typedDeferred = NeoDeferredFunction<Hero>.From(deferred);
                 target.FunctionHandler.TransformLater(value, typedDeferred);
                 },
             };
