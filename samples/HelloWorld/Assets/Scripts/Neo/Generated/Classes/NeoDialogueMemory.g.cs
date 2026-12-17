@@ -164,60 +164,38 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             private Fields() {}
 
-            public static readonly NeoField<bool> HasVisited = new("HasVisited");
+            public static readonly NeoField<bool> HasVisited = new("HasVisited", static owner => ((NeoDialogueMemory)owner).HasVisited);
 
-            public static readonly NeoField<string?> LastVisitedAt = new("LastVisitedAt");
+            public static readonly NeoField<string?> LastVisitedAt = new("LastVisitedAt", static owner => ((NeoDialogueMemory)owner).LastVisitedAt);
 
-            public static readonly NeoField<NeoDictionary<NeoTextNodeMemory>> TextNodeMemories = new("TextNodeMemories");
+            public static readonly NeoField<NeoDictionary<NeoTextNodeMemory>> TextNodeMemories = new("TextNodeMemories", static owner => ((NeoDialogueMemory)owner).TextNodeMemories);
 
-            public static readonly NeoField<int> VisitCount = new("VisitCount");
-        }
+            public static readonly NeoField<int> VisitCount = new("VisitCount", static owner => ((NeoDialogueMemory)owner).VisitCount);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.HasVisited] = () => null,
-                [Fields.LastVisitedAt] = () => null,
-                [Fields.TextNodeMemories] = () => null,
-                [Fields.VisitCount] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(HasVisited, LastVisitedAt, TextNodeMemories, VisitCount);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.HasVisited] = () => HasVisited,
-                [Fields.LastVisitedAt] = () => LastVisitedAt,
-                [Fields.TextNodeMemories] = () => TextNodeMemories,
-                [Fields.VisitCount] = () => VisitCount,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

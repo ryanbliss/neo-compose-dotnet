@@ -435,84 +435,50 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Name = new("Name");
+            public static readonly NeoField<string> Name = new("Name", static owner => ((NeoObject)owner).Name);
 
-            public static readonly NeoField<NeoVector3> Position = new("Position");
+            public static readonly NeoField<NeoVector3> Position = new("Position", static owner => ((NeoObject)owner).Position);
 
-            public static readonly NeoField<NeoVector3> Size = new("Size");
+            public static readonly NeoField<NeoVector3> Size = new("Size", static owner => ((NeoObject)owner).Size);
 
-            public static readonly NeoField<bool> Enabled = new("Enabled");
+            public static readonly NeoField<bool> Enabled = new("Enabled", static owner => ((NeoObject)owner).Enabled);
 
-            public static readonly NeoField<NeoCollider?> Collider = new("Collider");
+            public static readonly NeoField<NeoCollider?> Collider = new("Collider", static owner => ((NeoObject)owner).Collider);
 
-            public static readonly NeoField<NeoList<NeoPlacementTile>> PlacementTiles = new("PlacementTiles");
+            public static readonly NeoField<NeoList<NeoPlacementTile>> PlacementTiles = new("PlacementTiles", static owner => ((NeoObject)owner).PlacementTiles);
 
-            internal static readonly NeoField<NeoList<NeoObjectBase>> Children = new("Children");
+            internal static readonly NeoField<NeoList<NeoObjectBase>> Children = new("Children", static owner => ((NeoObject)owner).Children);
 
-            public static readonly NeoField<Vector2Int> Cell = new("Cell");
+            public static readonly NeoField<Vector2Int> Cell = new("Cell", static owner => ((NeoObject)owner).Cell);
 
-            public static readonly NeoField<Vector2Int?> GridCell = new("GridCell");
+            public static readonly NeoField<Vector2Int?> GridCell = new("GridCell", static owner => ((NeoObject)owner).GridCell);
 
-            public static readonly NeoField<int> Count = new("Count");
-        }
+            public static readonly NeoField<int> Count = new("Count", static owner => ((NeoObject)owner).Count);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Name] = () => null,
-                [Fields.Position] = () => null,
-                [Fields.Size] = () => null,
-                [Fields.Enabled] = () => null,
-                [Fields.Collider] = () => null,
-                [Fields.PlacementTiles] = () => null,
-                [Fields.Children] = () => null,
-                [Fields.Cell] = () => null,
-                [Fields.GridCell] = () => null,
-                [Fields.Count] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Name, Position, Size, Enabled, Collider, PlacementTiles, Children, Cell, GridCell, Count);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Name] = () => Name,
-                [Fields.Position] = () => Position,
-                [Fields.Size] = () => Size,
-                [Fields.Enabled] = () => Enabled,
-                [Fields.Collider] = () => Collider,
-                [Fields.PlacementTiles] = () => PlacementTiles,
-                [Fields.Children] = () => Children,
-                [Fields.Cell] = () => Cell,
-                [Fields.GridCell] = () => GridCell,
-                [Fields.Count] = () => Count,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

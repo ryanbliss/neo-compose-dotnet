@@ -832,7 +832,7 @@ namespace NeoCompose.Runtime
                         v => NeoValueWritePayload.FromValue(v)));
                 }
                 if (Factories<T>.EnumSet is null)
-                    BindEnumCodecs<T>(client, member);
+                    DeclaredEnum(client, member)?.BindSet();
                 return RegisteredCodec<T>(client, member, Factories<T>.EnumSet);
             }
             if (typeof(T) == typeof(string))
@@ -846,19 +846,20 @@ namespace NeoCompose.Runtime
                     v => NeoValueWritePayload.FromValue(v is null ? null : new[] { v })));
             }
             if (Factories<T>.Enum is null)
-                BindEnumCodecs<T>(client, member);
+            {
+                if (typeof(T).IsEnum)
+                    NeoEnumBindings.For(typeof(T))?.BindScalar();
+                else
+                    DeclaredEnum(client, member)?.BindOptional();
+            }
             return RegisteredCodec<T>(client, member, Factories<T>.Enum);
         }
 
-        private static void BindEnumCodecs<T>(NeoClient client, Member member)
-        {
-            // For sets and nullable slots T is the wrapper. The declaration
-            // already identifies the enum, including for a generic child.
-            if (typeof(T).IsEnum)
-                NeoEnumBindings.For(typeof(T))?.BindCodecs();
-            else if (member is EnumMember { enumId: { } id } && client.TypeArguments.TryGetEnumType(id, out var type))
-                NeoEnumBindings.For(type)?.BindCodecs();
-        }
+        // A set or nullable slot names the wrapper. Its declaration supplies the enum.
+        private static NeoEnumBindings? DeclaredEnum(NeoClient client, Member member) =>
+            member is EnumMember { enumId: { } id } && client.TypeArguments.TryGetEnumType(id, out var type)
+                ? NeoEnumBindings.For(type)
+                : null;
 
         private static (Func<string, TEnum> FromOptionId, Func<TEnum, string> ToOptionId)
             RequireEnumOptions<TEnum, TCodec>(Member member)
@@ -1179,26 +1180,22 @@ namespace NeoCompose.Runtime
             NeoGeneratedTypesSupport.RegisterBoxViews<NeoReadOnlyLookupSet<NeoReference<T>>, NeoLookupSet<NeoReference<T>>>(typeof(NeoLookupSet<>), typeof(NeoReference<T>));
         }
 
-        internal static void RegisterEnum<T>() where T : struct, System.Enum => EnumCodecs<T>.Ensure();
+        // Each shape is independent. A scalar read should never initialize a set,
+        // a boxed reader, or a nullable codec for the same enum.
+        internal static void BindScalar<T>() where T : struct, System.Enum =>
+            Factories<T>.Enum ??= CreateEnumCodec<T>;
 
-        // Initializing a closed generic type publishes all of its factories once,
-        // even if different clients request the same enum at the same time.
-        private static class EnumCodecs<T> where T : struct, System.Enum
+        internal static void BindOptional<T>() where T : struct, System.Enum =>
+            Factories<T?>.Enum ??= CreateOptionalEnumCodec<T>;
+
+        internal static void BindSet<T>() where T : struct, System.Enum
         {
-            internal static void Ensure()
-            {
-            }
-
-            static EnumCodecs()
-            {
-                NeoGeneratedTypesSupport.RegisterBoxViews<NeoReadOnlyEnumSet<T>, NeoEnumSet<T>>(typeof(NeoEnumSet<>), typeof(T));
-                Factories<T>.Enum = CreateEnumCodec<T>;
-                Factories<T?>.Enum = CreateOptionalEnumCodec<T>;
-                Factories<NeoEnumSet<T>>.EnumSet = CreateEnumSetCodec<T>;
-                Factories<INeoReadOnlySet<T>>.EnumSet = Factories<NeoReadOnlyEnumSet<T>>.EnumSet = CreateReadOnlyEnumSetCodec<T>;
-                Factories<T>.SelectedEnumSet = Referenced<NeoReadOnlyEnumSet<T>, NeoEnumSet<T>>;
-            }
+            Factories<NeoEnumSet<T>>.EnumSet ??= CreateEnumSetCodec<T>;
+            Factories<INeoReadOnlySet<T>>.EnumSet ??= Factories<NeoReadOnlyEnumSet<T>>.EnumSet ??= CreateReadOnlyEnumSetCodec<T>;
         }
+
+        internal static void BindSelectedSet<T>() where T : struct, System.Enum =>
+            Factories<T>.SelectedEnumSet ??= Referenced<NeoReadOnlyEnumSet<T>, NeoEnumSet<T>>;
 
         private static NeoGenericBinding<T> RegisteredCodec<T>(NeoClient client, Member member, Func<NeoClient, Member, object>? factory)
         {
@@ -1637,7 +1634,7 @@ namespace NeoCompose.Runtime
         public static INeoReadOnlySet<T> ReferencedSet<T>(NeoClient client, NeoMember selected)
         {
             if (selected is NeoMemberEnum && Factories<T>.SelectedEnumSet is null)
-                NeoEnumBindings.For(typeof(T))?.BindCodecs();
+                NeoEnumBindings.For(typeof(T))?.BindSelectedSet();
             return selected switch
             {
                 NeoMemberList => Referenced<NeoReadOnlySet<T>, NeoSet<T>>(client, selected),

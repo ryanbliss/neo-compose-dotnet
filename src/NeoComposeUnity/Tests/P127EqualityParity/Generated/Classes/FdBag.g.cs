@@ -140,56 +140,36 @@ namespace NeoCompose.Tests.P127EqualityParity
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoSet<string>> T = new("T");
+            public static readonly NeoField<NeoSet<string>> T = new("T", static owner => ((FdBag)owner).T);
 
-            public static readonly NeoField<NeoDictionary<int>> D = new("D");
+            public static readonly NeoField<NeoDictionary<int>> D = new("D", static owner => ((FdBag)owner).D);
 
-            public static readonly NeoField<NeoSet<object>> R = new("R");
-        }
+            public static readonly NeoField<NeoSet<object>> R = new("R", static owner => ((FdBag)owner).R);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.T] = () => null,
-                [Fields.D] = () => null,
-                [Fields.R] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(T, D, R);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.T] = () => T,
-                [Fields.D] = () => D,
-                [Fields.R] = () => R,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

@@ -101,64 +101,40 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoCollider?> Collider = new("Collider");
+            public static readonly NeoField<NeoCollider?> Collider = new("Collider", static owner => ((NeoLayerGroupBase)owner).Collider);
 
-            public static readonly NeoField<bool> Enabled = new("Enabled");
+            public static readonly NeoField<bool> Enabled = new("Enabled", static owner => ((NeoLayerGroupBase)owner).Enabled);
 
-            public static readonly NeoField<string> Name = new("Name");
+            public static readonly NeoField<string> Name = new("Name", static owner => ((NeoLayerGroupBase)owner).Name);
 
-            public static readonly NeoField<NeoVector3> Position = new("Position");
+            public static readonly NeoField<NeoVector3> Position = new("Position", static owner => ((NeoLayerGroupBase)owner).Position);
 
-            public static readonly NeoField<NeoVector3> Size = new("Size");
-        }
+            public static readonly NeoField<NeoVector3> Size = new("Size", static owner => ((NeoLayerGroupBase)owner).Size);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Collider] = () => null,
-                [Fields.Enabled] = () => null,
-                [Fields.Name] = () => null,
-                [Fields.Position] = () => null,
-                [Fields.Size] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Collider, Enabled, Name, Position, Size);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Collider] = () => Collider,
-                [Fields.Enabled] = () => Enabled,
-                [Fields.Name] = () => Name,
-                [Fields.Position] = () => Position,
-                [Fields.Size] = () => Size,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

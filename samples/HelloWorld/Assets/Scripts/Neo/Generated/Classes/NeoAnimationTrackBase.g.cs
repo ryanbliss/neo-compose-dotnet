@@ -239,72 +239,44 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             private Fields() {}
 
-            internal static readonly NeoField<int> BaseDuration = new("BaseDuration");
+            internal static readonly NeoField<int> BaseDuration = new("BaseDuration", static owner => ((NeoAnimationTrackBase)owner).BaseDuration);
 
-            public static readonly NeoField<NeoPlayDirection> Direction = new("Direction");
+            public static readonly NeoField<NeoPlayDirection> Direction = new("Direction", static owner => ((NeoAnimationTrackBase)owner).Direction);
 
-            public static readonly NeoField<int?> OffsetEndIndex = new("OffsetEndIndex");
+            public static readonly NeoField<int?> OffsetEndIndex = new("OffsetEndIndex", static owner => ((NeoAnimationTrackBase)owner).OffsetEndIndex);
 
-            public static readonly NeoField<int?> OffsetStartIndex = new("OffsetStartIndex");
+            public static readonly NeoField<int?> OffsetStartIndex = new("OffsetStartIndex", static owner => ((NeoAnimationTrackBase)owner).OffsetStartIndex);
 
-            public static readonly NeoField<NeoSelectorRefreshKind> Refresh = new("Refresh");
+            public static readonly NeoField<NeoSelectorRefreshKind> Refresh = new("Refresh", static owner => ((NeoAnimationTrackBase)owner).Refresh);
 
-            public static readonly NeoField<NeoDelegate<IReadOnlyNeoObjectBase>> Selector = new("Selector");
+            public static readonly NeoField<NeoDelegate<IReadOnlyNeoObjectBase>> Selector = new("Selector", static owner => ((NeoAnimationTrackBase)owner).Selector);
 
-            public static readonly NeoField<int> StartFrame = new("StartFrame");
-        }
+            public static readonly NeoField<int> StartFrame = new("StartFrame", static owner => ((NeoAnimationTrackBase)owner).StartFrame);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.BaseDuration] = () => null,
-                [Fields.Direction] = () => null,
-                [Fields.OffsetEndIndex] = () => null,
-                [Fields.OffsetStartIndex] = () => null,
-                [Fields.Refresh] = () => null,
-                [Fields.Selector] = () => null,
-                [Fields.StartFrame] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(BaseDuration, Direction, OffsetEndIndex, OffsetStartIndex, Refresh, Selector, StartFrame);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.BaseDuration] = () => BaseDuration,
-                [Fields.Direction] = () => Direction,
-                [Fields.OffsetEndIndex] = () => OffsetEndIndex,
-                [Fields.OffsetStartIndex] = () => OffsetStartIndex,
-                [Fields.Refresh] = () => Refresh,
-                [Fields.Selector] = () => Selector,
-                [Fields.StartFrame] = () => StartFrame,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

@@ -163,80 +163,48 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoCollider?> Collider = new("Collider");
+            public static readonly NeoField<IReadOnlyNeoCollider?> Collider = new("Collider", static owner => ((BlockedPath)owner).Collider);
 
-            public static readonly NeoField<bool> Enabled = new("Enabled");
+            public static readonly NeoField<bool> Enabled = new("Enabled", static owner => ((BlockedPath)owner).Enabled);
 
-            public static readonly NeoField<string> Name = new("Name");
+            public static readonly NeoField<string> Name = new("Name", static owner => ((BlockedPath)owner).Name);
 
-            public static readonly NeoField<NeoVector3> Position = new("Position");
+            public static readonly NeoField<NeoReadOnlyVector3> Position = new("Position", static owner => ((BlockedPath)owner).Position);
 
-            public static readonly NeoField<NeoVector3> Size = new("Size");
+            public static readonly NeoField<NeoReadOnlyVector3> Size = new("Size", static owner => ((BlockedPath)owner).Size);
 
-            public static readonly NeoField<int> Count = new("Count");
+            public static readonly NeoField<int> Count = new("Count", static owner => ((BlockedPath)owner).Count);
 
-            internal static readonly NeoField<NeoList<NeoTile>> Tiles = new("Tiles");
+            internal static readonly NeoField<NeoList<NeoTile>> Tiles = new("Tiles", static owner => ((BlockedPath)owner).Tiles);
 
-            public static readonly NeoField<NeoDialogueReference> BootGlyphSealLocked = new("BootGlyphSealLocked");
+            public static readonly NeoField<NeoDialogueReference> BootGlyphSealLocked = new("BootGlyphSealLocked", static owner => ((BlockedPath)owner).BootGlyphSealLocked);
 
-            public static readonly NeoField<NeoDialogueReference> BootGlyphSealReady = new("BootGlyphSealReady");
-        }
+            public static readonly NeoField<NeoDialogueReference> BootGlyphSealReady = new("BootGlyphSealReady", static owner => ((BlockedPath)owner).BootGlyphSealReady);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Collider] = () => null,
-                [Fields.Enabled] = () => null,
-                [Fields.Name] = () => null,
-                [Fields.Position] = () => null,
-                [Fields.Size] = () => null,
-                [Fields.Count] = () => null,
-                [Fields.Tiles] = () => null,
-                [Fields.BootGlyphSealLocked] = () => null,
-                [Fields.BootGlyphSealReady] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Collider, Enabled, Name, Position, Size, Count, Tiles, BootGlyphSealLocked, BootGlyphSealReady);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Collider] = () => Collider,
-                [Fields.Enabled] = () => Enabled,
-                [Fields.Name] = () => Name,
-                [Fields.Position] = () => Position,
-                [Fields.Size] = () => Size,
-                [Fields.Count] = () => Count,
-                [Fields.Tiles] = () => Tiles,
-                [Fields.BootGlyphSealLocked] = () => BootGlyphSealLocked,
-                [Fields.BootGlyphSealReady] = () => BootGlyphSealReady,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

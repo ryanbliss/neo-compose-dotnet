@@ -650,180 +650,98 @@ namespace NeoCompose.Tests.ReferenceParity
         {
             private Fields() {}
 
-            public static readonly NeoField<int> Count = new("Count");
+            public static readonly NeoField<int> Count = new("Count", static owner => ((Gauge)owner).Count);
 
-            public static readonly NeoField<int> Other = new("Other");
+            public static readonly NeoField<int> Other = new("Other", static owner => ((Gauge)owner).Other);
 
-            public static readonly NeoField<int> Fixed = new("Fixed");
+            public static readonly NeoField<int> Fixed = new("Fixed", static owner => ((Gauge)owner).Fixed);
 
-            public static readonly NeoField<string> Label = new("Label");
+            public static readonly NeoField<string> Label = new("Label", static owner => ((Gauge)owner).Label, localized: true);
 
-            public static readonly NeoField<NeoVector2> Spot = new("Spot");
+            public static readonly NeoField<NeoVector2> Spot = new("Spot", static owner => ((Gauge)owner).Spot);
 
-            public static readonly NeoField<Mood> Feel = new("Feel");
+            public static readonly NeoField<Mood> Feel = new("Feel", static owner => ((Gauge)owner).Feel);
 
-            public static readonly NeoField<NeoReference<int>> A = new("A");
+            public static readonly NeoField<NeoReference<int>> A = new("A", static owner => ((Gauge)owner).A);
 
-            public static readonly NeoField<NeoReference<NeoReference<int>>> RR = new("RR");
+            public static readonly NeoField<NeoReference<NeoReference<int>>> RR = new("RR", static owner => ((Gauge)owner).RR);
 
-            public static readonly NeoField<NeoReference<Vector2>> At = new("At");
+            public static readonly NeoField<NeoReference<Vector2>> At = new("At", static owner => ((Gauge)owner).At);
 
-            public static readonly NeoField<NeoReference<Mood>> FeelRef = new("FeelRef");
+            public static readonly NeoField<NeoReference<Mood>> FeelRef = new("FeelRef", static owner => ((Gauge)owner).FeelRef);
 
-            public static readonly NeoField<NeoList<int>> Xs = new("Xs");
+            public static readonly NeoField<NeoList<int>> Xs = new("Xs", static owner => ((Gauge)owner).Xs);
 
-            public static readonly NeoField<NeoList<int>> Ys = new("Ys");
+            public static readonly NeoField<NeoList<int>> Ys = new("Ys", static owner => ((Gauge)owner).Ys);
 
-            public static readonly NeoField<NeoReadOnlyList<int>> XsRef = new("XsRef");
+            public static readonly NeoField<NeoReadOnlyList<int>> XsRef = new("XsRef", static owner => ((Gauge)owner).XsRef);
 
-            public static readonly NeoField<NeoLookupSet<NeoReference<int>>> Picks = new("Picks");
+            public static readonly NeoField<NeoLookupSet<NeoReference<int>>> Picks = new("Picks", static owner => ((Gauge)owner).Picks);
 
-            public static readonly NeoField<INeoReadOnlySet<NeoReference<int>>> Chosen = new("Chosen");
+            public static readonly NeoField<INeoReadOnlySet<NeoReference<int>>> Chosen = new("Chosen", static owner => ((Gauge)owner).Chosen);
 
-            public static readonly NeoField<NeoReference<int>?> Pick = new("Pick");
+            public static readonly NeoField<NeoReference<int>?> Pick = new("Pick", static owner => ((Gauge)owner).Pick);
 
-            public static readonly NeoField<NeoReference<int>?> Held = new("Held");
+            public static readonly NeoField<NeoReference<int>?> Held = new("Held", static owner => ((Gauge)owner).Held);
 
-            public static readonly NeoField<NeoReference<int>> Pinned = new("Pinned");
+            public static readonly NeoField<NeoReference<int>> Pinned = new("Pinned", static owner => ((Gauge)owner).Pinned);
 
-            public static readonly NeoField<NeoReference<string>?> LabelRef = new("LabelRef");
+            public static readonly NeoField<NeoReference<string>?> LabelRef = new("LabelRef", static owner => ((Gauge)owner).LabelRef);
 
-            public static readonly NeoField<NeoList<NeoReference<int>>> RefList = new("RefList");
+            public static readonly NeoField<NeoList<NeoReference<int>>> RefList = new("RefList", static owner => ((Gauge)owner).RefList);
 
-            public static readonly NeoField<NeoDictionary<NeoReference<int>>> RefMap = new("RefMap");
+            public static readonly NeoField<NeoDictionary<NeoReference<int>>> RefMap = new("RefMap", static owner => ((Gauge)owner).RefMap);
 
-            public static readonly NeoField<NeoDictionary<int>> Scores = new("Scores");
+            public static readonly NeoField<NeoDictionary<int>> Scores = new("Scores", static owner => ((Gauge)owner).Scores);
 
-            public static readonly NeoField<NeoReadOnlyDictionary<int>?> ScoresRef = new("ScoresRef");
+            public static readonly NeoField<NeoReadOnlyDictionary<int>?> ScoresRef = new("ScoresRef", static owner => ((Gauge)owner).ScoresRef);
 
-            public static readonly NeoField<Tally> T = new("T");
+            public static readonly NeoField<Tally> T = new("T", static owner => ((Gauge)owner).T);
 
-            public static readonly NeoField<IReadOnlyTally?> TRef = new("TRef");
+            public static readonly NeoField<IReadOnlyTally?> TRef = new("TRef", static owner => ((Gauge)owner).TRef);
 
-            public static readonly NeoField<NeoList<IReadOnlyTally>> TRefs = new("TRefs");
+            public static readonly NeoField<NeoList<IReadOnlyTally>> TRefs = new("TRefs", static owner => ((Gauge)owner).TRefs);
 
-            public static readonly NeoField<Box<NeoReference<int>>?> BoxRef = new("BoxRef");
+            public static readonly NeoField<Box<NeoReference<int>>?> BoxRef = new("BoxRef", static owner => ((Gauge)owner).BoxRef);
 
-            public static readonly NeoField<NeoVariant<Critter>?> Kind = new("Kind");
+            public static readonly NeoField<NeoVariant<Critter>?> Kind = new("Kind", static owner => ((Gauge)owner).Kind);
 
-            public static readonly NeoField<NeoReference<NeoVariant<Critter>?>?> KindRef = new("KindRef");
+            public static readonly NeoField<NeoReference<NeoVariant<Critter>?>?> KindRef = new("KindRef", static owner => ((Gauge)owner).KindRef);
 
-            public static readonly NeoField<Tally> Packed = new("Packed");
+            public static readonly NeoField<Tally> Packed = new("Packed", static owner => ((Gauge)owner).Packed);
 
-            public static readonly NeoField<NeoList<Tally>> Tallies = new("Tallies");
+            public static readonly NeoField<NeoList<Tally>> Tallies = new("Tallies", static owner => ((Gauge)owner).Tallies);
 
-            public static readonly NeoField<NeoList<NeoReference<int>>> Bag = new("Bag");
+            public static readonly NeoField<NeoList<NeoReference<int>>> Bag = new("Bag", static owner => ((Gauge)owner).Bag);
 
-            public static readonly NeoField<int> Doubled = new("Doubled");
+            public static readonly NeoField<int> Doubled = new("Doubled", static owner => ((Gauge)owner).Doubled);
 
-            public static readonly NeoField<int> Heard = new("Heard");
-        }
+            public static readonly NeoField<int> Heard = new("Heard", static owner => ((Gauge)owner).Heard);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Count] = () => null,
-                [Fields.Other] = () => null,
-                [Fields.Fixed] = () => null,
-                [Fields.Label] = () => node.Get<NeoMemberString>("Label").TextId,
-                [Fields.Spot] = () => null,
-                [Fields.Feel] = () => null,
-                [Fields.A] = () => null,
-                [Fields.RR] = () => null,
-                [Fields.At] = () => null,
-                [Fields.FeelRef] = () => null,
-                [Fields.Xs] = () => null,
-                [Fields.Ys] = () => null,
-                [Fields.XsRef] = () => null,
-                [Fields.Picks] = () => null,
-                [Fields.Chosen] = () => null,
-                [Fields.Pick] = () => null,
-                [Fields.Held] = () => null,
-                [Fields.Pinned] = () => null,
-                [Fields.LabelRef] = () => null,
-                [Fields.RefList] = () => null,
-                [Fields.RefMap] = () => null,
-                [Fields.Scores] = () => null,
-                [Fields.ScoresRef] = () => null,
-                [Fields.T] = () => null,
-                [Fields.TRef] = () => null,
-                [Fields.TRefs] = () => null,
-                [Fields.BoxRef] = () => null,
-                [Fields.Kind] = () => null,
-                [Fields.KindRef] = () => null,
-                [Fields.Packed] = () => null,
-                [Fields.Tallies] = () => null,
-                [Fields.Bag] = () => null,
-                [Fields.Doubled] = () => null,
-                [Fields.Heard] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Count, Other, Fixed, Label, Spot, Feel, A, RR, At, FeelRef, Xs, Ys, XsRef, Picks, Chosen, Pick, Held, Pinned, LabelRef, RefList, RefMap, Scores, ScoresRef, T, TRef, TRefs, BoxRef, Kind, KindRef, Packed, Tallies, Bag, Doubled, Heard);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Count] = () => Count,
-                [Fields.Other] = () => Other,
-                [Fields.Fixed] = () => Fixed,
-                [Fields.Label] = () => Label,
-                [Fields.Spot] = () => Spot,
-                [Fields.Feel] = () => Feel,
-                [Fields.A] = () => A,
-                [Fields.RR] = () => RR,
-                [Fields.At] = () => At,
-                [Fields.FeelRef] = () => FeelRef,
-                [Fields.Xs] = () => Xs,
-                [Fields.Ys] = () => Ys,
-                [Fields.XsRef] = () => XsRef,
-                [Fields.Picks] = () => Picks,
-                [Fields.Chosen] = () => Chosen,
-                [Fields.Pick] = () => Pick,
-                [Fields.Held] = () => Held,
-                [Fields.Pinned] = () => Pinned,
-                [Fields.LabelRef] = () => LabelRef,
-                [Fields.RefList] = () => RefList,
-                [Fields.RefMap] = () => RefMap,
-                [Fields.Scores] = () => Scores,
-                [Fields.ScoresRef] = () => ScoresRef,
-                [Fields.T] = () => T,
-                [Fields.TRef] = () => TRef,
-                [Fields.TRefs] = () => TRefs,
-                [Fields.BoxRef] = () => BoxRef,
-                [Fields.Kind] = () => Kind,
-                [Fields.KindRef] = () => KindRef,
-                [Fields.Packed] = () => Packed,
-                [Fields.Tallies] = () => Tallies,
-                [Fields.Bag] = () => Bag,
-                [Fields.Doubled] = () => Doubled,
-                [Fields.Heard] = () => Heard,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

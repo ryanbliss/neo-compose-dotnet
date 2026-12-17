@@ -245,80 +245,48 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             private Fields() {}
 
-            public static readonly NeoField<Art> Art = new("Art");
+            public static readonly NeoField<IReadOnlyArt> Art = new("Art", static owner => ((Assets)owner).Art);
 
-            public static readonly NeoField<Audio> Audio = new("Audio");
+            public static readonly NeoField<IReadOnlyAudio> Audio = new("Audio", static owner => ((Assets)owner).Audio);
 
-            public static readonly NeoField<ComputedText> Computed = new("Computed");
+            public static readonly NeoField<IReadOnlyComputedText> Computed = new("Computed", static owner => ((Assets)owner).Computed);
 
-            public static readonly NeoField<NeoList<Item>> Items = new("Items");
+            public static readonly NeoField<NeoReadOnlyList<IReadOnlyItem>> Items = new("Items", static owner => ((Assets)owner).Items);
 
-            public static readonly NeoField<LookupContainer> LookupContainer = new("LookupContainer");
+            public static readonly NeoField<IReadOnlyLookupContainer> LookupContainer = new("LookupContainer", static owner => ((Assets)owner).LookupContainer);
 
-            public static readonly NeoField<NeoList<Outpost>> Outposts = new("Outposts");
+            public static readonly NeoField<NeoReadOnlyList<IReadOnlyOutpost>> Outposts = new("Outposts", static owner => ((Assets)owner).Outposts);
 
-            public static readonly NeoField<OldConsoleLandingGrid> ScreenshotEmptyGrid = new("ScreenshotEmptyGrid");
+            public static readonly NeoField<IReadOnlyOldConsoleLandingGrid> ScreenshotEmptyGrid = new("ScreenshotEmptyGrid", static owner => ((Assets)owner).ScreenshotEmptyGrid);
 
-            public static readonly NeoField<NeoList<NeoSortingLayer>> SortingLayers = new("SortingLayers");
+            public static readonly NeoField<NeoReadOnlyList<IReadOnlyNeoSortingLayer>> SortingLayers = new("SortingLayers", static owner => ((Assets)owner).SortingLayers);
 
-            public static readonly NeoField<Worlds> Worlds = new("Worlds");
-        }
+            public static readonly NeoField<IReadOnlyWorlds> Worlds = new("Worlds", static owner => ((Assets)owner).Worlds);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Art] = () => null,
-                [Fields.Audio] = () => null,
-                [Fields.Computed] = () => null,
-                [Fields.Items] = () => null,
-                [Fields.LookupContainer] = () => null,
-                [Fields.Outposts] = () => null,
-                [Fields.ScreenshotEmptyGrid] = () => null,
-                [Fields.SortingLayers] = () => null,
-                [Fields.Worlds] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Art, Audio, Computed, Items, LookupContainer, Outposts, ScreenshotEmptyGrid, SortingLayers, Worlds);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Art] = () => Art,
-                [Fields.Audio] = () => Audio,
-                [Fields.Computed] = () => Computed,
-                [Fields.Items] = () => Items,
-                [Fields.LookupContainer] = () => LookupContainer,
-                [Fields.Outposts] = () => Outposts,
-                [Fields.ScreenshotEmptyGrid] = () => ScreenshotEmptyGrid,
-                [Fields.SortingLayers] = () => SortingLayers,
-                [Fields.Worlds] = () => Worlds,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

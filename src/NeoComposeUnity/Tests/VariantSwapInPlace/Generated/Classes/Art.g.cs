@@ -249,108 +249,62 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             private Fields() {}
 
-            public static readonly NeoField<bool> Enabled = new("Enabled");
+            public static readonly NeoField<bool> Enabled = new("Enabled", static owner => ((Art)owner).Enabled);
 
-            public static readonly NeoField<NeoVector3> Size = new("Size");
+            public static readonly NeoField<NeoVector3> Size = new("Size", static owner => ((Art)owner).Size);
 
-            public static readonly NeoField<NeoReference<Sprite?>> Sprite = new("Sprite");
+            public static readonly NeoField<NeoReference<Sprite?>> Sprite = new("Sprite", static owner => ((Art)owner).Sprite);
 
-            public static readonly NeoField<bool> FlipX = new("FlipX");
+            public static readonly NeoField<bool> FlipX = new("FlipX", static owner => ((Art)owner).FlipX);
 
-            public static readonly NeoField<bool> FlipY = new("FlipY");
+            public static readonly NeoField<bool> FlipY = new("FlipY", static owner => ((Art)owner).FlipY);
 
-            public static readonly NeoField<NeoSpriteMaskInteraction> MaskInteraction = new("MaskInteraction");
+            public static readonly NeoField<NeoSpriteMaskInteraction> MaskInteraction = new("MaskInteraction", static owner => ((Art)owner).MaskInteraction);
 
             internal static readonly NeoField<int?> BaseSortingOrder = new("BaseSortingOrder");
 
-            public static readonly NeoField<int?> SortingOrder = new("SortingOrder");
+            public static readonly NeoField<int?> SortingOrder = new("SortingOrder", static owner => ((Art)owner).SortingOrder);
 
-            public static readonly NeoField<NeoCollider?> Collider = new("Collider");
+            public static readonly NeoField<NeoCollider?> Collider = new("Collider", static owner => ((Art)owner).Collider);
 
-            public static readonly NeoField<string> Name = new("Name");
+            public static readonly NeoField<string> Name = new("Name", static owner => ((Art)owner).Name);
 
-            public static readonly NeoField<NeoVector3> Position = new("Position");
+            public static readonly NeoField<NeoVector3> Position = new("Position", static owner => ((Art)owner).Position);
 
-            public static readonly NeoField<Vector2Int> Cell = new("Cell");
+            public static readonly NeoField<Vector2Int> Cell = new("Cell", static owner => ((Art)owner).Cell);
 
             internal static readonly NeoField<NeoList<NeoObjectBase>> Children = new("Children");
 
-            public static readonly NeoField<int> Count = new("Count");
+            public static readonly NeoField<int> Count = new("Count", static owner => ((Art)owner).Count);
 
-            public static readonly NeoField<Vector2Int?> GridCell = new("GridCell");
+            public static readonly NeoField<Vector2Int?> GridCell = new("GridCell", static owner => ((Art)owner).GridCell);
 
-            public static readonly NeoField<NeoList<NeoPlacementTile>> PlacementTiles = new("PlacementTiles");
-        }
+            public static readonly NeoField<NeoList<NeoPlacementTile>> PlacementTiles = new("PlacementTiles", static owner => ((Art)owner).PlacementTiles);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Enabled] = () => null,
-                [Fields.Size] = () => null,
-                [Fields.Sprite] = () => null,
-                [Fields.FlipX] = () => null,
-                [Fields.FlipY] = () => null,
-                [Fields.MaskInteraction] = () => null,
-                [Fields.BaseSortingOrder] = () => null,
-                [Fields.SortingOrder] = () => null,
-                [Fields.Collider] = () => null,
-                [Fields.Name] = () => null,
-                [Fields.Position] = () => null,
-                [Fields.Cell] = () => null,
-                [Fields.Children] = () => null,
-                [Fields.Count] = () => null,
-                [Fields.GridCell] = () => null,
-                [Fields.PlacementTiles] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Enabled, Size, Sprite, FlipX, FlipY, MaskInteraction, SortingOrder, Collider, Name, Position, Cell, Count, GridCell, PlacementTiles);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Enabled] = () => Enabled,
-                [Fields.Size] = () => Size,
-                [Fields.Sprite] = () => Sprite,
-                [Fields.FlipX] = () => FlipX,
-                [Fields.FlipY] = () => FlipY,
-                [Fields.MaskInteraction] = () => MaskInteraction,
-                [Fields.BaseSortingOrder] = () => BaseSortingOrder,
-                [Fields.SortingOrder] = () => SortingOrder,
-                [Fields.Collider] = () => Collider,
-                [Fields.Name] = () => Name,
-                [Fields.Position] = () => Position,
-                [Fields.Cell] = () => Cell,
-                [Fields.Children] = () => Children,
-                [Fields.Count] = () => Count,
-                [Fields.GridCell] = () => GridCell,
-                [Fields.PlacementTiles] = () => PlacementTiles,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

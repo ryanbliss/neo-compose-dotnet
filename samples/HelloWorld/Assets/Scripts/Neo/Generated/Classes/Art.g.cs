@@ -224,80 +224,48 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoSprite> FirstWorldIconSprite = new("FirstWorldIconSprite");
+            public static readonly NeoField<NeoReadOnlySprite> FirstWorldIconSprite = new("FirstWorldIconSprite", static owner => ((Art)owner).FirstWorldIconSprite);
 
-            public static readonly NeoField<AnimationInfo?> FlareAnimation = new("FlareAnimation");
+            public static readonly NeoField<IReadOnlyAnimationInfo?> FlareAnimation = new("FlareAnimation", static owner => ((Art)owner).FlareAnimation);
 
-            public static readonly NeoField<NeoSprite> FlareStaticSprite = new("FlareStaticSprite");
+            public static readonly NeoField<NeoReadOnlySprite> FlareStaticSprite = new("FlareStaticSprite", static owner => ((Art)owner).FlareStaticSprite);
 
-            public static readonly NeoField<NeoSprite> JupiterSprite = new("JupiterSprite");
+            public static readonly NeoField<NeoReadOnlySprite> JupiterSprite = new("JupiterSprite", static owner => ((Art)owner).JupiterSprite);
 
-            public static readonly NeoField<NeoSprite> SaturnSprite = new("SaturnSprite");
+            public static readonly NeoField<NeoReadOnlySprite> SaturnSprite = new("SaturnSprite", static owner => ((Art)owner).SaturnSprite);
 
-            public static readonly NeoField<AnimationInfo?> ShipAnimation = new("ShipAnimation");
+            public static readonly NeoField<IReadOnlyAnimationInfo?> ShipAnimation = new("ShipAnimation", static owner => ((Art)owner).ShipAnimation);
 
-            public static readonly NeoField<NeoSprite> ShipSprite = new("ShipSprite");
+            public static readonly NeoField<NeoReadOnlySprite> ShipSprite = new("ShipSprite", static owner => ((Art)owner).ShipSprite);
 
-            public static readonly NeoField<NeoSprite> SunSprite = new("SunSprite");
+            public static readonly NeoField<NeoReadOnlySprite> SunSprite = new("SunSprite", static owner => ((Art)owner).SunSprite);
 
-            public static readonly NeoField<NeoSprite> VaultPlaqueSprite = new("VaultPlaqueSprite");
-        }
+            public static readonly NeoField<NeoReadOnlySprite> VaultPlaqueSprite = new("VaultPlaqueSprite", static owner => ((Art)owner).VaultPlaqueSprite);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.FirstWorldIconSprite] = () => null,
-                [Fields.FlareAnimation] = () => null,
-                [Fields.FlareStaticSprite] = () => null,
-                [Fields.JupiterSprite] = () => null,
-                [Fields.SaturnSprite] = () => null,
-                [Fields.ShipAnimation] = () => null,
-                [Fields.ShipSprite] = () => null,
-                [Fields.SunSprite] = () => null,
-                [Fields.VaultPlaqueSprite] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(FirstWorldIconSprite, FlareAnimation, FlareStaticSprite, JupiterSprite, SaturnSprite, ShipAnimation, ShipSprite, SunSprite, VaultPlaqueSprite);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.FirstWorldIconSprite] = () => FirstWorldIconSprite,
-                [Fields.FlareAnimation] = () => FlareAnimation,
-                [Fields.FlareStaticSprite] = () => FlareStaticSprite,
-                [Fields.JupiterSprite] = () => JupiterSprite,
-                [Fields.SaturnSprite] = () => SaturnSprite,
-                [Fields.ShipAnimation] = () => ShipAnimation,
-                [Fields.ShipSprite] = () => ShipSprite,
-                [Fields.SunSprite] = () => SunSprite,
-                [Fields.VaultPlaqueSprite] = () => VaultPlaqueSprite,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
 
         int INeoTileSpriteSource.SpriteCount => 7;

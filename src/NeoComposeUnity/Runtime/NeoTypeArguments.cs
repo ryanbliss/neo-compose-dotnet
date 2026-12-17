@@ -10,6 +10,63 @@ using UnityEngine;
 
 namespace NeoCompose.Runtime
 {
+    /// <summary>One generated project's type IDs and lazily built reverse indexes.</summary>
+    public sealed class NeoTypeCatalog
+    {
+        private static readonly IReadOnlyDictionary<Type, string> NoTypes = new Dictionary<Type, string>();
+        internal static readonly NeoTypeCatalog Empty = new(NoTypes, null, NoTypes);
+        private readonly IReadOnlyDictionary<Type, string> classes;
+        private readonly IReadOnlyDictionary<Type, string> additional;
+        internal readonly IReadOnlyDictionary<Type, string> Enums;
+        internal readonly IReadOnlyDictionary<Type, string> Interfaces;
+        private volatile Dictionary<string, Type>? classesById;
+        private volatile Dictionary<string, Type>? enumsById;
+        private volatile Dictionary<string, Type>? interfacesById;
+
+        /// <summary>The supplied maps must remain unchanged for the lifetime of the catalog.</summary>
+        public NeoTypeCatalog(IReadOnlyDictionary<Type, string> classes,
+            IReadOnlyDictionary<Type, string>? additionalClasses, IReadOnlyDictionary<Type, string> enums,
+            IReadOnlyDictionary<Type, string>? interfaces = null)
+        {
+            this.classes = classes;
+            additional = additionalClasses ?? NoTypes;
+            Enums = enums;
+            Interfaces = interfaces ?? NoTypes;
+        }
+
+        internal bool TryGetClassId(Type type, out string id) =>
+            classes.TryGetValue(type, out id!) || additional.TryGetValue(type, out id!);
+
+        internal bool TryGetEnumType(string id, out Type type) =>
+            (enumsById ??= Index(Enums)).TryGetValue(id, out type!);
+
+        internal bool TryGetInterfaceType(string id, out Type type) =>
+            (interfacesById ??= Index(Interfaces)).TryGetValue(id, out type!);
+
+        internal bool TryGetClassType(string id, out Type type) =>
+            (classesById ??= Index(classes, additional)).TryGetValue(id, out type!);
+
+        private static Dictionary<string, Type> Index(IReadOnlyDictionary<Type, string> ids,
+            IReadOnlyDictionary<Type, string>? extra = null)
+        {
+            var index = new Dictionary<string, Type>(ids.Count, StringComparer.Ordinal);
+            Add(ids);
+            if (extra is not null)
+                Add(extra);
+            return index;
+
+            void Add(IReadOnlyDictionary<Type, string> entries)
+            {
+                foreach (var pair in entries)
+                {
+                    // Concrete classes win over read-only interfaces with the same ID.
+                    if (!index.TryAdd(pair.Value, pair.Key) && !pair.Key.IsInterface)
+                        index[pair.Value] = pair.Key;
+                }
+            }
+        }
+    }
+
     /// <summary>
     /// P110 §7.2. Maps a C# type argument to the NeoScript type a generic
     /// function binds. It only inspects <see cref="Type"/>, so it is AOT-safe.
@@ -34,12 +91,7 @@ namespace NeoCompose.Runtime
 
         private readonly Dictionary<Type, TypeInfo> cache = new();
         private readonly Dictionary<Type, TypeInfo[]> tables = new();
-        private IReadOnlyDictionary<Type, string> classIds = new Dictionary<Type, string>();
-        private IReadOnlyDictionary<Type, string> enumIds = new Dictionary<Type, string>();
-        private IReadOnlyDictionary<Type, string> interfaceIds = new Dictionary<Type, string>();
-        private Dictionary<string, Type>? classesById;
-        private Dictionary<string, Type>? enumsById;
-        private Dictionary<string, Type>? interfacesById;
+        private NeoTypeCatalog catalog = NeoTypeCatalog.Empty;
 
         internal int RegistrationRevision
         {
@@ -61,41 +113,36 @@ namespace NeoCompose.Runtime
             IReadOnlyDictionary<Type, string> enumIds,
             IReadOnlyDictionary<Type, string>? interfaceIds = null)
         {
-            this.classIds = classIds;
-            this.enumIds = enumIds;
-            this.interfaceIds = interfaceIds ?? new Dictionary<Type, string>();
-            classesById = enumsById = interfacesById = null;
+            Register(new NeoTypeCatalog(classIds, null, enumIds, interfaceIds));
+        }
+
+        /// <summary>Shares the generated project's immutable type maps across clients.</summary>
+        public void Register(NeoTypeCatalog types)
+        {
+            catalog = types ?? throw new ArgumentNullException(nameof(types));
             RegistrationRevision++;
             cache.Clear();
             tables.Clear();
         }
 
-        /// <summary>The CLR enum registered for <paramref name="enumId"/>.</summary>
-        internal bool TryGetEnumType(string enumId, out Type type) =>
-            (enumsById ??= IndexTypes(enumIds)).TryGetValue(enumId, out type!);
-
-        /// <summary>The CLR class registered for <paramref name="classId"/>; a generic class's definition.</summary>
-        internal bool TryGetClassType(string classId, out Type type) =>
-            (classesById ??= IndexTypes(classIds)).TryGetValue(classId, out type!);
-
-        /// <summary>The CLR interface registered for <paramref name="interfaceId"/>; a generic interface's definition.</summary>
-        internal bool TryGetInterfaceType(string interfaceId, out Type type) =>
-            (interfacesById ??= IndexTypes(interfaceIds)).TryGetValue(interfaceId, out type!);
+        internal bool TryGetEnumType(string id, out Type type) => catalog.TryGetEnumType(id, out type);
+        internal bool TryGetClassType(string id, out Type type) => catalog.TryGetClassType(id, out type);
+        internal bool TryGetInterfaceType(string id, out Type type) => catalog.TryGetInterfaceType(id, out type);
 
         /// <summary>The registered CLR enum or class type for <paramref name="type"/>'s id, as <see cref="Map"/> reads it.</summary>
         internal bool TryGetId(Type type, out MemberKind kind, out string id)
         {
-            if (classIds.TryGetValue(type, out id!))
+            if (catalog.TryGetClassId(type, out id!))
             {
                 kind = MemberKind.Class;
                 return true;
             }
-            if (enumIds.TryGetValue(type, out id!))
+            if (catalog.Enums.TryGetValue(type, out id!))
             {
                 kind = MemberKind.Enum;
                 return true;
             }
-            if (interfaceIds.TryGetValue(type, out id!))
+            if (catalog.Interfaces.TryGetValue(type, out id!))
             {
                 kind = MemberKind.Interface;
                 return true;
@@ -103,21 +150,6 @@ namespace NeoCompose.Runtime
             kind = MemberKind.Unknown;
             id = "";
             return false;
-        }
-
-        // Build only the requested index. A generated read-only interface and
-        // its concrete class can share an id, with the concrete type taking precedence.
-        private static Dictionary<string, Type> IndexTypes(IReadOnlyDictionary<Type, string> ids)
-        {
-            var types = new Dictionary<string, Type>(ids.Count, StringComparer.Ordinal);
-            foreach (var pair in ids)
-            {
-                if (pair.Key.IsInterface)
-                    types.TryAdd(pair.Value, pair.Key);
-                else
-                    types[pair.Value] = pair.Key;
-            }
-            return types;
         }
 
         /// <summary><typeparamref name="T"/>'s NeoScript type, cached per type.</summary>
@@ -166,11 +198,11 @@ namespace NeoCompose.Runtime
 
         private TypeInfo Map(Type type)
         {
-            if (classIds.TryGetValue(type, out string? classId))
+            if (catalog.TryGetClassId(type, out string? classId))
                 return new ClassTypeInfo { type = MemberKind.Class, classId = classId, required = true };
-            if (enumIds.TryGetValue(type, out string? enumId))
+            if (catalog.Enums.TryGetValue(type, out string? enumId))
                 return new EnumTypeInfo { type = MemberKind.Enum, enumId = enumId, required = true };
-            if (interfaceIds.TryGetValue(type, out string? interfaceId))
+            if (catalog.Interfaces.TryGetValue(type, out string? interfaceId))
                 return new InterfaceTypeInfo { type = MemberKind.Interface, interfaceId = interfaceId, required = true };
             if (PrimitiveKinds.TryGetValue(type, out MemberKind kind))
                 return new PrimitiveTypeInfo { type = kind, required = true };
@@ -202,7 +234,7 @@ namespace NeoCompose.Runtime
                         keyTypeInfo = Of(arguments[0]),
                         entryTypeInfo = Of(arguments[1])
                     });
-                if (interfaceIds.TryGetValue(definition, out string? genericInterfaceId))
+                if (catalog.Interfaces.TryGetValue(definition, out string? genericInterfaceId))
                     return ConstructedInterface(type, genericInterfaceId, arguments);
                 if (definition == typeof(IReadOnlyList<>))
                 {

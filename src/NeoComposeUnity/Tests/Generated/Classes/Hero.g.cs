@@ -306,72 +306,44 @@ namespace Assets.Scripts.Neo
         {
             private Fields() {}
 
-            public static readonly NeoField<string?> Name = new("Name");
+            public static readonly NeoField<string?> Name = new("Name", static owner => ((Hero)owner).Name, localized: true);
 
-            public static readonly NeoField<int?> Health = new("Health");
+            public static readonly NeoField<int?> Health = new("Health", static owner => ((Hero)owner).Health);
 
-            public static readonly NeoField<int> BaseDamage = new("BaseDamage");
+            public static readonly NeoField<int> BaseDamage = new("BaseDamage", static owner => ((Hero)owner).BaseDamage);
 
-            public static readonly NeoField<NeoVector3> Position = new("Position");
+            public static readonly NeoField<NeoVector3> Position = new("Position", static owner => ((Hero)owner).Position);
 
-            public static readonly NeoField<NeoVector3Int?> GridCell = new("GridCell");
+            public static readonly NeoField<NeoVector3Int?> GridCell = new("GridCell", static owner => ((Hero)owner).GridCell);
 
-            public static readonly NeoField<NeoList<NeoVector3>?> Path = new("Path");
+            public static readonly NeoField<NeoList<NeoVector3>?> Path = new("Path", static owner => ((Hero)owner).Path);
 
-            public static readonly NeoField<NeoDictionary<Element, string?>> ElementAffinity = new("ElementAffinity");
-        }
+            public static readonly NeoField<NeoDictionary<Element, string?>> ElementAffinity = new("ElementAffinity", static owner => ((Hero)owner).ElementAffinity);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Name] = () => node.Get<NeoMemberString>("Name").TextId,
-                [Fields.Health] = () => null,
-                [Fields.BaseDamage] = () => null,
-                [Fields.Position] = () => null,
-                [Fields.GridCell] = () => null,
-                [Fields.Path] = () => null,
-                [Fields.ElementAffinity] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Name, Health, BaseDamage, Position, GridCell, Path, ElementAffinity);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Name] = () => Name,
-                [Fields.Health] = () => Health,
-                [Fields.BaseDamage] = () => BaseDamage,
-                [Fields.Position] = () => Position,
-                [Fields.GridCell] = () => GridCell,
-                [Fields.Path] = () => Path,
-                [Fields.ElementAffinity] = () => ElementAffinity,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

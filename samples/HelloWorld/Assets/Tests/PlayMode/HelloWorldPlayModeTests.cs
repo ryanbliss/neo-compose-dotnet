@@ -116,7 +116,8 @@ namespace HelloWorld.Assets.Tests.PlayMode
                 ?? throw new AssertionException("The root save member must declare its class.");
             var rootSaveClass = schema.classes[rootSaveClassId];
             Assert.AreEqual("Save", rootSaveClass.name);
-            Assert.IsTrue(rootSaveClass.schema.TryGetValue("Bits", out var bitsMemberId));
+            if (!rootSaveClass.schema.TryGetValue("Bits", out var bitsMemberId))
+                throw new AssertionException("The root save class must declare Bits.");
 
             var bitsMember = schema.members[bitsMemberId];
             Assert.AreEqual("Bits", bitsMember.name);

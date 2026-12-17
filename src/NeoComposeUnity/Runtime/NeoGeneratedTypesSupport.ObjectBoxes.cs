@@ -1159,7 +1159,7 @@ namespace NeoCompose.Runtime
                 {
                     if (family != typeof(NeoEnumSet<>))
                         return null;
-                    NeoEnumBindings.For(entry)?.BindCodecs();
+                    NeoEnumBindings.For(entry)?.BindBox();
                     if (!boxViews.TryGetValue((family, entry, key), out pair))
                         return null;
                 }

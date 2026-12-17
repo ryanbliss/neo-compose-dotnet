@@ -218,72 +218,44 @@ namespace NeoCompose.Tests.InterfaceParity
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoSmartTileCollider> Collider = new("Collider");
+            public static readonly NeoField<NeoSmartTileCollider> Collider = new("Collider", static owner => ((NeoSmartTileRule)owner).Collider);
 
-            public static readonly NeoField<float> MaxAnimationSpeed = new("MaxAnimationSpeed");
+            public static readonly NeoField<float> MaxAnimationSpeed = new("MaxAnimationSpeed", static owner => ((NeoSmartTileRule)owner).MaxAnimationSpeed);
 
-            public static readonly NeoField<float> MinAnimationSpeed = new("MinAnimationSpeed");
+            public static readonly NeoField<float> MinAnimationSpeed = new("MinAnimationSpeed", static owner => ((NeoSmartTileRule)owner).MinAnimationSpeed);
 
-            public static readonly NeoField<NeoList<NeoSmartTileNeighbor>> Neighbors = new("Neighbors");
+            public static readonly NeoField<NeoReadOnlyList<IReadOnlyNeoSmartTileNeighbor>> Neighbors = new("Neighbors", static owner => ((NeoSmartTileRule)owner).Neighbors);
 
-            public static readonly NeoField<NeoSmartTileOutput> Output = new("Output");
+            public static readonly NeoField<NeoSmartTileOutput> Output = new("Output", static owner => ((NeoSmartTileRule)owner).Output);
 
-            public static readonly NeoField<NeoSmartTileTransform> RuleTransform = new("RuleTransform");
+            public static readonly NeoField<NeoSmartTileTransform> RuleTransform = new("RuleTransform", static owner => ((NeoSmartTileRule)owner).RuleTransform);
 
-            public static readonly NeoField<NeoList<Sprite?>> Sprites = new("Sprites");
-        }
+            public static readonly NeoField<NeoReadOnlyList<Sprite?>> Sprites = new("Sprites", static owner => ((NeoSmartTileRule)owner).Sprites);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Collider] = () => null,
-                [Fields.MaxAnimationSpeed] = () => null,
-                [Fields.MinAnimationSpeed] = () => null,
-                [Fields.Neighbors] = () => null,
-                [Fields.Output] = () => null,
-                [Fields.RuleTransform] = () => null,
-                [Fields.Sprites] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Collider, MaxAnimationSpeed, MinAnimationSpeed, Neighbors, Output, RuleTransform, Sprites);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Collider] = () => Collider,
-                [Fields.MaxAnimationSpeed] = () => MaxAnimationSpeed,
-                [Fields.MinAnimationSpeed] = () => MinAnimationSpeed,
-                [Fields.Neighbors] = () => Neighbors,
-                [Fields.Output] = () => Output,
-                [Fields.RuleTransform] = () => RuleTransform,
-                [Fields.Sprites] = () => Sprites,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

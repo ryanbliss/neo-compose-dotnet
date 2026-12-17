@@ -154,52 +154,34 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             private Fields() {}
 
-            public static readonly NeoField<int> Lives = new("Lives");
+            public static readonly NeoField<int> Lives = new("Lives", static owner => ((G31ObjCat)owner).Lives);
 
-            public static readonly NeoField<NeoList<int>> Toys = new("Toys");
-        }
+            public static readonly NeoField<NeoList<int>> Toys = new("Toys", static owner => ((G31ObjCat)owner).Toys);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Lives] = () => null,
-                [Fields.Toys] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Lives, Toys);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Lives] = () => Lives,
-                [Fields.Toys] = () => Toys,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

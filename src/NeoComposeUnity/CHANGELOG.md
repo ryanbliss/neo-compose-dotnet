@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.91.0] - 2026-12-16
+
+- Upgrade to CLI 0.109.0 and regenerate the Unity project. Generated field tokens now carry typed readers and localization metadata. Their types match the public getters, including read-only collections. Whole-object subscriptions take a shared `NeoFieldSet`.
+- Generated wrappers stay cached when unrelated values change. Project clients share a `NeoTypeCatalog` and its reverse indexes. Enum codecs initialize only the requested projection.
+
 ## [0.90.0] - 2026-12-16
 
 - Upgrade to CLI 0.108.0 and regenerate the Unity project. Generated projects register once per domain. Single-parameter class factories use their argument directly, and reads reuse the stored type binding.

@@ -124,64 +124,40 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Name = new("Name");
+            public static readonly NeoField<string> Name = new("Name", static owner => ((SealBarrierTile)owner).Name);
 
-            public static readonly NeoField<NeoSprite> Sprite = new("Sprite");
+            public static readonly NeoField<NeoReadOnlySprite> Sprite = new("Sprite", static owner => ((SealBarrierTile)owner).Sprite);
 
-            public static readonly NeoField<NeoVector2Int> Cell = new("Cell");
+            public static readonly NeoField<NeoVector2Int> Cell = new("Cell", static owner => ((SealBarrierTile)owner).Cell);
 
-            public static readonly NeoField<Vector2Int?> GridCell = new("GridCell");
+            public static readonly NeoField<Vector2Int?> GridCell = new("GridCell", static owner => ((SealBarrierTile)owner).GridCell);
 
-            public static readonly NeoField<NeoSmartTile?> SmartTile = new("SmartTile");
-        }
+            public static readonly NeoField<IReadOnlyNeoSmartTile?> SmartTile = new("SmartTile", static owner => ((SealBarrierTile)owner).SmartTile);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Name] = () => null,
-                [Fields.Sprite] = () => null,
-                [Fields.Cell] = () => null,
-                [Fields.GridCell] = () => null,
-                [Fields.SmartTile] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Name, Sprite, Cell, GridCell, SmartTile);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Name] = () => Name,
-                [Fields.Sprite] = () => Sprite,
-                [Fields.Cell] = () => Cell,
-                [Fields.GridCell] = () => GridCell,
-                [Fields.SmartTile] = () => SmartTile,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
 
         string? INeoNamedValue.NeoName => Name;

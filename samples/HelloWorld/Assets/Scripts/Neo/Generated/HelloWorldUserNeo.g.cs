@@ -32,7 +32,7 @@ namespace HelloWorld.Assets.Scripts.Neo
             Client.RegisterGeneratedDetachedClassFactories(HelloWorldNeo.NeoDetachedValueFactories);
             Client.RegisterNativeFunctionInvokers(HelloWorldNeo.NativeFunctionInvokers);
             Client.RegisterDeferredNativeFunctionInvokers(HelloWorldNeo.DeferredNativeFunctionInvokers);
-            Client.TypeArguments.Register(HelloWorldNeo.NeoTypeArgumentClassIds, HelloWorldNeo.NeoTypeArgumentEnumIds, HelloWorldNeo.NeoTypeArgumentInterfaceIds);
+            Client.TypeArguments.Register(HelloWorldNeo.NeoTypes);
             User = new User(client, client.user, false, NeoValueOwnership.User);
             Client.StartScriptRuntime();
         }

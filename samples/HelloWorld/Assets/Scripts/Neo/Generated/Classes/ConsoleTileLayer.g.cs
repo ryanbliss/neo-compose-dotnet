@@ -96,64 +96,40 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             private Fields() {}
 
-            public static readonly NeoField<int> Count = new("Count");
+            public static readonly NeoField<int> Count = new("Count", static owner => ((ConsoleTileLayer)owner).Count);
 
-            public static readonly NeoField<string> Name = new("Name");
+            public static readonly NeoField<string> Name = new("Name", static owner => ((ConsoleTileLayer)owner).Name);
 
-            public static readonly NeoField<IReadOnlyNeoSortingLayer> SortingLayer = new("SortingLayer");
+            public static readonly NeoField<IReadOnlyNeoSortingLayer> SortingLayer = new("SortingLayer", static owner => ((ConsoleTileLayer)owner).SortingLayer);
 
-            public static readonly NeoField<int> SortingOrder = new("SortingOrder");
+            public static readonly NeoField<int> SortingOrder = new("SortingOrder", static owner => ((ConsoleTileLayer)owner).SortingOrder);
 
-            public static readonly NeoField<string> DisplayName = new("DisplayName");
-        }
+            public static readonly NeoField<string> DisplayName = new("DisplayName", static owner => ((ConsoleTileLayer)owner).DisplayName);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Count] = () => null,
-                [Fields.Name] = () => null,
-                [Fields.SortingLayer] = () => null,
-                [Fields.SortingOrder] = () => null,
-                [Fields.DisplayName] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Count, Name, SortingLayer, SortingOrder, DisplayName);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Count] = () => Count,
-                [Fields.Name] = () => Name,
-                [Fields.SortingLayer] = () => SortingLayer,
-                [Fields.SortingOrder] = () => SortingOrder,
-                [Fields.DisplayName] = () => DisplayName,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

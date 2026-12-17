@@ -104,9 +104,6 @@ namespace NeoCompose.Runtime
         internal IReadOnlyDictionary<NeoNodeKey, NeoMember> nodes => nodesInternal;
         private readonly Dictionary<NeoNodeKey, NeoMember> nodesInternal = new();
         private readonly Dictionary<NeoNodeKey, NeoGeneratedClassValue> generatedValuesInternal = new();
-        // Moves with every change to generatedValuesInternal, so a node's kept
-        // view is the registry's while it matches.
-        private int generatedValuesGeneration;
         // Row id -> live public wrappers, so reclaiming rows never scans the
         // registry. One wrapper, or a set when several views share the row.
         private readonly Dictionary<string, object> generatedValuesByValueId = new();
@@ -8501,14 +8498,15 @@ namespace NeoCompose.Runtime
         // node keeps the view the registry gave it rather than hashing its
         // registry key on every read.
         private NeoGeneratedClassValue? KeptGeneratedClassValue(NeoMemberClass node) =>
-            candidateReplay is null && node.keptGeneration == generatedValuesGeneration
-                ? node.keptGeneratedValue
+            candidateReplay is null && node.keptGeneratedValue is { } value
+                && node.keptGeneration == value.RegistryGeneration
+                ? value
                 : null;
 
-        private void KeepGeneratedClassValue(NeoMemberClass node, NeoGeneratedClassValue generated)
+        private static void KeepGeneratedClassValue(NeoMemberClass node, NeoGeneratedClassValue generated)
         {
             node.keptGeneratedValue = generated;
-            node.keptGeneration = generatedValuesGeneration;
+            node.keptGeneration = generated.RegistryGeneration;
         }
 
         private TGenerated GetOrCreateGeneratedClassValue<TGenerated, TState>(
@@ -8538,7 +8536,6 @@ namespace NeoCompose.Runtime
             registry[key] = generated;
             if (committed)
             {
-                generatedValuesGeneration++;
                 IndexGeneratedClassValue(generated);
                 KeepGeneratedClassValue(node, generated);
             }
@@ -8592,7 +8589,6 @@ namespace NeoCompose.Runtime
             registry[key] = generated;
             if (ReferenceEquals(registry, generatedValuesInternal))
             {
-                generatedValuesGeneration++;
                 IndexGeneratedClassValue(generated);
             }
         }
@@ -8606,7 +8602,6 @@ namespace NeoCompose.Runtime
             if (registry.TryAdd(node.RegistryKey, generated)
                 && ReferenceEquals(registry, generatedValuesInternal))
             {
-                generatedValuesGeneration++;
                 IndexGeneratedClassValue(generated);
             }
         }
@@ -8623,7 +8618,7 @@ namespace NeoCompose.Runtime
                 registry.Remove(key);
                 if (ReferenceEquals(registry, generatedValuesInternal))
                 {
-                    generatedValuesGeneration++;
+                    generated.RegistryGeneration++;
                     UnindexGeneratedClassValue(generated);
                 }
             }

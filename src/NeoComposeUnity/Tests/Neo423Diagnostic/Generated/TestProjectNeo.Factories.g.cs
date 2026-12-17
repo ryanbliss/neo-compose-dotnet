@@ -135,66 +135,42 @@ namespace NeoCompose.Tests.Diagnostic423
                 [typeof(global::NeoCompose.Tests.Diagnostic423.NeoCellPattern)] = "system_fb9c4080-0148-530e-b9c0-8cd1c17ff8e7",
             };
 
-        internal static readonly IReadOnlyDictionary<Type, string> NeoTypeArgumentClassIds =
+        internal static readonly IReadOnlyDictionary<Type, string> NeoAdditionalClassIds =
             new Dictionary<Type, string>
             {
-                [typeof(global::NeoCompose.Tests.Diagnostic423.Reward)] = "966a48c3-689c-486d-8bb4-29c952bfe333",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyReward)] = "966a48c3-689c-486d-8bb4-29c952bfe333",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.User)] = "96c616e0-e204-5f56-9f77-90b195896a5a",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyUser)] = "96c616e0-e204-5f56-9f77-90b195896a5a",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.Mail)] = "b2e8847f-133a-4aec-a23c-8f8ee5361755",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyMail)] = "b2e8847f-133a-4aec-a23c-8f8ee5361755",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.Probe)] = "d698d4dd-3125-411b-a2f7-1f7fbd3a0a96",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyProbe)] = "d698d4dd-3125-411b-a2f7-1f7fbd3a0a96",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.Mailbox)] = "e6397fac-2243-43fa-9461-7672726306bb",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyMailbox)] = "e6397fac-2243-43fa-9461-7672726306bb",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.Assets)] = "root-assets-class-id",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyAssets)] = "root-assets-class-id",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.Save)] = "root-save-class-id",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlySave)] = "root-save-class-id",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.Session)] = "root-session-class-id",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlySession)] = "root-session-class-id",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.NeoIndexOutOfRangeError)] = "system_0f2970bc-bd11-5173-847c-713e88b47a44",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoIndexOutOfRangeError)] = "system_0f2970bc-bd11-5173-847c-713e88b47a44",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.NeoHostError)] = "system_0f99c3c5-9fc0-5254-a796-190d20eee2a2",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoHostError)] = "system_0f99c3c5-9fc0-5254-a796-190d20eee2a2",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.NeoNullReferenceError)] = "system_15d87ce2-551e-5c05-adde-f9d84ad376fb",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoNullReferenceError)] = "system_15d87ce2-551e-5c05-adde-f9d84ad376fb",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.NeoCollider)] = "system_2cc9e5a8-cfde-4090-a97e-e3dc287e348d",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoCollider)] = "system_2cc9e5a8-cfde-4090-a97e-e3dc287e348d",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.NeoSmartTileNeighbor)] = "system_49803132-d83b-4e1e-8a10-6699dca5dc1c",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoSmartTileNeighbor)] = "system_49803132-d83b-4e1e-8a10-6699dca5dc1c",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.NeoSmartTileRule)] = "system_49f62a6e-7238-4bee-b5fd-66458a138903",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoSmartTileRule)] = "system_49f62a6e-7238-4bee-b5fd-66458a138903",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.NeoObjectBase)] = "system_61b30a92-90dc-4bf8-8503-ee4f6414effc",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoObjectBase)] = "system_61b30a92-90dc-4bf8-8503-ee4f6414effc",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.NeoRandom)] = "system_75b4633d-65d0-5da1-ac09-e7c2de0cd102",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoRandom)] = "system_75b4633d-65d0-5da1-ac09-e7c2de0cd102",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.NeoError)] = "system_791c90d0-8414-5971-8c1c-680f933ab42c",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoError)] = "system_791c90d0-8414-5971-8c1c-680f933ab42c",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.NeoPlacementResult)] = "system_8244dd57-5f81-569e-96b8-6a4d46dc5e09",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoPlacementResult)] = "system_8244dd57-5f81-569e-96b8-6a4d46dc5e09",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.NeoKeyNotFoundError)] = "system_89737f3c-fc9c-5ad3-89a4-0fc92b5f2183",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoKeyNotFoundError)] = "system_89737f3c-fc9c-5ad3-89a4-0fc92b5f2183",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.NeoArgumentError)] = "system_8c9fb766-c6aa-597a-a027-38a2dbc01687",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoArgumentError)] = "system_8c9fb766-c6aa-597a-a027-38a2dbc01687",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.NeoSmartTile)] = "system_9f34deed-2616-43c9-b614-d812da89ee51",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoSmartTile)] = "system_9f34deed-2616-43c9-b614-d812da89ee51",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.NeoArithmeticError)] = "system_a6998aea-3c72-5696-af9d-cfe2b4ed73ab",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoArithmeticError)] = "system_a6998aea-3c72-5696-af9d-cfe2b4ed73ab",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.NeoTileGrid)] = "system_b78f7f1d-f63c-4abb-ae65-852e69246534",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoTileGrid)] = "system_b78f7f1d-f63c-4abb-ae65-852e69246534",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.NeoInvalidOperationError)] = "system_bdca6d33-5224-5412-8e50-bef6fe0720bf",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoInvalidOperationError)] = "system_bdca6d33-5224-5412-8e50-bef6fe0720bf",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.NeoLayerGroupBase)] = "system_bf076e9b-c8da-47dc-bae3-7527d0c307a8",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoLayerGroupBase)] = "system_bf076e9b-c8da-47dc-bae3-7527d0c307a8",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.NeoPlacementTile)] = "system_ccc3330c-2db5-44dc-9c8e-5ebfe430dec9",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoPlacementTile)] = "system_ccc3330c-2db5-44dc-9c8e-5ebfe430dec9",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.NeoTile)] = "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoTile)] = "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.NeoObject)] = "system_f671535d-0eb6-4139-9caf-5c5276febd31",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoObject)] = "system_f671535d-0eb6-4139-9caf-5c5276febd31",
-                [typeof(global::NeoCompose.Tests.Diagnostic423.NeoCellPattern)] = "system_fb9c4080-0148-530e-b9c0-8cd1c17ff8e7",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.IReadOnlyNeoCellPattern)] = "system_fb9c4080-0148-530e-b9c0-8cd1c17ff8e7",
             };
 
@@ -237,5 +213,7 @@ namespace NeoCompose.Tests.Diagnostic423
                 [typeof(global::NeoCompose.Tests.Diagnostic423.INeoUnityLateUpdate)] = "system_f2ecf221-8b14-44b1-b871-24c10c401b4b",
                 [typeof(global::NeoCompose.Tests.Diagnostic423.INeoUnityOnDestroy)] = "system_fe306522-8df2-4f30-8931-204d8dab4d96",
             };
+
+        internal static readonly NeoTypeCatalog NeoTypes = new(NeoClassIdsByType, NeoAdditionalClassIds, NeoTypeArgumentEnumIds, NeoTypeArgumentInterfaceIds);
     }
 }

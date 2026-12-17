@@ -307,92 +307,54 @@ namespace NeoCompose.Tests.InterfaceParity
         {
             private Fields() {}
 
-            public static readonly NeoField<IContainer<Seed>?> Pouch = new("Pouch");
+            public static readonly NeoField<IContainer<Seed>?> Pouch = new("Pouch", static owner => ((Player)owner).Pouch);
 
-            public static readonly NeoField<NeoList<IContainer<Seed>>> Racks = new("Racks");
+            public static readonly NeoField<NeoList<IContainer<Seed>>> Racks = new("Racks", static owner => ((Player)owner).Racks);
 
-            public static readonly NeoField<NeoDictionary<IContainer<Seed>>> ByName = new("ByName");
+            public static readonly NeoField<NeoDictionary<IContainer<Seed>>> ByName = new("ByName", static owner => ((Player)owner).ByName);
 
-            public static readonly NeoField<Box<IContainer<Seed>>> Boxed = new("Boxed");
+            public static readonly NeoField<Box<IContainer<Seed>>> Boxed = new("Boxed", static owner => ((Player)owner).Boxed);
 
-            public static readonly NeoField<IContainer<Seed>?> Favorite = new("Favorite");
+            public static readonly NeoField<IContainer<Seed>?> Favorite = new("Favorite", static owner => ((Player)owner).Favorite);
 
-            public static readonly NeoField<Shelf<Seed>> SeedShelf = new("SeedShelf");
+            public static readonly NeoField<Shelf<Seed>> SeedShelf = new("SeedShelf", static owner => ((Player)owner).SeedShelf);
 
-            public static readonly NeoField<ToolCrate> Tools = new("Tools");
+            public static readonly NeoField<ToolCrate> Tools = new("Tools", static owner => ((Player)owner).Tools);
 
-            public static readonly NeoField<ToolFrames> ToolFrames = new("ToolFrames");
+            public static readonly NeoField<ToolFrames> ToolFrames = new("ToolFrames", static owner => ((Player)owner).ToolFrames);
 
-            public static readonly NeoField<VectorFrames> VectorFrames = new("VectorFrames");
+            public static readonly NeoField<VectorFrames> VectorFrames = new("VectorFrames", static owner => ((Player)owner).VectorFrames);
 
-            public static readonly NeoField<Bag<Seed, Red>?> Sack = new("Sack");
+            public static readonly NeoField<Bag<Seed, Red>?> Sack = new("Sack", static owner => ((Player)owner).Sack);
 
-            public static readonly NeoField<IContainer<Seed>> Stocked = new("Stocked");
+            public static readonly NeoField<IContainer<Seed>> Stocked = new("Stocked", static owner => ((Player)owner).Stocked);
 
-            public static readonly NeoField<IContainer<Seed>?> PouchView = new("PouchView");
-        }
+            public static readonly NeoField<IContainer<Seed>?> PouchView = new("PouchView", static owner => ((Player)owner).PouchView);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Pouch] = () => null,
-                [Fields.Racks] = () => null,
-                [Fields.ByName] = () => null,
-                [Fields.Boxed] = () => null,
-                [Fields.Favorite] = () => null,
-                [Fields.SeedShelf] = () => null,
-                [Fields.Tools] = () => null,
-                [Fields.ToolFrames] = () => null,
-                [Fields.VectorFrames] = () => null,
-                [Fields.Sack] = () => null,
-                [Fields.Stocked] = () => null,
-                [Fields.PouchView] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Pouch, Racks, ByName, Boxed, Favorite, SeedShelf, Tools, ToolFrames, VectorFrames, Sack, Stocked, PouchView);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Pouch] = () => Pouch,
-                [Fields.Racks] = () => Racks,
-                [Fields.ByName] = () => ByName,
-                [Fields.Boxed] = () => Boxed,
-                [Fields.Favorite] = () => Favorite,
-                [Fields.SeedShelf] = () => SeedShelf,
-                [Fields.Tools] = () => Tools,
-                [Fields.ToolFrames] = () => ToolFrames,
-                [Fields.VectorFrames] = () => VectorFrames,
-                [Fields.Sack] = () => Sack,
-                [Fields.Stocked] = () => Stocked,
-                [Fields.PouchView] = () => PouchView,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

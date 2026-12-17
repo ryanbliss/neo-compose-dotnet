@@ -185,72 +185,44 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             private Fields() {}
 
-            public static readonly NeoField<AudioClip> BitsGainSfx = new("BitsGainSfx");
+            public static readonly NeoField<AudioClip> BitsGainSfx = new("BitsGainSfx", static owner => ((Audio)owner).BitsGainSfx);
 
-            public static readonly NeoField<AudioClip> BitsSpendSfx = new("BitsSpendSfx");
+            public static readonly NeoField<AudioClip> BitsSpendSfx = new("BitsSpendSfx", static owner => ((Audio)owner).BitsSpendSfx);
 
-            public static readonly NeoField<AudioClip> DialogCloseSfx = new("DialogCloseSfx");
+            public static readonly NeoField<AudioClip> DialogCloseSfx = new("DialogCloseSfx", static owner => ((Audio)owner).DialogCloseSfx);
 
-            public static readonly NeoField<AudioClip> DialogNextSfx = new("DialogNextSfx");
+            public static readonly NeoField<AudioClip> DialogNextSfx = new("DialogNextSfx", static owner => ((Audio)owner).DialogNextSfx);
 
-            public static readonly NeoField<AudioClip> DialogOpenSfx = new("DialogOpenSfx");
+            public static readonly NeoField<AudioClip> DialogOpenSfx = new("DialogOpenSfx", static owner => ((Audio)owner).DialogOpenSfx);
 
-            public static readonly NeoField<AudioClip> ItemGetSfx = new("ItemGetSfx");
+            public static readonly NeoField<AudioClip> ItemGetSfx = new("ItemGetSfx", static owner => ((Audio)owner).ItemGetSfx);
 
-            public static readonly NeoField<AudioClip> RocketThrustSfx = new("RocketThrustSfx");
-        }
+            public static readonly NeoField<AudioClip> RocketThrustSfx = new("RocketThrustSfx", static owner => ((Audio)owner).RocketThrustSfx);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.BitsGainSfx] = () => null,
-                [Fields.BitsSpendSfx] = () => null,
-                [Fields.DialogCloseSfx] = () => null,
-                [Fields.DialogNextSfx] = () => null,
-                [Fields.DialogOpenSfx] = () => null,
-                [Fields.ItemGetSfx] = () => null,
-                [Fields.RocketThrustSfx] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(BitsGainSfx, BitsSpendSfx, DialogCloseSfx, DialogNextSfx, DialogOpenSfx, ItemGetSfx, RocketThrustSfx);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.BitsGainSfx] = () => BitsGainSfx,
-                [Fields.BitsSpendSfx] = () => BitsSpendSfx,
-                [Fields.DialogCloseSfx] = () => DialogCloseSfx,
-                [Fields.DialogNextSfx] = () => DialogNextSfx,
-                [Fields.DialogOpenSfx] = () => DialogOpenSfx,
-                [Fields.ItemGetSfx] = () => ItemGetSfx,
-                [Fields.RocketThrustSfx] = () => RocketThrustSfx,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

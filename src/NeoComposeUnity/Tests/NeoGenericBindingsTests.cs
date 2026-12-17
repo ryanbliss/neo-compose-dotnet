@@ -50,6 +50,24 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void ClientsShareCatalogIndexesButReplaceTheirOwnRegistration()
+        {
+            using var left = LoadClient();
+            using var right = LoadClient();
+            var empty = new Dictionary<System.Type, string>();
+            var catalog = new NeoTypeCatalog(
+                new Dictionary<System.Type, string> { [typeof(NeoGeneratedClassValue)] = "id" },
+                new Dictionary<System.Type, string> { [typeof(INeoNamedValue)] = "id" }, empty);
+            left.TypeArguments.Register(catalog);
+            right.TypeArguments.Register(catalog);
+            Assert.That(catalog.TryGetClassId(typeof(INeoNamedValue), out var id) && id == "id");
+            Assert.That(left.TypeArguments.TryGetClassType("id", out var a) && a == typeof(NeoGeneratedClassValue));
+            left.TypeArguments.Register(empty, empty);
+            Assert.That(left.TypeArguments.TryGetClassType("id", out _), Is.False);
+            Assert.That(right.TypeArguments.TryGetClassType("id", out var b) && b == typeof(NeoGeneratedClassValue));
+        }
+
+        [Test]
         public void TypeIndexesSeparateKindsAndResetOnRegistration()
         {
             using var client = LoadClient();

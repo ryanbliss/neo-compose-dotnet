@@ -590,116 +590,66 @@ namespace Assets.Scripts.Neo
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoList<Hero?>?> Heroes = new("Heroes");
+            public static readonly NeoField<NeoList<Hero?>?> Heroes = new("Heroes", static owner => ((Root)owner).Heroes);
 
-            public static readonly NeoField<string> Manifest = new("Manifest");
+            public static readonly NeoField<string> Manifest = new("Manifest", static owner => ((Root)owner).Manifest);
 
-            public static readonly NeoField<bool> Active = new("Active");
+            public static readonly NeoField<bool> Active = new("Active", static owner => ((Root)owner).Active);
 
-            public static readonly NeoField<bool?> Flag = new("Flag");
+            public static readonly NeoField<bool?> Flag = new("Flag", static owner => ((Root)owner).Flag);
 
-            public static readonly NeoField<int> Score = new("Score");
+            public static readonly NeoField<int> Score = new("Score", static owner => ((Root)owner).Score);
 
-            public static readonly NeoField<NeoMemory> NeoMemory = new("NeoMemory");
+            public static readonly NeoField<NeoMemory> NeoMemory = new("NeoMemory", static owner => ((Root)owner).NeoMemory);
 
-            public static readonly NeoField<SampleLayerGroupBase?> SampleLayerGroup = new("SampleLayerGroup");
+            public static readonly NeoField<SampleLayerGroupBase?> SampleLayerGroup = new("SampleLayerGroup", static owner => ((Root)owner).SampleLayerGroup);
 
-            public static readonly NeoField<StorageA?> StorageInherit = new("StorageInherit");
+            public static readonly NeoField<StorageA?> StorageInherit = new("StorageInherit", static owner => ((Root)owner).StorageInherit);
 
-            public static readonly NeoField<NeoDictionary<Element, int?>> ElementStats = new("ElementStats");
+            public static readonly NeoField<NeoDictionary<Element, int?>> ElementStats = new("ElementStats", static owner => ((Root)owner).ElementStats);
 
-            public static readonly NeoField<NeoDictionary<Element, int?>> ElementMultipliers = new("ElementMultipliers");
+            public static readonly NeoField<NeoReadOnlyDictionary<Element, int?>> ElementMultipliers = new("ElementMultipliers", static owner => ((Root)owner).ElementMultipliers);
 
-            public static readonly NeoField<NeoDictionary<Element, Hero>> ElementChampions = new("ElementChampions");
+            public static readonly NeoField<NeoDictionary<Element, Hero>> ElementChampions = new("ElementChampions", static owner => ((Root)owner).ElementChampions);
 
-            public static readonly NeoField<IReadOnlyHero?> FavoriteHero = new("FavoriteHero");
+            public static readonly NeoField<IReadOnlyHero?> FavoriteHero = new("FavoriteHero", static owner => ((Root)owner).FavoriteHero);
 
-            public static readonly NeoField<NeoLookupSet<IReadOnlyHero>?> Party = new("Party");
+            public static readonly NeoField<NeoLookupSet<IReadOnlyHero>?> Party = new("Party", static owner => ((Root)owner).Party);
 
-            public static readonly NeoField<NeoSet<int>> Lucky = new("Lucky");
+            public static readonly NeoField<NeoSet<int>> Lucky = new("Lucky", static owner => ((Root)owner).Lucky);
 
-            public static readonly NeoField<NeoSet<Hero>> Allies = new("Allies");
+            public static readonly NeoField<NeoSet<Hero>> Allies = new("Allies", static owner => ((Root)owner).Allies);
 
-            public static readonly NeoField<NeoEnumSet<Element>> Elements = new("Elements");
+            public static readonly NeoField<NeoEnumSet<Element>> Elements = new("Elements", static owner => ((Root)owner).Elements);
 
-            public static readonly NeoField<NeoSet<NeoReadOnlyVector2>> Waypoints = new("Waypoints");
+            public static readonly NeoField<NeoSet<NeoReadOnlyVector2>> Waypoints = new("Waypoints", static owner => ((Root)owner).Waypoints);
 
-            public static readonly NeoField<GenericBag<NeoVector2>> VectorBag = new("VectorBag");
-        }
+            public static readonly NeoField<GenericBag<NeoVector2>> VectorBag = new("VectorBag", static owner => ((Root)owner).VectorBag);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Heroes] = () => null,
-                [Fields.Manifest] = () => null,
-                [Fields.Active] = () => null,
-                [Fields.Flag] = () => null,
-                [Fields.Score] = () => null,
-                [Fields.NeoMemory] = () => null,
-                [Fields.SampleLayerGroup] = () => null,
-                [Fields.StorageInherit] = () => null,
-                [Fields.ElementStats] = () => null,
-                [Fields.ElementMultipliers] = () => null,
-                [Fields.ElementChampions] = () => null,
-                [Fields.FavoriteHero] = () => null,
-                [Fields.Party] = () => null,
-                [Fields.Lucky] = () => null,
-                [Fields.Allies] = () => null,
-                [Fields.Elements] = () => null,
-                [Fields.Waypoints] = () => null,
-                [Fields.VectorBag] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Heroes, Manifest, Active, Flag, Score, NeoMemory, SampleLayerGroup, StorageInherit, ElementStats, ElementMultipliers, ElementChampions, FavoriteHero, Party, Lucky, Allies, Elements, Waypoints, VectorBag);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Heroes] = () => Heroes,
-                [Fields.Manifest] = () => Manifest,
-                [Fields.Active] = () => Active,
-                [Fields.Flag] = () => Flag,
-                [Fields.Score] = () => Score,
-                [Fields.NeoMemory] = () => NeoMemory,
-                [Fields.SampleLayerGroup] = () => SampleLayerGroup,
-                [Fields.StorageInherit] = () => StorageInherit,
-                [Fields.ElementStats] = () => ElementStats,
-                [Fields.ElementMultipliers] = () => ElementMultipliers,
-                [Fields.ElementChampions] = () => ElementChampions,
-                [Fields.FavoriteHero] = () => FavoriteHero,
-                [Fields.Party] = () => Party,
-                [Fields.Lucky] = () => Lucky,
-                [Fields.Allies] = () => Allies,
-                [Fields.Elements] = () => Elements,
-                [Fields.Waypoints] = () => Waypoints,
-                [Fields.VectorBag] = () => VectorBag,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }
