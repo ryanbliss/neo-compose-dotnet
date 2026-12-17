@@ -134,6 +134,11 @@ namespace NeoCompose.Runtime
 
     public sealed class NeoDeferredFunction : NeoDeferredFunctionBase
     {
+        /// <summary>Views the same completion state through the generated handler's return type.</summary>
+        [UnityEngine.Scripting.Preserve]
+        public static NeoDeferredFunction From(NeoDeferredFunctionBase deferred) =>
+            deferred as NeoDeferredFunction ?? new NeoDeferredFunction(deferred.StateCore);
+
         internal NeoDeferredFunction(
             string memberId,
             string functionName,
@@ -157,6 +162,11 @@ namespace NeoCompose.Runtime
 
     public sealed class NeoDeferredFunction<T> : NeoDeferredFunctionBase
     {
+        /// <summary>Views the same completion state through the generated handler's return type.</summary>
+        [UnityEngine.Scripting.Preserve]
+        public static NeoDeferredFunction<T> From(NeoDeferredFunctionBase deferred) =>
+            deferred as NeoDeferredFunction<T> ?? new NeoDeferredFunction<T>(deferred.StateCore);
+
         internal NeoDeferredFunction(
             string memberId,
             string functionName,

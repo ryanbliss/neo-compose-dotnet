@@ -12,28 +12,60 @@ using UnityEngine.Tilemaps;
 
 namespace NeoCompose.Tests
 {
-    /// <summary>
-    /// <see cref="NeoTileAssetFactory.ResolveSprite"/> discovers a tile's
-    /// sprite by reflecting over the generated value's properties, so it is
-    /// coupled to whatever C# type codegen projects for a Sprite member.
-    ///
-    /// <para>P42 §4.1 retyped generated sprite <em>properties</em> from
-    /// <c>UnityEngine.Sprite</c> to <see cref="NeoSprite"/>. The bridge
-    /// between the two is a user-defined implicit conversion operator, which
-    /// <c>Type.IsAssignableFrom</c> cannot see — so a scan filtering on
-    /// <c>typeof(Sprite).IsAssignableFrom(...)</c> matched nothing at all on
-    /// every generated tile, silently. No tile asset was built and the
-    /// tilemap came back empty. These tests pin the projection the scan has
-    /// to accept.</para>
-    ///
-    /// <para>Both shapes are live at once and both are asserted: sprites in
-    /// non-property positions (list and dictionary entries, generic slots,
-    /// static members, constructor parameters) are still emitted as native
-    /// <c>UnityEngine.Sprite</c> per the P42 codegen carve-outs, so the
-    /// native arm is not legacy.</para>
-    /// </summary>
+    /// <summary>Generated sprite access and compatibility with older or handwritten wrappers.</summary>
     public class NeoTileAssetFactorySpriteProjectionTests
     {
+        private sealed class GeneratedTile : ReadOnlyWrapperSpriteTile, INeoTileSpriteSource
+        {
+            private readonly NeoReadOnlySprite preview;
+            public GeneratedTile(NeoClient client, Sprite sprite) : base(client) =>
+                preview = new NeoReadOnlySprite(sprite);
+
+            public int SpriteCount => 3;
+            public Sprite? ResolveTileSprite(int index) => index switch
+            {
+                0 => throw new System.InvalidOperationException("Unavailable during sync"),
+                1 => throw new NeoCompose.Runtime.NeoScript.NSGetterRuntimeError("Computed sprite unavailable"),
+                _ => NeoTileAssetFactory.PreviewSprite(preview),
+            };
+        }
+
+        [Test]
+        public void ResolveSprite_UsesGeneratedCandidatesAndSkipsUnavailableValues()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildProjectData());
+            var sprite = MakeSprite();
+            try
+            {
+                Assert.AreSame(sprite, NeoTileAssetFactory.ResolveSprite(new GeneratedTile(client, sprite)));
+            }
+            finally
+            {
+                DestroySprite(sprite);
+            }
+        }
+
+        [Test]
+        public void ResolveSprite_DoesNotProbeExtraPropertiesOnARegisteredClassWithoutSprites()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildProjectData());
+            var sprite = MakeSprite();
+            try
+            {
+                var tile = new NativeSpriteTile(client) { Sprite = sprite };
+                client.TypeArguments.Register(
+                    new Dictionary<System.Type, string> { [typeof(NativeSpriteTile)] = "test" },
+                    new Dictionary<System.Type, string>());
+                Assert.AreSame(sprite, NeoTileAssetFactory.ResolveSprite(tile));
+                client.TypeArguments.HasValueAccessors = true;
+                Assert.IsNull(NeoTileAssetFactory.ResolveSprite(tile));
+            }
+            finally
+            {
+                DestroySprite(sprite);
+            }
+        }
+
         [Test]
         public void ResolveSprite_PrefersHiddenDerivedProjection()
         {

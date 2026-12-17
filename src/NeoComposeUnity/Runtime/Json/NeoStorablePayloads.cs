@@ -25,7 +25,7 @@ namespace NeoCompose.Runtime.Json
     /// <c>{ readOnly, numberFormat }</c>.</description></item>
     /// <item><description><c>NumberFormatInfo</c>: <c>{ invariant: true }</c>,
     /// or <c>readOnly</c> and every §11.2 property, keyed by its camelCase
-    /// name (<see cref="NumberFormatKeys"/>).</description></item>
+    /// name (<see cref="NumberFormatFields"/>).</description></item>
     /// <item><description><c>BuiltInComparer</c>:
     /// <c>{ comparer, family, type?, delegates? }</c>.</description></item>
     /// </list>
@@ -42,41 +42,80 @@ namespace NeoCompose.Runtime.Json
         /// </summary>
         internal static bool IsWritable(JObject payload) => payload.Value<bool?>(ReadOnlyKey) == false;
 
-        /// <summary>
-        /// §11.2's properties in .NET's declaration groups, as payload keys:
-        /// the .NET name with its first letter lowered, and <c>nanSymbol</c>
-        /// for <c>NaNSymbol</c>.
-        /// </summary>
-        internal static readonly string[] NumberFormatKeys =
+        // The wire keys, script names and typed accessors share one contract.
+        internal enum FormatKind
         {
-            "currencyDecimalDigits",
-            "currencyDecimalSeparator",
-            "currencyGroupSeparator",
-            "currencyGroupSizes",
-            "currencyNegativePattern",
-            "currencyPositivePattern",
-            "currencySymbol",
-            "nanSymbol",
-            "negativeInfinitySymbol",
-            "positiveInfinitySymbol",
-            "negativeSign",
-            "positiveSign",
-            "perMilleSymbol",
-            "percentSymbol",
-            "numberDecimalDigits",
-            "numberDecimalSeparator",
-            "numberGroupSeparator",
-            "numberGroupSizes",
-            "numberNegativePattern",
-            "percentDecimalDigits",
-            "percentDecimalSeparator",
-            "percentGroupSeparator",
-            "percentGroupSizes",
-            "percentNegativePattern",
-            "percentPositivePattern",
-            "digitSubstitution",
-            "nativeDigits",
+            Text, Integer, Sizes, DigitShapes, NativeDigits
+        }
+
+        internal readonly struct FormatField
+        {
+            internal readonly string Key;
+            internal readonly string Name;
+            internal readonly FormatKind Kind;
+            internal readonly Func<NumberFormatInfo, object> Read;
+            internal readonly Action<NumberFormatInfo, JToken> Restore;
+
+            internal FormatField(string key, string name, FormatKind kind, Func<NumberFormatInfo, object> read, Action<NumberFormatInfo, JToken> restore)
+            {
+                Key = key;
+                Name = name;
+                Kind = kind;
+                Read = read;
+                Restore = restore;
+            }
+        }
+
+        internal static readonly FormatField[] NumberFormatFields =
+        {
+            new("currencyDecimalDigits", nameof(NumberFormatInfo.CurrencyDecimalDigits), FormatKind.Integer, static f => f.CurrencyDecimalDigits, static (f, v) => f.CurrencyDecimalDigits = (int)v),
+            new("currencyDecimalSeparator", nameof(NumberFormatInfo.CurrencyDecimalSeparator), FormatKind.Text, static f => f.CurrencyDecimalSeparator, static (f, v) => f.CurrencyDecimalSeparator = (string)v!),
+            new("currencyGroupSeparator", nameof(NumberFormatInfo.CurrencyGroupSeparator), FormatKind.Text, static f => f.CurrencyGroupSeparator, static (f, v) => f.CurrencyGroupSeparator = (string)v!),
+            new("currencyGroupSizes", nameof(NumberFormatInfo.CurrencyGroupSizes), FormatKind.Sizes, static f => f.CurrencyGroupSizes, static (f, v) => f.CurrencyGroupSizes = v.ToObject<int[]>()!),
+            new("currencyNegativePattern", nameof(NumberFormatInfo.CurrencyNegativePattern), FormatKind.Integer, static f => f.CurrencyNegativePattern, static (f, v) => RestoreCurrencyPattern(f, (int)v)),
+            new("currencyPositivePattern", nameof(NumberFormatInfo.CurrencyPositivePattern), FormatKind.Integer, static f => f.CurrencyPositivePattern, static (f, v) => f.CurrencyPositivePattern = (int)v),
+            new("currencySymbol", nameof(NumberFormatInfo.CurrencySymbol), FormatKind.Text, static f => f.CurrencySymbol, static (f, v) => f.CurrencySymbol = (string)v!),
+            new("nanSymbol", nameof(NumberFormatInfo.NaNSymbol), FormatKind.Text, static f => f.NaNSymbol, static (f, v) => f.NaNSymbol = (string)v!),
+            new("negativeInfinitySymbol", nameof(NumberFormatInfo.NegativeInfinitySymbol), FormatKind.Text, static f => f.NegativeInfinitySymbol, static (f, v) => f.NegativeInfinitySymbol = (string)v!),
+            new("positiveInfinitySymbol", nameof(NumberFormatInfo.PositiveInfinitySymbol), FormatKind.Text, static f => f.PositiveInfinitySymbol, static (f, v) => f.PositiveInfinitySymbol = (string)v!),
+            new("negativeSign", nameof(NumberFormatInfo.NegativeSign), FormatKind.Text, static f => f.NegativeSign, static (f, v) => f.NegativeSign = (string)v!),
+            new("positiveSign", nameof(NumberFormatInfo.PositiveSign), FormatKind.Text, static f => f.PositiveSign, static (f, v) => f.PositiveSign = (string)v!),
+            new("perMilleSymbol", nameof(NumberFormatInfo.PerMilleSymbol), FormatKind.Text, static f => f.PerMilleSymbol, static (f, v) => f.PerMilleSymbol = (string)v!),
+            new("percentSymbol", nameof(NumberFormatInfo.PercentSymbol), FormatKind.Text, static f => f.PercentSymbol, static (f, v) => f.PercentSymbol = (string)v!),
+            new("numberDecimalDigits", nameof(NumberFormatInfo.NumberDecimalDigits), FormatKind.Integer, static f => f.NumberDecimalDigits, static (f, v) => f.NumberDecimalDigits = (int)v),
+            new("numberDecimalSeparator", nameof(NumberFormatInfo.NumberDecimalSeparator), FormatKind.Text, static f => f.NumberDecimalSeparator, static (f, v) => f.NumberDecimalSeparator = (string)v!),
+            new("numberGroupSeparator", nameof(NumberFormatInfo.NumberGroupSeparator), FormatKind.Text, static f => f.NumberGroupSeparator, static (f, v) => f.NumberGroupSeparator = (string)v!),
+            new("numberGroupSizes", nameof(NumberFormatInfo.NumberGroupSizes), FormatKind.Sizes, static f => f.NumberGroupSizes, static (f, v) => f.NumberGroupSizes = v.ToObject<int[]>()!),
+            new("numberNegativePattern", nameof(NumberFormatInfo.NumberNegativePattern), FormatKind.Integer, static f => f.NumberNegativePattern, static (f, v) => f.NumberNegativePattern = (int)v),
+            new("percentDecimalDigits", nameof(NumberFormatInfo.PercentDecimalDigits), FormatKind.Integer, static f => f.PercentDecimalDigits, static (f, v) => f.PercentDecimalDigits = (int)v),
+            new("percentDecimalSeparator", nameof(NumberFormatInfo.PercentDecimalSeparator), FormatKind.Text, static f => f.PercentDecimalSeparator, static (f, v) => f.PercentDecimalSeparator = (string)v!),
+            new("percentGroupSeparator", nameof(NumberFormatInfo.PercentGroupSeparator), FormatKind.Text, static f => f.PercentGroupSeparator, static (f, v) => f.PercentGroupSeparator = (string)v!),
+            new("percentGroupSizes", nameof(NumberFormatInfo.PercentGroupSizes), FormatKind.Sizes, static f => f.PercentGroupSizes, static (f, v) => f.PercentGroupSizes = v.ToObject<int[]>()!),
+            new("percentNegativePattern", nameof(NumberFormatInfo.PercentNegativePattern), FormatKind.Integer, static f => f.PercentNegativePattern, static (f, v) => f.PercentNegativePattern = (int)v),
+            new("percentPositivePattern", nameof(NumberFormatInfo.PercentPositivePattern), FormatKind.Integer, static f => f.PercentPositivePattern, static (f, v) => f.PercentPositivePattern = (int)v),
+            new("digitSubstitution", nameof(NumberFormatInfo.DigitSubstitution), FormatKind.DigitShapes, static f => f.DigitSubstitution, static (f, v) => f.DigitSubstitution = (DigitShapes)(int)v),
+            new("nativeDigits", nameof(NumberFormatInfo.NativeDigits), FormatKind.NativeDigits, static f => f.NativeDigits, static (f, v) => NeoScript.Globalization.NeoNumberFormatInfos.RestoreNativeDigits(f, v.ToObject<string[]>()!)),
         };
+
+        private static void RestoreCurrencyPattern(NumberFormatInfo format, int pattern)
+        {
+#if !NET10_0_OR_GREATER
+            // Mono's public setter rejects 16, a valid value in saves from .NET 10.
+            if (pattern == 16)
+            {
+                StoredCurrencyNegativePattern.Value.SetValue(format, 16);
+                return;
+            }
+#endif
+            format.CurrencyNegativePattern = pattern;
+        }
+
+#if !NET10_0_OR_GREATER
+        private static readonly Lazy<FieldInfo> StoredCurrencyNegativePattern = new(() =>
+            typeof(NumberFormatInfo).GetField("currencyNegativePattern", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?? typeof(NumberFormatInfo).GetField("_currencyNegativePattern", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?? throw new NotSupportedException("This runtime cannot restore NumberFormatInfo.CurrencyNegativePattern = 16: neither backing field currencyNegativePattern nor _currencyNegativePattern exists."));
+#endif
 
         /// <summary>The payload of an invariant <c>CultureInfo</c> or a <c>NumberFormatInfo</c>.</summary>
         internal static JObject Encode(object value) => TryEncode(value)
@@ -114,19 +153,13 @@ namespace NeoCompose.Runtime.Json
             if (digits.Length != 10)
                 return null;
             var payload = new JObject { [ReadOnlyKey] = format.IsReadOnly };
-            foreach (string key in NumberFormatKeys)
+            foreach (var field in NumberFormatFields)
             {
-                object stored = key == "nativeDigits" ? digits : NumberFormatProperty(key).GetValue(format)!;
+                string key = field.Key;
+                object stored = field.Kind == FormatKind.NativeDigits ? digits : field.Read(format);
                 payload[key] = stored is DigitShapes shapes ? (int)shapes : JToken.FromObject(stored);
             }
             return payload;
-        }
-
-        /// <summary>The <c>NumberFormatInfo</c> property a payload key names.</summary>
-        internal static PropertyInfo NumberFormatProperty(string key)
-        {
-            string name = key == "nanSymbol" ? "NaNSymbol" : char.ToUpperInvariant(key[0]) + key.Substring(1);
-            return typeof(NumberFormatInfo).GetProperty(name)!;
         }
 
         private static readonly Dictionary<string, int> PatternMaximums = new Dictionary<string, int>(StringComparer.Ordinal)
@@ -176,11 +209,12 @@ namespace NeoCompose.Runtime.Json
                 throw Error(context, "must be an object");
             if (IsInvariant(info, context))
                 return;
-            if (info.Count != NumberFormatKeys.Length + 1)
-                throw Error(context, $"must hold exactly 'readOnly' and the {NumberFormatKeys.Length} NumberFormatInfo properties");
+            if (info.Count != NumberFormatFields.Length + 1)
+                throw Error(context, $"must hold exactly 'readOnly' and the {NumberFormatFields.Length} NumberFormatInfo properties");
             RequireBoolean(info, ReadOnlyKey, context);
-            foreach (string key in NumberFormatKeys)
+            foreach (var field in NumberFormatFields)
             {
+                string key = field.Key;
                 JToken? value = info[key];
                 if (value is null)
                     throw Error(context, $"is missing '{key}'");

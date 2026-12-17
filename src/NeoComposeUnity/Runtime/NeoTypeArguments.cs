@@ -38,6 +38,16 @@ namespace NeoCompose.Runtime
         private IReadOnlyDictionary<Type, string> enumIds = new Dictionary<Type, string>();
         private IReadOnlyDictionary<Type, string> interfaceIds = new Dictionary<Type, string>();
         private Dictionary<string, Type>? typesById;
+        // CLI 0.106.0 introduced project registration and typed name/sprite
+        // accessors together. A missing accessor on those classes means no value.
+        internal bool HasValueAccessors
+        {
+            get; set;
+        }
+
+        internal bool KnowsValueAccessors(Type type) => HasValueAccessors
+            && classIds.ContainsKey(type.IsGenericType ? type.GetGenericTypeDefinition() : type);
+
         internal int RegistrationRevision
         {
             get; private set;

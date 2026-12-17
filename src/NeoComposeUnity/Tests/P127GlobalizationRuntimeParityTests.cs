@@ -72,6 +72,11 @@ namespace NeoCompose.Tests
             if (unityDiff)
             {
                 Assert.That(refusal, Is.False);
+#if NET10_0_OR_GREATER
+                // CoreCLR randomizes the invariant culture's hash per process.
+                if (name == "UnityDiff_InvariantHash")
+                    expected = new JValue(System.Globalization.CultureInfo.InvariantCulture.GetHashCode());
+#else
                 // The fixture selects the rows; their distinct .NET results
                 // identify the three semantic differences authorized by §14.
                 if (expected!.Type == JTokenType.String && expected.Value<string>() == "ivl")
@@ -87,6 +92,7 @@ namespace NeoCompose.Tests
                 }
                 else
                     Assert.Fail($"Unknown Unity difference for {name}: {expected}");
+#endif
             }
             if (refusal)
             {

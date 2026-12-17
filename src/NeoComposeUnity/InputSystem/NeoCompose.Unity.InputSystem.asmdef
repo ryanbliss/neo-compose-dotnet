@@ -1,0 +1,16 @@
+{
+    "name": "NeoCompose.Unity.InputSystem",
+    "rootNamespace": "NeoCompose.Runtime",
+    "references": [
+        "NeoCompose.Unity",
+        "Unity.InputSystem"
+    ],
+    "defineConstraints": ["NEO_INPUT_SYSTEM"],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "",
+            "define": "NEO_INPUT_SYSTEM"
+        }
+    ]
+}

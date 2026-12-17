@@ -54,7 +54,7 @@ namespace HelloWorld.Assets.Scripts.Neo
     /// <summary>
     /// Stores each sprite member as a plain value.
     /// </summary>
-    public partial class NeoSpriteObject : NeoSpriteObjectBase, IReadOnlyNeoSpriteObject
+    public partial class NeoSpriteObject : NeoSpriteObjectBase, IReadOnlyNeoSpriteObject, INeoTileSpriteSource
     {
         internal NeoSpriteObject(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, isReadOnly, inheritedStorageOwnership)
@@ -352,5 +352,8 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return WatchChanges(ChangedFieldReaders(), handler);
         }
+
+        int INeoTileSpriteSource.SpriteCount => 1;
+        global::UnityEngine.Sprite? INeoTileSpriteSource.ResolveTileSprite(int index) => NeoTileAssetFactory.PreviewSprite(this.Sprite);
     }
 }

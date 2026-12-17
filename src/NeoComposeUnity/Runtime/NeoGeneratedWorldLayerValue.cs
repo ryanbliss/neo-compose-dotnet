@@ -195,11 +195,11 @@ namespace NeoCompose.Runtime
         public string LayerId => Binding.LayerClassId;
         public string LayerClassId => Binding.LayerClassId;
         public string? LayerOverrideValueId => Binding.LayerOverrideValueId;
-        public string DisplayName => NeoWorldLayerReflection.ReadString(this, "Name")
+        public string DisplayName => (this as INeoNamedValue)?.NeoName ?? NeoWorldLayerMembers.ReadName(node)
             ?? GetType().Name;
         public string ExpectedClassId => string.Empty;
         public string? SortingLayerName =>
-            NeoWorldLayerReflection.ReadSortingLayerName(this);
+            NeoWorldLayerMembers.ReadSortingLayerName(node);
         public int? SortingOrder => NeoWorldLayerMembers.ReadSortingOrder(node);
 
         internal IReadOnlyList<NeoTileProjection> GetTileProjections() =>
@@ -307,11 +307,11 @@ namespace NeoCompose.Runtime
         public string LayerId => Binding.LayerClassId;
         public string LayerClassId => Binding.LayerClassId;
         public string? LayerOverrideValueId => Binding.LayerOverrideValueId;
-        public string DisplayName => NeoWorldLayerReflection.ReadString(this, "Name")
+        public string DisplayName => (this as INeoNamedValue)?.NeoName ?? NeoWorldLayerMembers.ReadName(node)
             ?? GetType().Name;
         public string ExpectedClassId => string.Empty;
         public string? SortingLayerName =>
-            NeoWorldLayerReflection.ReadSortingLayerName(this);
+            NeoWorldLayerMembers.ReadSortingLayerName(node);
         public int? SortingOrder => NeoWorldLayerMembers.ReadSortingOrder(node);
 
         internal IReadOnlyList<NeoObjectProjection> GetObjectProjections() => Binding.Primitive.GetObjectProjections(LayerClassId);
@@ -375,24 +375,21 @@ namespace NeoCompose.Runtime
                 ? NeoGeneratedTypesSupport.ReadInt(member)
                 : null;
         }
-    }
 
-    internal static class NeoWorldLayerReflection
-    {
-        internal static string? ReadString(object target, string propertyName)
-        {
-            object? value = target.GetType().GetProperty(propertyName)?.GetValue(target);
-            return value as string;
-        }
+        internal static string? ReadName(NeoMemberClass node) =>
+            node.TryGet<NeoMemberString>("Name", out var name) ? name.Text : null;
 
-        internal static string? ReadSortingLayerName(object target)
+        internal static string? ReadSortingLayerName(NeoMemberClass node)
         {
-            object? value = target.GetType().GetProperty("SortingLayer")?.GetValue(target);
-            if (value is null)
-                return null;
-            if (value is string name)
-                return name;
-            return value.GetType().GetProperty("Name")?.GetValue(value) as string;
+            if (node.TryGet<NeoMemberLookup>("SortingLayer", out var lookup)
+                && lookup.GetFirstSelected() is NeoMemberClass layer)
+            {
+                if (layer.Client.HasGeneratedClassFactories && layer.value?.id is string id
+                    && layer.Client.ResolveRegisteredGeneratedClassValue(id, layer.ownership) is INeoNamedValue named)
+                    return named.NeoName;
+                return ReadName(layer);
+            }
+            return null;
         }
     }
 

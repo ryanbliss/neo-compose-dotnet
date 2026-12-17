@@ -342,7 +342,7 @@ namespace NeoCompose.Tests
             object? read = ReadAt(client.save, key);
             Assert.That(read, Is.TypeOf<P127Season>());
             Assert.That((System.Enum)read!, Is.EqualTo(P127Season.Summer));
-            Assert.That((ValueType)read, Is.EqualTo(P127Season.Summer));
+            Assert.That((ValueType)read!, Is.EqualTo(P127Season.Summer));
             Assert.That(ReadAt(client.save, key), Is.SameAs(read));
             MemberValue row = RowAt(client.save, key);
             Assert.That(row.valueType, Is.EqualTo(TestTypeBindings.FromKey("e:season")));
@@ -1172,7 +1172,7 @@ namespace NeoCompose.Tests
                 ["type"] = TestTypeBindings.JsonFromKey("int"),
                 ["delegates"] = new JArray(JObject.FromObject(new NeoDelegateValue { memberId = "same-native", valueId = null })),
             };
-            object created = NeoScriptComparer.Create(typeof(int), client, NeoValueOwnership.Save, payload, NeoComparerFamilyKind.Equality);
+            object created = new NeoScriptEqualityComparer<int>(client, NeoValueOwnership.Save, payload);
             var comparer = (IEqualityComparer<int>)created;
             Assert.That(comparer.Equals(1, 2), Is.True);
             Assert.Throws<NotSupportedException>(() => comparer.GetHashCode(1));
@@ -1537,7 +1537,7 @@ namespace NeoCompose.Tests
             Assert.That(first.Equals(second), Is.True);
             Assert.That(first.GetHashCode(), Is.EqualTo(second.GetHashCode()));
             Assert.That(first.Equals(null), Is.False);
-            Assert.That(first.ToString(), Does.Contain("Point"));
+            Assert.That(first!.ToString(), Does.Contain("Point"));
         }
 
         private sealed class UnconvertibleProvider : IFormatProvider
@@ -1677,7 +1677,7 @@ namespace NeoCompose.Tests
                 ["type"] = TestTypeBindings.JsonFromKey("int"),
                 ["delegates"] = new JArray(JObject.FromObject(new NeoDelegateValue { action = descending, code = "(a, b) => b - a" })),
             };
-            object created = NeoScriptComparer.Create(typeof(int), client, NeoValueOwnership.Save, payload, NeoComparerFamilyKind.Comparison);
+            object created = new NeoScriptOrderComparer<int>(client, NeoValueOwnership.Save, payload);
             var values = new List<int> { 1, 3, 2 };
             values.Sort((IComparer<int>)created);
             Assert.That(values, Is.EqualTo(new[] { 3, 2, 1 }));

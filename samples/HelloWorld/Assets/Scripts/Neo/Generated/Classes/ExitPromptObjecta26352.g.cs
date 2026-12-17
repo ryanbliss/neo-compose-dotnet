@@ -24,7 +24,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         new string Name { get; }
     }
 
-    public partial class ExitPromptObjecta26352 : ExitPromptObject, IReadOnlyExitPromptObjecta26352
+    public partial class ExitPromptObjecta26352 : ExitPromptObject, IReadOnlyExitPromptObjecta26352, INeoNamedValue
     {
         internal ExitPromptObjecta26352(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, isReadOnly, inheritedStorageOwnership)
@@ -243,5 +243,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return WatchChanges(ChangedFieldReaders(), handler);
         }
+
+        string? INeoNamedValue.NeoName => Name;
     }
 }

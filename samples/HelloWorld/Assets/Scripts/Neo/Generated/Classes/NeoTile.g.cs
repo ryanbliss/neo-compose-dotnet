@@ -94,7 +94,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         bool TryConvert(IReadOnlyNeoTile target);
     }
 
-    public abstract partial class NeoTile : NeoGeneratedTileValue, IReadOnlyNeoTile, INeoSmartTileSource
+    public abstract partial class NeoTile : NeoGeneratedTileValue, IReadOnlyNeoTile, INeoSmartTileSource, INeoNamedValue, INeoTileSpriteSource
     {
         internal NeoTile(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0", isReadOnly, inheritedStorageOwnership, HelloWorldNeo.NeoClassIdsByType)
@@ -371,5 +371,9 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return WatchChanges(ChangedFieldReaders(), handler);
         }
+
+        string? INeoNamedValue.NeoName => Name;
+        int INeoTileSpriteSource.SpriteCount => 1;
+        global::UnityEngine.Sprite? INeoTileSpriteSource.ResolveTileSprite(int index) => NeoTileAssetFactory.PreviewSprite(this.Sprite);
     }
 }

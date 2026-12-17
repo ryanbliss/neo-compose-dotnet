@@ -34,6 +34,7 @@ namespace NeoCompose.Runtime
             this.readOnlyFactories = readOnlyFactories;
             this.writableFactories = writableFactories;
             ClassIdsByType = classIdsByType;
+            client.TypeArguments.HasValueAccessors = registeredProjects.ContainsKey(GetType());
             client.RegisterGeneratedClassFactories(readOnlyFactories, writableFactories);
         }
 
@@ -82,9 +83,39 @@ namespace NeoCompose.Runtime
 
         public virtual void Dispose() => Client.Dispose();
 
+        internal static Type? FindProjectType(string? configuredNamespace, bool allowFallback)
+        {
+            Type? first = null;
+#if UNITY_EDITOR
+            foreach (Type type in UnityEditor.TypeCache.GetTypesDerivedFrom<NeoProjectClient>())
+#else
+            foreach (Type type in registeredProjects.Keys)
+#endif
+            {
+                if (type.IsAbstract || type.ContainsGenericParameters)
+                    continue;
+                first ??= type;
+                if (string.IsNullOrWhiteSpace(configuredNamespace) || type.Namespace == configuredNamespace
+                    || (allowFallback && type.FullName?.StartsWith(configuredNamespace + ".", StringComparison.Ordinal) == true))
+                    return type;
+            }
+            return allowFallback ? first : null;
+        }
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, Func<NeoClient, NeoProjectClient>> registeredProjects = new();
+
+        /// <summary>Registers the generated project factory for synchronization and grid authoring.</summary>
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        public static void RegisterProject<T>(Func<NeoClient, T> create) where T : NeoProjectClient =>
+            registeredProjects[typeof(T)] = create;
+
         /// <summary>Constructs the generated project <paramref name="projectType"/> over <paramref name="client"/>, for tooling that finds it by type.</summary>
         internal static NeoProjectClient Construct(Type projectType, NeoClient client)
         {
+            if (registeredProjects.TryGetValue(projectType, out var create))
+                return create(client);
+#if UNITY_EDITOR
+            // The editor can open a project generated before RegisterProject was emitted.
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
             ConstructorInfo? constructor = projectType.GetConstructor(
                 flags,
@@ -93,7 +124,8 @@ namespace NeoCompose.Runtime
                 modifiers: null);
             if (constructor != null)
                 return (NeoProjectClient)constructor.Invoke(new object?[] { client, null });
-            throw new MissingMethodException(projectType.FullName, ".ctor(NeoClient, NeoDialogueRuntimeOptions)");
+#endif
+            throw new InvalidOperationException($"No factory for '{projectType.FullName}'. Regenerate the project with Neo CLI 0.106.0 or newer.");
         }
     }
 }

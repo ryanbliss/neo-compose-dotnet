@@ -22,6 +22,28 @@ namespace HelloWorld.Assets.Scripts.Neo
         public Session Session { get; }
         public NeoDialogues Dialogues { get; }
 
+        #if UNITY_EDITOR
+        [global::UnityEditor.InitializeOnLoadMethod]
+        #endif
+        [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void RegisterNeoProject()
+        {
+            NeoProjectClient.RegisterProject(static client => new HelloWorldNeo(client));
+            global::NeoCompose.Runtime.NeoEnumOptions<JupiterMoon>.Register(JupiterMoonOptions.FromOptionId, JupiterMoonOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<NeoCellPatternExcluding>.Register(NeoCellPatternExcludingOptions.FromOptionId, NeoCellPatternExcludingOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<NeoPlayDirection>.Register(NeoPlayDirectionOptions.FromOptionId, NeoPlayDirectionOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<NeoSelectorRefreshKind>.Register(NeoSelectorRefreshKindOptions.FromOptionId, NeoSelectorRefreshKindOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<NeoSmartTileCollider>.Register(NeoSmartTileColliderOptions.FromOptionId, NeoSmartTileColliderOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<NeoSmartTileCondition>.Register(NeoSmartTileConditionOptions.FromOptionId, NeoSmartTileConditionOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<NeoSmartTileOutput>.Register(NeoSmartTileOutputOptions.FromOptionId, NeoSmartTileOutputOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<NeoSmartTileTransform>.Register(NeoSmartTileTransformOptions.FromOptionId, NeoSmartTileTransformOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<NeoSpriteMaskInteraction>.Register(NeoSpriteMaskInteractionOptions.FromOptionId, NeoSpriteMaskInteractionOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<Planet>.Register(PlanetOptions.FromOptionId, PlanetOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<QuestStage>.Register(QuestStageOptions.FromOptionId, QuestStageOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<SaturnMoon>.Register(SaturnMoonOptions.FromOptionId, SaturnMoonOptions.OptionId);
+            global::NeoCompose.Runtime.NeoEnumOptions<WorldEnding>.Register(WorldEndingOptions.FromOptionId, WorldEndingOptions.OptionId);
+        }
+
         public HelloWorldNeo(NeoClient client, NeoDialogueRuntimeOptions? dialogueOptions = null)
             : base(client, DialogueReadOnlyValueFactories, DialogueWritableValueFactories, NeoClassIdsByType)
         {

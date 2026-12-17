@@ -404,9 +404,8 @@ namespace NeoCompose.Runtime
         {
             if (source.init is null)
                 return (MemberValueBase)JObject.FromObject(source).ToObject(carrierType, NeoInterningJsonReader.ProjectSerializer)!;
-            System.Type concreteType = TypedHierarchyMap.ResolveByContext(carrierType, typeof(MemberValueBase<>))
+            var result = TypedHierarchyMap.Create(carrierType)
                 ?? throw new System.InvalidOperationException($"No default carrier exists for '{carrierType}'.");
-            var result = (MemberValueBase)System.Activator.CreateInstance(concreteType)!;
             result.init = source.init;
             result.changeListeners = source.changeListeners?.Copy();
             result.changeListenerEndpoints = source.changeListenerEndpoints?.Copy();

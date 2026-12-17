@@ -106,8 +106,8 @@ namespace NeoCompose.Unity.Editor
 
                 NeoJsonProjectDataSource dataSource = NeoJsonProjectDataSource.FromFile(generation.ProjectJsonPath);
                 ProjectData projectData = dataSource.ReadProjectData();
-                Type? generatedProjectType = FindGeneratedProjectType(
-                    generation.GeneratedNamespace);
+                Type? generatedProjectType = NeoProjectClient.FindProjectType(
+                    generation.GeneratedNamespace, allowFallback: false);
                 if (generatedProjectType == null)
                 {
                     RetryOrFail(generation);
@@ -165,10 +165,8 @@ namespace NeoCompose.Unity.Editor
             }
             catch (Exception exception)
             {
-                // Reflection wraps lifecycle callback failures, while task and
-                // preview failures already add the identifiers needed for a
-                // useful terminal diagnostic. Preserve those coordinator
-                // wrappers instead of unconditionally stripping their context.
+                // Constructing a project generated before CLI 0.106.0 can still
+                // wrap its exception. Keep the context of task and preview failures.
                 Exception diagnostic = exception is TargetInvocationException
                     ? exception.GetBaseException()
                     : exception;
@@ -266,7 +264,7 @@ namespace NeoCompose.Unity.Editor
                 if (!synchronized.Add(key))
                     continue;
 
-                InvokeOnDidSynchronize(classValue);
+                classValue.OnDidSynchronize();
             }
         }
 
@@ -277,14 +275,6 @@ namespace NeoCompose.Unity.Editor
                     ?.DeclaringType is Type declaringType && declaringType != typeof(NeoGeneratedClassValue))
                 .Select(entry => entry.Value)
                 .ToHashSet(StringComparer.Ordinal);
-        }
-
-        private static void InvokeOnDidSynchronize(NeoGeneratedClassValue classValue)
-        {
-            MethodInfo? method = classValue.GetType().GetMethod(
-                "OnDidSynchronize",
-                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            method?.Invoke(classValue, Array.Empty<object>());
         }
 
         /// <param name="generatedDirectory">The folder whose Tiles and RuleTiles the sync owns.</param>
@@ -545,35 +535,6 @@ namespace NeoCompose.Unity.Editor
             {
                 yield return valueId;
             }
-        }
-
-        private static Type? FindGeneratedProjectType(string generatedNamespace)
-        {
-            foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
-            {
-                Type[] types;
-                try
-                {
-                    types = assembly.GetTypes();
-                }
-                catch (ReflectionTypeLoadException exception)
-                {
-                    types = exception.Types.Where(type => type != null).Cast<Type>().ToArray();
-                }
-
-                foreach (Type type in types)
-                {
-                    if (type.IsAbstract || type.IsInterface)
-                        continue;
-                    if (!typeof(NeoProjectClient).IsAssignableFrom(type))
-                        continue;
-                    if (!string.IsNullOrWhiteSpace(generatedNamespace) && type.Namespace != generatedNamespace)
-                        continue;
-                    return type;
-                }
-            }
-
-            return null;
         }
 
         private static void RetryOrFail(

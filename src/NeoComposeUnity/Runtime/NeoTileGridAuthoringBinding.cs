@@ -4,7 +4,6 @@
 #nullable enable
 
 using System;
-using System.Reflection;
 using System.Threading;
 using UnityEngine;
 
@@ -158,14 +157,12 @@ namespace NeoCompose.Runtime
                 {
                     throw new InvalidOperationException(
                         "Could not find the generated Neo project type. Run `neo pull` " +
-                        "and `neo export` first so generated C# wrappers are available.");
+                        "and `neo export` with Neo CLI 0.106.0 or newer to register the generated project.");
                 }
 
                 nextProject = NeoProjectClient.Construct(generatedProjectType, nextClient);
                 nextClient = null;
-                INeoTileGridContent content = ResolveGeneratedGridContent(
-                    nextProject,
-                    valueId);
+                INeoTileGridContent content = nextProject.Client.ScriptGridQueries.ResolveContent(valueId);
                 ThrowIfRefreshIsStale(generation, refreshCancellation);
 
                 await targetRenderer.RenderAsync(
@@ -345,60 +342,7 @@ namespace NeoCompose.Runtime
         private static Type? FindGeneratedProjectType()
         {
             var configuredNamespace = NeoComposeConfig.LoadDefault()?.namespaceForGeneratedTypes;
-            Type? first = null;
-#if UNITY_7000_0_OR_NEWER
-            var assemblies = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies();
-#else
-            var assemblies = AppDomain.CurrentDomain.GetAssemblies();
-#endif
-            foreach (var assembly in assemblies)
-                foreach (var type in SafeGetTypes(assembly))
-                {
-                    if (type is null || type.IsAbstract || !typeof(NeoProjectClient).IsAssignableFrom(type))
-                        continue;
-                    first ??= type;
-                    if (string.IsNullOrWhiteSpace(configuredNamespace) || type.Namespace == configuredNamespace
-                        || type.FullName?.StartsWith(configuredNamespace + ".", StringComparison.Ordinal) == true)
-                        return type;
-                }
-            return first;
-        }
-
-        private static Type?[] SafeGetTypes(Assembly assembly)
-        {
-            try
-            {
-                return assembly.GetTypes();
-            }
-            catch (ReflectionTypeLoadException exception)
-            {
-                return exception.Types;
-            }
-        }
-
-        private static INeoTileGridContent ResolveGeneratedGridContent(
-            NeoProjectClient generatedProject,
-            string gridValueId)
-        {
-            var grid = generatedProject.ResolveValue(gridValueId)
-                ?? throw new InvalidOperationException(
-                    $"Generated project could not resolve TileGrid value '{gridValueId}'.");
-            foreach (var type in grid.GetType().GetInterfaces())
-            {
-                var property = type.GetProperty("Content", BindingFlags.Instance | BindingFlags.Public);
-                if (property is not null && typeof(INeoTileGridContent).IsAssignableFrom(property.PropertyType)
-                    && property.GetValue(grid) is INeoTileGridContent generated)
-                    return generated;
-            }
-            object? content = grid.GetType()
-                .GetProperty("Content", BindingFlags.Instance | BindingFlags.Public)
-                ?.GetValue(grid);
-            if (content is not INeoTileGridContent tileGridContent)
-            {
-                throw new InvalidOperationException(
-                    $"Generated value '{gridValueId}' does not expose INeoTileGridContent.");
-            }
-            return tileGridContent;
+            return NeoProjectClient.FindProjectType(configuredNamespace, allowFallback: true);
         }
     }
 }

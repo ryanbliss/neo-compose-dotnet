@@ -151,16 +151,6 @@ namespace NeoCompose.Runtime
             return unchecked((17 * 31 + first) * 31 + second);
         }
 
-        internal static NeoScriptComparer Create(Type elementType, NeoClient client, NeoValueOwnership ownership, JObject payload, NeoComparerFamilyKind family)
-        {
-            Type definition = family == NeoComparerFamilyKind.Equality ? typeof(NeoScriptEqualityComparer<>) : typeof(NeoScriptOrderComparer<>);
-            return (NeoScriptComparer)Activator.CreateInstance(
-                definition.MakeGenericType(elementType),
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public,
-                null,
-                new object[] { client, ownership, payload },
-                null)!;
-        }
     }
 
     /// <summary>
@@ -169,8 +159,6 @@ namespace NeoCompose.Runtime
     /// </summary>
     internal sealed class NeoScriptEqualityComparer<T> : NeoScriptComparer, IEqualityComparer<T>, IEqualityComparer
     {
-        // Constructed only by reflection; retain it in stripped players.
-        [UnityEngine.Scripting.Preserve]
         internal NeoScriptEqualityComparer(NeoClient client, NeoValueOwnership ownership, JObject payload)
             : base(client, ownership, payload)
         {
@@ -208,8 +196,6 @@ namespace NeoCompose.Runtime
     /// <summary><c>Comparer&lt;T&gt;.Create(comparison)</c>, equal only to itself.</summary>
     internal sealed class NeoScriptOrderComparer<T> : NeoScriptComparer, IComparer<T>, IComparer
     {
-        // Constructed only by reflection; retain it in stripped players.
-        [UnityEngine.Scripting.Preserve]
         internal NeoScriptOrderComparer(NeoClient client, NeoValueOwnership ownership, JObject payload)
             : base(client, ownership, payload)
         {

@@ -34,7 +34,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         new int SortingOrder { get; }
     }
 
-    public partial class BackgroundTileLayer : ConsoleTileLayer, IReadOnlyBackgroundTileLayer
+    public partial class BackgroundTileLayer : ConsoleTileLayer, IReadOnlyBackgroundTileLayer, INeoNamedValue
     {
         internal BackgroundTileLayer(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, isReadOnly, inheritedStorageOwnership)
@@ -249,5 +249,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return WatchChanges(ChangedFieldReaders(), handler);
         }
+
+        string? INeoNamedValue.NeoName => Name;
     }
 }

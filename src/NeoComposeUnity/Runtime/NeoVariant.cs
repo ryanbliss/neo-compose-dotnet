@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
 
@@ -270,7 +269,7 @@ namespace NeoCompose.Runtime
 
     /// <summary>
     /// The non-generic half of <see cref="NeoVariant{T}"/>: everything that
-    /// does not need `T`, plus the reflection seam that turns a value graph
+    /// does not need `T`, plus the factory that turns a value graph
     /// back into a generated `T`.
     /// </summary>
     internal static class NeoVariantSupport
@@ -283,50 +282,18 @@ namespace NeoCompose.Runtime
         private const string OverridesKey = "Overrides";
         private const string ChildOverridesKey = "ChildOverrides";
 
-        /// <summary>
-        /// Per-`T` factory resolved once. Generated classes expose an
-        /// `internal static CreateWritable(NeoClient, NeoMemberClassWritable)`
-        /// returning themselves — the same method `Clone()` routes through.
-        ///
-        /// <para>Reflection rather than a lookup table because the registered
-        /// factory table (<see cref="NeoClient.RegisterGeneratedClassFactories"/>)
-        /// resolves an existing valueId row, whereas this has to wrap a node
-        /// that was just built and has no registered row yet. A generic static
-        /// cache gives one lookup per `T` for the lifetime of the domain, which
-        /// keeps `ResolveVariant&lt;T&gt;(client, variantId)` to the two
-        /// arguments §7.1 specifies.</para>
-        /// </summary>
-        private static class GeneratedFactory<TValue>
-            where TValue : NeoGeneratedClassValue
-        {
-            internal static readonly MethodInfo? CreateWritable =
-                typeof(TValue).GetMethod(
-                    "CreateWritable",
-                    // Generated factories are `internal static ... (NeoClient,
-                    // NeoMemberClassWritable)`, so NonPublic is required and
-                    // the parameter must be the WRITABLE node: the binder needs
-                    // the declared type assignable FROM the supplied one, and
-                    // NeoMemberClassWritable is not assignable from its base.
-                    // Same flags as the NeoGenericBindings precedent.
-                    BindingFlags.Public | BindingFlags.NonPublic
-                        | BindingFlags.Static | BindingFlags.FlattenHierarchy,
-                    binder: null,
-                    types: new[] { typeof(NeoClient), typeof(NeoMemberClassWritable) },
-                    modifiers: null);
-        }
-
         internal static TValue Materialize<TValue>(
             NeoClient client,
             NeoMemberClassWritable node)
             where TValue : NeoGeneratedClassValue
         {
-            MethodInfo? factory = GeneratedFactory<TValue>.CreateWritable;
+            var factory = client.ClassFactories(typeof(TValue)).CreateWritable;
             if (factory is null)
             {
                 throw new InvalidOperationException(
                     $"Generated type '{typeof(TValue).FullName}' has no static CreateWritable(NeoClient, NeoMemberClassWritable), so a variant cannot produce one. Regenerate the project's C# types.");
             }
-            object? created = factory.Invoke(null, new object?[] { client, node });
+            object? created = factory(client, node);
             if (created is TValue typed)
                 return typed;
             throw new InvalidOperationException(

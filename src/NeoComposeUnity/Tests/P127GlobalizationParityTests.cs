@@ -38,9 +38,11 @@ namespace NeoCompose.Tests
             var failures = new List<string>();
             foreach (JToken c in Cases("format"))
             {
+#if !NET10_0_OR_GREATER
                 // Mono's setter refuses CurrencyNegativePattern 16 (§14), so Unity can't hold that info.
                 if ((string?)c["i"] == "cneg16")
                     continue;
+#endif
                 string type = (string)c["t"]!;
                 Check(failures, c, Run(() => FormatValue(type, c["v"]!, (string?)c["f"], Info((string?)c["i"]))), Expected((string?)c["r"], c, "e", "m"));
             }
@@ -128,8 +130,10 @@ namespace NeoCompose.Tests
             {
                 string target = (string)c["target"]!;
                 string prop = (string)c["prop"]!;
+#if !NET10_0_OR_GREATER
                 if (target == "writable" && prop == nameof(NumberFormatInfo.CurrencyNegativePattern) && (int)c["value"]! == 16)
                     continue; // A Mono pin, asserted in CurrencyNegativePatternSixteenThrowsMonosError.
+#endif
                 string outcome = Run(() =>
                 {
                     if (target == "static")
@@ -187,8 +191,10 @@ namespace NeoCompose.Tests
                         ["NumberFormatIsInvariantInfo"] = ReferenceEquals(culture.NumberFormat, NeoNumberFormatInfos.InvariantInfo),
                     };
                     var wanted = (JObject)c.DeepClone();
+#if !NET10_0_OR_GREATER
                     // Unity's Mono reads "IVL" on every invariant culture (§14), asserted in MonoPinsEachUnityOnlyDifference.
                     wanted["ThreeLetterISOLanguageName"] = MonoThreeLetterIsoLanguageName;
+#endif
                     Check(failures, kind, actual.ToString(), wanted.ToString());
                     continue;
                 }
@@ -340,10 +346,12 @@ namespace NeoCompose.Tests
             Assert.That((string?)tables["dotnet"], Is.EqualTo((string?)Fixture["dotnet"]));
         }
 
+#if !NET10_0_OR_GREATER
         private const string MonoThreeLetterIsoLanguageName = "IVL";
         private const int MonoInvariantHashCode = 127;
         private const string MonoCurrencyNegativePatternMessage = "Valid values are between 0 and 15, inclusive.\nParameter name: CurrencyNegativePattern";
 
+#endif
         /// <summary>The four invariant culture instances §14 names.</summary>
         private static IEnumerable<(string, CultureInfo)> InvariantInstances()
         {
@@ -374,12 +382,17 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void MonoPinsEachUnityOnlyDifference()
+        public void InvariantCulturesMatchTheActiveRuntime()
         {
             foreach ((string label, CultureInfo culture) in InvariantInstances())
             {
+#if NET10_0_OR_GREATER
+                Assert.That(culture.ThreeLetterISOLanguageName, Is.EqualTo("ivl"), label);
+                Assert.That(culture.GetHashCode(), Is.EqualTo(CultureInfo.InvariantCulture.GetHashCode()), label);
+#else
                 Assert.That(culture.ThreeLetterISOLanguageName, Is.EqualTo(MonoThreeLetterIsoLanguageName), label);
                 Assert.That(culture.GetHashCode(), Is.EqualTo(MonoInvariantHashCode), label);
+#endif
             }
         }
 
@@ -400,8 +413,13 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void CurrencyNegativePatternSixteenThrowsMonosError()
+        public void CurrencyNegativePatternSixteenRespectsTheHostSetter()
         {
+#if NET10_0_OR_GREATER
+            var info = new NumberFormatInfo();
+            NeoNumberFormatInfos.Set(info, nameof(NumberFormatInfo.CurrencyNegativePattern), 16);
+            Assert.That(info.CurrencyNegativePattern, Is.EqualTo(16));
+#else
             foreach ((string label, CultureInfo culture) in InvariantInstances())
             {
                 if (culture.NumberFormat.IsReadOnly)
@@ -415,6 +433,7 @@ namespace NeoCompose.Tests
             var plain = Assert.Throws<NeoRuntimeError>(() =>
                 NeoNumberFormatInfos.Set(new NumberFormatInfo(), nameof(NumberFormatInfo.CurrencyNegativePattern), 16));
             Assert.That(plain!.Message, Is.EqualTo(MonoCurrencyNegativePatternMessage));
+#endif
             // NeoScript's own range check still runs first, with .NET 10's message.
             var range = Assert.Throws<NeoRuntimeError>(() =>
                 NeoNumberFormatInfos.Set(new NumberFormatInfo(), nameof(NumberFormatInfo.CurrencyNegativePattern), 17));

@@ -24,7 +24,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         string Name { get; }
     }
 
-    public partial class NeoSortingLayer : NeoGeneratedClassValue, IReadOnlyNeoSortingLayer
+    public partial class NeoSortingLayer : NeoGeneratedClassValue, IReadOnlyNeoSortingLayer, INeoNamedValue
     {
         internal NeoSortingLayer(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, "system_b3a94a53-8cb8-4df1-95f4-597bca10dac2", isReadOnly, inheritedStorageOwnership)
@@ -159,5 +159,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return WatchChanges(ChangedFieldReaders(), handler);
         }
+
+        string? INeoNamedValue.NeoName => Name;
     }
 }

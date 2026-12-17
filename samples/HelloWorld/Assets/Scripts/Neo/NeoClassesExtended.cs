@@ -210,7 +210,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         public override void OnDidSynchronize()
         {
             var frames = new List<Sprite>();
-            foreach (Sprite frame in Frames)
+            foreach (Sprite? frame in Frames)
             {
                 if (frame != null) frames.Add(frame);
             }

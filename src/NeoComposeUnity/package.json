@@ -1,6 +1,6 @@
 {
     "name": "com.ryanbliss.neocompose",
-    "version": "0.86.2",
+    "version": "0.87.0",
     "displayName": "NeoCompose",
     "description": "NeoCompose Unity package.",
     "unity": "6000.0",
@@ -11,6 +11,7 @@
     },
     "license": "MIT",
     "dependencies": {
+        "com.unity.2d.sprite": "1.0.0",
         "com.unity.2d.tilemap.extras": "4.1.0",
         "com.unity.localization": "1.5.9",
         "com.unity.nuget.newtonsoft-json": "3.2.1",

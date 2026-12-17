@@ -28,7 +28,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         float? Weight { get; }
     }
 
-    public partial class Item : NeoGeneratedClassValue, IReadOnlyItem
+    public partial class Item : NeoGeneratedClassValue, IReadOnlyItem, INeoNamedValue
     {
         internal Item(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, "60c25a92-cb01-46f7-b5cf-c9d950586116", isReadOnly, inheritedStorageOwnership)
@@ -197,5 +197,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return WatchChanges(ChangedFieldReaders(), handler);
         }
+
+        string? INeoNamedValue.NeoName => Name;
     }
 }

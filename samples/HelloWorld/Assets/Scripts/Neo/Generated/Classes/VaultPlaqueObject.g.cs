@@ -36,7 +36,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         NeoDialogueReference VaultPlaqueReward { get; }
     }
 
-    public partial class VaultPlaqueObject : ConsoleObject, IReadOnlyVaultPlaqueObject
+    public partial class VaultPlaqueObject : ConsoleObject, IReadOnlyVaultPlaqueObject, INeoNamedValue
     {
         internal VaultPlaqueObject(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, isReadOnly, inheritedStorageOwnership)
@@ -323,5 +323,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return WatchChanges(ChangedFieldReaders(), handler);
         }
+
+        string? INeoNamedValue.NeoName => Name;
     }
 }

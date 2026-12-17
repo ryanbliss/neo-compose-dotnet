@@ -40,7 +40,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         NeoReadOnlySprite VaultPlaqueSprite { get; }
     }
 
-    public partial class Art : NeoGeneratedClassValue, IReadOnlyArt
+    public partial class Art : NeoGeneratedClassValue, IReadOnlyArt, INeoTileSpriteSource
     {
         internal Art(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, "9a6019b6-680f-4300-8cea-bde6fce47fc1", isReadOnly, inheritedStorageOwnership)
@@ -299,5 +299,18 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return WatchChanges(ChangedFieldReaders(), handler);
         }
+
+        int INeoTileSpriteSource.SpriteCount => 7;
+        global::UnityEngine.Sprite? INeoTileSpriteSource.ResolveTileSprite(int index) => index switch
+        {
+            0 => NeoTileAssetFactory.PreviewSprite(this.FirstWorldIconSprite),
+            1 => NeoTileAssetFactory.PreviewSprite(this.FlareStaticSprite),
+            2 => NeoTileAssetFactory.PreviewSprite(this.JupiterSprite),
+            3 => NeoTileAssetFactory.PreviewSprite(this.SaturnSprite),
+            4 => NeoTileAssetFactory.PreviewSprite(this.ShipSprite),
+            5 => NeoTileAssetFactory.PreviewSprite(this.SunSprite),
+            6 => NeoTileAssetFactory.PreviewSprite(this.VaultPlaqueSprite),
+            _ => null,
+        };
     }
 }

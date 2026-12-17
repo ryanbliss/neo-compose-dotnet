@@ -36,7 +36,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         new NeoReadOnlyVector3 Size { get; }
     }
 
-    public abstract partial class ExitPromptObject : ConsoleObject, IReadOnlyExitPromptObject
+    public abstract partial class ExitPromptObject : ConsoleObject, IReadOnlyExitPromptObject, INeoNamedValue
     {
         internal ExitPromptObject(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, isReadOnly, inheritedStorageOwnership)
@@ -304,5 +304,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return WatchChanges(ChangedFieldReaders(), handler);
         }
+
+        string? INeoNamedValue.NeoName => Name;
     }
 }

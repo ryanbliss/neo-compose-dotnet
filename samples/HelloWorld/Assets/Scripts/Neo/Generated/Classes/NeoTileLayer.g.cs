@@ -60,7 +60,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         new int SortingOrder { get; }
     }
 
-    public abstract partial class NeoTileLayer : NeoGeneratedTileLayerValue, IReadOnlyNeoTileLayer, INeoTileLayerRenderTargetProvider
+    public abstract partial class NeoTileLayer : NeoGeneratedTileLayerValue, IReadOnlyNeoTileLayer, INeoTileLayerRenderTargetProvider, INeoNamedValue
     {
         internal NeoTileLayer(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, "system_dae826cf-1e37-44d1-a734-207f59421b5c", isReadOnly, inheritedStorageOwnership)
@@ -342,5 +342,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return WatchChanges(ChangedFieldReaders(), handler);
         }
+
+        string? INeoNamedValue.NeoName => Name;
     }
 }

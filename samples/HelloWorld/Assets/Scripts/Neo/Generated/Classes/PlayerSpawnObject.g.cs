@@ -38,7 +38,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         new NeoVector3 Position { get; }
     }
 
-    public partial class PlayerSpawnObject : ConsoleObject, IReadOnlyPlayerSpawnObject
+    public partial class PlayerSpawnObject : ConsoleObject, IReadOnlyPlayerSpawnObject, INeoNamedValue
     {
         internal PlayerSpawnObject(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, isReadOnly, inheritedStorageOwnership)
@@ -306,5 +306,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return WatchChanges(ChangedFieldReaders(), handler);
         }
+
+        string? INeoNamedValue.NeoName => Name;
     }
 }

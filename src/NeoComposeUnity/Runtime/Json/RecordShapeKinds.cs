@@ -5,7 +5,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -411,8 +410,6 @@ namespace NeoCompose.Runtime.Json
         };
 
         private static readonly Dictionary<string, int> indexes = BuildIndexes();
-        private static readonly Dictionary<(Type, string), MemberInfo?> accessors = new();
-        private static readonly object accessorLock = new();
 
         internal static int IndexOf(string field) =>
             indexes.TryGetValue(field, out int index) ? index : -1;
@@ -483,49 +480,123 @@ namespace NeoCompose.Runtime.Json
             {
                 resolved.TryGetChainResolvedValue(index, out object? value);
                 string field = ResolutionFields[index];
-                // Generic overrides use an object carrier while concrete
-                // declarations use a typed carrier for the same default.
-                if (field == "defaultValue" && value is MemberValueBase
-                    && ResolveAccessor(member.GetType(), field) is FieldInfo defaultField
-                    && !defaultField.FieldType.IsInstanceOfType(value))
-                {
-                    value = MemberValueFactory.ConvertDeclarationDefault((MemberValueBase)value, defaultField.FieldType);
-                }
-                if (TryWrite(member, field, value))
-                {
+                if (Access(member, field, ref value, write: true))
                     member.RecordMaterializedChainResolvedField(field, value);
-                }
             }
         }
 
         internal static bool TryRead(Member member, string field, out object? value)
         {
-            MemberInfo? accessor = ResolveAccessor(member.GetType(), field);
-            switch (accessor)
-            {
-                case FieldInfo fieldInfo:
-                    value = fieldInfo.GetValue(member);
-                    return true;
-                case PropertyInfo propertyInfo when propertyInfo.CanRead:
-                    value = propertyInfo.GetValue(member);
-                    return true;
-                default:
-                    value = null;
-                    return false;
-            }
+            value = null;
+            return Access(member, field, ref value, write: false);
         }
 
-        internal static bool TryWrite(Member member, string field, object? value)
+        internal static bool TryWrite(Member member, string field, object? value) =>
+            Access(member, field, ref value, write: true);
+
+        // Keep reads and writes on the same typed field, including sparse nulls.
+        private static bool Transfer<T>(ref T field, ref object? value, bool write)
         {
-            MemberInfo? accessor = ResolveAccessor(member.GetType(), field);
-            switch (accessor)
+            if (write)
+                field = (T)value!;
+            else
+                value = field;
+            return true;
+        }
+
+        private static bool Access(Member member, string field, ref object? value, bool write)
+        {
+            switch (field)
             {
-                case FieldInfo fieldInfo:
-                    fieldInfo.SetValue(member, value);
+                case "defaultValue":
+                    if (write)
+                        member.ChainDefault = (MemberValueBase?)value;
+                    value = member.ChainDefault;
                     return true;
-                case PropertyInfo propertyInfo when propertyInfo.CanWrite:
-                    propertyInfo.SetValue(member, value);
+                // InheritSignatureField records these sparse overrides separately
+                // from ResolutionFields. Restore them before resolving the next base.
+                case "argumentTypes" when member is DelegateMember row:
+                    return Transfer(ref row.argumentTypes, ref value, write);
+                case "argumentTypes" when member is ActionMember row:
+                    return Transfer(ref row.argumentTypes, ref value, write);
+                case "returnTypeInfo" when member is DelegateMember row:
+                    return Transfer(ref row.returnTypeInfo, ref value, write);
+                case "storageKey":
+                    return Transfer(ref member.storageKey, ref value, write);
+                case "collectionValueId" when member is LookupMember lookup:
+                    if (write)
+                        lookup.collectionValueId = (string?)value;
+                    else
+                        value = lookup.collectionValueId;
                     return true;
+                case "action" when member is NSFunctionMember row:
+                    return Transfer(ref row.action, ref value, write);
+                case "classArguments" when member is ClassMember row:
+                    return Transfer(ref row.classArguments, ref value, write);
+                case "classId" when member is ClassMember row:
+                    return Transfer(ref row.ChainClassId, ref value, write);
+                case "code" when member is NSFunctionMember row:
+                    return Transfer(ref row.code, ref value, write);
+                case "code" when member is NSPropertyMember row:
+                    return Transfer(ref row.code, ref value, write);
+                case "collectionMemberId" when member is LookupMember row:
+                    return Transfer(ref row.collectionMemberId, ref value, write);
+                case "columnSettings" when member is ListMember row:
+                    return Transfer(ref row.columnSettings, ref value, write);
+                case "decimalPoints" when member is DecimalMember row:
+                    return Transfer(ref row.decimalPoints, ref value, write);
+                case "decimalPoints" when member is FloatMember row:
+                    return Transfer(ref row.decimalPoints, ref value, write);
+                case "declaredTypeInfo" when member is LookupMember row:
+                    return Transfer(ref row.declaredTypeInfo, ref value, write);
+                case "dialogueGroupId" when member is DialogueLookupMember row:
+                    return Transfer(ref row.dialogueGroupId, ref value, write);
+                case "entryMemberId" when member is DictionaryMember row:
+                    return Transfer(ref row.entryMemberId, ref value, write);
+                case "entryMemberId" when member is ListMember row:
+                    return Transfer(ref row.entryMemberId, ref value, write);
+                case "enumId" when member is EnumMember row:
+                    return Transfer(ref row.enumId, ref value, write);
+                case "getter" when member is NSPropertyMember row:
+                    return Transfer(ref row.getter, ref value, write);
+                case "indexes" when member is ListMember row:
+                    return Transfer(ref row.indexes, ref value, write);
+                case "interfaceArguments" when member is ClassMember row:
+                    return Transfer(ref row.interfaceArguments, ref value, write);
+                case "interfaceId" when member is ClassMember row:
+                    return Transfer(ref row.ChainInterfaceId, ref value, write);
+                case "keyEnumId" when member is DictionaryMember row:
+                    return Transfer(ref row.keyEnumId, ref value, write);
+                case "keyMemberId" when member is DictionaryMember row:
+                    return Transfer(ref row.keyMemberId, ref value, write);
+                case "maxValue" when member is DecimalMember row:
+                    return Transfer(ref row.maxValue, ref value, write);
+                case "maxValue" when member is FloatMember row:
+                    return Transfer(ref row.maxValue, ref value, write);
+                case "maxValue" when member is IntMember row:
+                    return Transfer(ref row.maxValue, ref value, write);
+                case "minValue" when member is DecimalMember row:
+                    return Transfer(ref row.minValue, ref value, write);
+                case "minValue" when member is FloatMember row:
+                    return Transfer(ref row.minValue, ref value, write);
+                case "minValue" when member is IntMember row:
+                    return Transfer(ref row.minValue, ref value, write);
+                case "schemaKeyOrder" when member is ClassMember row:
+                    return Transfer(ref row.schemaKeyOrder, ref value, write);
+                case "setter" when member is NSPropertyMember row:
+                    return Transfer(ref row.setter, ref value, write);
+                case "setterCode" when member is NSPropertyMember row:
+                    return Transfer(ref row.setterCode, ref value, write);
+                case "targetTypeInfo" when member is VariantMember row:
+                    return Transfer(ref row.targetTypeInfo, ref value, write);
+                case "templateId" when member is AudioMember row:
+                    return Transfer(ref row.templateId, ref value, write);
+                case "templateId" when member is SpriteMember row:
+                    return Transfer(ref row.templateId, ref value, write);
+                case "uiAction" when member is NSFunctionMember row:
+                    return Transfer(ref row.uiAction, ref value, write);
+                case "valueTypeInfo" when member is VariantMember row:
+                    return Transfer(ref row.valueTypeInfo, ref value, write);
                 default:
                     return false;
             }
@@ -540,25 +611,6 @@ namespace NeoCompose.Runtime.Json
             member.DeclaresWireField(field)
             && member.TryReadOriginalChainResolvedField(field, out object? value)
             && value is null;
-
-        private static MemberInfo? ResolveAccessor(Type type, string field)
-        {
-            var key = (type, field);
-            lock (accessorLock)
-            {
-                if (accessors.TryGetValue(key, out MemberInfo? cached))
-                    return cached;
-                // ClassMember keeps its declared ids private (P113 §4.1).
-                MemberInfo? accessor = type.GetField(
-                        field,
-                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                    ?? (MemberInfo?)type.GetProperty(
-                        field,
-                        BindingFlags.Instance | BindingFlags.Public);
-                accessors[key] = accessor;
-                return accessor;
-            }
-        }
 
         private static Dictionary<string, int> BuildIndexes()
         {

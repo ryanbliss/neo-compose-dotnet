@@ -3,7 +3,8 @@
     "rootNamespace": "NeoCompose.Unity.Editor",
     "references": [
         "NeoCompose.Unity",
-        "Unity.2D.Tilemap.Extras"
+        "Unity.2D.Tilemap.Extras",
+        "Unity.2D.Sprite.Editor"
     ],
     "includePlatforms": [
         "Editor"

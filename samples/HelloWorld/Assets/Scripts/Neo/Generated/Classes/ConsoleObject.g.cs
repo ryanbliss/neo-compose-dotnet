@@ -24,7 +24,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         new string Name { get; }
     }
 
-    public abstract partial class ConsoleObject : NeoObject, IReadOnlyConsoleObject
+    public abstract partial class ConsoleObject : NeoObject, IReadOnlyConsoleObject, INeoNamedValue
     {
         internal ConsoleObject(NeoClient client, NeoMemberClass node, bool isReadOnly, NeoValueOwnership inheritedStorageOwnership = NeoValueOwnership.Asset)
             : base(client, node, isReadOnly, inheritedStorageOwnership)
@@ -204,5 +204,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return WatchChanges(ChangedFieldReaders(), handler);
         }
+
+        string? INeoNamedValue.NeoName => Name;
     }
 }
