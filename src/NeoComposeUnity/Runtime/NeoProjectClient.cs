@@ -98,6 +98,11 @@ namespace NeoCompose.Runtime
 
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, Func<NeoClient, NeoProjectClient>> registeredProjects = new();
 
+        // A field on the generated partial would also initialize all its factory
+        // tables. Check the existing registry before doing any of that work.
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+        public static bool IsProjectRegistered(Type projectType) => registeredProjects.ContainsKey(projectType);
+
         /// <summary>Registers the generated project factory for synchronization and grid authoring.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         public static void RegisterProject<T>(Func<NeoClient, T> create) where T : NeoProjectClient =>
@@ -108,7 +113,7 @@ namespace NeoCompose.Runtime
         {
             if (registeredProjects.TryGetValue(projectType, out var create))
                 return create(client);
-            throw new InvalidOperationException($"No factory for '{NeoDiagnostic.FullNameOf(projectType)}'. Regenerate the project with Neo CLI 0.107.0 or newer.");
+            throw new InvalidOperationException($"No factory for '{NeoDiagnostic.FullNameOf(projectType)}'. Regenerate the project with Neo CLI 0.108.0 or newer.");
         }
     }
 }

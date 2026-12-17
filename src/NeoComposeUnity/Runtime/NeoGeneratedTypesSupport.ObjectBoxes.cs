@@ -503,21 +503,22 @@ namespace NeoCompose.Runtime
             TypeHead head = binding.Head!.WithoutNames();
             if (!head.Required && !TypeBindings.IsValueType(head))
                 head = head.WithRequired(true);
-            bool same = ReferenceEquals(head, binding.Head);
+            bool sameHead = ReferenceEquals(head, binding.Head);
             Dictionary<string, TypeBinding>? erased = null;
             if (binding.BindingMap is { } bindings)
             {
-                erased = new Dictionary<string, TypeBinding>(bindings.Count, StringComparer.Ordinal);
                 foreach (KeyValuePair<string, TypeBinding> pair in bindings)
                 {
                     TypeBinding argument = Erased(pair.Value);
-                    same &= ReferenceEquals(argument, pair.Value);
+                    if (ReferenceEquals(argument, pair.Value))
+                        continue;
+                    erased ??= new Dictionary<string, TypeBinding>(bindings, StringComparer.Ordinal);
                     erased[pair.Key] = argument;
                 }
             }
-            if (same)
+            if (sameHead && erased is null)
                 return binding;
-            TypeBinding result = TypeBinding.Closed(head, erased);
+            TypeBinding result = TypeBinding.Closed(head, erased ?? binding.BindingMap);
             result.erased = result;
             return result;
         }
@@ -875,16 +876,6 @@ namespace NeoCompose.Runtime
                 NSGetterEvaluator.ReadBuiltInComparer(ComparerPayload(context.client, "argument", comparer), context));
         }
 
-        private static readonly HashSet<string> generatedSystemInterfaces = GeneratedSystemInterfaces();
-
-        private static HashSet<string> GeneratedSystemInterfaces()
-        {
-            var ids = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var entry in NeoPrimitiveConformance.InterfaceIds)
-                ids.Add(entry.Value);
-            return ids;
-        }
-
         internal static object? GeneratedResult(object? value, TypeInfo type, NSGetterEvaluator.Context context)
         {
             value = NSGetterEvaluator.ResolveHostCollection(value, context);
@@ -903,7 +894,7 @@ namespace NeoCompose.Runtime
             };
             // User-interface results still use the generated resolver, which
             // can construct generic wrappers absent from the class factory table.
-            bool projectsClass = type.type == MemberKind.Object || interfaceId is not null && generatedSystemInterfaces.Contains(interfaceId);
+            bool projectsClass = type.type == MemberKind.Object || interfaceId is not null && NeoPrimitiveIntrinsics.IsSystemInterface(interfaceId);
             if (projectsClass && value is NeoScriptObject temporary)
                 return context.client.ResolveDetachedGeneratedClassValue(temporary);
             if (projectsClass && value is not null && NSGetterEvaluator.IsRowRecord(value, context)
@@ -1162,8 +1153,16 @@ namespace NeoCompose.Runtime
         {
             BoxView? Resolve(Type family, Type? entry, Type? key = null)
             {
-                if (entry is null || !boxViews.TryGetValue((family, entry, key), out var pair))
+                if (entry is null)
                     return null;
+                if (!boxViews.TryGetValue((family, entry, key), out var pair))
+                {
+                    if (family != typeof(NeoEnumSet<>))
+                        return null;
+                    NeoEnumBindings.For(entry)?.BindCodecs();
+                    if (!boxViews.TryGetValue((family, entry, key), out pair))
+                        return null;
+                }
                 return writable ? pair.Writable : pair.ReadOnly;
             }
 
@@ -1584,9 +1583,22 @@ namespace NeoCompose.Runtime
                     }
                     if (!client.TypeArguments.TryGetClassType(head.ClassId!, out Type schemaClass))
                         return null;
-                    if (schemaClass.IsGenericTypeDefinition && constructions.TryGetValue((schemaClass, Erased(binding)), out var registered))
-                        return registered;
-                    return Construct(client, schemaClass, binding, ClassParameters(client, head.ClassId!));
+                    if (!schemaClass.IsGenericTypeDefinition)
+                        return binding.Bindings is null ? schemaClass : null;
+                    var parameters = ClassParameters(client, head.ClassId!);
+                    if (binding.BindingMap is { } arguments)
+                    {
+                        TypeBinding key = binding;
+                        if (parameters is { Count: 1 })
+                        {
+                            if (!arguments.TryGetValue(parameters[0].id, out var argument))
+                                return null;
+                            key = argument;
+                        }
+                        if (constructions.TryGetValue((schemaClass, Erased(key)), out var registered))
+                            return registered.Type;
+                    }
+                    return Construct(client, schemaClass, binding, parameters);
                 case MemberKind.Interface:
                     return client.TypeArguments.TryGetInterfaceType(head.InterfaceId!, out Type contract)
                         ? Construct(client, contract, binding, client.TryGetInterface(head.InterfaceId!, out Interface? record) ? record.genericParams : null)

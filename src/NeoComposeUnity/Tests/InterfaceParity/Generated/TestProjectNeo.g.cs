@@ -19,39 +19,39 @@ namespace NeoCompose.Tests.InterfaceParity
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.InterfaceParity.Bag<Seed, Red>>(
                 global::NeoCompose.Tests.InterfaceParity.Bag<Seed, Red>.Create,
                 global::NeoCompose.Tests.InterfaceParity.Bag<Seed, Red>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "8cdfb4b1-1b30-4196-93d8-3c4862f2ca51"), new Dictionary<string, TypeBinding> { ["2c4d295d-0a59-40f1-b40d-6a55eb21860e"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "0720ad89-f7d6-44d6-91e5-212e7fda6023")), ["d686ade7-4e33-4511-bb06-1860a99caae6"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "8c209ae7-1788-49d3-831a-1ef1bbc143f2")) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "8cdfb4b1-1b30-4196-93d8-3c4862f2ca51"), new Dictionary<string, TypeBinding> { ["2c4d295d-0a59-40f1-b40d-6a55eb21860e"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "0720ad89-f7d6-44d6-91e5-212e7fda6023")), ["d686ade7-4e33-4511-bb06-1860a99caae6"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "8c209ae7-1788-49d3-831a-1ef1bbc143f2")) }));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.InterfaceParity.Box<IContainer<Seed>>>(
                 global::NeoCompose.Tests.InterfaceParity.Box<IContainer<Seed>>.Create,
                 global::NeoCompose.Tests.InterfaceParity.Box<IContainer<Seed>>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "c9082f2d-1ef6-48e0-94b9-415e6717d2be"), new Dictionary<string, TypeBinding> { ["37acdd6b-3448-4f84-9fc0-26765869cefa"] = TypeBinding.Closed(new TypeHead(MemberKind.Interface, true, interfaceId: "edf5d93c-9e16-4627-9448-58259a117058"), new Dictionary<string, TypeBinding> { ["7260ca5e-e18c-4099-92a3-bbd11cc9d43f"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "0720ad89-f7d6-44d6-91e5-212e7fda6023")) }) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Interface, true, interfaceId: "edf5d93c-9e16-4627-9448-58259a117058"), new Dictionary<string, TypeBinding> { ["7260ca5e-e18c-4099-92a3-bbd11cc9d43f"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "0720ad89-f7d6-44d6-91e5-212e7fda6023")) }));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.InterfaceParity.Crate<Seed>>(
                 global::NeoCompose.Tests.InterfaceParity.Crate<Seed>.Create,
                 global::NeoCompose.Tests.InterfaceParity.Crate<Seed>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "d16be022-c057-4a3d-a94c-bc7635eda33d"), new Dictionary<string, TypeBinding> { ["3cbe062a-71ca-46e4-9230-3765d928dd9f"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "0720ad89-f7d6-44d6-91e5-212e7fda6023")) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "0720ad89-f7d6-44d6-91e5-212e7fda6023")));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.InterfaceParity.Crate<Tool>>(
                 global::NeoCompose.Tests.InterfaceParity.Crate<Tool>.Create,
                 global::NeoCompose.Tests.InterfaceParity.Crate<Tool>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "d16be022-c057-4a3d-a94c-bc7635eda33d"), new Dictionary<string, TypeBinding> { ["3cbe062a-71ca-46e4-9230-3765d928dd9f"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "e764184a-1d48-46fc-8268-903db7e5151a")) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "e764184a-1d48-46fc-8268-903db7e5151a")));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.InterfaceParity.Frame<NeoVector3>>(
                 global::NeoCompose.Tests.InterfaceParity.Frame<NeoVector3>.Create,
                 global::NeoCompose.Tests.InterfaceParity.Frame<NeoVector3>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "abc46f9d-03bb-4807-b94c-49e091d6dc0b"), new Dictionary<string, TypeBinding> { ["2f54ed08-f2a5-45c1-9972-dd73c74d23e9"] = TypeBinding.Closed(new TypeHead(MemberKind.Vector3, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Vector3, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.InterfaceParity.Frame<Tool?>>(
                 global::NeoCompose.Tests.InterfaceParity.Frame<Tool?>.Create,
                 global::NeoCompose.Tests.InterfaceParity.Frame<Tool?>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "abc46f9d-03bb-4807-b94c-49e091d6dc0b"), new Dictionary<string, TypeBinding> { ["2f54ed08-f2a5-45c1-9972-dd73c74d23e9"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, false, classId: "e764184a-1d48-46fc-8268-903db7e5151a")) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, false, classId: "e764184a-1d48-46fc-8268-903db7e5151a")));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.InterfaceParity.FrameCrate<NeoVector3>>(
                 global::NeoCompose.Tests.InterfaceParity.FrameCrate<NeoVector3>.Create,
                 global::NeoCompose.Tests.InterfaceParity.FrameCrate<NeoVector3>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "584c69ca-5f29-445c-9e04-6b3b1f975740"), new Dictionary<string, TypeBinding> { ["d9f3f210-a50f-4cc8-b729-03c9245f911c"] = TypeBinding.Closed(new TypeHead(MemberKind.Vector3, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Vector3, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.InterfaceParity.FrameCrate<Tool?>>(
                 global::NeoCompose.Tests.InterfaceParity.FrameCrate<Tool?>.Create,
                 global::NeoCompose.Tests.InterfaceParity.FrameCrate<Tool?>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "584c69ca-5f29-445c-9e04-6b3b1f975740"), new Dictionary<string, TypeBinding> { ["d9f3f210-a50f-4cc8-b729-03c9245f911c"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, false, classId: "e764184a-1d48-46fc-8268-903db7e5151a")) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, false, classId: "e764184a-1d48-46fc-8268-903db7e5151a")));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.InterfaceParity.Shelf<Seed>>(
                 global::NeoCompose.Tests.InterfaceParity.Shelf<Seed>.Create,
                 global::NeoCompose.Tests.InterfaceParity.Shelf<Seed>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "63c3d383-7cb4-4beb-a3d8-d38c0c6722c5"), new Dictionary<string, TypeBinding> { ["43f874f6-c4b5-4fbe-a60f-113cd911f340"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "0720ad89-f7d6-44d6-91e5-212e7fda6023")) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "0720ad89-f7d6-44d6-91e5-212e7fda6023")));
             global::NeoCompose.Runtime.NeoEnumOptions<NeoCellPatternExcluding>.Register(NeoCellPatternExcludingOptions.FromOptionId, NeoCellPatternExcludingOptions.OptionId);
             global::NeoCompose.Runtime.NeoEnumOptions<NeoPlayDirection>.Register(NeoPlayDirectionOptions.FromOptionId, NeoPlayDirectionOptions.OptionId);
             global::NeoCompose.Runtime.NeoEnumOptions<NeoSelectorRefreshKind>.Register(NeoSelectorRefreshKindOptions.FromOptionId, NeoSelectorRefreshKindOptions.OptionId);

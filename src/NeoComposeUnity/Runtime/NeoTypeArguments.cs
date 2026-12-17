@@ -37,7 +37,9 @@ namespace NeoCompose.Runtime
         private IReadOnlyDictionary<Type, string> classIds = new Dictionary<Type, string>();
         private IReadOnlyDictionary<Type, string> enumIds = new Dictionary<Type, string>();
         private IReadOnlyDictionary<Type, string> interfaceIds = new Dictionary<Type, string>();
-        private Dictionary<string, Type>? typesById;
+        private Dictionary<string, Type>? classesById;
+        private Dictionary<string, Type>? enumsById;
+        private Dictionary<string, Type>? interfacesById;
 
         internal int RegistrationRevision
         {
@@ -62,20 +64,23 @@ namespace NeoCompose.Runtime
             this.classIds = classIds;
             this.enumIds = enumIds;
             this.interfaceIds = interfaceIds ?? new Dictionary<Type, string>();
-            typesById = null;
+            classesById = enumsById = interfacesById = null;
             RegistrationRevision++;
             cache.Clear();
             tables.Clear();
         }
 
         /// <summary>The CLR enum registered for <paramref name="enumId"/>.</summary>
-        internal bool TryGetEnumType(string enumId, out Type type) => TryGetType("e:" + enumId, out type);
+        internal bool TryGetEnumType(string enumId, out Type type) =>
+            (enumsById ??= IndexTypes(enumIds)).TryGetValue(enumId, out type!);
 
         /// <summary>The CLR class registered for <paramref name="classId"/>; a generic class's definition.</summary>
-        internal bool TryGetClassType(string classId, out Type type) => TryGetType("c:" + classId, out type);
+        internal bool TryGetClassType(string classId, out Type type) =>
+            (classesById ??= IndexTypes(classIds)).TryGetValue(classId, out type!);
 
         /// <summary>The CLR interface registered for <paramref name="interfaceId"/>; a generic interface's definition.</summary>
-        internal bool TryGetInterfaceType(string interfaceId, out Type type) => TryGetType("i:" + interfaceId, out type);
+        internal bool TryGetInterfaceType(string interfaceId, out Type type) =>
+            (interfacesById ??= IndexTypes(interfaceIds)).TryGetValue(interfaceId, out type!);
 
         /// <summary>The registered CLR enum or class type for <paramref name="type"/>'s id, as <see cref="Map"/> reads it.</summary>
         internal bool TryGetId(Type type, out MemberKind kind, out string id)
@@ -100,24 +105,19 @@ namespace NeoCompose.Runtime
             return false;
         }
 
-        private bool TryGetType(string key, out Type type)
+        // Build only the requested index. A generated read-only interface and
+        // its concrete class can share an id, with the concrete type taking precedence.
+        private static Dictionary<string, Type> IndexTypes(IReadOnlyDictionary<Type, string> ids)
         {
-            if (typesById is null)
+            var types = new Dictionary<string, Type>(ids.Count, StringComparer.Ordinal);
+            foreach (var pair in ids)
             {
-                var byId = new Dictionary<string, Type>(StringComparer.Ordinal);
-                foreach (KeyValuePair<Type, string> pair in classIds)
-                {
-                    string classKey = "c:" + pair.Value;
-                    if (!byId.TryGetValue(classKey, out var existing) || existing.IsInterface && !pair.Key.IsInterface)
-                        byId[classKey] = pair.Key;
-                }
-                foreach (KeyValuePair<Type, string> pair in enumIds)
-                    byId["e:" + pair.Value] = pair.Key;
-                foreach (KeyValuePair<Type, string> pair in interfaceIds)
-                    byId["i:" + pair.Value] = pair.Key;
-                typesById = byId;
+                if (pair.Key.IsInterface)
+                    types.TryAdd(pair.Value, pair.Key);
+                else
+                    types[pair.Value] = pair.Key;
             }
-            return typesById.TryGetValue(key, out type!);
+            return types;
         }
 
         /// <summary><typeparamref name="T"/>'s NeoScript type, cached per type.</summary>
