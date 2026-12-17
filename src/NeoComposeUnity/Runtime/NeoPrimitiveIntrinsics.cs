@@ -124,6 +124,7 @@ namespace NeoCompose.Runtime
             "op_RightShift",
             "op_UnsignedRightShift",
         });
+        internal static bool IsSystemInterface(string id) => InterfaceNames.ContainsKey(id);
         internal static bool IsMember(string name) => Members.Contains(name);
         internal static string Resolve(NeoConformingTypeKind kind, string interfaceId, string name)
         {

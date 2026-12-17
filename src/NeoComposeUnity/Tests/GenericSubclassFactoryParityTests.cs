@@ -190,7 +190,7 @@ namespace NeoCompose.Tests
             var bindings = data.values[member.valueId!].genericBindings!;
             string key = bindings.Keys.Single();
             bindings[key] = argument;
-            register(TestTypeBindings.Class(G.TestProjectNeo.NeoTypeArgumentClassIds[typeof(G.StatusEffect<>)], true, (key, argument)));
+            register(argument);
             using var client = NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
             using var project = new G.TestProjectNeo(client);
             Assert.That(G.Probe.Listed, Is.TypeOf(expected));

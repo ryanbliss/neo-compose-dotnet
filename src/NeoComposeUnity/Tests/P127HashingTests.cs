@@ -54,8 +54,8 @@ namespace NeoCompose.Tests
                 Assert.That(NeoDigitShapesOptions.FromOptionId(value.OptionId()), Is.EqualTo(value));
                 Assert.That(NeoDigitShapesOptions.IsKnown(value.OptionId()), Is.True);
                 Assert.That(value.TextId(), Is.EqualTo(value.ToString()));
-                Assert.That(NeoEnumOptions<System.Globalization.DigitShapes>.ToOptionId!(value), Is.EqualTo(value.OptionId()));
-                Assert.That(NeoEnumOptions<System.Globalization.DigitShapes>.FromOptionId!(value.OptionId()), Is.EqualTo(value));
+                Assert.That(NeoScriptValueMarshaller.EnumOptionId(value), Is.EqualTo(value.OptionId()));
+                Assert.That(NeoScriptValueMarshaller.EnumFromOptionId(typeof(System.Globalization.DigitShapes), value.OptionId()), Is.EqualTo(value));
             }
             Assert.That(NeoDigitShapesOptions.ToOptionIds(null), Is.Empty);
             Assert.Throws<System.ArgumentNullException>(() => System.Globalization.DigitShapes.Context.Text());

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.90.0] - 2026-12-16
+
+- Upgrade to CLI 0.108.0 and regenerate the Unity project. Generated projects register once per domain. Single-parameter class factories use their argument directly, and reads reuse the stored type binding.
+- Handwritten `RegisterClass<T>` calls now take `key:` in place of `construction:`. Supply the argument itself for one parameter, the full class binding for multiple parameters, or omit it for a wrapper without a stored generic row.
+- Boxed enums share a single converter table. Generic enum codecs initialize on first use. Handwritten hosts supply their enum ids through `client.TypeArguments.Register` for nullable and set projections. Use the generated enum option methods directly in place of the removed `NeoEnumOptions<T>.FromOptionId` and `ToOptionId` properties.
+
 ## [0.89.0] - 2026-12-16
 
 - Upgrade the Unity SDK and regenerate with Neo CLI 0.107.0 together. The editor and player now require generated project and enum registration. Deferred handles use `NeoDeferredFunction.From` or `NeoDeferredFunction<T>.From`.

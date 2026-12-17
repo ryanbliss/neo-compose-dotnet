@@ -19,7 +19,7 @@ namespace NeoCompose.Tests.OverloadParity
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.OverloadParity.TallyHandlersBase<Tally>>(
                 global::NeoCompose.Tests.OverloadParity.TallyHandlersBase<Tally>.Create,
                 global::NeoCompose.Tests.OverloadParity.TallyHandlersBase<Tally>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "8fc0ed13-9c2f-47a7-91a0-74016b234d03"), new Dictionary<string, TypeBinding> { ["2bfc408f-3067-47af-a440-d78792585900"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "55bc1d34-db2c-47c3-bf29-da8f9f0f0a46")) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "55bc1d34-db2c-47c3-bf29-da8f9f0f0a46")));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, (int @Y, int @X)>, int>(static (node, convert) => node.Bind<int, (int @Y, int @X)>(convert));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, Item, int>, int>(static (node, convert) => node.Bind<int, Item, int>(convert));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, float>, int>(static (node, convert) => node.Bind<int, float>(convert));

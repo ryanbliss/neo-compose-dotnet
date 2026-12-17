@@ -3560,27 +3560,27 @@ namespace NeoCompose.Tests.SequenceGenerated
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.SequenceGenerated.Box<NeoList<int>>>(
                 global::NeoCompose.Tests.SequenceGenerated.Box<NeoList<int>>.Create,
                 global::NeoCompose.Tests.SequenceGenerated.Box<NeoList<int>>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "12500000-0000-4000-8000-000000000020"), new Dictionary<string, TypeBinding> { ["78768ceb-873f-4fc1-927c-d7ae4bb982dc"] = TypeBinding.Closed(new TypeHead(MemberKind.List, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.List, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.SequenceGenerated.Box<SequenceChild>>(
                 global::NeoCompose.Tests.SequenceGenerated.Box<SequenceChild>.Create,
                 global::NeoCompose.Tests.SequenceGenerated.Box<SequenceChild>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "12500000-0000-4000-8000-000000000020"), new Dictionary<string, TypeBinding> { ["78768ceb-873f-4fc1-927c-d7ae4bb982dc"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "12500000-0000-4000-8000-000000000084")) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "12500000-0000-4000-8000-000000000084")));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.SequenceGenerated.Box<int>>(
                 global::NeoCompose.Tests.SequenceGenerated.Box<int>.Create,
                 global::NeoCompose.Tests.SequenceGenerated.Box<int>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "12500000-0000-4000-8000-000000000020"), new Dictionary<string, TypeBinding> { ["78768ceb-873f-4fc1-927c-d7ae4bb982dc"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.SequenceGenerated.GenericSequenceValue<SequenceItem>>(
                 global::NeoCompose.Tests.SequenceGenerated.GenericSequenceValue<SequenceItem>.Create,
                 global::NeoCompose.Tests.SequenceGenerated.GenericSequenceValue<SequenceItem>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "12500000-0000-4000-8000-000000000076"), new Dictionary<string, TypeBinding> { ["bf6cc4c9-6177-4243-a282-f52bbe26a5ea"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "12500000-0000-4000-8000-000000000069")) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "12500000-0000-4000-8000-000000000069")));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.SequenceGenerated.SequenceConstrained<NeoList<int>>>(
                 global::NeoCompose.Tests.SequenceGenerated.SequenceConstrained<NeoList<int>>.Create,
                 global::NeoCompose.Tests.SequenceGenerated.SequenceConstrained<NeoList<int>>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "12500000-0000-4000-8000-000000000050"), new Dictionary<string, TypeBinding> { ["655b2552-d58a-4690-b0c7-a0c31e52eef6"] = TypeBinding.Closed(new TypeHead(MemberKind.List, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.List, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.SequenceGenerated.SequenceConstrained<NumberStream>>(
                 global::NeoCompose.Tests.SequenceGenerated.SequenceConstrained<NumberStream>.Create,
                 global::NeoCompose.Tests.SequenceGenerated.SequenceConstrained<NumberStream>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "12500000-0000-4000-8000-000000000050"), new Dictionary<string, TypeBinding> { ["655b2552-d58a-4690-b0c7-a0c31e52eef6"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "12500000-0000-4000-8000-000000000006")) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "12500000-0000-4000-8000-000000000006")));
             NeoGenericBindings.RegisterList<IReadOnlySequenceChild>();
             NeoGenericBindings.RegisterList<int>();
             global::NeoCompose.Runtime.NeoEnumOptions<SequenceMood>.Register(SequenceMoodOptions.FromOptionId, SequenceMoodOptions.OptionId);

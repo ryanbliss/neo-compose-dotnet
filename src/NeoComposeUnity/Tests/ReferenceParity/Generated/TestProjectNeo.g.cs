@@ -19,15 +19,15 @@ namespace NeoCompose.Tests.ReferenceParity
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.ReferenceParity.Box<NeoReference<int>>>(
                 global::NeoCompose.Tests.ReferenceParity.Box<NeoReference<int>>.Create,
                 global::NeoCompose.Tests.ReferenceParity.Box<NeoReference<int>>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "b4aba088-6fa6-49b7-bbc7-11c5a1496f9f"), new Dictionary<string, TypeBinding> { ["5c56ca3f-d16a-4ce3-bad1-5612caf8adad"] = TypeBinding.Closed(new TypeHead(MemberKind.Reference, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Reference, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.ReferenceParity.Box<Tally>>(
                 global::NeoCompose.Tests.ReferenceParity.Box<Tally>.Create,
                 global::NeoCompose.Tests.ReferenceParity.Box<Tally>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "b4aba088-6fa6-49b7-bbc7-11c5a1496f9f"), new Dictionary<string, TypeBinding> { ["5c56ca3f-d16a-4ce3-bad1-5612caf8adad"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "67fa205f-066d-4f8c-8aef-4c04b1059bb1")) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "67fa205f-066d-4f8c-8aef-4c04b1059bb1")));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.ReferenceParity.Box<int>>(
                 global::NeoCompose.Tests.ReferenceParity.Box<int>.Create,
                 global::NeoCompose.Tests.ReferenceParity.Box<int>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "b4aba088-6fa6-49b7-bbc7-11c5a1496f9f"), new Dictionary<string, TypeBinding> { ["5c56ca3f-d16a-4ce3-bad1-5612caf8adad"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int>, int>(static (node, convert) => node.Bind<int>(convert));
             NeoGeneratedTypesSupport.RegisterVariant<global::NeoCompose.Tests.ReferenceParity.Critter>();
             NeoGenericBindings.RegisterDictionary<int>();

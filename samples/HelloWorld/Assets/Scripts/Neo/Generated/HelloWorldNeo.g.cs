@@ -28,14 +28,15 @@ namespace HelloWorld.Assets.Scripts.Neo
         [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void RegisterNeoProject()
         {
-            NeoProjectClient.RegisterProject(static client => new HelloWorldNeo(client));
+            if (NeoProjectClient.IsProjectRegistered(typeof(HelloWorldNeo)))
+                return;
             NeoGeneratedTypesSupport.RegisterClass<global::HelloWorld.Assets.Scripts.Neo.NeoAnimationSegment<Sprite?>>(
                 global::HelloWorld.Assets.Scripts.Neo.NeoAnimationSegment<Sprite?>.Create,
                 global::HelloWorld.Assets.Scripts.Neo.NeoAnimationSegment<Sprite?>.CreateWritable);
             NeoGeneratedTypesSupport.RegisterClass<global::HelloWorld.Assets.Scripts.Neo.NeoAnimationSegmentFrame<Sprite?>>(
                 global::HelloWorld.Assets.Scripts.Neo.NeoAnimationSegmentFrame<Sprite?>.Create,
                 global::HelloWorld.Assets.Scripts.Neo.NeoAnimationSegmentFrame<Sprite?>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "system_9c4f3bfb-f0d8-4231-a7e7-9115bab8d5ab"), new Dictionary<string, TypeBinding> { ["system_887b11d3-e56a-47ff-8d01-e2fcefb846a1"] = TypeBinding.Closed(new TypeHead(MemberKind.Sprite, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Sprite, true)));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<NeoObjectBase>, NeoObjectBase>(static (node, convert) => node.Bind<NeoObjectBase>(convert));
             global::NeoCompose.Runtime.NeoEnumOptions<JupiterMoon>.Register(JupiterMoonOptions.FromOptionId, JupiterMoonOptions.OptionId);
             global::NeoCompose.Runtime.NeoEnumOptions<NeoCellPatternExcluding>.Register(NeoCellPatternExcludingOptions.FromOptionId, NeoCellPatternExcludingOptions.OptionId);
@@ -50,6 +51,7 @@ namespace HelloWorld.Assets.Scripts.Neo
             global::NeoCompose.Runtime.NeoEnumOptions<QuestStage>.Register(QuestStageOptions.FromOptionId, QuestStageOptions.OptionId);
             global::NeoCompose.Runtime.NeoEnumOptions<SaturnMoon>.Register(SaturnMoonOptions.FromOptionId, SaturnMoonOptions.OptionId);
             global::NeoCompose.Runtime.NeoEnumOptions<WorldEnding>.Register(WorldEndingOptions.FromOptionId, WorldEndingOptions.OptionId);
+            NeoProjectClient.RegisterProject(static client => new HelloWorldNeo(client));
         }
 
         public HelloWorldNeo(NeoClient client, NeoDialogueRuntimeOptions? dialogueOptions = null)

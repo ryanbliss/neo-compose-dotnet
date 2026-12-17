@@ -520,6 +520,13 @@ namespace NeoCompose.Tests
         public IEnumerator Lifecycle_ACollisionPassesItsNormalAndVelocityInCells()
         {
             yield return new EnterPlayMode();
+            // Create the callback's captured state after the Play Mode domain reload.
+            yield return AssertCollisionInCells();
+            yield return new ExitPlayMode();
+        }
+
+        private static IEnumerator AssertCollisionInCells()
+        {
             object? normal = null;
             object? velocity = null;
             NeoClient client = HookedClient(new List<string>(), new[] { CollisionEnterHook }, (_, _, args) =>
@@ -563,7 +570,6 @@ namespace NeoCompose.Tests
                 UnityEngine.Object.DestroyImmediate(go);
                 client.Dispose();
             }
-            yield return new ExitPlayMode();
         }
 
         // Each object in its own cell, in phase order.

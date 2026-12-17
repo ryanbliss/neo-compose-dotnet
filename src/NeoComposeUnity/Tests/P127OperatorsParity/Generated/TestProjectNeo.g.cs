@@ -19,139 +19,139 @@ namespace NeoCompose.Tests.P127OperatorsParity
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.AddOf<float>>(
                 global::NeoCompose.Tests.P127OperatorsParity.AddOf<float>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.AddOf<float>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "031c7f33-77ee-4aaa-af6c-07a54eb8158c"), new Dictionary<string, TypeBinding> { ["2b18cf51-121b-4cc6-8b15-9878dddfc206"] = TypeBinding.Closed(new TypeHead(MemberKind.Float, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Float, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.AddOf<int>>(
                 global::NeoCompose.Tests.P127OperatorsParity.AddOf<int>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.AddOf<int>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "031c7f33-77ee-4aaa-af6c-07a54eb8158c"), new Dictionary<string, TypeBinding> { ["2b18cf51-121b-4cc6-8b15-9878dddfc206"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.BadInit<bool>>(
                 global::NeoCompose.Tests.P127OperatorsParity.BadInit<bool>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.BadInit<bool>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "0bc7e205-eb6e-4285-afc7-a7abb535f441"), new Dictionary<string, TypeBinding> { ["919dbc93-dfa6-4269-baaf-3bc33a3bd909"] = TypeBinding.Closed(new TypeHead(MemberKind.Bool, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Bool, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.BadInit<float>>(
                 global::NeoCompose.Tests.P127OperatorsParity.BadInit<float>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.BadInit<float>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "0bc7e205-eb6e-4285-afc7-a7abb535f441"), new Dictionary<string, TypeBinding> { ["919dbc93-dfa6-4269-baaf-3bc33a3bd909"] = TypeBinding.Closed(new TypeHead(MemberKind.Float, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Float, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.BadInit<int>>(
                 global::NeoCompose.Tests.P127OperatorsParity.BadInit<int>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.BadInit<int>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "0bc7e205-eb6e-4285-afc7-a7abb535f441"), new Dictionary<string, TypeBinding> { ["919dbc93-dfa6-4269-baaf-3bc33a3bd909"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.CmpOf<decimal>>(
                 global::NeoCompose.Tests.P127OperatorsParity.CmpOf<decimal>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.CmpOf<decimal>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "48f7da9b-d6ac-47fc-9ecd-7fbae130ce3a"), new Dictionary<string, TypeBinding> { ["176131fc-a23a-46d0-9774-3b10e5745de6"] = TypeBinding.Closed(new TypeHead(MemberKind.Decimal, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Decimal, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.CmpOf<float>>(
                 global::NeoCompose.Tests.P127OperatorsParity.CmpOf<float>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.CmpOf<float>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "48f7da9b-d6ac-47fc-9ecd-7fbae130ce3a"), new Dictionary<string, TypeBinding> { ["176131fc-a23a-46d0-9774-3b10e5745de6"] = TypeBinding.Closed(new TypeHead(MemberKind.Float, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Float, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.CmpOf<int>>(
                 global::NeoCompose.Tests.P127OperatorsParity.CmpOf<int>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.CmpOf<int>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "48f7da9b-d6ac-47fc-9ecd-7fbae130ce3a"), new Dictionary<string, TypeBinding> { ["176131fc-a23a-46d0-9774-3b10e5745de6"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.CmpOf<string>>(
                 global::NeoCompose.Tests.P127OperatorsParity.CmpOf<string>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.CmpOf<string>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "48f7da9b-d6ac-47fc-9ecd-7fbae130ce3a"), new Dictionary<string, TypeBinding> { ["176131fc-a23a-46d0-9774-3b10e5745de6"] = TypeBinding.Closed(new TypeHead(MemberKind.String, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.String, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.Conv<int>>(
                 global::NeoCompose.Tests.P127OperatorsParity.Conv<int>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.Conv<int>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "79132431-2cd0-4faa-95b5-d01fea6aabaa"), new Dictionary<string, TypeBinding> { ["d62e0cb8-99ee-4259-90e8-bf07adb59196"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.Counter<Fix>>(
                 global::NeoCompose.Tests.P127OperatorsParity.Counter<Fix>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.Counter<Fix>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "7ad3e1b3-5c91-483d-a56d-91740d277f00"), new Dictionary<string, TypeBinding> { ["34ac9a1f-0c39-4e3f-8e24-b519fe52c9f5"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "d4d1ad27-3d33-49e3-944d-f692ce4cf2ec")) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "d4d1ad27-3d33-49e3-944d-f692ce4cf2ec")));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.Counter<decimal>>(
                 global::NeoCompose.Tests.P127OperatorsParity.Counter<decimal>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.Counter<decimal>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "7ad3e1b3-5c91-483d-a56d-91740d277f00"), new Dictionary<string, TypeBinding> { ["34ac9a1f-0c39-4e3f-8e24-b519fe52c9f5"] = TypeBinding.Closed(new TypeHead(MemberKind.Decimal, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Decimal, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.Counter<float>>(
                 global::NeoCompose.Tests.P127OperatorsParity.Counter<float>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.Counter<float>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "7ad3e1b3-5c91-483d-a56d-91740d277f00"), new Dictionary<string, TypeBinding> { ["34ac9a1f-0c39-4e3f-8e24-b519fe52c9f5"] = TypeBinding.Closed(new TypeHead(MemberKind.Float, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Float, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.Counter<int>>(
                 global::NeoCompose.Tests.P127OperatorsParity.Counter<int>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.Counter<int>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "7ad3e1b3-5c91-483d-a56d-91740d277f00"), new Dictionary<string, TypeBinding> { ["34ac9a1f-0c39-4e3f-8e24-b519fe52c9f5"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.DefBox<int>>(
                 global::NeoCompose.Tests.P127OperatorsParity.DefBox<int>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.DefBox<int>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "f622110d-1e40-4c96-8a14-0fb703f9f7a0"), new Dictionary<string, TypeBinding> { ["9fc55bf1-91fb-4396-a1ad-485def9f7ef3"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.DefBox<string>>(
                 global::NeoCompose.Tests.P127OperatorsParity.DefBox<string>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.DefBox<string>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "f622110d-1e40-4c96-8a14-0fb703f9f7a0"), new Dictionary<string, TypeBinding> { ["9fc55bf1-91fb-4396-a1ad-485def9f7ef3"] = TypeBinding.Closed(new TypeHead(MemberKind.String, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.String, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.EqOf<decimal>>(
                 global::NeoCompose.Tests.P127OperatorsParity.EqOf<decimal>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.EqOf<decimal>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "55a92b10-1ad8-4f19-b2ed-a11c90dd14a8"), new Dictionary<string, TypeBinding> { ["a689c9b8-6d50-4f9a-bb32-8c8928008a82"] = TypeBinding.Closed(new TypeHead(MemberKind.Decimal, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Decimal, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.EqOf<float>>(
                 global::NeoCompose.Tests.P127OperatorsParity.EqOf<float>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.EqOf<float>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "55a92b10-1ad8-4f19-b2ed-a11c90dd14a8"), new Dictionary<string, TypeBinding> { ["a689c9b8-6d50-4f9a-bb32-8c8928008a82"] = TypeBinding.Closed(new TypeHead(MemberKind.Float, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Float, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.EqOf<string>>(
                 global::NeoCompose.Tests.P127OperatorsParity.EqOf<string>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.EqOf<string>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "55a92b10-1ad8-4f19-b2ed-a11c90dd14a8"), new Dictionary<string, TypeBinding> { ["a689c9b8-6d50-4f9a-bb32-8c8928008a82"] = TypeBinding.Closed(new TypeHead(MemberKind.String, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.String, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.Eqb<string>>(
                 global::NeoCompose.Tests.P127OperatorsParity.Eqb<string>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.Eqb<string>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "c1a363c0-6162-448f-964b-19e5b2bd9bb4"), new Dictionary<string, TypeBinding> { ["349535d6-a0d3-4fb9-b543-11faec5570ac"] = TypeBinding.Closed(new TypeHead(MemberKind.String, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.String, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.FieldCounter<float>>(
                 global::NeoCompose.Tests.P127OperatorsParity.FieldCounter<float>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.FieldCounter<float>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "25e24b92-9a2e-4ce6-a8aa-5069b256702b"), new Dictionary<string, TypeBinding> { ["79c95b74-c1a4-4054-8e2f-deafcf6dfa27"] = TypeBinding.Closed(new TypeHead(MemberKind.Float, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Float, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.FieldCounter<int>>(
                 global::NeoCompose.Tests.P127OperatorsParity.FieldCounter<int>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.FieldCounter<int>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "25e24b92-9a2e-4ce6-a8aa-5069b256702b"), new Dictionary<string, TypeBinding> { ["79c95b74-c1a4-4054-8e2f-deafcf6dfa27"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.FmtOf<decimal>>(
                 global::NeoCompose.Tests.P127OperatorsParity.FmtOf<decimal>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.FmtOf<decimal>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "50f81c8b-1a01-424a-8e97-bc5859c4bbfe"), new Dictionary<string, TypeBinding> { ["e9ccaf2b-ab97-475f-87da-d1c19e8fdd12"] = TypeBinding.Closed(new TypeHead(MemberKind.Decimal, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Decimal, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.FmtOf<float>>(
                 global::NeoCompose.Tests.P127OperatorsParity.FmtOf<float>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.FmtOf<float>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "50f81c8b-1a01-424a-8e97-bc5859c4bbfe"), new Dictionary<string, TypeBinding> { ["e9ccaf2b-ab97-475f-87da-d1c19e8fdd12"] = TypeBinding.Closed(new TypeHead(MemberKind.Float, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Float, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.FmtOf<int>>(
                 global::NeoCompose.Tests.P127OperatorsParity.FmtOf<int>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.FmtOf<int>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "50f81c8b-1a01-424a-8e97-bc5859c4bbfe"), new Dictionary<string, TypeBinding> { ["e9ccaf2b-ab97-475f-87da-d1c19e8fdd12"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.Gen<string>>(
                 global::NeoCompose.Tests.P127OperatorsParity.Gen<string>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.Gen<string>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "37be4b7d-dcc4-49cf-8442-775435ff7688"), new Dictionary<string, TypeBinding> { ["200a4dfc-c9b2-4c9b-8e8d-585839b508ae"] = TypeBinding.Closed(new TypeHead(MemberKind.String, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.String, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.Gm<Fix>>(
                 global::NeoCompose.Tests.P127OperatorsParity.Gm<Fix>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.Gm<Fix>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "ab655383-103d-4a26-a141-9cd17d826c40"), new Dictionary<string, TypeBinding> { ["8ba852f0-ddd8-48bb-9986-d60a67c25e0b"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "d4d1ad27-3d33-49e3-944d-f692ce4cf2ec")) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "d4d1ad27-3d33-49e3-944d-f692ce4cf2ec")));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.Gm<int>>(
                 global::NeoCompose.Tests.P127OperatorsParity.Gm<int>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.Gm<int>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "ab655383-103d-4a26-a141-9cd17d826c40"), new Dictionary<string, TypeBinding> { ["8ba852f0-ddd8-48bb-9986-d60a67c25e0b"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.Max<int>>(
                 global::NeoCompose.Tests.P127OperatorsParity.Max<int>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.Max<int>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "b6ba714a-072d-46e2-9f37-7e2763a56eda"), new Dictionary<string, TypeBinding> { ["009405d8-e884-4d40-aca8-cfd738dbfd6c"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.Num<decimal>>(
                 global::NeoCompose.Tests.P127OperatorsParity.Num<decimal>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.Num<decimal>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "ee6fc051-746e-48d1-98e0-add77d0d4b5e"), new Dictionary<string, TypeBinding> { ["377ac447-dfcf-4efa-8bd8-e848bda9d4f8"] = TypeBinding.Closed(new TypeHead(MemberKind.Decimal, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Decimal, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.Num<int>>(
                 global::NeoCompose.Tests.P127OperatorsParity.Num<int>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.Num<int>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "ee6fc051-746e-48d1-98e0-add77d0d4b5e"), new Dictionary<string, TypeBinding> { ["377ac447-dfcf-4efa-8bd8-e848bda9d4f8"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.SelfA<int>>(
                 global::NeoCompose.Tests.P127OperatorsParity.SelfA<int>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.SelfA<int>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "50e67687-427b-41ec-b99c-dfbf5faf605e"), new Dictionary<string, TypeBinding> { ["4ba35031-7e58-4317-a48a-305f84c99038"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.SelfB<int>>(
                 global::NeoCompose.Tests.P127OperatorsParity.SelfB<int>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.SelfB<int>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "76624cb3-71d5-495d-ab71-6e2a364617a7"), new Dictionary<string, TypeBinding> { ["47d785d7-5ecb-4b06-9f36-a3a74257c849"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OperatorsParity.SelfC<int>>(
                 global::NeoCompose.Tests.P127OperatorsParity.SelfC<int>.Create,
                 global::NeoCompose.Tests.P127OperatorsParity.SelfC<int>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "a3d3dd27-880d-4515-b8dc-9fae4809acbc"), new Dictionary<string, TypeBinding> { ["c205bd8a-2f4e-444d-a0ed-7b9fdd9d2f18"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<bool, float>, bool>(static (node, convert) => node.Bind<bool, float>(convert));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<float, float, float>, float>(static (node, convert) => node.Bind<float, float, float>(convert));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, int, int, int>, int>(static (node, convert) => node.Bind<int, int, int, int>(convert));

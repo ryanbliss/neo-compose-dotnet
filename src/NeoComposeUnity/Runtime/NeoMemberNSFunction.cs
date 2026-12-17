@@ -3213,34 +3213,15 @@ namespace NeoCompose.Runtime
             result[EnumOptionId(keyValue) ?? throw new ArgumentException("Expected a string or enum dictionary key.")] = normalized;
         }
 
-        static NeoScriptValueMarshaller() => RegisterEnum<System.Globalization.DigitShapes>();
-
-        internal static void RegisterEnum<TEnum>() where TEnum : struct, System.Enum
+        internal static string? EnumOptionId(object? value) => value switch
         {
-            BoxedOptionIds[typeof(TEnum)] = NeoEnumOptions<TEnum>.BoxedOptionId;
-            BoxedEnumValues[typeof(TEnum)] = NeoEnumOptions<TEnum>.BoxedFromOptionId;
-        }
+            string text => text,
+            System.Enum option => NeoEnumBindings.For(option.GetType())?.ToId(option),
+            _ => null,
+        };
 
-        internal static string? EnumOptionId(object? value)
-        {
-            if (value is string text)
-                return text;
-            if (value is not System.Enum)
-                return null;
-            return BoxedOptionIds.TryGetValue(value.GetType(), out var convert) ? convert(value) : null;
-        }
-
-        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, Func<object, string?>>
-            BoxedOptionIds = new();
-
-        /// <summary>The <paramref name="enumType"/> value an option id names; null for an enum without options.</summary>
-        internal static object? EnumFromOptionId(Type enumType, string optionId)
-        {
-            return BoxedEnumValues.TryGetValue(enumType, out var convert) ? convert(optionId) : null;
-        }
-
-        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, Func<string, object?>>
-            BoxedEnumValues = new();
+        internal static object? EnumFromOptionId(Type enumType, string optionId) =>
+            NeoEnumBindings.For(enumType)?.FromId(optionId);
 
         // A loop rather than Array.TrueForAll: every enum argument and
         // return passes here, and the predicate costs a delegate call per id.

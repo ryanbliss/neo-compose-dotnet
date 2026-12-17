@@ -3,6 +3,7 @@
 
 #nullable enable
 
+using System.Collections.Generic;
 using NUnit.Framework;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
@@ -23,6 +24,54 @@ namespace NeoCompose.Tests
         private static NeoClient LoadClient()
         {
             return NeoTestSaveStack.ClientFromSchema(NeoGenericTestFixture.BuildProjectData());
+        }
+
+        private enum ProjectOption
+        {
+            First
+        }
+
+        [Test]
+        public void EnumSetCanBeTheFirstGenericProjection()
+        {
+            using var client = LoadClient();
+            NeoEnumOptions<ProjectOption>.Register(_ => ProjectOption.First, _ => "first");
+            client.TypeArguments.Register(
+                new Dictionary<System.Type, string>(),
+                new Dictionary<System.Type, string> { [typeof(ProjectOption)] = "option" });
+
+            var member = new EnumMember { kind = MemberKind.Enum, enumId = "option", Selection = NeoMemberSelectionKind.Multi };
+            Assert.That(NeoGenericBindings.ResolveForMember<NeoEnumSet<ProjectOption>>(client, member), Is.Not.Null);
+            Assert.That(NeoGenericBindings.ResolveForMember<NeoReadOnlyEnumSet<ProjectOption>>(client, member), Is.Not.Null);
+            member.Selection = NeoMemberSelectionKind.Single;
+            Assert.That(NeoGenericBindings.ResolveForMember<ProjectOption?>(client, member), Is.Not.Null);
+            Assert.That(NeoScriptValueMarshaller.EnumFromOptionId(typeof(ProjectOption), "first"), Is.EqualTo(ProjectOption.First));
+            Assert.That(NeoScriptValueMarshaller.EnumOptionId(ProjectOption.First), Is.EqualTo("first"));
+        }
+
+        [Test]
+        public void TypeIndexesSeparateKindsAndResetOnRegistration()
+        {
+            using var client = LoadClient();
+            var types = client.TypeArguments;
+            const string id = "shared";
+            var classes = new Dictionary<System.Type, string>
+            {
+                [typeof(INeoNamedValue)] = id,
+                [typeof(NeoGeneratedClassValue)] = id,
+            };
+            var enums = new Dictionary<System.Type, string> { [typeof(ProjectOption)] = id };
+            var interfaces = new Dictionary<System.Type, string> { [typeof(INeoNamedValue)] = id };
+            types.Register(classes, enums, interfaces);
+            Assert.That(types.TryGetClassType(id, out var generated) && generated == typeof(NeoGeneratedClassValue));
+            Assert.That(types.TryGetEnumType(id, out var option) && option == typeof(ProjectOption));
+            Assert.That(types.TryGetInterfaceType(id, out var contract) && contract == typeof(INeoNamedValue));
+
+            var empty = new Dictionary<System.Type, string>();
+            types.Register(empty, empty);
+            Assert.That(types.TryGetClassType(id, out _), Is.False);
+            Assert.That(types.TryGetEnumType(id, out _), Is.False);
+            Assert.That(types.TryGetInterfaceType(id, out _), Is.False);
         }
 
         [Test]

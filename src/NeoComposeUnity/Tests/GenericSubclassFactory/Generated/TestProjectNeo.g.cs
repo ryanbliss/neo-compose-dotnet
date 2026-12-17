@@ -28,41 +28,43 @@ namespace NeoCompose.Tests.GenericSubclassFactory
         [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void RegisterNeoProject()
         {
-            NeoProjectClient.RegisterProject(static client => new TestProjectNeo(client));
+            if (NeoProjectClient.IsProjectRegistered(typeof(TestProjectNeo)))
+                return;
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericSubclassFactory.Pair<int, bool>>(
                 global::NeoCompose.Tests.GenericSubclassFactory.Pair<int, bool>.Create,
                 global::NeoCompose.Tests.GenericSubclassFactory.Pair<int, bool>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "7f81e058-3964-4f89-ad6a-1b7e465fa7b6"), new Dictionary<string, TypeBinding> { ["66e109b6-7d90-4c21-97f6-9b1f78f7eb31"] = TypeBinding.Closed(new TypeHead(MemberKind.Bool, true)), ["b63872e9-6b3b-42a4-b0cb-ad8ca945dc67"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "7f81e058-3964-4f89-ad6a-1b7e465fa7b6"), new Dictionary<string, TypeBinding> { ["66e109b6-7d90-4c21-97f6-9b1f78f7eb31"] = TypeBinding.Closed(new TypeHead(MemberKind.Bool, true)), ["b63872e9-6b3b-42a4-b0cb-ad8ca945dc67"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericSubclassFactory.Stacked<int>>(
                 global::NeoCompose.Tests.GenericSubclassFactory.Stacked<int>.Create,
                 global::NeoCompose.Tests.GenericSubclassFactory.Stacked<int>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "dccfcb79-ce31-4838-b8da-b30956fc4be1"), new Dictionary<string, TypeBinding> { ["7541d29a-e736-443d-ae2b-cd7e6987475f"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<NeoList<int>>>(
                 global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<NeoList<int>>.Create,
                 global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<NeoList<int>>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "5ac1a6db-8793-4a49-9dfd-4ad35746cf43"), new Dictionary<string, TypeBinding> { ["34f11119-4063-45db-8252-17cf0d20801e"] = TypeBinding.Closed(new TypeHead(MemberKind.List, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.List, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<decimal>>(
                 global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<decimal>.Create,
                 global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<decimal>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "5ac1a6db-8793-4a49-9dfd-4ad35746cf43"), new Dictionary<string, TypeBinding> { ["34f11119-4063-45db-8252-17cf0d20801e"] = TypeBinding.Closed(new TypeHead(MemberKind.Decimal, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Decimal, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<float>>(
                 global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<float>.Create,
                 global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<float>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "5ac1a6db-8793-4a49-9dfd-4ad35746cf43"), new Dictionary<string, TypeBinding> { ["34f11119-4063-45db-8252-17cf0d20801e"] = TypeBinding.Closed(new TypeHead(MemberKind.Float, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Float, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<int>>(
                 global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<int>.Create,
                 global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<int>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "5ac1a6db-8793-4a49-9dfd-4ad35746cf43"), new Dictionary<string, TypeBinding> { ["34f11119-4063-45db-8252-17cf0d20801e"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericSubclassFactory.StatusEffects<StatusEffectBase>>(
                 global::NeoCompose.Tests.GenericSubclassFactory.StatusEffects<StatusEffectBase>.Create,
                 global::NeoCompose.Tests.GenericSubclassFactory.StatusEffects<StatusEffectBase>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "e7014bda-4cfe-4285-aee6-c915e2c5669f"), new Dictionary<string, TypeBinding> { ["f745b7df-da69-4186-bb39-53973ac8ea46"] = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "566e4058-1025-4c22-96c2-872ace6bd521")) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "566e4058-1025-4c22-96c2-872ace6bd521")));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericSubclassFactory.Timed<int>>(
                 global::NeoCompose.Tests.GenericSubclassFactory.Timed<int>.Create,
                 global::NeoCompose.Tests.GenericSubclassFactory.Timed<int>.CreateWritable,
-                construction: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "956bb879-0604-4a1c-b575-71b0f6413086"), new Dictionary<string, TypeBinding> { ["b725a509-ec54-43af-9e9f-94c73fdcf464"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
+                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGenericBindings.RegisterList<int>();
             global::NeoCompose.Runtime.NeoEnumOptions<StatusEffectKind>.Register(StatusEffectKindOptions.FromOptionId, StatusEffectKindOptions.OptionId);
+            NeoProjectClient.RegisterProject(static client => new TestProjectNeo(client));
         }
 
         public TestProjectNeo(NeoClient client, NeoDialogueRuntimeOptions? dialogueOptions = null)

@@ -158,52 +158,48 @@ namespace NeoCompose.Runtime
         }
     }
 
-    /// <summary>
-    /// The option-id conversions of a <see cref="NeoEnumAttribute"/> enum,
-    /// registered by the generated project. Both are <c>null</c> for any other enum.
-    /// </summary>
-    /// <remarks>
-    /// Option ids are the only thing Neo stores or hands to NeoScript.
-    /// Declared members are numbered from their option ids; the ids no member
-    /// declares take negative numbers in memory through
-    /// <see cref="NeoUndeclaredEnumOptions{TEnum}"/>.
-    /// </remarks>
-    public static class NeoEnumOptions<TEnum>
-        where TEnum : struct, System.Enum
+    /// <summary>Boxed option conversions and lazy codec initialization for one enum type.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public abstract class NeoEnumBindings
     {
-        static NeoEnumOptions()
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, NeoEnumBindings> options = new();
+
+        static NeoEnumBindings() =>
+            NeoEnumOptions<System.Globalization.DigitShapes>.Register(NeoDigitShapesOptions.FromOptionId, NeoDigitShapesOptions.OptionId);
+
+        private protected NeoEnumBindings()
         {
-            if (typeof(TEnum) == typeof(System.Globalization.DigitShapes))
-                NeoEnumOptions<System.Globalization.DigitShapes>.Register(NeoDigitShapesOptions.FromOptionId, NeoDigitShapesOptions.OptionId);
         }
 
-        public static Func<string, TEnum>? FromOptionId
+        internal abstract string ToId(object value);
+        internal abstract object FromId(string id);
+        internal abstract void BindCodecs();
+
+        internal static NeoEnumBindings? For(Type type) => options.TryGetValue(type, out var bindings) ? bindings : null;
+
+        internal static void Add(Type type, NeoEnumBindings bindings) => options[type] = bindings;
+    }
+
+    /// <summary>Typed option conversions shared by boxed values and generic slots.</summary>
+    public sealed class NeoEnumOptions<TEnum> : NeoEnumBindings where TEnum : struct, System.Enum
+    {
+        internal readonly Func<string, TEnum> From;
+        internal readonly Func<TEnum, string> To;
+
+        private NeoEnumOptions(Func<string, TEnum> from, Func<TEnum, string> to)
         {
-            get; private set;
-        }
-        public static Func<TEnum, string>? ToOptionId
-        {
-            get; private set;
+            From = from ?? throw new ArgumentNullException(nameof(from));
+            To = to ?? throw new ArgumentNullException(nameof(to));
         }
 
-        /// <summary>Registers both directions once from the generated project.</summary>
-        public static void Register(Func<string, TEnum> from, Func<TEnum, string> to)
-        {
-            FromOptionId = from;
-            ToOptionId = to;
-            NeoScriptValueMarshaller.RegisterEnum<TEnum>();
-            NeoGenericBindings.RegisterEnum<TEnum>();
-        }
+        internal static NeoEnumOptions<TEnum>? Current => (NeoEnumOptions<TEnum>?)For(typeof(TEnum));
 
-        internal static string? BoxedOptionId(object value)
-        {
-            return ToOptionId?.Invoke((TEnum)value);
-        }
+        public static void Register(Func<string, TEnum> from, Func<TEnum, string> to) =>
+            Add(typeof(TEnum), new NeoEnumOptions<TEnum>(from, to));
 
-        internal static object? BoxedFromOptionId(string optionId)
-        {
-            return FromOptionId?.Invoke(optionId);
-        }
+        internal override string ToId(object value) => To((TEnum)value);
+        internal override object FromId(string id) => From(id);
+        internal override void BindCodecs() => NeoGenericBindings.RegisterEnum<TEnum>();
     }
 
     /// <summary>
@@ -1580,26 +1576,41 @@ namespace NeoCompose.Runtime
             return client.GetOrCreateGeneratedClassValue(node, create);
         }
 
-        // Startup registration replaces the same entries when Play Mode skips domain reload.
-        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, (ReadOnlyClassFactory Create, WritableClassFactory? Writable)> registeredClasses = new();
-        private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Type Definition, TypeBinding Binding), Type> constructions = new();
+        private sealed class ClassFactory
+        {
+            internal readonly Type Type;
+            internal readonly ReadOnlyClassFactory Create;
+            internal readonly WritableClassFactory? Writable;
+
+            internal ClassFactory(Type type, ReadOnlyClassFactory create, WritableClassFactory? writable)
+            {
+                Type = type;
+                Create = create;
+                Writable = writable;
+            }
+        }
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, ClassFactory> registeredClasses = new();
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Type Definition, TypeBinding Key), ClassFactory> constructions = new();
 
         /// <summary>
-        /// Registers typed factories for a generated construction or a handwritten wrapper.
-        /// The open CLR definition scopes the schema binding to its generated assembly.
+        /// Registers the factories of a closed class. For concrete generic rows the
+        /// key is the single argument, or the full class binding for multiple arguments.
+        /// The generic definition scopes the key to its generated assembly.
         /// </summary>
-        public static void RegisterClass<T>(ReadOnlyClassFactory create, WritableClassFactory? writable = null, TypeBinding? construction = null)
+        public static void RegisterClass<T>(ReadOnlyClassFactory create, WritableClassFactory? writable = null, TypeBinding? key = null)
             where T : NeoGeneratedClassValue
         {
-            if (construction is not null && !typeof(T).IsConstructedGenericType)
-                throw new ArgumentException("A construction key requires a closed generic class.", nameof(construction));
-            registeredClasses[typeof(T)] = (create, writable);
-            if (construction is not null)
-                constructions[(typeof(T).GetGenericTypeDefinition(), Erased(construction))] = typeof(T);
+            if (key is not null && !typeof(T).IsConstructedGenericType)
+                throw new ArgumentException("A construction key requires a closed generic class.", nameof(key));
+            var factory = new ClassFactory(typeof(T), create, writable);
+            registeredClasses[typeof(T)] = factory;
+            if (key is not null)
+                constructions[(typeof(T).GetGenericTypeDefinition(), Erased(key))] = factory;
         }
 
         internal static (ReadOnlyClassFactory? Create, WritableClassFactory? CreateWritable) RegisteredClassFactories(Type type) =>
-            registeredClasses.TryGetValue(type, out var factories) ? factories : default;
+            registeredClasses.TryGetValue(type, out var factory) ? (factory.Create, factory.Writable) : default;
 
         /// <summary>
         /// A row whose class is generic, as its closed construction: what a
@@ -1620,22 +1631,33 @@ namespace NeoCompose.Runtime
             if (requested.IsGenericType && requested.GetGenericTypeDefinition() == definition)
                 return null;
             IReadOnlyDictionary<string, NeoGenericEnvEntry> env = node.GenericEnv;
-            var bindings = new Dictionary<string, TypeBinding>(parameters.Count, StringComparer.Ordinal);
-            foreach (GenericParamDeclaration parameter in parameters)
+            // The definition already identifies the only parameter in a unary
+            // construction. Its interned argument is the complete dispatch key.
+            TypeBinding key;
+            if (parameters.Count == 1)
             {
-                if (!env.TryGetValue(parameter.id, out NeoGenericEnvEntry? entry) || !entry.IsBound)
+                if (!env.TryGetValue(parameters[0].id, out var entry) || !entry.IsBound)
                     return null;
-                bindings[parameter.id] = Erased(NeoTypeBindings.OfEntry(client, entry, env));
+                key = Erased(NeoTypeBindings.ArgumentOfEntry(client, entry, env));
             }
-            TypeBinding construction = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: classId), bindings);
-            if (!constructions.TryGetValue((definition, construction), out var closed))
-                throw new InvalidOperationException($"No generated factory for {NeoTypeNames.Of(construction, client.ProjectDataForRuntime)}. Regenerate the project or register this construction with NeoGeneratedTypesSupport.RegisterClass.");
-            if (!requested.IsAssignableFrom(closed))
+            else
+            {
+                var bindings = new Dictionary<string, TypeBinding>(parameters.Count, StringComparer.Ordinal);
+                foreach (GenericParamDeclaration parameter in parameters)
+                {
+                    if (!env.TryGetValue(parameter.id, out var entry) || !entry.IsBound)
+                        return null;
+                    bindings[parameter.id] = Erased(NeoTypeBindings.ArgumentOfEntry(client, entry, env));
+                }
+                key = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: classId), bindings);
+            }
+            if (!constructions.TryGetValue((definition, key), out var factory))
+                throw new InvalidOperationException($"No generated factory for {node.SchemaClass.name} with binding {NeoTypeNames.Of(key, client.ProjectDataForRuntime)}. Regenerate the project or register this construction with NeoGeneratedTypesSupport.RegisterClass.");
+            if (!requested.IsAssignableFrom(factory.Type))
                 return null;
-            var (create, createWritable) = registeredClasses[closed];
-            if (node is NeoMemberClassWritable writable && createWritable is not null)
-                return (NeoGeneratedClassValue)createWritable(client, writable);
-            return (NeoGeneratedClassValue)create(client, node);
+            if (node is NeoMemberClassWritable writable && factory.Writable is not null)
+                return (NeoGeneratedClassValue)factory.Writable(client, writable);
+            return (NeoGeneratedClassValue)factory.Create(client, node);
         }
 
         /// <summary>
