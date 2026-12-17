@@ -59,24 +59,6 @@ namespace NeoCompose.Tests
     /// </summary>
     public sealed class P127ObjectMemberTests
     {
-        // The test host supplies these boxed C# values outside any exported schema.
-        [UnityEditor.InitializeOnLoadMethod]
-        private static void RegisterHostProjections()
-        {
-            NeoGenericBindings.RegisterList<int>();
-            NeoGenericBindings.RegisterList<object>();
-            NeoGenericBindings.RegisterList<NumberFormatInfo>();
-            NeoGenericBindings.RegisterList<NeoList<int>>();
-            NeoGenericBindings.RegisterSet<string>();
-            NeoGenericBindings.RegisterSet<object>();
-            NeoGenericBindings.RegisterDictionary<int>();
-            NeoGenericBindings.RegisterDictionary<P127Season, int>();
-            NeoGenericBindings.RegisterDictionary<PointValue>();
-            NeoGenericBindings.RegisterDictionary<object>();
-            NeoGenericBindings.RegisterReference<int>();
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int>, int>(static (node, convert) => node.Bind<int>(convert));
-        }
-
         private const string ProjectId = "p127-object";
         private const string RootClass = "root-class";
         private const string PointClass = "point-class";

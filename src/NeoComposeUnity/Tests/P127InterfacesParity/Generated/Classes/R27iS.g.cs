@@ -27,11 +27,12 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static R27iS<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<R27iS<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "22187b16-097a-4a18-878f-634471783524" => (R27iS<T>)(object)new R27iX25Pd(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -46,11 +47,12 @@ namespace NeoCompose.Tests.P127InterfacesParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static R27iS<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<R27iS<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "22187b16-097a-4a18-878f-634471783524" => (R27iS<T>)(object)new R27iX25Pd(factoryClient, factoryNode, false, factoryNode.ownership),

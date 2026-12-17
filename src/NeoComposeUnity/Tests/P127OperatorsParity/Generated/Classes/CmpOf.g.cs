@@ -35,6 +35,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             return Convert.ToInt32(result);
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static CmpOf<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<CmpOf<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -48,6 +49,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static CmpOf<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<CmpOf<T>>(client, node, static (factoryClient, factoryNode) =>

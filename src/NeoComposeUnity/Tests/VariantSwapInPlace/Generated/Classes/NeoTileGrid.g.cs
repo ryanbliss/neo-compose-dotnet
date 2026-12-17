@@ -52,7 +52,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoTileGrid>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "d98eddb9-94f9-4317-acbf-a18c9f6beb75" => new Garden(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -65,7 +65,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoTileGrid>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "d98eddb9-94f9-4317-acbf-a18c9f6beb75" => new Garden(factoryClient, factoryNode, false, factoryNode.ownership),

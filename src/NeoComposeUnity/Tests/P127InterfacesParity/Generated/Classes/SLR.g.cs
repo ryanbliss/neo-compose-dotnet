@@ -63,6 +63,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             }
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static SLR<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<SLR<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -76,6 +77,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static SLR<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<SLR<T>>(client, node, static (factoryClient, factoryNode) =>

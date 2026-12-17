@@ -35,7 +35,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<ConsoleObjectLayer>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "neo-tile-grid-record-relations-v1-class-d1b21a408630eedaf664ccf5720d874f" => new DefaultObjectLayer(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -48,7 +48,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<ConsoleObjectLayer>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "neo-tile-grid-record-relations-v1-class-d1b21a408630eedaf664ccf5720d874f" => new DefaultObjectLayer(factoryClient, factoryNode, false, factoryNode.ownership),

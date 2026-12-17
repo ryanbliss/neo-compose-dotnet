@@ -29,6 +29,7 @@ namespace Assets.Scripts.Neo
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GenericBag<E> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GenericBag<E>>(client, node, static (factoryClient, factoryNode) =>
@@ -42,6 +43,7 @@ namespace Assets.Scripts.Neo
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GenericBag<E> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GenericBag<E>>(client, node, static (factoryClient, factoryNode) =>

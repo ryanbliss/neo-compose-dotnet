@@ -29,6 +29,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal new static StatusEffect<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<StatusEffect<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -42,6 +43,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal new static StatusEffect<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<StatusEffect<T>>(client, node, static (factoryClient, factoryNode) =>

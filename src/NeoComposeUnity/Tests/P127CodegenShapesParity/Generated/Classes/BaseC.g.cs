@@ -57,7 +57,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<BaseC>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "a35a1061-615f-458c-b238-911cf1a18aef" => new DerC(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -70,7 +70,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<BaseC>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "a35a1061-615f-458c-b238-911cf1a18aef" => new DerC(factoryClient, factoryNode, false, factoryNode.ownership),

@@ -29,11 +29,12 @@ namespace NeoCompose.Tests.InterfaceParity
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static FrameCrate<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<FrameCrate<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "0522467f-f12f-4cb6-a023-0df3fe1c1f9b" => (FrameCrate<T>)(object)new ToolFrames(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -44,11 +45,12 @@ namespace NeoCompose.Tests.InterfaceParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static FrameCrate<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<FrameCrate<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "0522467f-f12f-4cb6-a023-0df3fe1c1f9b" => (FrameCrate<T>)(object)new ToolFrames(factoryClient, factoryNode, false, factoryNode.ownership),

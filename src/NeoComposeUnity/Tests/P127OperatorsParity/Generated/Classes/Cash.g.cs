@@ -256,7 +256,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Cash>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "b1a6660e-9c5d-4717-9dd3-6154ce058070" => new CashD(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -269,7 +269,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Cash>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "b1a6660e-9c5d-4717-9dd3-6154ce058070" => new CashD(factoryClient, factoryNode, false, factoryNode.ownership),

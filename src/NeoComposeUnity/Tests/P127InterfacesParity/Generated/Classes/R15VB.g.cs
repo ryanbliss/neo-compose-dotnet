@@ -49,7 +49,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<R15VB>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "4e45afea-4b14-4d51-9148-bf0dec5e61e1" => new R15Unlisted(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -65,7 +65,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<R15VB>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "4e45afea-4b14-4d51-9148-bf0dec5e61e1" => new R15Unlisted(factoryClient, factoryNode, false, factoryNode.ownership),

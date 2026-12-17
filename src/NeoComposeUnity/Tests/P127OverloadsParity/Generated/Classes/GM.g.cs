@@ -35,6 +35,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
             return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, result, "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GM<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GM<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -48,6 +49,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GM<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GM<T>>(client, node, static (factoryClient, factoryNode) =>

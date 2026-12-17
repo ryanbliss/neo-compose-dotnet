@@ -13,6 +13,11 @@ namespace NeoCompose.Runtime
     /// </summary>
     public sealed class NeoTypeArgumentException : InvalidOperationException
     {
+        internal NeoTypeArgumentException(string message, Exception innerException)
+            : base(message, innerException)
+        {
+        }
+
         public NeoTypeArgumentException(string message)
             : base(message)
         {

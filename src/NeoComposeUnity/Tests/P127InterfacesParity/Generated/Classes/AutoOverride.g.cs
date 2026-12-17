@@ -55,7 +55,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<AutoOverride>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "e87c3159-1f2d-4ab9-bc65-f6b546460715" => new AutoOverrideGetter(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -68,7 +68,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<AutoOverride>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "e87c3159-1f2d-4ab9-bc65-f6b546460715" => new AutoOverrideGetter(factoryClient, factoryNode, false, factoryNode.ownership),

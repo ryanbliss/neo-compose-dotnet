@@ -16,34 +16,14 @@ namespace NeoCompose.Tests.P127OverloadsParity
         [UnityEditor.InitializeOnLoadMethod]
         private static void RegisterProjections()
         {
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OverloadsParity.GM<int>>(
-                global::NeoCompose.Tests.P127OverloadsParity.GM<int>.Create,
-                global::NeoCompose.Tests.P127OverloadsParity.GM<int>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OverloadsParity.GM<string>>(
-                global::NeoCompose.Tests.P127OverloadsParity.GM<string>.Create,
-                global::NeoCompose.Tests.P127OverloadsParity.GM<string>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.String, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OverloadsParity.GOB<int>>(
                 global::NeoCompose.Tests.P127OverloadsParity.GOB<int>.Create,
                 global::NeoCompose.Tests.P127OverloadsParity.GOB<int>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OverloadsParity.GOE<int>>(
-                global::NeoCompose.Tests.P127OverloadsParity.GOE<int>.Create,
-                global::NeoCompose.Tests.P127OverloadsParity.GOE<int>.CreateWritable,
                 key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OverloadsParity.GOInv<GOItem>>(
                 global::NeoCompose.Tests.P127OverloadsParity.GOInv<GOItem>.Create,
                 global::NeoCompose.Tests.P127OverloadsParity.GOInv<GOItem>.CreateWritable,
                 key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "c74632e2-91de-47e7-98db-8f12d9285768")));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OverloadsParity.GS<Pm>>(
-                global::NeoCompose.Tests.P127OverloadsParity.GS<Pm>.Create,
-                global::NeoCompose.Tests.P127OverloadsParity.GS<Pm>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "189bb59d-62d1-4494-8020-74fa50c2bf20")));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OverloadsParity.GS<Pn>>(
-                global::NeoCompose.Tests.P127OverloadsParity.GS<Pn>.Create,
-                global::NeoCompose.Tests.P127OverloadsParity.GS<Pn>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "73c0883d-1a02-473e-a6d6-85fb4f13559d")));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OverloadsParity.ITB0<int>>(
                 global::NeoCompose.Tests.P127OverloadsParity.ITB0<int>.Create,
                 global::NeoCompose.Tests.P127OverloadsParity.ITB0<int>.CreateWritable,
@@ -92,22 +72,6 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 global::NeoCompose.Tests.P127OverloadsParity.ITX<int>.Create,
                 global::NeoCompose.Tests.P127OverloadsParity.ITX<int>.CreateWritable,
                 key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OverloadsParity.NCL<string>>(
-                global::NeoCompose.Tests.P127OverloadsParity.NCL<string>.Create,
-                global::NeoCompose.Tests.P127OverloadsParity.NCL<string>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.String, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OverloadsParity.NCR<string>>(
-                global::NeoCompose.Tests.P127OverloadsParity.NCR<string>.Create,
-                global::NeoCompose.Tests.P127OverloadsParity.NCR<string>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.String, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OverloadsParity.NCT<string>>(
-                global::NeoCompose.Tests.P127OverloadsParity.NCT<string>.Create,
-                global::NeoCompose.Tests.P127OverloadsParity.NCT<string>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.String, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OverloadsParity.NTC<string>>(
-                global::NeoCompose.Tests.P127OverloadsParity.NTC<string>.Create,
-                global::NeoCompose.Tests.P127OverloadsParity.NTC<string>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.String, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.P127OverloadsParity.OPGB<int>>(
                 global::NeoCompose.Tests.P127OverloadsParity.OPGB<int>.Create,
                 global::NeoCompose.Tests.P127OverloadsParity.OPGB<int>.CreateWritable,
@@ -116,13 +80,8 @@ namespace NeoCompose.Tests.P127OverloadsParity
                 global::NeoCompose.Tests.P127OverloadsParity.OVG<int>.Create,
                 global::NeoCompose.Tests.P127OverloadsParity.OVG<int>.CreateWritable,
                 key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, int, int>, int>(static (node, convert) => node.Bind<int, int, int>(convert));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, int>, int>(static (node, convert) => node.Bind<int, int>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, string>, int>(static (node, convert) => node.Bind<int, string>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int, string?>, int>(static (node, convert) => node.Bind<int, string?>(convert));
             NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<int>, int>(static (node, convert) => node.Bind<int>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<string, string, string>, string>(static (node, convert) => node.Bind<string, string, string>(convert));
-            NeoGeneratedTypesSupport.RegisterDelegate<NeoDelegate<string, string>, string>(static (node, convert) => node.Bind<string, string>(convert));
             global::NeoCompose.Runtime.NeoEnumOptions<NeoCellPatternExcluding>.Register(NeoCellPatternExcludingOptions.FromOptionId, NeoCellPatternExcludingOptions.OptionId);
             global::NeoCompose.Runtime.NeoEnumOptions<NeoPlayDirection>.Register(NeoPlayDirectionOptions.FromOptionId, NeoPlayDirectionOptions.OptionId);
             global::NeoCompose.Runtime.NeoEnumOptions<NeoSelectorRefreshKind>.Register(NeoSelectorRefreshKindOptions.FromOptionId, NeoSelectorRefreshKindOptions.OptionId);

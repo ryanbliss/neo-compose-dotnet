@@ -29,11 +29,12 @@ namespace Assets.Scripts.Neo
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GenericPayload<P> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GenericPayload<P>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "class-generic-float-payload" => (GenericPayload<P>)(object)new GenericFloatPayload(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -44,11 +45,12 @@ namespace Assets.Scripts.Neo
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GenericPayload<P> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GenericPayload<P>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "class-generic-float-payload" => (GenericPayload<P>)(object)new GenericFloatPayload(factoryClient, factoryNode, false, factoryNode.ownership),

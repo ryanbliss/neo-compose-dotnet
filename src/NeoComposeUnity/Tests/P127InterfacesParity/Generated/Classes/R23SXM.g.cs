@@ -57,7 +57,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<R23SXM>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "2ae6007a-5ec3-47b6-a05e-4c9558db9808" => new R23SXN(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -72,7 +72,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<R23SXM>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "2ae6007a-5ec3-47b6-a05e-4c9558db9808" => new R23SXN(factoryClient, factoryNode, false, factoryNode.ownership),

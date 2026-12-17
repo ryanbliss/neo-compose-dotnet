@@ -35,6 +35,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, result, "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static SelfA<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<SelfA<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -48,6 +49,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static SelfA<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<SelfA<T>>(client, node, static (factoryClient, factoryNode) =>

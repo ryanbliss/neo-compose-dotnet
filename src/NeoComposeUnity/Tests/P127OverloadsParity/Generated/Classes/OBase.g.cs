@@ -51,7 +51,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<OBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "17f2b436-4fda-43ce-ab37-d6006376d4fb" => new ODerived(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -64,7 +64,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<OBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "17f2b436-4fda-43ce-ab37-d6006376d4fb" => new ODerived(factoryClient, factoryNode, false, factoryNode.ownership),

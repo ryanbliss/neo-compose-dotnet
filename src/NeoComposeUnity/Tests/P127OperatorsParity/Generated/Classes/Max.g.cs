@@ -51,6 +51,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             return Convert.ToInt32(result);
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static Max<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Max<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -64,6 +65,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static Max<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Max<T>>(client, node, static (factoryClient, factoryNode) =>

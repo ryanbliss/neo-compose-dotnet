@@ -52,7 +52,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Wallet>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "9439de7a-a9f4-41fd-b36b-e2c871cc6ee3" => new Euro(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -65,7 +65,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Wallet>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "9439de7a-a9f4-41fd-b36b-e2c871cc6ee3" => new Euro(factoryClient, factoryNode, false, factoryNode.ownership),

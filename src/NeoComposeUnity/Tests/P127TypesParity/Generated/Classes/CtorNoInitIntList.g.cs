@@ -50,7 +50,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<CtorNoInitIntList>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "d875f700-5de5-4b66-b2bd-1b23f622153b" => new CtorBaseIntList(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -63,7 +63,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<CtorNoInitIntList>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "d875f700-5de5-4b66-b2bd-1b23f622153b" => new CtorBaseIntList(factoryClient, factoryNode, false, factoryNode.ownership),

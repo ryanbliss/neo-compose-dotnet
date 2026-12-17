@@ -65,7 +65,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoTileLayerLink>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "47a1f7dd-b16d-4f04-96f8-6c0199d18c7b" => new BlockedPath(factoryClient, factoryNode, false, NeoValueOwnership.Save),
@@ -80,7 +80,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoTileLayerLink>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "47a1f7dd-b16d-4f04-96f8-6c0199d18c7b" => new BlockedPath(factoryClient, factoryNode, false, factoryNode.ownership),

@@ -57,7 +57,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Tagged>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "70d24cde-e116-4c8d-aceb-f80a83a0ee75" => new TaggedSub(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -70,7 +70,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Tagged>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "70d24cde-e116-4c8d-aceb-f80a83a0ee75" => new TaggedSub(factoryClient, factoryNode, false, factoryNode.ownership),

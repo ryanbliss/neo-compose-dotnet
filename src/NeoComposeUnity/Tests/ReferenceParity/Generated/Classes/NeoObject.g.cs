@@ -118,7 +118,7 @@ namespace NeoCompose.Tests.ReferenceParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoObject>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "5cc420b5-58c3-4414-9d19-a53de02117e3" => new Critter(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -131,7 +131,7 @@ namespace NeoCompose.Tests.ReferenceParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoObject>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "5cc420b5-58c3-4414-9d19-a53de02117e3" => new Critter(factoryClient, factoryNode, false, factoryNode.ownership),

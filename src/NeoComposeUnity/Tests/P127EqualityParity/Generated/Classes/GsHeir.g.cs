@@ -27,6 +27,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal new static GsHeir<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GsHeir<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -40,6 +41,7 @@ namespace NeoCompose.Tests.P127EqualityParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal new static GsHeir<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GsHeir<T>>(client, node, static (factoryClient, factoryNode) =>

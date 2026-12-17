@@ -49,6 +49,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
             }
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GS<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GS<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -62,6 +63,7 @@ namespace NeoCompose.Tests.P127OverloadsParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GS<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GS<T>>(client, node, static (factoryClient, factoryNode) =>

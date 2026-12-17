@@ -55,6 +55,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal new static NeoAnimationSegmentTrack<TChild, TValue> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoAnimationSegmentTrack<TChild, TValue>>(client, node, static (factoryClient, factoryNode) =>
@@ -67,6 +68,7 @@ namespace HelloWorld.Assets.Scripts.Neo
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal new static NeoAnimationSegmentTrack<TChild, TValue> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoAnimationSegmentTrack<TChild, TValue>>(client, node, static (factoryClient, factoryNode) =>

@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<StatusEffectBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "0eac0993-0e52-49f3-8f26-606df8681a45" => new Poison(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -55,7 +55,7 @@ namespace NeoCompose.Tests.GenericSubclassFactory
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<StatusEffectBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "0eac0993-0e52-49f3-8f26-606df8681a45" => new Poison(factoryClient, factoryNode, false, factoryNode.ownership),

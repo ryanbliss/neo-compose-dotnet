@@ -29,11 +29,12 @@ namespace NeoCompose.Tests.P127TypesParity
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static RoGen<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<RoGen<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "2e583acc-2533-40d4-9081-6b96d0e46b5a" => (RoGen<T>)(object)new RoGenKid(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -43,11 +44,12 @@ namespace NeoCompose.Tests.P127TypesParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static RoGen<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<RoGen<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "2e583acc-2533-40d4-9081-6b96d0e46b5a" => (RoGen<T>)(object)new RoGenKid(factoryClient, factoryNode, false, factoryNode.ownership),

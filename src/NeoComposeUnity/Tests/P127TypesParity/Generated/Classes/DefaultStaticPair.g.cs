@@ -44,6 +44,7 @@ namespace NeoCompose.Tests.P127TypesParity
             }
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static DefaultStaticPair<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<DefaultStaticPair<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -57,6 +58,7 @@ namespace NeoCompose.Tests.P127TypesParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static DefaultStaticPair<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<DefaultStaticPair<T>>(client, node, static (factoryClient, factoryNode) =>

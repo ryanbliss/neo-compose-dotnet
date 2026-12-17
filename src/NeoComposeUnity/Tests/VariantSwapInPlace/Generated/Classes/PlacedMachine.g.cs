@@ -29,11 +29,12 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal new static PlacedMachine<TData> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<PlacedMachine<TData>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "96e33568-613d-4705-9749-7f171bb17abc" => (PlacedMachine<TData>)(object)new Machine(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -42,11 +43,12 @@ namespace NeoCompose.Tests.VariantSwapInPlace
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal new static PlacedMachine<TData> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<PlacedMachine<TData>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "96e33568-613d-4705-9749-7f171bb17abc" => (PlacedMachine<TData>)(object)new Machine(factoryClient, factoryNode, false, factoryNode.ownership),

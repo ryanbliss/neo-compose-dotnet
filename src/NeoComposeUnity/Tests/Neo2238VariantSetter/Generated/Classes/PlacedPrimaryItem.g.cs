@@ -54,7 +54,7 @@ namespace NeoCompose.Tests.VariantOverrides
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<PlacedPrimaryItem>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "87c6539c-9525-4953-9839-73151b1aa227" => new PlacedMailboxItem(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -67,7 +67,7 @@ namespace NeoCompose.Tests.VariantOverrides
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<PlacedPrimaryItem>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "87c6539c-9525-4953-9839-73151b1aa227" => new PlacedMailboxItem(factoryClient, factoryNode, false, factoryNode.ownership),

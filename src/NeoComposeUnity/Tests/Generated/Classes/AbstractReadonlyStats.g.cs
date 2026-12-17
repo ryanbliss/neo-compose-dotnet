@@ -40,7 +40,7 @@ namespace Assets.Scripts.Neo
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<AbstractReadonlyStats>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "class-concrete-readonly-stats" => new ConcreteReadonlyStats(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -53,7 +53,7 @@ namespace Assets.Scripts.Neo
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<AbstractReadonlyStats>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "class-concrete-readonly-stats" => new ConcreteReadonlyStats(factoryClient, factoryNode, false, factoryNode.ownership),

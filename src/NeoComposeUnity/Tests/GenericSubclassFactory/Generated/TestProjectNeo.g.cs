@@ -30,26 +30,6 @@ namespace NeoCompose.Tests.GenericSubclassFactory
         {
             if (NeoProjectClient.IsProjectRegistered(typeof(TestProjectNeo)))
                 return;
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericSubclassFactory.Pair<int, bool>>(
-                global::NeoCompose.Tests.GenericSubclassFactory.Pair<int, bool>.Create,
-                global::NeoCompose.Tests.GenericSubclassFactory.Pair<int, bool>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "7f81e058-3964-4f89-ad6a-1b7e465fa7b6"), new Dictionary<string, TypeBinding> { ["66e109b6-7d90-4c21-97f6-9b1f78f7eb31"] = TypeBinding.Closed(new TypeHead(MemberKind.Bool, true)), ["b63872e9-6b3b-42a4-b0cb-ad8ca945dc67"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericSubclassFactory.Stacked<int>>(
-                global::NeoCompose.Tests.GenericSubclassFactory.Stacked<int>.Create,
-                global::NeoCompose.Tests.GenericSubclassFactory.Stacked<int>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<NeoList<int>>>(
-                global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<NeoList<int>>.Create,
-                global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<NeoList<int>>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.List, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<decimal>>(
-                global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<decimal>.Create,
-                global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<decimal>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Decimal, true)));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<float>>(
-                global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<float>.Create,
-                global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<float>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Float, true)));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<int>>(
                 global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<int>.Create,
                 global::NeoCompose.Tests.GenericSubclassFactory.StatusEffect<int>.CreateWritable,
@@ -58,11 +38,6 @@ namespace NeoCompose.Tests.GenericSubclassFactory
                 global::NeoCompose.Tests.GenericSubclassFactory.StatusEffects<StatusEffectBase>.Create,
                 global::NeoCompose.Tests.GenericSubclassFactory.StatusEffects<StatusEffectBase>.CreateWritable,
                 key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "566e4058-1025-4c22-96c2-872ace6bd521")));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.GenericSubclassFactory.Timed<int>>(
-                global::NeoCompose.Tests.GenericSubclassFactory.Timed<int>.Create,
-                global::NeoCompose.Tests.GenericSubclassFactory.Timed<int>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Int, true)));
-            NeoGenericBindings.RegisterList<int>();
             global::NeoCompose.Runtime.NeoEnumOptions<StatusEffectKind>.Register(StatusEffectKindOptions.FromOptionId, StatusEffectKindOptions.OptionId);
             NeoProjectClient.RegisterProject(static client => new TestProjectNeo(client));
         }

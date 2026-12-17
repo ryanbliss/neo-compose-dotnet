@@ -101,6 +101,7 @@ namespace NeoCompose.Tests.P127EqualityParity
             }
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GsStatic<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GsStatic<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -114,6 +115,7 @@ namespace NeoCompose.Tests.P127EqualityParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GsStatic<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GsStatic<T>>(client, node, static (factoryClient, factoryNode) =>

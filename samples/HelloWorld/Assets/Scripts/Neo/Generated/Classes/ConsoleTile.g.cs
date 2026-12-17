@@ -35,7 +35,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<ConsoleTile>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "07db44f3-8cc5-4164-aace-098ca68460f4" => new BootGlyphTile(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -53,7 +53,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<ConsoleTile>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "07db44f3-8cc5-4164-aace-098ca68460f4" => new BootGlyphTile(factoryClient, factoryNode, false, factoryNode.ownership),

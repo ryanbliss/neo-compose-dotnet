@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<VdAb>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "f75a8948-4ad3-41cf-ac9c-0ea62f43e4c6" => new VdAbD(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -55,7 +55,7 @@ namespace NeoCompose.Tests.P127EqualityParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<VdAb>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "f75a8948-4ad3-41cf-ac9c-0ea62f43e4c6" => new VdAbD(factoryClient, factoryNode, false, factoryNode.ownership),

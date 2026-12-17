@@ -29,6 +29,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static FieldCounter<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<FieldCounter<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -42,6 +43,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static FieldCounter<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<FieldCounter<T>>(client, node, static (factoryClient, factoryNode) =>

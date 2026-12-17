@@ -55,7 +55,7 @@ namespace NeoCompose.Tests.VariantOverrides
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<InventoryItemBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "3231b386-4812-4eda-aee8-554d6e58d0f5" => new SameItem(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -71,7 +71,7 @@ namespace NeoCompose.Tests.VariantOverrides
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<InventoryItemBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "3231b386-4812-4eda-aee8-554d6e58d0f5" => new SameItem(factoryClient, factoryNode, false, factoryNode.ownership),

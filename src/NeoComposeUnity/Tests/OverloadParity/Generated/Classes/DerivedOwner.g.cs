@@ -51,7 +51,7 @@ namespace NeoCompose.Tests.OverloadParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<DerivedOwner>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "d8a446ac-163f-4905-a27b-73e120d9388b" => new DerivedWatch(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -64,7 +64,7 @@ namespace NeoCompose.Tests.OverloadParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<DerivedOwner>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "d8a446ac-163f-4905-a27b-73e120d9388b" => new DerivedWatch(factoryClient, factoryNode, false, factoryNode.ownership),

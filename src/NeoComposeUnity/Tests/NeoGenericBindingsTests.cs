@@ -50,6 +50,24 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void ReadOnlyReferenceSetCanBeTheFirstProjectionOfItsTarget()
+        {
+            using var client = LoadClient();
+            var member = new LookupMember
+            {
+                id = "references",
+                kind = MemberKind.Lookup,
+                Selection = NeoMemberSelectionKind.Multi,
+                Requirement = NeoMemberRequirementKind.Required,
+            };
+            var lookup = new NeoMemberLookup(client, member, null);
+            var codec = NeoGenericBindings.ResolveForMember<INeoReadOnlySet<NeoReference<ProjectOption>>>(client, member);
+            var view = codec.Read(lookup);
+            Assert.That(view, Is.TypeOf<NeoReadOnlyLookupSet<NeoReference<ProjectOption>>>());
+            Assert.That(view.Count, Is.Zero);
+        }
+
+        [Test]
         public void ClientsShareCatalogIndexesButReplaceTheirOwnRegistration()
         {
             using var left = LoadClient();

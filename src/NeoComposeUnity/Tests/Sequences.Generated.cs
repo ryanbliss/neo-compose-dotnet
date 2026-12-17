@@ -173,11 +173,12 @@ namespace NeoCompose.Tests.SequenceGenerated
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static Box<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Box<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "12500000-0000-4000-8000-000000000040" => (Box<T>)(object)new IntBox(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -187,11 +188,12 @@ namespace NeoCompose.Tests.SequenceGenerated
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static Box<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Box<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "12500000-0000-4000-8000-000000000040" => (Box<T>)(object)new IntBox(factoryClient, factoryNode, false, factoryNode.ownership),
@@ -412,11 +414,12 @@ namespace NeoCompose.Tests.SequenceGenerated
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GenericSequenceValue<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GenericSequenceValue<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "12500000-0000-4000-8000-000000000078" => (GenericSequenceValue<T>)(object)new InheritedMutableSequence(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -426,11 +429,12 @@ namespace NeoCompose.Tests.SequenceGenerated
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static GenericSequenceValue<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<GenericSequenceValue<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "12500000-0000-4000-8000-000000000078" => (GenericSequenceValue<T>)(object)new InheritedMutableSequence(factoryClient, factoryNode, false, factoryNode.ownership),
@@ -1966,6 +1970,7 @@ namespace NeoCompose.Tests.SequenceGenerated
         {
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static SequenceConstrained<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<SequenceConstrained<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -1979,6 +1984,7 @@ namespace NeoCompose.Tests.SequenceGenerated
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static SequenceConstrained<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<SequenceConstrained<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -2097,7 +2103,7 @@ namespace NeoCompose.Tests.SequenceGenerated
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<SequenceItem>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "12500000-0000-4000-8000-000000000084" => new SequenceChild(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -2110,7 +2116,7 @@ namespace NeoCompose.Tests.SequenceGenerated
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<SequenceItem>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "12500000-0000-4000-8000-000000000084" => new SequenceChild(factoryClient, factoryNode, false, factoryNode.ownership),
@@ -3257,10 +3263,6 @@ namespace NeoCompose.Tests.SequenceGenerated
         [UnityEditor.InitializeOnLoadMethod]
         private static void RegisterProjections()
         {
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.SequenceGenerated.Box<NeoList<int>>>(
-                global::NeoCompose.Tests.SequenceGenerated.Box<NeoList<int>>.Create,
-                global::NeoCompose.Tests.SequenceGenerated.Box<NeoList<int>>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.List, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
             NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.SequenceGenerated.Box<SequenceChild>>(
                 global::NeoCompose.Tests.SequenceGenerated.Box<SequenceChild>.Create,
                 global::NeoCompose.Tests.SequenceGenerated.Box<SequenceChild>.CreateWritable,
@@ -3273,15 +3275,6 @@ namespace NeoCompose.Tests.SequenceGenerated
                 global::NeoCompose.Tests.SequenceGenerated.GenericSequenceValue<SequenceItem>.Create,
                 global::NeoCompose.Tests.SequenceGenerated.GenericSequenceValue<SequenceItem>.CreateWritable,
                 key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "12500000-0000-4000-8000-000000000069")));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.SequenceGenerated.SequenceConstrained<NeoList<int>>>(
-                global::NeoCompose.Tests.SequenceGenerated.SequenceConstrained<NeoList<int>>.Create,
-                global::NeoCompose.Tests.SequenceGenerated.SequenceConstrained<NeoList<int>>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.List, true), new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) }));
-            NeoGeneratedTypesSupport.RegisterClass<global::NeoCompose.Tests.SequenceGenerated.SequenceConstrained<NumberStream>>(
-                global::NeoCompose.Tests.SequenceGenerated.SequenceConstrained<NumberStream>.Create,
-                global::NeoCompose.Tests.SequenceGenerated.SequenceConstrained<NumberStream>.CreateWritable,
-                key: TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "12500000-0000-4000-8000-000000000006")));
-            NeoGenericBindings.RegisterList<IReadOnlySequenceChild>();
             NeoGenericBindings.RegisterList<int>();
             global::NeoCompose.Runtime.NeoEnumOptions<SequenceMood>.Register(SequenceMoodOptions.FromOptionId, SequenceMoodOptions.OptionId);
         }

@@ -89,7 +89,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Outpost>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "96818dab-90e5-4ab9-8f69-cce66e39e370" => new SaturnOutpost(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -103,7 +103,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Outpost>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "96818dab-90e5-4ab9-8f69-cce66e39e370" => new SaturnOutpost(factoryClient, factoryNode, false, factoryNode.ownership),

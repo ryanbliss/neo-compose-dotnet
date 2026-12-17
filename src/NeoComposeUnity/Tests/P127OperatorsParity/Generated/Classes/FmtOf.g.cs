@@ -35,6 +35,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             return (string)result!;
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static FmtOf<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<FmtOf<T>>(client, node, static (factoryClient, factoryNode) =>
@@ -48,6 +49,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static FmtOf<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<FmtOf<T>>(client, node, static (factoryClient, factoryNode) =>

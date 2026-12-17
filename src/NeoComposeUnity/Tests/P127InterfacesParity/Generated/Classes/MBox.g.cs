@@ -76,11 +76,12 @@ namespace NeoCompose.Tests.P127InterfacesParity
             return (NeoDelegateValue)result!;
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static MBox<T> Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<MBox<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "c8aba2f7-8be3-47c0-bf30-f18f0eb637b5" => (MBox<T>)(object)new MD(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -90,11 +91,12 @@ namespace NeoCompose.Tests.P127InterfacesParity
             });
         }
 
+        [global::UnityEngine.Scripting.Preserve]
         internal static MBox<T> CreateWritable(NeoClient client, NeoMemberClassWritable node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<MBox<T>>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "c8aba2f7-8be3-47c0-bf30-f18f0eb637b5" => (MBox<T>)(object)new MD(factoryClient, factoryNode, false, factoryNode.ownership),

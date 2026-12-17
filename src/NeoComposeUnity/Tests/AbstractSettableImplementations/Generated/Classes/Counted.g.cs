@@ -40,7 +40,7 @@ namespace NeoCompose.Tests.AbstractSettableImplementations
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Counted>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "62e1e7e6-d313-40a1-9358-89e6164acb56" => new Tally(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -54,7 +54,7 @@ namespace NeoCompose.Tests.AbstractSettableImplementations
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Counted>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "62e1e7e6-d313-40a1-9358-89e6164acb56" => new Tally(factoryClient, factoryNode, false, factoryNode.ownership),

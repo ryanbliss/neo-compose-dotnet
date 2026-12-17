@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<StatusEffectBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "55c4af3f-06fc-40fe-bc1c-79870d9dc1fc" => new Poison(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -56,7 +56,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<StatusEffectBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "55c4af3f-06fc-40fe-bc1c-79870d9dc1fc" => new Poison(factoryClient, factoryNode, false, factoryNode.ownership),

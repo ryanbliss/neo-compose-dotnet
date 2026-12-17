@@ -42,7 +42,7 @@ namespace NeoCompose.Tests.AbstractSettableImplementations
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Base>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "5d982d95-cdff-4a3a-a63e-989cdf1cdf9d" => new Stored(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -58,7 +58,7 @@ namespace NeoCompose.Tests.AbstractSettableImplementations
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<Base>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "5d982d95-cdff-4a3a-a63e-989cdf1cdf9d" => new Stored(factoryClient, factoryNode, false, factoryNode.ownership),

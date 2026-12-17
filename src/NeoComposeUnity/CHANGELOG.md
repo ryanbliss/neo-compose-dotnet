@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.92.0] - 2026-12-16
+
+- Upgrade to CLI 0.110.0 and regenerate once. Changing scripts or initializers can now introduce new combinations of existing generic types without requiring a new Unity build. Generated registrations cover schema declarations. The SDK binds additional class factories, collection views, references and boxed delegates on first use and caches them for subsequent reads.
+- A script subclass can use the C# view of its nearest compiled concrete, non-generic parent. The backing row keeps its script identity and overrides.
+- Two-parameter class registrations now take separate `key` and `secondKey` arguments in declaration order.
+- New combinations in IL2CPP players depend on Unity 6 shared generic code and retained factory methods. We tested the editor path on CoreCLR. IL2CPP player behavior remains unverified.
+
 ## [0.91.0] - 2026-12-16
 
 - Upgrade to CLI 0.109.0 and regenerate the Unity project. Generated field tokens now carry typed readers and localization metadata. Their types match the public getters, including read-only collections. Whole-object subscriptions take a shared `NeoFieldSet`.

@@ -40,7 +40,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<G31DirBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "3c423651-958f-450a-bd59-269942068ed9" => new G31DirAssets(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -54,7 +54,7 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<G31DirBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "3c423651-958f-450a-bd59-269942068ed9" => new G31DirAssets(factoryClient, factoryNode, false, factoryNode.ownership),

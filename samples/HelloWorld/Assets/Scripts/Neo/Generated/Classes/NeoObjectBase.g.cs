@@ -64,7 +64,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoObjectBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "27874300-3e78-4d1c-802b-caf34d25d1ab" => new RecoveryCacheObject(factoryClient, factoryNode, true, NeoValueOwnership.Asset),
@@ -87,7 +87,7 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoObjectBase>(client, node, static (factoryClient, factoryNode) =>
             {
-                var clientClassId = factoryNode.ClassId;
+                var clientClassId = factoryNode.GeneratedClassId;
                 return clientClassId switch
                 {
                     "27874300-3e78-4d1c-802b-caf34d25d1ab" => new RecoveryCacheObject(factoryClient, factoryNode, false, factoryNode.ownership),
