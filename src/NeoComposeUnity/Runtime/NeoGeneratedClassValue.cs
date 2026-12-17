@@ -316,6 +316,9 @@ namespace NeoCompose.Runtime
         public override string? ToString() =>
             (string?)NSGetterEvaluator.InvokeGeneratedObjectMember(this, ObjectMemberKind.ToString, null);
 
+        // Several nodes may share a registry key. Invalidate every cached alias
+        // when this wrapper leaves the registry, including on a retarget.
+        internal int RegistryGeneration;
         internal bool IsDisposed => isDisposed;
 
         /// <summary>
@@ -676,13 +679,18 @@ namespace NeoCompose.Runtime
             });
         }
 
+        protected string? LocalizedFieldId<T>(NeoField<T> field) =>
+            field.Localized ? node.Get<NeoMemberString>(field.Key).TextId : null;
+
         protected IDisposable WatchField<T>(
             NeoField<T> field,
             Action<T, NeoChangeSource> handler,
-            Func<object?> readValue)
+            Func<T>? readValue = null)
         {
             if (handler is null)
                 throw new ArgumentNullException(nameof(handler));
+            if (readValue is null && field.Read is null)
+                throw new ArgumentException("Supply a reader for a handwritten field.", nameof(field));
             if (typeof(NeoReference).IsAssignableFrom(typeof(T)))
                 return WatchReferenceField(field, handler, readValue);
             return TrackRetargetableSubscription(() =>
@@ -694,7 +702,7 @@ namespace NeoCompose.Runtime
                         return;
                     if (node.HoldsChildAt(field.Key, changed))
                     {
-                        handler((T)readValue()!, client.CurrentChangeSource);
+                        handler(readValue is null ? field.Read!(this) : readValue(), client.CurrentChangeSource);
                     }
                 }
 #if ENABLE_MONO
@@ -705,7 +713,7 @@ namespace NeoCompose.Runtime
                 _ = callback.Method.MethodHandle.GetFunctionPointer();
 #endif
                 watchedNode.OnChanged += Handle;
-                IDisposable? getters = WatchGetters(new[] { field.Key });
+                IDisposable? getters = WatchGetters(field.KeyList);
                 if (getters is not null)
                     ReadGetter(field.Key);
                 return new NeoDisposableSubscription(() =>
@@ -721,7 +729,7 @@ namespace NeoCompose.Runtime
         }
 
         private IDisposable WatchReferenceField<T>(
-            NeoField<T> field, Action<T, NeoChangeSource> handler, Func<object?> readValue)
+            NeoField<T> field, Action<T, NeoChangeSource> handler, Func<T>? readValue)
         {
             return TrackRetargetableSubscription(() =>
             {
@@ -735,7 +743,7 @@ namespace NeoCompose.Runtime
 
                 T ReadAndFollowTarget()
                 {
-                    object? value = readValue();
+                    T value = readValue is null ? field.Read!(this) : readValue();
                     string? nextId = (value as NeoReference)?.TargetId;
                     if (nextId != targetId)
                     {
@@ -743,7 +751,7 @@ namespace NeoCompose.Runtime
                         targetId = nextId;
                         target = nextId is null ? null : client.SubscribeWritableValue(nextId, TargetChanged);
                     }
-                    return (T)value!;
+                    return value;
                 }
 
                 void Deliver()
@@ -798,22 +806,12 @@ namespace NeoCompose.Runtime
         }
 
         protected IDisposable WatchChanges<TFields>(
-            IReadOnlyDictionary<INeoField, Func<object?>> readers,
+            NeoFieldSet fields,
             Action<NeoChangedArgs<TFields>> handler)
         {
             if (handler is null)
                 throw new ArgumentNullException(nameof(handler));
-            var readersByKey = new Dictionary<string, KeyValuePair<INeoField, Func<object?>>>(StringComparer.Ordinal);
-            var orderedReaders = new KeyValuePair<INeoField, Func<object?>>[readers.Count];
-            int readerIndex = 0;
-            foreach (var pair in readers)
-            {
-                orderedReaders[readerIndex++] = pair;
-                // Preserve first-match behavior if a caller provides distinct
-                // field tokens carrying the same schema key.
-                if (!readersByKey.ContainsKey(pair.Key.Key))
-                    readersByKey.Add(pair.Key.Key, pair);
-            }
+            var readersByKey = fields.ByKey;
             return TrackRetargetableSubscription(() =>
             {
                 NeoMemberClass watchedNode = node;
@@ -824,20 +822,20 @@ namespace NeoCompose.Runtime
                     if (node.TryGetSchemaKeyForChild(changed, out string? key)
                         && readersByKey.TryGetValue(key, out var reader))
                     {
-                        handler(new NeoChangedArgs<TFields>(reader.Key, reader.Value(), client.CurrentChangeSource));
+                        handler(new NeoChangedArgs<TFields>(reader, reader.ReadBoxed(this), client.CurrentChangeSource));
                         return;
                     }
                     var changes = new Dictionary<INeoField, object?>();
                     if (key is null)
-                        foreach (var pair in orderedReaders)
-                            changes[pair.Key] = pair.Value();
+                        foreach (var field in fields.Ordered)
+                            changes[field] = field.ReadBoxed(this);
                     handler(new NeoChangedArgs<TFields>(changes, client.CurrentChangeSource));
                 }
                 watchedNode.OnChanged += Handle;
-                IDisposable? getters = WatchGetters(new List<string>(readersByKey.Keys));
+                IDisposable? getters = WatchGetters(fields.Keys);
                 if (getters is not null)
-                    foreach (var pair in orderedReaders)
-                        ReadGetter(pair.Key.Key);
+                    foreach (var field in fields.Ordered)
+                        ReadGetter(field.Key);
                 return new NeoDisposableSubscription(() =>
                 {
                     watchedNode.OnChanged -= Handle;

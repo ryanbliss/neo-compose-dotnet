@@ -169,60 +169,38 @@ namespace NeoCompose.Tests.OverloadParity
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Seen = new("Seen");
+            public static readonly NeoField<string> Seen = new("Seen", static owner => ((Cabinet)owner).Seen, localized: true);
 
-            public static readonly NeoField<int> Depth = new("Depth");
+            public static readonly NeoField<int> Depth = new("Depth", static owner => ((Cabinet)owner).Depth);
 
-            public static readonly NeoField<int> Size = new("Size");
+            public static readonly NeoField<int> Size = new("Size", static owner => ((Cabinet)owner).Size);
 
-            public static readonly NeoField<int> Width = new("Width");
-        }
+            public static readonly NeoField<int> Width = new("Width", static owner => ((Cabinet)owner).Width);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Seen] = () => node.Get<NeoMemberString>("Seen").TextId,
-                [Fields.Depth] = () => null,
-                [Fields.Size] = () => null,
-                [Fields.Width] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Seen, Depth, Size, Width);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Seen] = () => Seen,
-                [Fields.Depth] = () => Depth,
-                [Fields.Size] = () => Size,
-                [Fields.Width] = () => Width,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

@@ -96,52 +96,34 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoList<int>> Xs = new("Xs");
+            public static readonly NeoField<NeoList<int>> Xs = new("Xs", static owner => ((OmDerN)owner).Xs);
 
-            public static readonly NeoField<int> W = new("W");
-        }
+            public static readonly NeoField<int> W = new("W", static owner => ((OmDerN)owner).W);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Xs] = () => null,
-                [Fields.W] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Xs, W);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Xs] = () => Xs,
-                [Fields.W] = () => W,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

@@ -112,48 +112,32 @@ namespace NeoCompose.Tests.ClassRootReference420
         {
             private Fields() {}
 
-            public static readonly NeoField<IReadOnlyItem> Value = new("Value");
-        }
+            public static readonly NeoField<IReadOnlyItem> Value = new("Value", static owner => ((RefHolder)owner).Value);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Value] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Value);
         }
 
         public string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Value] = () => Value,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

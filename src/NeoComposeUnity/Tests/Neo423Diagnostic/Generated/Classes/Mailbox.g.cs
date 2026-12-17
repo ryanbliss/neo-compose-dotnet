@@ -240,76 +240,46 @@ namespace NeoCompose.Tests.Diagnostic423
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoList<Mail>> Inbox = new("Inbox");
+            public static readonly NeoField<NeoList<Mail>> Inbox = new("Inbox", static owner => ((Mailbox)owner).Inbox);
 
-            public static readonly NeoField<int> IndexedUnread = new("IndexedUnread");
+            public static readonly NeoField<int> IndexedUnread = new("IndexedUnread", static owner => ((Mailbox)owner).IndexedUnread);
 
-            public static readonly NeoField<int> ScanUnread = new("ScanUnread");
+            public static readonly NeoField<int> ScanUnread = new("ScanUnread", static owner => ((Mailbox)owner).ScanUnread);
 
-            public static readonly NeoField<int> ScanAny = new("ScanAny");
+            public static readonly NeoField<int> ScanAny = new("ScanAny", static owner => ((Mailbox)owner).ScanAny);
 
-            public static readonly NeoField<int> ScanLoop = new("ScanLoop");
+            public static readonly NeoField<int> ScanLoop = new("ScanLoop", static owner => ((Mailbox)owner).ScanLoop);
 
-            public static readonly NeoField<int> IndexedAny = new("IndexedAny");
+            public static readonly NeoField<int> IndexedAny = new("IndexedAny", static owner => ((Mailbox)owner).IndexedAny);
 
-            public static readonly NeoField<(int @unread, int @rewards)> TupleAny = new("TupleAny");
+            public static readonly NeoField<(int @unread, int @rewards)> TupleAny = new("TupleAny", static owner => ((Mailbox)owner).TupleAny);
 
-            public static readonly NeoField<(int @unread, int @rewards)> TupleLoop = new("TupleLoop");
-        }
+            public static readonly NeoField<(int @unread, int @rewards)> TupleLoop = new("TupleLoop", static owner => ((Mailbox)owner).TupleLoop);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Inbox] = () => null,
-                [Fields.IndexedUnread] = () => null,
-                [Fields.ScanUnread] = () => null,
-                [Fields.ScanAny] = () => null,
-                [Fields.ScanLoop] = () => null,
-                [Fields.IndexedAny] = () => null,
-                [Fields.TupleAny] = () => null,
-                [Fields.TupleLoop] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Inbox, IndexedUnread, ScanUnread, ScanAny, ScanLoop, IndexedAny, TupleAny, TupleLoop);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Inbox] = () => Inbox,
-                [Fields.IndexedUnread] = () => IndexedUnread,
-                [Fields.ScanUnread] = () => ScanUnread,
-                [Fields.ScanAny] = () => ScanAny,
-                [Fields.ScanLoop] = () => ScanLoop,
-                [Fields.IndexedAny] = () => IndexedAny,
-                [Fields.TupleAny] = () => TupleAny,
-                [Fields.TupleLoop] = () => TupleLoop,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

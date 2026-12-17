@@ -267,60 +267,38 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             private Fields() {}
 
-            public static readonly NeoField<int> Count = new("Count");
+            public static readonly NeoField<int> Count = new("Count", static owner => ((NeoObjectLayer)owner).Count);
 
-            public static readonly NeoField<string> Name = new("Name");
+            public static readonly NeoField<string> Name = new("Name", static owner => ((NeoObjectLayer)owner).Name);
 
-            public static readonly NeoField<IReadOnlyNeoSortingLayer> SortingLayer = new("SortingLayer");
+            public static readonly NeoField<IReadOnlyNeoSortingLayer> SortingLayer = new("SortingLayer", static owner => ((NeoObjectLayer)owner).SortingLayer);
 
-            public static readonly NeoField<int> SortingOrder = new("SortingOrder");
-        }
+            public static readonly NeoField<int> SortingOrder = new("SortingOrder", static owner => ((NeoObjectLayer)owner).SortingOrder);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Count] = () => null,
-                [Fields.Name] = () => null,
-                [Fields.SortingLayer] = () => null,
-                [Fields.SortingOrder] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Count, Name, SortingLayer, SortingOrder);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Count] = () => Count,
-                [Fields.Name] = () => Name,
-                [Fields.SortingLayer] = () => SortingLayer,
-                [Fields.SortingOrder] = () => SortingOrder,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

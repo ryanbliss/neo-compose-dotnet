@@ -136,52 +136,30 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.NeoInvalidCastError)] = "system_fec6c25d-834f-42b1-b40c-ac02fd9dd916",
             };
 
-        internal static readonly IReadOnlyDictionary<Type, string> NeoTypeArgumentClassIds =
+        internal static readonly IReadOnlyDictionary<Type, string> NeoAdditionalClassIds =
             new Dictionary<Type, string>
             {
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.Session)] = "class-root-session",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlySession)] = "class-root-session",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.User)] = "class-root-user",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyUser)] = "class-root-user",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.AuthoredError)] = "p122-authored-error",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyAuthoredError)] = "p122-authored-error",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.Assets)] = "root-assets-class",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyAssets)] = "root-assets-class",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.Save)] = "root-save-class",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlySave)] = "root-save-class",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.NeoTypeInitializationError)] = "system_0b1427ff-db1a-4eed-8ef5-bea49da97282",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyNeoTypeInitializationError)] = "system_0b1427ff-db1a-4eed-8ef5-bea49da97282",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.NeoIndexOutOfRangeError)] = "system_0f2970bc-bd11-5173-847c-713e88b47a44",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyNeoIndexOutOfRangeError)] = "system_0f2970bc-bd11-5173-847c-713e88b47a44",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.NeoHostError)] = "system_0f99c3c5-9fc0-5254-a796-190d20eee2a2",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyNeoHostError)] = "system_0f99c3c5-9fc0-5254-a796-190d20eee2a2",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.NeoOverflowError)] = "system_136088d0-03bc-46c6-b168-f2fe8fd7b9e0",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyNeoOverflowError)] = "system_136088d0-03bc-46c6-b168-f2fe8fd7b9e0",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.NeoNullReferenceError)] = "system_15d87ce2-551e-5c05-adde-f9d84ad376fb",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyNeoNullReferenceError)] = "system_15d87ce2-551e-5c05-adde-f9d84ad376fb",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.NeoCultureNotFoundError)] = "system_3ca9b9c6-a628-459d-a931-85d690ab3639",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyNeoCultureNotFoundError)] = "system_3ca9b9c6-a628-459d-a931-85d690ab3639",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.NeoArgumentNullError)] = "system_78da8250-826b-4835-813e-fe2ae0d03653",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyNeoArgumentNullError)] = "system_78da8250-826b-4835-813e-fe2ae0d03653",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.NeoError)] = "system_791c90d0-8414-5971-8c1c-680f933ab42c",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyNeoError)] = "system_791c90d0-8414-5971-8c1c-680f933ab42c",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.NeoFormatError)] = "system_87021243-5739-4af3-86ac-34fe2b5e4559",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyNeoFormatError)] = "system_87021243-5739-4af3-86ac-34fe2b5e4559",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.NeoKeyNotFoundError)] = "system_89737f3c-fc9c-5ad3-89a4-0fc92b5f2183",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyNeoKeyNotFoundError)] = "system_89737f3c-fc9c-5ad3-89a4-0fc92b5f2183",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.NeoArgumentError)] = "system_8c9fb766-c6aa-597a-a027-38a2dbc01687",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyNeoArgumentError)] = "system_8c9fb766-c6aa-597a-a027-38a2dbc01687",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.NeoArithmeticError)] = "system_a6998aea-3c72-5696-af9d-cfe2b4ed73ab",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyNeoArithmeticError)] = "system_a6998aea-3c72-5696-af9d-cfe2b4ed73ab",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.NeoInvalidOperationError)] = "system_bdca6d33-5224-5412-8e50-bef6fe0720bf",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyNeoInvalidOperationError)] = "system_bdca6d33-5224-5412-8e50-bef6fe0720bf",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.NeoArgumentOutOfRangeError)] = "system_c7bd056b-9f80-4905-85e4-f33e1ac5093b",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyNeoArgumentOutOfRangeError)] = "system_c7bd056b-9f80-4905-85e4-f33e1ac5093b",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.NeoDivideByZeroError)] = "system_d002b786-c17a-4371-905d-3653451db3d3",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyNeoDivideByZeroError)] = "system_d002b786-c17a-4371-905d-3653451db3d3",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.NeoNotSupportedError)] = "system_fc6e9ad1-b51d-4e76-8e67-1d2158e17e05",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyNeoNotSupportedError)] = "system_fc6e9ad1-b51d-4e76-8e67-1d2158e17e05",
-                [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.NeoInvalidCastError)] = "system_fec6c25d-834f-42b1-b40c-ac02fd9dd916",
                 [typeof(global::NeoCompose.Tests.StructuredErrorGenerated.IReadOnlyNeoInvalidCastError)] = "system_fec6c25d-834f-42b1-b40c-ac02fd9dd916",
             };
 
@@ -189,6 +167,8 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
             new Dictionary<Type, string>
             {
             };
+
+        internal static readonly NeoTypeCatalog NeoTypes = new(NeoClassIdsByType, NeoAdditionalClassIds, NeoTypeArgumentEnumIds);
 
         internal static readonly IReadOnlyDictionary<string, NeoClient.NeoNativeFunctionInvoker> NativeFunctionInvokers =
             new Dictionary<string, NeoClient.NeoNativeFunctionInvoker>
@@ -206,7 +186,7 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
             Client.RegisterGeneratedDetachedClassFactories(NeoDetachedValueFactories);
             Client.RegisterNativeFunctionInvokers(NativeFunctionInvokers);
             Client.RegisterDeferredNativeFunctionInvokers(DeferredNativeFunctionInvokers);
-            Client.TypeArguments.Register(NeoTypeArgumentClassIds, NeoTypeArgumentEnumIds);
+            Client.TypeArguments.Register(NeoTypes);
             Instance = this;
             Assets = new Assets(client, client.assets, true, NeoValueOwnership.Asset);
             Save = new Save(client, client.save, false, client.save.ownership);
@@ -252,7 +232,7 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
             Client.RegisterGeneratedDetachedClassFactories(StructuredErrorsNeo.NeoDetachedValueFactories);
             Client.RegisterNativeFunctionInvokers(StructuredErrorsNeo.NativeFunctionInvokers);
             Client.RegisterDeferredNativeFunctionInvokers(StructuredErrorsNeo.DeferredNativeFunctionInvokers);
-            Client.TypeArguments.Register(StructuredErrorsNeo.NeoTypeArgumentClassIds, StructuredErrorsNeo.NeoTypeArgumentEnumIds);
+            Client.TypeArguments.Register(StructuredErrorsNeo.NeoTypes);
             User = new User(client, client.user, false, NeoValueOwnership.User);
             Client.StartScriptRuntime();
         }
@@ -437,52 +417,34 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
+            public static readonly NeoField<string> Message = new("Message", static owner => ((NeoError)owner).Message);
 
-            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
-        }
+            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError", static owner => ((NeoError)owner).InnerError);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Message] = () => null,
-                [Fields.InnerError] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Message, InnerError);
         }
 
         public string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Message] = () => Message,
-                [Fields.InnerError] = () => InnerError,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyNeoNullReferenceError : IReadOnlyNeoError
@@ -571,52 +533,34 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
+            public static readonly NeoField<string> Message = new("Message", static owner => ((NeoNullReferenceError)owner).Message);
 
-            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
-        }
+            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError", static owner => ((NeoNullReferenceError)owner).InnerError);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Message] = () => null,
-                [Fields.InnerError] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Message, InnerError);
         }
 
         public new string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Message] = () => Message,
-                [Fields.InnerError] = () => InnerError,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyNeoIndexOutOfRangeError : IReadOnlyNeoError
@@ -705,52 +649,34 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
+            public static readonly NeoField<string> Message = new("Message", static owner => ((NeoIndexOutOfRangeError)owner).Message);
 
-            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
-        }
+            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError", static owner => ((NeoIndexOutOfRangeError)owner).InnerError);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Message] = () => null,
-                [Fields.InnerError] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Message, InnerError);
         }
 
         public new string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Message] = () => Message,
-                [Fields.InnerError] = () => InnerError,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyNeoKeyNotFoundError : IReadOnlyNeoError
@@ -839,52 +765,34 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
+            public static readonly NeoField<string> Message = new("Message", static owner => ((NeoKeyNotFoundError)owner).Message);
 
-            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
-        }
+            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError", static owner => ((NeoKeyNotFoundError)owner).InnerError);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Message] = () => null,
-                [Fields.InnerError] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Message, InnerError);
         }
 
         public new string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Message] = () => Message,
-                [Fields.InnerError] = () => InnerError,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyNeoArgumentError : IReadOnlyNeoError
@@ -986,52 +894,34 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
+            public static readonly NeoField<string> Message = new("Message", static owner => ((NeoArgumentError)owner).Message);
 
-            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
-        }
+            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError", static owner => ((NeoArgumentError)owner).InnerError);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Message] = () => null,
-                [Fields.InnerError] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Message, InnerError);
         }
 
         public new string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Message] = () => Message,
-                [Fields.InnerError] = () => InnerError,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyNeoInvalidOperationError : IReadOnlyNeoError
@@ -1120,52 +1010,34 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
+            public static readonly NeoField<string> Message = new("Message", static owner => ((NeoInvalidOperationError)owner).Message);
 
-            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
-        }
+            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError", static owner => ((NeoInvalidOperationError)owner).InnerError);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Message] = () => null,
-                [Fields.InnerError] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Message, InnerError);
         }
 
         public new string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Message] = () => Message,
-                [Fields.InnerError] = () => InnerError,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyNeoArithmeticError : IReadOnlyNeoError
@@ -1264,52 +1136,34 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
+            public static readonly NeoField<string> Message = new("Message", static owner => ((NeoArithmeticError)owner).Message);
 
-            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
-        }
+            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError", static owner => ((NeoArithmeticError)owner).InnerError);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Message] = () => null,
-                [Fields.InnerError] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Message, InnerError);
         }
 
         public new string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Message] = () => Message,
-                [Fields.InnerError] = () => InnerError,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyNeoHostError : IReadOnlyNeoError
@@ -1398,52 +1252,34 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
+            public static readonly NeoField<string> Message = new("Message", static owner => ((NeoHostError)owner).Message);
 
-            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
-        }
+            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError", static owner => ((NeoHostError)owner).InnerError);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Message] = () => null,
-                [Fields.InnerError] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Message, InnerError);
         }
 
         public new string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Message] = () => Message,
-                [Fields.InnerError] = () => InnerError,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyNeoOverflowError : IReadOnlyNeoArithmeticError
@@ -1532,52 +1368,34 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
+            public static readonly NeoField<string> Message = new("Message", static owner => ((NeoOverflowError)owner).Message);
 
-            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
-        }
+            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError", static owner => ((NeoOverflowError)owner).InnerError);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Message] = () => null,
-                [Fields.InnerError] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Message, InnerError);
         }
 
         public new string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Message] = () => Message,
-                [Fields.InnerError] = () => InnerError,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyNeoDivideByZeroError : IReadOnlyNeoArithmeticError
@@ -1666,52 +1484,34 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
+            public static readonly NeoField<string> Message = new("Message", static owner => ((NeoDivideByZeroError)owner).Message);
 
-            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
-        }
+            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError", static owner => ((NeoDivideByZeroError)owner).InnerError);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Message] = () => null,
-                [Fields.InnerError] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Message, InnerError);
         }
 
         public new string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Message] = () => Message,
-                [Fields.InnerError] = () => InnerError,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyNeoFormatError : IReadOnlyNeoError
@@ -1800,52 +1600,34 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
+            public static readonly NeoField<string> Message = new("Message", static owner => ((NeoFormatError)owner).Message);
 
-            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
-        }
+            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError", static owner => ((NeoFormatError)owner).InnerError);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Message] = () => null,
-                [Fields.InnerError] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Message, InnerError);
         }
 
         public new string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Message] = () => Message,
-                [Fields.InnerError] = () => InnerError,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyNeoInvalidCastError : IReadOnlyNeoError
@@ -1934,52 +1716,34 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
+            public static readonly NeoField<string> Message = new("Message", static owner => ((NeoInvalidCastError)owner).Message);
 
-            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
-        }
+            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError", static owner => ((NeoInvalidCastError)owner).InnerError);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Message] = () => null,
-                [Fields.InnerError] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Message, InnerError);
         }
 
         public new string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Message] = () => Message,
-                [Fields.InnerError] = () => InnerError,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyNeoNotSupportedError : IReadOnlyNeoError
@@ -2068,52 +1832,34 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
+            public static readonly NeoField<string> Message = new("Message", static owner => ((NeoNotSupportedError)owner).Message);
 
-            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
-        }
+            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError", static owner => ((NeoNotSupportedError)owner).InnerError);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Message] = () => null,
-                [Fields.InnerError] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Message, InnerError);
         }
 
         public new string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Message] = () => Message,
-                [Fields.InnerError] = () => InnerError,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyNeoArgumentNullError : IReadOnlyNeoArgumentError
@@ -2202,52 +1948,34 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
+            public static readonly NeoField<string> Message = new("Message", static owner => ((NeoArgumentNullError)owner).Message);
 
-            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
-        }
+            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError", static owner => ((NeoArgumentNullError)owner).InnerError);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Message] = () => null,
-                [Fields.InnerError] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Message, InnerError);
         }
 
         public new string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Message] = () => Message,
-                [Fields.InnerError] = () => InnerError,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyNeoArgumentOutOfRangeError : IReadOnlyNeoArgumentError
@@ -2336,52 +2064,34 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
+            public static readonly NeoField<string> Message = new("Message", static owner => ((NeoArgumentOutOfRangeError)owner).Message);
 
-            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
-        }
+            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError", static owner => ((NeoArgumentOutOfRangeError)owner).InnerError);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Message] = () => null,
-                [Fields.InnerError] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Message, InnerError);
         }
 
         public new string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Message] = () => Message,
-                [Fields.InnerError] = () => InnerError,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyNeoCultureNotFoundError : IReadOnlyNeoArgumentError
@@ -2470,52 +2180,34 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
+            public static readonly NeoField<string> Message = new("Message", static owner => ((NeoCultureNotFoundError)owner).Message);
 
-            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
-        }
+            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError", static owner => ((NeoCultureNotFoundError)owner).InnerError);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Message] = () => null,
-                [Fields.InnerError] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Message, InnerError);
         }
 
         public new string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Message] = () => Message,
-                [Fields.InnerError] = () => InnerError,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyNeoTypeInitializationError : IReadOnlyNeoError
@@ -2604,52 +2296,34 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
+            public static readonly NeoField<string> Message = new("Message", static owner => ((NeoTypeInitializationError)owner).Message);
 
-            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
-        }
+            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError", static owner => ((NeoTypeInitializationError)owner).InnerError);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Message] = () => null,
-                [Fields.InnerError] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Message, InnerError);
         }
 
         public new string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Message] = () => Message,
-                [Fields.InnerError] = () => InnerError,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyGenericError<T> : IReadOnlyNeoError
@@ -2726,52 +2400,34 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
+            public static readonly NeoField<string> Message = new("Message", static owner => ((GenericError<T>)owner).Message);
 
-            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
-        }
+            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError", static owner => ((GenericError<T>)owner).InnerError);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Message] = () => null,
-                [Fields.InnerError] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Message, InnerError);
         }
 
         public new string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Message] = () => Message,
-                [Fields.InnerError] = () => InnerError,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyAuthoredError : IReadOnlyNeoError
@@ -2879,56 +2535,36 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Message = new("Message");
+            public static readonly NeoField<string> Message = new("Message", static owner => ((AuthoredError)owner).Message);
 
-            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError");
+            public static readonly NeoField<IReadOnlyNeoError?> InnerError = new("InnerError", static owner => ((AuthoredError)owner).InnerError);
 
-            public static readonly NeoField<string?> Detail = new("Detail");
-        }
+            public static readonly NeoField<string?> Detail = new("Detail", static owner => ((AuthoredError)owner).Detail);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Message] = () => null,
-                [Fields.InnerError] = () => null,
-                [Fields.Detail] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Message, InnerError, Detail);
         }
 
         public new string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Message] = () => Message,
-                [Fields.InnerError] = () => InnerError,
-                [Fields.Detail] = () => Detail,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyAssets : INeoValueReference
@@ -3017,45 +2653,31 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         public sealed class Fields
         {
             private Fields() {}
-        }
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-            };
+            internal static readonly NeoFieldSet __fields = new();
         }
 
         public string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlySave : INeoValueReference
@@ -3144,45 +2766,31 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         public sealed class Fields
         {
             private Fields() {}
-        }
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-            };
+            internal static readonly NeoFieldSet __fields = new();
         }
 
         public string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlySession : INeoValueReference
@@ -3271,45 +2879,31 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         public sealed class Fields
         {
             private Fields() {}
-        }
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-            };
+            internal static readonly NeoFieldSet __fields = new();
         }
 
         public string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
     public interface IReadOnlyUser : INeoValueReference
@@ -3398,45 +2992,31 @@ namespace NeoCompose.Tests.StructuredErrorGenerated
         public sealed class Fields
         {
             private Fields() {}
-        }
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-            };
+            internal static readonly NeoFieldSet __fields = new();
         }
 
         public string? GetLocalizedTextId<T>(NeoField<T> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<T>(NeoField<T> field, Action<T, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 

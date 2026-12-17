@@ -248,76 +248,46 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             private Fields() {}
 
-            public static readonly NeoField<WorldEnding> Ending = new("Ending");
+            public static readonly NeoField<WorldEnding> Ending = new("Ending", static owner => ((QuestState)owner).Ending);
 
-            public static readonly NeoField<bool> EvidenceArchive = new("EvidenceArchive");
+            public static readonly NeoField<bool> EvidenceArchive = new("EvidenceArchive", static owner => ((QuestState)owner).EvidenceArchive);
 
-            public static readonly NeoField<bool> EvidenceFaith = new("EvidenceFaith");
+            public static readonly NeoField<bool> EvidenceFaith = new("EvidenceFaith", static owner => ((QuestState)owner).EvidenceFaith);
 
-            public static readonly NeoField<bool> EvidenceLedger = new("EvidenceLedger");
+            public static readonly NeoField<bool> EvidenceLedger = new("EvidenceLedger", static owner => ((QuestState)owner).EvidenceLedger);
 
-            public static readonly NeoField<int> FlareClock = new("FlareClock");
+            public static readonly NeoField<int> FlareClock = new("FlareClock", static owner => ((QuestState)owner).FlareClock);
 
-            public static readonly NeoField<string> NextHint = new("NextHint");
+            public static readonly NeoField<string> NextHint = new("NextHint", static owner => ((QuestState)owner).NextHint);
 
-            public static readonly NeoField<int> Reruns = new("Reruns");
+            public static readonly NeoField<int> Reruns = new("Reruns", static owner => ((QuestState)owner).Reruns);
 
-            public static readonly NeoField<QuestStage> Stage = new("Stage");
-        }
+            public static readonly NeoField<QuestStage> Stage = new("Stage", static owner => ((QuestState)owner).Stage);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Ending] = () => null,
-                [Fields.EvidenceArchive] = () => null,
-                [Fields.EvidenceFaith] = () => null,
-                [Fields.EvidenceLedger] = () => null,
-                [Fields.FlareClock] = () => null,
-                [Fields.NextHint] = () => null,
-                [Fields.Reruns] = () => null,
-                [Fields.Stage] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Ending, EvidenceArchive, EvidenceFaith, EvidenceLedger, FlareClock, NextHint, Reruns, Stage);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Ending] = () => Ending,
-                [Fields.EvidenceArchive] = () => EvidenceArchive,
-                [Fields.EvidenceFaith] = () => EvidenceFaith,
-                [Fields.EvidenceLedger] = () => EvidenceLedger,
-                [Fields.FlareClock] = () => FlareClock,
-                [Fields.NextHint] = () => NextHint,
-                [Fields.Reruns] = () => Reruns,
-                [Fields.Stage] = () => Stage,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

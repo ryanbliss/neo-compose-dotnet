@@ -66,7 +66,7 @@ namespace NeoCompose.Runtime
         private static readonly Dictionary<string, NeoMember> NoChildren = new();
         protected Dictionary<string, NeoMember> childMembers = NoChildren;
         // The generated view the client's registry last gave this node, and
-        // the registry generation it is current for.
+        // the version of that view before removal or retargeting.
         internal NeoGeneratedClassValue? keptGeneratedValue;
         internal int keptGeneration = -1;
         private NeoClassNode? classNode;

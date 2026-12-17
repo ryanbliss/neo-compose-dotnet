@@ -217,92 +217,54 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoDialogueReference> ExitPromptRelay = new("ExitPromptRelay");
+            public static readonly NeoField<NeoDialogueReference> ExitPromptRelay = new("ExitPromptRelay", static owner => ((ExitPromptObject)owner).ExitPromptRelay);
 
-            public static readonly NeoField<NeoDialogueReference> ExitPromptQuiet = new("ExitPromptQuiet");
+            public static readonly NeoField<NeoDialogueReference> ExitPromptQuiet = new("ExitPromptQuiet", static owner => ((ExitPromptObject)owner).ExitPromptQuiet);
 
-            public static readonly NeoField<string> Name = new("Name");
+            public static readonly NeoField<string> Name = new("Name", static owner => ((ExitPromptObject)owner).Name);
 
-            internal static readonly NeoField<NeoList<NeoObjectBase>> Children = new("Children");
+            internal static readonly NeoField<NeoList<NeoObjectBase>> Children = new("Children", static owner => ((ExitPromptObject)owner).Children);
 
-            public static readonly NeoField<NeoVector3> Size = new("Size");
+            public static readonly NeoField<NeoVector3> Size = new("Size", static owner => ((ExitPromptObject)owner).Size);
 
-            public static readonly NeoField<NeoList<NeoPlacementTile>> PlacementTiles = new("PlacementTiles");
+            public static readonly NeoField<NeoList<NeoPlacementTile>> PlacementTiles = new("PlacementTiles", static owner => ((ExitPromptObject)owner).PlacementTiles);
 
-            public static readonly NeoField<NeoCollider?> Collider = new("Collider");
+            public static readonly NeoField<IReadOnlyNeoCollider?> Collider = new("Collider", static owner => ((ExitPromptObject)owner).Collider);
 
-            public static readonly NeoField<bool> Enabled = new("Enabled");
+            public static readonly NeoField<bool> Enabled = new("Enabled", static owner => ((ExitPromptObject)owner).Enabled);
 
-            public static readonly NeoField<NeoVector3> Position = new("Position");
+            public static readonly NeoField<NeoReadOnlyVector3> Position = new("Position", static owner => ((ExitPromptObject)owner).Position);
 
-            public static readonly NeoField<Vector2Int> Cell = new("Cell");
+            public static readonly NeoField<Vector2Int> Cell = new("Cell", static owner => ((ExitPromptObject)owner).Cell);
 
-            public static readonly NeoField<int> Count = new("Count");
+            public static readonly NeoField<int> Count = new("Count", static owner => ((ExitPromptObject)owner).Count);
 
-            public static readonly NeoField<Vector2Int?> GridCell = new("GridCell");
-        }
+            public static readonly NeoField<Vector2Int?> GridCell = new("GridCell", static owner => ((ExitPromptObject)owner).GridCell);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.ExitPromptRelay] = () => null,
-                [Fields.ExitPromptQuiet] = () => null,
-                [Fields.Name] = () => null,
-                [Fields.Children] = () => null,
-                [Fields.Size] = () => null,
-                [Fields.PlacementTiles] = () => null,
-                [Fields.Collider] = () => null,
-                [Fields.Enabled] = () => null,
-                [Fields.Position] = () => null,
-                [Fields.Cell] = () => null,
-                [Fields.Count] = () => null,
-                [Fields.GridCell] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(ExitPromptRelay, ExitPromptQuiet, Name, Children, Size, PlacementTiles, Collider, Enabled, Position, Cell, Count, GridCell);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.ExitPromptRelay] = () => ExitPromptRelay,
-                [Fields.ExitPromptQuiet] = () => ExitPromptQuiet,
-                [Fields.Name] = () => Name,
-                [Fields.Children] = () => Children,
-                [Fields.Size] = () => Size,
-                [Fields.PlacementTiles] = () => PlacementTiles,
-                [Fields.Collider] = () => Collider,
-                [Fields.Enabled] = () => Enabled,
-                [Fields.Position] = () => Position,
-                [Fields.Cell] = () => Cell,
-                [Fields.Count] = () => Count,
-                [Fields.GridCell] = () => GridCell,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
 
         string? INeoNamedValue.NeoName => Name;

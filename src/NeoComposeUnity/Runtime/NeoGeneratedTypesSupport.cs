@@ -173,7 +173,11 @@ namespace NeoCompose.Runtime
 
         internal abstract string ToId(object value);
         internal abstract object FromId(string id);
-        internal abstract void BindCodecs();
+        internal abstract void BindScalar();
+        internal abstract void BindOptional();
+        internal abstract void BindSet();
+        internal abstract void BindSelectedSet();
+        internal abstract void BindBox();
 
         internal static NeoEnumBindings? For(Type type) => options.TryGetValue(type, out var bindings) ? bindings : null;
 
@@ -199,7 +203,12 @@ namespace NeoCompose.Runtime
 
         internal override string ToId(object value) => To((TEnum)value);
         internal override object FromId(string id) => From(id);
-        internal override void BindCodecs() => NeoGenericBindings.RegisterEnum<TEnum>();
+        internal override void BindScalar() => NeoGenericBindings.BindScalar<TEnum>();
+        internal override void BindOptional() => NeoGenericBindings.BindOptional<TEnum>();
+        internal override void BindSet() => NeoGenericBindings.BindSet<TEnum>();
+        internal override void BindSelectedSet() => NeoGenericBindings.BindSelectedSet<TEnum>();
+        internal override void BindBox() =>
+            NeoGeneratedTypesSupport.RegisterBoxViews<NeoReadOnlyEnumSet<TEnum>, NeoEnumSet<TEnum>>(typeof(NeoEnumSet<>), typeof(TEnum));
     }
 
     /// <summary>

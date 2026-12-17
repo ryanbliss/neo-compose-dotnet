@@ -270,80 +270,48 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             private Fields() {}
 
-            public static readonly NeoField<int> Bits = new("Bits");
+            public static readonly NeoField<int> Bits = new("Bits", static owner => ((Save)owner).Bits);
 
-            public static readonly NeoField<bool> Dead = new("Dead");
+            public static readonly NeoField<bool> Dead = new("Dead", static owner => ((Save)owner).Dead);
 
-            public static readonly NeoField<NeoLookupSet<IReadOnlyItem>> Inventory = new("Inventory");
+            public static readonly NeoField<NeoLookupSet<IReadOnlyItem>> Inventory = new("Inventory", static owner => ((Save)owner).Inventory);
 
-            public static readonly NeoField<IReadOnlyOutpost> Location = new("Location");
+            public static readonly NeoField<IReadOnlyOutpost> Location = new("Location", static owner => ((Save)owner).Location);
 
-            public static readonly NeoField<NeoMemory> NeoMemory = new("NeoMemory");
+            public static readonly NeoField<NeoMemory> NeoMemory = new("NeoMemory", static owner => ((Save)owner).NeoMemory);
 
-            public static readonly NeoField<NeoDictionary<OutpostSaveData?>> OutpostSaveMap = new("OutpostSaveMap");
+            public static readonly NeoField<NeoDictionary<OutpostSaveData?>> OutpostSaveMap = new("OutpostSaveMap", static owner => ((Save)owner).OutpostSaveMap);
 
-            public static readonly NeoField<QuestState> Quest = new("Quest");
+            public static readonly NeoField<QuestState> Quest = new("Quest", static owner => ((Save)owner).Quest);
 
-            public static readonly NeoField<NeoList<PlanetVisit>> Visited = new("Visited");
+            public static readonly NeoField<NeoList<PlanetVisit>> Visited = new("Visited", static owner => ((Save)owner).Visited);
 
-            public static readonly NeoField<Planet> World = new("World");
-        }
+            public static readonly NeoField<Planet> World = new("World", static owner => ((Save)owner).World);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Bits] = () => null,
-                [Fields.Dead] = () => null,
-                [Fields.Inventory] = () => null,
-                [Fields.Location] = () => null,
-                [Fields.NeoMemory] = () => null,
-                [Fields.OutpostSaveMap] = () => null,
-                [Fields.Quest] = () => null,
-                [Fields.Visited] = () => null,
-                [Fields.World] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Bits, Dead, Inventory, Location, NeoMemory, OutpostSaveMap, Quest, Visited, World);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Bits] = () => Bits,
-                [Fields.Dead] = () => Dead,
-                [Fields.Inventory] = () => Inventory,
-                [Fields.Location] = () => Location,
-                [Fields.NeoMemory] = () => NeoMemory,
-                [Fields.OutpostSaveMap] = () => OutpostSaveMap,
-                [Fields.Quest] = () => Quest,
-                [Fields.Visited] = () => Visited,
-                [Fields.World] = () => World,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

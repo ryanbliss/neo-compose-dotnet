@@ -236,92 +236,54 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             private Fields() {}
 
-            public static readonly NeoField<string> Name = new("Name");
+            public static readonly NeoField<string> Name = new("Name", static owner => ((VaultPlaqueObject)owner).Name);
 
-            public static readonly NeoField<NeoDialogueReference> VaultPlaqueLocked = new("VaultPlaqueLocked");
+            public static readonly NeoField<NeoDialogueReference> VaultPlaqueLocked = new("VaultPlaqueLocked", static owner => ((VaultPlaqueObject)owner).VaultPlaqueLocked);
 
-            public static readonly NeoField<NeoDialogueReference> VaultPlaqueReward = new("VaultPlaqueReward");
+            public static readonly NeoField<NeoDialogueReference> VaultPlaqueReward = new("VaultPlaqueReward", static owner => ((VaultPlaqueObject)owner).VaultPlaqueReward);
 
-            internal static readonly NeoField<NeoList<NeoObjectBase>> Children = new("Children");
+            internal static readonly NeoField<NeoList<NeoObjectBase>> Children = new("Children", static owner => ((VaultPlaqueObject)owner).Children);
 
-            public static readonly NeoField<NeoList<NeoPlacementTile>> PlacementTiles = new("PlacementTiles");
+            public static readonly NeoField<NeoList<NeoPlacementTile>> PlacementTiles = new("PlacementTiles", static owner => ((VaultPlaqueObject)owner).PlacementTiles);
 
-            public static readonly NeoField<NeoVector3> Position = new("Position");
+            public static readonly NeoField<NeoVector3> Position = new("Position", static owner => ((VaultPlaqueObject)owner).Position);
 
-            public static readonly NeoField<NeoCollider?> Collider = new("Collider");
+            public static readonly NeoField<IReadOnlyNeoCollider?> Collider = new("Collider", static owner => ((VaultPlaqueObject)owner).Collider);
 
-            public static readonly NeoField<bool> Enabled = new("Enabled");
+            public static readonly NeoField<bool> Enabled = new("Enabled", static owner => ((VaultPlaqueObject)owner).Enabled);
 
-            public static readonly NeoField<NeoVector3> Size = new("Size");
+            public static readonly NeoField<NeoReadOnlyVector3> Size = new("Size", static owner => ((VaultPlaqueObject)owner).Size);
 
-            public static readonly NeoField<Vector2Int> Cell = new("Cell");
+            public static readonly NeoField<Vector2Int> Cell = new("Cell", static owner => ((VaultPlaqueObject)owner).Cell);
 
-            public static readonly NeoField<int> Count = new("Count");
+            public static readonly NeoField<int> Count = new("Count", static owner => ((VaultPlaqueObject)owner).Count);
 
-            public static readonly NeoField<Vector2Int?> GridCell = new("GridCell");
-        }
+            public static readonly NeoField<Vector2Int?> GridCell = new("GridCell", static owner => ((VaultPlaqueObject)owner).GridCell);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Name] = () => null,
-                [Fields.VaultPlaqueLocked] = () => null,
-                [Fields.VaultPlaqueReward] = () => null,
-                [Fields.Children] = () => null,
-                [Fields.PlacementTiles] = () => null,
-                [Fields.Position] = () => null,
-                [Fields.Collider] = () => null,
-                [Fields.Enabled] = () => null,
-                [Fields.Size] = () => null,
-                [Fields.Cell] = () => null,
-                [Fields.Count] = () => null,
-                [Fields.GridCell] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Name, VaultPlaqueLocked, VaultPlaqueReward, Children, PlacementTiles, Position, Collider, Enabled, Size, Cell, Count, GridCell);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Name] = () => Name,
-                [Fields.VaultPlaqueLocked] = () => VaultPlaqueLocked,
-                [Fields.VaultPlaqueReward] = () => VaultPlaqueReward,
-                [Fields.Children] = () => Children,
-                [Fields.PlacementTiles] = () => PlacementTiles,
-                [Fields.Position] = () => Position,
-                [Fields.Collider] = () => Collider,
-                [Fields.Enabled] = () => Enabled,
-                [Fields.Size] = () => Size,
-                [Fields.Cell] = () => Cell,
-                [Fields.Count] = () => Count,
-                [Fields.GridCell] = () => GridCell,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
 
         string? INeoNamedValue.NeoName => Name;

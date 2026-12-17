@@ -71,30 +71,22 @@ namespace NeoCompose.Tests.GenericBoundListIndex
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Session)] = "root-session-class-id",
             };
 
-        internal static readonly IReadOnlyDictionary<Type, string> NeoTypeArgumentClassIds =
+        internal static readonly IReadOnlyDictionary<Type, string> NeoAdditionalClassIds =
             new Dictionary<Type, string>
             {
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Probe)] = "0198dc32-3955-4bc9-8dc1-62bdb6b7516f",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyProbe)] = "0198dc32-3955-4bc9-8dc1-62bdb6b7516f",
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Burns)] = "3a0f459a-05cb-4c47-b9bf-5d87ac7116c2",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyBurns)] = "3a0f459a-05cb-4c47-b9bf-5d87ac7116c2",
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Poison)] = "55c4af3f-06fc-40fe-bc1c-79870d9dc1fc",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyPoison)] = "55c4af3f-06fc-40fe-bc1c-79870d9dc1fc",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.TypeProbe<>)] = "56789792-6459-447a-8005-40d79b9d13b3",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyTypeProbe<>)] = "56789792-6459-447a-8005-40d79b9d13b3",
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Burn)] = "5acc9018-4fc6-487b-b877-84e6ecad6764",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyBurn)] = "5acc9018-4fc6-487b-b877-84e6ecad6764",
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.User)] = "96c616e0-e204-5f56-9f77-90b195896a5a",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyUser)] = "96c616e0-e204-5f56-9f77-90b195896a5a",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.StatusEffects<>)] = "c7ca8c6b-c907-45e7-a675-0801dc157d5c",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyStatusEffects<>)] = "c7ca8c6b-c907-45e7-a675-0801dc157d5c",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.StatusEffectBase)] = "ed920793-41b6-4775-9566-33647a0c7c71",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyStatusEffectBase)] = "ed920793-41b6-4775-9566-33647a0c7c71",
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Assets)] = "root-assets-class-id",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlyAssets)] = "root-assets-class-id",
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Save)] = "root-save-class-id",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlySave)] = "root-save-class-id",
-                [typeof(global::NeoCompose.Tests.GenericBoundListIndex.Session)] = "root-session-class-id",
                 [typeof(global::NeoCompose.Tests.GenericBoundListIndex.IReadOnlySession)] = "root-session-class-id",
             };
 
@@ -103,5 +95,7 @@ namespace NeoCompose.Tests.GenericBoundListIndex
             {
                 [typeof(StatusEffectKind)] = "aeab0c54-03d6-42ce-8783-d10dfef4483c",
             };
+
+        internal static readonly NeoTypeCatalog NeoTypes = new(NeoClassIdsByType, NeoAdditionalClassIds, NeoTypeArgumentEnumIds);
     }
 }

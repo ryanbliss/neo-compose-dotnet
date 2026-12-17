@@ -451,6 +451,60 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void FieldSetsCheckTokenIdentityAndRejectMissingReaders()
+        {
+            var first = new NeoField<int>("Same", static _ => 1);
+            var other = new NeoField<int>("Same", static _ => 2);
+            var fields = new NeoFieldSet(first);
+            Assert.Throws<System.ArgumentException>(() => new NeoFieldSet(other, first));
+            Assert.Throws<System.ArgumentException>(() => new NeoFieldSet(new NeoField<int>("Missing")));
+            var second = new NeoFieldSet(other);
+            Assert.That(fields.Contains(first));
+            Assert.That(fields.Contains(other), Is.False);
+            Assert.That(second.Contains(first), Is.False);
+        }
+
+        [Test]
+        public void FieldReadersFollowTheDeclaringTypeEvenWhenTheSlotMatches()
+        {
+            var app = LoadGeneratedClient(out _);
+            var member = RequireMember<ClassMember>(app.Client, "member-derived");
+            var node = (NeoMemberClassWritable)NeoMember.CreateWritable(app.Client, member, null);
+            var value = Derived.CreateWritable(app.Client, node);
+            string? observed = null;
+            using var subscription = value.OnChanged(Base.Fields.Name, (name, _) => observed = name);
+            value.Name = "Inherited";
+            Assert.That(observed, Is.EqualTo("Inherited"));
+            Assert.That(value.GetLocalizedTextId(Base.Fields.Name), Is.EqualTo(value.GetLocalizedTextId(Derived.Fields.Name)));
+            Assert.That(value.GetLocalizedTextId(Derived.Fields.Health), Is.Null);
+            var foreign = new NeoField<string?>("Name", static _ => "wrong");
+            _ = new NeoFieldSet(foreign);
+            Assert.Throws<System.ArgumentException>(() => value.OnChanged(foreign, (_, _) => { }));
+        }
+
+        [Test]
+        public void CachedViewsSurviveUnrelatedRegistrationsAndExpireForEveryAliasOnDisposal()
+        {
+            var app = LoadGeneratedClient(out _);
+            var client = app.Client;
+            var member = RequireMember<ClassMember>(client, "member-derived");
+            var node = new NeoMemberClassWritable(client, member, null);
+            var alias = new NeoMemberClassWritable(client, member, null);
+            var first = Derived.CreateWritable(client, node);
+            Assert.That(Derived.CreateWritable(client, alias), Is.SameAs(first));
+            int version = node.keptGeneration;
+            var unrelated = RequireMember<ClassMember>(client, "member-hero");
+            using (Hero.CreateWritable(client, new NeoMemberClassWritable(client, unrelated, null)))
+                Assert.That(Derived.CreateWritable(client, node), Is.SameAs(first));
+            Assert.That(Derived.CreateWritable(client, node), Is.SameAs(first));
+            Assert.That(node.keptGeneration, Is.EqualTo(version));
+            first.Dispose();
+            var next = Derived.CreateWritable(client, alias);
+            Assert.That(next, Is.Not.SameAs(first));
+            Assert.That(Derived.CreateWritable(client, node), Is.SameAs(next));
+        }
+
+        [Test]
         public void GeneratedWrapper_FieldOnChanged_ReceivesTypedValue()
         {
             var app = LoadGeneratedClient(out _);

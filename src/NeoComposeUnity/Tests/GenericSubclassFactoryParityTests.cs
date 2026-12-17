@@ -169,9 +169,9 @@ namespace NeoCompose.Tests
         public static IEnumerable<TestCaseData> GeneratedArguments()
         {
             var vector = TestTypeBindings.Of(MemberKind.Vector3);
-            var poison = TestTypeBindings.Class(G.TestProjectNeo.NeoTypeArgumentClassIds[typeof(G.Poison)]);
+            var poison = TestTypeBindings.Class(G.TestProjectNeo.NeoClassIdsByType[typeof(G.Poison)]);
             yield return Argument<G.IReadOnlyPoison>(poison).SetName("BaseRead_ImmutableClassArgument");
-            var user = TestTypeBindings.Class(G.TestProjectNeo.NeoTypeArgumentClassIds[typeof(G.User)]);
+            var user = TestTypeBindings.Class(G.TestProjectNeo.NeoClassIdsByType[typeof(G.User)]);
             yield return Argument<NeoList<G.IReadOnlyUser>>(TestTypeBindings.List(TestTypeBindings.Reference(user))).SetName("BaseRead_UserReferenceListArgument");
             yield return Argument<NeoList<G.User>>(TestTypeBindings.List(user)).SetName("BaseRead_UserListArgument");
             yield return Argument<NeoList<G.IReadOnlyPoison>>(TestTypeBindings.List(poison)).SetName("BaseRead_ImmutableListClassArgument");
@@ -185,7 +185,7 @@ namespace NeoCompose.Tests
         public void GeneratedBaseReadsUseTheDeclaredArgumentFamily(TypeBinding argument, System.Type expected, System.Action<TypeBinding> register)
         {
             var data = NeoTestExport.Read(File.ReadAllText(Export));
-            data.classes[G.TestProjectNeo.NeoTypeArgumentClassIds[typeof(G.Poison)]].allowedStorage = NeoMemberStorage.Immutable;
+            data.classes[G.TestProjectNeo.NeoClassIdsByType[typeof(G.Poison)]].allowedStorage = NeoMemberStorage.Immutable;
             var member = data.members.Values.Single(item => item.name == "Listed");
             var bindings = data.values[member.valueId!].genericBindings!;
             string key = bindings.Keys.Single();

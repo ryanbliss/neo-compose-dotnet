@@ -40,7 +40,7 @@ namespace Assets.Scripts.Neo
             Client.RegisterGeneratedDetachedClassFactories(NeoDetachedValueFactories);
             Client.RegisterNativeFunctionInvokers(NativeFunctionInvokers);
             Client.RegisterDeferredNativeFunctionInvokers(DeferredNativeFunctionInvokers);
-            Client.TypeArguments.Register(NeoTypeArgumentClassIds, NeoTypeArgumentEnumIds, NeoTypeArgumentInterfaceIds);
+            Client.TypeArguments.Register(NeoTypes);
             Instance = this;
             Assets = new Root(client, client.assets, true, NeoValueOwnership.Asset);
             Save = new Root(client, client.save, false, client.save.ownership);

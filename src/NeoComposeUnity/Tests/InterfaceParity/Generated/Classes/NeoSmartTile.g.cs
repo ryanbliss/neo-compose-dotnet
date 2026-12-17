@@ -138,52 +138,34 @@ namespace NeoCompose.Tests.InterfaceParity
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoSmartTileCollider> DefaultCollider = new("DefaultCollider");
+            public static readonly NeoField<NeoSmartTileCollider> DefaultCollider = new("DefaultCollider", static owner => ((NeoSmartTile)owner).DefaultCollider);
 
-            public static readonly NeoField<NeoList<NeoSmartTileRule>> Rules = new("Rules");
-        }
+            public static readonly NeoField<NeoReadOnlyList<IReadOnlyNeoSmartTileRule>> Rules = new("Rules", static owner => ((NeoSmartTile)owner).Rules);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.DefaultCollider] = () => null,
-                [Fields.Rules] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(DefaultCollider, Rules);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.DefaultCollider] = () => DefaultCollider,
-                [Fields.Rules] = () => Rules,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

@@ -316,76 +316,46 @@ namespace NeoCompose.Tests.P127OverloadsParity
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoDelegate<int>> F = new("F");
+            public static readonly NeoField<NeoDelegate<int>> F = new("F", static owner => ((LK)owner).F);
 
-            public static readonly NeoField<NeoDelegate<int>> FN = new("FN");
+            public static readonly NeoField<NeoDelegate<int>> FN = new("FN", static owner => ((LK)owner).FN);
 
-            public static readonly NeoField<NeoDelegate<int>> Bare = new("Bare");
+            public static readonly NeoField<NeoDelegate<int>> Bare = new("Bare", static owner => ((LK)owner).Bare);
 
-            public static readonly NeoField<NeoDelegate<int>> Self = new("Self");
+            public static readonly NeoField<NeoDelegate<int>> Self = new("Self", static owner => ((LK)owner).Self);
 
-            public static readonly NeoField<NeoDelegate<int>> Fall = new("Fall");
+            public static readonly NeoField<NeoDelegate<int>> Fall = new("Fall", static owner => ((LK)owner).Fall);
 
-            public static readonly NeoField<NeoDelegate<int>> P1 = new("P1");
+            public static readonly NeoField<NeoDelegate<int>> P1 = new("P1", static owner => ((LK)owner).P1);
 
-            public static readonly NeoField<NeoDelegate<int>> P2 = new("P2");
+            public static readonly NeoField<NeoDelegate<int>> P2 = new("P2", static owner => ((LK)owner).P2);
 
-            public static readonly NeoField<int> X = new("X");
-        }
+            public static readonly NeoField<int> X = new("X", static owner => ((LK)owner).X);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.F] = () => null,
-                [Fields.FN] = () => null,
-                [Fields.Bare] = () => null,
-                [Fields.Self] = () => null,
-                [Fields.Fall] = () => null,
-                [Fields.P1] = () => null,
-                [Fields.P2] = () => null,
-                [Fields.X] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(F, FN, Bare, Self, Fall, P1, P2, X);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.F] = () => F,
-                [Fields.FN] = () => FN,
-                [Fields.Bare] = () => Bare,
-                [Fields.Self] = () => Self,
-                [Fields.Fall] = () => Fall,
-                [Fields.P1] = () => P1,
-                [Fields.P2] = () => P2,
-                [Fields.X] = () => X,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

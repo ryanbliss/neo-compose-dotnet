@@ -205,64 +205,40 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             private Fields() {}
 
-            public static readonly NeoField<RcCat> Pet = new("Pet");
+            public static readonly NeoField<RcCat> Pet = new("Pet", static owner => ((RcPen)owner).Pet);
 
-            public static readonly NeoField<RcAn?> Other = new("Other");
+            public static readonly NeoField<RcAn?> Other = new("Other", static owner => ((RcPen)owner).Other);
 
-            public static readonly NeoField<RcCat?> Spare = new("Spare");
+            public static readonly NeoField<RcCat?> Spare = new("Spare", static owner => ((RcPen)owner).Spare);
 
-            public static readonly NeoField<IRcSays?> Voice = new("Voice");
+            public static readonly NeoField<IRcSays?> Voice = new("Voice", static owner => ((RcPen)owner).Voice);
 
-            public static readonly NeoField<object?> Obj = new("Obj");
-        }
+            public static readonly NeoField<object?> Obj = new("Obj", static owner => ((RcPen)owner).Obj);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Pet] = () => null,
-                [Fields.Other] = () => null,
-                [Fields.Spare] = () => null,
-                [Fields.Voice] = () => null,
-                [Fields.Obj] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Pet, Other, Spare, Voice, Obj);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Pet] = () => Pet,
-                [Fields.Other] = () => Other,
-                [Fields.Spare] = () => Spare,
-                [Fields.Voice] = () => Voice,
-                [Fields.Obj] = () => Obj,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

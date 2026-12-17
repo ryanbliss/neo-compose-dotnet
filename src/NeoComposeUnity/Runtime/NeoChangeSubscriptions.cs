@@ -32,18 +32,99 @@ namespace NeoCompose.Runtime
         }
     }
 
-    public sealed class NeoField<T> : INeoField
+    /// <summary>A generated field token. Only whole-object notifications need boxed reads.</summary>
+    public abstract class NeoField : INeoField
     {
+        private protected NeoField(string key)
+        {
+            Key = key;
+        }
+
         public string Key
         {
             get;
         }
-        public Type ValueType => typeof(T);
-
-        public NeoField(string key)
+        public abstract Type ValueType
         {
-            Key = key;
+            get;
         }
+        internal abstract object? ReadBoxed(NeoGeneratedClassValue owner);
+        internal abstract bool HasReader
+        {
+            get;
+        }
+        internal int Slot = -1;
+        private string[]? keyList;
+        internal string[] KeyList => keyList ??= new[] { Key };
+    }
+
+    public sealed class NeoField<T> : NeoField
+    {
+        public override Type ValueType => typeof(T);
+        internal readonly Func<NeoGeneratedClassValue, T>? Read;
+        internal readonly bool Localized;
+
+        public NeoField(string key) : base(key)
+        {
+        }
+
+        public NeoField(string key, Func<NeoGeneratedClassValue, T> read, bool localized = false) : base(key)
+        {
+            Read = read ?? throw new ArgumentNullException(nameof(read));
+            Localized = localized;
+        }
+
+        internal override bool HasReader => Read is not null;
+        internal override object? ReadBoxed(NeoGeneratedClassValue owner) => Read!(owner);
+    }
+
+    /// <summary>One ordered set per generated Fields class, shared across all instances.</summary>
+    public sealed class NeoFieldSet
+    {
+        internal readonly NeoField[] Ordered;
+        private Dictionary<string, NeoField>? byKey;
+        private string[]? keys;
+
+        public NeoFieldSet(params NeoField[] fields)
+        {
+            Ordered = fields;
+            for (int i = 0; i < fields.Length; i++)
+            {
+                if (fields[i] is not { HasReader: true, Slot: -1 })
+                {
+                    for (int j = 0; j < i; j++)
+                        fields[j].Slot = -1;
+                    throw new ArgumentException("Each field must have a reader and belong to only one set.", nameof(fields));
+                }
+                fields[i].Slot = i;
+            }
+        }
+
+        // An inherited token must reach the class that declared it, including
+        // when a derived token happens to have the same key and slot.
+        public bool Contains(NeoField field)
+        {
+            if (field is null)
+                throw new ArgumentNullException(nameof(field));
+            return (uint)field.Slot < (uint)Ordered.Length && ReferenceEquals(Ordered[field.Slot], field);
+        }
+
+        internal Dictionary<string, NeoField> ByKey
+        {
+            get
+            {
+                if (byKey is null)
+                {
+                    var index = new Dictionary<string, NeoField>(Ordered.Length, StringComparer.Ordinal);
+                    foreach (var token in Ordered)
+                        index.Add(token.Key, token);
+                    byKey = index;
+                }
+                return byKey;
+            }
+        }
+
+        internal string[] Keys => keys ??= Array.ConvertAll(Ordered, static token => token.Key);
     }
 
     public sealed class NeoChangedArgs<TFields> : IReadOnlyDictionary<INeoField, object?>

@@ -187,76 +187,46 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             private Fields() {}
 
-            public static readonly NeoField<AnimationInfo?> AnimatedImage = new("AnimatedImage");
+            public static readonly NeoField<IReadOnlyAnimationInfo?> AnimatedImage = new("AnimatedImage", static owner => ((JupiterOutpost)owner).AnimatedImage);
 
-            public static readonly NeoField<string> FullDisplayText = new("FullDisplayText");
+            public static readonly NeoField<string> FullDisplayText = new("FullDisplayText", static owner => ((JupiterOutpost)owner).FullDisplayText);
 
-            public static readonly NeoField<NeoSprite?> Image = new("Image");
+            public static readonly NeoField<NeoSprite?> Image = new("Image", static owner => ((JupiterOutpost)owner).Image);
 
-            public static readonly NeoField<string> Name = new("Name");
+            public static readonly NeoField<string> Name = new("Name", static owner => ((JupiterOutpost)owner).Name, localized: true);
 
-            public static readonly NeoField<Planet> Planet = new("Planet");
+            public static readonly NeoField<Planet> Planet = new("Planet", static owner => ((JupiterOutpost)owner).Planet);
 
-            public static readonly NeoField<OutpostSaveData> Save = new("Save");
+            public static readonly NeoField<OutpostSaveData> Save = new("Save", static owner => ((JupiterOutpost)owner).Save);
 
-            public static readonly NeoField<OutpostSaveData?> SaveUnsafe = new("SaveUnsafe");
+            public static readonly NeoField<OutpostSaveData?> SaveUnsafe = new("SaveUnsafe", static owner => ((JupiterOutpost)owner).SaveUnsafe);
 
-            public static readonly NeoField<JupiterMoon> Moon = new("Moon");
-        }
+            public static readonly NeoField<JupiterMoon> Moon = new("Moon", static owner => ((JupiterOutpost)owner).Moon);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.AnimatedImage] = () => null,
-                [Fields.FullDisplayText] = () => null,
-                [Fields.Image] = () => null,
-                [Fields.Name] = () => node.Get<NeoMemberString>("Name").TextId,
-                [Fields.Planet] = () => null,
-                [Fields.Save] = () => null,
-                [Fields.SaveUnsafe] = () => null,
-                [Fields.Moon] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(AnimatedImage, FullDisplayText, Image, Name, Planet, Save, SaveUnsafe, Moon);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.GetLocalizedTextId(field);
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.AnimatedImage] = () => AnimatedImage,
-                [Fields.FullDisplayText] = () => FullDisplayText,
-                [Fields.Image] = () => Image,
-                [Fields.Name] = () => Name,
-                [Fields.Planet] = () => Planet,
-                [Fields.Save] = () => Save,
-                [Fields.SaveUnsafe] = () => SaveUnsafe,
-                [Fields.Moon] = () => Moon,
-            };
+            return LocalizedFieldId(field);
         }
 
         public new IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 return base.OnChanged(field, handler);
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
 
         int INeoTileSpriteSource.SpriteCount => 1;

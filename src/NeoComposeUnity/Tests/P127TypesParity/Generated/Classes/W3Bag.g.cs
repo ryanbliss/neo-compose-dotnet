@@ -215,76 +215,46 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoList<W3Pet>> Own = new("Own");
+            public static readonly NeoField<NeoList<W3Pet>> Own = new("Own", static owner => ((W3Bag)owner).Own);
 
-            public static readonly NeoField<NeoList<W3Pet>> Pets = new("Pets");
+            public static readonly NeoField<NeoList<W3Pet>> Pets = new("Pets", static owner => ((W3Bag)owner).Pets);
 
-            public static readonly NeoField<NeoList<NeoList<int>>> Ord = new("Ord");
+            public static readonly NeoField<NeoList<NeoList<int>>> Ord = new("Ord", static owner => ((W3Bag)owner).Ord);
 
-            public static readonly NeoField<NeoDictionary<NeoList<int>>> Dict = new("Dict");
+            public static readonly NeoField<NeoDictionary<NeoList<int>>> Dict = new("Dict", static owner => ((W3Bag)owner).Dict);
 
-            public static readonly NeoField<NeoDictionary<NeoList<NeoList<int>>>> DLL = new("DLL");
+            public static readonly NeoField<NeoDictionary<NeoList<NeoList<int>>>> DLL = new("DLL", static owner => ((W3Bag)owner).DLL);
 
-            public static readonly NeoField<NeoList<NeoDictionary<int>>> LD = new("LD");
+            public static readonly NeoField<NeoList<NeoDictionary<int>>> LD = new("LD", static owner => ((W3Bag)owner).LD);
 
-            public static readonly NeoField<NeoList<NeoList<int>>> U2 = new("U2");
+            public static readonly NeoField<NeoList<NeoList<int>>> U2 = new("U2", static owner => ((W3Bag)owner).U2);
 
-            public static readonly NeoField<NeoList<NeoList<NeoList<int>>>> Nested = new("Nested");
-        }
+            public static readonly NeoField<NeoList<NeoList<NeoList<int>>>> Nested = new("Nested", static owner => ((W3Bag)owner).Nested);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Own] = () => null,
-                [Fields.Pets] = () => null,
-                [Fields.Ord] = () => null,
-                [Fields.Dict] = () => null,
-                [Fields.DLL] = () => null,
-                [Fields.LD] = () => null,
-                [Fields.U2] = () => null,
-                [Fields.Nested] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Own, Pets, Ord, Dict, DLL, LD, U2, Nested);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Own] = () => Own,
-                [Fields.Pets] = () => Pets,
-                [Fields.Ord] = () => Ord,
-                [Fields.Dict] = () => Dict,
-                [Fields.DLL] = () => DLL,
-                [Fields.LD] = () => LD,
-                [Fields.U2] = () => U2,
-                [Fields.Nested] = () => Nested,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }

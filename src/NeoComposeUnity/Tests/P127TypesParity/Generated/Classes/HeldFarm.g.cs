@@ -247,80 +247,48 @@ namespace NeoCompose.Tests.P127TypesParity
         {
             private Fields() {}
 
-            public static readonly NeoField<NeoList<CastCat>> Cats = new("Cats");
+            public static readonly NeoField<NeoList<CastCat>> Cats = new("Cats", static owner => ((HeldFarm)owner).Cats);
 
-            public static readonly NeoField<NeoSet<int>> Nums = new("Nums");
+            public static readonly NeoField<NeoSet<int>> Nums = new("Nums", static owner => ((HeldFarm)owner).Nums);
 
-            public static readonly NeoField<NeoDictionary<CastCat>> ByName = new("ByName");
+            public static readonly NeoField<NeoDictionary<CastCat>> ByName = new("ByName", static owner => ((HeldFarm)owner).ByName);
 
-            public static readonly NeoField<NeoList<NeoList<CastCat>>> Grid = new("Grid");
+            public static readonly NeoField<NeoList<NeoList<CastCat>>> Grid = new("Grid", static owner => ((HeldFarm)owner).Grid);
 
-            public static readonly NeoField<NeoDictionary<NeoList<CastCat>>> ListByName = new("ListByName");
+            public static readonly NeoField<NeoDictionary<NeoList<CastCat>>> ListByName = new("ListByName", static owner => ((HeldFarm)owner).ListByName);
 
-            public static readonly NeoField<NeoSet<CastCat>> Herd = new("Herd");
+            public static readonly NeoField<NeoSet<CastCat>> Herd = new("Herd", static owner => ((HeldFarm)owner).Herd);
 
-            public static readonly NeoField<HeldFarm?> Next = new("Next");
+            public static readonly NeoField<HeldFarm?> Next = new("Next", static owner => ((HeldFarm)owner).Next);
 
-            public static readonly NeoField<CastCat?> Pet = new("Pet");
+            public static readonly NeoField<CastCat?> Pet = new("Pet", static owner => ((HeldFarm)owner).Pet);
 
-            public static readonly NeoField<NeoList<NeoList<NeoList<CastCat>>>> Deep = new("Deep");
-        }
+            public static readonly NeoField<NeoList<NeoList<NeoList<CastCat>>>> Deep = new("Deep", static owner => ((HeldFarm)owner).Deep);
 
-        private IReadOnlyDictionary<INeoField, Func<string?>> LocalizedTextIdReaders()
-        {
-            return new Dictionary<INeoField, Func<string?>>
-            {
-                [Fields.Cats] = () => null,
-                [Fields.Nums] = () => null,
-                [Fields.ByName] = () => null,
-                [Fields.Grid] = () => null,
-                [Fields.ListByName] = () => null,
-                [Fields.Herd] = () => null,
-                [Fields.Next] = () => null,
-                [Fields.Pet] = () => null,
-                [Fields.Deep] = () => null,
-            };
+            internal static readonly NeoFieldSet __fields = new(Cats, Nums, ByName, Grid, ListByName, Herd, Next, Pet, Deep);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)
         {
-            var readers = LocalizedTextIdReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return reader();
-        }
-
-        private IReadOnlyDictionary<INeoField, Func<object?>> ChangedFieldReaders()
-        {
-            return new Dictionary<INeoField, Func<object?>>
-            {
-                [Fields.Cats] = () => Cats,
-                [Fields.Nums] = () => Nums,
-                [Fields.ByName] = () => ByName,
-                [Fields.Grid] = () => Grid,
-                [Fields.ListByName] = () => ListByName,
-                [Fields.Herd] = () => Herd,
-                [Fields.Next] = () => Next,
-                [Fields.Pet] = () => Pet,
-                [Fields.Deep] = () => Deep,
-            };
+            return LocalizedFieldId(field);
         }
 
         public IDisposable OnChanged<TField>(NeoField<TField> field, Action<TField, NeoChangeSource> handler)
         {
-            var readers = ChangedFieldReaders();
-            if (!readers.TryGetValue(field, out var reader))
+            if (!Fields.__fields.Contains(field))
             {
                 throw new ArgumentException($"Field '{field.Key}' is not defined on this generated type.", nameof(field));
             }
-            return WatchField(field, handler, reader);
+            return WatchField(field, handler);
         }
 
         public IDisposable OnChanged(Action<NeoChangedArgs<Fields>> handler)
         {
-            return WatchChanges(ChangedFieldReaders(), handler);
+            return WatchChanges(Fields.__fields, handler);
         }
     }
 }
