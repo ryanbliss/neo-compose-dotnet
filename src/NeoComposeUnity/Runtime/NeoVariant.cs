@@ -763,7 +763,7 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException(
                     $"Variant '{DescribeVariant(record)}' root value '{record.valueId}' carries no classId.");
             }
-            ClassMember factoryMember = GraphMember(client, record);
+            ClassMember factoryMember = client.VariantGraphMember(record, row);
             NeoValueOwnership ownership =
                 client.TryGetValueOwnership(record.valueId, out NeoValueOwnership resolved)
                     ? resolved
@@ -789,10 +789,9 @@ namespace NeoCompose.Runtime
             return new NeoMemberClass(client, factoryMember, record.valueId, ownership);
         }
 
-        internal static ClassMember GraphMember(NeoClient client, VariantRecord record)
+        internal static ClassMember GraphMember(NeoClient client, VariantRecord record, ObjectMemberValue row)
         {
-            if (!client.TryGetValue(record.valueId, out ObjectMemberValue? row)
-                || row.classId is null
+            if (row.classId is null
                 || !client.TryGetClass(row.classId, out NeoSchemaClass? graphClass))
             {
                 throw new InvalidOperationException($"Variant '{DescribeVariant(record)}' has no typed value graph.");

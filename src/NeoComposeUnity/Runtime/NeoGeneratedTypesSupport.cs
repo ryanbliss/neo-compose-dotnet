@@ -2183,7 +2183,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         public static I? ResolveInterfaceValue<I>(NeoClient client, NeoMemberClass? node, bool readOnly)
             where I : class =>
-            node?.value?.value is null ? null : (I)ResolveInterfaceObject<I>(client, node, readOnly);
+            node is { HasInstance: true } ? (I)ResolveInterfaceObject<I>(client, node, readOnly) : null;
 
         /// <summary>
         /// <see cref="ResolveInterfaceValue{I}"/> for a codec whose
@@ -4751,7 +4751,7 @@ namespace NeoCompose.Runtime
                 NumberMemberValue value => value.value is null,
                 StringMemberValue value => value.value is null,
                 ArrayMemberValue value => value.value is null,
-                ObjectMemberValue value => value.value is null,
+                ObjectMemberValue value => !value.HasPayload,
                 PayloadMemberValue value => value.value is null,
                 SpriteMemberValue value => value.value is null,
                 FileMemberValue value => value.value is null,
@@ -11688,6 +11688,16 @@ namespace NeoCompose.Runtime
             ObjectMemberValue row,
             string classId)
         {
+            var definition = client.ResolveClassNode(classId);
+            if (!definition.DeclaresParam && row.genericBindings is null)
+            {
+                // The declaration carries the timestamps, but the row id lives on
+                // the instance node. Siblings from one construction can share it.
+                if (definition.LastUnplacedMember is { } last
+                    && last.createdAt.Equals(row.createdAt) && last.updatedAt.Equals(row.updatedAt))
+                    return last;
+                return definition.LastUnplacedMember = UnplacedClassMember(client, classId, null, row);
+            }
             client.TryInferMemberForValueId(valueId, out Member? placement);
             return UnplacedClassMember(client, classId, client.SlotClassArguments(placement as ClassMember, classId), row);
         }

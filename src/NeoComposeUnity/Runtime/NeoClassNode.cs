@@ -22,6 +22,7 @@ namespace NeoCompose.Runtime
         private Dictionary<string, MergedSchemaEntry>? surfaceByKeyIgnoreCase;
         private HashSet<string>? ancestorIds;
         private Dictionary<string, string>? keysByMemberId;
+        internal ClassMember? LastUnplacedMember;
         private string? generatedClassId;
         private int typeRevision;
 

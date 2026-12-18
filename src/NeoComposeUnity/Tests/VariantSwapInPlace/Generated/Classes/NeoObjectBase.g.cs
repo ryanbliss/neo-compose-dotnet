@@ -122,7 +122,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
             get
             {
                 var child = writableNode.Get<NeoMemberClassWritable>("Collider");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.VariantSwapInPlace.NeoCollider.CreateWritable(client, child);
+                return child.HasInstance ? global::NeoCompose.Tests.VariantSwapInPlace.NeoCollider.CreateWritable(client, child) : null;
             }
             set
             {

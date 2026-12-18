@@ -71,7 +71,7 @@ namespace NeoCompose.Runtime
                 || stored is not ObjectMemberValue
                 {
                     classId: { } classId, value: { Count: 0 }, genericBindings: null,
-                    typeSource: null, valueType: null, copiedChangeListeners: null
+                    typeSource: null, valueType: null, copiedChangeListeners: null, comparer: null
                 } source
                 || !TryResolveVirtualClassChildren(id, out var fields)
                 || !TryGetCommittedOwnership(id, out var store) || store != asset
@@ -149,13 +149,20 @@ namespace NeoCompose.Runtime
                 Fields = new (string, string, MemberValue)[count];
             }
 
+            private ObjectMemberValue? template;
+
             internal ObjectMemberValue Begin(NeoClient client, string id)
             {
                 if (client.HasReplayCollision(id))
                     throw new InvalidOperationException($"Clone identity '{id}' is already in use.");
-                var copy = (ObjectMemberValue)client.FreshCopy(Source, id, clonedSpine: false);
-                copy.inlineFields = new NeoGeneratedTypesSupport.InlinePlacement { client = client, clone = this };
-                return copy;
+                if (template is null || !ReferenceEquals(template.inlineFields!.client, client))
+                {
+                    template = (ObjectMemberValue)client.FreshCopy(Source, id, clonedSpine: false);
+                    template.inlineFields = new NeoGeneratedTypesSupport.InlinePlacement { client = client, clone = this };
+                }
+                else
+                    client.NotePendingRead(Source.id);
+                return template.Instantiate(id);
             }
 
             internal bool Expand(NeoClient client, ObjectMemberValue parent, string? requested,

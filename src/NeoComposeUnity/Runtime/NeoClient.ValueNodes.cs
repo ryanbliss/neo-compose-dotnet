@@ -93,7 +93,7 @@ namespace NeoCompose.Runtime
                 || node?.Asset(data) is not null || CommittedVirtualRow(id, node) is not null;
         }
 
-        private bool HoldsRow(string id) =>
+        internal bool HoldsRow(string id) =>
             sessionData.values.ContainsKey(id)
             || saveData.values.ContainsKey(id)
             || userSource.userData.values.ContainsKey(id)

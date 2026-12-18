@@ -285,7 +285,7 @@ namespace NeoCompose.Runtime
                 next.value = new NeoVector3Value { x = cell.x, y = cell.y, z = (prior as Vector3MemberValue)?.value?.z ?? 0 };
                 coordinate = next;
             }
-            if (prior is null || source.value?.GetValueOrDefault(key) != prior.id)
+            if (prior is null || source.StoredFieldId(key) != prior.id)
             {
                 coordinate.id = Guid.NewGuid().ToString();
                 var row = (ObjectMemberValue)CloneRowForWrite(source);

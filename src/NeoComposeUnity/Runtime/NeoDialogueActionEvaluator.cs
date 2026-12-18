@@ -4004,11 +4004,7 @@ namespace NeoCompose.Runtime
             NSGetterEvaluator.ForwardDetached(owner, ctx);
             string ownerId = owner.attachedId!;
             var slot = owner.plan.slots[slotIndex];
-            string? listId = null;
-            if (client.TryGetValue(ownerId, out ObjectMemberValue? row) && row.value is not null)
-                row.value.TryGetValue(slot.schemaKey, out listId);
-            if (listId is null)
-                client.TryGetVirtualClassChildValueId(ownerId, slot.schemaKey, out listId);
+            var listId = CollectionFieldId(client, ownerId, slot.schemaKey);
             if (listId is null)
                 throw new NSGetterRuntimeError($"Detached collection member '{slot.schemaKey}' was not materialized.");
             NeoValueOwnership ownership = client.TryGetValueOwnership(listId, out var resolved)
@@ -4780,24 +4776,8 @@ namespace NeoCompose.Runtime
                     string? receiverRowId = FindValueId(receiver, ctx);
                     object? key = Eval(lookupKeyOf.keyOf.key, scope, ctx);
                     string lookupKey = ToStringKey(key, "Lookup member key");
-                    if (receiverRowId is not null
-                        && client.TryGetValue(receiverRowId, out ObjectMemberValue? receiverRow)
-                        && receiverRow!.value is not null
-                        && receiverRow.value.TryGetValue(lookupKey, out string? memberRowId))
-                    {
-                        rowId = memberRowId;
-                    }
-                    // P75: the save-side ref list's key is omitted on a
-                    // collapse-stamped receiver; the deterministic virtual id is
-                    // where the write materializes.
-                    else if (receiverRowId is not null
-                        && client.TryGetVirtualClassChildValueId(
-                            receiverRowId,
-                            lookupKey,
-                            out string? virtualLookupId))
-                    {
-                        rowId = virtualLookupId;
-                    }
+                    if (receiverRowId is not null)
+                        rowId = CollectionFieldId(client, receiverRowId, lookupKey);
                 }
             }
             else
@@ -4818,25 +4798,7 @@ namespace NeoCompose.Runtime
                     object? key = Eval(collectionKeyOf.keyOf.key, scope, ctx);
                     string schemaKey = ToStringKey(key, "Collection member key");
                     if (receiverRowId is not null)
-                    {
-                        if (client.TryGetValue(
-                                receiverRowId,
-                                out ObjectMemberValue? receiverRow)
-                            && receiverRow!.value is not null
-                            && receiverRow.value.TryGetValue(
-                                schemaKey,
-                                out string? storedChildId))
-                        {
-                            rowId = storedChildId;
-                        }
-                        else if (client.TryGetVirtualClassChildValueId(
-                                receiverRowId,
-                                schemaKey,
-                                out string? virtualChildId))
-                        {
-                            rowId = virtualChildId;
-                        }
-                    }
+                        rowId = CollectionFieldId(client, receiverRowId, schemaKey);
                 }
             }
             if (rowId == null)
@@ -4978,8 +4940,7 @@ namespace NeoCompose.Runtime
                     {
                         memberMember = NeoGenericResolution.SubstituteMember(client, memberMember, targetEnv!);
                     }
-                    string? childValueId = objectRow.value is not null && objectRow.value.TryGetValue(keyString, out string? childId)
-                        ? childId : null;
+                    string? childValueId = objectRow.StoredFieldId(keyString);
                     NeoValueOwnership fieldOwnership = client.ChildValueOwnership(memberMember, receiverOwnership, childValueId);
                     // Compiled casts from object carry Save even when the held
                     // class lives in Session. The resolved member owns the write.
@@ -5154,8 +5115,17 @@ namespace NeoCompose.Runtime
                 || Eval(keyOf.key, scope, ctx) is not string key
                 || !NSGetterEvaluator.TryResolveSurfaceMember(keyOf, null, classId, key, ctx, out member, out _))
                 return false;
-            record.value?.TryGetValue(key, out childValueId);
+            childValueId = record.StoredFieldId(key);
             return true;
+        }
+
+        // A collapsed recipe omits the field. Write its virtual child at the
+        // same deterministic id regardless of which collection syntax was used.
+        private static string? CollectionFieldId(NeoClient client, string ownerId, string key)
+        {
+            if (client.TryGetValue(ownerId, out ObjectMemberValue? row) && row.StoredFieldId(key) is string stored)
+                return stored;
+            return client.TryGetVirtualClassChildValueId(ownerId, key, out var child) ? child : null;
         }
 
         private static string EnsureWritableRow(NeoClient client, string rowId, NeoValueOwnership ownership)
@@ -6902,8 +6872,7 @@ namespace NeoCompose.Runtime
                 out MemberValue? storedChild)
             {
                 boundChildId = string.Empty;
-                if (parent.value is not null
-                    && parent.value.TryGetValue(key, out var bodyChildId)
+                if (parent.StoredFieldId(key) is { } bodyChildId
                     && TryReadChild(client, bodyChildId, out boundChild, out storedChild))
                 {
                     boundChildId = bodyChildId;

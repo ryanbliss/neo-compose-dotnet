@@ -115,17 +115,32 @@ namespace NeoCompose.Runtime
         /// the type check happens on retrieval.
         /// </summary>
         private readonly Dictionary<string, object> variantHandles = new();
-        private Dictionary<string, VariantRecord>? variantsByValueId;
+        private Dictionary<string, (VariantRecord record, ClassMember? member)>? variantsByValueId;
 
-        private Dictionary<string, VariantRecord> VariantGraphs => variantsByValueId ??= IndexVariants();
+        private Dictionary<string, (VariantRecord record, ClassMember? member)> VariantGraphs => variantsByValueId ??= IndexVariants();
 
-        private Dictionary<string, VariantRecord> IndexVariants()
+        private Dictionary<string, (VariantRecord record, ClassMember? member)> IndexVariants()
         {
-            var result = new Dictionary<string, VariantRecord>(System.StringComparer.Ordinal);
+            var result = new Dictionary<string, (VariantRecord record, ClassMember? member)>(System.StringComparer.Ordinal);
             foreach (var record in data.variants.Values)
                 if (!string.IsNullOrEmpty(record.valueId))
-                    result.TryAdd(record.valueId, record);
+                    result.TryAdd(record.valueId, (record, null));
             return result;
+        }
+
+        // The declaration belongs to this export. Recompile clears the index.
+        // A replay can substitute a different row, so cache only the asset.
+        internal ClassMember VariantGraphMember(VariantRecord record, ObjectMemberValue row)
+        {
+            if (!data.values.TryGetValue(record.valueId, out var asset) || !ReferenceEquals(row, asset)
+                || !VariantGraphs.TryGetValue(record.valueId, out var graph) || !ReferenceEquals(graph.record, record))
+                return NeoVariantSupport.GraphMember(this, record, row);
+            if (graph.member is { } existing && existing.DeclaredClassId == row.classId
+                && existing.createdAt.Equals(row.createdAt) && existing.updatedAt.Equals(row.updatedAt))
+                return existing;
+            var member = NeoVariantSupport.GraphMember(this, record, row);
+            VariantGraphs[record.valueId] = (record, member);
+            return member;
         }
 
         /// <summary>
@@ -3342,8 +3357,8 @@ namespace NeoCompose.Runtime
             string id,
             [NotNullWhen(true)] out MemberValue? value)
         {
-            NoteValueRead(id);
-            value = CommittedOverlaidRow(ownership, id, ValueNode(id));
+            NeoValueNode? node = null;
+            value = ReadCommittedOverlay(ownership, id, ref node);
             return value is not null;
         }
 
@@ -3361,19 +3376,21 @@ namespace NeoCompose.Runtime
                 TryGetOverlaidValue(ownership, id, out MemberValue? overlaid);
                 return overlaid;
             }
-            NoteValueRead(id);
-            if (node is not { live: true })
-                node = ValueNode(id);
-            return CommittedOverlaidRow(ownership, id, node);
+            return ReadCommittedOverlay(ownership, id, ref node);
         }
 
-        // The ownership's store row, unless it is a tombstone, which hides
-        // the layers beneath; then the authored row; then the virtual row.
-        private MemberValue? CommittedOverlaidRow(
-            NeoValueOwnership ownership,
-            string id,
-            NeoValueNode? node)
+        private MemberValue? ReadCommittedOverlay(NeoValueOwnership ownership, string id, ref NeoValueNode? node)
         {
+            NoteValueRead(id);
+            // A physical row wins over every lower layer, including a tombstone
+            // that masks them. A member keeps the answer until its next change.
+            if (node is not { live: true })
+            {
+                if (departedReads == DepartedReads.None && ownership != NeoValueOwnership.Asset
+                    && GetWritableStore(ownership).values.TryGetValue(id, out var row) && row is not null)
+                    return row.IsRemoved ? null : row;
+                node = ValueNode(id);
+            }
             MemberValue? writable = StoredRow(node, ownership);
             if (writable is not null)
                 return writable.IsRemoved ? null : writable;
@@ -4974,7 +4991,7 @@ namespace NeoCompose.Runtime
         private bool VirtualParentRebound(string childId, VirtualClassPlacement placement) =>
             placement.schemaKey is string key
             && TryGetValue(placement.parentOwnership, placement.parentValueId, out ObjectMemberValue? parent)
-            && parent.value?.TryGetValue(key, out string? next) == true
+            && parent.StoredFieldId(key) is { } next
             && next != childId;
 
         private bool CandidateRetainsVirtualParent(string childId, VirtualClassPlacement placement)
@@ -4989,7 +5006,7 @@ namespace NeoCompose.Runtime
             {
                 if (placement.schemaKey is string key)
                 {
-                    if (obj.value?.TryGetValue(key, out string? next) == true)
+                    if (obj.StoredFieldId(key) is { } next)
                         return next == childId
                             && TryResolveOwnedChildMember(obj, null, key) is Member member
                             && ChildOwnership(member, placement.parentOwnership) == placement.ownership;
@@ -5614,7 +5631,7 @@ namespace NeoCompose.Runtime
                 return;
             }
             // A null interface entry has no instance class or fields to partition.
-            string? parentClassId = sourceMember is ClassMember field && row is not ObjectMemberValue { value: null }
+            string? parentClassId = sourceMember is ClassMember field && row is not ObjectMemberValue { HasPayload: false }
                 ? field.RowClassId(row.classId)
                 : row.classId;
             foreach (var child in EnumerateOwnedChildLinks(row, sourceMember))
@@ -6497,8 +6514,7 @@ namespace NeoCompose.Runtime
         {
             if (bare)
             {
-                string? storedId = null;
-                row.value?.TryGetValue(schemaKey, out storedId);
+                string? storedId = row.StoredFieldId(schemaKey);
                 if (string.IsNullOrWhiteSpace(storedId)
                     && !TryGetConstructorSettledAggregateChildValueId(row, schemaKey, out _))
                 {
@@ -6532,10 +6548,7 @@ namespace NeoCompose.Runtime
         /// <summary>The id of the row <paramref name="row"/> holds at <paramref name="schemaKey"/>, stored, settled or virtual.</summary>
         private string? ClassChildValueId(ObjectMemberValue row, string schemaKey)
         {
-            string? childId = null;
-            if (row.inlineFields is not null)
-                MaterializePrivate(row, schemaKey);
-            row.Materialized?.TryGetValue(schemaKey, out childId);
+            string? childId = row.StoredFieldId(schemaKey);
             if (string.IsNullOrWhiteSpace(childId)
                 && !TryGetConstructorSettledAggregateChildValueId(
                     row,
@@ -6635,9 +6648,11 @@ namespace NeoCompose.Runtime
             {
                 if (ancestors is not null && TryInferDirectMemberForValueId(valueId, out member))
                     return true;
-                if (VariantGraphs.TryGetValue(valueId, out VariantRecord? variant))
+                if (VariantGraphs.TryGetValue(valueId, out var graph))
                 {
-                    member = NeoVariantSupport.GraphMember(this, variant);
+                    if (!TryGetValue(valueId, out ObjectMemberValue? row))
+                        throw new InvalidOperationException($"Variant '{graph.record.id}' has no typed value graph.");
+                    member = VariantGraphMember(graph.record, row);
                     return true;
                 }
                 if (TryResolveVirtualPlacement(valueId, out VirtualClassPlacement? virtualPlacement))
@@ -7165,7 +7180,7 @@ namespace NeoCompose.Runtime
                 };
 
         // Same keys, order and default comparer as the ToDictionary copy it replaces.
-        private static Dictionary<string, JToken?> CopyConstructorArgs(Dictionary<string, JToken?> arguments, bool sharesTokens)
+        internal static Dictionary<string, JToken?> CopyConstructorArgs(Dictionary<string, JToken?> arguments, bool sharesTokens)
         {
             var copy = new Dictionary<string, JToken?>(arguments.Count);
             foreach (var pair in arguments)
@@ -8571,11 +8586,11 @@ namespace NeoCompose.Runtime
         {
             foreach (var row in rows)
             {
-                if (row is not ObjectMemberValue obj || obj.value is null)
+                if (row is not ObjectMemberValue { HasPayload: true } obj)
                     continue;
                 foreach (var key in schemaKeys)
                 {
-                    if (obj.value.TryGetValue(key, out var childValueId)
+                    if (obj.StoredFieldId(key) is { } childValueId
                         && !candidates.Contains(childValueId))
                     {
                         candidates.Add(childValueId);

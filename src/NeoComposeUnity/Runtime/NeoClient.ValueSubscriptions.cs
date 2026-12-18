@@ -268,9 +268,7 @@ namespace NeoCompose.Runtime
             {
                 foreach (var pair in plan.Rows)
                     if (virtualValueIdsByRoot.TryGetValue(pair.Key.id, out var children))
-                        foreach (var child in children)
-                            if (nodesByValueId.ContainsKey(child) || generatedValuesByValueId.ContainsKey(child))
-                                retired.Add(child);
+                        CollectRetiredViews(children, retired);
                 foreach (var pair in plan.Rows)
                 {
                     saveData.values.Remove(pair.Key.id);
@@ -299,8 +297,15 @@ namespace NeoCompose.Runtime
             {
                 ReturnIdSet(retired);
             }
-
         }
+
+        private void CollectRetiredViews(HashSet<string> children, HashSet<string> retired)
+        {
+            foreach (var child in children)
+                if (nodesByValueId.ContainsKey(child) || generatedValuesByValueId.ContainsKey(child))
+                    retired.Add(child);
+        }
+
         private void BeginWorldWrites()
         {
             HoldGetterChanges();

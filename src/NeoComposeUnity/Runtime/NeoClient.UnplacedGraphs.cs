@@ -597,7 +597,7 @@ namespace NeoCompose.Runtime
 
         // A row that holds other rows is shared by reference; a scalar row is a value.
         private static bool IsSharedAggregate(MemberValue row) =>
-            row is ObjectMemberValue { value: not null, valueType: null } or ArrayMemberValue { value: not null };
+            row is ObjectMemberValue { HasPayload: true, valueType: null } or ArrayMemberValue { value: not null };
 
         // Resolve names only on a refusal. Successful graph writes don't walk
         // ancestors or build paths, and anonymous slots never expose row ids.

@@ -198,7 +198,7 @@ namespace NeoCompose.Tests.P127TypesParity
                     return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, true, static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.HeldFarm.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateDetached(factoryClient, factoryValue, factorySaved));
                 }
                 var child = writableNode.Get<NeoMemberClassWritable>("Next");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateWritable(client, child);
+                return child.HasInstance ? global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateWritable(client, child) : null;
             }
             set
             {
@@ -230,7 +230,7 @@ namespace NeoCompose.Tests.P127TypesParity
                     return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, true, static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.CastCat.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.P127TypesParity.CastCat.CreateDetached(factoryClient, factoryValue, factorySaved));
                 }
                 var child = writableNode.Get<NeoMemberClassWritable>("Pet");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(client, child);
+                return child.HasInstance ? global::NeoCompose.Tests.P127TypesParity.CastCat.CreateWritable(client, child) : null;
             }
             set
             {

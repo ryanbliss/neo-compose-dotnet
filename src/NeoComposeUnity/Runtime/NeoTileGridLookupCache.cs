@@ -303,13 +303,13 @@ namespace NeoCompose.Runtime
             IReadOnlyCollection<(NeoValueOwnership ownership, string valueId)> changed,
             NeoWritePlan plan)
         {
-            if (plan.ValidatedObjectRemovalGrid == primitive.GridValueId)
-                return;
-            // The earlier detach already published and removed every placement.
-            if (plan.RetiredOutsideGrid)
+            // Bulk removal and deferred retirement both bypass invalidation.
+            // Release the removed fields as well as the root in both cases.
+            if (plan.RetiredOutsideGrid || plan.ValidatedObjectRemovalGrid == primitive.GridValueId)
             {
                 foreach (var row in changed)
-                    if (!primitive.Client.IsSharedValue(row.valueId))
+                    if (!primitive.Client.IsSharedValue(row.valueId) && (plan.RetiredOutsideGrid
+                        || !primitive.Client.HoldsRow(row.valueId)))
                         ForgetPlacementDependency(row.valueId);
                 return;
             }
@@ -913,15 +913,29 @@ namespace NeoCompose.Runtime
                 }
             }
 
+            // A new placement knows its actual slot even if a later suffix still needs ranking.
+            private bool HasCurrentSlot(NeoObjectPlacementRecord row) =>
+                (uint)row.Order < (uint)records.Count && ReferenceEquals(records[row.Order], row);
+
+            internal NeoObjectPlacementRecord ForMove(string id)
+            {
+                var row = ById[id];
+                if (row.Footprint.Count == 0 && records.Count == ById.Count && HasCurrentSlot(row))
+                    return row;
+                EnsureRanks();
+                return ById[id];
+            }
+
+            internal void Replace(NeoObjectPlacementRecord row) =>
+                ById[row.InstanceId] = records[row.Order] = row;
+
             internal bool TryMoveEmpty(NeoObjectPlacementRecord old, Vector2Int cell)
             {
-                // A new placement knows its actual slot even if a later suffix still needs ranking.
-                int slot = old.Order;
-                if ((uint)slot >= (uint)records.Count || !ReferenceEquals(records[slot], old))
+                if (!HasCurrentSlot(old))
                     return false;
-                var moved = new NeoObjectPlacementRecord(old.InstanceId, cell, old.Footprint, slot,
+                var moved = new NeoObjectPlacementRecord(old.InstanceId, cell, old.Footprint, old.Order,
                     old.AssetClassId, old.AssetValueId, old.Ownership, old.SourceLayerLinkId, old.ParentObjectId);
-                ById[old.InstanceId] = records[slot] = moved;
+                Replace(moved);
                 return true;
             }
 

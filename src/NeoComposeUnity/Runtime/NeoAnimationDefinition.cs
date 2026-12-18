@@ -641,7 +641,7 @@ namespace NeoCompose.Runtime
         internal NeoAnimationCompiledWrite ResolveRoot(List<IDisposable> snapshots)
         {
             NeoMember leaf = ResolveLeafNode();
-            if (leaf is NeoMemberClass classLeaf && classLeaf.value?.value is not null)
+            if (leaf is NeoMemberClass classLeaf && classLeaf.HasInstance)
             {
                 var snapshot = new ClassRootSnapshot(client, classLeaf);
                 snapshots.Add(snapshot);
@@ -846,7 +846,7 @@ namespace NeoCompose.Runtime
                     writableParent.ownership,
                     parentValueId!,
                     out ObjectMemberValue? storedParent)
-                || storedParent.value?.ContainsKey(writableKey) != true)
+                || storedParent.StoredFieldId(writableKey) is null)
             {
                 if (parentValueId is not null
                     && client.TryGetVirtualClassChildValueId(
@@ -876,7 +876,7 @@ namespace NeoCompose.Runtime
                 }
             }
             // Most answers are virtual. Allocate a plan only for an actual pin.
-            var detached = storedParent?.value?.GetValueOrDefault(writableKey);
+            var detached = storedParent?.StoredFieldId(writableKey);
             if (detached is null && !client.TryGetWritableValue(leaf.ownership, valueId!, out _))
                 return false;
             var plan = new NeoWritePlan(client);
@@ -1369,7 +1369,7 @@ namespace NeoCompose.Runtime
             // stores a null object row, which clears.
             payload = contentPayloads[index] ??= row switch
             {
-                ObjectMemberValue { value: null } => NeoValueWritePayload.FromValue(null),
+                ObjectMemberValue { HasPayload: false } => NeoValueWritePayload.FromValue(null),
                 ObjectMemberValue => NeoValueWritePayload.FromValueReference(row.id),
                 _ => NeoAnimationCompiler.Payload(row),
             };
@@ -2146,7 +2146,7 @@ namespace NeoCompose.Runtime
             out ObjectMemberValue? record)
         {
             record = null;
-            bool hasStoredMapping = targetRow?.value?.ContainsKey(schemaKey) == true;
+            bool hasStoredMapping = targetRow?.StoredFieldId(schemaKey) is not null;
             MemberValue? mapped = targetRow is null
                 ? null
                 : client.ResolveClassChildRow(targetRow, schemaKey);
@@ -2185,7 +2185,7 @@ namespace NeoCompose.Runtime
         {
             return row switch
             {
-                ObjectMemberValue typed => typed.value is null
+                ObjectMemberValue typed => !typed.HasPayload
                     ? NeoAnimationDefinitionPresence.NullValue
                     : NeoAnimationDefinitionPresence.Present,
                 SpriteMemberValue typed => typed.value is null
@@ -2692,7 +2692,7 @@ namespace NeoCompose.Runtime
 
         private static bool IsNullClassOverride(NeoClient client, NeoMember child, string valueId, string where)
         {
-            if (client.ResolveValueRow(valueId) is not NullMemberValue and not ObjectMemberValue { value: null })
+            if (client.ResolveValueRow(valueId) is not NullMemberValue and not ObjectMemberValue { HasPayload: false })
                 return false;
             if (child.member.Requirement == NeoMemberRequirementKind.Required)
                 throw new InvalidOperationException($"{where} cannot clear a required Class member.");
@@ -2814,10 +2814,10 @@ namespace NeoCompose.Runtime
             int frameIndex)
         {
             if (path.Length == 0
-                || target.value?.value is null
-                || !target.value.value.TryGetValue("assetValueId", out var assetValueId)
+                || target.value is not { } placement
+                || placement.StoredFieldId("assetValueId") is not { } assetValueId
                 || client.ResolveValueRow(assetValueId) is not ObjectMemberValue asset
-                || client.ResolveClassChildRow(target.value, path[0])
+                || client.ResolveClassChildRow(placement, path[0])
                     is not MemberValue placedChild
                 || client.ResolveClassChildRow(asset, path[0])
                     is not MemberValue authoredChild
@@ -2826,7 +2826,7 @@ namespace NeoCompose.Runtime
                 return;
             }
             throw new InvalidOperationException(
-                $"Animation clip '{clipKey}' frame {frameIndex} path '{string.Join(".", path)}' still references shared authored row '{authoredChild.id}' on placement '{target.value.id}'. Run `neo pull` and `neo export` so the placement owns a clone carrying sourceValueId before playback.");
+                $"Animation clip '{clipKey}' frame {frameIndex} path '{string.Join(".", path)}' still references shared authored row '{authoredChild.id}' on placement '{placement.id}'. Run `neo pull` and `neo export` so the placement owns a clone carrying sourceValueId before playback.");
         }
 
         /// <summary>
@@ -3833,7 +3833,7 @@ namespace NeoCompose.Runtime
                 // P42 §1.3 makes a structured leaf a path segment too, so the
                 // old wording ("Animation Class values are path segments") is no
                 // longer the whole rule. Both path-segment shapes say so here.
-                ObjectMemberValue { value: null } => null,
+                ObjectMemberValue { HasPayload: false } => null,
                 ObjectMemberValue => throw new InvalidOperationException(
                     "Animation Class value rows are path segments, not leaf payloads: descend into the Class's keys."),
                 PartialLeafMemberValue => throw new InvalidOperationException(

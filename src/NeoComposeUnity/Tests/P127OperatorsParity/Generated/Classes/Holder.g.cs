@@ -43,7 +43,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
                 var client = TestProjectNeo.RequireInstance().Client;
                 var binding = NeoGeneratedTypesSupport.StaticBinding(client, "34992780-bac9-4f9b-a39e-0f0ca4515841", NeoValueOwnership.Session);
                 if (!binding.TryGetNode<NeoMemberClassWritable>(out var child) || child is null) return null;
-                return ((NeoMemberClass)child).value?.value is null ? null : global::NeoCompose.Tests.P127OperatorsParity.NeoError.CreateWritable(client, (NeoMemberClassWritable)child);
+                return ((NeoMemberClass)child).HasInstance ? global::NeoCompose.Tests.P127OperatorsParity.NeoError.CreateWritable(client, (NeoMemberClassWritable)child) : null;
             }
             set
             {
@@ -60,7 +60,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
                 var client = TestProjectNeo.RequireInstance().Client;
                 var binding = NeoGeneratedTypesSupport.StaticBinding(client, "d64c293b-dabc-4c62-a4c3-fd475d568a4a", NeoValueOwnership.Session);
                 if (!binding.TryGetNode<NeoMemberClassWritable>(out var child) || child is null) return null;
-                return ((NeoMemberClass)child).value?.value is null ? null : global::NeoCompose.Tests.P127OperatorsParity.NeoError.CreateWritable(client, (NeoMemberClassWritable)child);
+                return ((NeoMemberClass)child).HasInstance ? global::NeoCompose.Tests.P127OperatorsParity.NeoError.CreateWritable(client, (NeoMemberClassWritable)child) : null;
             }
             set
             {
@@ -145,12 +145,12 @@ namespace NeoCompose.Tests.P127OperatorsParity
                 if (IsReadOnly)
                 {
                     var child = node.Get<NeoMemberClass>("Own");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.P127OperatorsParity.NeoError.Create(client, child);
+                    return child.HasInstance ? global::NeoCompose.Tests.P127OperatorsParity.NeoError.Create(client, child) : null;
                 }
                 else
                 {
                     var child = writableNode.Get<NeoMemberClassWritable>("Own");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.P127OperatorsParity.NeoError.CreateWritable(client, child);
+                    return child.HasInstance ? global::NeoCompose.Tests.P127OperatorsParity.NeoError.CreateWritable(client, child) : null;
                 }
             }
             set
@@ -174,7 +174,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
                     return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, false, static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127OperatorsParity.NeoError.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127OperatorsParity.NeoError.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.P127OperatorsParity.NeoError.CreateDetached(factoryClient, factoryValue, factorySaved));
                 }
                 var child = node.Get<NeoMemberClass>("Own");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.P127OperatorsParity.NeoError.Create(client, child);
+                return child.HasInstance ? global::NeoCompose.Tests.P127OperatorsParity.NeoError.Create(client, child) : null;
             }
         }
 

@@ -94,13 +94,7 @@ namespace NeoCompose.Runtime
             if (!ctx.client.InternalRecordRelations.HasTarget(relation, gridClass, layerId))
                 throw new NSGetterRuntimeError($"Grid '{gridClass}' has no declared layer '{layerId}'.");
             var content = ctx.client.ScriptGridQueries.ResolveContent(gridId);
-            foreach (var layer in content.TileLayersInOrder)
-                if (layer.LayerId == layerId && layer is NeoGeneratedClassValue generatedTileLayer)
-                    return generatedTileLayer;
-            foreach (var layer in content.ObjectLayersInOrder)
-                if (layer.LayerId == layerId && layer is NeoGeneratedClassValue generatedObjectLayer)
-                    return generatedObjectLayer;
-            return new LayerView(content.Primitive, layerId);
+            return ctx.client.ScriptGridQueries.GeneratedLayer(content, gridId, layerId) ?? new LayerView(content.Primitive, layerId);
         }
 
         internal static bool Handles(string memberId) => Methods.ContainsKey(memberId);

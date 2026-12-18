@@ -76,7 +76,7 @@ namespace NeoCompose.Runtime
                         && Same(row.value.r, color.r) && Same(row.value.g, color.g)
                         && Same(row.value.b, color.b) && Same(row.value.a, color.a);
                 case (ClassMember, ObjectMemberValue row):
-                    return row.value is null && payload is null;
+                    return !row.HasPayload && payload is null;
                 default:
                     return false;
             }

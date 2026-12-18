@@ -217,7 +217,7 @@ namespace HelloWorld.Assets.Scripts.Neo
             get
             {
                 var child = node.Get<NeoMemberClass>("SmartTile");
-                return child.value?.value is null ? null : global::HelloWorld.Assets.Scripts.Neo.NeoSmartTile.Create(client, child);
+                return child.HasInstance ? global::HelloWorld.Assets.Scripts.Neo.NeoSmartTile.Create(client, child) : null;
             }
         }
 

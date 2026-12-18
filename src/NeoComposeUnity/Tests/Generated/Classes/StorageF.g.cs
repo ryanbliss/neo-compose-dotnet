@@ -109,7 +109,7 @@ namespace Assets.Scripts.Neo
                     return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, false, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.StorageG.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.StorageG.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.StorageG.CreateDetached(factoryClient, factoryValue, factorySaved));
                 }
                 var child = node.Get<NeoMemberClass>("InheritChild");
-                return child.value?.value is null ? null : global::Assets.Scripts.Neo.StorageG.Create(client, child);
+                return child.HasInstance ? global::Assets.Scripts.Neo.StorageG.Create(client, child) : null;
             }
         }
 

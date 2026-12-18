@@ -205,7 +205,7 @@ namespace NeoCompose.Tests.ReferenceParity
             get
             {
                 var child = node.Get<NeoMemberClass>("SmartTile");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.ReferenceParity.NeoSmartTile.Create(client, child);
+                return child.HasInstance ? global::NeoCompose.Tests.ReferenceParity.NeoSmartTile.Create(client, child) : null;
             }
         }
 

@@ -170,7 +170,7 @@ namespace NeoCompose.Tests.P127OperatorsParity
             get
             {
                 var child = node.Get<NeoMemberClass>("SmartTile");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.P127OperatorsParity.NeoSmartTile.Create(client, child);
+                return child.HasInstance ? global::NeoCompose.Tests.P127OperatorsParity.NeoSmartTile.Create(client, child) : null;
             }
         }
 

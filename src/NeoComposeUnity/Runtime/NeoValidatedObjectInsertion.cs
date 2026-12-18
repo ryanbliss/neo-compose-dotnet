@@ -123,7 +123,7 @@ namespace NeoCompose.Runtime
                 return false;
             return cache.PrepareObjectInsertion(plan, insertion.layerId, insertion.listId, singleAdd,
                 new NeoObjectPlacementRecord(root.id, origin, footprint, 0, root.classId!,
-                    root.value?.GetValueOrDefault("assetValueId"), ownership, link.LinkValueId), dependencies, tileDependencies);
+                    root.StoredFieldId("assetValueId"), ownership, link.LinkValueId), dependencies, tileDependencies);
         }
     }
 

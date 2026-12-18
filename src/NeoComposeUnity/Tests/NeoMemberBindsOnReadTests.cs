@@ -54,6 +54,42 @@ namespace NeoCompose.Tests
             Assert.AreEqual(1, changes);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void OptionalInstanceDistinguishesAnEmptyMapFromNull(bool present)
+        {
+            var data = BuildProjectData();
+            ((ObjectMemberValue)data.values["v-inner"]).value = present ? new() : null;
+            data.members["member-inner"].Requirement = NeoMemberRequirementKind.Optional;
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            using var node = new NeoMemberClass(client, RequireMember<ClassMember>(client, "member-inner"),
+                "v-inner", NeoValueOwnership.Asset, bindsOnRead: true);
+            Assert.AreEqual(present, node.HasInstance);
+            Assert.IsEmpty(node.BoundChildren);
+        }
+
+        [Test]
+        public void ClonesKeepPrivateConstructorArgumentsEvenWhenFieldsAreStillDeferred()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildProjectData());
+            var source = ObjectRow("recipe", "class-inner", new());
+            var argument = new Newtonsoft.Json.Linq.JObject { ["value"] = 7 };
+            source.constructorArgs = new()
+            {
+                ["argument"] = argument
+            };
+            var snapshot = new NeoClient.FlatClone(source, 0);
+            var first = snapshot.Begin(client, "first");
+            var second = snapshot.Begin(client, "second");
+            first.constructorArgs!["argument"]!["value"] = 10;
+            first.constructorArgs.Clear();
+            Assert.AreEqual(7, (int)second.constructorArgs!["argument"]!["value"]!);
+            Assert.AreEqual(7, (int)argument["value"]!);
+            Assert.IsTrue(first.HasPayload && second.HasPayload);
+            Assert.AreNotSame(first.Materialized, second.Materialized);
+            Assert.AreNotSame(second.constructorArgs["argument"], argument);
+        }
+
         [Test]
         public void BindsAStoredChildWhenItIsFirstRead()
         {

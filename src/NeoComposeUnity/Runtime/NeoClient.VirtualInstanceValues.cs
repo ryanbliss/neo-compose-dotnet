@@ -579,10 +579,18 @@ namespace NeoCompose.Runtime
             Dictionary<string, JToken?> constructorArgs)
         {
             using var metadataReads = SuppressValueReads();
-            StampConstructionProvenance(live, constructorId, constructorArgs);
+            // A replay's Session view includes scratch rows. Their links must
+            // have the same lifetime as the rows, including on failed replay.
+            if (candidateReplay is { } candidate && candidate.Allocations.TryGetValue(live.id, out var temporary)
+                && ReferenceEquals(live, temporary))
+                candidate.StampArguments(live, constructorId, constructorArgs);
+            else
+            {
+                StampConstructionProvenance(live, constructorId, constructorArgs);
+                IndexPlacementParent(NeoValueOwnership.Session, live);
+            }
             if (NeoTypeSources.PlaceConstructorArguments(this, live) is { } placed)
                 SetWritableValues(NeoValueOwnership.Session, placed);
-            IndexPlacementParent(NeoValueOwnership.Session, live);
         }
 
         /// <summary>
@@ -1155,7 +1163,7 @@ namespace NeoCompose.Runtime
             virtualRootByFootprintId.TryGetValue(root.id, out string? spineOwner) && spineOwner != root.id;
 
         private static bool IsStoredClassDefaultRoot(ObjectMemberValue root) =>
-            IsVirtualInstanceRoot(root) || (root.classId is not null && root.constructorArgs is null && root.value is not null);
+            IsVirtualInstanceRoot(root) || (root.classId is not null && root.constructorArgs is null && root.HasPayload);
 
         /// <summary>
         /// Expands one root, scoping any failure to that root. A malformed
@@ -2063,7 +2071,8 @@ namespace NeoCompose.Runtime
                 if (allocations.ExistingListenerProjections is { Count: > 0 } projections)
                     ResolveConstructedListenerProjections(projections, () => graph);
                 RemapVirtualReplayIdentities(graph, expansion, allocations.ExistingListenerDefaults, index);
-                ComposeIndependentDeclarativeAnswers(graph, expansion, inlineReplayable: !identitySensitive);
+                if (expansion.HasIndependentRoot)
+                    ComposeIndependentDeclarativeAnswers(graph, expansion, inlineReplayable: !identitySensitive);
                 // P127 §12.1: the replay built its rows under an ownerless
                 // temporary root. Place them under the instance's own root.
                 Member rootMember = placementMember
@@ -2915,6 +2924,7 @@ namespace NeoCompose.Runtime
             internal ConstructionSnapshot? Construction;
             internal readonly List<PreparedVirtualExpansion> Nested = new();
             internal NestedReplayBoundary? Boundary;
+            internal bool HasIndependentRoot;
             internal bool IdentitySensitive;
 
             // The ownership a root expansion replayed under.
@@ -2939,6 +2949,7 @@ namespace NeoCompose.Runtime
                 SavedValues = null;
                 Construction = null;
                 Boundary = null;
+                HasIndependentRoot = false;
                 IdentitySensitive = false;
             }
 
@@ -3152,6 +3163,7 @@ namespace NeoCompose.Runtime
                 && !IsMaterializedSpine(nestedRoot, node))
             {
                 node.independentRoot = nestedRoot;
+                expansion.HasIndependentRoot = true;
                 // A nested construction owns its own UUID namespace and is
                 // replayed independently. Do not retain an unreachable copy
                 // of its virtual remainder in the outer root's namespace.

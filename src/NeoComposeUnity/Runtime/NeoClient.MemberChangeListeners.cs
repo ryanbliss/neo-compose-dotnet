@@ -325,7 +325,7 @@ namespace NeoCompose.Runtime
             if (!IsChangeListenerMember(slot.Member) || slot.Storage == NeoValueOwnership.Asset)
                 return;
             slot.Active = true;
-            string? childId = owner.value?.GetValueOrDefault(slot.SchemaKey);
+            string? childId = owner.StoredFieldId(slot.SchemaKey);
             if (childId is null)
                 TryGetVirtualClassChildValueId(slot.OwnerId, slot.SchemaKey, out childId);
             if (childId is null)
@@ -448,8 +448,8 @@ namespace NeoCompose.Runtime
                     continue;
                 foreach (ListenerSlot slot in owned.Values)
                 {
-                    string? before = change.before?.value?.GetValueOrDefault(slot.SchemaKey);
-                    string? after = change.after?.value?.GetValueOrDefault(slot.SchemaKey);
+                    string? before = change.before?.StoredFieldId(slot.SchemaKey);
+                    string? after = change.after?.StoredFieldId(slot.SchemaKey);
                     if (before != after)
                         QueueListenerSlot(batch, slot);
                     BindListenerSlot(slot);

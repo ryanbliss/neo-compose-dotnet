@@ -127,7 +127,7 @@ namespace NeoCompose.Tests.P127TypesParity
                     return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, true, static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.UgCat.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.UgCat.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.P127TypesParity.UgCat.CreateDetached(factoryClient, factoryValue, factorySaved));
                 }
                 var child = writableNode.Get<NeoMemberClassWritable>("Pet");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.UgCat.CreateWritable(client, child);
+                return child.HasInstance ? global::NeoCompose.Tests.P127TypesParity.UgCat.CreateWritable(client, child) : null;
             }
             set
             {

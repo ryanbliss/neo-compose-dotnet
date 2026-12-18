@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.97.0] - 2026-12-18
+
+- Local saves skip cloud patch tracking. Temporary constructor links, removed grid dependencies and expired list aliases no longer accumulate across repeated placements and variant changes.
+- Optional class reads use `NeoMemberClass.HasInstance`. Reading one field leaves other defaults deferred. Regenerate with CLI 0.115.0 to use this in generated properties and collection entries.
+- Grid subclasses that call `ReadDirectReference` now pass the object row and one field key. Moving an object with an empty footprint keeps pending ranks and still notifies observers.
+- Flat clones defer copying constructor arguments until access. Variant replay reuses temporary indexes, and detached script objects allocate storage only for slots beyond the inline fields.
+
 ## [0.96.0] - 2026-12-18
 
 - Smart tiles select the first matching rule per relative `SortingOrder`. Nonzero orders draw inside the tile layer's sorting group. Order zero keeps the default sprite and owns collisions.

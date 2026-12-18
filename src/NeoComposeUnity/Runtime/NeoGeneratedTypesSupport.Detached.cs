@@ -234,6 +234,9 @@ namespace NeoCompose.Runtime
         internal sealed class InlineLayout
         {
             internal int Count, RootOffset, PositionOffset;
+            // Position and the explicit assignments are present on every instance.
+            // Allocate room for literals only when a consumer asks for them.
+            internal int InitialFieldCount = 1;
             internal readonly List<(string key, Member member, int offset, int slot, MemberValue? literal)> fields = new();
             internal int CloneOffset, ChildrenOffset, TilesOffset;
             internal bool Valid;
@@ -281,6 +284,8 @@ namespace NeoCompose.Runtime
                     return false;
                 if (clone != null)
                     return clone.Expand(client, placed, requested);
+                if (requested == null && local == null)
+                    fields.EnsureCapacity(layout.fields.Count + 1);
                 foreach (var field in layout.fields)
                 {
                     if (local != null ? field.slot < 0 : requested != null ? field.key != requested : fields.ContainsKey(field.key))
@@ -350,7 +355,7 @@ namespace NeoCompose.Runtime
                 classId = local.plan.classId,
                 containerId = containerId,
                 mapKey = key,
-                value = new Dictionary<string, string>(layout.fields.Count + 1) { { "Position", positionId } }
+                value = new Dictionary<string, string>(layout.InitialFieldCount) { { "Position", positionId } }
             };
             var packed = new InlinePlacement { client = local.client, layout = layout, first = first, now = now };
             local.attachedId = root.id;
@@ -458,7 +463,10 @@ namespace NeoCompose.Runtime
                             break;
                         }
                         if (local.plan.slotByKey.TryGetValue(name, out int slot) && local.State(slot) == NeoScriptObject.WrittenSlot)
+                        {
+                            shape.InitialFieldCount++;
                             shape.fields.Add((name, member, offset, slot, null));
+                        }
                         else if (staging.byId[id] is ObjectMemberValue || staging.byId[id] is ArrayMemberValue { value: { Length: > 0 } })
                             shape.Valid = false;
                         else

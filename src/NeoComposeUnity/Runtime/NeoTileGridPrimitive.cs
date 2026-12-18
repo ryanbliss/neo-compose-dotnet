@@ -2140,11 +2140,7 @@ namespace NeoCompose.Runtime
             string layerClassId,
             HashSet<string>? dependencyIds)
         {
-            string? overrideValueId = linkRow.value is null
-                ? null
-                : ReadDirectReference(
-                    linkRow.value,
-                    "layerOverrideValueId");
+            string? overrideValueId = ReadDirectReference(linkRow, "layerOverrideValueId");
             if (overrideValueId is null)
                 return null;
             dependencyIds?.Add(overrideValueId);
@@ -2270,9 +2266,7 @@ namespace NeoCompose.Runtime
         {
             if (objectRow.classId != record.AssetClassId)
                 return false;
-            string? assetValueId = objectRow.value is null
-                ? null
-                : ReadDirectReference(objectRow.value, "assetValueId");
+            string? assetValueId = ReadDirectReference(objectRow, "assetValueId");
             if (assetValueId != record.AssetValueId)
                 return false;
             dependencyIds.Add(objectRow.id);
@@ -2336,19 +2330,10 @@ namespace NeoCompose.Runtime
                 cellValueId);
         }
 
-        protected static string? ReadDirectReference(
-            IReadOnlyDictionary<string, string> record,
-            params string[] keys)
+        protected static string? ReadDirectReference(ObjectMemberValue row, string key)
         {
-            foreach (string key in keys)
-            {
-                if (record.TryGetValue(key, out var value)
-                    && !string.IsNullOrWhiteSpace(value))
-                {
-                    return value;
-                }
-            }
-            return null;
+            var id = row.StoredFieldId(key);
+            return string.IsNullOrWhiteSpace(id) ? null : id;
         }
 
         private NeoValueOwnership? ResolveCollectionOwnership(NeoGridLayerLinkModel link)
@@ -2376,7 +2361,7 @@ namespace NeoCompose.Runtime
                 if (node.PlacementLayerId != layerId)
                     continue;
                 var row = node.Row;
-                string? assetValueId = row.value is null ? null : ReadDirectReference(row.value, "assetValueId");
+                string? assetValueId = ReadDirectReference(row, "assetValueId");
                 records.Add(new NeoObjectPlacementRecord(row.id, node.Cell,
                     ReadObjectFootprint(row, node.Cell, dependencyIds), records.Count,
                     row.classId!, assetValueId, node.Ownership, node.SourceLinkId, node.ParentObjectId));

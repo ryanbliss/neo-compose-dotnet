@@ -30,10 +30,9 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal readonly NeoClient client;
         internal readonly NeoGeneratedTypesSupport.DetachedClassPlan plan;
-        // A plan of up to InlineSlots slots keeps them in fields, so the
-        // object is one allocation; a wider plan keeps them in an array.
-        internal const int InlineSlots = 8;
-        private object? slot0, slot1, slot2, slot3, slot4, slot5, slot6, slot7;
+        // Every object uses its inline slots. Only the overflow needs an array.
+        internal const int InlineSlots = 4;
+        private object? slot0, slot1, slot2, slot3;
         private readonly object?[]? wideSlots;
         // Slot states as bitmasks, so a plan of up to 64 slots allocates no
         // state array; a wider plan keeps one byte per slot. A written slot
@@ -198,7 +197,7 @@ namespace NeoCompose.Runtime.NeoScript
             this.client = client;
             this.plan = plan;
             if (plan.slots.Length > InlineSlots)
-                wideSlots = new object?[plan.slots.Length];
+                wideSlots = new object?[plan.slots.Length - InlineSlots];
             if (plan.slots.Length > 64)
                 wideStates = new byte[plan.slots.Length];
             this.tracker = tracker;
@@ -216,8 +215,8 @@ namespace NeoCompose.Runtime.NeoScript
         /// <summary>Slot <paramref name="index"/>'s storage.</summary>
         internal ref object? Slot(int index)
         {
-            if (wideSlots is not null)
-                return ref wideSlots[index];
+            if (index >= InlineSlots && wideSlots is not null)
+                return ref wideSlots[index - InlineSlots];
             switch (index)
             {
                 case 0:
@@ -228,14 +227,6 @@ namespace NeoCompose.Runtime.NeoScript
                     return ref slot2;
                 case 3:
                     return ref slot3;
-                case 4:
-                    return ref slot4;
-                case 5:
-                    return ref slot5;
-                case 6:
-                    return ref slot6;
-                case 7:
-                    return ref slot7;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(index));
             }
@@ -307,19 +298,18 @@ namespace NeoCompose.Runtime.NeoScript
 
         public string? valueId => NSGetterEvaluator.AttachDetached(this, null);
 
-        private Dictionary<string, string> Live()
+        private ObjectMemberValue? LiveRow()
         {
             string id = NSGetterEvaluator.AttachDetached(this, null);
             return client.TryGetValueOwnership(id, out NeoValueOwnership ownership)
-                && client.TryGetValue(ownership, id, out ObjectMemberValue? row)
-                && row!.value is not null
-                    ? row.value
-                    : new Dictionary<string, string>();
+                && client.TryGetValue(ownership, id, out ObjectMemberValue? row) ? row : null;
         }
+
+        private Dictionary<string, string> Live() => LiveRow()?.value ?? new();
 
         public object? this[string key]
         {
-            get => Live()[key];
+            get => LiveRow()?.StoredFieldId(key) ?? throw new KeyNotFoundException(key);
             set => throw new NotSupportedException();
         }
 
@@ -340,17 +330,16 @@ namespace NeoCompose.Runtime.NeoScript
 
         public bool IsReadOnly => true;
 
-        public bool ContainsKey(string key) => Live().ContainsKey(key);
+        public bool ContainsKey(string key) => LiveRow()?.StoredFieldId(key) is not null;
 
         public bool TryGetValue(string key, out object? value)
         {
-            bool found = Live().TryGetValue(key, out string? id);
-            value = id;
-            return found;
+            value = LiveRow()?.StoredFieldId(key);
+            return value is not null;
         }
 
         public bool Contains(KeyValuePair<string, object?> item) =>
-            Live().TryGetValue(item.Key, out string? id) && Equals(id, item.Value);
+            TryGetValue(item.Key, out var id) && Equals(id, item.Value);
 
         public void CopyTo(KeyValuePair<string, object?>[] array, int arrayIndex)
         {

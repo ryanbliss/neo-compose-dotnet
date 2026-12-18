@@ -2008,11 +2008,15 @@ namespace NeoCompose.Runtime.NeoScript
             internal void Settle(object alias, RowReference row)
             {
                 RowKey key = RowCacheRowKey(row.ownership, row.valueId);
-                if (!rows.TryGetValue(key, out var aliases) || !RemoveAlias(aliases, alias))
+                if (!rows.TryGetValue(key, out var aliases) || RemoveAlias(aliases, alias) is not { } weak)
                     return;
                 if (!settled.TryGetValue(key, out var kept))
                     settled[key] = kept = new();
-                kept.Add(new WeakReference<object>(alias));
+                // A frequently resized row can outlive thousands of snapshots
+                // without the global cache ever filling. Prune before growing.
+                else if (kept.Count == kept.Capacity && enumerating == 0)
+                    kept.RemoveAll(Collected);
+                kept.Add(weak);
             }
 
             internal void Remove(object alias, RowReference row)
@@ -2113,9 +2117,9 @@ namespace NeoCompose.Runtime.NeoScript
 
             internal bool Contains(RowKey key) => rows.ContainsKey(key);
 
-            private static bool RemoveAlias(List<WeakReference<object>> aliases, object alias)
+            private static WeakReference<object>? RemoveAlias(List<WeakReference<object>> aliases, object alias)
             {
-                bool found = false;
+                WeakReference<object>? found = null;
                 for (int i = aliases.Count - 1; i >= 0; i--)
                 {
                     if (!aliases[i].TryGetTarget(out var target))
@@ -2124,8 +2128,8 @@ namespace NeoCompose.Runtime.NeoScript
                     }
                     else if (ReferenceEquals(target, alias))
                     {
+                        found = aliases[i];
                         aliases.RemoveAt(i);
-                        found = true;
                     }
                 }
                 return found;
@@ -13651,7 +13655,7 @@ namespace NeoCompose.Runtime.NeoScript
                     case BoolMemberValue boolean:
                         return Box(boolean.value);
                     case NullMemberValue:
-                    case ObjectMemberValue { value: null }:
+                    case ObjectMemberValue { HasPayload: false }:
                         return null;
                     case StringMemberValue text:
                         // Translations can change while an evaluation context is retained.
@@ -14158,7 +14162,7 @@ namespace NeoCompose.Runtime.NeoScript
                     || plan.Resolve(ownership, id) is not { } row)
                     continue;
                 JsonMember? member = null;
-                if (row is ObjectMemberValue { value: not null } objectRow
+                if (row is ObjectMemberValue { HasPayload: true } objectRow
                     && NeoGeneratedTypesSupport.ResolveClassValueClassId(ctx.client, id, objectRow) is { } classId)
                     member = NeoGeneratedTypesSupport.UnplacedClassMember(ctx.client, classId, null, row);
                 else
@@ -14343,7 +14347,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             // An object slot's class value is retained as a class slot's is (P127 §1.2).
             if (member is ClassMember or ObjectMember
-                && plan.Resolve(ownership, valueId) is ObjectMemberValue { value: not null, valueType: null } row
+                && plan.Resolve(ownership, valueId) is ObjectMemberValue { HasPayload: true, valueType: null } row
                 && (member is ClassMember || !string.IsNullOrEmpty(row.classId)))
                 RetainOwnedAliases(plan, ctx, ownership, valueId, member, retained);
         }

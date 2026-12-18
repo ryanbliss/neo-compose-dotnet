@@ -1742,8 +1742,24 @@ namespace NeoCompose.Runtime.Json
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public Dictionary<string, JToken?>? constructorArgs
         {
-            get; set;
+            get
+            {
+                if (sharedArguments)
+                {
+                    arguments = NeoClient.CopyConstructorArgs(arguments!, sharesTokens: false);
+                    sharedArguments = false;
+                }
+                return arguments;
+            }
+            set
+            {
+                arguments = value;
+                sharedArguments = false;
+            }
         }
+
+        private Dictionary<string, JToken?>? arguments;
+        private protected bool sharedArguments;
 
         /// <summary>
         /// P75 creation provenance. A string names the exact declared
@@ -2045,6 +2061,24 @@ namespace NeoCompose.Runtime.Json
     public sealed class ObjectMemberValue : MemberValue<Dictionary<string, string>?>
     {
         [JsonIgnore] internal Dictionary<string, string>? Materialized => base.value;
+        [JsonIgnore] internal bool HasPayload => base.value is not null;
+
+        // Presence, a single field, and the complete serialized map have
+        // different costs. Only the last needs to expand every default.
+        internal string? StoredFieldId(string key, bool expand = true)
+        {
+            if (base.value is not { } fields)
+                return null;
+            if (fields.TryGetValue(key, out var id))
+                return id;
+            if (expand && inlineFields is { } pending)
+            {
+                pending.client.MaterializePrivate(this, key);
+                fields.TryGetValue(key, out id);
+            }
+            return id;
+        }
+
         public override Dictionary<string, string>? value
         {
             get
@@ -2055,6 +2089,18 @@ namespace NeoCompose.Runtime.Json
             set => base.value = value;
         }
         [JsonIgnore] internal NeoGeneratedTypesSupport.InlinePlacement? inlineFields;
+
+        // Called only on a private template with no stored children. Its tokens
+        // never escape: each instance takes a deep copy on first access.
+        internal ObjectMemberValue Instantiate(string instanceId)
+        {
+            var row = (ObjectMemberValue)MemberwiseClone();
+            row.id = instanceId;
+            row.value = new Dictionary<string, string>();
+            row.sharedArguments = constructorArgs is not null;
+            return row;
+        }
+
         /// <summary>
         /// This row reading <paramref name="fields"/> in place of its own.
         /// The view shares everything else the row carries, so it is read

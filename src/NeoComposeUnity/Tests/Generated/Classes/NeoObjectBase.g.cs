@@ -176,12 +176,12 @@ namespace Assets.Scripts.Neo
                 if (IsReadOnly)
                 {
                     var child = node.Get<NeoMemberClass>("Collider");
-                    return child.value?.value is null ? null : global::Assets.Scripts.Neo.NeoCollider.Create(client, child);
+                    return child.HasInstance ? global::Assets.Scripts.Neo.NeoCollider.Create(client, child) : null;
                 }
                 else
                 {
                     var child = writableNode.Get<NeoMemberClassWritable>("Collider");
-                    return child.value?.value is null ? null : global::Assets.Scripts.Neo.NeoCollider.CreateWritable(client, child);
+                    return child.HasInstance ? global::Assets.Scripts.Neo.NeoCollider.CreateWritable(client, child) : null;
                 }
             }
             set
@@ -201,7 +201,7 @@ namespace Assets.Scripts.Neo
             get
             {
                 var child = node.Get<NeoMemberClass>("Collider");
-                return child.value?.value is null ? null : global::Assets.Scripts.Neo.NeoCollider.Create(client, child);
+                return child.HasInstance ? global::Assets.Scripts.Neo.NeoCollider.Create(client, child) : null;
             }
         }
 

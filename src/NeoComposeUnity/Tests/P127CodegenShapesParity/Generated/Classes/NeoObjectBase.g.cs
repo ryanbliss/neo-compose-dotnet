@@ -118,12 +118,12 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
                 if (IsReadOnly)
                 {
                     var child = node.Get<NeoMemberClass>("Collider");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.P127CodegenShapesParity.NeoCollider.Create(client, child);
+                    return child.HasInstance ? global::NeoCompose.Tests.P127CodegenShapesParity.NeoCollider.Create(client, child) : null;
                 }
                 else
                 {
                     var child = writableNode.Get<NeoMemberClassWritable>("Collider");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.P127CodegenShapesParity.NeoCollider.CreateWritable(client, child);
+                    return child.HasInstance ? global::NeoCompose.Tests.P127CodegenShapesParity.NeoCollider.CreateWritable(client, child) : null;
                 }
             }
             set
@@ -143,7 +143,7 @@ namespace NeoCompose.Tests.P127CodegenShapesParity
             get
             {
                 var child = node.Get<NeoMemberClass>("Collider");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.P127CodegenShapesParity.NeoCollider.Create(client, child);
+                return child.HasInstance ? global::NeoCompose.Tests.P127CodegenShapesParity.NeoCollider.Create(client, child) : null;
             }
         }
 

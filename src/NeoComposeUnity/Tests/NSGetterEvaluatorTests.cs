@@ -33,6 +33,28 @@ namespace NeoCompose.Tests
     /// </summary>
     public class NSGetterEvaluatorTests
     {
+        [Test]
+        public void SettlingResizedListsKeepsLiveAliasesUntilRemoval()
+        {
+            var aliases = new NSGetterEvaluator.RowAliasIndex();
+            var row = new NSGetterEvaluator.RowReference("items", NeoValueOwnership.Save);
+            var held = new List<object>();
+            for (int i = 0; i < 48; i++)
+            {
+                var array = new object?[i];
+                held.Add(array);
+                aliases.Add(array, row);
+                aliases.Settle(array, row);
+            }
+            var current = new List<object>();
+            aliases.GetPatchableInto(row.ownership, row.valueId, current);
+            Assert.IsEmpty(current);
+            aliases.GetInto(row.ownership, row.valueId, current);
+            CollectionAssert.AreEquivalent(held, current);
+            aliases.Remove(row.ownership, row.valueId);
+            Assert.IsEmpty(aliases.Get(row.ownership, row.valueId));
+        }
+
         private const string PackageRoot =
             "Packages/com.ryanbliss.neocompose/Tests";
 

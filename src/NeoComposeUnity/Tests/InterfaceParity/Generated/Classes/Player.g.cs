@@ -218,7 +218,7 @@ namespace NeoCompose.Tests.InterfaceParity
             get
             {
                 var child = writableNode.Get<NeoMemberClassWritable>("Sack");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.InterfaceParity.Bag<Seed, Red>.CreateWritable(client, child);
+                return child.HasInstance ? global::NeoCompose.Tests.InterfaceParity.Bag<Seed, Red>.CreateWritable(client, child) : null;
             }
             set
             {

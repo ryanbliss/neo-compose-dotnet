@@ -143,6 +143,7 @@ namespace NeoCompose.Tests
             var schema = NeoGeneratedTypesSupport.ResolveDetachedClassPlan(client, ObjectClassId)!;
             var ids = new List<string>();
             var clones = new List<string>();
+            NeoScriptObject? last = null;
             client.RunTransaction(() =>
             {
                 for (int i = 0; i < 3; i++)
@@ -158,12 +159,25 @@ namespace NeoCompose.Tests
                         placement, false, NeoValueOwnership.Save, ctx).Ok, Is.True);
                     ids.Add(local.attachedId!);
                     clones.Add(clone!.attachedId!);
+                    last = local;
                 }
             });
             Assert.That(clones, Is.Unique);
             var row = (ObjectMemberValue)client.saveValues[ids[2]];
             Assert.That(schema.placements?.Values.Any(layout => layout.Valid), Is.True);
             Assert.That(row.inlineFields, Is.Not.Null);
+            int count = row.Materialized!.Count;
+            var view = client.ResolveRegisteredGeneratedClassValue(ids[2], NeoValueOwnership.Save)!.WritableBackingNode;
+            Assert.IsTrue(view.HasInstance);
+            Assert.That(view.ChildValueId("Reward"), Is.EqualTo(clones[2]));
+            Assert.That(last!["Reward"], Is.EqualTo(clones[2]));
+            Assert.IsTrue(last.ContainsKey("Counter"));
+            Assert.IsFalse(last.TryGetValue("Missing", out _));
+            Assert.AreEqual(count, row.Materialized.Count);
+            Assert.IsFalse(row.Materialized.ContainsKey("Children"));
+            Assert.IsNotNull(view.ChildValueId("Children"));
+            Assert.AreEqual(count + 1, row.Materialized.Count);
+            Assert.IsFalse(row.Materialized.ContainsKey("PlacementTiles"));
             grid.LookupCache.Primitive.ForgetPlacementGraph();
             var save = client.SerializeSaveData();
             Assert.That(grid.LookupCache.DependsOn(row.value!["PlacementTiles"]), Is.True);

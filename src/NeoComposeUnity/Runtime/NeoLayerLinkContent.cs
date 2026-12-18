@@ -332,7 +332,7 @@ namespace NeoCompose.Runtime
                 if (!client!.TryGetValue(
                         instanceValueId,
                         out ObjectMemberValue? placement)
-                    || placement?.value is null)
+                    || placement is not { HasPayload: true })
                 {
                     continue;
                 }
@@ -397,13 +397,11 @@ namespace NeoCompose.Runtime
                 if (!client!.TryGetValue(
                         objectValueId,
                         out ObjectMemberValue? objectRow)
-                    || objectRow?.value is null)
+                    || objectRow is not { HasPayload: true })
                 {
                     continue;
                 }
-                string? assetClassId = ReadDirectReference(
-                    objectRow.value,
-                    "assetClassId") ?? objectRow.classId;
+                string? assetClassId = ReadAssetClassId(objectRow) ?? objectRow.classId;
                 if (string.IsNullOrWhiteSpace(assetClassId))
                     continue;
                 var generatedObject = client.ResolveRegisteredGeneratedAsset(
@@ -470,7 +468,7 @@ namespace NeoCompose.Runtime
             if (string.IsNullOrEmpty(generated.valueId))
                 return false;
             client = generated.Client;
-            return client.TryGetValue(generated.valueId, out linkRow) && linkRow?.value is not null;
+            return client.TryGetValue(generated.valueId, out linkRow) && linkRow is { HasPayload: true };
         }
 
         private static IReadOnlyList<string> ReadRowListIds(
@@ -532,13 +530,12 @@ namespace NeoCompose.Runtime
                 (int)System.Math.Round(cellRow.value.y));
         }
 
-        private static string? ReadDirectReference(
-            IReadOnlyDictionary<string, string> value,
-            string key)
+        private static string? ReadAssetClassId(ObjectMemberValue row)
         {
-            foreach (var pair in value)
+            // The asset tag is placement metadata. Older rows vary its casing.
+            foreach (var pair in row.Materialized!)
             {
-                if (!string.Equals(pair.Key, key, StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(pair.Key, "assetClassId", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }

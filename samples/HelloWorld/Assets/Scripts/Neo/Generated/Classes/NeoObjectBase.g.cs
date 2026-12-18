@@ -138,7 +138,7 @@ namespace HelloWorld.Assets.Scripts.Neo
             get
             {
                 var child = node.Get<NeoMemberClass>("Collider");
-                return child.value?.value is null ? null : global::HelloWorld.Assets.Scripts.Neo.NeoCollider.Create(client, child);
+                return child.HasInstance ? global::HelloWorld.Assets.Scripts.Neo.NeoCollider.Create(client, child) : null;
             }
         }
 

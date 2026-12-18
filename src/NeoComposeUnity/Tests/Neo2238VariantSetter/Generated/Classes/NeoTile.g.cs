@@ -170,7 +170,7 @@ namespace NeoCompose.Tests.VariantOverrides
             get
             {
                 var child = node.Get<NeoMemberClass>("SmartTile");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.VariantOverrides.NeoSmartTile.Create(client, child);
+                return child.HasInstance ? global::NeoCompose.Tests.VariantOverrides.NeoSmartTile.Create(client, child) : null;
             }
         }
 

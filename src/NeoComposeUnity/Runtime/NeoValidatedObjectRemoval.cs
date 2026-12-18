@@ -184,7 +184,11 @@ namespace NeoCompose.Runtime
         // Later writes to a detached object must not rebuild the grid it left.
         internal void ForgetPlacementDependency(string rowId)
         {
-            primitive.CachedPlacementGraph?.Dependencies.Remove(rowId);
+            if (primitive.CachedPlacementGraph is { } graph)
+            {
+                graph.Dependencies.Remove(rowId);
+                graph.EnabledDependencies.Remove(rowId);
+            }
             foreach (var index in objectLayers.Values)
                 index.DependencyIds.Remove(rowId);
             foreach (var index in tileLayers.Values)

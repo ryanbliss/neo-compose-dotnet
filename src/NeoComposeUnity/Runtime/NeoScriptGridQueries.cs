@@ -206,25 +206,49 @@ namespace NeoCompose.Runtime
             var content = ResolveContent(gridId);
             var ownership = (link as NeoGeneratedClassValue)?.StorageOwnership ?? NeoValueOwnership.Asset;
             var key = (gridId, layerId, ownership);
-            if (layerViews.TryGetValue(key, out var cached))
+            if (ownership != NeoValueOwnership.Asset && layerViews.TryGetValue(key, out var cached))
                 return (TLayer)cached;
-            foreach (var layer in content.TileLayersInOrder)
-                if (layer.LayerId == layerId && layer is TLayer tiles && layer is NeoGeneratedTileLayerValue tileView)
+            var layer = GeneratedLayer(content, gridId, layerId);
+            if (layer is TLayer typed)
+            {
+                if (ownership == NeoValueOwnership.Asset)
+                    return typed;
+                TLayer result = layer switch
                 {
-                    var result = ownership == NeoValueOwnership.Asset ? tiles
-                        : content.Primitive.BindReadOnlyTileLayer<TLayer>(layerId, tileView.ImportedClassIds, ownership);
-                    layerViews[key] = result;
-                    return result;
-                }
-            foreach (var layer in content.ObjectLayersInOrder)
-                if (layer.LayerId == layerId && layer is TLayer objects && layer is NeoGeneratedObjectLayerValue objectView)
-                {
-                    var result = ownership == NeoValueOwnership.Asset ? objects
-                        : content.Primitive.BindReadOnlyObjectLayer<TLayer>(layerId, objectView.ImportedClassIds, ownership);
-                    layerViews[key] = result;
-                    return result;
-                }
+                    NeoGeneratedTileLayerValue tile => content.Primitive.BindReadOnlyTileLayer<TLayer>(
+                        layerId, tile.ImportedClassIds, ownership),
+                    NeoGeneratedObjectLayerValue objects => content.Primitive.BindReadOnlyObjectLayer<TLayer>(
+                        layerId, objects.ImportedClassIds, ownership),
+                    _ => throw new NSGetterRuntimeError($"Grid has no generated layer '{layerId}'.")
+                };
+                layerViews[key] = result;
+                return result;
+            }
             throw new NSGetterRuntimeError($"Grid has no generated layer '{layerId}'.");
+        }
+
+        // The content owns the original generated views. Script and C# reads
+        // share them until RegisterContent replaces the grid.
+        internal NeoGeneratedClassValue? GeneratedLayer(INeoTileGridContent content, string gridId, string layerId)
+        {
+            var key = (gridId, layerId, NeoValueOwnership.Asset);
+            if (layerViews.TryGetValue(key, out var cached))
+                return (NeoGeneratedClassValue)cached;
+            var tiles = content.TileLayersInOrder;
+            for (int i = 0; i < tiles.Count; i++)
+                if (tiles[i].LayerId == layerId && tiles[i] is NeoGeneratedClassValue tile)
+                {
+                    layerViews[key] = tile;
+                    return tile;
+                }
+            var objects = content.ObjectLayersInOrder;
+            for (int i = 0; i < objects.Count; i++)
+                if (objects[i].LayerId == layerId && objects[i] is NeoGeneratedClassValue layer)
+                {
+                    layerViews[key] = layer;
+                    return layer;
+                }
+            return null;
         }
 
         private const string ObjectGridCellId = "system_a7c3197e-e672-5f58-a82e-39db2d864a78";

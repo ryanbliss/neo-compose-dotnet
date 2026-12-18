@@ -1089,7 +1089,7 @@ namespace NeoCompose.Runtime
             MemberValue? row = ResolveClassChildRow(owner, key);
             if (row is null)
             {
-                if (owner.value?.TryGetValue(key, out string? id) == true
+                if (owner.StoredFieldId(key) is string id
                     && ResolveValueRow(id)?.IsRemoved != true)
                     throw PlacementError("placement-row-missing", $"Placement '{owner.id}' field '{key}' references missing row '{id}'.");
                 return null;

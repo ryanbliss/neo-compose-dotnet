@@ -61,6 +61,12 @@ namespace NeoCompose.Tests
             Assert.AreSame(tiles, primitive.LookupCache.TileRecords(BackgroundLayerClassId));
             Assert.AreSame(graph, primitive.LookupCache.Primitive.PlacementGraph);
             Assert.IsFalse(graph.Nodes.ContainsKey(removedId));
+            if (!authored)
+                foreach (var row in added)
+                {
+                    Assert.IsFalse(graph.Dependencies.Contains(row.id), row.id);
+                    Assert.IsFalse(primitive.LookupCache.DependsOn(row.id), row.id);
+                }
             Assert.IsNull(primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, removedId));
             Assert.That(primitive.LookupCache.ObjectRecords(ObjectsLayerClassId).Select(record => record.InstanceId), Is.EquivalentTo(new[] { authored ? "second" : "shop-1" }));
             CollectionAssert.AreEqual(new NeoObjectInstanceId[] { removedId }, changes.Single().ObjectLayers.Single().RemovedInstances);

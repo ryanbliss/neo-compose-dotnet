@@ -96,7 +96,7 @@ namespace NeoCompose.Runtime
                 && left.GetType() == right.GetType() && left.classId == right.classId
                 && left.IsRemoved == right.IsRemoved
                 && NeoSemanticJson.MapsEqual(left.genericBindings, right.genericBindings)
-                && (left is not ObjectMemberValue a || right is ObjectMemberValue b && (a.value is null) == (b.value is null));
+                && (left is not ObjectMemberValue a || right is ObjectMemberValue b && a.HasPayload == b.HasPayload);
 
         private NestedReplayScope BeginNestedReplay()
         {

@@ -175,7 +175,7 @@ namespace NeoCompose.Runtime
             || after.instanceVariantId != before.instanceVariantId
             || after.instanceVariantRowValueId != before.instanceVariantRowValueId
             || (after.instanceVariantId is null && ConstructorCallDidChange(before, after))
-            || (after.value is null) != (before.value is null)
+            || after.HasPayload != before.HasPayload
             || !TypeBinding.BindingsEqual(after.genericBindings, before.genericBindings);
 
         private static bool ConstructorCallDidChange(ObjectMemberValue before, ObjectMemberValue after) =>

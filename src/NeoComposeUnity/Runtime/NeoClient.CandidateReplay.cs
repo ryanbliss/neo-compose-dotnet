@@ -173,7 +173,7 @@ namespace NeoCompose.Runtime
             if (CurrentChangeSource == NeoChangeSource.External
                 || virtualValueIdsByRoot.TryGetValue(rootId, out var virtualIds) && virtualIds.Count != 0
                 || virtualClassParentIdsByRoot.TryGetValue(rootId, out var virtualParents) && virtualParents.Count != 0
-                || plan.Resolve(rootId) is not ObjectMemberValue { classId: not null, value: not null } root)
+                || plan.Resolve(rootId) is not ObjectMemberValue { classId: not null, HasPayload: true } root)
                 return false;
             if (TryGetCommittedValue(rootId, out MemberValue? previous)
                 && !NeoSemanticJson.MemberRowsEqual(previous, root, ignoreObjectFields: true, ignorePlacement: true))
@@ -182,7 +182,7 @@ namespace NeoCompose.Runtime
                 return false;
             // Only a previously expanded root can reuse an unchanged
             // subtree. A new graph needs no walk up its placement ancestry.
-            var touched = previous is ObjectMemberValue { value: not null } && virtualFootprintByRoot.ContainsKey(rootId)
+            var touched = previous is ObjectMemberValue { HasPayload: true } && virtualFootprintByRoot.ContainsKey(rootId)
                 ? changedPaths ??= ChangedReplayPaths(plan) : null;
             var visited = new HashSet<(NeoValueOwnership, string)>();
             return Complete(rootId, null, rootOwnership);
@@ -201,7 +201,7 @@ namespace NeoCompose.Runtime
                 // part of the writable construction we are checking.
                 if (IsImmutableAsset(row))
                     return true;
-                if (row is ObjectMemberValue { classId: null, value: not null } && member is ClassMember)
+                if (row is ObjectMemberValue { classId: null, HasPayload: true } && member is ClassMember)
                     return false;
                 if (row is ObjectMemberValue { classId: { } objectClassId, value: not null } obj)
                     foreach (var field in ResolveInstanceSurfaceSchema(objectClassId))
@@ -331,7 +331,7 @@ namespace NeoCompose.Runtime
             // source defaults while retiring the removed writable graph.
             NeoValueOwnership? replayOwnership = rootWritten && candidate.Plan.TryGetOwnership(rootId, out var writtenOwnership)
                 ? writtenOwnership : null;
-            if (root is ObjectMemberValue { value: null }
+            if (root is ObjectMemberValue { HasPayload: false }
                 && data.values.TryGetValue(rootId, out var authored)
                 && authored is ObjectMemberValue { value: not null } authoredRoot)
             {
@@ -803,17 +803,28 @@ namespace NeoCompose.Runtime
                 || AttachedUserClient?.virtualClassChildren.TryGetValue(parentId, out children) == true;
         }
 
-        // Constructor allocations and wrappers belong to the proposed graph.
-        // Existing stores and the public wrapper registry remain untouched.
+        // Validation returns the expansions to the caller, but its temporary
+        // rows and wrappers die together before publication. Reuse only their
+        // empty indexes, leaving the proposed graph with its original owner.
+        private ReplayIndexes? spareReplayIndexes;
+
+        private sealed class ReplayIndexes
+        {
+            internal readonly Dictionary<string, MemberValue> Allocations = new();
+            internal readonly Dictionary<NeoNodeKey, NeoMember> Nodes = new();
+            internal readonly Dictionary<NeoNodeKey, NeoGeneratedClassValue> GeneratedValues = new();
+        }
+
         private sealed class CandidateReplay : IDisposable
         {
             internal readonly NeoWritePlan Plan;
             internal bool PreparingVariant;
             internal PreparedVariant? PreparedVariant;
-            internal readonly Dictionary<string, MemberValue> Allocations = new();
+            private readonly ReplayIndexes indexes;
+            internal Dictionary<string, MemberValue> Allocations => indexes.Allocations;
+            internal Dictionary<NeoNodeKey, NeoMember> Nodes => indexes.Nodes;
+            internal Dictionary<NeoNodeKey, NeoGeneratedClassValue> GeneratedValues => indexes.GeneratedValues;
             internal readonly Dictionary<string, (string rootId, Dictionary<string, NeoDelegateValue[]> members)> ConstructionDefaults = new();
-            internal readonly Dictionary<NeoNodeKey, NeoMember> Nodes = new();
-            internal readonly Dictionary<NeoNodeKey, NeoGeneratedClassValue> GeneratedValues = new();
             internal readonly Dictionary<string, HashSet<string>> ContainerMembers = new();
             private Dictionary<string, object>? parents;
             internal readonly Dictionary<string, HashSet<string>> VirtualContainerMembers = new();
@@ -837,6 +848,8 @@ namespace NeoCompose.Runtime
             internal CandidateReplay(NeoClient client, NeoWritePlan plan)
             {
                 Plan = plan;
+                indexes = client.spareReplayIndexes ?? new ReplayIndexes();
+                client.spareReplayIndexes = null;
                 SessionRows = new ReplaySessionRows(client.sessionData.values, Allocations, plan);
             }
 
@@ -859,6 +872,13 @@ namespace NeoCompose.Runtime
             {
                 if (parents is not null && (row is ObjectMemberValue or ArrayMemberValue || row.comparer is not null))
                     Plan.IndexParents(parents, row, add);
+            }
+
+            internal void StampArguments(ObjectMemberValue row, string? constructorId, Dictionary<string, Newtonsoft.Json.Linq.JToken?> arguments)
+            {
+                IndexAllocation(row, false);
+                StampConstructionProvenance(row, constructorId, arguments);
+                IndexAllocation(row, true);
             }
 
             internal void SetAllocation(string id, MemberValue? row)
@@ -1028,6 +1048,8 @@ namespace NeoCompose.Runtime
                     Plan.Client.ReturnParentIndex(parents);
                     parents = null;
                 }
+                if (Allocations.EnsureCapacity(0) <= 1024 && Nodes.EnsureCapacity(0) <= 1024 && GeneratedValues.EnsureCapacity(0) <= 1024)
+                    Plan.Client.spareReplayIndexes = indexes;
             }
         }
 

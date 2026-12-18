@@ -205,12 +205,12 @@ namespace NeoCompose.Tests.VariantOverrides
                 if (IsReadOnly)
                 {
                     var child = node.Get<NeoMemberClass>("Collider");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.VariantOverrides.NeoCollider.Create(client, child);
+                    return child.HasInstance ? global::NeoCompose.Tests.VariantOverrides.NeoCollider.Create(client, child) : null;
                 }
                 else
                 {
                     var child = writableNode.Get<NeoMemberClassWritable>("Collider");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.VariantOverrides.NeoCollider.CreateWritable(client, child);
+                    return child.HasInstance ? global::NeoCompose.Tests.VariantOverrides.NeoCollider.CreateWritable(client, child) : null;
                 }
             }
             set
@@ -230,7 +230,7 @@ namespace NeoCompose.Tests.VariantOverrides
             get
             {
                 var child = node.Get<NeoMemberClass>("Collider");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.VariantOverrides.NeoCollider.Create(client, child);
+                return child.HasInstance ? global::NeoCompose.Tests.VariantOverrides.NeoCollider.Create(client, child) : null;
             }
         }
 

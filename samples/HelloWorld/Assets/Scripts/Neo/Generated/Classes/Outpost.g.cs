@@ -153,7 +153,7 @@ namespace HelloWorld.Assets.Scripts.Neo
                     return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, false, static (factoryClient, factoryNode) => global::HelloWorld.Assets.Scripts.Neo.AnimationInfo.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::HelloWorld.Assets.Scripts.Neo.AnimationInfo.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::HelloWorld.Assets.Scripts.Neo.AnimationInfo.CreateDetached(factoryClient, factoryValue, factorySaved));
                 }
                 var child = node.Get<NeoMemberClass>("AnimatedImage");
-                return child.value?.value is null ? null : global::HelloWorld.Assets.Scripts.Neo.AnimationInfo.Create(client, child);
+                return child.HasInstance ? global::HelloWorld.Assets.Scripts.Neo.AnimationInfo.Create(client, child) : null;
             }
         }
 
