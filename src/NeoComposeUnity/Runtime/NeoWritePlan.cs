@@ -58,6 +58,9 @@ namespace NeoCompose.Runtime
         internal int FreshPlacementVersion = -1;
         internal bool RetiredOutsideGrid;
         internal bool ReclaimingEntries;
+        // Only immediate removals have no intervening reads between the
+        // ownership walk and commit. Other plans may open more fields.
+        internal bool RemovingLayerEntries;
         // Collections most writes never fill are allocated on first use.
         internal HashSet<string>? UnchangedValueIds;
         internal List<NeoValidatedTileConversion>? ValidatedTileConversions;
@@ -99,6 +102,7 @@ namespace NeoCompose.Runtime
         }
 
         internal Dictionary<string, MemberValue>? DetachedObjects;
+        internal MemberValue? DetachedRow;
         internal string? ValidatedObjectRemovalGrid;
         internal Dictionary<string, List<string>>? RemovedObjectEntries;
         // Most plans bind no static; they share one empty map until the first Bind.
@@ -189,45 +193,79 @@ namespace NeoCompose.Runtime
         internal NeoWriteBatch? HeldBy;
         internal NeoScript.LocalCollectionSelections.Publication? LocalSelections;
 
-        // Immediate callers publish all changes before returning. Only lend
-        // the tables, never a plan whose callbacks or proof could outlive it.
-        [ThreadStatic]
-        private static Dictionary<(NeoValueOwnership ownership, string id), MemberValue?>? availableRows;
-        [ThreadStatic]
-        private static Dictionary<(NeoValueOwnership ownership, string id), RowOptions>? availableOptions;
-
-        internal NeoWritePlan(NeoClient client, int? requiredSaveFormatRevision = null, bool immediate = false)
+        internal NeoWritePlan(NeoClient client, int? requiredSaveFormatRevision = null)
         {
             Client = client;
             RequiredSaveFormatRevision = requiredSaveFormatRevision;
             BaseRevision = client.WriteRevision;
-            Rows = immediate && availableRows is not null ? availableRows : new(8);
-            if (immediate)
-            {
-                rowOptions = availableOptions;
-                availableRows = null;
-                availableOptions = null;
-            }
+            Rows = new(8);
         }
 
+        // Only synchronous writers borrow a plan. Nested writes get their
+        // own, and a suspended container notification can keep its plan.
         internal readonly struct Immediate : IDisposable
         {
             internal readonly NeoWritePlan Plan;
 
             internal Immediate(NeoClient client)
             {
-                Plan = new NeoWritePlan(client, immediate: true);
+                Plan = client.SpareImmediatePlan ?? new NeoWritePlan(client);
+                client.SpareImmediatePlan = null;
+                Plan.Rebase();
             }
 
             public void Dispose()
             {
-                if (Plan is null || Plan.Rows.Count > 256)
-                    return;
-                Plan.Rows.Clear();
-                Plan.rowOptions?.Clear();
-                availableRows = Plan.Rows;
-                availableOptions = Plan.rowOptions;
+                if (Plan is not null && Plan.Client.CanReturnImmediatePlan && Plan.ResetImmediate())
+                    Plan.Client.SpareImmediatePlan = Plan;
             }
+        }
+
+        // Reuse only the small, flat plans. A graph, checkpoint, listener or
+        // binding can retain state outside this write's lifetime.
+        private bool ResetImmediate()
+        {
+            if (Rows.EnsureCapacity(0) > 512 || rowOptions?.EnsureCapacity(0) > 512
+                || HeldBy != null || LocalSelections != null || openCheckpoints != 0 || journal != null
+                || constructionJournal != null || listenerJournal != null || listenerMoveJournal != null
+                || bindings != null || nodeBindings != null || copiedListenerCarriers != null
+                || ListenerEntries != null || ListenerMoves != null || listenerRenames != null
+                || ConstructionBindings != null || constructionsByValue != null
+                || ReplacesStaticConstructions || StaticConstructionSnapshot != null
+                || ClonedGraphs != null || ObjectInsertion != null || CheckedSessionMove != null
+                || PromotedRows != null || ValidatedObjectSlot != null || RefreshedInsertionList != null
+                || UnchangedValueIds != null || ValidatedTileConversions != null || ValidatedObjectRefreshes != null
+                || PreparedTileLayers != null || PreparedObjectLayers != null
+                || DetachedMoveVersion != -1 || FreshPlacementVersion != -1)
+                return false;
+            Rows.Clear();
+            rowOptions?.Clear();
+            DetachedObjects?.Clear();
+            RemovedObjectEntries?.Clear();
+            singleRemoval?.Clear();
+            DetachedRow = null;
+            ValidatedObjectRemovalGrid = null;
+            PlacementGridId = null;
+            RetiredOutsideGrid = false;
+            ReclaimingEntries = false;
+            RemovingLayerEntries = false;
+            reportingNode = null;
+            moreReportingNodes = null;
+            parentCandidates = null;
+            containerCandidates = null;
+            afterCommit.Clear();
+            afterNotifications.Clear();
+            Version = leafStages = 0;
+            Installed = false;
+            return true;
+        }
+
+        private List<string>? singleRemoval;
+
+        internal void RecordSingleRemoval(string list, string id)
+        {
+            (singleRemoval ??= new(1)).Add(id);
+            (RemovedObjectEntries ??= new())[list] = singleRemoval;
         }
 
         /// <summary>
@@ -972,6 +1010,12 @@ namespace NeoCompose.Runtime
             private Entry first;
             private List<Entry>? rest;
             internal readonly int Count => first.IsEmpty ? 0 : 1 + (rest?.Count ?? 0);
+            internal void Clear()
+            {
+                first = default;
+                rest?.Clear();
+            }
+
             internal void Truncate(int count)
             {
                 if (count == 0)
@@ -1044,6 +1088,10 @@ namespace NeoCompose.Runtime
         // held script batch's commits don't count: a plan that reads or
         // writes a row the batch stages commits it first.
         private long foreignWriteRevision;
+
+        internal NeoWritePlan? SpareImmediatePlan;
+        internal bool CanReturnImmediatePlan => containerNotificationSuspensions == 0 && candidateReplay == null
+            && candidateReadPlan == null && preparedVariant == null && staticInitializationPlans.Count == 0;
 
         private NeoWritePlan? candidateReadPlan;
         internal MemberValue? ResolveWritePlanGlobalFallback(NeoWritePlan plan, string id)
@@ -1201,7 +1249,7 @@ namespace NeoCompose.Runtime
             var entry = cursor.Current;
             if (entry.Key.ownership != NeoValueOwnership.Save || plan.IsSilent(entry.Key) || entry.Value is not { } row || row.IsRemoved)
                 return false;
-            bool detach = plan.DetachedObjects != null;
+            bool detach = plan.DetachedObjects is { Count: > 0 };
             if (!detach && (!plan.StagesOnlyLeaves || row is not NumberMemberValue || row.containerId != null
                 || !virtualClassPlacementByChildId.TryGetValue(row.id, out var field)
                 || field.ownership != NeoValueOwnership.Save || !WithinObject(field)
@@ -1238,7 +1286,10 @@ namespace NeoCompose.Runtime
             foreignWriteRevision = WriteRevision;
             InvalidateGetterMemoForRow(row.id);
             if (detach)
+            {
+                plan.DetachedRow = row;
                 InvalidateGetterMemoForRow(previous.containerId!);
+            }
             plan.NotifyCommitted();
             NotifyWritableValueChanged(NeoValueOwnership.Save, row.id, plan.ChangedField(entry.Key), membershipChanged: false, plan: plan);
             if (detach)
@@ -1326,7 +1377,7 @@ namespace NeoCompose.Runtime
             // their store. Neither case replaces an existing destination row.
             if (!isolatedPlacement)
                 foreach (var row in plan.Rows)
-                    if (TryGetCommittedOwnership(row.Key.id, out var previousOwnership)
+                    if (row.Value is not null && TryGetCommittedOwnership(row.Key.id, out var previousOwnership)
                         && previousOwnership == row.Key.ownership
                         && ReplayRowsEqual(PreviousReplayRow(row.Key.id), row.Value))
                         (plan.UnchangedValueIds ??= new()).Add(row.Key.id);
@@ -1775,7 +1826,12 @@ namespace NeoCompose.Runtime
             List<(string valueId, Member? member)>? sessionChildren = null;
             if (row is not null)
             {
-                foreach (var child in EnumerateOwnedChildLinks(row, member))
+                // An unread private field has no row to release. Alias transfers
+                // and plans held across calls still need the complete graph.
+                bool storedOnly = (plan.RemovingLayerEntries || plan.ReclaimingEntries)
+                    && writable && removals == null && reachable == null && plan.HeldBy == null
+                    && ownership == NeoValueOwnership.Save && ReferenceEquals(stored, row);
+                foreach (var child in new OwnedChildLinks(this, row, member, storedOnly))
                 {
                     NeoValueOwnership childOwnership = ChildOwnership(child.member, ownership);
                     if (childOwnership != ownership)

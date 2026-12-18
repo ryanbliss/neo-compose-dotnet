@@ -327,7 +327,7 @@ namespace NeoCompose.Runtime.NeoScript
             var keyMember = ctx.client.TryResolveDictionaryKeyMember(dictionary, row);
             object? KeyValue(string item) => keyMember is not null
                 ? ResolveValueIfId(item, ctx, preferredOwnership: ownership, member: keyMember)
-                : dictionary.KeyKind == NeoDictionaryKeyKind.Enum ? MarkEnumValue(new object?[] { item }) : item;
+                : dictionary.KeyKind == NeoDictionaryKeyKind.Enum ? EnumOption(item) : item;
             var type = keyMember is null ? DictionaryKeyType(dictionary, ctx.client) : DictionaryKeyBinding(keyMember, ctx.client);
             return GetStoredEqualityIndex(row, type, ownership, ctx,
                 row.value?.Keys ?? (IEnumerable<string>)Array.Empty<string>(), KeyValue, keyMember is not null);
@@ -349,7 +349,7 @@ namespace NeoCompose.Runtime.NeoScript
                 throw new NSGetterRuntimeError($"Dictionary '{row.id}' has no declared key type.");
             index = DictionaryIndex(row, ownership, dictionary, ctx);
             return index.Find(dictionary.KeyKind == NeoDictionaryKeyKind.Enum && key is string option
-                ? MarkEnumValue(new object?[] { option }) : key);
+                ? EnumOption(option) : key);
         }
 
         private static bool TryStoredSetContains(object? collection, object? candidate, BoundEquality requested, Context ctx, out bool contains)

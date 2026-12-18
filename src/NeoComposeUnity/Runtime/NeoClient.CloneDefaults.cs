@@ -158,7 +158,7 @@ namespace NeoCompose.Runtime
                 if (template is null || !ReferenceEquals(template.inlineFields!.client, client))
                 {
                     template = (ObjectMemberValue)client.FreshCopy(Source, id, clonedSpine: false);
-                    template.inlineFields = new NeoGeneratedTypesSupport.InlinePlacement { client = client, clone = this };
+                    template.inlineFields = new NeoGeneratedTypesSupport.InlinePlacement { client = client, clone = this, assigned = 0 };
                 }
                 else
                     client.NotePendingRead(Source.id);
@@ -166,7 +166,7 @@ namespace NeoCompose.Runtime
             }
 
             internal bool Expand(NeoClient client, ObjectMemberValue parent, string? requested,
-                NeoValueOwnership store = NeoValueOwnership.Save)
+                NeoValueOwnership store = NeoValueOwnership.Save, bool departed = false)
             {
                 foreach (var field in Fields)
                 {
@@ -178,7 +178,7 @@ namespace NeoCompose.Runtime
                     var child = client.FreshCopy(field.value, id, clonedSpine: true);
                     var member = NeoGeneratedTypesSupport.ResolveRuntimeClassPlan(client, parent.classId!).membersBySchemaKey[field.key];
                     child.mapKey = client.ResolveCreatedValueMapKey(member, parent.mapKey, parent.classId);
-                    client.InstallPrivate(client.ChildOwnership(member, store), child);
+                    client.InstallPrivate(client.ChildOwnership(member, store), child, departed);
                     parent.Materialized!.Add(field.key, id);
                     if (requested != null)
                         break;

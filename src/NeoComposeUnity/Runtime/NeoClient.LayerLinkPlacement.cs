@@ -430,7 +430,7 @@ namespace NeoCompose.Runtime
             foreach (string candidate in parents.Ids)
             {
                 MemberValue? parent = ResolveValueRow(candidate);
-                bool owns = parent is ObjectMemberValue record && record.value?.ContainsValue(id) == true
+                bool owns = parent is ObjectMemberValue record && record.StoresChild(id)
                     || parent is ArrayMemberValue array && array.value is not null && Array.IndexOf(array.value, id) >= 0;
                 if (!owns)
                     continue;

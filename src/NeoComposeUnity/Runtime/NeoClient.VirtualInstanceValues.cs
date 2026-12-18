@@ -906,17 +906,25 @@ namespace NeoCompose.Runtime
             }
         }
 
-        // Repeated shapes share traversal buffers and paths only for the
-        // current load or synchronous change batch. No row survives here.
-        private bool CanReuseReplayScratch => isInitializingVirtualInstanceValues || changeBatchDepth > 0;
+        // Declarations belong to a load or change batch. Paths are pure
+        // functions of their keys, so small shapes can span separate spawns.
+        private const int MaxCachedReplayPaths = 256;
+        private bool InReplayBatch => isInitializingVirtualInstanceValues || changeBatchDepth > 0;
 
         private void ReleaseReplayScratch()
         {
-            replayChildPaths = null;
-            replayPositions = null;
             replaySurfaceDeclarations = null;
-            spareReplayIndex?.Hash.Dispose();
-            spareReplayIndex = null;
+            if (isDisposed || replayPathCount > MaxCachedReplayPaths)
+            {
+                replayChildPaths = null;
+                replayPositions = null;
+                replayPathCount = 0;
+            }
+            if (isDisposed)
+            {
+                spareReplayIndex?.Hash.Dispose();
+                spareReplayIndex = null;
+            }
         }
 
         private IEnumerable<byte> InitializeVirtualInstanceValuesCore(bool failClosed)
@@ -1750,7 +1758,9 @@ namespace NeoCompose.Runtime
             {
                 // Clear walks every bucket, so an index a large graph grew is
                 // dropped: EnsureCapacity(0) reads the capacity without growing it.
-                if (!Indexed || !client.CanReuseReplayScratch || client.spareReplayIndex is not null
+                if (!client.InReplayBatch && client.replayPathCount > MaxCachedReplayPaths)
+                    client.ReleaseReplayScratch();
+                if (!Indexed || client.isDisposed || client.spareReplayIndex is not null
                     || used > 128 || PreviousIds.Count > 128 || Ids.EnsureCapacity(0) > 128 || Environments.Count > 64)
                 {
                     Hash.Dispose();
@@ -2024,7 +2034,7 @@ namespace NeoCompose.Runtime
 #endif
             {
                 var namespaceRoot = replayBoundary?.NamespaceRoot ?? instanceRoot;
-                if (CanReuseReplayScratch && prepareOnly)
+                if (InReplayBatch && prepareOnly)
                     index.ReuseIds(instanceRoot.id, namespaceRoot.id);
                 graph = IndexVirtualExpansion(
                     namespaceRoot,
@@ -2034,7 +2044,7 @@ namespace NeoCompose.Runtime
                     index.Ids,
                     index.Hash,
                     index.Environments,
-                    replayIndex: CanReuseReplayScratch ? index : null);
+                    replayIndex: index);
                 index.Indexed = true;
             }
             if (replayBoundary is not null)
@@ -2042,15 +2052,8 @@ namespace NeoCompose.Runtime
                 graph.virtualId = instanceRoot.id;
                 RestoreNestedCallSiteFields(graph, replayBoundary);
             }
-            PreparedVirtualExpansion expansion;
-            if (spareExpansion is { } spare && (prepareOnly || isInitializingVirtualInstanceValues))
-            {
-                spareExpansion = null;
-                expansion = spare;
-                expansion.Root = instanceRoot;
-            }
-            else
-                expansion = new PreparedVirtualExpansion(instanceRoot);
+            var expansion = prepareOnly || isInitializingVirtualInstanceValues
+                ? TakeExpansion(instanceRoot) : new PreparedVirtualExpansion(instanceRoot);
             expansion.Reserve(index.Ids.Count);
             expansion.RootOwnership = ownership;
             expansion.Construction = snapshot;
@@ -2864,6 +2867,15 @@ namespace NeoCompose.Runtime
         }
 
         private PreparedVirtualExpansion? spareExpansion;
+
+        private PreparedVirtualExpansion TakeExpansion(ObjectMemberValue root)
+        {
+            if (spareExpansion is not { } expansion)
+                return new PreparedVirtualExpansion(root);
+            spareExpansion = null;
+            expansion.Root = root;
+            return expansion;
+        }
 
         // Once the caller has finished publishing, only the rows and individual
         // link maps survive. Keep the outer tables for the next replay.
@@ -3978,7 +3990,8 @@ namespace NeoCompose.Runtime
             }
         }
 
-        // Repeated class shapes share paths and positional names for this batch.
+        private int replayPathCount;
+        // Repeated class shapes share paths and positional names.
         // Always resolve binding views before looking up a position.
         private Dictionary<string, ReplayChildPaths>? replayChildPaths;
         private Dictionary<(string memberId, string path), string>? replayPositions;
@@ -3988,7 +4001,7 @@ namespace NeoCompose.Runtime
 
         private Member?[]? SurfaceDeclarations(IList<MergedSchemaEntry> surface)
         {
-            if (!CanReuseReplayScratch)
+            if (!InReplayBatch)
                 return null;
             replaySurfaceDeclarations ??= new();
             if (!replaySurfaceDeclarations.TryGetValue(surface, out Member?[]? declarations))
@@ -4006,13 +4019,25 @@ namespace NeoCompose.Runtime
             private Dictionary<string, ReplayChildPath>? byKey;
             private List<ReplayChildPath?>? byIndex;
 
-            internal ReplayChildPaths(string parent) => this.parent = parent;
+            private readonly NeoClient client;
+
+            internal ReplayChildPaths(NeoClient client, string parent)
+            {
+                this.client = client;
+                this.parent = parent;
+            }
+
+            private ReplayChildPath Remember(string path)
+            {
+                client.replayPathCount++;
+                return new ReplayChildPath(path);
+            }
 
             internal ReplayChildPath Class(string key)
             {
                 byKey ??= new();
                 if (!byKey.TryGetValue(key, out ReplayChildPath? path))
-                    byKey[key] = path = new ReplayChildPath(AppendVirtualPath(parent, "class", "schemaKey", key));
+                    byKey[key] = path = Remember(AppendVirtualPath(parent, "class", "schemaKey", key));
                 return path;
             }
 
@@ -4021,7 +4046,7 @@ namespace NeoCompose.Runtime
                 byIndex ??= new();
                 while (byIndex.Count <= index)
                     byIndex.Add(null);
-                return byIndex[index] ??= new ReplayChildPath(AppendVirtualPath(parent, "list", "index",
+                return byIndex[index] ??= Remember(AppendVirtualPath(parent, "list", "index",
                     index.ToString(System.Globalization.CultureInfo.InvariantCulture), numericValue: true));
             }
         }
@@ -4048,26 +4073,30 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private ReplayChildPaths? IndexedChildPaths(string parent)
+        private ReplayChildPaths IndexedChildPaths(string parent)
         {
-            if (!CanReuseReplayScratch)
-                return null;
             replayChildPaths ??= new();
             if (!replayChildPaths.TryGetValue(parent, out ReplayChildPaths? paths))
-                replayChildPaths[parent] = paths = new ReplayChildPaths(parent);
+            {
+                replayPathCount++;
+                replayChildPaths[parent] = paths = new ReplayChildPaths(this, parent);
+            }
             return paths;
         }
 
         private string IndexedSourceIdentity(MemberValue row, Member member, string path, ReplayChildPath? cached)
         {
-            if (!CanReuseReplayScratch || !string.IsNullOrEmpty(row.sourceValueId))
+            if (!string.IsNullOrEmpty(row.sourceValueId))
                 return VirtualSourceIdentity(row, member, path);
             string memberId = StablePositionMemberId(member.id);
             if (cached is not null)
                 return cached.Position(memberId);
             replayPositions ??= new();
             if (!replayPositions.TryGetValue((memberId, path), out var identity))
+            {
+                replayPathCount++;
                 replayPositions[(memberId, path)] = identity = PositionName(memberId, path);
+            }
             return identity;
         }
 

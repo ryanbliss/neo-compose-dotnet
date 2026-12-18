@@ -192,7 +192,7 @@ namespace NeoCompose.Runtime
                 return;
             }
             TypeInfo receiverType = table is null ? extension.receiverType : NeoFunctionTypeArguments.Bind(extension.receiverType, table);
-            NeoScriptValueMarshaller.ValidateResolvedRuntimeValue(ctx.client, receiver, receiverType, ctx, $"receiver of extension '{member.name}'");
+            NeoScriptValueMarshaller.ValidateResolvedRuntimeValue(ctx.client, receiver, receiverType, ctx, NeoScriptValueMarshaller.ValueSubject.Receiver(member.name));
         }
 
         /// <summary>

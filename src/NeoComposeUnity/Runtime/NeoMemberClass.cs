@@ -412,7 +412,15 @@ namespace NeoCompose.Runtime
 
         protected override void RefreshValueIdChain()
         {
+            var detached = client.PublishingPlan?.DetachedRow;
+            var before = detached == null ? null : value;
             base.RefreshValueIdChain();
+            // A detach changes only membership. Keep the same children if
+            // this view followed that exact write, including during reentry.
+            if (before != null && value is { } current && ReferenceEquals(current, detached)
+                 && before.id == current.id && before.classId == current.classId
+                && ReferenceEquals(before.Materialized, current.Materialized))
+                return;
             schemaClass = ResolveSchemaClass();
             ResolveClassContext();
             // The new value's record may carry a different keyset —

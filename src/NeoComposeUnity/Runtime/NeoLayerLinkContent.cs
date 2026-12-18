@@ -533,7 +533,7 @@ namespace NeoCompose.Runtime
         private static string? ReadAssetClassId(ObjectMemberValue row)
         {
             // The asset tag is placement metadata. Older rows vary its casing.
-            foreach (var pair in row.Materialized!)
+            foreach (var pair in new ObjectMemberValue.StoredFields(row))
             {
                 if (!string.Equals(pair.Key, "assetClassId", StringComparison.OrdinalIgnoreCase))
                 {

@@ -6662,7 +6662,7 @@ namespace NeoCompose.Runtime.NeoScript
             NeoCollectionErrors.KeyNotFound(DictionaryKeyText(keyEnumId, key, ctx));
 
         internal static string DictionaryKeyText(string? keyEnumId, string key, Context ctx) =>
-            keyEnumId is null ? key : PayloadText(new object?[] { key }, TypeBinding.Closed(new TypeHead(MemberKind.Enum, true, enumId: keyEnumId)), ctx);
+            keyEnumId is null ? key : PayloadText(EnumOption(key), TypeBinding.Closed(new TypeHead(MemberKind.Enum, true, enumId: keyEnumId)), ctx);
 
         private static object? ResolvePendingEntry(NeoWriteBatch.PendingCollection pending, string entryId, Context ctx)
         {
@@ -12533,24 +12533,8 @@ namespace NeoCompose.Runtime.NeoScript
                 return count;
             }
 
-            // One enum value per option id, kept across runs. Nothing writes
-            // an enum value in place (see EvalValueLiteral), and an option id
-            // never goes stale, so every pass can share it.
-            private Dictionary<string, object?[]>? optionValues;
-            private const int MaxOptionValues = 256;
-
-            private object? EnumEntry(object? entry)
-            {
-                if (!enumEntries || entry is not string option)
-                    return entry;
-                optionValues ??= new Dictionary<string, object?[]>(StringComparer.Ordinal);
-                if (optionValues.TryGetValue(option, out var shared))
-                    return shared;
-                object?[] value = MarkEnumValue(new object?[] { option });
-                if (optionValues.Count < MaxOptionValues)
-                    optionValues.Add(option, value);
-                return value;
-            }
+            private object? EnumEntry(object? entry) =>
+                enumEntries && entry is string option ? EnumOption(option) : entry;
 
             internal object? Resolve(int index, Context ctx)
             {
@@ -13577,9 +13561,7 @@ namespace NeoCompose.Runtime.NeoScript
                         : member is ListMember list && ctx.client.IsUnorderedList(list)
                         ? ToObjectArray(NeoMemberList.ResolveEntryValueIds(ctx.client, a, true))
                         : ToObjectArray(a.value),
-                ObjectMemberValue o => o.value is null
-                    ? null
-                    : ToObjectDict(row.id, ownership, o.value),
+                ObjectMemberValue o => o.HasPayload ? new NeoObjectRecord(o, ownership) : null,
                 DelegateMemberValue d => ReadDelegate(d, member, ownership, ctx),
                 ActionMemberValue a => a.value,
                 FileMemberValue f => f.value is null
@@ -13686,7 +13668,7 @@ namespace NeoCompose.Runtime.NeoScript
                 // A memo miss gives us the current row, so refresh a stale
                 // field map here without tracking every evaluation context.
                 if (cached is NeoObjectRecord record && row is ObjectMemberValue current
-                    && (!ReferenceEquals(record.fields, current.value)
+                    && (!ReferenceEquals(record.Source, current)
                         || current.classId is not null && record.reference?.classId != current.classId))
                     RefreshCachedRowAfterWrite(row, ctx, ownership);
                 UnwrapMemo.Remember(node, row, ctx, ownership, memberId, cached);
@@ -14025,6 +14007,11 @@ namespace NeoCompose.Runtime.NeoScript
                 finally { cursor.Dispose(); }
                 return true;
             }
+            if (row is ObjectMemberValue { HasPayload: true } source && cached is NeoObjectRecord view)
+            {
+                view.Refresh(source);
+                return true;
+            }
             if (row is ObjectMemberValue { value: not null } objectRow
                 && cached is IDictionary<string, object?> record)
             {
@@ -14040,8 +14027,6 @@ namespace NeoCompose.Runtime.NeoScript
                             typed.AddStoredEntry(pair.Key, key!, pair.Value);
                     return true;
                 }
-                if (record is NeoObjectRecord objectRecord)
-                    objectRecord.fields = objectRow.value;
                 record.Clear();
                 if (objectRow.value is not null)
                 {
@@ -14615,10 +14600,10 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal static NeoScriptObject? PlacementLocal(object? value) => value is NeoObjectRecord r ? r.attachedObject : value as NeoScriptObject;
 
-        // Re-implements the dictionary interfaces so every mutation through
-        // them drops the child slots; see StoredSlot.
+        // Stored fields are already a string-to-id dictionary. Share it for
+        // reads and build a private object map only for mutation or enumeration.
         private sealed class NeoObjectRecord
-            : Dictionary<string, object?>, IDictionary<string, object?>, IDictionary, INeoValueReference
+            : IDictionary<string, object?>, IReadOnlyDictionary<string, object?>, IDictionary, INeoValueReference
         {
             public string? valueId
             {
@@ -14631,7 +14616,11 @@ namespace NeoCompose.Runtime.NeoScript
 
             /// <summary>The detached object that attached to this record's row, if one did.</summary>
             internal NeoScriptObject? attachedObject;
-            internal IDictionary<string, string>? fields;
+            internal ObjectMemberValue Source
+            {
+                get; private set;
+            }
+            private Dictionary<string, object?>? copy;
             internal RuntimeSetReferences? setReferences;
 
             /// <summary>Names the leaf a shadow moved this record's row onto, as does the object that attached to it.</summary>
@@ -14696,79 +14685,103 @@ namespace NeoCompose.Runtime.NeoScript
                     children[slot].node = node;
             }
 
-            object? IDictionary<string, object?>.this[string key]
+            public NeoObjectRecord(ObjectMemberValue row, NeoValueOwnership ownership)
             {
-                get => this[key];
-                set
+                valueId = row.id;
+                valueOwnership = ownership;
+                Source = row;
+            }
+
+            internal void Refresh(ObjectMemberValue source)
+            {
+                Source = source;
+                childCount = 0;
+                // Existing Keys and Values views must continue to follow the record.
+                if (copy != null)
+                    CopyFields(copy);
+            }
+
+            private void CopyFields(Dictionary<string, object?> target)
+            {
+                target.Clear();
+                foreach (var pair in Source.value!)
+                    target.Add(pair.Key, pair.Value);
+            }
+
+            private Dictionary<string, object?> Map
+            {
+                get
+                {
+                    if (copy == null)
+                    {
+                        var map = new Dictionary<string, object?>(Count);
+                        CopyFields(map);
+                        copy = map;
+                    }
+                    return copy;
+                }
+            }
+
+            private Dictionary<string, object?> Mutable
+            {
+                get
                 {
                     childCount = 0;
-                    this[key] = value;
+                    return Map;
                 }
             }
 
-            void IDictionary<string, object?>.Add(string key, object? value)
+            public bool TryGetValue(string key, out object? value)
             {
-                childCount = 0;
-                Add(key, value);
+                if (copy != null)
+                    return copy.TryGetValue(key, out value);
+                value = Source.StoredFieldId(key);
+                return value != null || Source.HasField(key);
             }
 
-            bool IDictionary<string, object?>.Remove(string key)
+            public bool ContainsKey(string key) => copy?.ContainsKey(key) ?? Source.HasField(key);
+            public int Count => copy?.Count ?? Source.value!.Count;
+            public object? this[string key]
             {
-                childCount = 0;
-                return Remove(key);
+                get => TryGetValue(key, out var value) ? value : throw new KeyNotFoundException(key);
+                set => Mutable[key] = value;
             }
 
-            void ICollection<KeyValuePair<string, object?>>.Add(KeyValuePair<string, object?> item)
-            {
-                childCount = 0;
-                Add(item.Key, item.Value);
-            }
-
-            bool ICollection<KeyValuePair<string, object?>>.Remove(KeyValuePair<string, object?> item)
-            {
-                if (!TryGetValue(item.Key, out object? value)
-                    || !EqualityComparer<object?>.Default.Equals(value, item.Value))
-                {
-                    return false;
-                }
-                childCount = 0;
-                return Remove(item.Key);
-            }
-
-            void ICollection<KeyValuePair<string, object?>>.Clear()
-            {
-                childCount = 0;
-                Clear();
-            }
-
+            public void Add(string key, object? value) => Mutable.Add(key, value);
+            public bool Remove(string key) => Mutable.Remove(key);
+            public void Clear() => Mutable.Clear();
+            public bool IsReadOnly => false;
+            public ICollection<string> Keys => Map.Keys;
+            public ICollection<object?> Values => Map.Values;
+            IEnumerable<string> IReadOnlyDictionary<string, object?>.Keys => Keys;
+            IEnumerable<object?> IReadOnlyDictionary<string, object?>.Values => Values;
+            public IEnumerator<KeyValuePair<string, object?>> GetEnumerator() => Map.GetEnumerator();
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+            void ICollection<KeyValuePair<string, object?>>.Add(KeyValuePair<string, object?> item) => Add(item.Key, item.Value);
+            bool ICollection<KeyValuePair<string, object?>>.Remove(KeyValuePair<string, object?> item) =>
+                ((ICollection<KeyValuePair<string, object?>>)Mutable).Remove(item);
+            bool ICollection<KeyValuePair<string, object?>>.Contains(KeyValuePair<string, object?> item) =>
+                ((ICollection<KeyValuePair<string, object?>>)Map).Contains(item);
+            void ICollection<KeyValuePair<string, object?>>.CopyTo(KeyValuePair<string, object?>[] array, int index) =>
+                ((ICollection<KeyValuePair<string, object?>>)Map).CopyTo(array, index);
+            bool IDictionary.IsFixedSize => false;
+            bool ICollection.IsSynchronized => false;
+            object ICollection.SyncRoot => this;
+            ICollection IDictionary.Keys => Map.Keys;
+            ICollection IDictionary.Values => Map.Values;
+            void ICollection.CopyTo(Array array, int index) => ((ICollection)Map).CopyTo(array, index);
+            IDictionaryEnumerator IDictionary.GetEnumerator() => ((IDictionary)Map).GetEnumerator();
+            bool IDictionary.Contains(object key) => key is string text && ContainsKey(text);
             object? IDictionary.this[object key]
             {
-                get => key is string text && TryGetValue(text, out object? value) ? value : null;
-                set
-                {
-                    childCount = 0;
-                    this[(string)key] = value;
-                }
+                get => key is string text && TryGetValue(text, out var value) ? value : null;
+                set => this[(string)key] = value;
             }
-
-            void IDictionary.Add(object key, object? value)
-            {
-                childCount = 0;
-                Add((string)key, value);
-            }
-
+            void IDictionary.Add(object key, object? value) => Add((string)key, value);
             void IDictionary.Remove(object key)
             {
-                if (key is not string text)
-                    return;
-                childCount = 0;
-                Remove(text);
-            }
-
-            void IDictionary.Clear()
-            {
-                childCount = 0;
-                Clear();
+                if (key is string text)
+                    Remove(text);
             }
 
             internal NeoValueNode? ChildNode(MergedSchemaEntry entry, object? id)
@@ -14838,24 +14851,6 @@ namespace NeoCompose.Runtime.NeoScript
                 children[childCount++] = new ChildSlot { entry = entry, id = childId, node = node, virtualEpoch = virtualEpoch };
             }
 
-            public NeoObjectRecord(string valueId, NeoValueOwnership ownership, int capacity)
-                : base(capacity)
-            {
-                this.valueId = valueId;
-                valueOwnership = ownership;
-            }
-        }
-
-        private static IDictionary<string, object?> ToObjectDict(
-            string rowId,
-            NeoValueOwnership ownership,
-            // The concrete type: enumerating the interface boxes an enumerator per row.
-            Dictionary<string, string> dict)
-        {
-            var result = new NeoObjectRecord(rowId, ownership, dict.Count) { fields = dict };
-            foreach (var kvp in dict)
-                result[kvp.Key] = kvp.Value;
-            return result;
         }
 
         private static bool IsPrimitiveArray(Newtonsoft.Json.Linq.JArray entries)

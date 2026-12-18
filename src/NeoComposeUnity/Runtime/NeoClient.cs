@@ -1062,6 +1062,7 @@ namespace NeoCompose.Runtime
                 return;
             StopScriptRuntime();
             isDisposed = true;
+            ReleaseReplayScratch();
             activeClients.Remove(this);
             ForgetParkedEvaluation();
             DisposeGridLookupCaches();
@@ -5015,8 +5016,8 @@ namespace NeoCompose.Runtime
                     // unresolved recipe's old child as a free-standing value.
                     return true;
                 }
-                return obj.value?.ContainsValue(childId) == true
-                    || obj.value?.ContainsKey(childId) == true
+                return obj.StoresChild(childId)
+                    || obj.HasField(childId)
                         && TryInferMemberForValueId(obj.id, out Member? owner)
                         && TryResolveDictionaryKeyMember(owner, obj) is not null;
             }
@@ -5289,8 +5290,8 @@ namespace NeoCompose.Runtime
             switch (parent)
             {
                 case ObjectMemberValue obj:
-                    if (obj.value?.ContainsValue(childValueId) == true
-                        || obj.classId is null && obj.value?.ContainsKey(childValueId) == true)
+                    if (obj.StoresChild(childValueId)
+                        || obj.classId is null && obj.HasField(childValueId))
                         return true;
                     return ConstructorArgsReference(obj, childValueId);
                 case ArrayMemberValue arr when arr.value is not null:
@@ -5416,10 +5417,10 @@ namespace NeoCompose.Runtime
                 return false;
             // A concrete Class field states its own ownership. Infer the
             // parent's placement only for generic fields and aggregate rows.
-            if (parent is ObjectMemberValue { classId: { } objectClassId, value: not null } obj)
+            if (parent is ObjectMemberValue { classId: { } objectClassId, HasPayload: true } obj)
             {
                 bool resolved = true;
-                foreach (var field in obj.value)
+                foreach (var field in new ObjectMemberValue.StoredFields(obj))
                 {
                     if (field.Value != childValueId)
                         continue;
@@ -5453,7 +5454,7 @@ namespace NeoCompose.Runtime
                 if (entry is not null)
                     return ChildOwnership(entry, parentOwnership) == childOwnership;
             }
-            foreach (var ownedChild in EnumerateOwnedChildLinks(parent, parentMember))
+            foreach (var ownedChild in new OwnedChildLinks(this, parent, parentMember, storedOnly: true))
             {
                 if (ChildOwnership(ownedChild.member, parentOwnership) == childOwnership
                     && ownedChild.valueId == childValueId)
@@ -5886,14 +5887,17 @@ namespace NeoCompose.Runtime
             private readonly MemberValue row;
             private readonly Member? sourceMember;
 
-            internal OwnedChildLinks(NeoClient client, MemberValue row, Member? sourceMember)
+            private readonly bool storedOnly;
+
+            internal OwnedChildLinks(NeoClient client, MemberValue row, Member? sourceMember, bool storedOnly = false)
             {
                 this.client = client;
                 this.row = row;
                 this.sourceMember = sourceMember;
+                this.storedOnly = storedOnly;
             }
 
-            public Enumerator GetEnumerator() => new(client, row, sourceMember);
+            public Enumerator GetEnumerator() => new(client, row, sourceMember, storedOnly);
 
             IEnumerator<(string valueId, Member? member)> IEnumerable<(string valueId, Member? member)>.GetEnumerator() =>
                 GetEnumerator();
@@ -5912,7 +5916,7 @@ namespace NeoCompose.Runtime
                 private readonly MemberValue row;
                 private readonly Member? sourceMember;
                 private int stage;
-                private Dictionary<string, string>.Enumerator fields;
+                private ObjectMemberValue.StoredFields fields;
                 private readonly Member? keyMember;
                 private bool pendingEntry;
                 private SettledAggregateParameter[]? parameters;
@@ -5920,7 +5924,7 @@ namespace NeoCompose.Runtime
                 private int index;
                 private (string valueId, Member? member) current;
 
-                internal Enumerator(NeoClient client, MemberValue row, Member? sourceMember)
+                internal Enumerator(NeoClient client, MemberValue row, Member? sourceMember, bool storedOnly)
                 {
                     this.client = client;
                     this.row = row;
@@ -5942,10 +5946,10 @@ namespace NeoCompose.Runtime
                     this.sourceMember = sourceMember;
                     if (row is ObjectMemberValue obj)
                     {
-                        if (obj.value is not null)
+                        if (obj.HasPayload)
                         {
                             keyMember = client.TryResolveDictionaryKeyMember(sourceMember, row);
-                            fields = obj.value.GetEnumerator();
+                            fields = new ObjectMemberValue.StoredFields(obj, expand: !storedOnly);
                             stage = FieldsStage;
                         }
                         else
@@ -6391,7 +6395,7 @@ namespace NeoCompose.Runtime
             childValueId = null;
             member = null;
             if (!includeMaterializedChildren
-                && parent.value?.ContainsKey(parameter.schemaKey) == true)
+                && parent.HasField(parameter.schemaKey))
             {
                 return false;
             }
@@ -11085,25 +11089,39 @@ namespace NeoCompose.Runtime
         internal readonly Dictionary<string, ObjectMemberValue> pendingFields = new();
         internal void MaterializePrivate(ObjectMemberValue obj, string? key = null)
         {
-            if (obj.inlineFields is not { } pending || !saveData.values.TryGetValue(obj.id, out var current)
-                || !ReferenceEquals(current, obj))
+            if (obj.inlineFields is not { } pending)
                 return;
-            int before = obj.Materialized!.Count;
-            if (pending.Expand(this, obj, key))
+            bool departed = !saveData.values.TryGetValue(obj.id, out var current) || !ReferenceEquals(current, obj);
+            if (departed && (!IsDeparted(obj.id) || !ReferenceEquals(ReadDepartedNode(obj.id).save, obj)))
+                return;
+            int before = obj.StoredCount;
+            if (pending.Expand(this, obj, key, departed: departed))
             {
-                pendingFields.Remove(obj.id);
+                _ = obj.Materialized;
                 obj.inlineFields = null;
+                if (departed)
+                    return;
+                pendingFields.Remove(obj.id);
                 IndexLookupBindingRow(NeoValueOwnership.Save, obj.id, obj);
             }
-            if (obj.Materialized.Count != before)
+            if (!departed && obj.StoredCount != before)
                 IndexPlacementParent(NeoValueOwnership.Save, obj);
         }
-        internal void InstallPrivate(NeoValueOwnership owner, MemberValue row)
+        internal void InstallPrivate(NeoValueOwnership owner, MemberValue row, bool departed = false)
         {
+            if (departed)
+            {
+                // A hook can request a literal even after the owner left Save.
+                // Never install such a child into a live store or a grid index.
+                departedNodes.Add(row.id, owner == NeoValueOwnership.Save
+                    ? (null, row, null, default)
+                    : (null, null, row, owner));
+                return;
+            }
             if (owner == NeoValueOwnership.Save && row.containerId == null && row.comparer == null
                 && !hasListenerSources && row.copiedChangeListeners == null
                 && !valueNodes.ContainsKey(row.id) && !writableValueSubscriptions.ContainsKey(row.id)
-                && (row is not ObjectMemberValue obj || obj.inlineFields != null && obj.Materialized!.Count == 0)
+                && (row is not ObjectMemberValue obj || obj.inlineFields != null && obj.StoredCount == 0)
                 && row is not ArrayMemberValue { value: { Length: > 0 } })
             {
                 saveData.values.Add(row.id, row);
@@ -11905,12 +11923,12 @@ namespace NeoCompose.Runtime
             CollectionMembership membership)
         {
             // Match the id first, so only the linking key resolves its member.
-            if (obj.value?.ContainsKey(childId) == true
+            if (obj.HasField(childId)
                 && TryResolveDictionaryKeyMember(parentMember, obj) is Member keyMember
                 && ChildOwnership(keyMember, ownership) == ownership)
                 return true;
-            if (obj.value is not null && membership.Holds(obj.value, childId))
-                foreach (var pair in obj.value)
+            if (membership.Holds(obj, childId))
+                foreach (var pair in new ObjectMemberValue.StoredFields(obj))
                 {
                     if (pair.Value == childId
                         && TryResolveOwnedChildMember(obj, parentMember, pair.Key) is { } member

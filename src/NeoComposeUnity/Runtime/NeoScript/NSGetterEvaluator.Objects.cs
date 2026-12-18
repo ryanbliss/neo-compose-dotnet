@@ -39,9 +39,6 @@ namespace NeoCompose.Runtime.NeoScript
         {
             internal readonly List<string> Order;
             internal readonly NeoEnumOptions Options;
-            // One shared value per option. Nothing writes an enum value in
-            // place (see EvalValueLiteral), so conversions can share them.
-            private readonly object?[]?[] values;
 
             internal EnumShape(JsonEnum enumType)
             {
@@ -50,11 +47,9 @@ namespace NeoCompose.Runtime.NeoScript
                 foreach (string optionId in Order)
                     options.Add(new NeoEnumOption(optionId, enumType.options[optionId].text));
                 Options = new NeoEnumOptions(options);
-                values = new object?[]?[Order.Count];
             }
 
-            internal object?[] ValueAt(int number) =>
-                values[number] ??= MarkEnumValue(new object?[] { Order[number] });
+            internal object?[] ValueAt(int number) => EnumOption(Order[number]);
         }
 
         /// <summary>

@@ -777,7 +777,7 @@ namespace NeoCompose.Runtime
             if (!ValueInferenceIndex.Parents.TryGetValue(id, out var parents))
                 return false;
             foreach (var parent in parents)
-                if (parent.Value is not ObjectMemberValue row || row.value?.ContainsValue(id) == true)
+                if (parent.Value is not ObjectMemberValue row || row.StoresChild(id))
                     return false;
             return true;
         }

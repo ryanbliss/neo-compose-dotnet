@@ -49,6 +49,7 @@ namespace NeoCompose.Runtime.NeoScript
             runtimeLists.Forget();
             detachedCollectionAliases.Forget();
             enumValues.Forget();
+            Array.Clear(optionsById, 0, optionsById.Length);
             orderedResults.Forget();
             CollectionVersions.Forget();
             enumShapes.Forget();
@@ -634,7 +635,7 @@ namespace NeoCompose.Runtime.NeoScript
                 orderedResults.Remove(value);
         }
 
-        private static object? QueryEntry(object? entry, bool? enumEntries) => enumEntries == true && entry is string ? MarkEnumValue(new object?[] { entry }) : entry;
+        private static object? QueryEntry(object? entry, bool? enumEntries) => enumEntries == true && entry is string id ? EnumOption(id) : entry;
 
         private static object EqualitySetQuery(FunctionCollectionQueryInfo info, object? collection, NeoScriptScope scope, Context ctx)
         {

@@ -230,7 +230,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 bool found = set.TryGetValue(RuntimeSetKey(key, set, ctx), out value);
                 if (found && entry.type == MemberKind.Enum && value is string option)
-                    value = MarkEnumValue(new object?[] { option });
+                    value = EnumOption(option);
                 return found;
             }
             if (FindRowReference(collection, ctx) is { } reference

@@ -6837,7 +6837,29 @@ namespace NeoCompose.Runtime
                 // and falls through to the plain leaf write for every other
                 // member.
                 if (!client.TryWritePlacement(ownership, parent, key, replaced, member, childNode))
-                    return false;
+                {
+                    // A first write to a virtual scalar must pin the value,
+                    // even when it equals the default. Reuse the checked row:
+                    // scalars have neither owned children nor collection aliases.
+                    if (stored != null || existing.valueType != null || replaced.valueType != null
+                        || existing is not (NumberMemberValue or BoolMemberValue)
+                        || replaced is not (NumberMemberValue or BoolMemberValue)
+                        || parentOwnership == NeoValueOwnership.Asset || client.IsSharedValue(existingId)
+                        || childNode is not { live: true } || !ReferenceEquals(childNode.virtualRow, existing)
+                        || client.HasPendingScriptWrites)
+                        return false;
+                    using var immediate = new NeoWritePlan.Immediate(client);
+                    var plan = immediate.Plan;
+                    using (client.ReadCandidate(plan))
+                    {
+                        EnsureWritableRow(client, parentRowId, parentOwnership);
+                        client.RequireStoredValue(member, value, script: true, environment: targetEnv);
+                        client.StageInPlaceReplacement(plan, ownership, replaced, member);
+                        NeoTypeSources.PlaceReplaced(client, plan, ownership, replaced, member);
+                    }
+                    plan.Commit();
+                    return true;
+                }
                 // Scalar reads bypass the row cache, and the write that made
                 // the row scalar refreshed whatever an earlier shape left, so
                 // a scalar replacing a scalar has nothing to patch.

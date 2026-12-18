@@ -367,8 +367,7 @@ namespace NeoCompose.Runtime
         {
             if (--changeBatchDepth > 0)
                 return;
-            if (!isInitializingVirtualInstanceValues && (spareReplayIndex is not null || replayChildPaths is not null
-                || replaySurfaceDeclarations is not null || replayPositions is not null))
+            if (!isInitializingVirtualInstanceValues && (replaySurfaceDeclarations != null || replayPathCount > MaxCachedReplayPaths))
                 ReleaseReplayScratch();
             if (pendingChanges.Count != 0 || !pendingListenerChanges.IsEmpty || pendingFieldChanges is not null)
                 RaisePendingChanges();

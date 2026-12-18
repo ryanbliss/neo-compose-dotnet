@@ -434,7 +434,8 @@ namespace NeoCompose.Runtime
         public void Clear()
         {
             var context = Context;
-            var plan = new NeoWritePlan(client);
+            using var immediate = new NeoWritePlan.Immediate(client);
+            var plan = immediate.Plan;
             foreach (string id in Stored())
                 PrepareRemove(plan, id, context);
             plan.Commit();
@@ -471,6 +472,7 @@ namespace NeoCompose.Runtime
             }
             if (list is not NeoMemberListWritable writable || list.ownership == NeoValueOwnership.Asset)
                 throw new NSGetterRuntimeError("Layer content is immutable.");
+            plan.RemovingLayerEntries = true;
             writable.PrepareRemoveUnorderedEntry(plan, id);
         }
     }

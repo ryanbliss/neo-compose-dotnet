@@ -2890,12 +2890,15 @@ namespace NeoCompose.Runtime
             TypeInfo typeInfo,
             ValueSubject subject)
         {
-            if (IsNumberStyles(typeInfo) && value is System.Globalization.NumberStyles style)
+            bool numberStyles = IsNumberStyles(typeInfo);
+            if (numberStyles && value is System.Globalization.NumberStyles style)
                 return (int)style;
-            if (IsNumberStyles(typeInfo) && IsNumber(value))
+            if (numberStyles && IsNumber(value))
                 return value;
+            if (!numberStyles && EnumOptionId(value) is string idValue)
+                return NSGetterEvaluator.EnumOption(idValue);
             object?[] optionIds = NormalizeEnumOptions(value, subject);
-            if (IsNumberStyles(typeInfo))
+            if (numberStyles)
             {
                 int bits = 0;
                 foreach (var option in optionIds)
@@ -3146,7 +3149,7 @@ namespace NeoCompose.Runtime
                             entryType, ctx, subject.Entry());
                 return runtime;
             }
-            if (rowOwnership is not null && value is Dictionary<string, object?> rows)
+            if (rowOwnership is not null && value is IDictionary<string, object?> rows)
             {
                 if (entryType is not null)
                     foreach (object? entry in rows.Values)
@@ -3344,6 +3347,7 @@ namespace NeoCompose.Runtime
                 Key,
                 DictionaryValue,
                 NativeArgument,
+                Receiver,
                 Closure,
             }
 
@@ -3382,6 +3386,8 @@ namespace NeoCompose.Runtime
             internal static ValueSubject NativeArgument(NeoClient.ResolvedNativeFunction function, int index) =>
                 new(function.name, Kind.NativeArgument, index, function);
 
+            internal static ValueSubject Receiver(string name) => new(name, Kind.Receiver, 0);
+
             /// <summary>The <paramref name="role"/> (argument or capture) <paramref name="index"/> of a NeoDelegate closure.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             internal static ValueSubject Closure(string role, int index) => new(role, Kind.Closure, index);
@@ -3393,6 +3399,7 @@ namespace NeoCompose.Runtime
                 Kind.Key => $"key '{key}' of {subject}",
                 Kind.DictionaryValue => $"dictionary value of {subject}",
                 Kind.NativeArgument => ((NeoClient.ResolvedNativeFunction)key!).ArgumentSubject(index),
+                Kind.Receiver => $"receiver of extension '{subject}'",
                 Kind.Closure => $"{subject} {index} of NeoDelegate closure",
                 _ => subject,
             };

@@ -147,30 +147,37 @@ namespace NeoCompose.Runtime
                 placements.Remove(receiverId);
             }
             string current = receiverId;
-            var visited = new HashSet<string>();
-            while (visited.Add(current))
+            var visited = client.RentIdSet();
+            try
             {
-                if (!client.TryGetValue(current, out MemberValue? row))
-                    break;
-                if (row.classId is string classId && factories.TryGetValue(classId, out var factory))
+                while (visited.Add(current))
                 {
-                    content = contentByGrid.TryGetValue(current, out var existing) ? existing : factory(client, current);
-                    RegisterContent(content);
-                    foreach (var layer in content.ObjectLayersInOrder)
+                    if (!client.TryGetValue(current, out MemberValue? row))
+                        break;
+                    if (row.classId is string classId && factories.TryGetValue(classId, out var factory))
                     {
-                        var placement = content.Primitive.LookupCache.ObjectPlacement(layer.LayerId, receiverId);
-                        if (placement is null)
-                            continue;
-                        Bind(receiverId, current, layer.LayerId, placement.InstanceId);
-                        PlacementBinding bound = placements[receiverId];
-                        HoldPlacement(bound, content);
-                        return Remember(receiverId, bound);
+                        content = contentByGrid.TryGetValue(current, out var existing) ? existing : factory(client, current);
+                        RegisterContent(content);
+                        foreach (var layer in content.ObjectLayersInOrder)
+                        {
+                            var placement = content.Primitive.LookupCache.ObjectPlacement(layer.LayerId, receiverId);
+                            if (placement is null)
+                                continue;
+                            Bind(receiverId, current, layer.LayerId, placement.InstanceId);
+                            PlacementBinding bound = placements[receiverId];
+                            HoldPlacement(bound, content);
+                            return Remember(receiverId, bound);
+                        }
+                        break;
                     }
-                    break;
+                    if (!client.TryGetGridQueryParent(current, out string? parent, out _))
+                        break;
+                    current = parent;
                 }
-                if (!client.TryGetGridQueryParent(current, out string? parent, out _))
-                    break;
-                current = parent;
+            }
+            finally
+            {
+                client.ReturnIdSet(visited);
             }
             return null;
         }

@@ -19,9 +19,15 @@ namespace NeoCompose.Tests
         {
             using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
             var key = (NeoValueOwnership.Session, "entry");
+            NeoWritePlan first;
             using (var outer = new NeoWritePlan.Immediate(client))
             {
-                outer.Plan.Remove(key.Item1, key.Item2, silent: true);
+                first = outer.Plan;
+                first.Remove(key.Item1, key.Item2, silent: true);
+                first.AfterCommit(() => Assert.Fail("stale commit"));
+                first.AfterNotifications(() => Assert.Fail("stale completion"));
+                first.RecordSingleRemoval("list", key.Item2);
+                first.MarkInstalled();
                 using (var inner = new NeoWritePlan.Immediate(client))
                 {
                     Assert.IsEmpty(inner.Plan.Rows);
@@ -32,8 +38,34 @@ namespace NeoCompose.Tests
                 Assert.IsTrue(outer.Plan.IsSilent(key));
             }
             using var next = new NeoWritePlan.Immediate(client);
+            Assert.AreSame(first, next.Plan);
+            Assert.IsFalse(next.Plan.Installed);
+            Assert.AreEqual(0, next.Plan.Version);
+            Assert.AreEqual(client.WriteRevision, next.Plan.BaseRevision);
             Assert.IsEmpty(next.Plan.Rows);
             Assert.IsFalse(next.Plan.IsSilent(key));
+            next.Plan.RecordSingleRemoval("other", "replacement");
+            CollectionAssert.AreEqual(new[] { "replacement" }, next.Plan.RemovedObjectEntries!["other"]);
+            Assert.IsFalse(next.Plan.RemovedObjectEntries.ContainsKey("list"));
+            next.Plan.NotifyCommitted();
+            next.Plan.NotifyCompleted();
+        }
+
+        [Test]
+        public void DelayedContainerNotificationsKeepTheirWritePlan()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            using var suspend = client.SuspendContainerNotifications();
+            NeoWritePlan held;
+            using (var first = new NeoWritePlan.Immediate(client))
+            {
+                held = first.Plan;
+                held.Remove(NeoValueOwnership.Session, "entry", silent: true);
+            }
+            using var nested = new NeoWritePlan.Immediate(client);
+            Assert.AreNotSame(held, nested.Plan);
+            Assert.IsTrue(held.IsSilent((NeoValueOwnership.Session, "entry")));
+            Assert.IsEmpty(nested.Plan.Rows);
         }
 
         [Test]
@@ -124,8 +156,9 @@ namespace NeoCompose.Tests
             return reward;
         }
 
-        [Test]
-        public void RepeatedScriptSpawnsSaveTheirOwnValuesAcrossGraphRebuild()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void RepeatedScriptSpawnsSaveTheirOwnValuesAcrossGraphRebuild(bool clear)
         {
             var data = BuildClassBackedTileGridProjectData();
             var reward = AddCloneTemplate(data);
@@ -166,18 +199,55 @@ namespace NeoCompose.Tests
             var row = (ObjectMemberValue)client.saveValues[ids[2]];
             Assert.That(schema.placements?.Values.Any(layout => layout.Valid), Is.True);
             Assert.That(row.inlineFields, Is.Not.Null);
-            int count = row.Materialized!.Count;
+            int count = row.StoredCount;
+            var children = new List<string>();
+            NeoClient.CollectPlacementChildIds(row, children);
+            CollectionAssert.Contains(children, clones[2]);
+            Assert.AreEqual(count, children.Count);
+            Assert.IsTrue(client.HasFieldOrEntryPlacementParent(clones[2]));
+            Assert.IsTrue(client.TryFindOwnedParent(NeoValueOwnership.Save, clones[2], out string? holder));
+            Assert.AreEqual(ids[2], holder);
+            Assert.AreEqual(count, row.StoredCount);
+            Assert.IsNotNull(row.inlineFields!.ids);
             var view = client.ResolveRegisteredGeneratedClassValue(ids[2], NeoValueOwnership.Save)!.WritableBackingNode;
             Assert.IsTrue(view.HasInstance);
             Assert.That(view.ChildValueId("Reward"), Is.EqualTo(clones[2]));
             Assert.That(last!["Reward"], Is.EqualTo(clones[2]));
             Assert.IsTrue(last.ContainsKey("Counter"));
+            NeoValueNode? held = null;
+            var record = (IDictionary<string, object?>)NSGetterEvaluator.ReadReference(ids[2], false, ref held,
+                client.CreateGetterContext(NeoValueOwnership.Save))!;
+            Assert.AreEqual(clones[2], record["Reward"]);
+            Assert.IsTrue(record.ContainsKey("Children"));
+            Assert.IsFalse(record.TryGetValue("Missing", out _));
             Assert.IsFalse(last.TryGetValue("Missing", out _));
-            Assert.AreEqual(count, row.Materialized.Count);
+            Assert.AreEqual(count, row.StoredCount);
+            Assert.IsNotNull(row.inlineFields!.ids);
+            Assert.IsTrue(last.ContainsKey("PlacementTiles"));
+            Assert.IsNull(row.StoredFieldId("PlacementTiles", expand: false));
+            if (clear)
+            {
+                var before = client.saveValues.Keys.ToArray();
+                var link = WritableObjectLink(client, "objects-link");
+                new NeoLayerQuery(client, link, false, true, ctx).Clear();
+                foreach (string removed in ids.Concat(clones).Concat(children))
+                    Assert.IsFalse(client.saveValues.ContainsKey(removed), removed);
+                CollectionAssert.IsSubsetOf(client.saveValues.Keys, before.Concat(data.values.Keys));
+                Assert.IsEmpty(client.pendingFields);
+                Assert.IsNotNull(row.inlineFields!.ids);
+                Assert.IsNull(row.StoredFieldId("PlacementTiles", expand: false));
+                return;
+            }
+            Assert.AreEqual(count, row.Materialized!.Count);
+            Assert.IsNull(row.inlineFields.ids);
             Assert.IsFalse(row.Materialized.ContainsKey("Children"));
             Assert.IsNotNull(view.ChildValueId("Children"));
             Assert.AreEqual(count + 1, row.Materialized.Count);
             Assert.IsFalse(row.Materialized.ContainsKey("PlacementTiles"));
+            // A host editing the script dictionary must not mutate Save.
+            record["Counter"] = "temporary";
+            Assert.AreEqual("temporary", record["Counter"]);
+            Assert.AreNotEqual("temporary", row.StoredFieldId("Counter"));
             grid.LookupCache.Primitive.ForgetPlacementGraph();
             var save = client.SerializeSaveData();
             Assert.That(grid.LookupCache.DependsOn(row.value!["PlacementTiles"]), Is.True);

@@ -463,9 +463,10 @@ namespace NeoCompose.Runtime
         {
             if (NeoSemanticJson.MemberRowsEqual(previous, next, ignorePlacement: ignorePlacement))
                 return true;
-            if (previous is not ObjectMemberValue { classId: not null, value: not null } oldObject
-                || next is not ObjectMemberValue { value: not null } newObject
+            if (previous is not ObjectMemberValue { classId: not null } oldObject
+                || next is not ObjectMemberValue newObject
                 || !virtualClassChildren.TryGetValue(previous.id, out var defaults)
+                || oldObject.value is null || newObject.value is null
                 || !NeoSemanticJson.MemberRowsEqual(previous, next, ignoreObjectFields: true, ignorePlacement: ignorePlacement))
                 return false;
             foreach (var field in oldObject.value)
@@ -694,7 +695,10 @@ namespace NeoCompose.Runtime
             // Candidate expansions already include their nested boundaries.
             foreach (PreparedVirtualExpansion expansion in candidate.Expansions.Values)
                 if (candidate.RehomedRoots.Contains(expansion.Root.id))
+                {
                     InstallRehomedExpansion(expansion);
+                    RecycleExpansion(expansion);
+                }
                 else
                     InstallVirtualExpansion(expansion, includeNested: false, changed: changed, retainLinks: retainLinks);
             foreach (string root in candidate.AffectedRoots)

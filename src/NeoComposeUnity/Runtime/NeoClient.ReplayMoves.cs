@@ -48,7 +48,8 @@ namespace NeoCompose.Runtime
         // not its evaluated defaults. Rebuild only the storage indexes.
         private PreparedVirtualExpansion RehomeVirtualExpansion(ObjectMemberValue root, NeoValueOwnership ownership, NeoWritePlan plan)
         {
-            var result = new PreparedVirtualExpansion(root) { RootOwnership = ownership };
+            var result = TakeExpansion(root);
+            result.RootOwnership = ownership;
             var scopes = new Dictionary<string, NeoValueOwnership> { [root.id] = ownership };
             NeoValueOwnership Scope(string id)
             {

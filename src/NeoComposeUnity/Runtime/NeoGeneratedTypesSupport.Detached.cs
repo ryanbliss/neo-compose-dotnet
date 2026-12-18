@@ -234,9 +234,8 @@ namespace NeoCompose.Runtime
         internal sealed class InlineLayout
         {
             internal int Count, RootOffset, PositionOffset;
-            // Position and the explicit assignments are present on every instance.
-            // Allocate room for literals only when a consumer asks for them.
-            internal int InitialFieldCount = 1;
+            // All instances of a layout share the same key index.
+            internal readonly Dictionary<string, int> offsets = new();
             internal readonly List<(string key, Member member, int offset, int slot, MemberValue? literal)> fields = new();
             internal int CloneOffset, ChildrenOffset, TilesOffset;
             internal bool Valid;
@@ -277,18 +276,30 @@ namespace NeoCompose.Runtime
             internal NeoTimestamp now;
             internal NeoClient.FlatClone? clone;
             internal NeoTileGridLookupCache? Grid;
-            internal bool Expand(NeoClient client, ObjectMemberValue placed, string? requested, NeoScriptObject? local = null)
+            internal string?[]? ids;
+            internal int assigned = 1;
+
+            internal Dictionary<string, string> ExportFields()
             {
-                var fields = placed.Materialized!;
-                if (requested != null && fields.ContainsKey(requested))
+                var result = new Dictionary<string, string>(assigned);
+                foreach (var pair in layout.offsets)
+                    if (ids![pair.Value] is { } id)
+                        result.Add(pair.Key, id);
+                ids = null;
+                return result;
+            }
+
+            internal bool Expand(NeoClient client, ObjectMemberValue placed, string? requested, NeoScriptObject? local = null, bool departed = false)
+            {
+                if (requested != null && placed.StoredFieldId(requested, expand: false) != null)
                     return false;
                 if (clone != null)
-                    return clone.Expand(client, placed, requested);
+                    return clone.Expand(client, placed, requested, departed: departed);
                 if (requested == null && local == null)
-                    fields.EnsureCapacity(layout.fields.Count + 1);
+                    placed.Materialized!.EnsureCapacity(layout.fields.Count + 1);
                 foreach (var field in layout.fields)
                 {
-                    if (local != null ? field.slot < 0 : requested != null ? field.key != requested : fields.ContainsKey(field.key))
+                    if (local != null ? field.slot < 0 : requested != null ? field.key != requested : placed.StoredFieldId(field.key, expand: false) != null)
                         continue;
                     MemberValue child;
                     if (field.literal is { } literal)
@@ -317,14 +328,20 @@ namespace NeoCompose.Runtime
                         else
                             client.pendingFields.Add(child.id, nestedRoot);
                     }
-                    client.InstallPrivate(store, child);
-                    fields.Add(field.key, child.id);
-                    if (field.offset == layout.ChildrenOffset || field.offset == layout.TilesOffset)
+                    client.InstallPrivate(store, child, departed);
+                    if (ids != null)
+                    {
+                        ids[field.offset] = child.id;
+                        assigned++;
+                    }
+                    else
+                        placed.Materialized!.Add(field.key, child.id);
+                    if (!departed && (field.offset == layout.ChildrenOffset || field.offset == layout.TilesOffset))
                         Grid?.TrackPlacementField(placed, child.id, field.offset == layout.ChildrenOffset);
                     if (requested != null)
                         break;
                 }
-                return fields.Count == layout.fields.Count + 1;
+                return placed.StoredCount == layout.fields.Count + 1;
             }
         }
         internal static bool CreatePacked(NeoScriptObject local, NSGetterEvaluator.Context context, string containerId,
@@ -355,9 +372,16 @@ namespace NeoCompose.Runtime
                 classId = local.plan.classId,
                 containerId = containerId,
                 mapKey = key,
-                value = new Dictionary<string, string>(layout.InitialFieldCount) { { "Position", positionId } }
             };
-            var packed = new InlinePlacement { client = local.client, layout = layout, first = first, now = now };
+            var packed = new InlinePlacement
+            {
+                client = local.client,
+                layout = layout,
+                first = first,
+                now = now,
+                ids = new string?[layout.Count],
+            };
+            packed.ids[layout.PositionOffset] = positionId;
             local.attachedId = root.id;
             context.allocationTracker.Place(local);
             for (int i = 0; i < local.SlotCount; i++)
@@ -446,6 +470,7 @@ namespace NeoCompose.Runtime
                         CloneOffset = staging.children.Count > 0 ? Offset(staging.children[0].row.id) : 0,
                         Valid = empty
                     };
+                    shape.offsets.Add("Position", shape.PositionOffset);
                     // A layout describes one set of assigned slots in one schema.
                     // A computed default can depend on current state and must run normally.
                     foreach (var (_, member) in local.plan.runtimePlan.stored)
@@ -462,9 +487,9 @@ namespace NeoCompose.Runtime
                             shape.Valid = false;
                             break;
                         }
+                        shape.offsets.Add(name, offset);
                         if (local.plan.slotByKey.TryGetValue(name, out int slot) && local.State(slot) == NeoScriptObject.WrittenSlot)
                         {
-                            shape.InitialFieldCount++;
                             shape.fields.Add((name, member, offset, slot, null));
                         }
                         else if (staging.byId[id] is ObjectMemberValue || staging.byId[id] is ArrayMemberValue { value: { Length: > 0 } })

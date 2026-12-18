@@ -36,9 +36,9 @@ namespace NeoCompose.Runtime
             Asset,
         }
 
-        // Most departing rows are virtual defaults. Keep just the original
-        // row and its store until a hook actually reads one.
-        private readonly Dictionary<string, (NeoValueNode? node, MemberValue? row, NeoValueOwnership store)>
+        // Keep the two common layers directly, without building a node for
+        // every saved field and virtual default that no hook will read.
+        private readonly Dictionary<string, (NeoValueNode? node, MemberValue? save, MemberValue? row, NeoValueOwnership store)>
             departedNodes = new(StringComparer.Ordinal);
         private readonly Dictionary<string, Dictionary<string, string>> departedClassChildren = new(StringComparer.Ordinal);
         // Nodes made for a departed id's replacement. They stay out of
@@ -88,13 +88,13 @@ namespace NeoCompose.Runtime
                     !saveData.values.ContainsKey(id) && !sessionData.values.ContainsKey(id) && !data.values.ContainsKey(id)
                     && !userSource.userData.values.ContainsKey(id))
                 {
-                    departedNodes.TryAdd(id, (null, item.row, item.owner));
+                    departedNodes.TryAdd(id, (null, null, item.row, item.owner));
                     return true;
                 }
             }
             else if (node.session == null && node.save == null && node.user == null
                 && node.virtualRow is { IsRemoved: false } value && value is not ObjectMemberValue
-                && node.Asset(data) == null && departedNodes.TryAdd(id, (null, value, node.virtualOwnership)))
+                && node.Asset(data) == null && departedNodes.TryAdd(id, (null, null, value, node.virtualOwnership)))
             {
                 DropValueNode(node);
                 return true;
@@ -157,10 +157,10 @@ namespace NeoCompose.Runtime
                 return;
             if (previous is ObjectMemberValue && HasWorldKind(previous.classId, "object"))
                 scriptGridQueries?.CaptureDeparture(id);
-            if (session is null && save is null && user is null && asset is null)
-                departedNodes.Add(id, (null, virtualRow, virtualOwnership));
+            if (session is null && user is null && asset is null)
+                departedNodes.Add(id, (null, save, virtualRow, virtualOwnership));
             else
-                departedNodes.Add(id, (NeoValueNode.Departed(id, session, save, user, asset, virtualRow, virtualOwnership), null, default));
+                departedNodes.Add(id, (NeoValueNode.Departed(id, session, save, user, asset, virtualRow, virtualOwnership), null, null, default));
             // Sparse fields live in the replay's child map, not the stored
             // object row. Published maps are replaced, never mutated, so retain
             // this map with the rows until departure hooks finish.
@@ -190,8 +190,8 @@ namespace NeoCompose.Runtime
             var entry = departedNodes[id];
             if (entry.node is not null)
                 return entry.node;
-            var node = NeoValueNode.Departed(id, null, null, null, null, entry.row, entry.store);
-            departedNodes[id] = (node, null, default);
+            var node = NeoValueNode.Departed(id, null, entry.save, null, null, entry.row, entry.store);
+            departedNodes[id] = (node, null, null, default);
             return node;
         }
 

@@ -186,6 +186,11 @@ namespace NeoCompose.Runtime
             return false;
         }
 
+        private static bool StoresGeometryChild(ObjectMemberValue row, string id) =>
+            row.StoredFieldId(PositionKey, expand: false) == id
+            || row.StoredFieldId("PlacementTiles", expand: false) == id
+            || row.StoredFieldId("Children", expand: false) == id;
+
         /// <summary>
         /// <see cref="IsPlacementEdge"/> over committed rows, for a write
         /// with no plan. An array the placement index names counts as
@@ -198,14 +203,15 @@ namespace NeoCompose.Runtime
             MemberValue? parent = PeekValueRow(parentId);
             if (HasWorldKind(parent?.classId, "object"))
                 return parent is ObjectMemberValue owner
-                    && (ClassChildValueId(owner, PositionKey) == childId
-                    || ClassChildValueId(owner, "PlacementTiles") == childId
-                    || ClassChildValueId(owner, "Children") == childId);
+                    && (owner.inlineFields != null ? StoresGeometryChild(owner, childId)
+                        : ClassChildValueId(owner, PositionKey) == childId
+                        || ClassChildValueId(owner, "PlacementTiles") == childId
+                        || ClassChildValueId(owner, "Children") == childId);
             if (TryResolveVirtualPlacement(childId, out var placement)
                 && placement.parentValueId == parentId)
                 return true;
-            if (parent is ObjectMemberValue { value: { } fields })
-                return fields.ContainsValue(childId) || parent.classId is null && fields.ContainsKey(childId);
+            if (parent is ObjectMemberValue obj)
+                return obj.StoresChild(childId) || obj.classId is null && obj.HasField(childId);
             return parent is ArrayMemberValue;
         }
 

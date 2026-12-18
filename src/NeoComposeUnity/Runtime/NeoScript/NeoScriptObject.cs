@@ -330,7 +330,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         public bool IsReadOnly => true;
 
-        public bool ContainsKey(string key) => LiveRow()?.StoredFieldId(key) is not null;
+        public bool ContainsKey(string key) => LiveRow()?.HasField(key) == true;
 
         public bool TryGetValue(string key, out object? value)
         {

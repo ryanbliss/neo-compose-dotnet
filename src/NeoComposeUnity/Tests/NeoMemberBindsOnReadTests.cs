@@ -19,6 +19,17 @@ namespace NeoCompose.Tests
     /// </summary>
     public class NeoMemberBindsOnReadTests
     {
+        [Test]
+        public void ChangingMetadataOnAShadowLeavesTheSourceUntouched()
+        {
+            var source = new ObjectMemberValue { id = "original", instanceVariantId = "fall", value = new() };
+            var moved = source.WithContainer("moved");
+            moved.instanceVariantId = "winter";
+            Assert.AreEqual("fall", source.instanceVariantId);
+            source.instanceVariantId = null;
+            Assert.AreEqual("winter", moved.instanceVariantId);
+        }
+
         [TestCase(true, true)]
         [TestCase(false, true)]
         [TestCase(true, false)]

@@ -222,10 +222,7 @@ namespace NeoCompose.Runtime
                || node.Parent?.Link?.ListValueId != list || Lifecycle != null)
                 return false;
             plan.ValidatedObjectRemovalGrid = primitive.GridValueId;
-            plan.RemovedObjectEntries = new()
-            {
-                [list] = new() { id }
-            };
+            plan.RecordSingleRemoval(list, id);
             plan.AfterCommit(() =>
             {
                 primitive.Client.ForgetPlacementDependencies(this, id, node.PositionRowId, record!.placementDependencies);
