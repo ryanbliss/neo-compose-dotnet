@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.97.0] - 2026-12-18
+
+- Inside a generic class, `new Bag<List<T>>()` and other constructions that wrap the class's own `T` now close it over the instance, in member initializers, methods and delegates. Requires the matching Neo CLI, which stops rejecting these constructions.
+
 ## [0.96.1] - 2026-12-18
 
 - Half-offset SmartTiles now cover the original cells at shorelines, sparse edges and holes. Use `TileOffset = new(0.5, 0.5)` and fixed rules whose combined neighbor offsets are exactly right, up and up-right. Other offsets and rule layouts keep their existing behavior.

@@ -1,0 +1,36 @@
+{
+  "$comment": "#1423. A construction inside a generic class closes the class's parameter inside a composite type argument over the receiver's construction. `returns` and `persists` follow `source-parity.ts`.",
+  "source": [
+    "class Bag<T> { public List<T> Items = []; }",
+    "class Holder<T> {",
+    "  public Bag<List<T>> Lists = new Bag<List<T>>();",
+    "  public object Boxed = new Bag<List<T>>();",
+    "  public Bag<List<T>> Make() { return new Bag<List<T>>(); }",
+    "  public Bag<Dictionary<string, T>> Keyed() { return new(); }",
+    "  public object Mixed<U>() { return new Bag<(T, U)>(); }",
+    "  public object Captured() { NeoDelegate<object> make = () => new Bag<List<T>>(); return make(); }",
+    "}",
+    "class IntHolder : Holder<int> { }",
+    "class Outer<U> { public Holder<List<U>> H = new(); }",
+    "class Store { public static Holder<string> H = new(); }",
+    "class Probe {",
+    "  public static int Made() { Holder<string> h = new(); Bag<List<string>> b = h.Make(); b.Items.Add([\"a\", \"b\"]); return b.Items[0].Count; }",
+    "  public static string Closed() { Holder<string> h = new(); return $\"{h.Make() is Bag<List<string>>} {h.Boxed is Bag<List<int>>} {h.Boxed is Bag<List<string>>} {h.Keyed() is Bag<Dictionary<string, string>>}\"; }",
+    "  public static string Frames() { Holder<string> h = new(); return $\"{h.Mixed<int>() is Bag<(string, int)>} {h.Captured() is Bag<List<string>>}\"; }",
+    "  public static string Inherited() { IntHolder h = new(); Holder<List<string>> n = new(); return $\"{h.Make() is Bag<List<int>>} {n.Make() is Bag<List<List<string>>>}\"; }",
+    "  public static string Nested() { Outer<int> o = new(); return $\"{o.H.Make() is Bag<List<List<int>>>} {o.H.Boxed is Bag<List<List<int>>>} {o.H.Boxed is Bag<List<int>>}\"; }",
+    "  public static void StoredWrite() { Store.H.Lists = Store.H.Make(); Store.H.Lists.Items.Add([\"x\"]); Store.H.Boxed = Store.H.Keyed(); }",
+    "  public static string Stored() { return $\"{Store.H.Lists.Items[0][0]} {Store.H.Boxed is Bag<Dictionary<string, string>>}\"; }",
+    "}"
+  ],
+  "returns": {
+    "Made": 2,
+    "Closed": "True False True True",
+    "Frames": "True True",
+    "Inherited": "True True",
+    "Nested": "True True False"
+  },
+  "persists": {
+    "Stored": "x True"
+  }
+}
