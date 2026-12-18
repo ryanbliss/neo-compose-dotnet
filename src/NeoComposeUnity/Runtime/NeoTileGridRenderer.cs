@@ -711,6 +711,11 @@ namespace NeoCompose.Runtime
                 get; set;
             }
 
+            public bool HalfOffset;
+            public bool UsesCorners;
+            public bool HasOtherRules;
+            public Dictionary<Tilemap, Tilemap>? FringeMaps;
+
             public bool DidNotifyDestroying
             {
                 get; set;
@@ -931,8 +936,28 @@ namespace NeoCompose.Runtime
                         renderedTiles[tile.Cell] = tileBase;
                     }
                     renderedTilesByLayerId[layer.LayerId] = renderedTiles;
-                    SetTileBatch(tilemap, cells, tiles, count);
-                    if (registration.AdditionalMaps != null)
+                    if (registration.UsesCorners)
+                    {
+                        count = 0;
+                        var map = tilemap;
+                        foreach (var entry in CornerTiles(registration, renderedTiles))
+                        {
+                            if (entry.tile is null)
+                                continue;
+                            if (!ReferenceEquals(map, entry.map) || count == cells.Length)
+                            {
+                                SetTileBatch(map, cells, tiles, count);
+                                count = 0;
+                                map = entry.map;
+                            }
+                            cells[count] = (Vector3Int)entry.cell;
+                            tiles[count++] = entry.tile;
+                        }
+                        SetTileBatch(map, cells, tiles, count);
+                    }
+                    else
+                        SetTileBatch(tilemap, cells, tiles, count);
+                    if (!registration.UsesCorners && registration.AdditionalMaps != null)
                     {
                         var ordered = new TileBase[count];
                         foreach (var pair in registration.AdditionalMaps)
@@ -1167,18 +1192,41 @@ namespace NeoCompose.Runtime
                             continue;
 
                         EnsureSortingOrders(registration, tileBase);
+                        renderedTiles[tile.Cell] = tileBase;
+                        if (registration.HalfOffset)
+                            continue;
                         cells[count] = (Vector3Int)tile.Cell;
                         tiles[count++] = tileBase;
-                        renderedTiles[tile.Cell] = tileBase;
                         if (count == capacity || tilesThisFrame + count >= limit)
                             await FlushAsync(tilemap);
                     }
-                    await FlushAsync(tilemap);
+                    if (registration.HalfOffset)
+                    {
+                        var map = tilemap;
+                        foreach (var entry in CornerTiles(registration, renderedTiles))
+                        {
+                            token.ThrowIfCancellationRequested();
+                            if (entry.tile is not null && (!ReferenceEquals(map, entry.map) || count == capacity || tilesThisFrame + count >= limit))
+                            {
+                                await FlushAsync(map);
+                                map = entry.map;
+                            }
+                            if (tilesThisFrame >= limit || frameBudget.Elapsed.TotalMilliseconds >= budget)
+                                await YieldRenderFrameAsync();
+                            if (entry.tile is null)
+                                continue;
+                            cells[count] = (Vector3Int)entry.cell;
+                            tiles[count++] = entry.tile;
+                        }
+                        await FlushAsync(map);
+                    }
+                    else
+                        await FlushAsync(tilemap);
 
                     // A late order needs all earlier neighbors too. Stream the
                     // resolved cells under the same budget, without rehydrating
                     // the grid or issuing an unbounded backfill.
-                    if (registration.AdditionalMaps != null)
+                    if (!registration.HalfOffset && registration.AdditionalMaps != null)
                     {
                         foreach (var pair in registration.AdditionalMaps)
                         {
@@ -1370,6 +1418,12 @@ namespace NeoCompose.Runtime
             if (renderedTilesByLayerId.TryGetValue(layerId, out var renderedTiles))
             {
                 renderedTiles.Remove(cell);
+                if (registration.UsesCorners)
+                {
+                    RefreshCorners(registration, renderedTiles, cell, previous, null);
+                    CompressBounds(registration);
+                    return true;
+                }
             }
             tilemap.SetTile(position, null);
             SetOrderedTiles(registration, position, previous, null);
@@ -1504,6 +1558,11 @@ namespace NeoCompose.Runtime
                 renderedTiles[cell] = nextTile;
             }
 
+            if (registration.UsesCorners)
+            {
+                RefreshCorners(registration, renderedTiles, cell, previousTile, nextTile);
+                return;
+            }
             tilemap.SetTile(position, nextTile);
             SetOrderedTiles(registration, position, previousTile, nextTile);
             RefreshIfSmartTileChanged(tilemap, position, previousTile, nextTile);
@@ -2296,10 +2355,8 @@ namespace NeoCompose.Runtime
                 ValidateTileLayerTarget(layer, parent, target);
 
                 // Preserve the prefab anchor and the grid's logical cell coordinates.
-                if (layer is NeoGeneratedTileLayerValue authored)
-                {
-                    target.Tilemap.tileAnchor += (Vector3)authored.RenderTileOffset;
-                }
+                var offset = layer is NeoGeneratedTileLayerValue authored ? authored.RenderTileOffset : Vector2.zero;
+                target.Tilemap.tileAnchor += (Vector3)offset;
 
                 var renderer = target.Tilemap.GetComponent<TilemapRenderer>();
                 ApplySorting(renderer, layer.SortingLayerName, effectiveSortingOrder);
@@ -2313,6 +2370,7 @@ namespace NeoCompose.Runtime
                 var lifetime = target.Root.AddComponent<NeoTileLayerRenderTargetLifetime>();
                 lifetime.Initialize(() => OnTileLayerTargetDestroyed(registration));
 
+                registration.HalfOffset = offset.Equals(new Vector2(0.5f, 0.5f));
                 tileTargetsByLayerId[layer.LayerId] = registration;
                 tileTargetsByRoot[target.Root] = registration;
                 tileTargetsByTilemap[target.Tilemap] = registration;
@@ -3024,6 +3082,8 @@ namespace NeoCompose.Runtime
                 }
             }
             transientTileBases.Clear();
+            corners?.Release();
+            corners = null;
             orderedTiles.Clear();
             tileBasesByClassId.Clear();
             tileClasses.Clear();
@@ -3126,6 +3186,7 @@ namespace NeoCompose.Runtime
 
             public readonly string Id;
             public readonly bool Smart;
+            public bool? CornerRules;
 
             public TileClass(NeoClient client, string id, bool smart)
             {
@@ -3184,11 +3245,40 @@ namespace NeoCompose.Runtime
             }
         }
 
+        private static Tilemap CreateVisualMap(Tilemap primary, string name, int order)
+        {
+            var original = primary.GetComponent<TilemapRenderer>();
+            var child = new GameObject(name) { layer = primary.gameObject.layer };
+            child.transform.SetParent(primary.transform, false);
+            var map = child.AddComponent<Tilemap>();
+            map.tileAnchor = primary.tileAnchor;
+            map.orientation = primary.orientation;
+            map.orientationMatrix = primary.orientationMatrix;
+            map.color = primary.color;
+            map.animationFrameRate = primary.animationFrameRate;
+            var renderer = child.AddComponent<TilemapRenderer>();
+            renderer.enabled = original.enabled;
+            renderer.mode = original.mode;
+            renderer.sortOrder = original.sortOrder;
+            renderer.sharedMaterial = original.sharedMaterial;
+            renderer.maskInteraction = original.maskInteraction;
+            renderer.sortingLayerID = original.sortingLayerID;
+            renderer.sortingOrder = order;
+            return map;
+        }
+
         private void EnsureSortingOrders(
             TileLayerTargetRegistration registration,
             TileBase tile,
             Dictionary<Vector2Int, TileBase>? rendered = null)
         {
+            if (registration.HalfOffset)
+            {
+                if (IsCornerTile(tile))
+                    registration.UsesCorners = true;
+                else
+                    registration.HasOtherRules = true;
+            }
             if (tile is not NeoRuleTile smart || smart.AdditionalOrders.Count == 0)
                 return;
 
@@ -3209,24 +3299,11 @@ namespace NeoCompose.Runtime
                     group.sortingLayerID = original.sortingLayerID;
                     group.sortingOrder = original.sortingOrder;
                     original.sortingOrder = 0;
+                    if (registration.FringeMaps != null && registration.FringeMaps.TryGetValue(primary, out var fringe))
+                        fringe.GetComponent<TilemapRenderer>().sortingOrder = 0;
                 }
 
-                var child = new GameObject($"Smart tiles ({order})") { layer = primary.gameObject.layer };
-                child.transform.SetParent(primary.transform, false);
-                var map = child.AddComponent<Tilemap>();
-                map.tileAnchor = primary.tileAnchor;
-                map.orientation = primary.orientation;
-                map.orientationMatrix = primary.orientationMatrix;
-                map.color = primary.color;
-                map.animationFrameRate = primary.animationFrameRate;
-                var renderer = child.AddComponent<TilemapRenderer>();
-                renderer.enabled = original.enabled;
-                renderer.mode = original.mode;
-                renderer.sortOrder = original.sortOrder;
-                renderer.sharedMaterial = original.sharedMaterial;
-                renderer.maskInteraction = original.maskInteraction;
-                renderer.sortingLayerID = original.sortingLayerID;
-                renderer.sortingOrder = order;
+                var map = CreateVisualMap(primary, $"Smart tiles ({order})", order);
                 maps.Add(order, map);
 
                 // A live edit may introduce a new order.
@@ -3239,7 +3316,9 @@ namespace NeoCompose.Runtime
                 foreach (var pair in rendered)
                 {
                     cells[i] = (Vector3Int)pair.Key;
-                    tiles[i++] = OrderedTile(pair.Value, order);
+                    tiles[i++] = registration.UsesCorners
+                        ? ResolveCorner(new Corner(rendered, pair.Key), order)!
+                        : OrderedTile(pair.Value, order);
                 }
                 SetTileBatch(map, cells, tiles, cells.Length);
             }
@@ -3435,6 +3514,23 @@ namespace NeoCompose.Runtime
                 {
                     filling = null;
                     offsets.Clear();
+                }
+            }
+
+            // A pure corner layer explicitly updates its four affected anchors.
+            // Avoid RuleTile scanning every used tile and rebuilding its neighbor
+            // cache on each change in the set of clipped sprites.
+            internal void SetCorner(Tilemap map, Vector3Int position, TileBase? tile)
+            {
+                var previous = filling;
+                filling = map;
+                try
+                {
+                    map.SetTile(position, tile);
+                }
+                finally
+                {
+                    filling = previous;
                 }
             }
 
