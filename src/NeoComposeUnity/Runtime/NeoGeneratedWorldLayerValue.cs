@@ -224,8 +224,8 @@ namespace NeoCompose.Runtime
         internal NeoTileLayerRenderSnapshot GetRenderSnapshot() =>
             Binding.Primitive.GetTileLayerRenderSnapshot(LayerClassId);
 
-        internal IEnumerable<NeoTileProjection> EnumerateRenderTiles() =>
-            Binding.Primitive.EnumerateTileProjections(LayerClassId);
+        internal IEnumerable<NeoTileProjection> EnumerateRenderTiles(out int cellCount) =>
+            Binding.Primitive.EnumerateTileProjections(LayerClassId, out cellCount);
 
         protected NeoPlacementOutcome TrySetConstructedTile(Vector2Int cell, INeoValueReference tile)
         {
@@ -420,10 +420,10 @@ namespace NeoCompose.Runtime
             ReadOnlyNeoTileLayerRuntime runtime => runtime.GetRenderSnapshot(),
             _ => throw new InvalidOperationException($"Tile layer '{NeoDiagnostic.NameOf(layer)}' does not provide a render projection."),
         };
-        internal static IEnumerable<NeoTileProjection> EnumerateRenderTiles(IReadOnlyNeoTileLayerRuntime layer) => layer switch
+        internal static IEnumerable<NeoTileProjection> EnumerateRenderTiles(IReadOnlyNeoTileLayerRuntime layer, out int cellCount) => layer switch
         {
-            NeoGeneratedTileLayerValue generated => generated.EnumerateRenderTiles(),
-            ReadOnlyNeoTileLayerRuntime runtime => runtime.EnumerateRenderTiles(),
+            NeoGeneratedTileLayerValue generated => generated.EnumerateRenderTiles(out cellCount),
+            ReadOnlyNeoTileLayerRuntime runtime => runtime.EnumerateRenderTiles(out cellCount),
             _ => throw new InvalidOperationException($"Tile layer '{NeoDiagnostic.NameOf(layer)}' does not provide a render projection."),
         };
         internal static NeoTileProjection? GetTile(IReadOnlyNeoTileLayerRuntime layer, Vector2Int cell) => layer switch

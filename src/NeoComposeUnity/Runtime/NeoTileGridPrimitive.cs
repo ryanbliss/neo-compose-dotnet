@@ -667,8 +667,12 @@ namespace NeoCompose.Runtime
         internal virtual NeoTileLayerRenderSnapshot GetRenderSnapshot() =>
             new(GetTileProjections());
 
-        internal virtual IEnumerable<NeoTileProjection> EnumerateRenderTiles() =>
-            GetRenderSnapshot().Winners;
+        internal virtual IEnumerable<NeoTileProjection> EnumerateRenderTiles(out int cellCount)
+        {
+            var winners = GetRenderSnapshot().Winners;
+            cellCount = winners.Count;
+            return winners;
+        }
 
         internal virtual NeoTileProjection? GetTileProjection(Vector2Int cell) => null;
 
@@ -774,8 +778,8 @@ namespace NeoCompose.Runtime
         internal override NeoTileLayerRenderSnapshot GetRenderSnapshot() =>
             primitive.GetTileLayerRenderSnapshot(LayerId, ExpectedClassId);
 
-        internal override IEnumerable<NeoTileProjection> EnumerateRenderTiles() =>
-            primitive.EnumerateTileProjections(LayerId, ExpectedClassId);
+        internal override IEnumerable<NeoTileProjection> EnumerateRenderTiles(out int cellCount) =>
+            primitive.EnumerateTileProjections(LayerId, out cellCount, ExpectedClassId);
 
         public override IDisposable OnChanged(Action<NeoTileLayerChangedArgs> handler) =>
             primitive.OnTileLayerChanged(LayerId, handler);
@@ -1612,24 +1616,43 @@ namespace NeoCompose.Runtime
         internal virtual IReadOnlyList<NeoTileProjection> GetTileProjections(
             string layerId,
             string expectedTileFamilyClassId = "")
-            => new List<NeoTileProjection>(EnumerateTileProjections(layerId, expectedTileFamilyClassId));
-
-        // Resolve generated values as rendering consumes them, so the async
-        // renderer's frame budget covers hydration as well as tilemap writes.
-        internal IEnumerable<NeoTileProjection> EnumerateTileProjections(
-            string layerId, string expectedTileFamilyClassId = "")
         {
-            // Movement mutates the cache's inner candidate lists. Freeze the
-            // lightweight records before yielding; generated values remain lazy.
+            var tiles = EnumerateTileProjections(layerId, out int cellCount, expectedTileFamilyClassId);
+            var winners = new List<NeoTileProjection>(cellCount);
+            winners.AddRange(tiles);
+            return winners;
+        }
+
+        // Keep generated values lazy so the frame budget covers hydration.
+        internal IEnumerable<NeoTileProjection> EnumerateTileProjections(
+            string layerId, out int cellCount, string expectedTileFamilyClassId = "")
+        {
             var cells = LookupCache.TileCandidatesInCellOrder(layerId);
-            var snapshot = new NeoTilePlacementRecord[cells.Count][];
-            for (int i = 0; i < cells.Count; i++)
-                snapshot[i] = cells[i].ToArray();
-            foreach (var cellCandidates in snapshot)
+            cellCount = cells.Count;
+            return Enumerate();
+
+            IEnumerable<NeoTileProjection> Enumerate()
             {
-                var winner = ResolveWinner(layerId, cellCandidates, expectedTileFamilyClassId);
-                if (winner is not null)
-                    yield return winner;
+                // Movement can mutate candidate lists between frames. A lone
+                // record is immutable, so only conflicts need a separate copy.
+                var snapshot = new (NeoTilePlacementRecord? Single, NeoTilePlacementRecord[]? Candidates)[cells.Count];
+                for (int i = 0; i < cells.Count; i++)
+                {
+                    var candidates = cells[i];
+                    if (candidates.Count == 1)
+                        snapshot[i].Single = candidates[0];
+                    else
+                        snapshot[i].Candidates = candidates.ToArray();
+                }
+
+                foreach (var cell in snapshot)
+                {
+                    var winner = cell.Single != null
+                        ? ResolveRecord(layerId, cell.Single, expectedTileFamilyClassId)
+                        : ResolveWinner(layerId, cell.Candidates!, expectedTileFamilyClassId);
+                    if (winner is not null)
+                        yield return winner;
+                }
             }
         }
 

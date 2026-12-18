@@ -109,7 +109,8 @@ namespace NeoCompose.Tests
                 BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
             var expected = primitive.GetTileProjections(BackgroundLayerClassId)
                 .Select(tile => (tile.InstanceId, tile.Cell)).ToArray();
-            using var iterator = primitive.EnumerateTileProjections(BackgroundLayerClassId).GetEnumerator();
+            using var iterator = primitive.EnumerateTileProjections(BackgroundLayerClassId, out int cellCount).GetEnumerator();
+            Assert.AreEqual(expected.Length, cellCount);
             Assert.IsTrue(iterator.MoveNext());
             var actual = new List<(NeoTileInstanceId, Vector2Int)> { (iterator.Current.InstanceId, iterator.Current.Cell) };
             client.SetWritableValue(NeoValueOwnership.Save, new Vector3MemberValue

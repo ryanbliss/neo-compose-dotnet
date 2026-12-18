@@ -1134,7 +1134,8 @@ namespace NeoCompose.Runtime
                     int capacity = Math.Min(limit, (int)Math.Max(1, Math.Min(512, budget * 128)));
                     var cells = new Vector3Int[capacity];
                     var tiles = new TileBase[capacity];
-                    var renderedTiles = new Dictionary<Vector2Int, TileBase>();
+                    var projections = NeoWorldLayerRuntimeSupport.EnumerateRenderTiles(layer, out int cellCount);
+                    var renderedTiles = new Dictionary<Vector2Int, TileBase>(cellCount);
                     int count = 0;
                     double lastSubmission = 0;
 
@@ -1156,7 +1157,7 @@ namespace NeoCompose.Runtime
                         count = 0;
                     }
 
-                    foreach (var tile in NeoWorldLayerRuntimeSupport.EnumerateRenderTiles(layer))
+                    foreach (var tile in projections)
                     {
                         token.ThrowIfCancellationRequested();
                         if (tilesThisFrame >= limit || frameBudget.Elapsed.TotalMilliseconds >= budget)
