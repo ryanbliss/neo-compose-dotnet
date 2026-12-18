@@ -275,6 +275,30 @@ namespace NeoCompose.Runtime
             }
         }
 
+        // A transaction can retire many virtual defaults together. Keep one
+        // larger buffer apart from small queries so they stay cheap to clear.
+        private HashSet<string>? bulkChanges;
+
+        private HashSet<string> RentChanges(int count)
+        {
+            if (count <= 64)
+                return primitive.Client.RentIdSet();
+            var ids = bulkChanges;
+            bulkChanges = null;
+            return ids ?? new HashSet<string>(count, StringComparer.Ordinal);
+        }
+
+        private void ReturnChanges(HashSet<string> ids, int count)
+        {
+            if (count <= 64)
+                primitive.Client.ReturnIdSet(ids);
+            else if (count <= 2048 && bulkChanges is null)
+            {
+                ids.Clear();
+                bulkChanges = ids;
+            }
+        }
+
         private void InvalidatePublishedValues(
             IReadOnlyCollection<(NeoValueOwnership ownership, string valueId)> changed,
             NeoWritePlan plan)
@@ -292,7 +316,7 @@ namespace NeoCompose.Runtime
                 ApplyTileConversions(conversions);
                 return;
             }
-            HashSet<string> ids = primitive.Client.RentIdSet();
+            HashSet<string> ids = RentChanges(changed.Count);
             try
             {
                 foreach (var value in changed)
@@ -302,7 +326,7 @@ namespace NeoCompose.Runtime
             }
             finally
             {
-                primitive.Client.ReturnIdSet(ids);
+                ReturnChanges(ids, changed.Count);
             }
         }
 
@@ -438,6 +462,15 @@ namespace NeoCompose.Runtime
             return false;
         }
 
+        // HashSet.Overlaps takes IEnumerable and boxes an enumerator per layer.
+        private static bool Overlaps(HashSet<string> dependencies, HashSet<string> changed)
+        {
+            foreach (var id in changed)
+                if (dependencies.Contains(id))
+                    return true;
+            return false;
+        }
+
         private static void InvalidateDependents<TIndex>(
             Dictionary<string, TIndex> indexes,
             Dictionary<string, TIndex> changedIndexes,
@@ -447,7 +480,7 @@ namespace NeoCompose.Runtime
             List<string>? stale = null;
             foreach (var pair in indexes)
             {
-                if (!pair.Value.DependencyIds.Overlaps(valueIds))
+                if (!Overlaps(pair.Value.DependencyIds, valueIds))
                     continue;
                 stale ??= new List<string>();
                 stale.Add(pair.Key);
@@ -517,7 +550,7 @@ namespace NeoCompose.Runtime
             if (changedTileLayers.Count == 0 && changedObjectLayers.Count == 0 && convertedTileCells.Count == 0
                 && refreshedObjects is not { Count: not 0 })
                 return;
-            HashSet<string> changedIds = primitive.Client.RentIdSet();
+            HashSet<string> changedIds = RentChanges(changed.Count);
             try
             {
                 foreach (var value in changed)
@@ -526,7 +559,7 @@ namespace NeoCompose.Runtime
             }
             finally
             {
-                primitive.Client.ReturnIdSet(changedIds);
+                ReturnChanges(changedIds, changed.Count);
             }
         }
 

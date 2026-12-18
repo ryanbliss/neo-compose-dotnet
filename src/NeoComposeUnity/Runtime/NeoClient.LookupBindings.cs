@@ -38,6 +38,24 @@ namespace NeoCompose.Runtime
             }
         }
 
+        private bool indexVirtualBindings;
+
+        private Dictionary<string, HashSet<string>> VirtualBindings()
+        {
+            if (!indexVirtualBindings)
+            {
+                foreach (var pair in virtualClassPlacementByChildId)
+                {
+                    var key = pair.Value.member.id;
+                    if (!virtualLookupBindingsByMember.TryGetValue(key, out var bindings))
+                        virtualLookupBindingsByMember[key] = bindings = new(StringComparer.Ordinal);
+                    bindings.Add(pair.Key);
+                }
+                indexVirtualBindings = true;
+            }
+            return virtualLookupBindingsByMember;
+        }
+
         private void RemoveVirtualLookupBinding(string memberId, string childId)
         {
             if (virtualLookupBindingsByMember.TryGetValue(memberId, out var bindings))
@@ -88,8 +106,8 @@ namespace NeoCompose.Runtime
                         if (!Accept(row.value![key]))
                             return false;
             }
-            if (virtualLookupBindingsByMember.TryGetValue(memberId, out var virtualIds)
-                || AttachedUserClient?.virtualLookupBindingsByMember.TryGetValue(memberId, out virtualIds) == true)
+            if (VirtualBindings().TryGetValue(memberId, out var virtualIds)
+                || AttachedUserClient?.VirtualBindings().TryGetValue(memberId, out virtualIds) == true)
                 foreach (string id in virtualIds)
                     if (TryResolveVirtualPlacement(id, out var placement)
                         && ResolveValueRow(placement.parentValueId) is ObjectMemberValue parent && !parent.IsRemoved)

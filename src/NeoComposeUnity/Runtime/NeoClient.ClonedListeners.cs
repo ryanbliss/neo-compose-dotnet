@@ -102,14 +102,16 @@ namespace NeoCompose.Runtime
         private void PrepareCopiedListeners(NeoWritePlan plan)
         {
             // Snapshot changed carriers because marking an adoption stages its row.
-            var carriers = new List<(NeoValueOwnership scope, MemberValue row)>();
+            List<(NeoValueOwnership scope, MemberValue row)>? carriers = null;
             foreach (var row in plan.Rows)
                 if (row.Key.ownership == PersistedOwnership && row.Value is
                     {
                         IsRemoved: false,
                         copiedChangeListeners: not null, copiedListenersAdopted: false
                     })
-                    carriers.Add((row.Key.ownership, row.Value));
+                    (carriers ??= new()).Add((row.Key.ownership, row.Value));
+            if (carriers is null)
+                return;
             var roots = new Dictionary<(NeoValueOwnership scope, string id), string>();
             foreach (var carrier in carriers)
             {

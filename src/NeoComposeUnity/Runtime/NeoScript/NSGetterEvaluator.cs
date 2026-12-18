@@ -521,15 +521,18 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (detachedEntries is { Count: > 0 })
             {
-                var removal = new NeoWritePlan(client);
+                NeoWritePlan? removal = null;
                 foreach (var entry in detachedEntries)
                 {
                     var (store, member, tombstone) = entry.Value;
+                    if (client.RetireLater(entry.Key, store, member, tombstone))
+                        continue;
+                    removal ??= new NeoWritePlan(client);
                     if (removal.Resolve(store, entry.Key) is { containerId: null }
                         && !client.TryFindOwnedParent(store, entry.Key, out _))
                         client.StageOwnedRemoval(removal, store, entry.Key, member, tombstone);
                 }
-                if (removal.Rows.Count != 0)
+                if (removal is not null && removal.Rows.Count != 0)
                     removal.Commit();
                 detachedEntries = null;
             }

@@ -183,15 +183,21 @@ namespace NeoCompose.Tests
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             foreach (string name in ReplayState)
             {
-                FieldInfo field = typeof(NeoClient).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!;
+                // Keep the row and owner sections comparable to earlier replay digests.
+                string source = name == "virtualValueOwnership" ? "virtualValues" : name;
+                FieldInfo field = typeof(NeoClient).GetField(source, BindingFlags.Instance | BindingFlags.NonPublic)!;
                 foreach (DictionaryEntry entry in (IDictionary)field.GetValue(client)!)
                 {
-                    string line = $"{name}\n{entry.Key}\n{Text(entry.Value!)}\n";
+                    object value = entry.Value!;
+                    if (value is ValueTuple<MemberValue, NeoValueOwnership> stored)
+                        value = name == "virtualValues" ? stored.Item1 : stored.Item2;
+                    string text = Text(value);
+                    string line = $"{name}\n{entry.Key}\n{text}\n";
                     line = Timestamp.Replace(VersionFourId.Replace(line, Numbered), Settled);
                     hash.AppendData(Encoding.UTF8.GetBytes(line));
-                    string held = entry.Value is HashSet<string> ids
+                    string held = value is HashSet<string> ids
                         ? string.Join(",", ids.Select(id => VersionFourId.Replace(id, Unnumbered)).OrderBy(id => id, StringComparer.Ordinal))
-                        : VersionFourId.Replace(Text(entry.Value!), Unnumbered);
+                        : VersionFourId.Replace(text, Unnumbered);
                     content.Add(Timestamp.Replace($"{name}\n{VersionFourId.Replace(entry.Key.ToString()!, Unnumbered)}\n{held}\n", Settled));
                 }
             }

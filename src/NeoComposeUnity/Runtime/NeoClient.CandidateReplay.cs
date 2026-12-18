@@ -25,6 +25,19 @@ namespace NeoCompose.Runtime
         {
             if (!virtualInstanceReplayReady || isReplayingVirtualInstance)
                 return null;
+            // Clearing only the container does not change constructor inputs.
+            if (plan.DetachedObjects is { Count: 1 } detached && plan.Rows.Count == 1
+                && plan.Bindings.Count == 0 && preparedVariant is null && plan.ClonedGraphs is null
+                && CurrentChangeSource != NeoChangeSource.External)
+            {
+                foreach (var pair in plan.Rows)
+                    if (detached.TryGetValue(pair.Key.id, out var row) && ReferenceEquals(row, pair.Value)
+                        && TryGetCommittedOwnership(pair.Key.id, out var previousStore) && previousStore == pair.Key.ownership
+                        && TryGetCommittedValue(pair.Key.ownership, pair.Key.id, out MemberValue? previous)
+                        && previous is ObjectMemberValue source && row is ObjectMemberValue next
+                        && ReferenceEquals(source.value, next.value) && !ChangesConstruction(source, next))
+                        return null;
+            }
             Queue<string> pending = RentIdQueue();
             HashSet<string> visited = RentIdSet();
             try
@@ -441,7 +454,7 @@ namespace NeoCompose.Runtime
             if (virtualValueIdsByRoot.TryGetValue(root.id, out var values))
                 foreach (string id in values)
                     if (candidate.Values.TryGetValue(id, out var proposed)
-                        && virtualValues.TryGetValue(id, out var current) && !ReplayRowsEqual(current, proposed))
+                        && VirtualRow(id, out var current) && !ReplayRowsEqual(current, proposed))
                         return false;
             return true;
         }
@@ -606,7 +619,7 @@ namespace NeoCompose.Runtime
                     return;
                 if (candidate.ReplacedConstructionRoots.Contains(id)
                     && candidate.Plan.Resolve(id) is ObjectMemberValue nextRoot
-                    && virtualValues.TryGetValue(id, out var previousRoot)
+                    && VirtualRow(id, out var previousRoot)
                     && nextRoot.classId == previousRoot.classId)
                     return;
                 // A local variant change preserves views of the same identity.
@@ -624,11 +637,10 @@ namespace NeoCompose.Runtime
             {
                 string id = pair.Key;
                 if (candidate.HiddenVirtualIds.Contains(id)
-                    && virtualValueOwnership.TryGetValue(id, out var previousOwner)
-                    && previousOwner == candidate.Ownership[id]
                     && virtualValues.TryGetValue(id, out var previous)
-                    && previous.containerId == pair.Value.containerId
-                    && NeoSemanticJson.MemberRowsEqual(previous, pair.Value, ignorePlacement: true))
+                    && previous.owner == candidate.Ownership[id]
+                    && previous.row.containerId == pair.Value.containerId
+                    && NeoSemanticJson.MemberRowsEqual(previous.row, pair.Value, ignorePlacement: true))
                     continue;
                 changes.Add(id);
             }
@@ -648,12 +660,12 @@ namespace NeoCompose.Runtime
             foreach (string id in candidate.ChangedDefaults!)
             {
                 changed.Add((candidate.Ownership[id], id));
-                if (candidate.HiddenVirtualIds.Contains(id) && virtualValueOwnership.TryGetValue(id, out var old))
+                if (candidate.HiddenVirtualIds.Contains(id) && VirtualOwner(id, out var old))
                     changed.Add((old, id));
             }
             foreach (string id in candidate.HiddenVirtualIds)
             {
-                if (candidate.Values.ContainsKey(id) || !virtualValueOwnership.TryGetValue(id, out var oldOwnership))
+                if (candidate.Values.ContainsKey(id) || !VirtualOwner(id, out var oldOwnership))
                     continue;
                 // The plan is installed. A surviving stored selection hides
                 // its old default, so retiring that default changes nothing.
@@ -708,7 +720,7 @@ namespace NeoCompose.Runtime
             : userSource.userData.values.TryGetValue(id, out var user) ? user
             : data.values.TryGetValue(id, out var asset) ? asset
             : candidate.Values.TryGetValue(id, out var replayed) ? replayed
-            : !candidate.HiddenVirtualIds.Contains(id) && virtualValues.TryGetValue(id, out var kept) ? kept
+            : !candidate.HiddenVirtualIds.Contains(id) && VirtualRow(id, out var kept) ? kept
             : null;
 
         internal bool HasVirtualValue(string id) => TryResolveVirtualValue(id, out _);
@@ -729,8 +741,8 @@ namespace NeoCompose.Runtime
                     return false;
                 }
             }
-            return virtualValues.TryGetValue(id, out value)
-                || AttachedUserClient?.virtualValues.TryGetValue(id, out value) == true;
+            return VirtualRow(id, out value)
+                || AttachedUserClient?.VirtualRow(id, out value) == true;
         }
 
         private bool TryResolveVirtualOwnership(string id, out NeoValueOwnership ownership)
@@ -749,8 +761,8 @@ namespace NeoCompose.Runtime
                     return false;
                 }
             }
-            return virtualValueOwnership.TryGetValue(id, out ownership)
-                || AttachedUserClient?.virtualValueOwnership.TryGetValue(id, out ownership) == true;
+            return VirtualOwner(id, out ownership)
+                || AttachedUserClient?.VirtualOwner(id, out ownership) == true;
         }
 
         private bool TryResolveVirtualPlacement(string id, [NotNullWhen(true)] out VirtualClassPlacement? placement)

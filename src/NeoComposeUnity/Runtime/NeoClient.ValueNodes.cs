@@ -175,17 +175,18 @@ namespace NeoCompose.Runtime
         /// </summary>
         private bool TryGetVirtualRow(string id, out MemberValue? row, out NeoValueOwnership ownership)
         {
-            if (virtualValues.TryGetValue(id, out row))
+            if (virtualValues.TryGetValue(id, out var entry))
             {
-                virtualValueOwnership.TryGetValue(id, out ownership);
+                (row, ownership) = entry;
                 return true;
             }
-            if (!ReferenceEquals(userSource, this) && userSource.virtualValues.TryGetValue(id, out row))
+            if (!ReferenceEquals(userSource, this) && userSource.VirtualRow(id, out row))
             {
                 ownership = NeoValueOwnership.User;
                 return true;
             }
             ownership = default;
+            row = null;
             return false;
         }
 
@@ -211,7 +212,7 @@ namespace NeoCompose.Runtime
             NodeRevision++;
             if (!valueNodes.TryGetValue(id, out var node))
                 return;
-            if (row is null && !ReferenceEquals(userSource, this) && userSource.virtualValues.TryGetValue(id, out row))
+            if (row is null && !ReferenceEquals(userSource, this) && userSource.VirtualRow(id, out row))
                 ownership = NeoValueOwnership.User;
             node.virtualRow = row;
             node.virtualOwnership = row is null ? default : ownership;

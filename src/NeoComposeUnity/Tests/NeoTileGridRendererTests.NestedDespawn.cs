@@ -24,6 +24,112 @@ namespace NeoCompose.Tests
             }
         }
 
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        public void TransactionReclaimsDepartedRowsTogether(bool saveInside, bool fail)
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            ((ListMember)data.members["tile-layer-link-tiles-member"]).ListKind = NeoListKind.Unordered;
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid",
+                BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            var link = new TestTileLayerLink(client, (NeoMemberClass)NeoMember.CreateWritable(client,
+                new ClassMember { id = "link", kind = MemberKind.Class, DeclaredClassId = TileLayerLinkClassId },
+                "background-link", NeoValueOwnership.Save), false);
+            string Place(int x)
+            {
+                var tile = new TestTile(client, NeoGeneratedTypesSupport.CreateWritableClassValue(client,
+                    TileClassId, Array.Empty<NeoGeneratedConstructorValue>()), false);
+                Assert.That(link.TrySet(new Vector2Int(x, 90), tile).Ok, Is.True);
+                return tile.valueId!;
+            }
+            void Remove(string id)
+            {
+                var context = client.CreateGetterContext(NeoValueOwnership.Save);
+                NeoValueNode? held = null;
+                var receiver = NSGetterEvaluator.ReadReference(id, false, ref held, context);
+                client.EnterScriptWrites();
+                context.allocationTracker.EnterExecution();
+                client.ActiveScriptContext = context;
+                try
+                {
+                    Assert.That(new NeoLayerQuery(client, link, true, true, context).ContainsId(id, remove: true), Is.True);
+                }
+                finally
+                {
+                    client.ActiveScriptContext = null;
+                    context.allocationTracker.ExitExecution(client, context, default);
+                    client.ExitScriptWrites();
+                }
+                GC.KeepAlive(receiver);
+            }
+
+            string first = Place(80);
+            string second = Place(81);
+            string third = Place(82);
+            var moved = new TestTile(client, NeoGeneratedTypesSupport.CreateWritableClassValue(client,
+                TileClassId, Array.Empty<NeoGeneratedConstructorValue>()), false);
+            Assert.That(link.TrySet(new Vector2Int(83, 90), moved).Ok, Is.True);
+            string movedId = moved.valueId!;
+            var destination = new Vector2Int(84, 90);
+            int reclaimed = 0;
+            int reentered = 0;
+            client.OnWritableValuesPublished += (_, plan) =>
+            {
+                if (!plan.Rows.TryGetValue((NeoValueOwnership.Save, first), out var row) || row is not null)
+                    return;
+                reclaimed++;
+                Assert.That(plan.Rows.ContainsKey((NeoValueOwnership.Save, second)), Is.True);
+            };
+            client.OnSaveValueChanged += id =>
+            {
+                if (id == first && !client.saveValues.ContainsKey(first))
+                {
+                    reentered++;
+                    client.RunTransaction(() => Remove(third));
+                }
+            };
+            void Swing()
+            {
+                client.RunTransaction(() => Remove(first));
+                Remove(second);
+                Remove(movedId);
+                Assert.That(link.TrySet(destination, moved).Ok, Is.True);
+                Assert.That(grid.LookupCache.TileCandidatesAt(BackgroundLayerClassId, new Vector2Int(80, 90))
+                    .Any(candidate => candidate.PlacementValueId == first), Is.False);
+                Assert.That(reclaimed, Is.Zero);
+                if (saveInside)
+                {
+                    // A pending RemoveWhere can publish another removal during capture.
+                    string last = Place(85);
+                    var pending = new PendingSetRemovals(client, new[] { "key" }, _ => Remove(last), ownsEntries: false);
+                    pending.Remove("key");
+                    var saved = JObject.Parse(client.SerializeSaveData())["values"]!;
+                    Assert.That(saved[last], Is.Null);
+                    Assert.That(client.saveValues.ContainsKey(last), Is.False);
+                    Assert.That(saved[first], Is.Null);
+                    Assert.That(saved[second], Is.Null);
+                    Assert.That(saved[third], Is.Null);
+                    Assert.That(client.saveValues.ContainsKey(third), Is.False);
+                    Assert.That(reclaimed, Is.EqualTo(1));
+                }
+                if (fail)
+                    throw new InvalidOperationException("end of swing");
+            }
+            if (fail)
+                Assert.That(() => client.RunTransaction(Swing), Throws.InvalidOperationException.With.Message.EqualTo("end of swing"));
+            else
+                client.RunTransaction(Swing);
+            Assert.That(reclaimed, Is.EqualTo(1));
+            Assert.That(reentered, Is.EqualTo(1));
+            Assert.That(grid.LookupCache.TileCandidatesAt(BackgroundLayerClassId, destination)
+                .Single().PlacementValueId, Is.EqualTo(movedId));
+            Assert.That(client.saveValues.ContainsKey(movedId), Is.True);
+            foreach (string id in new[] { first, second, third })
+                Assert.That(client.saveValues.ContainsKey(id), Is.False);
+        }
+
         [Test]
         public void RemovedTileRemainsReadableUntilScriptExit([Values] bool replace, [Values] bool unordered)
         {

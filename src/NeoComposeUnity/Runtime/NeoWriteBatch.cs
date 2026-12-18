@@ -1476,7 +1476,7 @@ namespace NeoCompose.Runtime
             {
                 scriptChangeBatchOpen = true;
                 BeginChangeBatch();
-                HoldGetterChanges();
+                BeginWorldWrites();
             }
         }
 
@@ -1503,7 +1503,7 @@ namespace NeoCompose.Runtime
                 scriptChangeBatchOpen = false;
                 try
                 {
-                    ReleaseGetterChanges();
+                    FinishWorldWrites();
                 }
                 finally
                 {
