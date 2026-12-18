@@ -658,16 +658,26 @@ namespace NeoCompose.Runtime
             foreach (var row in candidate.Ownership)
                 if (!candidate.HiddenVirtualIds.Contains(row.Key))
                     changed.Add((row.Value, row.Key));
+            // A single-root variant often changes only leaf values. No
+            // neighbouring replay can claim a child while we retain its links.
+            bool retainLinks = false;
             foreach (string root in candidate.AffectedRoots)
-                if (!candidate.RetainedRoots.Contains(root))
-                    ClearVirtualInstanceRoot(root, candidate.RehomedRoots.Contains(root)
-                        ? null : candidate.Expansions.GetValueOrDefault(root));
+            {
+                if (candidate.RetainedRoots.Contains(root))
+                    continue;
+                var replacement = candidate.RehomedRoots.Contains(root)
+                    ? null : candidate.Expansions.GetValueOrDefault(root);
+                retainLinks = replacement is not null && candidate.AffectedRoots.Count == 1
+                    && candidate.Expansions.Count == 1 && replacement.Nested.Count == 0
+                    && replacement.Boundary is null && StillHolds(replacement);
+                ClearVirtualInstanceRoot(root, replacement, retainLinks);
+            }
             // Candidate expansions already include their nested boundaries.
             foreach (PreparedVirtualExpansion expansion in candidate.Expansions.Values)
                 if (candidate.RehomedRoots.Contains(expansion.Root.id))
                     InstallRehomedExpansion(expansion);
                 else
-                    InstallVirtualExpansion(expansion, includeNested: false);
+                    InstallVirtualExpansion(expansion, includeNested: false, changed: changed, retainLinks: retainLinks);
             foreach (string root in candidate.AffectedRoots)
                 if (!candidate.RetainedRoots.Contains(root))
                     foreach (NeoMember node in IndexedNodes(root))

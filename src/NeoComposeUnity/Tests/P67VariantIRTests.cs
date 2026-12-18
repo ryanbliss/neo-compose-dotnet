@@ -632,10 +632,12 @@ namespace NeoCompose.Tests
                     Reference(targetId),
                     VariantRef(WidgetClassId, "variant-plain")))),
                 ctx);
-            int before = client.VirtualClassChildrenEpoch;
+            int links = client.VirtualClassChildrenEpoch;
+            int before = client.VirtualReplayCount;
             ApplyPlain();
-            int replayed = client.VirtualClassChildrenEpoch;
-            Assert.AreNotEqual(before, replayed, "moving to a new variant replays the root");
+            int replayed = client.VirtualReplayCount;
+            Assert.Greater(replayed, before, "moving to a new variant replays the root");
+            Assert.AreEqual(links, client.VirtualClassChildrenEpoch, "the existing child ids still resolve");
             Assert.AreEqual("plain", ReadRowLabel(client, targetId));
             int sessionRows = client.sessionValues.Count;
             int changes = 0;
@@ -643,7 +645,7 @@ namespace NeoCompose.Tests
 
             ApplyPlain();
 
-            Assert.AreEqual(replayed, client.VirtualClassChildrenEpoch, "re-applying replays nothing");
+            Assert.AreEqual(replayed, client.VirtualReplayCount, "re-applying replays nothing");
             Assert.AreEqual(0, changes, "an unchanged re-application publishes nothing");
             Assert.AreEqual("plain", ReadRowLabel(client, targetId));
             Assert.AreEqual(sessionRows, client.sessionValues.Count);
@@ -682,14 +684,16 @@ namespace NeoCompose.Tests
                     VariantRef(WidgetClassId, "variant-lookup"),
                     Reference("value-target")))),
                 ctx);
-            int before = client.VirtualClassChildrenEpoch;
+            int links = client.VirtualClassChildrenEpoch;
+            int before = client.VirtualReplayCount;
             ApplyLookup();
-            int replayed = client.VirtualClassChildrenEpoch;
-            Assert.AreNotEqual(before, replayed, "moving to a new variant replays the root");
+            int replayed = client.VirtualReplayCount;
+            Assert.Greater(replayed, before, "moving to a new variant replays the root");
+            Assert.AreEqual(links, client.VirtualClassChildrenEpoch, "the existing child ids still resolve");
 
             ApplyLookup();
 
-            Assert.AreEqual(replayed, client.VirtualClassChildrenEpoch, "re-applying replays nothing");
+            Assert.AreEqual(replayed, client.VirtualReplayCount, "re-applying replays nothing");
             Assert.AreEqual("target", ReadRowLabel(client, targetId));
         }
 

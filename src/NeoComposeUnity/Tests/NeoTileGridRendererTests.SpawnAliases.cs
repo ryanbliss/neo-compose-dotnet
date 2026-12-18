@@ -15,6 +15,107 @@ namespace NeoCompose.Tests
     public partial class NeoTileGridRendererTests
     {
         [Test]
+        public void NestedPlacementPlansKeepTheirRowsAndReleaseTheirOptions()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            var key = (NeoValueOwnership.Session, "entry");
+            using (var outer = new NeoWritePlan.Immediate(client))
+            {
+                outer.Plan.Remove(key.Item1, key.Item2, silent: true);
+                using (var inner = new NeoWritePlan.Immediate(client))
+                {
+                    Assert.IsEmpty(inner.Plan.Rows);
+                    Assert.IsFalse(inner.Plan.IsSilent(key));
+                    inner.Plan.Remove(key.Item1, key.Item2);
+                }
+                Assert.IsTrue(outer.Plan.Rows.ContainsKey(key));
+                Assert.IsTrue(outer.Plan.IsSilent(key));
+            }
+            using var next = new NeoWritePlan.Immediate(client);
+            Assert.IsEmpty(next.Plan.Rows);
+            Assert.IsFalse(next.Plan.IsSilent(key));
+        }
+
+        [Test]
+        public void UnslottedFieldsLeaveScalarReadsLocalUntilAListEscapes()
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            data.members["art"] = new SpriteMember { id = "art", name = "Art", kind = MemberKind.Sprite };
+            data.classes[ObjectClassId].schema["Art"] = "art";
+            ((ListMember)data.members["object-children-member"]).defaultValue =
+                new ArrayMemberValueBase { value = Array.Empty<string>() };
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var ctx = new NSGetterEvaluator.Context(client, null, null);
+            var layout = NeoGeneratedTypesSupport.ResolveDetachedClassPlan(client, ObjectClassId)!;
+            var local = NeoGeneratedTypesSupport.CreateDetached(layout,
+                Array.Empty<NeoGeneratedTypesSupport.RuntimeConstructorField>(), ctx)!;
+            Assert.AreEqual(true, ReadField(local, ctx, "Enabled"));
+            Assert.IsNull(local.attachedId);
+            Assert.IsNotNull(ReadField(local, ctx, "Children"));
+            Assert.IsNotNull(local.attachedId);
+        }
+
+        [Test]
+        public void LocalSpawnKeepsSessionPositionAndItsHeight()
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            AddPlacementResultSchema(data);
+            var position = (Vector3Member)data.members["object-position-member"];
+            position.DeclaredStorage = NeoMemberStorage.Session;
+            position.defaultValue = new Vector3MemberValueBase { value = new NeoVector3Value { z = 7 } };
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            client.RegisterGeneratedClassFactories(BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            var ctx = new NSGetterEvaluator.Context(client, null, null, valueOwnership: NeoValueOwnership.Session);
+            var layout = NeoGeneratedTypesSupport.ResolveDetachedClassPlan(client, ObjectClassId)!;
+            var local = new NeoScriptObject(client, layout, ctx.allocationTracker);
+            var link = WritableObjectLink(client, "objects-link");
+
+            Assert.IsTrue(NeoLayerLinkRuntime.TryInvoke(NeoLayerLinkRuntime.TrySpawnId, link,
+                new object?[] { new Vector2Int(80, 90), local }, ctx, out _));
+
+            var root = (ObjectMemberValue)client.ResolveValueRow(local.attachedId!)!;
+            string id = root.value!["Position"];
+            Assert.IsTrue(client.HasWritableValue(NeoValueOwnership.Session, id));
+            Assert.IsFalse(client.HasWritableValue(NeoValueOwnership.Save, id));
+            Assert.AreEqual(80d, ReadField(local, ctx, "Position", "x"));
+            Assert.AreEqual(7d, ReadField(local, ctx, "Position", "z"));
+        }
+
+        [Test]
+        public void LocalSpawnAttachesOnlyOnSuccessAndPublishesDirectlyToSave()
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            AddPlacementResultSchema(data);
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            client.RegisterGeneratedClassFactories(BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            var ctx = new NSGetterEvaluator.Context(client, null, null, valueOwnership: NeoValueOwnership.Session);
+            var layout = NeoGeneratedTypesSupport.ResolveDetachedClassPlan(client, ObjectClassId)!;
+            Assert.IsTrue(layout.directPlacement);
+            var local = new NeoScriptObject(client, layout, ctx.allocationTracker);
+            var link = WritableObjectLink(client, "objects-link");
+            var abandoned = new NeoWritePlan(client);
+            string tentative = NeoGeneratedTypesSupport.StageLocalPlacement(local, abandoned, ctx);
+            Assert.IsFalse(client.HasWritableValue(NeoValueOwnership.Session, tentative));
+            Assert.IsFalse(client.HasWritableValue(NeoValueOwnership.Save, tentative));
+            Assert.IsNull(local.attachedId);
+
+            var removed = new HashSet<string>();
+            client.OnWritableValuesPublished += (_, plan) =>
+            {
+                foreach (var row in plan.Rows)
+                    if (row.Key.ownership == NeoValueOwnership.Session && row.Value is null)
+                        removed.Add(row.Key.id);
+            };
+            Assert.IsTrue(NeoLayerLinkRuntime.TryInvoke(NeoLayerLinkRuntime.TrySpawnId, link,
+                new object?[] { new Vector2Int(80, 90), local }, ctx, out _));
+            Assert.IsNotNull(local.attachedId);
+            Assert.IsEmpty(removed);
+            Assert.AreEqual(NeoValueOwnership.Save, NSGetterEvaluator.FindRowOwnershipByReference(local, ctx));
+            Assert.AreEqual(80d, ReadField(local, ctx, "Position", "x"));
+            Assert.That(client.SerializeSaveData(), Does.Contain(local.attachedId));
+        }
+
+        [Test]
         public void FreshScriptEntryCanMoveWithoutCreatingANativeView()
         {
             var data = BuildClassBackedTileGridProjectData();

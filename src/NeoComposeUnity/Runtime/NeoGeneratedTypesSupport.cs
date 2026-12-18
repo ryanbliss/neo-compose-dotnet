@@ -3584,7 +3584,8 @@ namespace NeoCompose.Runtime
             NeoConstructionScope scope,
             bool requireCompleteRoot = true,
             bool trustedMaterialization = false,
-            RuntimeClassPlan? trustedRootPlan = null)
+            RuntimeClassPlan? trustedRootPlan = null,
+            NeoWritePlan? placement = null)
         {
             ConstructedGraphScratch scratch = ConstructedGraphScratch.Rent();
             try
@@ -3598,9 +3599,21 @@ namespace NeoCompose.Runtime
                     requireCompleteRoot,
                     trustedMaterialization,
                     trustedRootPlan);
-                return NeoTypeSources.PlaceConstructed(
+                var imports = NeoTypeSources.PlaceConstructed(
                     client, root, rows, scratch.stagedById,
                     trustedMaterialization && scratch.LocalConstruction);
+                if (placement is not null)
+                {
+                    if (imports is { Count: > 0 } || rows.Count != root.value!.Count + 1)
+                        throw new InvalidOperationException("Placement requires independent constructor fields.");
+                    foreach (var field in root.value)
+                    {
+                        var member = trustedRootPlan!.membersBySchemaKey[field.Key];
+                        placement.Set(client.ChildOwnership(member, NeoValueOwnership.Save), scratch.stagedById[field.Value]);
+                    }
+                    placement.Set(NeoValueOwnership.Save, root);
+                }
+                return imports;
             }
             finally
             {
@@ -3949,13 +3962,12 @@ namespace NeoCompose.Runtime
             NeoScript.NeoScriptScope scope, NeoScript.NSGetterEvaluator.Context context)
         {
             NeoClient client = context.client;
-            if (!TryGetResolvedSite(client, site, out object cached))
+            if (!TryGetResolvedSite(client, site, out InitializerSite binding))
             {
                 var constructor = BindInitializer(client, site, out var child);
-                cached = new InitializerSite(constructor, child);
-                CacheResolvedSite(client, site, cached);
+                binding = new InitializerSite(constructor, child);
+                CacheResolvedSite(client, site, binding);
             }
-            var binding = (InitializerSite)cached;
             if (binding.Constructor is null || binding.Child is null)
                 return binding.Constructor;
             // Assignment of an existing class may copy or retain an alias.
@@ -3967,7 +3979,17 @@ namespace NeoCompose.Runtime
                 ? binding.Constructor : null;
         }
 
-        private sealed record InitializerSite(FunctionPointer? Constructor, VariablePointer? Child);
+        private sealed class InitializerSite
+        {
+            internal readonly FunctionPointer? Constructor;
+            internal readonly VariablePointer? Child;
+
+            internal InitializerSite(FunctionPointer? constructor, VariablePointer? child)
+            {
+                Constructor = constructor;
+                Child = child;
+            }
+        }
 
         private static FunctionPointer? BindInitializer(NeoClient client, ObjectInitializerPointer site, out VariablePointer? child)
         {

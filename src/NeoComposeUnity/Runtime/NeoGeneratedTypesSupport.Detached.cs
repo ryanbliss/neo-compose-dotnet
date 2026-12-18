@@ -49,6 +49,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal sealed class DetachedClassPlan
         {
+            internal bool directPlacement;
             internal string classId = null!;
             internal ClassTypeInfo classTypeInfo = null!;
             internal RuntimeClassPlan runtimePlan = null!;
@@ -158,11 +159,17 @@ namespace NeoCompose.Runtime
                     return null;
                 slots.Add(slot);
             }
-            // A class with a member no slot holds stays rows when it also has
-            // a List slot. An alias of a List slot reads the slot's current
-            // list, so it would follow a replacement of the field.
-            if (unslotted && slots.Exists(slot => slot.kind == DetachedSlotKind.List))
-                return null;
+            // A list alias must never follow a field replacement when another
+            // member forces attachment. Leave such lists in the row defaults
+            // and materialize on first access, just like other unslotted fields.
+            if (unslotted)
+            {
+                foreach (var slot in slots)
+                    if (slot.kind == DetachedSlotKind.List && !slot.hasLiteralDefault
+                        && slot.member.Requirement == NeoMemberRequirementKind.Required)
+                        return null;
+                slots.RemoveAll(slot => slot.kind == DetachedSlotKind.List);
+            }
             var slotByKey = new Dictionary<string, int>(slots.Count, StringComparer.Ordinal);
             for (int index = 0; index < slots.Count; index++)
                 slotByKey.Add(slots[index].schemaKey, index);
@@ -176,10 +183,55 @@ namespace NeoCompose.Runtime
                     classId = classId,
                 },
                 runtimePlan = runtimePlan,
+                directPlacement = client.HasWorldKind(classId, "object")
+                    && !client.ResolveClassNode(classId).Tracked && CanStagePlacement(client, runtimePlan),
                 slots = slots.ToArray(),
                 slotByKey = slotByKey,
                 requiresConstructor = !string.IsNullOrEmpty(schemaClass.requiredConstructorId),
             };
+        }
+
+        // Only independent fields can be born directly in their destination.
+        // Nested identities, imports and constructor recipes need attachment.
+        private static bool CanStagePlacement(NeoClient client, RuntimeClassPlan plan)
+        {
+            // The placement coordinate is staged in the root store. A
+            // Session-only position must be set before adopting the graph.
+            if (!plan.membersBySchemaKey.TryGetValue("Position", out var position)
+                || client.ChildOwnership(position, NeoValueOwnership.Save) != NeoValueOwnership.Save)
+                return false;
+            foreach (var (_, member) in plan.stored)
+            {
+                if (member is ListMember list && list is not SetMember && list.defaultValue?.value is not { Length: > 0 })
+                    continue;
+                if (member is not (BoolMember or IntMember or FloatMember or StringMember or Vector2Member
+                    or Vector2IntMember or Vector3Member or Vector3IntMember or ColorMember or SpriteMember))
+                    return false;
+            }
+            return true;
+        }
+
+        internal static string StageLocalPlacement(NeoScriptObject local, NeoWritePlan plan,
+            NeoScript.NSGetterEvaluator.Context context)
+        {
+            var client = local.client;
+            var staging = DetachedStaging.Rent(client, null, context.allocationTracker.ConstructionTimestamp);
+            try
+            {
+                ObjectMemberValue root = staging.Stage(local);
+                PrepareConstructedGraph(client, root, staging.rows, staging.scope,
+                    requireCompleteRoot: true, trustedMaterialization: true, local.plan.runtimePlan, placement: plan);
+                plan.AfterCommit(() =>
+                {
+                    local.attachedId = root.id;
+                    NSGetterEvaluator.RememberAttachedObject(local, root.id, context);
+                });
+                return root.id;
+            }
+            finally
+            {
+                DetachedStaging.Return(staging);
+            }
         }
 
         /// <summary>Whether any row reachable from <paramref name="member"/>'s literal default is computed.</summary>

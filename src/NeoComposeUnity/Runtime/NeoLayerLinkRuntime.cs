@@ -8,21 +8,23 @@ using NeoCompose.Runtime.NeoScript;
 
 namespace NeoCompose.Runtime
 {
-    // Script locals already identify their newly constructed Session row.
-    // Only materialize a C# view when a native lifecycle hook needs one.
+    // A local can reach placement before it has a row. A materialized
+    // Session value can also move without first creating a C# view.
     internal readonly struct NeoPlacementEntry
     {
         internal readonly NeoClient Client;
         internal readonly NeoGeneratedClassValue? View;
         private readonly ObjectMemberValue? temporary;
-        internal string? ValueId => temporary?.id ?? View!.valueId;
-        internal string? ClassId => temporary?.classId ?? View!.classId;
+        internal readonly NeoScriptObject? Local;
+        internal string? ValueId => temporary?.id ?? View?.valueId;
+        internal string? ClassId => Local?.plan.classId ?? temporary?.classId ?? View?.classId;
 
-        private NeoPlacementEntry(NeoClient client, NeoGeneratedClassValue? view, ObjectMemberValue? row)
+        private NeoPlacementEntry(NeoClient client, NeoGeneratedClassValue? view, ObjectMemberValue? row, NeoScriptObject? local = null)
         {
             Client = client;
             View = view;
             temporary = row;
+            Local = local;
         }
 
         public static implicit operator NeoPlacementEntry(NeoGeneratedClassValue view) =>
@@ -30,6 +32,8 @@ namespace NeoCompose.Runtime
 
         internal static NeoPlacementEntry FromScript(object? argument, bool tile, NSGetterEvaluator.Context ctx)
         {
+            if (!tile && argument is NeoScriptObject local && CanPlaceLocal(local, ctx))
+                return new NeoPlacementEntry(ctx.client, null, null, local);
             if (!tile && argument is not (NeoGeneratedClassValue or NeoScriptObject)
                 && NSGetterEvaluator.FindRowReference(argument, ctx) is { ownership: NeoValueOwnership.Session } reference
                 && ctx.allocationTracker.IsKnownParentlessAllocatedRoot(reference.valueId)
@@ -39,6 +43,26 @@ namespace NeoCompose.Runtime
                     row.id, reference.ownership, out _))
                 return new NeoPlacementEntry(ctx.client, null, row);
             return NeoLayerLinkRuntime.View(argument, ctx);
+        }
+
+        private static bool CanPlaceLocal(NeoScriptObject local, NSGetterEvaluator.Context ctx) =>
+            local is
+            {
+                attachedId: null, owner: null, constructing: false, sharedGetterResult: false,
+                escaped: false, constructorArgs: null
+            } && local.client == ctx.client
+            && local.tracker == ctx.allocationTracker && local.trackerGeneration == local.tracker.Generation
+            && local.plan.directPlacement && !HasAccessedList(local) && ctx.client.Random.FindInstance(local, null) is null
+            && ctx.client.PendingScriptWrites is null && !ctx.client.IsCapturingGetterReads
+            && !ctx.client.IsReplayingVirtualInstance && !ctx.client.IsPreparingVariant;
+
+        private static bool HasAccessedList(NeoScriptObject local)
+        {
+            for (int i = 0; i < local.SlotCount; i++)
+                if (local.plan.slots[i].kind == NeoGeneratedTypesSupport.DetachedSlotKind.List
+                    && local.State(i) != NeoScriptObject.DefaultSlot)
+                    return true;
+            return false;
         }
 
         internal NeoGeneratedClassValue RequireView() =>
@@ -66,8 +90,9 @@ namespace NeoCompose.Runtime
                 return true;
             }
             NSGetterEvaluator.TrackPlacementAlias(args[1], ctx);
-            string? entryId = NSGetterEvaluator.FindRowReference(args[1], ctx, observe: false)?.valueId
-                ?? (args[1] as INeoValueReference)?.valueId;
+            string? entryId = ctx.client.PendingScriptWrites is null ? null
+                : NSGetterEvaluator.FindRowReference(args[1], ctx, observe: false)?.valueId
+                    ?? (args[1] as INeoValueReference)?.valueId;
             if (entryId is not null && ctx.client.PendingScriptWrites is { } batch
                 && batch.TryGetEntryParent(entryId, out string? pendingParent) && pendingParent is null)
             {

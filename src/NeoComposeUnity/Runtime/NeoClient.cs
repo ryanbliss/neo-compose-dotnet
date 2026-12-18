@@ -3701,7 +3701,8 @@ namespace NeoCompose.Runtime
                 SyncValueNode(value.id);
                 RecordReplayAllocation(value.id);
                 IndexConstructedParent(value);
-                IndexLookupBindingRow(NeoValueOwnership.Session, value.id, value);
+                if (value is ObjectMemberValue)
+                    IndexLookupBindingRow(NeoValueOwnership.Session, value.id, value);
                 if (!string.IsNullOrEmpty(value.containerId))
                 {
                     AddMembership(
@@ -5577,6 +5578,15 @@ namespace NeoCompose.Runtime
                 copy.mapKey = mapKey;
             }
             plan.Set(targetOwnership, copy, silent: unchanged, explicitPartition: containerId is not null);
+            // A proven local scalar has no ownership edges, unordered
+            // entries or virtual overlays. Its destination write checked the
+            // same id and observed any pending script writes already.
+            if (localRows >= 0 && row is not (ArrayMemberValue or ObjectMemberValue)
+                && row.comparer is null && row.valueType is null && sourceMember is not ListMember)
+            {
+                plan.RemoveTransferredLeaf(valueId);
+                return;
+            }
             string? parentClassId = sourceMember is ClassMember field ? field.RowClassId(row.classId) : row.classId;
             foreach (var child in EnumerateOwnedChildLinks(row, sourceMember))
             {
@@ -7601,18 +7611,34 @@ namespace NeoCompose.Runtime
             byRow[rowId] = containerId;
         }
 
+        // Validation proved that every row has exactly one Session source,
+        // no prior container and no Save counterpart. Publish identity once,
+        // even if a staged coordinate put the removal first in the plan.
+        private void InstallTransferredRow(MemberValue row)
+        {
+            const NeoValueOwnership source = NeoValueOwnership.Session;
+            const NeoValueOwnership target = NeoValueOwnership.Save;
+            string id = row.id;
+            saveData.values[id] = row;
+            sessionData.values.Remove(id);
+            IndexStoreWrite(target, row, fromSession: true);
+            IndexStoreRemove(source, id, transferred: row);
+        }
+
         /// <summary>Index maintenance chokepoint for a store write at <c>value.id</c>.</summary>
-        private void IndexStoreWrite(NeoValueOwnership ownership, MemberValue value, NeoValueNode? node = null)
+        private void IndexStoreWrite(NeoValueOwnership ownership, MemberValue value, NeoValueNode? node = null, bool fromSession = false)
         {
             if (ownership == NeoValueOwnership.Session)
                 NoteOwnSessionRow(value.id);
             IndexCopiedListeners(ownership, value.id, value.copiedChangeListeners);
             NoteEffectRowChange(ownership, value.id, value);
-            SyncStoredValueNode(ownership, value, node);
-            IndexPlacementParent(ownership, value);
-            IndexLookupBindingRow(ownership, value.id, value);
+            SyncStoredValueNode(ownership, value, node, fromSession);
+            if (!fromSession || value is ObjectMemberValue or ArrayMemberValue || value.comparer is not null)
+                IndexPlacementParent(ownership, value);
+            if (!fromSession || value is ObjectMemberValue)
+                IndexLookupBindingRow(ownership, value.id, value);
             var (byContainer, byRow) = MembershipMaps(ownership);
-            if (byRow.TryGetValue(value.id, out var previousContainerId)
+            if (!fromSession && byRow.TryGetValue(value.id, out var previousContainerId)
                 && previousContainerId != value.containerId)
             {
                 if (byContainer.TryGetValue(previousContainerId, out var previousMembers))
@@ -7630,11 +7656,19 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>Index maintenance chokepoint for a store removal at <paramref name="id"/>.</summary>
-        private void IndexStoreRemove(NeoValueOwnership ownership, string id)
+        private void IndexStoreRemove(NeoValueOwnership ownership, string id, MemberValue? transferred = null)
         {
             IndexCopiedListeners(ownership, id, null);
             RemoveListenerDefault(ownership, id);
             NoteEffectRowChange(ownership, id, null);
+            if (transferred is not null)
+            {
+                if (transferred is ObjectMemberValue or ArrayMemberValue || transferred.comparer is not null)
+                    UnindexPlacementParent(ownership, id);
+                if (transferred is ObjectMemberValue)
+                    IndexLookupBindingRow(ownership, id, null);
+                return;
+            }
             if (ownership == NeoValueOwnership.Session)
                 SyncRemovedSessionValueNode(id);
             else
