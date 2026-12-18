@@ -9348,14 +9348,17 @@ namespace NeoCompose.Runtime.NeoScript
                     "Cannot close a generic construction's type arguments without its Class receiver.");
         }
 
-        /// <summary>Whether a construction's type arguments name an enclosing class's param.</summary>
+        /// <summary>
+        /// Whether a construction's type arguments name an enclosing class's
+        /// param, bare or wrapped (<c>new Bag&lt;List&lt;T&gt;&gt;()</c>).
+        /// </summary>
         internal static bool NamesEnclosingTypeParameter(ClassTypeInfo classInfo)
         {
             if (classInfo.typeArguments is null)
                 return false;
             foreach (TypeInfo typeArgument in classInfo.typeArguments.Values)
             {
-                if (typeArgument is GenericTypeInfo)
+                if (NeoNSFunctionRuntime.ContainsGeneric(typeArgument))
                     return true;
             }
             return false;
