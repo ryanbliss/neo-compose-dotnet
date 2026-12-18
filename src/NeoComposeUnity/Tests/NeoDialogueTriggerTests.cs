@@ -2044,6 +2044,7 @@ namespace NeoCompose.Tests
                     {
                         new ProjectLocalizationLocale { locale = "en-US" },
                     },
+                    textVariables = FixtureTextVariables(),
                     mainLocaleFileName = "en-US.json",
                     localeFileNames = new Dictionary<string, string>
                     {
@@ -2815,9 +2816,10 @@ namespace NeoCompose.Tests
         }
 
         private static NeoClient CreateClientWithLocalization(
-            Dictionary<string, string?> values)
+            Dictionary<string, string?> values,
+            Action<ProjectData>? configure = null)
         {
-            var client = CreateClient();
+            var client = CreateClient(configure);
             client.Localization.TryAddLoadedLocale(new ProjectLocalizationLocaleFile
             {
                 schemaVersion = 1,
@@ -3329,6 +3331,44 @@ namespace NeoCompose.Tests
             };
         }
 
+        private const string ScoreVariablesText = "Score {{neo-var:score}}, asset score {{neo-var:asset-score}}.";
+        private const string ItemNameVariableText = "Hello {{neo-var:item-name}}.";
+        private const string ItemNameOptionText = "Take {{neo-var:item-name}}";
+
+        /// <summary>Variables by text id. Fixture texts with no locale value use their template as their id.</summary>
+        private static Dictionary<string, Dictionary<string, TextVariable>> FixtureTextVariables()
+        {
+            return new Dictionary<string, Dictionary<string, TextVariable>>
+            {
+                [ScoreVariablesText] = new Dictionary<string, TextVariable>
+                {
+                    ["score"] = Variable(
+                        "score",
+                        RootKeyPointer("Save", "Score"),
+                        IntTypeInfo()),
+                    ["asset-score"] = Variable(
+                        "asset-score",
+                        RootKeyPointer("Assets", "Score"),
+                        IntTypeInfo()),
+                },
+                [ItemNameVariableText] = ItemNameVariables(),
+                [ItemNameOptionText] = ItemNameVariables(),
+                ["text-localized-node"] = ItemNameVariables(),
+                ["text-localized-option"] = ItemNameVariables(),
+            };
+        }
+
+        private static Dictionary<string, TextVariable> ItemNameVariables()
+        {
+            return new Dictionary<string, TextVariable>
+            {
+                ["item-name"] = Variable(
+                    "item-name",
+                    KeyOfPointer(ThisPointer(), "Name"),
+                    StringTypeInfo()),
+            };
+        }
+
         private static Dialogue TextVariablesRootDialogue()
         {
             return new Dialogue
@@ -3345,18 +3385,7 @@ namespace NeoCompose.Tests
                 {
                     ["text-variable-root"] = TextNode(
                         "text-variable-root",
-                        "Score {{neo-var:score}}, asset score {{neo-var:asset-score}}.",
-                        variables: new Dictionary<string, DialogueTextVariable>
-                        {
-                            ["score"] = TextVariable(
-                                "score",
-                                RootKeyPointer("Save", "Score"),
-                                IntTypeInfo()),
-                            ["asset-score"] = TextVariable(
-                                "asset-score",
-                                RootKeyPointer("Assets", "Score"),
-                                IntTypeInfo()),
-                        }),
+                        ScoreVariablesText),
                 },
                 createdAt = Now,
                 updatedAt = Now,
@@ -3379,14 +3408,7 @@ namespace NeoCompose.Tests
                 {
                     ["text-variable-primary"] = TextNode(
                         "text-variable-primary",
-                        "Hello {{neo-var:item-name}}.",
-                        variables: new Dictionary<string, DialogueTextVariable>
-                        {
-                            ["item-name"] = TextVariable(
-                                "item-name",
-                                KeyOfPointer(ThisPointer(), "Name"),
-                                StringTypeInfo()),
-                        }),
+                        ItemNameVariableText),
                 },
                 createdAt = Now,
                 updatedAt = Now,
@@ -3415,14 +3437,7 @@ namespace NeoCompose.Tests
                             new NeoCompose.Runtime.Json.DialogueTextOption
                             {
                                 id = "option-variable",
-                                text = "Take {{neo-var:item-name}}",
-                                variables = new Dictionary<string, DialogueTextVariable>
-                                {
-                                    ["item-name"] = TextVariable(
-                                        "item-name",
-                                        KeyOfPointer(ThisPointer(), "Name"),
-                                        StringTypeInfo()),
-                                },
+                                text = ItemNameOptionText,
                             },
                         }),
                 },
@@ -3990,8 +4005,7 @@ namespace NeoCompose.Tests
             string text,
             NeoCompose.Runtime.Json.DialogueTextOption[]? options = null,
             string? primaryLinkedValueId = null,
-            string[]? linkedValueIds = null,
-            Dictionary<string, DialogueTextVariable>? variables = null)
+            string[]? linkedValueIds = null)
         {
             return new DialogueTextNode
             {
@@ -3999,7 +4013,6 @@ namespace NeoCompose.Tests
                 type = DialogueNodeType.Text,
                 layout = new DialogueNodeLayout(),
                 text = text,
-                variables = variables,
                 primaryLinkedValueId = primaryLinkedValueId,
                 linkedValues = LinkedValues(linkedValueIds),
                 optionSettings = options == null
@@ -4029,12 +4042,12 @@ namespace NeoCompose.Tests
             };
         }
 
-        private static DialogueTextVariable TextVariable(
+        private static TextVariable Variable(
             string id,
             Pointer pointer,
             TypeInfo sourceType)
         {
-            return new DialogueTextVariable
+            return new TextVariable
             {
                 id = id,
                 sourcePath = id,

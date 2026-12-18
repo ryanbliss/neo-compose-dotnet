@@ -21,6 +21,8 @@ namespace NeoCompose.Runtime
         private readonly Dictionary<string, ProjectLocalizationLocale> localeConfigByLocale = new();
         private readonly Dictionary<string, ProjectLocalizationLocaleFile> loadedLocales = new();
         private readonly HashSet<string> warnedMissingTextIds = new();
+        private string[]? fallbackChain;
+        private string? fallbackChainLocale;
 
         public string MainLocale
         {
@@ -131,7 +133,7 @@ namespace NeoCompose.Runtime
 
         public async Task LoadAsync()
         {
-            foreach (var locale in BuildLocaleFallbackChain(CurrentLocale))
+            foreach (var locale in CurrentFallbackChain())
             {
                 await LoadLocaleAsync(locale);
             }
@@ -162,6 +164,17 @@ namespace NeoCompose.Runtime
             return false;
         }
 
+        /// <summary>Parsed templates of texts with variables, by text id.</summary>
+        internal Dictionary<string, NeoTextTemplate> TextTemplates { get; } = new();
+
+        /// <summary>The variables a text's <c>{{neo-var:id}}</c> tokens interpolate, or null when it has none.</summary>
+        internal IReadOnlyDictionary<string, TextVariable>? TextVariables(string textId)
+        {
+            if (export?.textVariables == null)
+                return null;
+            return export.textVariables.TryGetValue(textId, out var variables) ? variables : null;
+        }
+
         public string ResolveTextTemplate(string? textId)
         {
             return TryResolveTextTemplate(textId, out var value)
@@ -175,9 +188,10 @@ namespace NeoCompose.Runtime
             if (string.IsNullOrEmpty(textId))
                 return false;
 
-            foreach (var locale in BuildLocaleFallbackChain(CurrentLocale))
+            string[] chain = CurrentFallbackChain();
+            for (int i = 0; i < chain.Length; i++)
             {
-                var localeFile = LoadLocaleIfAvailable(locale);
+                var localeFile = LoadLocaleIfAvailable(chain[i]);
                 if (localeFile == null)
                     continue;
                 if (!localeFile.values.TryGetValue(textId, out var candidate))
@@ -257,6 +271,17 @@ namespace NeoCompose.Runtime
                 if (locale[i] is '-' or '_')
                     return System.MemoryExtensions.AsSpan(locale, 0, i);
             return locale;
+        }
+
+        // The chain depends only on the current locale, so reads reuse one array.
+        private string[] CurrentFallbackChain()
+        {
+            if (fallbackChain is null || !ReferenceEquals(fallbackChainLocale, CurrentLocale))
+            {
+                fallbackChain = new List<string>(BuildLocaleFallbackChain(CurrentLocale)).ToArray();
+                fallbackChainLocale = CurrentLocale;
+            }
+            return fallbackChain;
         }
 
         private IEnumerable<string> BuildLocaleFallbackChain(string locale)

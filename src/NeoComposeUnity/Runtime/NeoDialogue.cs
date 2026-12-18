@@ -405,7 +405,7 @@ namespace NeoCompose.Runtime
             string interpolated = NeoDialogueTextInterpolator.Interpolate(
                 client,
                 template,
-                node.variables,
+                node.text,
                 Context,
                 memoryStore,
                 "text node",
@@ -425,7 +425,7 @@ namespace NeoCompose.Runtime
                 string interpolated = NeoDialogueTextInterpolator.Interpolate(
                     client,
                     template,
-                    optionModel.variables,
+                    optionModel.text,
                     Context,
                     memoryStore,
                     "text option",
