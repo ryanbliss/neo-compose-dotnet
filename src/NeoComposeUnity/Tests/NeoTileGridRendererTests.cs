@@ -2108,9 +2108,7 @@ namespace NeoCompose.Tests
             public string? Name => node.Get<NeoMemberString>("Name").Text;
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public void TileOffsetShiftsOnlyTheAnchorOfTheAuthoredLayer(bool useOverride)
+        private static ProjectData HalfOffsetProject()
         {
             var data = BuildClassBackedTileGridProjectData();
             data.classes[BackgroundLayerClassId].schema["TileOffset"] = "background-offset";
@@ -2125,6 +2123,165 @@ namespace NeoCompose.Tests
                     value = new NeoVector2Value { x = 0.5f, y = 0.5f }
                 }
             };
+            return data;
+        }
+
+        [UnityTest]
+        public IEnumerator HalfOffsetCornersCoverOnlyOccupiedQuartersAcrossOrdersAndLiveEdits()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(HalfOffsetProject());
+            var sprite = Sprite.Create(new Texture2D(16, 16), new Rect(0, 0, 16, 16), new Vector2(.5f, .5f), 16);
+            var smart = new TestSmartTile();
+            foreach (int order in new[] { 0, 2 })
+            {
+                var rule = new TestSmartTileRule { SortingOrder = order };
+                foreach (var p in new[] { Vector2Int.right, Vector2Int.up, Vector2Int.one })
+                    rule.Neighbors.Add(new TestSmartTileNeighbor { Cell = p });
+                rule.Sprites.Add(sprite);
+                smart.Rules.Add(rule);
+            }
+
+            var factories = BuildClassBackedReadOnlyFactories();
+            factories[TileClassId] = (c, node) => NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue(
+                c, node, () => new TestTile(c, node) { SmartTile = smart });
+            var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid", factories, BuildClassBackedWritableFactories(),
+                new Dictionary<Type, string> { [typeof(TestTile)] = TileClassId });
+            var layer = grid.BindWritableTileLayer<TestAuthoredTileLayer>(BackgroundLayerClassId, new[] { TileClassId });
+            var content = new TestTileGridContent(grid, new[] { layer });
+            var go = new GameObject("Corner coverage");
+            var origin = new Vector2Int(2, 3);
+            try
+            {
+                var renderer = go.AddComponent<NeoTileGridRenderer>();
+                renderer.Render(content);
+                AssertCoverage(1);
+                foreach (int mask in Enumerable.Range(0, 16))
+                {
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var cell = origin + new Vector2Int(i % 2, i / 2);
+                        if ((mask & (1 << i)) != 0)
+                            Assert.IsTrue(layer.Place<TestTile>(cell).Ok);
+                        else if (layer.GetTileProjection(cell) is { } old)
+                            Assert.IsTrue(grid.TryRemove(old.InstanceId).Ok);
+                    }
+                    AssertCoverage(mask);
+                }
+                Assert.IsTrue(grid.TryRemove(layer.GetTileProjection(origin)!.InstanceId).Ok);
+                var loading = renderer.RenderAsync(content, new NeoTileGridRenderOptions { MaxTilesPerFrame = 1 }).GetAwaiter();
+                while (!loading.IsCompleted)
+                    yield return null;
+                loading.GetResult();
+                AssertCoverage(14);
+                Assert.IsTrue(renderer.TryClearTile(BackgroundLayerClassId, origin + Vector2Int.one));
+                AssertCoverage(6);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+                DestroyTestSprite(sprite);
+            }
+
+            void AssertCoverage(int mask)
+            {
+                var primary = go.GetComponentInChildren<Tilemap>();
+                var maps = go.GetComponentsInChildren<Tilemap>();
+                Assert.AreEqual(4, maps.Length);
+                for (int y = -1; y <= 1; y++)
+                    for (int x = -1; x <= 1; x++)
+                    {
+                        int expected = 0;
+                        for (int i = 0; i < 4; i++)
+                        {
+                            int cx = x + i % 2;
+                            int cy = y + i / 2;
+                            if ((uint)cx < 2 && (uint)cy < 2 && (mask & (1 << (cx + cy * 2))) != 0)
+                                expected |= 1 << i;
+                        }
+                        var anchor = (Vector3Int)(origin + new Vector2Int(x, y));
+                        Assert.AreEqual((expected & 1) != 0, primary.HasTile(anchor), $"Logical cell {anchor}, mask {mask}");
+                        foreach (int order in new[] { 0, 2 })
+                        {
+                            int covered = 0;
+                            foreach (var map in maps)
+                            {
+                                if (map.GetComponent<TilemapRenderer>().sortingOrder != order)
+                                    continue;
+                                var output = map.GetSprite(anchor);
+                                if (output == null)
+                                    continue;
+                                if (map != primary)
+                                    Assert.AreEqual(Tile.ColliderType.None, map.GetColliderType(anchor));
+                                if (output == sprite)
+                                {
+                                    covered = 15;
+                                    continue;
+                                }
+                                var vertices = output.vertices;
+                                var triangles = output.triangles;
+                                for (int t = 0; t < triangles.Length; t += 3)
+                                {
+                                    var sum = vertices[triangles[t]] + vertices[triangles[t + 1]] + vertices[triangles[t + 2]];
+                                    covered |= 1 << ((sum.x > 0 ? 1 : 0) + (sum.y > 0 ? 2 : 0));
+                                }
+                            }
+                            Assert.AreEqual(expected, covered, $"Order {order}, anchor {anchor}, mask {mask}");
+                        }
+                    }
+            }
+        }
+
+        [Test]
+        public void HalfOffsetMixedLayerRefreshesWestConditionWhenPlainTileChanges()
+        {
+            var data = HalfOffsetProject();
+            data.classes[OtherTileClassId].extendsClassId = TileClassId;
+            data.classes[SubTileClassId].extendsClassId = TileClassId;
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var normal = CreateTestSprite("normal");
+            var connected = CreateTestSprite("connected");
+            var corner = SmartTileWithSelfNeighbor(normal, NeoSmartTileOptionIds.ConditionThis);
+            var rule = (TestSmartTileRule)corner.Rules[0];
+            rule.Neighbors.Add(new TestSmartTileNeighbor { Cell = Vector2Int.up });
+            rule.Neighbors.Add(new TestSmartTileNeighbor { Cell = Vector2Int.one });
+            var west = SmartTileWithInheritsClassNeighbor(connected, SubTileClassId);
+            ((TestSmartTileNeighbor)west.Rules[0].Neighbors[0]).Cell = Vector2Int.left;
+            var factories = BuildClassBackedReadOnlyFactories();
+            factories[TileClassId] = (c, n) => new TestTile(c, n) { Sprite = normal, SmartTile = corner };
+            factories[OtherTileClassId] = (c, n) => new TestTile(c, n) { Sprite = normal, SmartTile = west };
+            factories[SubTileClassId] = (c, n) => new TestTile(c, n) { Sprite = normal };
+            var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid", factories, BuildClassBackedWritableFactories());
+            var allowed = new[] { TileClassId, OtherTileClassId, SubTileClassId };
+            var layer = grid.BindWritableTileLayer<TestAuthoredTileLayer>(BackgroundLayerClassId, allowed);
+            var go = new GameObject("Mixed corner rules");
+            try
+            {
+                var renderer = go.AddComponent<NeoTileGridRenderer>();
+                var right = grid.TrySet(BackgroundLayerClassId, Vector2Int.right, OtherTileClassId, allowed);
+                Assert.IsTrue(right.Ok, right.Message);
+                renderer.Render(new TestTileGridContent(grid, new[] { layer }));
+                var map = go.GetComponentInChildren<Tilemap>();
+                Assert.IsTrue(go.GetComponentsInChildren<Tilemap>().Any(m => m.name == "Smart tile perimeter"));
+                Assert.AreSame(normal, map.GetSprite(Vector3Int.right));
+                var zero = grid.TrySet(BackgroundLayerClassId, Vector2Int.zero, SubTileClassId, allowed);
+                Assert.IsTrue(zero.Ok, zero.Message);
+                Assert.AreSame(connected, map.GetSprite(Vector3Int.right));
+                Assert.IsTrue(renderer.TryClearTile(BackgroundLayerClassId, Vector2Int.zero));
+                Assert.AreSame(normal, map.GetSprite(Vector3Int.right));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+                DestroyTestSprite(normal);
+                DestroyTestSprite(connected);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TileOffsetShiftsOnlyTheAnchorOfTheAuthoredLayer(bool useOverride)
+        {
+            var data = HalfOffsetProject();
             if (useOverride)
             {
                 ((ObjectMemberValue)data.values["background-layer-override"]).value!["TileOffset"] = "offset";

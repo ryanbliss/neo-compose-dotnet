@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.96.1] - 2026-12-18
+
+- Half-offset SmartTiles now cover the original cells at shorelines, sparse edges and holes. Use `TileOffset = new(0.5, 0.5)` and fixed rules whose combined neighbor offsets are exactly right, up and up-right. Other offsets and rule layouts keep their existing behavior.
+- Missing samples extend the nearest terrain across the edge, with horizontal neighbors winning ties. Only occupied quarters draw. The renderer uses sparse, collider-free child Tilemaps for corners without an owning cell. Use the layer's primary Tilemap for occupancy and the Unity Grid for cell centers.
+
 ## [0.96.0] - 2026-12-18
 
 - Smart tiles select the first matching rule per relative `SortingOrder`. Nonzero orders draw inside the tile layer's sorting group. Order zero keeps the default sprite and owns collisions.
