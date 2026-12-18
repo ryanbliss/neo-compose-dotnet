@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.93.2] - 2026-12-17
+
+- Fix Unity 6 error CS8773 when compiling the SDK's asset clone check. The check now uses C# 9 syntax.
+
 ## [0.93.1] - 2026-12-17
 
 - Fix the Unity 6 compile error in the cached object initializer introduced in 0.93.0.
