@@ -45,7 +45,7 @@ namespace NeoCompose.Tests.P127InterfacesParity
                 var client = TestProjectNeo.RequireInstance().Client;
                 var binding = NeoGeneratedTypesSupport.StaticBinding(client, "86e3fe8c-8e8b-4b0e-8db7-e01b101b3037", NeoValueOwnership.Session);
                 if (!binding.TryGetNode<NeoMemberClassWritable>(out var child) || child is null) return null;
-                return ((NeoMemberClass)child).value?.value is null ? null : global::NeoCompose.Tests.P127InterfacesParity.InitLast.CreateWritable(client, (NeoMemberClassWritable)child);
+                return ((NeoMemberClass)child).HasInstance ? global::NeoCompose.Tests.P127InterfacesParity.InitLast.CreateWritable(client, (NeoMemberClassWritable)child) : null;
             }
             set
             {

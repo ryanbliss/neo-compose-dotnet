@@ -36,9 +36,9 @@ namespace NeoCompose.Runtime
             Asset,
         }
 
-        // Most departing rows are virtual defaults. Keep just the original
-        // row and its store until a hook actually reads one.
-        private readonly Dictionary<string, (NeoValueNode? node, MemberValue? row, NeoValueOwnership store)>
+        // Keep the two common layers directly, without building a node for
+        // every saved field and virtual default that no hook will read.
+        private readonly Dictionary<string, (NeoValueNode? node, MemberValue? save, MemberValue? row, NeoValueOwnership store)>
             departedNodes = new(StringComparer.Ordinal);
         private readonly Dictionary<string, Dictionary<string, string>> departedClassChildren = new(StringComparer.Ordinal);
         // Nodes made for a departed id's replacement. They stay out of
@@ -78,29 +78,24 @@ namespace NeoCompose.Runtime
             }
         }
 
-        // When the only row under this id is a virtual scalar, retain that row directly.
-        // Composite rows may need inherited fields, placement details and lifecycle hooks.
-        private bool RetireVirtualNode(string id)
+        // The virtual default has already left the index. Any remaining
+        // overlay or authored value continues to answer reads of this id.
+        private bool RetireVirtualNode(string id, in RowSlot removed)
         {
-            if (!valueNodes.TryGetValue(id, out var node))
+            if (removed.node is { } node)
             {
-                if (virtualValues.TryGetValue(id, out var item) && item.row is not ObjectMemberValue && !item.row.IsRemoved &&
-                    !saveData.values.ContainsKey(id) && !sessionData.values.ContainsKey(id) && !data.values.ContainsKey(id)
-                    && !userSource.userData.values.ContainsKey(id))
+                if (node.session != null || node.save != null || node.user != null || node.Asset(data) != null)
                 {
-                    departedNodes.TryAdd(id, (null, item.row, item.owner));
-                    return true;
+                    return false;
                 }
+                ReleaseValueNode(node);
             }
-            else if (node.session == null && node.save == null && node.user == null
-                && node.virtualRow is { IsRemoved: false } value && value is not ObjectMemberValue
-                && node.Asset(data) == null && departedNodes.TryAdd(id, (null, value, node.virtualOwnership)))
-            {
-                DropValueNode(node);
+            else if (departedNodes.ContainsKey(id) || saveData.values.ContainsKey(id) || sessionData.values.ContainsKey(id)
+                || data.values.ContainsKey(id) || userSource.userData.values.ContainsKey(id))
                 return true;
-            }
-            CaptureDeparture(id, RowLayer.Virtual, null);
-            return false;
+            if (removed.row is { IsRemoved: false } row && departedNodes.TryAdd(id, (null, null, row, removed.owner)))
+                CaptureDepartedClass(id, row);
+            return true;
         }
 
         /// <param name="planRows">The rows a plan writes, which decide its writable layers.</param>
@@ -108,13 +103,15 @@ namespace NeoCompose.Runtime
             string id,
             RowLayer layer,
             MemberValue? next,
-            Dictionary<(NeoValueOwnership ownership, string id), MemberValue?>? planRows = null)
+            Dictionary<(NeoValueOwnership ownership, string id), MemberValue?>? planRows = null, bool detached = false)
         {
             if (departedNodes.ContainsKey(id))
                 return;
             MemberValue? session, save, user, asset, virtualRow;
             NeoValueOwnership virtualOwnership = default;
-            if (valueNodes.TryGetValue(id, out NeoValueNode? node))
+            rowIndex.TryGetValue(id, out var slot);
+            var node = slot.node;
+            if (node != null)
             {
                 session = node.session;
                 save = node.save;
@@ -129,7 +126,7 @@ namespace NeoCompose.Runtime
                 saveData.values.TryGetValue(id, out save);
                 userSource.userData.values.TryGetValue(id, out user);
                 data.values.TryGetValue(id, out asset);
-                TryGetVirtualRow(id, out virtualRow, out virtualOwnership);
+                TryGetVirtualRow(id, in slot, out virtualRow, out virtualOwnership);
             }
             MemberValue? previous = session ?? save ?? user ?? asset ?? virtualRow;
             if (previous is null or { IsRemoved: true })
@@ -146,32 +143,42 @@ namespace NeoCompose.Runtime
                 if (planRows.TryGetValue((NeoValueOwnership.User, id), out planned))
                     afterUser = planned;
             }
+            // If the same plan retires the sparse root and its pin, its
+            // default leaves too. Departure hooks must see the pin.
+            bool retiresDefault = virtualRow != null && planRows != null && slot.root is string rootId
+                && planRows.TryGetValue((virtualOwnership, rootId), out var root) && root == null;
             MemberValue? after = afterSession
                 ?? afterSave
                 ?? afterUser
                 ?? (layer == RowLayer.Asset ? next : asset)
-                ?? (layer == RowLayer.Virtual ? next : virtualRow);
+                ?? (layer == RowLayer.Virtual ? next : retiresDefault ? null : virtualRow);
             if (after is { IsRemoved: false }
                 && (previous is not ObjectMemberValue old
                     || after is ObjectMemberValue { classId: var classId } && classId == old.classId))
                 return;
-            if (previous is ObjectMemberValue && HasWorldKind(previous.classId, "object"))
-                scriptGridQueries?.CaptureDeparture(id);
-            if (session is null && save is null && user is null && asset is null)
-                departedNodes.Add(id, (null, virtualRow, virtualOwnership));
+            CaptureDepartedClass(id, previous, detached);
+            if (session is null && user is null && asset is null)
+                departedNodes.Add(id, (null, save, virtualRow, virtualOwnership));
             else
-                departedNodes.Add(id, (NeoValueNode.Departed(id, session, save, user, asset, virtualRow, virtualOwnership), null, default));
-            // Sparse fields live in the replay's child map, not the stored
-            // object row. Published maps are replaced, never mutated, so retain
-            // this map with the rows until departure hooks finish.
-            if (previous is ObjectMemberValue
-                && (virtualClassChildren.TryGetValue(id, out var children)
-                    || AttachedUserClient?.virtualClassChildren.TryGetValue(id, out children) == true))
-                departedClassChildren[id] = children;
+                departedNodes.Add(id, (NeoValueNode.Departed(id, session, save, user, asset, virtualRow, virtualOwnership), null, null, default));
             // Holders resolve the id again, and meet the departed rows or the
             // replacement.
             if (node is not null)
                 DropValueNode(node);
+        }
+
+        private void CaptureDepartedClass(string id, MemberValue previous, bool detached = false)
+        {
+            if (previous is not ObjectMemberValue)
+                return;
+            if (!detached && HasWorldKind(previous.classId, "object"))
+                scriptGridQueries?.CaptureDeparture(id);
+            // Sparse fields live in the replay's child map, not the stored
+            // object row. Published maps are replaced, never mutated, so retain
+            // this map with the rows until departure hooks finish.
+            if (virtualClassChildren.TryGetValue(id, out var children)
+                    || AttachedUserClient?.virtualClassChildren.TryGetValue(id, out children) == true)
+                departedClassChildren[id] = children;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -190,15 +197,15 @@ namespace NeoCompose.Runtime
             var entry = departedNodes[id];
             if (entry.node is not null)
                 return entry.node;
-            var node = NeoValueNode.Departed(id, null, null, null, null, entry.row, entry.store);
-            departedNodes[id] = (node, null, default);
+            var node = NeoValueNode.Departed(id, null, entry.save, null, null, entry.row, entry.store);
+            departedNodes[id] = (node, null, null, default);
             return node;
         }
 
         /// <summary>ValueNode's miss path while departed rows are kept.</summary>
-        private NeoValueNode? DepartedValueNode(string id)
+        private NeoValueNode? DepartedValueNode(string id, RowSlot slot)
         {
-            NeoValueNode? node = CreateValueNode(id);
+            NeoValueNode? node = CreateValueNode(id, slot);
             if (node is null)
                 return departedReads != DepartedReads.None && departedNodes.ContainsKey(id) ? ReadDepartedNode(id) : null;
             if (!departedNodes.ContainsKey(id))
@@ -253,8 +260,14 @@ namespace NeoCompose.Runtime
             scriptGridQueries?.ReleaseDepartures();
             departedNodes.Clear();
             departedClassChildren.Clear();
+            if (departingPlacements is { Count: > 0 })
+            {
+                foreach (var row in departingPlacements)
+                    ReleasePlacement(row);
+                departingPlacements.Clear();
+            }
             foreach (NeoValueNode node in heldReplacements)
-                if (valueNodes.TryGetValue(node.id, out NeoValueNode? held) && ReferenceEquals(held, node))
+                if (ReferenceEquals(ExistingValueNode(node.id), node))
                     node.live = true;
             heldReplacements.Clear();
             ForgetDepartedViewGetters();

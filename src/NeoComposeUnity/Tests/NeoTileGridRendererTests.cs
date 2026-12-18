@@ -228,7 +228,7 @@ namespace NeoCompose.Tests
             Assert.IsFalse(reads.Any(id => id.StartsWith("unrelated-")));
             Assert.AreSame(objects, primitive.LookupCache.ObjectRecords(ObjectsLayerClassId));
             Assert.AreSame(tiles, primitive.LookupCache.TileRecords(BackgroundLayerClassId));
-            Assert.AreEqual(new Vector2Int(11, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "shop-1")!.Cell);
+            Assert.AreEqual(new Vector2Int(11, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "shop-1")!.Value.Cell);
             Assert.IsEmpty(primitive.LookupCache.ObjectCandidatesAt(ObjectsLayerClassId, new Vector2Int(10, 20)));
             Assert.AreEqual("shop-1", primitive.LookupCache.ObjectCandidatesAt(ObjectsLayerClassId, new Vector2Int(11, 20))[0].InstanceId);
             Assert.IsEmpty(primitive.LookupCache.TileCandidatesAt(BackgroundLayerClassId, new Vector2Int(9, 22)));
@@ -269,12 +269,12 @@ namespace NeoCompose.Tests
             // indexes, exactly as the first frame of a clip does.
             AnimateTo(10, 20);
             notifications.Clear();
-            Assert.AreEqual(new Vector2Int(10, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "shop-1")!.Cell);
+            Assert.AreEqual(new Vector2Int(10, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "shop-1")!.Value.Cell);
             client.OnWritableValuesPublished += (_, _) => Assert.Fail("An animated placement write stores in place; it commits no plan.");
 
             AnimateTo(12, 20);
 
-            Assert.AreEqual(new Vector2Int(12, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "shop-1")!.Cell);
+            Assert.AreEqual(new Vector2Int(12, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "shop-1")!.Value.Cell);
             Assert.AreEqual("shop-1", primitive.LookupCache.ObjectCandidatesAt(ObjectsLayerClassId, new Vector2Int(12, 20))[0].InstanceId);
             Assert.IsEmpty(primitive.LookupCache.ObjectCandidatesAt(ObjectsLayerClassId, new Vector2Int(10, 20)));
             Assert.AreEqual("floor-local", primitive.LookupCache.TileCandidatesAt(BackgroundLayerClassId, new Vector2Int(11, 22))[0].PlacementValueId);
@@ -320,7 +320,7 @@ namespace NeoCompose.Tests
                 Assert.AreEqual(revision, client.WriteRevision, "A rejected move publishes no write.");
                 Assert.AreEqual(10, ((Vector3MemberValue)client.saveValues["shop-1-position"]).value!.x);
                 Assert.AreSame(records, primitive.LookupCache.ObjectRecords(ObjectsLayerClassId));
-                Assert.AreEqual(new Vector2Int(10, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "shop-1")!.Cell);
+                Assert.AreEqual(new Vector2Int(10, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "shop-1")!.Value.Cell);
                 Assert.AreEqual(0, notifications);
             }
         }
@@ -353,8 +353,8 @@ namespace NeoCompose.Tests
                 value = new NeoVector3Value { x = 12, y = 20 }
             });
 
-            Assert.AreEqual(new Vector2Int(12, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "shop-1")!.Cell);
-            Assert.AreEqual(new Vector2Int(12, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "other-shop")!.Cell);
+            Assert.AreEqual(new Vector2Int(12, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "shop-1")!.Value.Cell);
+            Assert.AreEqual(new Vector2Int(12, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "other-shop")!.Value.Cell);
             Assert.IsEmpty(primitive.LookupCache.ObjectCandidatesAt(ObjectsLayerClassId, new Vector2Int(12, 20)),
                 "objects without placement tiles reserve no cells");
         }
@@ -383,8 +383,8 @@ namespace NeoCompose.Tests
 
             client.SetWritableValues(NeoValueOwnership.Save, new MemberValue[]
                 { Position("shop-1-position", 12), Position("other-position", 10) });
-            Assert.AreEqual(new Vector2Int(12, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "shop-1")!.Cell);
-            Assert.AreEqual(new Vector2Int(10, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "other-shop")!.Cell);
+            Assert.AreEqual(new Vector2Int(12, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "shop-1")!.Value.Cell);
+            Assert.AreEqual(new Vector2Int(10, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "other-shop")!.Value.Cell);
             Assert.AreEqual("floor-local", primitive.LookupCache.TileCandidatesAt(BackgroundLayerClassId, new Vector2Int(11, 22))[0].PlacementValueId);
             Assert.AreEqual(1, notifications.Count);
             Assert.AreEqual(2, notifications[0].ObjectLayers[0].AddedOrChangedInstances.Count);
@@ -2996,6 +2996,42 @@ namespace NeoCompose.Tests
             {
                 Orders.Add((int)context.ExistingInstance!["order"]!);
             }
+        }
+
+        [Test]
+        public void MovingAnEmptyPlacementPreservesPendingRanksAndNotifiesObservers()
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            const string listId = "objects-link-objects";
+            ((ArrayMemberValue)data.values[listId]).value = Array.Empty<string>();
+            data.values["shop-1"].containerId = listId;
+            ConfigureObjectPlacementFootprint(data, "shop-object", Vector2Int.one);
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var factories = BuildClassBackedReadOnlyFactories();
+            var writable = BuildClassBackedWritableFactories();
+            var types = new Dictionary<Type, string> { [typeof(TestComposedObject)] = ObjectClassId };
+            var primitive = NeoTileGridPrimitive.ResolveForSave(client, "town-grid", factories, writable, types);
+            var layer = primitive.BindWritableObjectLayer<TestAuthoredObjectLayer>(ObjectsLayerClassId, new[] { ObjectClassId });
+            var asset = (TestComposedObject)NeoGeneratedTypesSupport.ResolveClassValue(client, "shop-object", factories, writable)!;
+            var cache = primitive.LookupCache;
+            var changes = new List<NeoTileGridChangedArgs>();
+            using var subscription = primitive.OnChanged(changes.Add);
+            var shop = cache.ObjectRecord(ObjectsLayerClassId, "shop-1")!.Value;
+            Assert.IsTrue(layer.SpawnClone(new Vector2Int(101, 0), asset).Ok);
+            string id = changes.Single().ObjectLayers.Single().AddedOrChangedInstances.Single();
+            var placed = cache.ObjectPlacement(ObjectsLayerClassId, id)!.Value;
+            Assert.IsEmpty(placed.Footprint);
+            changes.Clear();
+            NeoGeneratedTypesSupport.SetPlacementVector3(WritableObject(client, id), "Position", new NeoReadOnlyVector3(103, 0, 0));
+            Assert.AreEqual(shop, cache.ObjectPlacement(ObjectsLayerClassId, "shop-1"));
+            Assert.AreEqual(new Vector2Int(101, 0), placed.Cell);
+            Assert.AreEqual(new Vector2Int(103, 0), cache.ObjectPlacement(ObjectsLayerClassId, id)!.Value.Cell);
+            var move = changes.Single().ObjectLayers.Single();
+            Assert.IsTrue(move.PositionsOnly);
+            Assert.IsEmpty(move.ChangedCells);
+            Assert.AreEqual(id, move.ChangedInstances.Single().Value);
+            Assert.AreEqual(0, cache.ObjectIndex(ObjectsLayerClassId, id));
+            Assert.AreEqual(1, cache.ObjectIndex(ObjectsLayerClassId, "shop-1"));
         }
 
         [TestCase(false)]

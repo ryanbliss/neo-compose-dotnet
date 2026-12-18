@@ -15,6 +15,25 @@ namespace NeoCompose.Runtime
 
         internal GridPlacementGraph? CachedPlacementGraph => placementGraph;
 
+        // These leaves never leave the placement graph. Queries and change
+        // events hold separate records so their snapshots survive removal.
+        private readonly Stack<PlacementNode> freeLeaves = new();
+
+        internal PlacementNode NewLeaf(ObjectMemberValue row, PlacementNode parent, string layerId, (double x, double y) offset)
+        {
+            var node = freeLeaves.Count == 0 ? new PlacementNode(row) : freeLeaves.Pop();
+            node.Row = row;
+            node.Parent = parent;
+            node.PlacementLayerId = layerId;
+            node.SourceLinkId = parent.Row.id;
+            node.Ownership = NeoValueOwnership.Save;
+            node.RootObjectId = row.id;
+            node.IsRootPlacement = true;
+            node.Enabled = true;
+            node.Position = node.Offset = offset;
+            return node;
+        }
+
         internal void RemovePlacementGraphObject(string objectId)
         {
             if (placementGraph is not { } graph || !graph.Nodes.Remove(objectId, out var node))
@@ -29,6 +48,15 @@ namespace NeoCompose.Runtime
                     siblings.Remove(node);
             }
             graph.InvalidateOrder();
+            if (!node.Published && node.Link == null && node.Children.Count == 0 && freeLeaves.Count < 256)
+            {
+                node.Parent = null;
+                node.Row = null!;
+                node.PlacementLayerId = node.SourceLinkId = node.RootObjectId = node.ParentObjectId = null;
+                node.PositionRowId = node.EnabledRowId = null;
+                node.CarriesTiles = node.CompleteMembership = false;
+                freeLeaves.Push(node);
+            }
         }
 
         internal NeoPlacementGraphRetention PlacementGraphRetention;
@@ -203,6 +231,8 @@ namespace NeoCompose.Runtime
         // subtrees contribute structural dependencies but occupy no graph nodes.
         internal sealed class PlacementNode
         {
+            // An earlier preorder snapshot may outlive this node's membership.
+            internal bool Published;
             internal ObjectMemberValue Row;
             internal readonly List<PlacementNode> Children = new();
             internal PlacementNode? Parent;
@@ -252,6 +282,7 @@ namespace NeoCompose.Runtime
 
             private static void Append(PlacementNode node, List<PlacementNode> order)
             {
+                node.Published = true;
                 order.Add(node);
                 foreach (var child in node.Children)
                     Append(child, order);

@@ -114,7 +114,12 @@ namespace NeoCompose.Runtime
         // Predicate callbacks can reach this row through another view. Keep
         // at most one pending filter per client, and detach it before writing
         // so the write's own reads cannot recursively flush it.
-        internal PendingSetRemovals? SetRemovals;
+        private PendingSetRemovals? currentSetRemovals;
+        internal PendingSetRemovals? SetRemovals
+        {
+            get => currentSetRemovals;
+            set => SetReadScope(ref currentSetRemovals, value);
+        }
     }
 
     internal sealed class PendingSetRemovals

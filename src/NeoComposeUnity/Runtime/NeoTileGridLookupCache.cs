@@ -103,6 +103,8 @@ namespace NeoCompose.Runtime
             primitive.Client.OnWritableValuesChanged -= NotifyPublishedValues;
             primitive.Client.OnValuePartitionChanged -= HandleValuePartitionChanged;
             Changed = null;
+            additions.Clear();
+            loadedInputs.Clear();
             tileLayers.Clear();
             ForgetRecentTileLayers();
             objectLayers.Clear();
@@ -190,8 +192,27 @@ namespace NeoCompose.Runtime
         public IReadOnlyList<NeoObjectPlacementRecord> ObjectRecords(string layerId) =>
             GetObjectLayerIndex(layerId).Records;
 
+        // A synchronous reader keeps the old list only if an edit interrupts
+        // the read. Once the last reader exits, edits can reuse the capacity.
+        internal readonly struct LayerRead : IDisposable
+        {
+            private readonly ObjectLayerIndex index;
+            internal readonly List<NeoObjectPlacementRecord> Items;
+
+            internal LayerRead(NeoTileGridLookupCache cache, string layerId)
+            {
+                index = cache.GetObjectLayerIndex(layerId);
+                Items = index.LiveRecords;
+                index.Readers++;
+            }
+
+            public void Dispose() => index.Readers--;
+        }
+
+        internal LayerRead ReadObjects(string layerId) => new(this, layerId);
+
         internal int ObjectIndex(string layerId, string id) =>
-            RankedObjects(layerId).RecordIndices.TryGetValue(id, out int slot) ? slot : -1;
+            RankedObjects(layerId).ById.TryGetValue(id, out var record) ? record.Order : -1;
 
         public NeoObjectPlacementRecord? ObjectRecord(string layerId, string instanceId) =>
             RankedObjects(layerId).ById.TryGetValue(instanceId, out var record) ? record : null;
@@ -262,17 +283,21 @@ namespace NeoCompose.Runtime
         public void Apply(NeoTileGridChangedArgs args)
         {
             primitive.Client.InvalidateGetterMemoForGrid(primitive.GridValueId);
+            PublishInputs();
+            var dropped = false;
             foreach (var change in args.TileLayers)
             {
-                tileLayers.Remove(change.LayerId);
+                dropped |= tileLayers.Remove(change.LayerId);
             }
             if (args.TileLayers.Count != 0)
                 ForgetRecentTileLayers();
             foreach (var change in args.ObjectLayers)
             {
-                objectLayers.Remove(change.LayerId);
+                dropped |= objectLayers.Remove(change.LayerId);
                 DropObjectLayers();
             }
+            if (dropped)
+                ForgetLoadedInputs();
         }
 
         // A transaction can retire many virtual defaults together. Keep one
@@ -303,13 +328,13 @@ namespace NeoCompose.Runtime
             IReadOnlyCollection<(NeoValueOwnership ownership, string valueId)> changed,
             NeoWritePlan plan)
         {
-            if (plan.ValidatedObjectRemovalGrid == primitive.GridValueId)
-                return;
-            // The earlier detach already published and removed every placement.
-            if (plan.RetiredOutsideGrid)
+            // Bulk removal and deferred retirement both bypass invalidation.
+            // Release the removed fields as well as the root in both cases.
+            if (plan.RetiredOutsideGrid || plan.ValidatedObjectRemovalGrid == primitive.GridValueId)
             {
                 foreach (var row in changed)
-                    if (!primitive.Client.IsSharedValue(row.valueId))
+                    if (!primitive.Client.IsSharedValue(row.valueId) && (plan.RetiredOutsideGrid
+                        || !primitive.Client.HoldsRow(row.valueId)))
                         ForgetPlacementDependency(row.valueId);
                 return;
             }
@@ -354,6 +379,13 @@ namespace NeoCompose.Runtime
                         primitive.RefreshPlacementGraphObject(refresh);
             int tileCount = tileLayers.Count;
             int objectCount = objectLayers.Count;
+            if (additions.Count != 0)
+                foreach (var id in ids)
+                    if (additions.ContainsKey(id))
+                    {
+                        PublishInputs();
+                        break;
+                    }
             InvalidateDependents(tileLayers, changedTileLayers, ids);
             if (tileCount != tileLayers.Count)
                 ForgetRecentTileLayers();
@@ -388,6 +420,7 @@ namespace NeoCompose.Runtime
                 // Old Cell dependencies can remain: a conversion can materialize
                 // a default once, but repeated conversions retain that child ID.
                 layer.DependencyIds.Add(conversion.NextCellValueId);
+                loadedInputs.Add(conversion.NextCellValueId);
 
                 void PatchRecord(int index)
                 {
@@ -422,6 +455,8 @@ namespace NeoCompose.Runtime
             primitive.ForgetPlacementGraph();
             objectLayerIds = null;
             tileLayerIds = null;
+            additions.Clear();
+            loadedInputs.Clear();
             tileLayers.Clear();
             ForgetRecentTileLayers();
             objectLayers.Clear();
@@ -459,8 +494,79 @@ namespace NeoCompose.Runtime
                 ? graph.Dependencies.Contains(valueId)
                 : objectLayerIds is not null || tileLayerIds is not null || objectLayers.Count != 0;
 
+        // New placements usually affect one object layer and all current tile
+        // layers. Keep that subscription once until layers change. A placement
+        // removed before then pays a single removal regardless of layer count.
+        private readonly Dictionary<string, (ObjectLayerIndex? objects, bool tiles)> additions = new(StringComparer.Ordinal);
+        private readonly HashSet<string> loadedInputs = new(StringComparer.Ordinal);
+        private bool rebuildInputs;
+
+        // Layers can share an input. Drop their union with the old indexes
+        // and reconstruct it once when a membership check needs it.
+        private void ForgetLoadedInputs()
+        {
+            loadedInputs.Clear();
+            rebuildInputs = true;
+        }
+
+        private HashSet<string> LoadedInputs
+        {
+            get
+            {
+                if (rebuildInputs)
+                {
+                    foreach (var layer in tileLayers.Values)
+                        loadedInputs.UnionWith(layer.DependencyIds);
+                    foreach (var layer in objectLayers.Values)
+                        loadedInputs.UnionWith(layer.DependencyIds);
+                    rebuildInputs = false;
+                }
+                return loadedInputs;
+            }
+        }
+
+        private void TrackObjectInput(ObjectLayerIndex index, string id)
+        {
+            var state = additions.GetValueOrDefault(id);
+            if (state.objects == null)
+                additions[id] = (index, state.tiles);
+            else if (state.objects != index)
+            {
+                index.DependencyIds.Add(id);
+                loadedInputs.Add(id);
+            }
+        }
+        private void TrackTileInput(string id)
+        {
+            if (tileLayers.Count != 0)
+                additions[id] = (additions.GetValueOrDefault(id).objects, true);
+        }
+        private void TrackTileInputs(HashSet<string> ids)
+        {
+            if (tileLayers.Count != 0)
+                foreach (var id in ids)
+                    TrackTileInput(id);
+        }
+
+        private void PublishInputs()
+        {
+            foreach (var entry in additions)
+            {
+                loadedInputs.Add(entry.Key);
+                entry.Value.objects?.DependencyIds.Add(entry.Key);
+                if (entry.Value.tiles)
+                    foreach (var index in tileLayers.Values)
+                        index.DependencyIds.Add(entry.Key);
+            }
+            additions.Clear();
+        }
+
         internal bool DependsOn(string valueId)
         {
+            if (additions.ContainsKey(valueId))
+                return true;
+            if (!LoadedInputs.Contains(valueId))
+                return false;
             foreach (TileLayerIndex layer in tileLayers.Values)
                 if (layer.DependencyIds.Contains(valueId))
                     return true;
@@ -479,7 +585,7 @@ namespace NeoCompose.Runtime
             return false;
         }
 
-        private static void InvalidateDependents<TIndex>(
+        private void InvalidateDependents<TIndex>(
             Dictionary<string, TIndex> indexes,
             Dictionary<string, TIndex> changedIndexes,
             HashSet<string> valueIds)
@@ -490,6 +596,8 @@ namespace NeoCompose.Runtime
             {
                 if (!Overlaps(pair.Value.DependencyIds, valueIds))
                     continue;
+                if (stale == null)
+                    PublishInputs();
                 stale ??= new List<string>();
                 stale.Add(pair.Key);
                 changedIndexes.TryAdd(pair.Key, pair.Value);
@@ -500,6 +608,7 @@ namespace NeoCompose.Runtime
             {
                 indexes.Remove(layerId);
             }
+            ForgetLoadedInputs();
         }
 
         /// <summary>
@@ -517,6 +626,7 @@ namespace NeoCompose.Runtime
                 if (!layer.LeafDependencyIds.Contains(valueId))
                     continue;
                 primitive.ForgetPlacementGraph();
+                PublishInputs();
                 InvalidateDependents(tileLayers, changedTileLayers, new HashSet<string> { valueId });
                 ForgetRecentTileLayers();
                 return true;
@@ -609,11 +719,12 @@ namespace NeoCompose.Runtime
                 var updated = new List<NeoObjectInstanceId>();
                 foreach (var current in next.ById)
                 {
-                    if (pair.Value.ById.TryGetValue(current.Key, out var previous)
+                    bool existed = pair.Value.ById.TryGetValue(current.Key, out var previous);
+                    if (existed
                         && !ObjectChanged(previous, current.Value, changedIds))
                         continue;
                     updated.Add(current.Key);
-                    if (previous is not null)
+                    if (existed)
                         cells.UnionWith(previous.Footprint);
                     cells.UnionWith(current.Value.Footprint);
                 }
@@ -708,8 +819,10 @@ namespace NeoCompose.Runtime
             Array.Clear(recentTileLayers, 0, RecentTileLayerCount);
         }
 
-        private static TileLayerIndex BuildTileLayerIndex(NeoTileLayerBuild build)
+        private TileLayerIndex BuildTileLayerIndex(NeoTileLayerBuild build)
         {
+            PublishInputs();
+            loadedInputs.UnionWith(build.DependencyIds);
             var byCell = new Dictionary<Vector2Int, List<NeoTilePlacementRecord>>();
             foreach (var record in build.Records)
             {
@@ -763,7 +876,7 @@ namespace NeoCompose.Runtime
             return index;
         }
 
-        private static ObjectLayerIndex BuildObjectLayerIndex(
+        private ObjectLayerIndex BuildObjectLayerIndex(
             List<NeoObjectPlacementRecord> records, HashSet<string> dependencyIds)
         {
             var byCell = new Dictionary<Vector2Int, List<NeoObjectPlacementRecord>>();
@@ -779,6 +892,7 @@ namespace NeoCompose.Runtime
                     cellRecords.Add(record);
                 }
             }
+            loadedInputs.UnionWith(dependencyIds);
             return new ObjectLayerIndex(records, byCell, dependencyIds);
         }
 
@@ -887,13 +1001,11 @@ namespace NeoCompose.Runtime
                 for (int i = 0; i < records.Count; i++)
                 {
                     ById.Add(records[i].InstanceId, records[i]);
-                    RecordIndices.Add(records[i].InstanceId, i);
                 }
                 CandidatesByCell = candidatesByCell;
                 DependencyIds = dependencyIds;
             }
 
-            public Dictionary<string, int> RecordIndices { get; } = new();
             public Dictionary<string, NeoObjectPlacementRecord> ById
             {
                 get;
@@ -913,15 +1025,29 @@ namespace NeoCompose.Runtime
                 }
             }
 
+            // A new placement knows its actual slot even if a later suffix still needs ranking.
+            private bool HasCurrentSlot(NeoObjectPlacementRecord row) =>
+                (uint)row.Order < (uint)records.Count && records[row.Order].InstanceId == row.InstanceId;
+
+            internal NeoObjectPlacementRecord ForMove(string id)
+            {
+                var row = ById[id];
+                if (row.Footprint.Count == 0 && records.Count == ById.Count && HasCurrentSlot(row))
+                    return row;
+                EnsureRanks();
+                return ById[id];
+            }
+
+            internal void Replace(NeoObjectPlacementRecord row) =>
+                ById[row.InstanceId] = records[row.Order] = row;
+
             internal bool TryMoveEmpty(NeoObjectPlacementRecord old, Vector2Int cell)
             {
-                // A new placement knows its actual slot even if a later suffix still needs ranking.
-                int slot = old.Order;
-                if ((uint)slot >= (uint)records.Count || !ReferenceEquals(records[slot], old))
+                if (!HasCurrentSlot(old))
                     return false;
-                var moved = new NeoObjectPlacementRecord(old.InstanceId, cell, old.Footprint, slot,
+                var moved = new NeoObjectPlacementRecord(old.InstanceId, cell, old.Footprint, old.Order,
                     old.AssetClassId, old.AssetValueId, old.Ownership, old.SourceLayerLinkId, old.ParentObjectId);
-                ById[old.InstanceId] = records[slot] = moved;
+                Replace(moved);
                 return true;
             }
 
@@ -931,17 +1057,27 @@ namespace NeoCompose.Runtime
                     firstShifted = Math.Min(firstShifted, slot + 1);
                 records.Insert(slot, added);
                 ById.Add(added.InstanceId, added);
-                RecordIndices.Add(added.InstanceId, slot);
                 foreach (var cell in added.Footprint)
                     Add(CandidatesByCell, cell, added);
             }
 
-            public List<NeoObjectPlacementRecord> Records
+            internal int Readers;
+            private bool published;
+            internal List<NeoObjectPlacementRecord> LiveRecords
             {
                 get
                 {
                     EnsureRanks();
                     return records;
+                }
+            }
+            public List<NeoObjectPlacementRecord> Records
+            {
+                get
+                {
+                    var current = LiveRecords;
+                    published = true;
+                    return current;
                 }
             }
 
@@ -952,15 +1088,26 @@ namespace NeoCompose.Runtime
             {
                 if (records.Count != ById.Count)
                 {
-                    var live = new List<NeoObjectPlacementRecord>(ById.Count);
-                    foreach (var record in records)
+                    if (published || Readers != 0)
                     {
-                        if (ById.ContainsKey(record.InstanceId))
-                            live.Add(record);
-                        else
-                            firstShifted = Math.Min(firstShifted, live.Count);
+                        records = new List<NeoObjectPlacementRecord>(records);
+                        published = false;
                     }
-                    records = live;
+                    int count = 0;
+                    if (ById.Count != 0)
+                        for (int i = 0; i < records.Count; i++)
+                        {
+                            var record = records[i];
+                            if (!ById.ContainsKey(record.InstanceId))
+                                continue;
+                            if (i != count)
+                            {
+                                firstShifted = Math.Min(firstShifted, count);
+                                records[count] = record;
+                            }
+                            count++;
+                        }
+                    records.RemoveRange(count, records.Count - count);
                 }
                 // Insertions keep the published list. Only refresh the suffix
                 // that moved since the last ordered read.
@@ -970,12 +1117,11 @@ namespace NeoCompose.Runtime
                     if (before.Order == i)
                         continue;
                     var after = WithOrder(before, i);
-                    RecordIndices[after.InstanceId] = i;
                     ById[after.InstanceId] = after;
                     foreach (var cell in after.Footprint)
                     {
                         var candidates = CandidatesByCell[cell];
-                        int slot = candidates.IndexOf(before);
+                        int slot = FindInstance(candidates, before.InstanceId);
                         if (slot >= 0)
                         {
                             var replacement = new List<NeoObjectPlacementRecord>(candidates);
@@ -1021,8 +1167,9 @@ namespace NeoCompose.Runtime
         }
 
         internal NeoReadOnlyTileGridPrimitive.GridPlacementGraph? UnobservedPlacementGraph(string gridValueId) =>
-            ReadsUnobserved && gridLookupCaches.TryGetValue(gridValueId, out var cache)
-                ? cache.Primitive.CachedPlacementGraph : null;
+            !ReadsUnobserved ? null :
+            lastGrid is { } recent && recent.Primitive.GridValueId == gridValueId ? recent.Primitive.CachedPlacementGraph :
+            gridLookupCaches.TryGetValue(gridValueId, out var cache) ? cache.Primitive.CachedPlacementGraph : null;
 
         internal NeoTileGridLookupCache GetGridLookupCache(string gridValueId)
         {

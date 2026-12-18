@@ -29,6 +29,11 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
         }
 
+        internal NeoLayerGroupBase(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         internal new static NeoLayerGroupBase Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoLayerGroupBase>(client, node, static (factoryClient, factoryNode) =>
@@ -53,6 +58,15 @@ namespace NeoCompose.Tests.VariantSwapInPlace
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'NeoLayerGroupBase' without a concrete client type id."),
                 };
             });
+        }
+
+        internal new static NeoLayerGroupBase? CreateDetached(NeoClient client, NeoDetachedValue value, bool saved)
+        {
+            return NeoGeneratedTypesSupport.DetachedClassId(value) switch
+            {
+                "9729bae1-bf0f-41a2-bb77-92c433185681" => new GardenLink(client, value, !saved),
+                _ => null,
+            };
         }
 
         public new NeoLayerGroupBase Clone()

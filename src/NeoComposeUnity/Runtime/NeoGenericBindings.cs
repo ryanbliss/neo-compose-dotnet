@@ -233,7 +233,7 @@ namespace NeoCompose.Runtime
             // row and an allocated collection with zero entries are distinct.
             return new NeoGenericBinding<T>(
                 member.kind,
-                node => node.value is ArrayMemberValue { value: not null } or ObjectMemberValue { value: not null }
+                node => node.value is ArrayMemberValue { value: not null } or ObjectMemberValue { HasPayload: true }
                     ? codec.Read(node) : default!,
                 (node, value) => AssignClassThroughParent(node, member,
                     NeoGeneratedTypesSupport.CollectionValue(client, node, value)),
@@ -1027,7 +1027,7 @@ namespace NeoCompose.Runtime
                 node =>
                 {
                     var classNode = RequireNode<NeoMemberClass>(node, member);
-                    if (classNode.value?.value is null)
+                    if (!classNode.HasInstance)
                     {
                         if (member.Requirement == NeoMemberRequirementKind.Required)
                         {

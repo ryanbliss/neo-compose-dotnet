@@ -73,7 +73,7 @@ namespace NeoCompose.Runtime
     public partial class NeoClient
     {
         internal bool IsPlacementReplayRow(string id, string rootId) =>
-            virtualRootByFootprintId.TryGetValue(id, out var owner) && owner == rootId;
+            TryFootprintRoot(id, out var owner) && owner == rootId;
 
         /// <summary>
         /// Whether written object <paramref name="candidate"/> still places as
@@ -109,7 +109,7 @@ namespace NeoCompose.Runtime
                 return false;
             var placementDependencies = new HashSet<string>(StringComparer.Ordinal);
             var carriedDependencies = new HashSet<string>(StringComparer.Ordinal);
-            if (!cache.Primitive.PlacesAs(next, record!, placementDependencies)
+            if (!cache.Primitive.PlacesAs(next, record!.Value, placementDependencies)
                 || cache.Primitive.HasObjectCarriedPlacements(next, carriedDependencies))
                 return false;
             // The checks a whole-grid validation runs on one object; its
@@ -118,7 +118,7 @@ namespace NeoCompose.Runtime
             ValidateObjectPosition(next);
             ValidateObjectVariant(next, next.classId!);
             refreshes.Add(new NeoValidatedObjectRefresh(cache.Primitive.GridValueId, layerId!, next.id,
-                next.containerId!, record!.Footprint, placementDependencies, carriedDependencies));
+                next.containerId!, record!.Value.Footprint, placementDependencies, carriedDependencies));
             return true;
         }
     }
@@ -133,8 +133,9 @@ namespace NeoCompose.Runtime
         {
             foreach (var pair in objectLayers)
             {
-                if (pair.Value.ById.TryGetValue(objectId, out record))
+                if (pair.Value.ById.TryGetValue(objectId, out var placed))
                 {
+                    record = placed;
                     layerId = pair.Key;
                     return true;
                 }
@@ -191,8 +192,7 @@ namespace NeoCompose.Runtime
             {
                 if (refresh.GridValueId != primitive.GridValueId)
                     continue;
-                foreach (var layer in tileLayers.Values)
-                    layer.DependencyIds.UnionWith(refresh.CarriedDependencyIds);
+                TrackTileInputs(refresh.CarriedDependencyIds);
                 // A dropped layer reports the object through its rebuild.
                 if (!objectLayers.TryGetValue(refresh.LayerId, out var index)
                     || !index.ById.ContainsKey(refresh.ObjectId))
@@ -202,7 +202,8 @@ namespace NeoCompose.Runtime
                     tracked.UnionWith(refresh.PlacementDependencyIds);
                     tracked.UnionWith(refresh.CarriedDependencyIds);
                 }
-                index.DependencyIds.UnionWith(refresh.PlacementDependencyIds);
+                foreach (var id in refresh.PlacementDependencyIds)
+                    TrackObjectInput(index, id);
                 (refreshedObjects ??= new()).Add(refresh);
             }
         }

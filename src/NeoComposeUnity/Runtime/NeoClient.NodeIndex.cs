@@ -47,6 +47,7 @@ namespace NeoCompose.Runtime
         {
             if (valueId == null)
                 return;
+            MarkViews(valueId);
             if (!nodesByValueId.TryGetValue(valueId, out object? nodes))
                 nodesByValueId[valueId] = node;
             else if (nodes is HashSet<NeoMember> set)

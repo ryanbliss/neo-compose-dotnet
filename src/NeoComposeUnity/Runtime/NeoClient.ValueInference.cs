@@ -110,8 +110,8 @@ namespace NeoCompose.Runtime
 
             bool PlacesChild(string parentId) =>
                 TryGetValue(parentId, out MemberValue? parent)
-                && (parent is ObjectMemberValue { value: { } fields } && (fields.ContainsValue(childId)
-                        || fields.ContainsKey(childId) && TryInferMemberForValueId(parentId, out Member? owner)
+                && (parent is ObjectMemberValue obj && (obj.StoresChild(childId)
+                        || obj.HasField(childId) && TryInferMemberForValueId(parentId, out Member? owner)
                             && TryResolveDictionaryKeyMember(owner, parent) is not null)
                     || parent is ArrayMemberValue { value: { } entries } && Array.IndexOf(entries, childId) >= 0);
         }

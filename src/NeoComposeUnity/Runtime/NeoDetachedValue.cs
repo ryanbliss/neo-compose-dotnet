@@ -3,18 +3,28 @@
 
 #nullable enable
 
+using NeoCompose.Runtime.Json;
+
 namespace NeoCompose.Runtime
 {
     /// <summary>
-    /// A NeoScript temporary handed to C# before it has become rows. Generated
-    /// classes wrap one in a view that reads its members directly and turns it
-    /// into rows only when something needs a row: its id, a write, a
-    /// subscription.
+    /// Factory input for a generated view which does not yet need a member
+    /// node. The view either owns a temporary or reads a private Save row.
     /// </summary>
-    public abstract class NeoDetachedValue
+    public readonly struct NeoDetachedValue
     {
-        private protected NeoDetachedValue()
+        internal readonly NeoScript.NeoScriptObject? Temporary;
+        internal readonly ObjectMemberValue? Row;
+        internal readonly ClassMember? Field;
+        internal readonly NeoNodeKey Key;
+
+        internal NeoDetachedValue(NeoScript.NeoScriptObject value) : this() => Temporary = value;
+
+        internal NeoDetachedValue(ObjectMemberValue row, ClassMember? field, NeoNodeKey key) : this()
         {
+            Row = row;
+            Field = field;
+            Key = key;
         }
     }
 }

@@ -160,6 +160,35 @@ namespace NeoCompose.Runtime
             NeoValueOwnership.User,
         };
 
+        private bool HasStoredSource(string id, HashSet<string> removing)
+        {
+            // During reclamation, a staged edit can only cut existing edges.
+            // A virtual field's parent counts here only if it has a stored row.
+            static bool Outside(object? parents, HashSet<string> visited) =>
+                parents != null && (parents is not string p || !visited.Contains(p));
+            if (Outside(IndexedPlacementParents(NeoValueOwnership.Save, id), removing) ||
+                Outside(IndexedPlacementParents(NeoValueOwnership.Session, id), removing) ||
+                Outside(IndexedPlacementParents(NeoValueOwnership.User, id), removing) ||
+                ValueInferenceIndex.Parents.ContainsKey(id))
+                return true;
+            rowIndex.TryGetValue(id, out var slot);
+            if (slot.node is { } node)
+            {
+                if (node.save?.containerId != null || node.session?.containerId != null || node.user?.containerId != null)
+                    return true;
+            }
+            else
+                foreach (var store in WritableStores)
+                    if (GetWritableStore(store).values.TryGetValue(id, out var row) && row.containerId != null)
+                        return true;
+            if (!slot.TryPlacement(out var field) || removing.Contains(field.parentValueId))
+                return false;
+            string owner = field.parentValueId;
+            if (ExistingValueNode(owner) is { } parent)
+                return parent.save != null || parent.session != null || parent.user != null;
+            return saveData.values.ContainsKey(owner) || sessionData.values.ContainsKey(owner) || userSource.userData.values.ContainsKey(owner);
+        }
+
         /// <summary>
         /// Whether a recipe outside <paramref name="removing"/>, in any
         /// writable store, needs the <paramref name="ownership"/> row
@@ -170,6 +199,8 @@ namespace NeoCompose.Runtime
         private bool IsLiveConstructorInput(
             NeoWritePlan plan, NeoValueOwnership ownership, string valueId, HashSet<string> removing)
         {
+            if (plan.ReclaimingEntries && !HasStoredSource(valueId, removing))
+                return false;
             HashSet<string> seen = RentIdSet();
             try
             {

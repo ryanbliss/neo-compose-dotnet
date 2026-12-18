@@ -32,6 +32,26 @@ namespace NeoCompose.Tests
             return (store, api, local);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task OnlyCloudPatchesAccumulateRowMarks(bool cloud)
+        {
+            var store = new NeoProjectStore(
+                dataSource: NeoTestExport.Source(NeoSaveTestSupport.ProjectJson),
+                localStore: new NeoInMemoryLocalSaveStore(),
+                apiClient: cloud ? new FakeApiClient() : null,
+                targetReleaseChannelId: NeoSaveTestSupport.TargetChannel);
+            await store.LoadAsync();
+            var sync = store.CreateNew("save-1");
+            sync.MarkDirtyValue("row", "value");
+            sync.MarkDirtyListener("root", "row");
+            sync.MarkDirtyStaticBinding("field");
+            var marks = sync.TakeDirtyRecords();
+            Assert.AreEqual(cloud, marks.valueFields.ContainsKey("row"));
+            Assert.AreEqual(cloud, marks.listenerOwners.ContainsKey("root"));
+            Assert.AreEqual(cloud, marks.staticBindings.Contains("field"));
+        }
+
         private static string LargeValuesJson(int count)
         {
             var values = new JObject();

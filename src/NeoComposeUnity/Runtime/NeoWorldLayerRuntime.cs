@@ -83,46 +83,74 @@ namespace NeoCompose.Runtime
             }
             else
                 throw new NSGetterRuntimeError("Content requires a NeoTileGrid receiver.");
-            bool tileLayer = ctx.client.HasWorldKind(layerId, "tileLayer");
-            string relation = tileLayer ? InternalRecordRelationKinds.WorldGridTileLayer : InternalRecordRelationKinds.WorldGridObjectLayer;
             if (ctx.client.ResolveValueRow(gridId) is not ObjectMemberValue gridRow)
                 throw new NSGetterRuntimeError($"Grid '{gridId}' has no stored object value.");
             string gridClass = NeoGeneratedTypesSupport.ResolveClassValueClassId(ctx.client, gridId, gridRow)
                 ?? throw new NSGetterRuntimeError($"Grid '{gridId}' has no class.");
+            var queries = ctx.client.ScriptGridQueries;
+            if (queries.BoundLayer(gridId, gridClass, layerId) is { } bound)
+                return bound;
+            bool tileLayer = ctx.client.HasWorldKind(layerId, "tileLayer");
+            string relation = tileLayer ? InternalRecordRelationKinds.WorldGridTileLayer : InternalRecordRelationKinds.WorldGridObjectLayer;
             if (!ctx.client.HasWorldKind(gridClass, "tileGrid"))
                 throw new NSGetterRuntimeError("Content requires a NeoTileGrid receiver.");
             if (!ctx.client.InternalRecordRelations.HasTarget(relation, gridClass, layerId))
                 throw new NSGetterRuntimeError($"Grid '{gridClass}' has no declared layer '{layerId}'.");
             var content = ctx.client.ScriptGridQueries.ResolveContent(gridId);
-            foreach (var layer in content.TileLayersInOrder)
-                if (layer.LayerId == layerId && layer is NeoGeneratedClassValue generatedTileLayer)
-                    return generatedTileLayer;
-            foreach (var layer in content.ObjectLayersInOrder)
-                if (layer.LayerId == layerId && layer is NeoGeneratedClassValue generatedObjectLayer)
-                    return generatedObjectLayer;
-            return new LayerView(content.Primitive, layerId);
+            var view = queries.GeneratedLayer(content, gridId, layerId);
+            if (view is null)
+                return new LayerView(content.Primitive, layerId);
+            queries.BindLayer(gridId, gridClass, layerId, view);
+            return view;
         }
 
         internal static bool Handles(string memberId) => Methods.ContainsKey(memberId);
 
+        internal static (bool tile, bool link, string operation) Resolve(string memberId) =>
+            Methods.GetValueOrDefault(memberId);
+
         internal static bool TryInvoke(string memberId, object? receiver, object?[] args, TypeInfo[]? types,
-            NSGetterEvaluator.Context ctx, out object? result)
+            NSGetterEvaluator.Context ctx, out object? result,
+            NeoScriptScope? caller = null, CallFunctionPointer? site = null)
         {
+            if (Methods.TryGetValue(memberId, out var method))
+            {
+                result = Invoke(method, receiver, args, types, ctx, caller, site);
+                return true;
+            }
             result = null;
-            if (!Methods.TryGetValue(memberId, out var method))
-                return false;
+            return false;
+        }
+
+        internal static object Spawn(object? receiver, object? position, object? item,
+            NSGetterEvaluator.Context ctx, NeoScriptScope caller, CallFunctionPointer site)
+        {
+            ctx.client.CommitScriptWritesForGrid();
+            return Place(new NeoLayerQuery(ctx.client, receiver, false, false, ctx), false, position, item, ctx, caller, site);
+        }
+
+        private static object Place(NeoLayerQuery scope, bool tile, object? position, object? item,
+            NSGetterEvaluator.Context ctx, NeoScriptScope? caller, CallFunctionPointer? site)
+        {
+            var cell = Cell(position);
+            NSGetterEvaluator.TrackPlacementAlias(item, ctx);
+            var entry = NeoPlacementEntry.FromScript(item, tile, ctx);
+            var grid = scope.Grid!;
+            return NeoLayerLinkRuntime.ConstructResult(grid.TryPlaceConstructedLayerEntry(scope.LayerId, cell, entry, tile,
+                ctx.valueOwnership == NeoValueOwnership.Session ? NeoValueOwnership.Session : NeoValueOwnership.Save, ctx), ctx, caller, site);
+        }
+
+        internal static object? Invoke((bool tile, bool link, string operation) method, object? receiver,
+            object?[] args, TypeInfo[]? types, NSGetterEvaluator.Context ctx,
+            NeoScriptScope? caller, CallFunctionPointer? site)
+        {
+            object? result = null;
             ctx.client.CommitScriptWritesForGrid();
             var scope = new NeoLayerQuery(ctx.client, method.link ? NeoLayerLinkRuntime.View(receiver, ctx) : receiver, method.tile, method.link, ctx);
             string op = method.operation;
             if (op is "TrySpawn" or "TrySet")
             {
-                var cell = Cell(args[0]);
-                NSGetterEvaluator.TrackPlacementAlias(args[1], ctx);
-                var entry = NeoPlacementEntry.FromScript(args[1], method.tile, ctx);
-                var grid = scope.Grid!;
-                result = NeoLayerLinkRuntime.ConstructResult(grid.TryPlaceConstructedLayerEntry(scope.LayerId, cell, entry, method.tile,
-                    ctx.valueOwnership == NeoValueOwnership.Session ? NeoValueOwnership.Session : NeoValueOwnership.Save, ctx), ctx);
-                return true;
+                return Place(scope, method.tile, args[0], args[1], ctx, caller, site);
             }
             if (op == "GetCount")
                 result = (long)scope.GetCount();
@@ -153,7 +181,7 @@ namespace NeoCompose.Runtime
                 else
                     result = scope.FirstById(args[0] as string, element);
             }
-            return true;
+            return result;
         }
 
         private static Vector2Int Cell(object? value) => NeoGeneratedTypesSupport.ReadVector2IntValue(value)
@@ -228,8 +256,11 @@ namespace NeoCompose.Runtime
             if (!tile && link is null)
             {
                 NoteMembership();
-                if (id is null || Grid!.LookupCache.ObjectPlacement(LayerId, id) is null)
+                if (id is null || Grid!.LookupCache.ObjectPlacement(LayerId, id) is not { } placement)
                     return false;
+                if (remove)
+                    Remove(id, Context, placement.SourceLayerLinkId);
+                return true;
             }
             else if (IndexOfId(id) < 0)
                 return false;
@@ -331,7 +362,8 @@ namespace NeoCompose.Runtime
             else
             {
                 NoteMembership();
-                foreach (var row in Grid!.LookupCache.ObjectRecords(LayerId))
+                using var read = Grid!.LookupCache.ReadObjects(LayerId);
+                foreach (var row in read.Items)
                     yield return row.InstanceId;
             }
         }
@@ -412,8 +444,8 @@ namespace NeoCompose.Runtime
             {
                 NoteMembership();
                 var record = Grid.LookupCache.ObjectPlacement(LayerId, instanceId);
-                if (record is not null && (link is null || record.SourceLayerLinkId == link.valueId))
-                    yield return record.InstanceId;
+                if (record is not null && (link is null || record.Value.SourceLayerLinkId == link.valueId))
+                    yield return record.Value.InstanceId;
                 yield break;
             }
             foreach (string id in All())
@@ -440,32 +472,50 @@ namespace NeoCompose.Runtime
         public void Clear()
         {
             var context = Context;
-            var plan = new NeoWritePlan(client);
+            using var immediate = new NeoWritePlan.Immediate(client);
+            var plan = immediate.Plan;
             foreach (string id in Stored())
                 PrepareRemove(plan, id, context);
             plan.Commit();
         }
 
-        private void Remove(string id, NSGetterEvaluator.Context context)
+        private void Remove(string id, NSGetterEvaluator.Context context, string? owner = null)
         {
             using var immediate = new NeoWritePlan.Immediate(client);
             var plan = immediate.Plan;
-            PrepareRemove(plan, id, context);
+            if (!tile && owner != null && client.UnobservedPlacementGraph(Grid!.GridValueId) is { } graph &&
+                graph.Nodes.TryGetValue(owner, out var parent) && parent.Link?.CurrentObjects is { } list &&
+                client.TryDetachLive(plan, Grid.LookupCache, list, id, context))
+                return;
+            PrepareRemove(plan, id, context, owner);
             plan.Commit();
         }
 
-        private void PrepareRemove(NeoWritePlan plan, string id, NSGetterEvaluator.Context context)
+        private void PrepareRemove(NeoWritePlan plan, string id, NSGetterEvaluator.Context context, string? knownOwner = null)
         {
-            if (plan.Resolve(id) is not { IsRemoved: false })
+            if (plan.Resolve(id) is not { IsRemoved: false } row)
                 return;
-            string? sourceLink = tile
+            string? sourceLink = knownOwner ?? (tile
                 ? Grid!.LookupCache.TileRecord(LayerId, id)?.SourceTileLayerLinkId
-                : Grid!.LookupCache.ObjectPlacement(LayerId, id)?.SourceLayerLinkId;
+                : Grid!.LookupCache.ObjectPlacement(LayerId, id)?.SourceLayerLinkId);
             if (sourceLink is null)
                 throw new NSGetterRuntimeError("Layer entry has no owning link.");
-            NeoValueNode? linkNode = null;
-            var owner = NeoLayerLinkRuntime.View(NSGetterEvaluator.ReadReference(sourceLink, false, ref linkNode, context), context);
-            var list = owner.WritableBackingNode.Get<NeoMemberList>(tile ? "Tiles" : "Objects");
+            // Insertion and removal share the link's live list. Read captures
+            // and overlays still resolve the full receiver and its ownership.
+            var model = !tile && client.UnobservedPlacementGraph(Grid!.GridValueId) is { } graph
+                && graph.Nodes.TryGetValue(sourceLink, out var parent) ? parent.Link : null;
+            NeoMemberList list;
+            if (model?.CurrentObjects is { } current)
+                list = current;
+            else
+            {
+                row = null;
+                NeoValueNode? linkNode = null;
+                var owner = NeoLayerLinkRuntime.View(NSGetterEvaluator.ReadReference(sourceLink, false, ref linkNode, context), context);
+                list = owner.WritableBackingNode.Get<NeoMemberList>(tile ? "Tiles" : "Objects");
+                if (model != null)
+                    model.PlacedObjects = list as NeoMemberListWritable;
+            }
             if (tile && list.ownership == NeoValueOwnership.Asset)
             {
                 var ownership = context.valueOwnership == NeoValueOwnership.Session ? NeoValueOwnership.Session : NeoValueOwnership.Save;
@@ -477,7 +527,8 @@ namespace NeoCompose.Runtime
             }
             if (list is not NeoMemberListWritable writable || list.ownership == NeoValueOwnership.Asset)
                 throw new NSGetterRuntimeError("Layer content is immutable.");
-            writable.PrepareRemoveUnorderedEntry(plan, id);
+            plan.RemovingLayerEntries = true;
+            writable.PrepareRemoveUnorderedEntry(plan, id, row);
         }
     }
 }

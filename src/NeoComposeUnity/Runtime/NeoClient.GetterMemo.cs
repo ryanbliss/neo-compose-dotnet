@@ -219,14 +219,24 @@ namespace NeoCompose.Runtime
         // Open while a write has changed a grid's indexes but not yet
         // published the change that forgets the getters that read them.
         private int gridChangesPending;
-        private IdBuffer? getterReadCapture;
+        private IdBuffer? currentGetterReadCapture;
+        private IdBuffer? getterReadCapture
+        {
+            get => currentGetterReadCapture;
+            set => SetReadScope(ref currentGetterReadCapture, value);
+        }
         // Opened by a capture's first grid read.
         private GridReadBuffer? getterGridReadCapture;
         private HashSet<string>? getterConstructedRows;
         internal bool IsCapturingGetterReads => getterReadCapture is not null;
         // Appended as read, duplicates and all: only an entry that can hit
         // replays them, so only it pays to make them distinct.
-        private IdBuffer? getterValueReadCapture;
+        private IdBuffer? currentGetterValueReadCapture;
+        private IdBuffer? getterValueReadCapture
+        {
+            get => currentGetterValueReadCapture;
+            set => SetReadScope(ref currentGetterValueReadCapture, value);
+        }
         private readonly IdCompactor distinctIds = new();
         private readonly HashSet<GridRead> distinctGridReads = new(GridReadIdentity.Instance);
         // Every write forgets the getters that read the row and the next
@@ -575,6 +585,8 @@ namespace NeoCompose.Runtime
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void NoteValueRead(string id)
         {
+            if (readScopes == 0)
+                return;
             SetRemovals?.Observe(id);
             NoteSequenceRow(id);
             if (capturedValueReads is not null || getterValueReadCapture is not null || scriptWriteBatch?.Touches(id) == true)
@@ -623,6 +635,8 @@ namespace NeoCompose.Runtime
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void NoteRowRead(string rowId)
         {
+            if (readScopes == 0)
+                return;
             SetRemovals?.Observe(rowId);
             NoteSequenceRow(rowId);
             if (scriptWriteBatch?.Touches(rowId) == true)
@@ -640,6 +654,8 @@ namespace NeoCompose.Runtime
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void NoteRowRead(string rowId, ref long capturedIn)
         {
+            if (readScopes == 0)
+                return;
             SetRemovals?.Observe(rowId);
             NoteSequenceRow(rowId);
             if (scriptWriteBatch?.Touches(rowId) == true)
@@ -1308,6 +1324,11 @@ namespace NeoCompose.Runtime
 
         private void IndexRowReader(string id, GetterMemoEntry entry)
         {
+            if (rowIndex.TryGetValue(id, out var slot) && slot.row != null && !slot.observed)
+            {
+                slot.observed = true;
+                rowIndex[id] = slot;
+            }
             if (!getterMemoEntriesByRow.TryGetValue(id, out List<GetterMemoEntry>? entries))
                 getterMemoEntriesByRow[id] = entries = memoEntryListPool.Count != 0
                     ? memoEntryListPool.Pop()

@@ -197,7 +197,7 @@ namespace NeoCompose.Runtime
                 id = inserted.id;
                 ownership = attachment.Ownership;
             }
-            else if (context.rowReverseIndex.TryGetValue(value, out var reference))
+            else if (context.TryRowReference(value, out var reference))
             {
                 // Class handles retain the existing pending move path. The
                 // barrier protects extraction from removed collection payloads.
@@ -1442,7 +1442,12 @@ namespace NeoCompose.Runtime
         // over one and the outermost execution's exit commit it all. C#
         // change handlers wait for the outermost exit, so none runs inside
         // the write or replay whose read committed the batch.
-        private NeoWriteBatch? scriptWriteBatch;
+        private NeoWriteBatch? currentScriptWriteBatch;
+        private NeoWriteBatch? scriptWriteBatch
+        {
+            get => currentScriptWriteBatch;
+            set => SetReadScope(ref currentScriptWriteBatch, value);
+        }
         private int scriptWriteDepth;
         private bool scriptChangeBatchOpen;
         // Plan commits running while a batch is held. Their reads see the
@@ -1529,8 +1534,8 @@ namespace NeoCompose.Runtime
                 || replayAllocationScope is not null
                 || nestedConstructorCapture is not null
                 || isReplayingVirtualInstance
-                || !unordered && (virtualValues.ContainsKey(rowId)
-                    || virtualRootByFootprintId.ContainsKey(rowId)))
+                || !unordered && (TryVirtualValue(rowId, out _)
+                    || TryFootprintRoot(rowId, out _)))
                 return null;
             if (scriptWriteBatch is null)
             {

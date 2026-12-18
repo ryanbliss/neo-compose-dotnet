@@ -27,6 +27,9 @@ namespace NeoCompose.Runtime
         /// <summary>The effective class, including the member type when its row omits classId.</summary>
         public string ClassId => schemaClass.id;
 
+        /// <summary>Whether the class has a non-null payload, without expanding its fields.</summary>
+        public bool HasInstance => value is { HasPayload: true };
+
         /// <summary>Factory dispatch ID for a generated view, including a script subclass of a compiled concrete class.</summary>
         [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         public string GeneratedClassId => classNode?.GeneratedClassId(client.TypeArguments) ?? ClassId;
@@ -335,7 +338,7 @@ namespace NeoCompose.Runtime
         protected bool TryGetValueData<TValue>(string key, [NotNullWhen(true)] out TValue? outValue)
             where TValue : MemberValue
         {
-            if (value?.value is not null && value.value.TryGetValue(key, out var valueIdForKey))
+            if (value?.StoredFieldId(key) is { } valueIdForKey)
             {
                 return client.TryGetValue(valueIdForKey, out outValue);
             }
@@ -409,7 +412,15 @@ namespace NeoCompose.Runtime
 
         protected override void RefreshValueIdChain()
         {
+            var detached = client.PublishingPlan?.DetachedRow;
+            var before = detached == null ? null : value;
             base.RefreshValueIdChain();
+            // A detach changes only membership. Keep the same children if
+            // this view followed that exact write, including during reentry.
+            if (before != null && value is { } current && ReferenceEquals(current, detached)
+                 && before.id == current.id && before.classId == current.classId
+                && ReferenceEquals(before.Materialized, current.Materialized))
+                return;
             schemaClass = ResolveSchemaClass();
             ResolveClassContext();
             // The new value's record may carry a different keyset —
@@ -484,11 +495,8 @@ namespace NeoCompose.Runtime
             ReinitializeChildren();
 
         /// <summary>
-        /// Walks <c>value.value</c> and rebuilds the
-        /// <see cref="childMembers"/> dict from scratch using the
-        /// current <see cref="schemaClass"/>'s schema. Called after the
-        /// schema is wired (post-base-ctor), and again whenever a
-        /// Writable mutation invalidates the cached children.
+        /// Rebinds the current schema after construction or a write.
+        /// A lazy view revisits only the children it has already opened.
         /// </summary>
         protected void ReinitializeChildren(bool recordRebound = false)
         {
@@ -515,7 +523,7 @@ namespace NeoCompose.Runtime
             // An optional Class member without a row, or with a null one,
             // reads null and has no children to bind.
             if (member.Requirement != NeoMemberRequirementKind.Required
-                && value?.Materialized is null)
+                && !HasInstance)
             {
                 DisposeChildren(previousChildren);
                 return;
@@ -568,9 +576,9 @@ namespace NeoCompose.Runtime
         private bool HasChild(MergedSchemaEntry entry) =>
             entry.member is not null
             && (member.Payload != NeoMemberPayloadKind.Partial
-                || value?.value is { } fields
-                    && (fields.ContainsKey(entry.schemaKey)
-                        || client.TryGetVirtualClassChildValueId(value.id, entry.schemaKey, out _)));
+                || value is { HasPayload: true } row
+                    && (row.StoredFieldId(entry.schemaKey) is not null
+                        || client.TryGetVirtualClassChildValueId(row.id, entry.schemaKey, out _)));
 
         // A node built outside the active candidate replay outlives it.
         private bool OutlivesCandidate => !candidateNode && client.BuildsCandidateNodes;
@@ -682,13 +690,8 @@ namespace NeoCompose.Runtime
                     $"__neo_class_default_member:{member.RuntimeDeclarationIdentity}/{childMember.RuntimeDeclarationIdentity}";
                 childMember = declaration;
             }
-            // Only a stored child that has yet to bind needs its backing row.
-            // A cached child, including one outside the slot array, reads as usual.
-            if (value is { inlineFields: not null } packed && !packed.Materialized!.ContainsKey(entry.schemaKey) && !IsCallable(childMember))
-                client.MaterializePrivate(packed, entry.schemaKey);
             string? childValueId = null;
-            if (value?.Materialized is not null
-                && value.Materialized.TryGetValue(entry.schemaKey, out var valueIdForKey)
+            if (value?.StoredFieldId(entry.schemaKey, expand: !IsCallable(childMember)) is { } valueIdForKey
                 && !client.IsUnresolvedConstantKey(childMember, valueIdForKey))
             {
                 childValueId = valueIdForKey;
@@ -930,7 +933,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal string? ChildValueId(string key)
         {
-            if (value?.value?.TryGetValue(key, out string? childValueId) == true)
+            if (value?.StoredFieldId(key) is { } childValueId)
             {
                 return childValueId;
             }
@@ -1442,7 +1445,7 @@ namespace NeoCompose.Runtime
 
         internal void AssertUnboundObjectCanBeConstructed()
         {
-            if (value?.value is not null)
+            if (HasInstance)
                 return;
             try
             {
@@ -1518,9 +1521,7 @@ namespace NeoCompose.Runtime
             {
                 RejectReadOnlyInstanceMutation(key, SubstituteChildMember(rawMember));
             }
-            if (value?.value is null)
-                return;
-            if (!value.value.ContainsKey(key))
+            if (value?.StoredFieldId(key) is null)
                 return;
             string? schemaKeyedMemberId = LookupMergedMemberId(key);
             Member? removedMember = schemaKeyedMemberId is not null

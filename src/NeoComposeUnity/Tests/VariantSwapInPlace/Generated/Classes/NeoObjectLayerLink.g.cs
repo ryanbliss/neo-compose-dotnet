@@ -67,6 +67,11 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
         }
 
+        internal NeoObjectLayerLink(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         internal new static NeoObjectLayerLink Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoObjectLayerLink>(client, node, static (factoryClient, factoryNode) =>
@@ -91,6 +96,15 @@ namespace NeoCompose.Tests.VariantSwapInPlace
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'NeoObjectLayerLink' without a concrete client type id."),
                 };
             });
+        }
+
+        internal new static NeoObjectLayerLink? CreateDetached(NeoClient client, NeoDetachedValue value, bool saved)
+        {
+            return NeoGeneratedTypesSupport.DetachedClassId(value) switch
+            {
+                "9729bae1-bf0f-41a2-bb77-92c433185681" => new GardenLink(client, value, !saved),
+                _ => null,
+            };
         }
 
         public new NeoObjectLayerLink Clone()
@@ -135,6 +149,11 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             get
             {
+                if (TryReadDetached("Objects", out _))
+                {
+                    if (TryGetDetachedView<NeoList<NeoObjectBase>>("Objects", out var detachedView)) return detachedView;
+                    return DetachedList<NeoObjectBase>("Objects", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, true, static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoObjectBase.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.VariantSwapInPlace.NeoObjectBase.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::NeoCompose.Tests.VariantSwapInPlace.NeoObjectBase.CreateWritable(client, writableChild) : global::NeoCompose.Tests.VariantSwapInPlace.NeoObjectBase.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("NeoObjectLayerLink.Objects"), () => IsReadOnly);
+                }
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Objects");
                 if (TryGetStoredView<NeoList<NeoObjectBase>>("Objects", memberNode, out var cached)) return cached;
                 return CacheStoredView("Objects", memberNode, new NeoList<NeoObjectBase>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Objects"), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::NeoCompose.Tests.VariantSwapInPlace.NeoObjectBase.CreateWritable(client, writableChild) : global::NeoCompose.Tests.VariantSwapInPlace.NeoObjectBase.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("NeoObjectLayerLink.Objects"), () => IsReadOnly));
@@ -159,13 +178,13 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         public global::System.Collections.Generic.IEnumerator<IReadOnlyNeoObjectBase> GetEnumerator()
         {
             var result = InvokeFunction("GetEnumerator");
-            return NeoSequences.ReadEnumerator<IReadOnlyNeoObjectBase>(client, result, NeoSequences.ElementType<IReadOnlyNeoObjectBase>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObjectBase.CreateWritable(factoryClient, factoryNode), source: "NSFunction"); }) ?? throw new InvalidOperationException("Required sequence returned null.");
+            return NeoSequences.ReadEnumerator<IReadOnlyNeoObjectBase>(client, result, NeoSequences.ElementType<IReadOnlyNeoObjectBase>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObjectBase.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoObjectBase.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction"); }) ?? throw new InvalidOperationException("Required sequence returned null.");
         }
 
         public T? GetObject<T>(string instanceId) where T : class, IReadOnlyNeoObjectBase
         {
             var result = client.ScriptGridQueries.LayerOperations(this, tile: false, link: true).FirstById(instanceId, client.TypeArguments.Table<System.ValueTuple<T>>());
-            return result is null ? null : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObjectBase.CreateWritable(factoryClient, factoryNode), source: "NSFunction"), "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
+            return result is null ? null : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObjectBase.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoObjectBase.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction"), "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
         }
 
         public IReadOnlyNeoObjectBase? GetObject(string instanceId)
@@ -174,7 +193,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         public T? GetObject<T>(Vector2Int cell) where T : class, IReadOnlyNeoObjectBase
         {
             var result = client.ScriptGridQueries.LayerOperations(this, tile: false, link: true).FirstAt(cell, client.TypeArguments.Table<System.ValueTuple<T>>());
-            return result is null ? null : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObjectBase.CreateWritable(factoryClient, factoryNode), source: "NSFunction"), "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
+            return result is null ? null : NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, false, static (factoryClient, factoryNode) => NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObjectBase.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoObjectBase.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction"), "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories);
         }
 
         public IReadOnlyNeoObjectBase? GetObject(Vector2Int cell)
@@ -183,7 +202,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         public global::System.Collections.Generic.IEnumerable<T> GetObjects<T>(IReadOnlyNeoCellPattern pattern, Vector2Int cell) where T : class, IReadOnlyNeoObject
         {
             var result = client.ScriptGridQueries.LayerOperations(this, tile: false, link: true).InPattern(pattern, cell, client.TypeArguments.Table<System.ValueTuple<T>>());
-            return NeoSequences.ReadEnumerable<T>(client, result, NeoSequences.ElementType<T>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoObject.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObject.CreateWritable(factoryClient, factoryNode), source: "NSFunction"), "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories); }) ?? throw new InvalidOperationException("Required sequence returned null.");
+            return NeoSequences.ReadEnumerable<T>(client, result, NeoSequences.ElementType<T>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoObject.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObject.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoObject.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction"), "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories); }) ?? throw new InvalidOperationException("Required sequence returned null.");
         }
 
         public global::System.Collections.Generic.IEnumerable<IReadOnlyNeoObject> GetObjects(IReadOnlyNeoCellPattern pattern, Vector2Int cell)
@@ -192,7 +211,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         public global::System.Collections.Generic.IEnumerable<T> GetObjects<T>(Vector2Int cell) where T : class, IReadOnlyNeoObjectBase
         {
             var result = client.ScriptGridQueries.LayerOperations(this, tile: false, link: true).AllAt(cell, client.TypeArguments.Table<System.ValueTuple<T>>());
-            return NeoSequences.ReadEnumerable<T>(client, result, NeoSequences.ElementType<T>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObjectBase.CreateWritable(factoryClient, factoryNode), source: "NSFunction"), "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories); }) ?? throw new InvalidOperationException("Required sequence returned null.");
+            return NeoSequences.ReadEnumerable<T>(client, result, NeoSequences.ElementType<T>(client, false), resultSequenceElement => { return NeoGeneratedTypesSupport.ReadTypeArgument<T>(client, NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, resultSequenceElement, false, static (factoryClient, factoryNode) => NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => NeoObjectBase.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => NeoObjectBase.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction"), "T", TestProjectNeo.NeoReadOnlyValueFactories, TestProjectNeo.NeoWritableValueFactories); }) ?? throw new InvalidOperationException("Required sequence returned null.");
         }
 
         public global::System.Collections.Generic.IEnumerable<IReadOnlyNeoObjectBase> GetObjects(Vector2Int cell)

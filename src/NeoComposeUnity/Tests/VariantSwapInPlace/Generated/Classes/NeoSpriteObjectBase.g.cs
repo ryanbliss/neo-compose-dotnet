@@ -67,6 +67,11 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
         }
 
+        internal NeoSpriteObjectBase(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         internal new static NeoSpriteObjectBase Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoSpriteObjectBase>(client, node, static (factoryClient, factoryNode) =>
@@ -91,6 +96,15 @@ namespace NeoCompose.Tests.VariantSwapInPlace
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'NeoSpriteObjectBase' without a concrete client type id."),
                 };
             });
+        }
+
+        internal new static NeoSpriteObjectBase? CreateDetached(NeoClient client, NeoDetachedValue value, bool saved)
+        {
+            return NeoGeneratedTypesSupport.DetachedClassId(value) switch
+            {
+                "f9d80382-1c86-4c29-9c38-2dd75b11652e" => new Art(client, value, !saved),
+                _ => null,
+            };
         }
 
         public new NeoSpriteObjectBase Clone()
@@ -148,6 +162,10 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             get
             {
+                if (TryReadDetached("Name", out object? detachedValue))
+                {
+                    return (string)detachedValue!;
+                }
                 return node.Get<NeoMemberString>("Name").value?.value ?? throw new InvalidOperationException("Required string 'Name' has no value.");
             }
             set
@@ -170,6 +188,11 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             get
             {
+                if (TryReadDetached("PlacementTiles", out _))
+                {
+                    if (TryGetDetachedView<NeoReadOnlyList<IReadOnlyNeoPlacementTile>>("PlacementTiles", out var detachedView)) return detachedView;
+                    return DetachedReadOnlyList<IReadOnlyNeoPlacementTile>("PlacementTiles", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, false, static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.Create(client, (NeoMemberClass)child));
+                }
                 var memberNode = node.Get<NeoMemberList>("PlacementTiles");
                 if (TryGetStoredView<NeoReadOnlyList<IReadOnlyNeoPlacementTile>>("PlacementTiles", memberNode, out var cached)) return cached;
                 return CacheStoredView("PlacementTiles", memberNode, new NeoReadOnlyList<IReadOnlyNeoPlacementTile>(client, memberNode, (client, child) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.Create(client, (NeoMemberClass)child)));

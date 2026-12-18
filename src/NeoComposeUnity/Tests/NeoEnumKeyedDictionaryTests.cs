@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
+using NeoCompose.Runtime.NeoScript;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
@@ -23,6 +24,17 @@ namespace NeoCompose.Tests
     /// </summary>
     public class NeoEnumKeyedDictionaryTests
     {
+        [Test]
+        public void SharedEnumValuesKeepValueEqualityAcrossCacheEvictions()
+        {
+            var held = NSGetterEvaluator.EnumOption("red");
+            Assert.AreSame(held, NSGetterEvaluator.EnumOption("red"));
+            for (int i = 0; i < 2048; i++)
+                NSGetterEvaluator.EnumOption(i.ToString());
+            Assert.IsTrue(NSGetterEvaluator.EnumSelectionEquals(held, NSGetterEvaluator.EnumOption("red")));
+            Assert.IsFalse(NSGetterEvaluator.EnumSelectionEquals(held, NSGetterEvaluator.EnumOption("blue")));
+        }
+
         private const string EnumId = "item-slot-enum";
         private const string InventoryValueId = "inventory-value";
 

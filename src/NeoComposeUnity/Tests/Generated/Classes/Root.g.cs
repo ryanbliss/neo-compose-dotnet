@@ -156,12 +156,12 @@ namespace Assets.Scripts.Neo
                 {
                     if (detachedValue is null) return null;
                     if (TryGetDetachedView<NeoList<Hero?>>("Heroes", out var detachedView)) return detachedView;
-                    return DetachedList<Hero?>("Heroes", entry => NeoGeneratedTypesSupport.ReadNSPropertyClass(client, entry, false, true, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.Hero.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.Hero.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.Hero.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => ((NeoMemberClass)child).value?.value is null ? null : child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::Assets.Scripts.Neo.Hero.CreateWritable(client, writableChild) : global::Assets.Scripts.Neo.Hero.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("Root.Heroes"), () => IsReadOnly);
+                    return DetachedList<Hero?>("Heroes", entry => NeoGeneratedTypesSupport.ReadNSPropertyClass(client, entry, false, true, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.Hero.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.Hero.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.Hero.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => ((NeoMemberClass)child).HasInstance ? child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::Assets.Scripts.Neo.Hero.CreateWritable(client, writableChild) : global::Assets.Scripts.Neo.Hero.Create(client, (NeoMemberClass)child) : null, item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("Root.Heroes"), () => IsReadOnly);
                 }
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Heroes");
                 if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoList<Hero?>>("Heroes", memberNode, out var cached)) return cached;
-                return CacheStoredView("Heroes", memberNode, new NeoList<Hero?>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Heroes"), (client, child) => ((NeoMemberClass)child).value?.value is null ? null : child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::Assets.Scripts.Neo.Hero.CreateWritable(client, writableChild) : global::Assets.Scripts.Neo.Hero.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("Root.Heroes"), () => IsReadOnly));
+                return CacheStoredView("Heroes", memberNode, new NeoList<Hero?>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Heroes"), (client, child) => ((NeoMemberClass)child).HasInstance ? child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::Assets.Scripts.Neo.Hero.CreateWritable(client, writableChild) : global::Assets.Scripts.Neo.Hero.Create(client, (NeoMemberClass)child) : null, item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("Root.Heroes"), () => IsReadOnly));
             }
             set
             {
@@ -178,12 +178,12 @@ namespace Assets.Scripts.Neo
                 {
                     if (detachedValue is null) return null;
                     if (TryGetDetachedView<NeoReadOnlyList<IReadOnlyHero?>>("Heroes", out var detachedView)) return detachedView;
-                    return DetachedReadOnlyList<IReadOnlyHero?>("Heroes", entry => NeoGeneratedTypesSupport.ReadNSPropertyClass(client, entry, false, false, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.Hero.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.Hero.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.Hero.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => ((NeoMemberClass)child).value?.value is null ? null : global::Assets.Scripts.Neo.Hero.Create(client, (NeoMemberClass)child));
+                    return DetachedReadOnlyList<IReadOnlyHero?>("Heroes", entry => NeoGeneratedTypesSupport.ReadNSPropertyClass(client, entry, false, false, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.Hero.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.Hero.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.Hero.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => ((NeoMemberClass)child).HasInstance ? global::Assets.Scripts.Neo.Hero.Create(client, (NeoMemberClass)child) : null);
                 }
                 var memberNode = node.Get<NeoMemberList>("Heroes");
                 if (memberNode.value?.value is null) return null;
                 if (TryGetStoredView<NeoReadOnlyList<IReadOnlyHero?>>("Heroes", memberNode, out var cached)) return cached;
-                return CacheStoredView("Heroes", memberNode, new NeoReadOnlyList<IReadOnlyHero?>(client, memberNode, (client, child) => ((NeoMemberClass)child).value?.value is null ? null : global::Assets.Scripts.Neo.Hero.Create(client, (NeoMemberClass)child)));
+                return CacheStoredView("Heroes", memberNode, new NeoReadOnlyList<IReadOnlyHero?>(client, memberNode, (client, child) => ((NeoMemberClass)child).HasInstance ? global::Assets.Scripts.Neo.Hero.Create(client, (NeoMemberClass)child) : null));
             }
         }
 
@@ -295,12 +295,12 @@ namespace Assets.Scripts.Neo
                 if (IsReadOnly)
                 {
                     var child = node.Get<NeoMemberClass>("SampleLayerGroup");
-                    return child.value?.value is null ? null : global::Assets.Scripts.Neo.SampleLayerGroupBase.Create(client, child);
+                    return child.HasInstance ? global::Assets.Scripts.Neo.SampleLayerGroupBase.Create(client, child) : null;
                 }
                 else
                 {
                     var child = writableNode.Get<NeoMemberClassWritable>("SampleLayerGroup");
-                    return child.value?.value is null ? null : global::Assets.Scripts.Neo.SampleLayerGroupBase.CreateWritable(client, child);
+                    return child.HasInstance ? global::Assets.Scripts.Neo.SampleLayerGroupBase.CreateWritable(client, child) : null;
                 }
             }
             set
@@ -324,7 +324,7 @@ namespace Assets.Scripts.Neo
                     return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, false, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.SampleLayerGroupBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.SampleLayerGroupBase.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.SampleLayerGroupBase.CreateDetached(factoryClient, factoryValue, factorySaved));
                 }
                 var child = node.Get<NeoMemberClass>("SampleLayerGroup");
-                return child.value?.value is null ? null : global::Assets.Scripts.Neo.SampleLayerGroupBase.Create(client, child);
+                return child.HasInstance ? global::Assets.Scripts.Neo.SampleLayerGroupBase.Create(client, child) : null;
             }
         }
 
@@ -339,12 +339,12 @@ namespace Assets.Scripts.Neo
                 if (IsReadOnly)
                 {
                     var child = node.Get<NeoMemberClass>("StorageInherit");
-                    return child.value?.value is null ? null : global::Assets.Scripts.Neo.StorageA.Create(client, child);
+                    return child.HasInstance ? global::Assets.Scripts.Neo.StorageA.Create(client, child) : null;
                 }
                 else
                 {
                     var child = writableNode.Get<NeoMemberClassWritable>("StorageInherit");
-                    return child.value?.value is null ? null : global::Assets.Scripts.Neo.StorageA.CreateWritable(client, child);
+                    return child.HasInstance ? global::Assets.Scripts.Neo.StorageA.CreateWritable(client, child) : null;
                 }
             }
             set
@@ -368,7 +368,7 @@ namespace Assets.Scripts.Neo
                     return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, false, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.StorageA.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.StorageA.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.StorageA.CreateDetached(factoryClient, factoryValue, factorySaved));
                 }
                 var child = node.Get<NeoMemberClass>("StorageInherit");
-                return child.value?.value is null ? null : global::Assets.Scripts.Neo.StorageA.Create(client, child);
+                return child.HasInstance ? global::Assets.Scripts.Neo.StorageA.Create(client, child) : null;
             }
         }
 

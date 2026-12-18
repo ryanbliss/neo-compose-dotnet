@@ -267,7 +267,7 @@ namespace NeoCompose.Runtime
             {
                 if (move.Key.id != move.Value.TargetOwnerId)
                     pending.Enqueue((move.Key.id, move.Value.TargetOwnerId));
-                if (!virtualClassPlacementByChildId.TryGetValue(move.Key.id, out var placement))
+                if (!TryCommittedPlacement(move.Key.id, out var placement))
                     continue;
                 if (!byRoot.TryGetValue(placement.rootId, out var children))
                     byRoot[placement.rootId] = children = new();
@@ -287,7 +287,7 @@ namespace NeoCompose.Runtime
                     paths[placement.Value.path] = (placement.Key, placement.Value);
                 foreach (var key in children)
                 {
-                    var before = virtualClassPlacementByChildId[key.id];
+                    var before = rowIndex[key.id].placement!.Value;
                     var move = plan.ListenerMoves[key];
                     if (!paths.TryGetValue(before.path, out var after)
                         || before.member.id != after.placement.member.id

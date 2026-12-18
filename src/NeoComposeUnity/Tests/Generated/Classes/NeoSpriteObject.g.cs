@@ -41,6 +41,11 @@ namespace Assets.Scripts.Neo
         {
         }
 
+        internal NeoSpriteObject(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         public NeoSpriteObject(string? Name = null, NeoVector3? Position = null, NeoVector3? Size = null, bool? Enabled = null, NeoCollider? Collider = null, IEnumerable<NeoObjectPlacementTile>? PlacementTiles = null, IEnumerable<NeoObjectBase>? Children = null, Sprite? Sprite = null, bool? FlipX = null, bool? FlipY = null, NeoSpriteMaskInteraction? MaskInteraction = null, int? SortingOrder = null)
             : this(TestProjectNeo.RequireInstance().Client, CreateFactoryNode(Name, Position, Size, Enabled, Collider, PlacementTiles, Children, Sprite, FlipX, FlipY, MaskInteraction, SortingOrder), false, NeoValueOwnership.Session)
         {
@@ -95,6 +100,17 @@ namespace Assets.Scripts.Neo
             });
         }
 
+        internal new static NeoSpriteObject? CreateDetached(NeoClient client, NeoDetachedValue value, bool saved)
+        {
+            return NeoGeneratedTypesSupport.DetachedClassId(value) switch
+            {
+                "class-animated-sprite" => new AnimatedSprite(client, value, !saved),
+                "class-animated-sprite-child" => new AnimatedSpriteChild(client, value, !saved),
+                "system_d48b66ab-4d59-47e7-a25a-591fe97062de" => new NeoSpriteObject(client, value, !saved),
+                _ => null,
+            };
+        }
+
         public new NeoSpriteObject Clone()
         {
             return CreateWritable(client, NeoGeneratedTypesSupport.CloneClassValue(client, this));
@@ -132,6 +148,10 @@ namespace Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("Name", out object? detachedValue))
+                {
+                    return (string)detachedValue!;
+                }
                 return node.Get<NeoMemberString>("Name").value?.value ?? throw new InvalidOperationException("Required string 'Name' has no value.");
             }
             set
@@ -170,6 +190,10 @@ namespace Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("FlipX", out object? detachedValue))
+                {
+                    return (bool)detachedValue!;
+                }
                 return node.Get<NeoMemberBool>("FlipX").value?.value ?? throw new InvalidOperationException("Required bool 'FlipX' has no value.");
             }
             set
@@ -183,6 +207,10 @@ namespace Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("FlipY", out object? detachedValue))
+                {
+                    return (bool)detachedValue!;
+                }
                 return node.Get<NeoMemberBool>("FlipY").value?.value ?? throw new InvalidOperationException("Required bool 'FlipY' has no value.");
             }
             set
@@ -196,6 +224,10 @@ namespace Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("MaskInteraction", out object? detachedValue))
+                {
+                    return NeoGeneratedTypesSupport.ReadEnumSingle(detachedValue, static (factoryOptionId) => NeoSpriteMaskInteractionOptions.FromOptionId(factoryOptionId)) ?? throw new InvalidOperationException("Required enum 'MaskInteraction' has no selected option.");
+                }
                 var selected = NeoGeneratedTypesSupport.ReadSingleSelected(node.Get<NeoMemberEnum>("MaskInteraction"));
                 return selected is null ? throw new InvalidOperationException("Required enum 'MaskInteraction' has no selected option.") : NeoSpriteMaskInteractionOptions.FromOptionId(selected);
             }
@@ -210,6 +242,10 @@ namespace Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("SortingOrder", out object? detachedValue))
+                {
+                    return detachedValue is null ? (int?)null : Convert.ToInt32(detachedValue);
+                }
                 return NeoGeneratedTypesSupport.ReadInt(node.Get<NeoMemberInt>("SortingOrder"));
             }
             set
@@ -223,6 +259,11 @@ namespace Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("PlacementTiles", out _))
+                {
+                    if (TryGetDetachedView<NeoReadOnlyList<IReadOnlyNeoObjectPlacementTile>>("PlacementTiles", out var detachedView)) return detachedView;
+                    return DetachedReadOnlyList<IReadOnlyNeoObjectPlacementTile>("PlacementTiles", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, false, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.NeoObjectPlacementTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.NeoObjectPlacementTile.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.NeoObjectPlacementTile.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => global::Assets.Scripts.Neo.NeoObjectPlacementTile.Create(client, (NeoMemberClass)child));
+                }
                 var memberNode = node.Get<NeoMemberList>("PlacementTiles");
                 if (TryGetStoredView<NeoReadOnlyList<IReadOnlyNeoObjectPlacementTile>>("PlacementTiles", memberNode, out var cached)) return cached;
                 return CacheStoredView("PlacementTiles", memberNode, new NeoReadOnlyList<IReadOnlyNeoObjectPlacementTile>(client, memberNode, (client, child) => global::Assets.Scripts.Neo.NeoObjectPlacementTile.Create(client, (NeoMemberClass)child)));
@@ -233,6 +274,11 @@ namespace Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("Children", out _))
+                {
+                    if (TryGetDetachedView<NeoReadOnlyList<IReadOnlyNeoObjectBase>>("Children", out var detachedView)) return detachedView;
+                    return DetachedReadOnlyList<IReadOnlyNeoObjectBase>("Children", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, false, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.NeoObjectBase.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.NeoObjectBase.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => global::Assets.Scripts.Neo.NeoObjectBase.Create(client, (NeoMemberClass)child));
+                }
                 var memberNode = node.Get<NeoMemberList>("Children");
                 if (TryGetStoredView<NeoReadOnlyList<IReadOnlyNeoObjectBase>>("Children", memberNode, out var cached)) return cached;
                 return CacheStoredView("Children", memberNode, new NeoReadOnlyList<IReadOnlyNeoObjectBase>(client, memberNode, (client, child) => global::Assets.Scripts.Neo.NeoObjectBase.Create(client, (NeoMemberClass)child)));

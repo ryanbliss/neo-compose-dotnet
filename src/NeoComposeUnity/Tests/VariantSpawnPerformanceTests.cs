@@ -67,6 +67,29 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void RepeatedVariantInitializationsOwnTheirRowsAndNestedFields()
+        {
+            using NeoClient client = Client();
+            var sprout = client.variants.Values.Single(variant => variant.name == "Sprout");
+            var first = NeoVariantSupport.InitializeNode(client, sprout.classId, sprout);
+            var before = client.VirtualConstructionCount;
+            var second = NeoVariantSupport.InitializeNode(client, sprout.classId, sprout);
+            Assert.AreEqual(before, client.VirtualConstructionCount);
+            Assert.AreNotEqual(first.value!.id, second.value!.id);
+
+            var a = (NeoMemberClassWritable)first.Get<NeoMemberList>("Children").Single();
+            var b = (NeoMemberClassWritable)second.Get<NeoMemberList>("Children").Single();
+            Assert.AreNotEqual(a.value!.id, b.value!.id);
+            a.Get<NeoMemberVector2Writable>("Pivot").Set(new UnityEngine.Vector2(2, 1));
+            Assert.AreEqual(0, b.Get<NeoMemberVector2Writable>("Pivot").value!.value!.y);
+
+            var grown = client.variants.Values.Single(variant => variant.name == "Grown");
+            NeoVariantSupport.ApplyToNode(client, grown, second, second.ownership);
+            Assert.AreEqual(0.125f, b.Get<NeoMemberVector2Writable>("Pivot").value!.value!.y);
+            Assert.AreEqual(1, a.Get<NeoMemberVector2Writable>("Pivot").value!.value!.y);
+        }
+
+        [Test]
         public void SwappingAPlacedCropAppliesEveryLayerEachTime()
         {
             using NeoClient client = Client();

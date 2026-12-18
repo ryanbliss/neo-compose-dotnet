@@ -12,28 +12,30 @@ namespace NeoCompose.Runtime
         {
             foreach (var pair in expansion.Ownership)
             {
-                var (stored, previous) = virtualValues[pair.Key];
+                var slotValue = rowIndex[pair.Key];
+                var previous = slotValue.owner;
                 if (previous == pair.Value)
                     continue;
                 InvalidateListenerOwner(previous, pair.Key);
                 InvalidateListenerOwner(pair.Value, pair.Key);
-                virtualValues[pair.Key] = (stored, pair.Value);
-                var row = expansion.Values[pair.Key];
+                slotValue.owner = pair.Value;
+                slotValue.noScriptViews = pair.Value == NeoValueOwnership.Save;
+                rowIndex[pair.Key] = slotValue;
+                var row = slotValue.row!;
                 NoteEffectRowChange(previous, pair.Key, row);
                 NoteEffectRowChange(pair.Value, pair.Key, row);
                 EvictSharedEvaluationRow(pair.Key);
-                SyncVirtualValueNode(pair.Key, row, pair.Value);
+                SyncVirtualValueNode(slotValue.node, row, pair.Value);
             }
             if (virtualClassParentIdsByRoot.TryGetValue(expansion.Root.id, out var parents))
                 foreach (var pair in expansion.ClassParentOwnership)
                     parents[pair.Key] = pair.Value;
             foreach (var pair in expansion.Placements)
             {
-                var previous = virtualClassPlacementByChildId[pair.Key];
+                var previous = rowIndex[pair.Key].placement!.Value;
                 var next = pair.Value;
                 if (previous.ownership != next.ownership || previous.parentOwnership != next.parentOwnership)
-                    TrackVirtualClassPlacement(next.rootId, next.parentValueId, pair.Key, next.member, next.ownership,
-                        next.parentOwnership, next.path, next.schemaKey, next.identity, next.identityRoot);
+                    PlaceVirtualClassChild(pair.Key, next);
             }
             if (expansion.Boundary is not null)
                 InstallNestedReplayBoundary(expansion.Boundary);
@@ -48,13 +50,15 @@ namespace NeoCompose.Runtime
         // not its evaluated defaults. Rebuild only the storage indexes.
         private PreparedVirtualExpansion RehomeVirtualExpansion(ObjectMemberValue root, NeoValueOwnership ownership, NeoWritePlan plan)
         {
-            var result = new PreparedVirtualExpansion(root) { RootOwnership = ownership };
-            var scopes = new Dictionary<string, NeoValueOwnership> { [root.id] = ownership };
+            var result = TakeExpansion(root);
+            result.RootOwnership = ownership;
+            var scopes = result.MoveScopes ??= new();
+            scopes[root.id] = ownership;
             NeoValueOwnership Scope(string id)
             {
                 if (scopes.TryGetValue(id, out var scope))
                     return scope;
-                if (virtualClassPlacementByChildId.TryGetValue(id, out var slot) && slot.parentValueId != id)
+                if (TryCommittedPlacement(id, out var slot) && slot.parentValueId != id)
                     scope = ChildOwnership(slot.member, Scope(slot.parentValueId));
                 else if (!plan.TryGetOwnership(id, out scope))
                     scope = NeoValueOwnership.Asset;
@@ -65,10 +69,10 @@ namespace NeoCompose.Runtime
                 foreach (string id in values)
                 {
                     var scope = Scope(id);
-                    var (row, owner) = virtualValues[id];
-                    if (scope != owner)
+                    var slotValue = rowIndex[id];
+                    if (scope != slotValue.owner)
                     {
-                        result.Values[id] = row;
+                        result.Values[id] = slotValue.row!;
                         result.Ownership[id] = scope;
                     }
                 }
@@ -85,15 +89,14 @@ namespace NeoCompose.Runtime
             if (virtualClassChildIdsByRoot.TryGetValue(root.id, out var children))
                 foreach (string id in children)
                 {
-                    var slot = virtualClassPlacementByChildId[id];
+                    var slot = rowIndex[id].placement!.Value;
                     if (Scope(id) == slot.ownership && Scope(slot.parentValueId) == slot.parentOwnership)
                         continue;
-                    result.TrackPlacement(slot.parentValueId, id, slot.member, Scope(id), Scope(slot.parentValueId), slot.path, slot.schemaKey);
-                    result.Placements[id].identity = slot.identity;
-                    result.Placements[id].identityRoot = slot.identityRoot;
+                    result.Placements[id] = new VirtualClassPlacement(slot.address, Scope(id), Scope(slot.parentValueId));
                 }
             if (virtualFootprintByRoot.TryGetValue(root.id, out var footprint))
-                result.Footprint.UnionWith(footprint);
+                // A move changes inherited storage only. Keep the existing membership.
+                result.Footprint = footprint;
             if (defaultListenerOwnersByExpansion.TryGetValue(root.id, out var owners))
                 foreach (var owner in owners)
                     if (defaultChangeListeners.TryGetValue(owner, out var defaults))

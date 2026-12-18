@@ -211,12 +211,12 @@ namespace NeoCompose.Tests.P127TypesParity
                 if (IsReadOnly)
                 {
                     var child = node.Get<NeoMemberClass>("One");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.HeldFarm.Create(client, child);
+                    return child.HasInstance ? global::NeoCompose.Tests.P127TypesParity.HeldFarm.Create(client, child) : null;
                 }
                 else
                 {
                     var child = writableNode.Get<NeoMemberClassWritable>("One");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateWritable(client, child);
+                    return child.HasInstance ? global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateWritable(client, child) : null;
                 }
             }
             set
@@ -240,7 +240,7 @@ namespace NeoCompose.Tests.P127TypesParity
                     return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, false, static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.HeldFarm.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateDetached(factoryClient, factoryValue, factorySaved));
                 }
                 var child = node.Get<NeoMemberClass>("One");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.HeldFarm.Create(client, child);
+                return child.HasInstance ? global::NeoCompose.Tests.P127TypesParity.HeldFarm.Create(client, child) : null;
             }
         }
 
@@ -255,12 +255,12 @@ namespace NeoCompose.Tests.P127TypesParity
                 if (IsReadOnly)
                 {
                     var child = node.Get<NeoMemberClass>("Two");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.HeldFarm.Create(client, child);
+                    return child.HasInstance ? global::NeoCompose.Tests.P127TypesParity.HeldFarm.Create(client, child) : null;
                 }
                 else
                 {
                     var child = writableNode.Get<NeoMemberClassWritable>("Two");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateWritable(client, child);
+                    return child.HasInstance ? global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateWritable(client, child) : null;
                 }
             }
             set
@@ -284,7 +284,7 @@ namespace NeoCompose.Tests.P127TypesParity
                     return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, false, static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.HeldFarm.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.P127TypesParity.HeldFarm.CreateDetached(factoryClient, factoryValue, factorySaved));
                 }
                 var child = node.Get<NeoMemberClass>("Two");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.HeldFarm.Create(client, child);
+                return child.HasInstance ? global::NeoCompose.Tests.P127TypesParity.HeldFarm.Create(client, child) : null;
             }
         }
 

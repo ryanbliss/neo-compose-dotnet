@@ -127,7 +127,7 @@ namespace Assets.Scripts.Neo
                     return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, false, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.StorageF.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.StorageF.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.StorageF.CreateDetached(factoryClient, factoryValue, factorySaved));
                 }
                 var child = node.Get<NeoMemberClass>("StaticChild");
-                return child.value?.value is null ? null : global::Assets.Scripts.Neo.StorageF.Create(client, child);
+                return child.HasInstance ? global::Assets.Scripts.Neo.StorageF.Create(client, child) : null;
             }
         }
 

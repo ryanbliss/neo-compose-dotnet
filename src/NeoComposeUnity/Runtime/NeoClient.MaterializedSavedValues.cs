@@ -58,7 +58,12 @@ namespace NeoCompose.Runtime
 
         private SavedValueScope? savedValueScope;
         private SavedValueScope? spareSavedValueScope;
-        private ReadFrame? readFrame;
+        private ReadFrame? currentReadFrame;
+        private ReadFrame? readFrame
+        {
+            get => currentReadFrame;
+            set => SetReadScope(ref currentReadFrame, value);
+        }
 
         // Script scopes hold no client, so the materializing one is shared.
         // Evaluation is single-threaded; a scope restores its outer one.
@@ -459,7 +464,7 @@ namespace NeoCompose.Runtime
                 return;
             foreach (string id in expansion.SavedValues)
             {
-                if (!virtualValues.TryGetValue(id, out var entry))
+                if (!TryVirtualValue(id, out var entry))
                     continue;
                 var (row, ownership) = entry;
                 if (ownership is not (NeoValueOwnership.Save or NeoValueOwnership.User))

@@ -322,13 +322,14 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 if (scope is null)
                 {
-                    scope = new NeoScriptScope(capture!.Body.scopeLayout ??= new NeoScriptScopeLayout(capture.Body));
+                    execution = NeoScriptExecutor.GeneratorExecution.Rent(capture!.Body, ElementType);
+                    scope = execution.Scope;
                     foreach (var binding in capture.Bindings)
                         scope.SetLocal(binding.Key, binding.Value);
+                    scope.RetainBindings(execution.Retention);
                 }
-                execution ??= new NeoScriptExecutor.GeneratorExecution(capture!.Body, scope, ElementType);
                 bool yielded = Operate(ctx, false);
-                value = yielded ? execution.Current : null;
+                value = yielded ? execution!.Current : null;
                 return yielded;
             }
 
@@ -445,7 +446,8 @@ namespace NeoCompose.Runtime.NeoScript
 
         private sealed class ScriptCollectionCursor : ScriptCursor
         {
-            private readonly CollectionSnapshot snapshot = new();
+            private CollectionSnapshot? leased = CollectionSnapshot.Rent();
+            private CollectionSnapshot snapshot => leased!;
             private readonly LookupMember? slotLookup;
             private readonly TypeInfo? slotTarget;
             private int index;
@@ -471,7 +473,11 @@ namespace NeoCompose.Runtime.NeoScript
                 index++;
                 return true;
             }
-            protected override void Release() => snapshot.Clear();
+            protected override void Release()
+            {
+                leased?.Return();
+                leased = null;
+            }
         }
 
         private static void RequireSequenceClient(NeoClient owner, Context ctx)
@@ -596,17 +602,50 @@ namespace NeoCompose.Runtime.NeoScript
             value is object?[] array && runtimeLists.Find(array) is { } identity
                 ? identity.origin : value;
 
-        /// <summary>
-        /// The key a collection's type record lives under: a list's identity,
-        /// which a pooled array gives up when it returns.
-        /// </summary>
-        internal static object CollectionTypeKey(object value) =>
+        // A pooled array gives up its list identity on return. The tag
+        // belongs to that identity, never to the reusable array.
+        internal struct SequenceTag
+        {
+            private object? owner;
+            private TypeInfo? type;
+
+            internal TypeInfo? GetOrSet(NeoClient client, TypeInfo? declared)
+            {
+                if (owner == null && declared != null)
+                {
+                    owner = client.SequenceTypeOwner;
+                    type = declared;
+                }
+                return ReferenceEquals(owner, client.SequenceTypeOwner) ? type : null;
+            }
+        }
+
+        // Keep foreign collections and cross-client aliases independent.
+        internal static TypeInfo? SequenceType(object value, NeoClient client, TypeInfo? declared = null)
+        {
+            var key = CollectionTypeKey(value);
+            var held = key switch
+            {
+                RuntimeListIdentity list => list.sequenceTag.GetOrSet(client, declared),
+                RuntimeSet set => set.sequenceTag.GetOrSet(client, declared),
+                RuntimeDictionary map => map.sequenceTag.GetOrSet(client, declared),
+                _ => null,
+            };
+            if (held != null)
+                return held;
+            if (declared == null)
+                return client.SequenceCollectionTypes?.Find(key);
+            (client.SequenceCollectionTypes ??= new()).Add(key, declared);
+            return declared;
+        }
+
+        private static object CollectionTypeKey(object value) =>
             value is object?[] array && runtimeLists.Find(array) is { } identity
                 ? identity : value;
 
         private static T TagSequenceCollectionType<T>(T value, TypeInfo type, Context ctx) where T : class
         {
-            if (ctx.client.SequenceCollectionTypes.Find(CollectionTypeKey(value)) is not null)
+            if (SequenceType(value, ctx.client) is not null)
                 return value;
             if (value is object?[] { Length: 0 } empty && ReferenceEquals(empty, Array.Empty<object?>()))
                 value = (T)(object)NewCollectionEntries(0);
@@ -619,7 +658,7 @@ namespace NeoCompose.Runtime.NeoScript
                 && (ctx.thisValue is null || NeoNSFunctionRuntime.ResolveReceiverGenericEnv(ctx.client, ctx.thisValue, ctx, "Collection element").Count == 0))
                 return value;
             if (CollectionRuntimeType(CloseContextType(type, ctx)) is { } closed)
-                ctx.client.SequenceCollectionTypes.Add(CollectionTypeKey(value), closed);
+                SequenceType(value, ctx.client, closed);
             return value;
         }
 
@@ -660,7 +699,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// </summary>
         private static TypeInfo? HeldCollectionType(object value, Context ctx)
         {
-            if (ctx.client.SequenceCollectionTypes.Find(CollectionTypeKey(value)) is { } recorded)
+            if (SequenceType(value, ctx.client) is { } recorded)
                 return recorded;
             // A stored dictionary and a class row are both records; the row's member tells them apart.
             if (value is not (object?[] or LocalList or RuntimeSet or IDictionary<string, object?>) || value is NeoScriptObject)

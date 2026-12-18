@@ -59,13 +59,12 @@ namespace NeoCompose.Runtime
         {
             if (row is ObjectMemberValue objectRow)
             {
-                if (objectRow.Materialized is not null)
-                    foreach (var pair in objectRow.Materialized)
-                    {
-                        if (objectRow.classId is null)
-                            into.Add(pair.Key);
-                        into.Add(pair.Value);
-                    }
+                foreach (var pair in new ObjectMemberValue.StoredFields(objectRow))
+                {
+                    if (objectRow.classId is null)
+                        into.Add(pair.Key);
+                    into.Add(pair.Value);
+                }
                 if (objectRow.constructorArgs is not null)
                     foreach (var pair in objectRow.constructorArgs)
                         if (pair.Value?.Type == JTokenType.String && (string?)pair.Value is string child)
@@ -431,7 +430,7 @@ namespace NeoCompose.Runtime
             }
             // Constructor argument references are candidates but not entries.
             return parent is not ObjectMemberValue record || !ConstructorArgsReference(record, childId)
-                || record.value?.ContainsValue(childId) == true;
+                || record.StoresChild(childId);
         }
 
         // Every commit asks this for each row it walks past; the answer only
@@ -497,10 +496,11 @@ namespace NeoCompose.Runtime
                 return set.Contains(id);
             }
 
-            internal bool Holds(Dictionary<string, string> fields, string id)
+            internal bool Holds(ObjectMemberValue row, string id)
             {
-                if (fields.Count <= 16)
-                    return fields.ContainsValue(id);
+                if (row.StoredCount <= 16 || row.inlineFields != null)
+                    return row.StoresChild(id);
+                var fields = row.Materialized!;
                 sets ??= new Dictionary<object, HashSet<string>?>();
                 if (!sets.TryGetValue(fields, out HashSet<string>? set))
                 {
@@ -636,7 +636,7 @@ namespace NeoCompose.Runtime
             foreach (var row in plan.Rows)
                 if (row.Key.ownership != NeoValueOwnership.Session
                     || !replayAllocationScope.Ids.Contains(row.Key.id)
-                    || data.values.ContainsKey(row.Key.id) || virtualValues.ContainsKey(row.Key.id)
+                    || data.values.ContainsKey(row.Key.id) || TryVirtualValue(row.Key.id, out _)
                     || saveData.values.ContainsKey(row.Key.id) || userSource.userData.values.ContainsKey(row.Key.id))
                     return false;
             return true;
@@ -843,6 +843,10 @@ namespace NeoCompose.Runtime
             {
                 if (row is null)
                     return false;
+                // A deferred literal has no child row until read. Validation
+                // must not add one after a removal collected the stored ids.
+                if (row.inlineFields != null)
+                    return StoresGeometryChild(row, childId);
                 if (!scratch.geometry.TryGetValue(row, out var ids))
                 {
                     ids = (ResolveClassChildRow(row, "Position")?.id,
@@ -856,9 +860,9 @@ namespace NeoCompose.Runtime
             bool Owns(MemberValue? row)
             {
                 if (row is ObjectMemberValue obj)
-                    return obj.value is not null && (scratch.children.Holds(obj.value, childId)
-                        || obj.classId is null && obj.value.ContainsKey(childId)
-                            && TryResolveDictionaryKeyMember(PlannedMember(plan, parentId), obj) is not null);
+                    return scratch.children.Holds(obj, childId)
+                        || obj.classId is null && obj.HasField(childId)
+                            && TryResolveDictionaryKeyMember(PlannedMember(plan, parentId), obj) is not null;
                 if (row is not ArrayMemberValue { value: not null } array
                     || !scratch.children.Holds(array.value, childId))
                     return false;
@@ -1089,7 +1093,7 @@ namespace NeoCompose.Runtime
             MemberValue? row = ResolveClassChildRow(owner, key);
             if (row is null)
             {
-                if (owner.value?.TryGetValue(key, out string? id) == true
+                if (owner.StoredFieldId(key) is string id
                     && ResolveValueRow(id)?.IsRemoved != true)
                     throw PlacementError("placement-row-missing", $"Placement '{owner.id}' field '{key}' references missing row '{id}'.");
                 return null;

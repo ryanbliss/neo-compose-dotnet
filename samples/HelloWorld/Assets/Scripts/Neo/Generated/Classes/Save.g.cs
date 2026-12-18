@@ -214,7 +214,7 @@ namespace HelloWorld.Assets.Scripts.Neo
             {
                 var memberNode = writableNode.Get<NeoMemberDictionaryWritable>("OutpostSaveMap");
                 if (TryGetStoredView<NeoDictionary<OutpostSaveData?>>("OutpostSaveMap", memberNode, out var cached)) return cached;
-                return CacheStoredView("OutpostSaveMap", memberNode, new NeoDictionary<OutpostSaveData?>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberDictionaryWritable>("OutpostSaveMap"), (client, child) => ((NeoMemberClass)child).value?.value is null ? null : global::HelloWorld.Assets.Scripts.Neo.OutpostSaveData.CreateWritable(client, (NeoMemberClassWritable)child), item => NeoGeneratedTypesSupport.ValueReference(item)));
+                return CacheStoredView("OutpostSaveMap", memberNode, new NeoDictionary<OutpostSaveData?>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberDictionaryWritable>("OutpostSaveMap"), (client, child) => ((NeoMemberClass)child).HasInstance ? global::HelloWorld.Assets.Scripts.Neo.OutpostSaveData.CreateWritable(client, (NeoMemberClassWritable)child) : null, item => NeoGeneratedTypesSupport.ValueReference(item)));
             }
         }
 

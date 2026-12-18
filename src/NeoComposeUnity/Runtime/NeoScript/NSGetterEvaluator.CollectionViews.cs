@@ -166,7 +166,7 @@ namespace NeoCompose.Runtime.NeoScript
                     }
                     object key = cursor.Key;
                     if (view.Collection.keyEnumId is not null && key is string option)
-                        key = new object?[] { option };
+                        key = EnumOption(option);
                     value = view.Projection == "Keys" ? key
                         : new RuntimePair(key, cursor.ResolveEntry(ctx), pairType ??= RuntimeTypeOf(view.ElementType));
                     return true;

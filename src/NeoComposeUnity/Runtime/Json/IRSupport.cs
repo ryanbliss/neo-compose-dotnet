@@ -657,7 +657,10 @@ namespace NeoCompose.Runtime.Json
         /// </summary>
         [Newtonsoft.Json.JsonIgnore]
         internal Pointer? ReturnExpression =>
-            ReferenceEquals(validatedInstructions, instructions) ? returnExpression : null;
+            HasValidatedBody ? returnExpression : null;
+
+        internal bool HasValidatedBody => compilerRevision == CurrentCompilerRevision
+            && ReferenceEquals(validatedInstructions, instructions);
 
         /// <summary>
         /// The schema resolution <see cref="pureGetter"/> was found under:

@@ -49,9 +49,11 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal sealed class DetachedClassPlan
         {
+            internal NeoScriptObject.ConstructionSlots? spareSlots;
             // A schema change replaces the plan and its proven placement layouts together.
             internal Dictionary<(string, ulong), InlineLayout>? placements;
             internal bool directPlacement;
+            internal bool hasInitializers;
             internal string classId = null!;
             internal ClassTypeInfo classTypeInfo = null!;
             internal RuntimeClassPlan runtimePlan = null!;
@@ -188,6 +190,7 @@ namespace NeoCompose.Runtime
                 directPlacement = client.HasWorldKind(classId, "object")
                     && !client.ResolveClassNode(classId).Tracked && CanStagePlacement(client, runtimePlan),
                 slots = slots.ToArray(),
+                hasInitializers = slots.Exists(slot => slot.initializer != null),
                 slotByKey = slotByKey,
                 requiresConstructor = !string.IsNullOrEmpty(schemaClass.requiredConstructorId),
             };
@@ -197,7 +200,12 @@ namespace NeoCompose.Runtime
         // materializes them. They can still travel as children of a local.
         internal static NeoScriptObject CreateLocalClone(NeoClient client, NeoScriptAllocationTracker tracker, NeoClient.FlatClone snapshot)
         {
-            string id = snapshot.Source.classId!;
+            var plan = snapshot.LocalPlan ??= LocalClonePlan(client, snapshot.Source.classId!);
+            return new NeoScriptObject(client, plan, tracker) { flatClone = snapshot };
+        }
+
+        private static DetachedClassPlan LocalClonePlan(NeoClient client, string id)
+        {
             var runtime = ResolveRuntimeClassPlan(client, id);
             runtime.clonePlan ??= new DetachedClassPlan
             {
@@ -207,7 +215,7 @@ namespace NeoCompose.Runtime
                 slots = Array.Empty<DetachedSlot>(),
                 slotByKey = new Dictionary<string, int>(),
             };
-            return new NeoScriptObject(client, runtime.clonePlan, tracker) { flatClone = snapshot };
+            return runtime.clonePlan;
         }
 
         private static bool CanStagePlacement(NeoClient client, RuntimeClassPlan plan)
@@ -234,8 +242,13 @@ namespace NeoCompose.Runtime
         internal sealed class InlineLayout
         {
             internal int Count, RootOffset, PositionOffset;
+            // All instances of a layout share the same key index.
+            internal readonly Dictionary<string, int> offsets = new();
             internal readonly List<(string key, Member member, int offset, int slot, MemberValue? literal)> fields = new();
             internal int CloneOffset, ChildrenOffset, TilesOffset;
+            internal string? ScalarKey, CloneKey;
+            internal int ScalarSlot = -1, CloneSlot = -1;
+            internal bool HasOtherWrites;
             internal bool Valid;
         }
 
@@ -245,10 +258,8 @@ namespace NeoCompose.Runtime
             string childClass = "";
             if (local.SlotCount > 64)
                 return default;
-            for (int i = 0; i < local.SlotCount; i++)
+            for (int i = local.NextActiveSlot(0); i < local.SlotCount; i = local.NextActiveSlot(i + 1))
             {
-                if (local.State(i) == NeoScriptObject.DefaultSlot)
-                    continue;
                 if (local.State(i) != NeoScriptObject.WrittenSlot || local.Slot(i) is null || local.plan.slots[i].member is not (IntMember or FloatMember or BoolMember or StringMember or ClassMember))
                     return default;
                 var value = local.Slot(i);
@@ -268,22 +279,114 @@ namespace NeoCompose.Runtime
         internal sealed class InlinePlacement
         {
             internal NeoClient client = null!;
-
             internal InlineLayout layout = null!;
+
+            // Only a placement has an exclusive buffer. A clone template
+            // belongs to every unopened instance, and never enters the pool.
+            [ThreadStatic] private static Stack<InlinePlacement>? free;
+
+            internal static InlinePlacement Rent(NeoClient client, InlineLayout layout, long first)
+            {
+                var result = free is { Count: > 0 } ? free.Pop() : new InlinePlacement();
+                result.client = client;
+                result.layout = layout;
+                result.first = first;
+                return result;
+            }
+
+            internal void Return()
+            {
+                if (layout == null || (free ??= new()).Count >= 256)
+                    return;
+                layout = null!;
+                client = null!;
+                Grid = null;
+                pendingChild = null;
+                pendingSnapshot = null;
+                pendingView = null;
+                scalar = null;
+                childId = childKey = null;
+                Position = null;
+                Revision = -1;
+                free.Push(this);
+            }
             internal long first;
-            internal NeoTimestamp now;
+            internal long Revision;
             internal NeoClient.FlatClone? clone;
             internal NeoTileGridLookupCache? Grid;
-            internal bool Expand(NeoClient client, ObjectMemberValue placed, string? requested, NeoScriptObject? local = null)
+            internal string? childKey;
+            internal string? childId;
+            internal (double x, double y, double z)? Position;
+            internal NeoTimestamp positionUpdated;
+            internal NeoClient.FlatClone? pendingSnapshot;
+            internal NeoScriptObject? pendingChild;
+            internal string? pendingKey => pendingSnapshot == null ? null : layout.CloneKey;
+            internal NeoGeneratedClassValue? pendingView;
+            internal string? scalarKey => scalar == null ? null : layout.ScalarKey;
+            internal object? scalar;
+
+            // The layout already records all explicit slots. Defaults have
+            // no work to do until a reader needs the corresponding row.
+            internal void Place(ObjectMemberValue placed, NeoScriptObject local)
             {
-                var fields = placed.Materialized!;
-                if (requested != null && fields.ContainsKey(requested))
+                if (layout.ScalarSlot >= 0 && local.Slot(layout.ScalarSlot) is double or bool)
+                    scalar = local.Slot(layout.ScalarSlot);
+                if (layout.CloneSlot >= 0 && local.Slot(layout.CloneSlot) is NeoScriptObject nested && nested.owner == local)
+                {
+                    pendingSnapshot = nested.flatClone;
+                    pendingChild = nested;
+                    nested.PlacementRow = placed;
+                }
+                if (layout.HasOtherWrites || layout.CloneSlot >= 0 && pendingSnapshot == null
+                    || layout.ScalarSlot >= 0 && scalar == null)
+                    Expand(client, placed, null, local);
+            }
+
+            // A placement usually starts with a single owned child. Keep that
+            // edge inline until a second id needs a dictionary.
+            private void Record(ObjectMemberValue parent, string key, string id)
+            {
+                if (childId == null && !parent.HasMaterializedMap)
+                {
+                    childKey = key;
+                    childId = id;
+                }
+                else
+                    parent.Materialized!.Add(key, id);
+            }
+
+            internal bool Expand(NeoClient client, ObjectMemberValue placed, string? requested, NeoScriptObject? local = null, bool departed = false)
+            {
+                if (requested != null && placed.StoredFieldId(requested, expand: false) != null)
                     return false;
                 if (clone != null)
-                    return clone.Expand(client, placed, requested);
+                    return clone.Expand(client, placed, requested, departed: departed);
+                var now = placed.createdAt;
+                if (local == null && Position is { } point && requested is null or "Position")
+                {
+                    var schema = ResolveRuntimeClassPlan(client, placed.classId!);
+                    var position = new Vector3MemberValue
+                    {
+                        id = IdAt(first + layout.PositionOffset),
+                        value = new NeoVector3Value { x = point.x, y = point.y, z = point.z },
+                        createdAt = now,
+                        updatedAt = positionUpdated,
+                        mapKey = client.ResolveCreatedValueMapKey(schema.membersBySchemaKey["Position"], placed.mapKey, placed.classId),
+                    };
+                    client.InstallPrivate(NeoValueOwnership.Save, position, departed);
+                    Record(placed, "Position", position.id);
+                    Position = null;
+                    if (!departed)
+                        Grid?.TrackPosition(placed, position.id);
+                    if (requested != null)
+                        return placed.StoredCount == layout.fields.Count + 1;
+                }
+                if (requested == null && local == null)
+                    placed.Materialized!.EnsureCapacity(layout.fields.Count + 1);
                 foreach (var field in layout.fields)
                 {
-                    if (local != null ? field.slot < 0 : requested != null ? field.key != requested : fields.ContainsKey(field.key))
+                    if (local != null ? field.slot < 0 || field.key == pendingKey || field.key == scalarKey
+                        : requested != null ? field.key != requested : placed.StoredFieldId(field.key, expand: false) != null)
                         continue;
                     MemberValue child;
                     if (field.literal is { } literal)
@@ -292,13 +395,31 @@ namespace NeoCompose.Runtime
                         child.id = IdAt(first + field.offset);
                         child.createdAt = child.updatedAt = now;
                     }
-                    else if (local!.Slot(field.slot) is NeoScriptObject nested)
+                    else if (local != null && local.Slot(field.slot) is NeoScriptObject nested)
                     {
-                        child = nested.flatClone!.Begin(client, nested.attachedId!);
+                        nested.attachedId = IdAt(first + layout.CloneOffset);
+                        nested.tracker.Place(nested);
+                        child = nested.flatClone!.Begin(client, nested.attachedId);
+                    }
+                    else if (local == null && pendingKey == field.key && pendingSnapshot != null)
+                    {
+                        child = pendingSnapshot.Begin(client, IdAt(first + layout.CloneOffset));
+                        if (pendingChild is { } alias)
+                        {
+                            alias.PlacementRow = null;
+                            alias.attachedId = child.id;
+                            if (alias.tracker.Generation == alias.trackerGeneration && alias.tracker.ActiveExecutionCount > 0)
+                                alias.tracker.Place(alias);
+                            pendingChild = null;
+                        }
+                        pendingSnapshot = null;
                     }
                     else
                     {
-                        child = MemberValueFactory.Create(field.member, local.Slot(field.slot), IdAt(first + field.offset), now, now);
+                        object? raw = local == null ? scalar : local.Slot(field.slot);
+                        child = MemberValueFactory.Create(field.member, raw, IdAt(first + field.offset), now, now);
+                        if (local == null)
+                            scalar = null;
                     }
                     child.mapKey = client.ResolveCreatedValueMapKey(field.member, placed.mapKey, placed.classId);
                     var store = client.ChildOwnership(field.member, NeoValueOwnership.Save);
@@ -312,36 +433,32 @@ namespace NeoCompose.Runtime
                         else
                             client.pendingFields.Add(child.id, nestedRoot);
                     }
-                    client.InstallPrivate(store, child);
-                    fields.Add(field.key, child.id);
-                    if (field.offset == layout.ChildrenOffset || field.offset == layout.TilesOffset)
+                    client.InstallPrivate(store, child, departed);
+                    Record(placed, field.key, child.id);
+                    if (field.key == layout.CloneKey && child is ObjectMemberValue opened && pendingView is { } view)
+                    {
+                        pendingView = null;
+                        if (!view.IsDisposed)
+                            view.BindStoredChild(opened);
+                    }
+                    if (!departed && (field.offset == layout.ChildrenOffset || field.offset == layout.TilesOffset))
                         Grid?.TrackPlacementField(placed, child.id, field.offset == layout.ChildrenOffset);
                     if (requested != null)
                         break;
                 }
-                return fields.Count == layout.fields.Count + 1;
+                return placed.StoredCount == layout.fields.Count + 1;
             }
         }
         internal static bool CreatePacked(NeoScriptObject local, NSGetterEvaluator.Context context, string containerId,
-            string? key, UnityEngine.Vector2Int origin, out ObjectMemberValue root, out Vector3MemberValue position)
+            string? key, UnityEngine.Vector2Int origin, out ObjectMemberValue root)
         {
             root = null!;
-            position = null!;
             if (local.plan.placements is not { } layouts || !layouts.TryGetValue(InlineKey(local), out var layout) || !layout.Valid)
                 return false;
             (double x, double y) cell = (origin.x, origin.y);
             long first = System.Threading.Interlocked.Add(ref rowIdCount, layout.Count) - layout.Count + 1;
-            string rootId = IdAt(first + layout.RootOffset), positionId = IdAt(first + layout.PositionOffset);
+            string rootId = IdAt(first + layout.RootOffset);
             var now = context.allocationTracker.ConstructionTimestamp;
-
-            position = new Vector3MemberValue
-            {
-                id = positionId,
-                value = new NeoVector3Value { x = cell.x, y = cell.y, z = 0 },
-                createdAt = now,
-                updatedAt = now,
-                mapKey = local.client.ResolveCreatedValueMapKey(local.plan.runtimePlan.membersBySchemaKey["Position"], key, local.plan.classId),
-            };
             root = new ObjectMemberValue
             {
                 id = rootId,
@@ -350,17 +467,12 @@ namespace NeoCompose.Runtime
                 classId = local.plan.classId,
                 containerId = containerId,
                 mapKey = key,
-                value = new Dictionary<string, string>(layout.fields.Count + 1) { { "Position", positionId } }
             };
-            var packed = new InlinePlacement { client = local.client, layout = layout, first = first, now = now };
+            var packed = InlinePlacement.Rent(local.client, layout, first);
+            packed.Position = (cell.x, cell.y, 0);
+            packed.positionUpdated = now;
             local.attachedId = root.id;
             context.allocationTracker.Place(local);
-            for (int i = 0; i < local.SlotCount; i++)
-                if (local.State(i) == NeoScriptObject.WrittenSlot && local.Slot(i) is NeoScriptObject clone)
-                {
-                    clone.attachedId = IdAt(first + layout.CloneOffset);
-                    context.allocationTracker.Place(clone);
-                }
             root.inlineFields = packed;
             return true;
         }
@@ -441,6 +553,7 @@ namespace NeoCompose.Runtime
                         CloneOffset = staging.children.Count > 0 ? Offset(staging.children[0].row.id) : 0,
                         Valid = empty
                     };
+                    shape.offsets.Add("Position", shape.PositionOffset);
                     // A layout describes one set of assigned slots in one schema.
                     // A computed default can depend on current state and must run normally.
                     foreach (var (_, member) in local.plan.runtimePlan.stored)
@@ -457,8 +570,11 @@ namespace NeoCompose.Runtime
                             shape.Valid = false;
                             break;
                         }
+                        shape.offsets.Add(name, offset);
                         if (local.plan.slotByKey.TryGetValue(name, out int slot) && local.State(slot) == NeoScriptObject.WrittenSlot)
+                        {
                             shape.fields.Add((name, member, offset, slot, null));
+                        }
                         else if (staging.byId[id] is ObjectMemberValue || staging.byId[id] is ArrayMemberValue { value: { Length: > 0 } })
                             shape.Valid = false;
                         else
@@ -470,8 +586,23 @@ namespace NeoCompose.Runtime
                         shape.Valid = false;
                     foreach (var field in shape.fields)
                     {
-                        if (field.slot >= 0 && field.key is "Enabled" or "Children" or "PlacementTiles" ||
-                            field.slot >= 0 && field.member is ClassMember && (field.offset != shape.CloneOffset ||
+                        if (field.slot < 0)
+                            continue;
+                        if (field.member is ClassMember)
+                        {
+                            shape.CloneKey = field.key;
+                            shape.CloneSlot = field.slot;
+                        }
+                        else if (shape.ScalarSlot < 0 && field.member is IntMember or FloatMember or BoolMember
+                            && client.ChildOwnership(field.member, NeoValueOwnership.Save) == NeoValueOwnership.Save)
+                        {
+                            shape.ScalarKey = field.key;
+                            shape.ScalarSlot = field.slot;
+                        }
+                        else
+                            shape.HasOtherWrites = true;
+                        if (field.key is "Enabled" or "Children" or "PlacementTiles" ||
+                            field.member is ClassMember && (field.offset != shape.CloneOffset ||
                                 client.ChildOwnership(field.member, NeoValueOwnership.Save) != NeoValueOwnership.Save))
                             shape.Valid = false;
                     }
@@ -627,20 +758,17 @@ namespace NeoCompose.Runtime
                 RuntimeConstructorField field = fields[fieldIndex];
                 // An omitted optional sprite and its null default have the
                 // same stored representation. Keep the default in the row.
-                if (field.value is null && plan.runtimePlan.membersBySchemaKey[field.schemaKey] is SpriteMember sprite
-                    && sprite.Requirement != NeoMemberRequirementKind.Required && sprite.defaultValue?.value is null
-                    && InitializerOf(sprite) is null)
+                int index = field.ResolveSlot(plan, out bool omit);
+                if (omit)
                     continue;
-                if (!plan.slotByKey.TryGetValue(field.schemaKey, out int index)
-                    || field.value is null
-                        && RequiresRuntimeConstructorArgument(plan.slots[index].member)
-                    || field.value is not null
-                        && !TryStoreDetachedSlot(created, index, field.value, constructionCtx))
+                if (index < 0 || field.value != null && !TryStoreDetachedSlot(created, index, field.value, constructionCtx))
                 {
                     ReleaseDetachedChildren(created);
                     return null;
                 }
             }
+            if (!plan.hasInitializers)
+                return created;
             for (int index = 0; index < plan.slots.Length; index++)
             {
                 DetachedSlot slot = plan.slots[index];

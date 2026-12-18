@@ -2337,8 +2337,7 @@ namespace NeoCompose.Tests
                 client.sessionValues.Count,
                 "Remaining Session rows: " + DescribeSessionRows(client));
             Assert.AreEqual(0, ctx.rowUnwrapCache.Count);
-            Assert.AreEqual(0, ctx.rowReverseIndex.Count());
-            Assert.AreEqual(0, ctx.rowCacheKeysByRow.Count);
+            Assert.AreEqual(0, ctx.rowReverseIndex.Entries.Count());
         }
 
         [Test]
@@ -2561,9 +2560,9 @@ namespace NeoCompose.Tests
                 nameId,
                 out StringMemberValue? savedName));
             Assert.AreEqual("Grace", savedName!.value);
-            Assert.IsFalse(ctx.rowCacheKeysByRow.ContainsKey(
+            Assert.IsFalse(ctx.rowUnwrapCache.ContainsKey(
                 new NSGetterEvaluator.RowKey(NeoValueOwnership.Session, rootId)));
-            Assert.IsTrue(ctx.rowCacheKeysByRow.ContainsKey(
+            Assert.IsTrue(ctx.rowUnwrapCache.ContainsKey(
                 new NSGetterEvaluator.RowKey(NeoValueOwnership.Save, rootId)));
         }
 
@@ -2594,8 +2593,7 @@ namespace NeoCompose.Tests
                 client.sessionValues.Count,
                 "Remaining Session rows: " + DescribeSessionRows(client));
             Assert.AreEqual(0, ctx.rowUnwrapCache.Count);
-            Assert.AreEqual(0, ctx.rowReverseIndex.Count());
-            Assert.AreEqual(0, ctx.rowCacheKeysByRow.Count);
+            Assert.AreEqual(0, ctx.rowReverseIndex.Entries.Count());
         }
 
         [Test]
@@ -2934,7 +2932,7 @@ namespace NeoCompose.Tests
                 receivedId!,
                 out ObjectMemberValue? _));
             Assert.IsNull(NSGetterEvaluator.FindRowIdByReference(received, ctx));
-            Assert.IsFalse(ctx.rowCacheKeysByRow.ContainsKey(
+            Assert.IsFalse(ctx.rowUnwrapCache.ContainsKey(
                 new NSGetterEvaluator.RowKey(NeoValueOwnership.Session, receivedId!)));
             foreach (NeoMember node in client.nodes.Values)
             {
@@ -3775,7 +3773,7 @@ namespace NeoCompose.Tests
             NSGetterEvaluator.Context ctx)
         {
             var roots = new HashSet<string>();
-            foreach (NSGetterEvaluator.RowReference row in ctx.rowReverseIndex.Select(pair => pair.Value))
+            foreach (NSGetterEvaluator.RowReference row in ctx.rowReverseIndex.Entries.Select(pair => pair.Value))
             {
                 if (row.ownership == NeoValueOwnership.Session)
                 {

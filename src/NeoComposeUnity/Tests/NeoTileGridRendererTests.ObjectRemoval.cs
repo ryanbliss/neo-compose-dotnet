@@ -61,13 +61,19 @@ namespace NeoCompose.Tests
             Assert.AreSame(tiles, primitive.LookupCache.TileRecords(BackgroundLayerClassId));
             Assert.AreSame(graph, primitive.LookupCache.Primitive.PlacementGraph);
             Assert.IsFalse(graph.Nodes.ContainsKey(removedId));
+            if (!authored)
+                foreach (var row in added)
+                {
+                    Assert.IsFalse(graph.Dependencies.Contains(row.id), row.id);
+                    Assert.IsFalse(primitive.LookupCache.DependsOn(row.id), row.id);
+                }
             Assert.IsNull(primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, removedId));
             Assert.That(primitive.LookupCache.ObjectRecords(ObjectsLayerClassId).Select(record => record.InstanceId), Is.EquivalentTo(new[] { authored ? "second" : "shop-1" }));
             CollectionAssert.AreEqual(new NeoObjectInstanceId[] { removedId }, changes.Single().ObjectLayers.Single().RemovedInstances);
             Assert.That(changes.Single().TileLayers, Is.Empty);
             int x = authored ? 10 : 14;
             client.SetWritableValues(NeoValueOwnership.Save, PlacedObject("replacement", x, 20));
-            Assert.That(primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "replacement")!.Cell, Is.EqualTo(new Vector2Int(x, 20)));
+            Assert.That(primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "replacement")!.Value.Cell, Is.EqualTo(new Vector2Int(x, 20)));
             Assert.Throws<NeoPlacementValidationException>(() => client.SetWritableValues(NeoValueOwnership.Save, PlacedObject("collision", x, 20)));
         }
 
@@ -183,7 +189,7 @@ namespace NeoCompose.Tests
             Assert.Throws<NeoPlacementValidationException>(plan.Commit);
             Assert.IsNull(plan.ValidatedObjectRemovalGrid);
             Assert.IsNotNull(primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "third"));
-            Assert.AreEqual(new Vector2Int(14, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "second")!.Cell);
+            Assert.AreEqual(new Vector2Int(14, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "second")!.Value.Cell);
         }
 
         [Test]

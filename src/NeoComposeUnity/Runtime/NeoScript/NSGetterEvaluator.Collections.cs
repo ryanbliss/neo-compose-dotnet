@@ -18,6 +18,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal sealed class RuntimeListIdentity
         {
+            internal SequenceTag sequenceTag;
             internal readonly object?[] origin;
             internal object?[] current;
             internal LocalList? growing;
@@ -49,10 +50,10 @@ namespace NeoCompose.Runtime.NeoScript
             runtimeLists.Forget();
             detachedCollectionAliases.Forget();
             enumValues.Forget();
+            Array.Clear(optionsById, 0, optionsById.Length);
             orderedResults.Forget();
             CollectionVersions.Forget();
             enumShapes.Forget();
-            spareCountSnapshot = null;
         }
 
         /// <summary>Drops the weak tables' remembered answers for one evicted value.</summary>
@@ -67,7 +68,7 @@ namespace NeoCompose.Runtime.NeoScript
             enumValues.Forget(value);
             orderedResults.Forget(value);
             CollectionVersions.Forget(value);
-            client.SequenceCollectionTypes.Forget(value);
+            client.SequenceCollectionTypes?.Forget(value);
         }
 
         // Every expression's value passes through here, and most are not
@@ -634,7 +635,7 @@ namespace NeoCompose.Runtime.NeoScript
                 orderedResults.Remove(value);
         }
 
-        private static object? QueryEntry(object? entry, bool? enumEntries) => enumEntries == true && entry is string ? MarkEnumValue(new object?[] { entry }) : entry;
+        private static object? QueryEntry(object? entry, bool? enumEntries) => enumEntries == true && entry is string id ? EnumOption(id) : entry;
 
         private static object EqualitySetQuery(FunctionCollectionQueryInfo info, object? collection, NeoScriptScope scope, Context ctx)
         {

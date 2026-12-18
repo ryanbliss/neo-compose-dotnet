@@ -61,6 +61,11 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
         }
 
+        internal NeoTileLayerLink(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         internal new static NeoTileLayerLink Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoTileLayerLink>(client, node, static (factoryClient, factoryNode) =>
@@ -89,6 +94,17 @@ namespace HelloWorld.Assets.Scripts.Neo
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'NeoTileLayerLink' without a concrete client type id."),
                 };
             });
+        }
+
+        internal new static NeoTileLayerLink? CreateDetached(NeoClient client, NeoDetachedValue value, bool saved)
+        {
+            return NeoGeneratedTypesSupport.DetachedClassId(value) switch
+            {
+                "47a1f7dd-b16d-4f04-96f8-6c0199d18c7b" => new BlockedPath(client, value, false),
+                "neo-tile-grid-record-relations-v1-class-67cc76a0b44ac0bc49a91ded3b573152" => new BackgroundTileLayerLink(client, value, !saved),
+                "neo-tile-grid-record-relations-v1-class-c0ae01529031e2de38dc078687d59140" => new CollisionsTileLayerLink(client, value, !saved),
+                _ => null,
+            };
         }
 
         public new NeoTileLayerLink Clone()
@@ -134,6 +150,11 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("Tiles", out _))
+                {
+                    if (TryGetDetachedView<NeoList<NeoTile>>("Tiles", out var detachedView)) return detachedView;
+                    return DetachedList<NeoTile>("Tiles", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, true, static (factoryClient, factoryNode) => global::HelloWorld.Assets.Scripts.Neo.NeoTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::HelloWorld.Assets.Scripts.Neo.NeoTile.CreateWritable(factoryClient, factoryNode)), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::HelloWorld.Assets.Scripts.Neo.NeoTile.CreateWritable(client, writableChild) : global::HelloWorld.Assets.Scripts.Neo.NeoTile.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("NeoTileLayerLink.Tiles"), () => IsReadOnly);
+                }
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Tiles");
                 if (TryGetStoredView<NeoList<NeoTile>>("Tiles", memberNode, out var cached)) return cached;
                 return CacheStoredView("Tiles", memberNode, new NeoList<NeoTile>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Tiles"), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::HelloWorld.Assets.Scripts.Neo.NeoTile.CreateWritable(client, writableChild) : global::HelloWorld.Assets.Scripts.Neo.NeoTile.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("NeoTileLayerLink.Tiles"), () => IsReadOnly));

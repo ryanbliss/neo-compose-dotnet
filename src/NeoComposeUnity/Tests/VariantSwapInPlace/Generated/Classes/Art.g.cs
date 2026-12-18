@@ -63,6 +63,11 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
         }
 
+        internal Art(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         public Art(NeoReference<Sprite?> sprite, int? order = null, bool? Enabled = null, NeoVector3? Size = null, NeoReference<Sprite?>? Sprite = null, bool? FlipX = null, NeoCollider? Collider = null, string? Name = null, NeoVector3? Position = null, IEnumerable<NeoObjectBase>? Children = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null)
             : this(TestProjectNeo.RequireInstance().Client, NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(TestProjectNeo.RequireInstance().Client, "f9d80382-1c86-4c29-9c38-2dd75b11652e", "4638f32d-3f36-597c-ba97-4a5eeab44af7", new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument[] { new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("sprite", sprite), new global::NeoCompose.Runtime.NeoDeclaredConstructorArgument("order", order) }, new global::NeoCompose.Runtime.NeoGeneratedConstructorValue[] { new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Enabled", "ba8216bf-8a00-41ed-945d-3381a6164186", Enabled), new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Size", "e62a842c-9a4f-4b7b-85fe-f575d4eb3663", Size), new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Sprite", "185144ab-a282-44c1-a7f3-000b3e7fb905", Sprite), new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("FlipX", "289a7657-d5d2-45e0-9afb-74c84429ad7b", FlipX), new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Collider", "system_a0083c92-72f7-405f-8863-ff86f995d36d", Collider), new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Name", "system_441cb790-a45f-4488-a5a9-6f375af6c369", Name), new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Position", "system_7fc41bde-418a-4507-8c4b-9b75d7012125", Position), new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Children", "system_bb5d2cf1-a0dd-4eba-a62e-0e1bf0177071", Children), new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("PlacementTiles", "system_5a9ca1f5-a21b-4d4e-8c55-00341af594b4", PlacementTiles) }), false, NeoValueOwnership.Session)
         {
@@ -90,6 +95,11 @@ namespace NeoCompose.Tests.VariantSwapInPlace
                     _ => new Art(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
+        }
+
+        internal new static Art? CreateDetached(NeoClient client, NeoDetachedValue value, bool saved)
+        {
+            return new Art(client, value, !saved);
         }
 
         public new Art Clone()
@@ -129,6 +139,10 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             get
             {
+                if (TryReadDetached("BaseSortingOrder", out object? detachedValue))
+                {
+                    return detachedValue is null ? (int?)null : Convert.ToInt32(detachedValue);
+                }
                 return NeoGeneratedTypesSupport.ReadInt(node.Get<NeoMemberInt>("BaseSortingOrder"));
             }
         }
@@ -140,6 +154,10 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             get
             {
+                if (TryReadDetached("Enabled", out object? detachedValue))
+                {
+                    return (bool)detachedValue!;
+                }
                 return node.Get<NeoMemberBool>("Enabled").value?.value ?? throw new InvalidOperationException("Required bool 'Enabled' has no value.");
             }
             set
@@ -155,6 +173,10 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             get
             {
+                if (TryReadDetached("FlipX", out object? detachedValue))
+                {
+                    return (bool)detachedValue!;
+                }
                 return node.Get<NeoMemberBool>("FlipX").value?.value ?? throw new InvalidOperationException("Required bool 'FlipX' has no value.");
             }
             set
@@ -226,6 +248,10 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             get
             {
+                if (TryReadDetached("Sprite", out object? detachedValue))
+                {
+                    return NeoGeneratedTypesSupport.ReadReference<Sprite?>(client, detachedValue) ?? throw new InvalidOperationException("Required lookup has no selected value.");
+                }
                 return NeoGeneratedTypesSupport.ReadReference<Sprite?>(client, node.Get<NeoMemberLookup>("Sprite")) ?? throw new InvalidOperationException("Required lookup has no selected value.");
             }
             set
@@ -239,6 +265,11 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             get
             {
+                if (TryReadDetached("PlacementTiles", out _))
+                {
+                    if (TryGetDetachedView<NeoReadOnlyList<IReadOnlyNeoPlacementTile>>("PlacementTiles", out var detachedView)) return detachedView;
+                    return DetachedReadOnlyList<IReadOnlyNeoPlacementTile>("PlacementTiles", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, false, static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.Create(client, (NeoMemberClass)child));
+                }
                 var memberNode = node.Get<NeoMemberList>("PlacementTiles");
                 if (TryGetStoredView<NeoReadOnlyList<IReadOnlyNeoPlacementTile>>("PlacementTiles", memberNode, out var cached)) return cached;
                 return CacheStoredView("PlacementTiles", memberNode, new NeoReadOnlyList<IReadOnlyNeoPlacementTile>(client, memberNode, (client, child) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.Create(client, (NeoMemberClass)child)));

@@ -17,6 +17,15 @@ namespace NeoCompose.Runtime
     /// </summary>
     internal sealed class NeoValueNode
     {
+        // A plain scalar row needs none of the root, collection or pattern state.
+        private Extras? extras;
+        private sealed class Extras
+        {
+            internal RetainedRootContract? retainedRoot;
+            internal NeoScript.NSGetterEvaluator.CollectionVersion? enumeration;
+            internal object? nativeRead;
+        }
+
         internal readonly string id;
         internal MemberValue? session;
         internal MemberValue? save;
@@ -30,7 +39,15 @@ namespace NeoCompose.Runtime
         internal bool sharedGetterResult;
         // Only a successfully retained, parentless Session aggregate needs this
         // contract. Ordinary placement inference always takes precedence.
-        internal RetainedRootContract? retainedRoot;
+        internal RetainedRootContract? retainedRoot
+        {
+            get => extras?.retainedRoot;
+            set
+            {
+                if (value != null || extras != null)
+                    (extras ??= new Extras()).retainedRoot = value;
+            }
+        }
         /// <summary>P127: a Session root a write released. It owns nothing until it is placed again.</summary>
         internal bool releasedRoot;
 
@@ -78,12 +95,29 @@ namespace NeoCompose.Runtime
         }
         /// <summary>The evaluator's canonical unwraps of this row.</summary>
         internal NeoScript.NSGetterEvaluator.UnwrapMemo? unwrapMemo;
+        internal NeoScript.NSGetterEvaluator.CollectionVersion? enumeration
+        {
+            get => extras?.enumeration;
+            set
+            {
+                if (value != null || extras != null)
+                    (extras ??= new Extras()).enumeration = value;
+            }
+        }
         /// <summary>The getter capture that last recorded a read of this row.</summary>
         internal long capturedIn;
         /// <summary>The getter memo entry holding this NeoCellPattern row's offsets (<see cref="NeoCellPatternOffsets"/>).</summary>
-        internal object? nativeRead;
+        internal object? nativeRead
+        {
+            get => extras?.nativeRead;
+            set
+            {
+                if (value != null || extras != null)
+                    (extras ??= new Extras()).nativeRead = value;
+            }
+        }
         /// <summary>A single-selection lookup row's selected id and that id's node.</summary>
-        internal string? selectedId;
+
         internal NeoValueNode? selectedNode;
         /// <summary>The id's writable-value listeners (one, or a list), mirrored from the client's subscription map.</summary>
         internal object? subscribers;

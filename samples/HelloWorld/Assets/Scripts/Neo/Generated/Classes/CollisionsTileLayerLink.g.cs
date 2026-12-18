@@ -31,6 +31,11 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
         }
 
+        internal CollisionsTileLayerLink(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         public CollisionsTileLayerLink(NeoCollider? Collider = null, bool? Enabled = null, string? Name = null, NeoVector3? Position = null, NeoVector3? Size = null, IEnumerable<NeoTile>? Tiles = null)
             : this(HelloWorldNeo.RequireInstance().Client, CreateFactoryNode(Collider, Enabled, Name, Position, Size, Tiles), false, NeoValueOwnership.Session)
         {
@@ -73,6 +78,11 @@ namespace HelloWorld.Assets.Scripts.Neo
                     _ => new CollisionsTileLayerLink(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
+        }
+
+        internal new static CollisionsTileLayerLink? CreateDetached(NeoClient client, NeoDetachedValue value, bool saved)
+        {
+            return new CollisionsTileLayerLink(client, value, !saved);
         }
 
         public new CollisionsTileLayerLink Clone()

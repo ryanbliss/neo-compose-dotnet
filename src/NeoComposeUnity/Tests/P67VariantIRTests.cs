@@ -177,6 +177,31 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void FailedVariantConstructorLeavesNoCommittedPlacementEdges()
+        {
+            using var client = LoadClient();
+            var receiver = NeoVariantSupport.InitializeNode(client, WidgetClassId, client.variants["variant-up"]);
+            var temporary = new ObjectMemberValue
+            {
+                id = "candidate-widget",
+                classId = WidgetClassId,
+                value = new Dictionary<string, string>(),
+            };
+            var arguments = new Dictionary<string, JToken?> { ["source"] = receiver.value!.id };
+            const NeoValueOwnership store = NeoValueOwnership.Session;
+            Assert.IsNull(client.IndexedPlacementChildren(store, temporary.id));
+            Assert.Throws<OperationCanceledException>(() => client.PrepareVariantApply(receiver, _ =>
+            {
+                client.PublishConstructedSessionRows(new List<MemberValue> { temporary });
+                client.StampLiveConstructionProvenance(temporary, null, arguments);
+                Assert.AreSame(temporary, client.sessionValues[temporary.id]);
+                throw new OperationCanceledException();
+            }));
+            Assert.IsFalse(client.sessionValues.ContainsKey(temporary.id));
+            Assert.IsNull(client.IndexedPlacementChildren(store, temporary.id));
+        }
+
+        [Test]
         public void BaseInitializeStillRejectsImmutableOnlyClasses()
         {
             var data = BuildVariantProjectData();

@@ -210,7 +210,12 @@ namespace NeoCompose.Runtime
         }
 
         // The open capture's own reads (not through a node) and the nodes it read.
-        private IdBuffer? getterOwnReadCapture;
+        private IdBuffer? currentGetterOwnReadCapture;
+        private IdBuffer? getterOwnReadCapture
+        {
+            get => currentGetterOwnReadCapture;
+            set => SetReadScope(ref currentGetterOwnReadCapture, value);
+        }
         private List<DependencyEdge>? getterDepCapture;
         // Suspect nodes someone watches: verified before changes are raised.
         private List<GetterMemoEntry> pendingSuspects = new();

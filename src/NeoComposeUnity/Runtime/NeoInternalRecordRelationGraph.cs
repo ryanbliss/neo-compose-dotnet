@@ -193,6 +193,15 @@ namespace NeoCompose.Runtime
 
         private ResolvedTargets Targets(string relationKind, string sourceClassId)
         {
+            var key = (relationKind, sourceClassId);
+            if (cache.TryGetValue(key, out var cached))
+                return cached;
+            return cache[key] = ResolveTargets(relationKind, sourceClassId);
+        }
+
+        // Only a cache miss needs the ancestry map captured by the sort.
+        private ResolvedTargets ResolveTargets(string relationKind, string sourceClassId)
+        {
             if (!Contracts.TryGetValue(relationKind, out Contract? contract))
             {
                 throw new InvalidOperationException(
@@ -203,9 +212,6 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException(
                     $"Internal record relation source class '{sourceClassId}' does not exist.");
             }
-            var cacheKey = (relationKind, sourceClassId);
-            if (cache.TryGetValue(cacheKey, out var cached))
-                return cached;
 
             var ancestry = ResolveAncestry(sourceClassId);
             var sourceDepth = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -334,7 +340,7 @@ namespace NeoCompose.Runtime
                 }
                 result = effective;
             }
-            return cache[cacheKey] = new ResolvedTargets(result);
+            return new ResolvedTargets(result);
         }
 
         /// <summary>

@@ -108,7 +108,7 @@ namespace NeoCompose.Tests.P127TypesParity
             get
             {
                 var child = writableNode.Get<NeoMemberClassWritable>("B");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.P127TypesParity.RcBox<int>.CreateWritable(client, child);
+                return child.HasInstance ? global::NeoCompose.Tests.P127TypesParity.RcBox<int>.CreateWritable(client, child) : null;
             }
             set
             {

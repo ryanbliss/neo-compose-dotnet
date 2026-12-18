@@ -31,6 +31,11 @@ namespace NeoCompose.Tests.ReferenceParity
         {
         }
 
+        internal Critter(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         public Critter(NeoCollider? Collider = null, bool? Enabled = null, string? Name = null, NeoVector3? Position = null, NeoVector3? Size = null, IEnumerable<NeoObjectBase>? Children = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null, int? Age = null)
             : this(TestProjectNeo.RequireInstance().Client, CreateFactoryNode(Collider, Enabled, Name, Position, Size, Children, PlacementTiles, Age), false, NeoValueOwnership.Session)
         {
@@ -77,6 +82,11 @@ namespace NeoCompose.Tests.ReferenceParity
             });
         }
 
+        internal new static Critter? CreateDetached(NeoClient client, NeoDetachedValue value, bool saved)
+        {
+            return new Critter(client, value, !saved);
+        }
+
         public new Critter Clone()
         {
             return CreateWritable(client, NeoGeneratedTypesSupport.CloneClassValue(client, this));
@@ -114,6 +124,10 @@ namespace NeoCompose.Tests.ReferenceParity
         {
             get
             {
+                if (TryReadDetached("Age", out object? detachedValue))
+                {
+                    return Convert.ToInt32(detachedValue);
+                }
                 return NeoGeneratedTypesSupport.ReadInt(node.Get<NeoMemberInt>("Age")) ?? throw new InvalidOperationException("Required int 'Age' has no value.");
             }
             set
@@ -127,6 +141,11 @@ namespace NeoCompose.Tests.ReferenceParity
         {
             get
             {
+                if (TryReadDetached("PlacementTiles", out _))
+                {
+                    if (TryGetDetachedView<NeoReadOnlyList<IReadOnlyNeoPlacementTile>>("PlacementTiles", out var detachedView)) return detachedView;
+                    return DetachedReadOnlyList<IReadOnlyNeoPlacementTile>("PlacementTiles", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, false, static (factoryClient, factoryNode) => global::NeoCompose.Tests.ReferenceParity.NeoPlacementTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.ReferenceParity.NeoPlacementTile.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.ReferenceParity.NeoPlacementTile.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => global::NeoCompose.Tests.ReferenceParity.NeoPlacementTile.Create(client, (NeoMemberClass)child));
+                }
                 var memberNode = node.Get<NeoMemberList>("PlacementTiles");
                 if (TryGetStoredView<NeoReadOnlyList<IReadOnlyNeoPlacementTile>>("PlacementTiles", memberNode, out var cached)) return cached;
                 return CacheStoredView("PlacementTiles", memberNode, new NeoReadOnlyList<IReadOnlyNeoPlacementTile>(client, memberNode, (client, child) => global::NeoCompose.Tests.ReferenceParity.NeoPlacementTile.Create(client, (NeoMemberClass)child)));

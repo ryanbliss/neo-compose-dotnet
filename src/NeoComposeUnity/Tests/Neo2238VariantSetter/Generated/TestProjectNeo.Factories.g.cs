@@ -17,11 +17,15 @@ namespace NeoCompose.Tests.VariantOverrides
             new Dictionary<string, Func<NeoClient, NeoDetachedValue, bool, NeoGeneratedClassValue?>>
             {
                 ["3231b386-4812-4eda-aee8-554d6e58d0f5"] = (client, value, saved) => global::NeoCompose.Tests.VariantOverrides.SameItem.CreateDetached(client, value, saved),
+                ["456b0f60-7756-47bd-92af-166eb3991063"] = (client, value, saved) => global::NeoCompose.Tests.VariantOverrides.PlacedItem.CreateDetached(client, value, saved),
                 ["65da8edd-e2cc-405e-b2d2-8c6e49e36a57"] = (client, value, saved) => global::NeoCompose.Tests.VariantOverrides.DeepItem.CreateDetached(client, value, saved),
                 ["6fd8e455-2f09-4b62-80b5-8404fb122361"] = (client, value, saved) => global::NeoCompose.Tests.VariantOverrides.Probe.CreateDetached(client, value, saved),
+                ["87c6539c-9525-4953-9839-73151b1aa227"] = (client, value, saved) => global::NeoCompose.Tests.VariantOverrides.PlacedMailboxItem.CreateDetached(client, value, saved),
                 ["96c616e0-e204-5f56-9f77-90b195896a5a"] = (client, value, saved) => global::NeoCompose.Tests.VariantOverrides.User.CreateDetached(client, value, saved),
                 ["b0f0b476-c71d-40e2-b4d7-e967ba2c8849"] = (client, value, saved) => global::NeoCompose.Tests.VariantOverrides.OptionalItem.CreateDetached(client, value, saved),
+                ["d2e25ce2-1727-4048-aa5f-b19a02ee63ae"] = (client, value, saved) => global::NeoCompose.Tests.VariantOverrides.PlacedPrimaryItem.CreateDetached(client, value, saved),
                 ["eb108929-ff2f-4db8-b13d-a9e3946aba21"] = (client, value, saved) => global::NeoCompose.Tests.VariantOverrides.InventoryItemBase.CreateDetached(client, value, saved),
+                ["f3b73fb6-2286-45ba-9bbe-9cb6472a5867"] = (client, value, saved) => global::NeoCompose.Tests.VariantOverrides.UnrelatedItem.CreateDetached(client, value, saved),
                 ["f906c06a-9fcf-4dad-84b0-7a2e677f0eab"] = (client, value, saved) => global::NeoCompose.Tests.VariantOverrides.Holder.CreateDetached(client, value, saved),
                 ["fb565dde-56b1-4469-876f-d3791bddc5e0"] = (client, value, saved) => global::NeoCompose.Tests.VariantOverrides.MailboxItem.CreateDetached(client, value, saved),
                 ["root-assets-class-id"] = (client, value, saved) => global::NeoCompose.Tests.VariantOverrides.Assets.CreateDetached(client, value, saved),

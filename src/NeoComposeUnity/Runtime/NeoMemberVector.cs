@@ -564,7 +564,22 @@ namespace NeoCompose.Runtime
     /// </summary>
     public class NeoReadOnlyVector3
     {
-        protected readonly NeoMemberVector3? memberNode;
+        private object? source;
+        private NeoGeneratedClassValue? lazyOwner => source as NeoGeneratedClassValue;
+        protected NeoMemberVector3? memberNode
+        {
+            get
+            {
+                if (source is NeoGeneratedClassValue owner)
+                    source = owner.WritableBackingNode.Get<NeoMemberVector3Writable>("Position");
+                return source as NeoMemberVector3;
+            }
+        }
+
+        internal NeoReadOnlyVector3(NeoGeneratedWorldObjectValue source)
+        {
+            this.source = source;
+        }
         protected Vector3 detachedValue;
 
         public NeoReadOnlyVector3(Vector3 value)
@@ -577,20 +592,21 @@ namespace NeoCompose.Runtime
 
         public NeoReadOnlyVector3(NeoMemberVector3 member)
         {
-            memberNode = member;
+            source = member;
         }
 
         public float x => RequireValue(nameof(x)).x;
         public float y => RequireValue(nameof(y)).y;
         public float z => RequireValue(nameof(z)).z;
-        public Vector3 Value => memberNode is null
-            ? detachedValue
-            : NeoVectorValues.ReadVector3(memberNode);
+        public Vector3 Value => RequireValue(null);
 
         /// <inheritdoc cref="NeoReadOnlyVector2.RequireValue"/>
-        private protected Vector3 RequireValue(string field) => memberNode is null
-            ? detachedValue
-            : NeoVectorValues.ReadVector3(memberNode, field);
+        private protected Vector3 RequireValue(string? field)
+        {
+            if (lazyOwner != null && lazyOwner.ReadInitialPosition(out var position))
+                return position;
+            return memberNode is null ? detachedValue : NeoVectorValues.ReadVector3(memberNode, field);
+        }
 
         public static implicit operator Vector3(NeoReadOnlyVector3 value) => value.Value;
 
@@ -640,6 +656,13 @@ namespace NeoCompose.Runtime
     public class NeoVector3 : NeoReadOnlyVector3
     {
         private readonly NeoGeneratedClassValue? owner;
+
+        internal NeoVector3(NeoGeneratedWorldObjectValue source, bool guard)
+            : base(source)
+        {
+            if (guard)
+                owner = source;
+        }
 
         public NeoVector3(Vector3 value)
             : this(value.x, value.y, value.z) { }

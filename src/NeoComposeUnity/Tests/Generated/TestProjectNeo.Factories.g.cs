@@ -16,6 +16,8 @@ namespace Assets.Scripts.Neo
         internal static readonly IReadOnlyDictionary<string, Func<NeoClient, NeoDetachedValue, bool, NeoGeneratedClassValue?>> NeoDetachedValueFactories =
             new Dictionary<string, Func<NeoClient, NeoDetachedValue, bool, NeoGeneratedClassValue?>>
             {
+                ["class-animated-sprite"] = (client, value, saved) => global::Assets.Scripts.Neo.AnimatedSprite.CreateDetached(client, value, saved),
+                ["class-animated-sprite-child"] = (client, value, saved) => global::Assets.Scripts.Neo.AnimatedSpriteChild.CreateDetached(client, value, saved),
                 ["class-base"] = (client, value, saved) => global::Assets.Scripts.Neo.Base.CreateDetached(client, value, saved),
                 ["class-choice-log"] = (client, value, saved) => global::Assets.Scripts.Neo.NeoChoiceLog.CreateDetached(client, value, saved),
                 ["class-concrete-readonly-stats"] = (client, value, saved) => global::Assets.Scripts.Neo.ConcreteReadonlyStats.CreateDetached(client, value, saved),
@@ -51,6 +53,7 @@ namespace Assets.Scripts.Neo
                 ["root-user-class"] = (client, value, saved) => global::Assets.Scripts.Neo.User.CreateDetached(client, value, saved),
                 ["system_2cc9e5a8-cfde-4090-a97e-e3dc287e348d"] = (client, value, saved) => global::Assets.Scripts.Neo.NeoCollider.CreateDetached(client, value, saved),
                 ["system_ccc3330c-2db5-44dc-9c8e-5ebfe430dec9"] = (client, value, saved) => global::Assets.Scripts.Neo.NeoObjectPlacementTile.CreateDetached(client, value, saved),
+                ["system_d48b66ab-4d59-47e7-a25a-591fe97062de"] = (client, value, saved) => global::Assets.Scripts.Neo.NeoSpriteObject.CreateDetached(client, value, saved),
             };
 
         private static readonly IReadOnlyDictionary<string, NeoGeneratedTypesSupport.ReadOnlyClassFactory> DialogueReadOnlyValueFactories =

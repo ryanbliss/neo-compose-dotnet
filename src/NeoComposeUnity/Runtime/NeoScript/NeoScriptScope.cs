@@ -25,6 +25,7 @@ namespace NeoCompose.Runtime.NeoScript
 
     internal sealed class NeoScriptScopeLayout : ISchemaResolutionSite
     {
+        internal NeoScriptExecutor.GeneratorExecution? spareGenerator;
         // Scopes whose dynamic bindings grew past this are dropped rather than retained.
         private const int MaxPooledBindings = 128;
 
@@ -169,6 +170,86 @@ namespace NeoCompose.Runtime.NeoScript
         internal bool IsVectorPrivate(int slot) =>
             (vectorPrivateSlots ??= FindVectorPrivateSlots())[slot];
 
+        // A result used only for primitive fields never exposes its identity.
+        // As for vectors, a capture or an unknown instruction rules out reuse.
+        private Dictionary<CallFunctionPointer, bool>? placementReads;
+
+        internal bool ReadsOnlyResultFields(CallFunctionPointer site)
+        {
+            placementReads ??= new();
+            if (placementReads.TryGetValue(site, out bool known))
+                return known;
+            placementReads[site] = false;
+            foreach (var instruction in body)
+            {
+                if (instruction is not VariableInstruction local || !ReferenceEquals(local.variable.pointer, site))
+                    continue;
+                var exposed = new HashSet<string>(StringComparer.Ordinal);
+                var reads = new HashSet<Pointer>();
+                try
+                {
+                    CollectAssignedLocals(body, reads, exposed);
+                    NeoScriptIrWalker.AnyPointer(body, pointer => ClassifyVectorRead(pointer, reads, exposed, placement: true));
+                }
+                catch (NotSupportedException)
+                {
+                    return false;
+                }
+                return placementReads[site] = !exposed.Contains(local.variable.id);
+            }
+            return false;
+        }
+
+        // Native layer placement consumes a cell by value. Check its actual
+        // resolved implementation before allowing parameter-buffer reuse.
+        private CallFunctionPointer?[]? cellArguments;
+
+        internal bool ConsumesCell(int slot, NeoClient client)
+        {
+            if (cellArguments == null)
+                FindCellArguments();
+            return cellArguments![slot] is
+            {
+                resolvedTargets: { nativeFunction.layerMethod.operation: "TrySpawn" or "TrySet" } target,
+                receiver.pointer: FunctionPointer { function: WorldLayerFunction layer }
+            }
+                && ReferenceEquals(target.schemaResolution, client.SchemaResolution)
+                && target.receiverClassId == layer.info.layerClassId;
+        }
+
+        private void FindCellArguments()
+        {
+            cellArguments = new CallFunctionPointer?[Slots.Count];
+            var reads = new HashSet<Pointer>();
+            var exposed = new HashSet<string>(StringComparer.Ordinal);
+            try
+            {
+                CollectAssignedLocals(body, reads, exposed);
+                NeoScriptIrWalker.AnyPointer(body, pointer =>
+                {
+                    if (pointer is CallFunctionPointer
+                        {
+                            args.Length: 2, interfaceMember: null,
+                            receiver.pointer: FunctionPointer { function: WorldLayerFunction }
+                        } call
+                        && call.args[0] is VariablePointer argument && Slots.TryGetValue(argument.variableId, out int index)
+                        && cellArguments[index] == null)
+                    {
+                        cellArguments[index] = call;
+                        reads.Add(argument);
+                    }
+                    return ClassifyVectorRead(pointer, reads, exposed);
+                });
+            }
+            catch (NotSupportedException)
+            {
+                Array.Clear(cellArguments, 0, cellArguments.Length);
+            }
+            foreach (var name in exposed)
+                if (Slots.TryGetValue(name, out int index))
+                    cellArguments[index] = null;
+        }
+
         private bool[] FindVectorPrivateSlots()
         {
             var slots = new bool[Slots.Count];
@@ -239,7 +320,7 @@ namespace NeoCompose.Runtime.NeoScript
             }
         }
 
-        private static bool ClassifyVectorRead(Pointer pointer, HashSet<Pointer> componentReads, HashSet<string> exposed)
+        private static bool ClassifyVectorRead(Pointer pointer, HashSet<Pointer> componentReads, HashSet<string> exposed, bool placement = false)
         {
             switch (pointer)
             {
@@ -247,7 +328,7 @@ namespace NeoCompose.Runtime.NeoScript
                     if (!componentReads.Contains(variable))
                         exposed.Add(variable.variableId);
                     break;
-                case FunctionPointer { function: VectorOpFunction operation }:
+                case FunctionPointer { function: VectorOpFunction operation } when !placement:
                     // Each operand's components are copied out (ReadVectorOperand).
                     foreach (Pointer argument in operation.info.argPointers ?? Array.Empty<Pointer>())
                     {
@@ -257,16 +338,15 @@ namespace NeoCompose.Runtime.NeoScript
                     break;
                 case KeyOfPointer { keyOf: { pointer: VariablePointer receiver, key: ValuePointer key } }
                     when key.value?.value is Newtonsoft.Json.Linq.JValue { Value: string name }
-                        && name.Length == 1
-                        && "xyzrgba".IndexOf(name[0]) >= 0:
+                        && (placement ? name is "Ok" or "Message" or "ErrorCode" : name.Length == 1 && "xyzrgba".IndexOf(name[0]) >= 0):
                     componentReads.Add(receiver);
                     break;
                 // A tuple item read hands back the item, never the tuple.
-                case FunctionPointer { function: TupleElementFunction { info: { tuplePointer: VariablePointer tuple } } }:
+                case FunctionPointer { function: TupleElementFunction { info: { tuplePointer: VariablePointer tuple } } } when !placement:
                     componentReads.Add(tuple);
                     break;
                 // A call reads the delegate's target, never hands it on.
-                case CallDelegatePointer { @delegate: VariablePointer callee }:
+                case CallDelegatePointer { @delegate: VariablePointer callee } when !placement:
                     componentReads.Add(callee);
                     break;
                 case FunctionPointer { function: var function }:
@@ -1103,6 +1183,12 @@ namespace NeoCompose.Runtime.NeoScript
         // Whether a vector may be written into the slot's own buffer: the body
         // reads the binding only for components, and nothing records what this
         // frame stores (a materializing root notes reads, a generator retains).
+        internal bool ConsumesCell(int slot, NeoClient client) =>
+            materializing.client == null && retention == null && layout?.ConsumesCell(slot, client) == true;
+
+        internal bool ReadsOnlyResultFields(CallFunctionPointer? site) =>
+            site != null && materializing.client is null && retention is null && layout?.ReadsOnlyResultFields(site) == true;
+
         private bool IsVectorBufferSlot(int slot) =>
             materializing.client is null
             && retention is null
@@ -1922,6 +2008,12 @@ namespace NeoCompose.Runtime.NeoScript
             }
             error = null;
             return false;
+        }
+
+        internal void EndRetention()
+        {
+            retention = null;
+            ResetLocals();
         }
 
         internal void RetainBindings(NeoScriptExecutor.GeneratorRetention owner)

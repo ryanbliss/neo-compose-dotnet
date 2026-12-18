@@ -52,55 +52,54 @@ namespace NeoCompose.Runtime
             }
         }
 
-        internal bool TryMoveRecent(NeoScriptObject temp, NeoVector3Value v)
+        internal bool TryMoveRecent(NeoScriptObject temp, (double x, double y, double z) v)
         {
             if (worldDepth == 0 || !ReadsUnobserved || HasPendingScriptWrites || NodeRevision != temp.privateRevision ||
-                hasListenerSources || OnSaveValueChanged != null || temp.privatePosition is not { } stored ||
-                !Finite(v.x) || !Finite(v.y) || !Finite(v.z) || writableValueSubscriptions.ContainsKey(stored.id) ||
-                valueNodes.ContainsKey(stored.id) || getterMemoEntriesByRow.ContainsKey(stored.id) || temp.attachedId == null ||
-                !temp.privateCache!.MoveRecent(temp.attachedId, (v.x, v.y)))
+                hasListenerSources || OnSaveValueChanged != null || temp.privatePlacement is not { Position: not null } stored ||
+                !Finite(v.x) || !Finite(v.y) || !Finite(v.z) || temp.attachedId == null ||
+                !stored.Grid!.MoveRecent(temp.attachedId, (v.x, v.y)))
                 return false;
-            stored.value = new NeoVector3Value { x = v.x, y = v.y, z = v.z };
-            stored.updatedAt = PersistedData.updatedAt = NeoTimestamp.Now();
+            stored.Position = v;
+            stored.positionUpdated = PersistedData.updatedAt = NeoTimestamp.Now();
             foreignWriteRevision = ++WriteRevision;
             NodeRevision++;
             if (loader is NeoSaveSynchronizer)
-                RaiseSaveValueChanged(stored.id, "value");
+                RaiseSaveValueChanged(temp.attachedId);
             return true;
         }
-        internal bool PlaceInline(NeoTileGridLookupCache cache, string layer, NeoMemberListWritable list, NeoScriptObject local, Vector2Int cell, NSGetterEvaluator.Context ctx)
+        private bool CanDeferMembershipChange(NeoMemberList list) =>
+            list.CanDeferMembershipChange && list.value?.id is { } id
+            && (!writableValueSubscriptions.TryGetValue(id, out var watchers) || ReferenceEquals(watchers, list));
+
+        internal bool PlaceInline(NeoTileGridLookupCache cache, string layer, NeoMemberListWritable list, ArrayMemberValue links, NeoScriptObject local, Vector2Int cell, NSGetterEvaluator.Context ctx)
         {
             if (worldDepth == 0 || !CommitsLeavesDirectly || OnSaveValueChanged != null || !ReadsUnobserved ||
                 hasListenerSources || containerNotificationSuspensions != 0 || !cache.CanCoalesce ||
-                list.EntryMember.extendsMemberId != null || list.EntryMember.storageKey != null || !list.CanDeferAppend ||
-                !cache.Primitive.PlacementGraph.RootObjectLinks.TryGetValue(list.value!.id, out var parent) ||
-                !parent.CompleteMembership || parent.Offset != (0d, 0d) || !cache.DirectChildrenOnly(layer, parent) ||
-                writableValueSubscriptions.TryGetValue(list.value.id, out var watchers) && !ReferenceEquals(watchers, list))
+                list.EntryMember.extendsMemberId != null || list.EntryMember.storageKey != null || !CanDeferMembershipChange(list) ||
+                !cache.Primitive.PlacementGraph.RootObjectLinks.TryGetValue(links.id, out var parent) ||
+                !parent.CompleteMembership || parent.Offset != (0d, 0d) || !cache.DirectChildrenOnly(layer, parent))
                 return false;
-            if (!NeoGeneratedTypesSupport.CreatePacked(local, ctx, list.value!.id, NormalizeMapKey(list.value.mapKey), cell, out var root, out var position))
+            if (!NeoGeneratedTypesSupport.CreatePacked(local, ctx, links.id, NormalizeMapKey(links.mapKey), cell, out var root))
                 return false;
             string id = root.id;
             saveData.values.Add(id, root);
-            saveData.values.Add(position.id, position);
             pendingFields.Add(id, root);
-            root.inlineFields!.Expand(this, root, null, local);
-            IndexPlacementParent(NeoValueOwnership.Save, root);
+            root.inlineFields!.Place(root, local);
+            local.FinishPlacement();
+            if (root.StoredCount != 0)
+                IndexPlacementParent(NeoValueOwnership.Save, root);
             AddMembership(saveEntriesByContainer, saveContainerByRow, id, root.containerId!);
-            if (OnSaveValueChanged is not null || loader is NeoSaveSynchronizer)
-            {
+            if (loader is NeoSaveSynchronizer)
                 RaiseSaveValueChanged(id);
-                RaiseSaveValueChanged(position.id);
-            }
             NodeRevision++;
             foreignWriteRevision = ++WriteRevision;
             PersistedData.updatedAt = root.updatedAt;
             InvalidateGetterMemoForRow(root.containerId!);
             RefreshSharedEvaluationRow(NeoValueOwnership.Save, root.containerId!);
-            list.DeferAppend();
-            local.privateCache = cache;
-            cache.AppendEmpty(parent, root, position, layer);
-            local.privatePosition = position;
-            local.privateRevision = NodeRevision;
+            list.DeferMembershipChange();
+            cache.AppendEmpty(parent, root, cell, layer);
+            local.PlacementRow = root;
+            root.inlineFields.Revision = NodeRevision;
             return true;
         }
 
@@ -285,7 +284,7 @@ namespace NeoCompose.Runtime
                 next.value = new NeoVector3Value { x = cell.x, y = cell.y, z = (prior as Vector3MemberValue)?.value?.z ?? 0 };
                 coordinate = next;
             }
-            if (prior is null || source.value?.GetValueOrDefault(key) != prior.id)
+            if (prior is null || source.StoredFieldId(key) != prior.id)
             {
                 coordinate.id = Guid.NewGuid().ToString();
                 var row = (ObjectMemberValue)CloneRowForWrite(source);
@@ -430,7 +429,7 @@ namespace NeoCompose.Runtime
             foreach (string candidate in parents.Ids)
             {
                 MemberValue? parent = ResolveValueRow(candidate);
-                bool owns = parent is ObjectMemberValue record && record.value?.ContainsValue(id) == true
+                bool owns = parent is ObjectMemberValue record && record.StoresChild(id)
                     || parent is ArrayMemberValue array && array.value is not null && Array.IndexOf(array.value, id) >= 0;
                 if (!owns)
                     continue;

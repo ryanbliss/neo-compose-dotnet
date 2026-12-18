@@ -19,7 +19,7 @@ namespace NeoCompose.Runtime
         public static I? InterfaceObjectEntry<I>(NeoClient client, NeoMember entry, bool readOnly) where I : class
         {
             entry.ObserveScriptWrites();
-            if (entry.value is not { } row || row is NullMemberValue || row is ObjectMemberValue { value: null, valueType: null })
+            if (entry.value is not { } row || row is NullMemberValue || row is ObjectMemberValue { HasPayload: false, valueType: null })
                 return null;
             object? result;
             if (row.valueType is TypeBinding held)

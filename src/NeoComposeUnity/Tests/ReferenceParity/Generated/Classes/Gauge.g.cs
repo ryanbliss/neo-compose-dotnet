@@ -205,7 +205,7 @@ namespace NeoCompose.Tests.ReferenceParity
             get
             {
                 var child = writableNode.Get<NeoMemberClassWritable>("BoxRef");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.ReferenceParity.Box<NeoReference<int>>.CreateWritable(client, child);
+                return child.HasInstance ? global::NeoCompose.Tests.ReferenceParity.Box<NeoReference<int>>.CreateWritable(client, child) : null;
             }
             set
             {

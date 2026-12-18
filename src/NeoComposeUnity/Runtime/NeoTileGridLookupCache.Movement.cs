@@ -65,8 +65,8 @@ namespace NeoCompose.Runtime
                         long dy = (long)cell.y - node.Cell.y;
                         if (node.PlacementLayerId is string layerId)
                         {
-                            var index = cache.RankedObjects(layerId);
-                            var before = index.ById[node.Row.id];
+                            var index = cache.GetObjectLayerIndex(layerId);
+                            var before = index.ForMove(node.Row.id);
                             var footprint = before.Footprint.Count == 0
                                 ? Array.Empty<Vector2Int>() : new Vector2Int[before.Footprint.Count];
                             for (int i = 0; i < footprint.Length; i++)
@@ -117,12 +117,6 @@ namespace NeoCompose.Runtime
                     Collect(move, child, (offset.x + child.Position.x, offset.y + child.Position.y));
             }
 
-            private static void ReplaceRecord(ObjectLayerIndex index, NeoObjectPlacementRecord after)
-            {
-                index.ById[after.InstanceId] = after;
-                index.Records[index.RecordIndices[after.InstanceId]] = after;
-            }
-
             internal void Release()
             {
                 if (nodes.Count > 64 || occupied.Count > 64 || tiles.Count > 64)
@@ -160,7 +154,7 @@ namespace NeoCompose.Runtime
                 if (objects.Count == 1 && tiles.Count == 0 && objects[0].before.Footprint.Count == 0)
                 {
                     var item = objects[0];
-                    ReplaceRecord(item.index, item.after);
+                    item.index.Replace(item.after);
                     var change = new NeoObjectLayerChangedArgs(item.layer, Array.Empty<NeoObjectInstanceId>(),
                         new NeoObjectInstanceId[] { item.after.InstanceId }, Array.Empty<Vector2Int>(),
                         NeoTileGridChangeSourceKind.Direct, null)
@@ -182,7 +176,7 @@ namespace NeoCompose.Runtime
                     Remove(item.index.CandidatesByCell, item.before.Cell, item.before);
                 foreach (var item in objects)
                 {
-                    ReplaceRecord(item.index, item.after);
+                    item.index.Replace(item.after);
                     foreach (var cell in item.after.Footprint)
                         Add(item.index.CandidatesByCell, cell, item.after).Sort((a, b) => a.Order.CompareTo(b.Order));
                     if (!objectCells.TryGetValue(item.layer, out var cells))

@@ -136,13 +136,19 @@ namespace NeoCompose.Runtime
         }
 
         /// <param name="typeArguments">A generic function's type arguments; null binds its defaults.</param>
-        public object? Invoke(string thisValueId, object?[] args, TypeInfo[]? typeArguments = null)
+        public object? Invoke(string thisValueId, object?[] args, TypeInfo[]? typeArguments = null) =>
+            Invoke(client, member, ownership, thisValueId, ref receiverNode, args, typeArguments);
+
+        // Calling a method doesn't need a child node. Both generated wrappers
+        // and explicit member nodes use the same receiver and virtual dispatch.
+        internal static object? Invoke(NeoClient client, NSFunctionMember member, NeoValueOwnership ownership,
+            string thisValueId, ref NeoValueNode? receiverNode, object?[] args, TypeInfo[]? typeArguments)
         {
             args ??= Array.Empty<object?>();
-            MemberValue row = ReceiverRow(thisValueId);
+            MemberValue row = ReceiverRow(client, ownership, thisValueId, ref receiverNode);
             NSGetterEvaluator.Context ctx = client.RentDirectFunctionContext(ownership, function: true);
-            object receiver = UnwrapReceiver(row, ctx);
-            NeoResolvedNSFunction function = ResolveInstanceFunction(receiver, row, ctx);
+            object receiver = UnwrapReceiver(row, ctx, member, ownership, receiverNode);
+            NeoResolvedNSFunction function = ResolveInstanceFunction(receiver, row, ctx, member);
             if (function.Deferred)
             {
                 throw new InvalidOperationException(
@@ -173,10 +179,10 @@ namespace NeoCompose.Runtime
             args ??= Array.Empty<object?>();
             try
             {
-                MemberValue row = ReceiverRow(thisValueId);
+                MemberValue row = ReceiverRow(client, ownership, thisValueId, ref receiverNode);
                 NSGetterEvaluator.Context ctx = CreateDirectContext(ownership);
-                object receiver = UnwrapReceiver(row, ctx);
-                NeoResolvedNSFunction function = ResolveInstanceFunction(receiver, row, ctx);
+                object receiver = UnwrapReceiver(row, ctx, member, ownership, receiverNode);
+                NeoResolvedNSFunction function = ResolveInstanceFunction(receiver, row, ctx, member);
                 if (!function.Deferred)
                 {
                     throw new InvalidOperationException(
@@ -203,7 +209,7 @@ namespace NeoCompose.Runtime
 
         // Each step returns one reference: a multi-reference struct returned
         // through memory costs Mono a write barrier per reference.
-        private MemberValue ReceiverRow(string thisValueId)
+        private static MemberValue ReceiverRow(NeoClient client, NeoValueOwnership ownership, string thisValueId, ref NeoValueNode? receiverNode)
         {
             NeoValueNode? node = receiverNode;
             // A repeat receiver's id passed validation when its node was kept.
@@ -237,7 +243,7 @@ namespace NeoCompose.Runtime
             return ctx;
         }
 
-        private object UnwrapReceiver(MemberValue row, NSGetterEvaluator.Context ctx)
+        private static object UnwrapReceiver(MemberValue row, NSGetterEvaluator.Context ctx, NSFunctionMember member, NeoValueOwnership ownership, NeoValueNode? receiverNode)
         {
             return NSGetterEvaluator.UnwrapRow(row, ctx, ownership, receiverNode)
                 ?? throw new NSGetterRuntimeError(
@@ -245,8 +251,9 @@ namespace NeoCompose.Runtime
         }
 
         /// <param name="row">The row <paramref name="receiver"/> was unwrapped from.</param>
-        private NeoResolvedNSFunction ResolveInstanceFunction(object receiver, MemberValue row, NSGetterEvaluator.Context ctx)
+        private static NeoResolvedNSFunction ResolveInstanceFunction(object receiver, MemberValue row, NSGetterEvaluator.Context ctx, NSFunctionMember member)
         {
+            var client = ctx.client;
             // The pointer carries no missing-member fallback, so resolution
             // throws rather than answering no target.
             NSGetterEvaluator.CallSiteTarget target = NSGetterEvaluator.ResolveCallTarget(
@@ -467,7 +474,7 @@ namespace NeoCompose.Runtime
             HasGenericSignature = NeoNSFunctionRuntime.ContainsGeneric(ReturnTypeInfo)
                 || Array.Exists(ArgumentTypes, NeoNSFunctionRuntime.ContainsGeneric);
             GenericParams = signature.GenericParams;
-            CanRunInline = HasParameterSlots && !Deferred && action.generator == null && !IsExtension && GenericParams == null && !HasGenericSignature;
+            CanRunInline = HasParameterSlots && !Deferred && action.generator == null && GenericParams == null && !HasGenericSignature;
             DefaultTypeArguments = NeoFunctionTypeArguments.Defaults(GenericParams);
         }
 
@@ -524,6 +531,9 @@ namespace NeoCompose.Runtime
         internal readonly bool HasParameterSlots;
         internal readonly bool IsExtension;
         internal readonly bool CanRunInline;
+        internal NSGetterEvaluator.AssetSelection? Selection;
+        internal NSGetterEvaluator.Predicate? predicate;
+        internal int starts;
         internal bool HasGenericSignature
         {
             get;
@@ -633,7 +643,7 @@ namespace NeoCompose.Runtime
 
     internal static class NeoNSFunctionRuntime
     {
-        private const int MaxCallableDepth = 64;
+        internal const int MaxCallableDepth = 64;
         private const int MaxCachedSignatures = 16;
 
         /// <summary>
@@ -748,22 +758,61 @@ namespace NeoCompose.Runtime
             using var sample = function.Profile.Auto();
 #endif
             ValidateInvocation(client, function, receiver, site.args.Length, ctx, false, site);
+            if (function.IsExtension)
+                NeoExtensionRuntime.ValidateReceiver(function.Member, receiver, null, ctx);
             var action = function.Action;
+            if (function.ArgumentTypes.Length == 0 && receiver != null && !function.IsExtension)
+            {
+                if (action.ReturnExpression is VariablePointer { variableId: "__this__" } && function.ReturnTypeInfo is ClassTypeInfo
+                    && NSGetterEvaluator.IsRowRecord(receiver, ctx))
+                    return receiver;
+                if (action.ReturnExpression is OperationPointer { operation: BooleanOperation op } && function.ReturnTypeInfo.type == MemberKind.Bool)
+                {
+                    if (function.predicate == null && ++function.starts == 12)
+                        function.predicate = NSGetterEvaluator.Predicate.Build(op, ctx);
+                    if (function.predicate is { } runnable && runnable.TryRun(op, receiver, ctx, out var result))
+                        return result;
+                }
+            }
+            return RunBody(client, function, receiver, caller, ctx, options, site);
+        }
+        private static object? RunBody(NeoClient client, NeoResolvedNSFunction function, object? receiver, NeoScriptScope caller,
+            NSGetterEvaluator.Context ctx, NeoScriptExecutionOptions options, CallFunctionPointer site)
+        {
+            var action = function.Action;
+            // A validated terminal that merely selects a primitive constant
+            // cannot observe a scope, set a trace position or suspend.
+            if (function.ArgumentTypes.Length == 0 && action.parameters is { Length: 2 }
+                && action.parameters[0].id == "__this__" && action.compilerRevision == FunctionWithReturnType.CurrentCompilerRevision
+                && action.typeInfo is PrimitiveTypeInfo { type: MemberKind.Int or MemberKind.Bool or MemberKind.String }
+                && function.ReturnTypeInfo.type == action.typeInfo.type)
+            {
+                Pointer? terminal = action.ReturnExpression;
+                if (terminal is SwitchExpressionPointer { selector: VariablePointer { variableId: "__this__" } } selection)
+                    terminal = NSGetterEvaluator.SelectedArm(selection, receiver);
+                if (terminal is ValuePointer { primitiveResolved: true, primitive: { } constant }
+                    && IsScalarOfKind(constant, action.typeInfo.type))
+                    return constant;
+            }
             NeoScriptScopeLayout layout = action.scopeLayout ??= new NeoScriptScopeLayout(action);
             var scope = layout.RentScope();
             int index = -1;
             try
             {
-                if (function.ArgumentTypes.Length == 0)
-                {
-                    scope.SetParameter(0, receiver);
-                    scope.SetParameter(1, ctx.rootValue);
-                }
-                else
-                    BindParameters(client, function, scope, receiver, Array.Empty<object?>(), site, caller, ctx, function.ArgumentTypes, false);
+                scope.SetParameter(0, receiver);
+                scope.SetParameter(1, ctx.rootValue);
+                if (function.ArgumentTypes.Length != 0)
+                    BindInnerArguments(client, function, scope, caller, ctx, site);
                 index = ctx.EnterFunction(function.MemberId, function.DirectCallStack, function.IsStatic ? null : receiver);
                 var normalizer = function.TerminalNormalizer ??= CreateTerminalNormalizer(client, function, function.ReturnTypeInfo, false);
-                return NeoScriptExecutor.RunInnerBlock(client, action, scope, ctx, options, normalizer);
+                var selection = function.Selection;
+                if (selection != null && selection.TryEvaluate(action, scope, ctx, out var result))
+                    return result;
+                var answer = NeoScriptExecutor.RunInnerBlock(client, action, scope, ctx, options, normalizer, out var returnedFromLoop);
+                if (selection == null && function.ArgumentTypes.Length == 1)
+                    function.Selection = NSGetterEvaluator.AssetSelection.Analyze(action);
+                function.Selection?.Remember(action, scope, ctx, answer, returnedFromLoop);
+                return answer;
             }
             finally
             {
@@ -1178,6 +1227,99 @@ namespace NeoCompose.Runtime
             return bound;
         }
 
+        // The caller already has typed locals. Forward these directly until
+        // a conversion, default or expression needs the full evaluator.
+        private static void BindInnerArguments(NeoClient client, NeoResolvedNSFunction function,
+            NeoScriptScope frame, NeoScriptScope caller, NSGetterEvaluator.Context ctx, CallFunctionPointer site)
+        {
+            var parameters = function.ArgumentTypes;
+            int i = 0;
+            if (client.PendingScriptWrites == null && !client.HoldsScriptAliases)
+            {
+                for (; i < site.args.Length; i++)
+                {
+                    var param = parameters[i];
+                    if (param.mode == NeoParameterModeKind.Out)
+                        break;
+                    var source = site.args[i];
+                    if (source is VariablePointer num && param.type == MemberKind.Int && caller.TryReadOwnNumber(num, out double n)
+                        && NeoScriptValueMarshaller.IsIntegralNumber(n))
+                    {
+                        frame.SetParameter(i + 2, n);
+                        continue;
+                    }
+                    if (param.type == MemberKind.Class && source is (FunctionPointer { function: ClassCloneFunction } or KeyOfPointer))
+                    {
+                        var copy = NSGetterEvaluator.EvalPointer(source, caller, ctx);
+                        if (copy == null && param.required)
+                            throw new NSGetterRuntimeError($"Function '{function.Member.name}' was passed null for non-nullable parameter '{param.name}'.", NeoErrorContract.NeoNullReferenceError);
+                        if (!(copy is NeoScriptObject { attachedId: null } clone && clone.client == client || NSGetterEvaluator.IsRowRecord(copy, ctx)))
+                            copy = NeoScriptValueMarshaller.Normalize(client, ctx.valueOwnership, copy, param, ctx, in function.Subjects[i + 1]);
+                        frame.SetParameter(i + 2, copy);
+                        if (client.PendingScriptWrites != null || client.HoldsScriptAliases)
+                        {
+                            i++;
+                            break;
+                        }
+                        continue;
+                    }
+                    if (source is VariablePointer v && caller.TryReadSlotValue(v, out var own))
+                    {
+                        if (param.type == MemberKind.Enum && param.enumId != NeoPrimitiveConformance.NumberStylesEnumId
+                            && own is object?[] { Length: 1 } option && option[0] is string && own.GetType() == typeof(object[]))
+                        {
+                            frame.SetParameter(i + 2, NSGetterEvaluator.MarkEnumValue(option));
+                            continue;
+                        }
+                        if (param.type == MemberKind.Int && own is double number && NeoScriptValueMarshaller.IsIntegralNumber(number))
+                        {
+                            frame.SetParameter(i + 2, number);
+                            continue;
+                        }
+                        if (own == null && !param.required && param.type == MemberKind.Sprite || param.type == MemberKind.Class &&
+                            (own is NeoScriptObject { attachedId: null } local && local.client == client || NSGetterEvaluator.MatchesCallReceiver(own, ctx, null)))
+                        {
+                            frame.SetParameter(i + 2, own);
+                            continue;
+                        }
+                    }
+                    else if (param.type == MemberKind.Vector2Int && source is FunctionPointer && frame.ConsumesCell(i + 2, client)
+                        && NSGetterEvaluator.TryEvalVectorInto(source, caller, ctx, ref frame.OwnedVector(i + 2), out _, out var cell))
+                    {
+                        if (cell is not NeoVector2Value)
+                            cell = NeoScriptValueMarshaller.Normalize(client, ctx.valueOwnership, cell, param, ctx, in function.Subjects[i + 1]);
+                        frame.SetParameter(i + 2, cell);
+                        if (client.PendingScriptWrites != null || client.HoldsScriptAliases)
+                        {
+                            i++;
+                            break;
+                        }
+                        continue;
+                    }
+                    break;
+                }
+            }
+            if (i == site.args.Length && i < parameters.Length)
+            {
+                var defaults = CallDefaults(client, function, site);
+                for (; i < parameters.Length; i++)
+                {
+                    var param = parameters[i];
+                    if (param.mode == NeoParameterModeKind.Out || defaults[i].type != param.type ||
+                        defaults[i].defaultValue is not { isDefault: not true } value)
+                        break;
+                    if (param.type == MemberKind.Sprite && !param.required && value.value == null)
+                        frame.SetParameter(i + 2, null);
+                    else if (param.type == MemberKind.Int && value.value is long literal && literal >= int.MinValue && literal <= int.MaxValue)
+                        frame.SetParameter(i + 2, NeoNumbers.Box((double)literal));
+                    else
+                        break;
+                }
+            }
+            if (i < parameters.Length)
+                BindParameters(client, function, frame, null, Array.Empty<object?>(), site, caller, ctx, parameters, false, i);
+        }
+
         private static void BindParameters(
             NeoClient client,
             NeoResolvedNSFunction function,
@@ -1188,14 +1330,18 @@ namespace NeoCompose.Runtime
             NeoScriptScope? siteScope,
             NSGetterEvaluator.Context ctx,
             TypeInfo[] argumentTypes,
-            bool hostBoundary)
+            bool hostBoundary, int start = -1)
         {
             if (hostBoundary)
                 NSGetterEvaluator.MarkHostArgument(receiver, receiver, ctx);
             const int rootParameterIndex = 1;
             const int argumentParameterOffset = 2;
-            scope.SetParameter(0, receiver);
-            scope.SetParameter(rootParameterIndex, ctx.rootValue);
+            if (start < 0)
+            {
+                scope.SetParameter(0, receiver);
+                scope.SetParameter(rootParameterIndex, ctx.rootValue);
+                start = 0;
+            }
             if (function.ArgumentTypes.Length == 0)
                 return;
             int argumentCount = site?.args.Length ?? args.Length;
@@ -1203,7 +1349,7 @@ namespace NeoCompose.Runtime
                 ? CallDefaults(client, function, site)
                 : function.ArgumentTypes;
             NeoScriptValueMarshaller.ValueSubject[] subjects = function.Subjects;
-            for (int i = 0; i < function.ArgumentTypes.Length; i++)
+            for (int i = start; i < function.ArgumentTypes.Length; i++)
             {
                 FunctionArgumentTypeInfo argument = function.ArgumentTypes[i];
                 // A NeoScript call site's arguments evaluate straight into
@@ -1218,6 +1364,16 @@ namespace NeoCompose.Runtime
                 {
                     value = args[i];
                 }
+                else if (!hostBoundary && argument.mode != NeoParameterModeKind.Out && site.args[i] is VariablePointer v
+                    && client.PendingScriptWrites == null && !client.HoldsScriptAliases && siteScope!.TryReadOwnValue(v, out var own)
+                    && (own == null || own is NeoScriptObject { attachedId: null } || NSGetterEvaluator.MatchesCallReceiver(own, ctx, null)))
+                    value = own;
+                else if (argument.type == MemberKind.Vector2Int && argumentTypes[i].type == MemberKind.Vector2Int
+                    && !hostBoundary && argument.mode != NeoParameterModeKind.Out && site.args[i] is FunctionPointer
+                    && scope.ConsumesCell(i + argumentParameterOffset, client)
+                    && NSGetterEvaluator.TryEvalVectorInto(site.args[i], siteScope!, ctx,
+                        ref scope.OwnedVector(i + argumentParameterOffset), out _, out var cell))
+                    value = cell;
                 else if (hostBoundary || argument.mode == NeoParameterModeKind.Out || !IsNumberKind(argument, argumentTypes[i]))
                 {
                     value = NSGetterEvaluator.EvalPointer(site.args[i], siteScope!, ctx);
@@ -1262,6 +1418,11 @@ namespace NeoCompose.Runtime
                     }
                     if (value is NeoOutReference)
                         throw new NSGetterRuntimeError($"Parameter '{argument.name}' does not accept an out argument.");
+                    if (site != null && !hostBoundary && value == null && !argumentTypes[i].required && argumentTypes[i].type == MemberKind.Sprite)
+                    {
+                        scope.SetParameter(i + argumentParameterOffset, null);
+                        continue;
+                    }
                     if (site != null && !hostBoundary && argument.type == MemberKind.Class && argumentTypes[i].type == MemberKind.Class
                         && (NSGetterEvaluator.IsRowRecord(value, ctx) || value is NeoScriptObject { attachedId: null } local && ReferenceEquals(local.client, client)))
                     {
@@ -1349,9 +1510,7 @@ namespace NeoCompose.Runtime
                         throw new NSGetterRuntimeError(
                             $"Void NSFunction '{function.Member.name}' returned a value; its compiled IR is stale or corrupt.");
                     }
-                    return NeoScriptExecutionResult.Completed(
-                        execution.Returned,
-                        returnValue: null);
+                    return execution;
                 }
                 if (!execution.Returned)
                 {
@@ -2344,6 +2503,12 @@ namespace NeoCompose.Runtime
             in ValueSubject subject,
             bool resolvedIdentity = false)
         {
+            // Interpreter-owned values never need importing through host adapters.
+            if (typeInfo.type == MemberKind.Vector2Int && value?.GetType() == typeof(NeoVector2Value))
+                return value;
+            if (typeInfo.type == MemberKind.Class && !resolvedIdentity && ReferenceEquals(client, ctx.client) &&
+                NSGetterEvaluator.IsRowRecord(value, ctx))
+                return value;
             // A primitive is none of the host values imported here, and no client owns one.
             if (value is not (null or double or string or bool))
             {
@@ -2368,7 +2533,7 @@ namespace NeoCompose.Runtime
                 && !NSGetterEvaluator.IsIntrinsicSequence(value, typeInfo, ctx)
                 && !NSGetterEvaluator.IsRowRecord(value, ctx))
             {
-                if (value is not null && client.SequenceCollectionTypes.Find(NSGetterEvaluator.CollectionTypeKey(value)) is not null)
+                if (value is not null && NSGetterEvaluator.SequenceType(value, client) is not null)
                     throw new InvalidOperationException($"{subject} has a collection element type incompatible with its declared interface.");
                 value = NeoSequences.WriteBoxed(client, value, typeInfo);
             }
@@ -2890,12 +3055,15 @@ namespace NeoCompose.Runtime
             TypeInfo typeInfo,
             ValueSubject subject)
         {
-            if (IsNumberStyles(typeInfo) && value is System.Globalization.NumberStyles style)
+            bool numberStyles = IsNumberStyles(typeInfo);
+            if (numberStyles && value is System.Globalization.NumberStyles style)
                 return (int)style;
-            if (IsNumberStyles(typeInfo) && IsNumber(value))
+            if (numberStyles && IsNumber(value))
                 return value;
+            if (!numberStyles && EnumOptionId(value) is string idValue)
+                return NSGetterEvaluator.EnumOption(idValue);
             object?[] optionIds = NormalizeEnumOptions(value, subject);
-            if (IsNumberStyles(typeInfo))
+            if (numberStyles)
             {
                 int bits = 0;
                 foreach (var option in optionIds)
@@ -3146,7 +3314,7 @@ namespace NeoCompose.Runtime
                             entryType, ctx, subject.Entry());
                 return runtime;
             }
-            if (rowOwnership is not null && value is Dictionary<string, object?> rows)
+            if (rowOwnership is not null && value is IDictionary<string, object?> rows)
             {
                 if (entryType is not null)
                     foreach (object? entry in rows.Values)
@@ -3344,6 +3512,7 @@ namespace NeoCompose.Runtime
                 Key,
                 DictionaryValue,
                 NativeArgument,
+                Receiver,
                 Closure,
             }
 
@@ -3382,6 +3551,8 @@ namespace NeoCompose.Runtime
             internal static ValueSubject NativeArgument(NeoClient.ResolvedNativeFunction function, int index) =>
                 new(function.name, Kind.NativeArgument, index, function);
 
+            internal static ValueSubject Receiver(string name) => new(name, Kind.Receiver, 0);
+
             /// <summary>The <paramref name="role"/> (argument or capture) <paramref name="index"/> of a NeoDelegate closure.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             internal static ValueSubject Closure(string role, int index) => new(role, Kind.Closure, index);
@@ -3393,6 +3564,7 @@ namespace NeoCompose.Runtime
                 Kind.Key => $"key '{key}' of {subject}",
                 Kind.DictionaryValue => $"dictionary value of {subject}",
                 Kind.NativeArgument => ((NeoClient.ResolvedNativeFunction)key!).ArgumentSubject(index),
+                Kind.Receiver => $"receiver of extension '{subject}'",
                 Kind.Closure => $"{subject} {index} of NeoDelegate closure",
                 _ => subject,
             };

@@ -170,7 +170,7 @@ namespace NeoCompose.Tests.Diagnostic423
             get
             {
                 var child = node.Get<NeoMemberClass>("SmartTile");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.Diagnostic423.NeoSmartTile.Create(client, child);
+                return child.HasInstance ? global::NeoCompose.Tests.Diagnostic423.NeoSmartTile.Create(client, child) : null;
             }
         }
 

@@ -81,7 +81,8 @@ namespace NeoCompose.Runtime
             Message = message;
         }
 
-        public static NeoPlacementOutcome Success() => new(true, null, null);
+        private static readonly NeoPlacementOutcome success = new(true, null, null);
+        public static NeoPlacementOutcome Success() => success;
 
         public static NeoPlacementOutcome Error(string errorCode, string message) =>
             new(false, errorCode, message);
@@ -907,9 +908,9 @@ namespace NeoCompose.Runtime
     /// link's unordered "Objects" list via <see cref="MemberValue.containerId"/>,
     /// with its footprint translated from the record's authored PlacementTiles.
     /// </summary>
-    internal sealed class NeoObjectPlacementRecord
+    internal readonly struct NeoObjectPlacementRecord
     {
-        internal HashSet<string>? placementDependencies;
+        internal readonly HashSet<string>? placementDependencies;
         public NeoObjectPlacementRecord(
             string instanceId,
             Vector2Int cell,
@@ -919,8 +920,9 @@ namespace NeoCompose.Runtime
             string? assetValueId,
             NeoValueOwnership? ownership,
             string? sourceLayerLinkId = null,
-            string? parentObjectId = null)
+            string? parentObjectId = null, HashSet<string>? dependencies = null)
         {
+            placementDependencies = dependencies;
             SourceLayerLinkId = sourceLayerLinkId;
             ParentObjectId = parentObjectId;
             InstanceId = instanceId;
@@ -971,12 +973,6 @@ namespace NeoCompose.Runtime
         {
             get;
         }
-
-        /// <summary>The instance row's node, kept across grid queries that return this placement.</summary>
-        internal NeoValueNode? valueNode;
-
-        /// <summary>The layer a grid query last bound this placement under, so a repeat query skips the rebind.</summary>
-        internal string? queryBoundLayerId;
     }
 
     /// <summary>One grid-child layer link (TileLayerLink or ObjectLayerLink).</summary>
@@ -1001,7 +997,23 @@ namespace NeoCompose.Runtime
         // The placement graph owns a link for the lifetime of its list slot.
         // Cache the declaration only. The effective store can still change.
         internal NeoMemberListWritable? PlacedObjects;
+        internal NeoMemberListWritable? CurrentObjects =>
+            PlacedObjects is { isDisposed: false, ownership: NeoValueOwnership.Save } list && list.value?.id == ListValueId ? list : null;
         internal ListMember? Collection;
+        private (object schema, string grid, string type) admitted;
+
+        // Layer membership comes from loaded declarations. A link can see
+        // many instances of the same class before the schema changes.
+        internal bool Admits(NeoClient client, string grid, string type)
+        {
+            if (ReferenceEquals(client.SchemaResolution, admitted.schema) && admitted.grid == grid && admitted.type == type)
+                return true;
+            if (!client.InternalRecordRelations.HasTarget(InternalRecordRelationKinds.WorldGridObjectImport, grid, type) ||
+                !client.InternalRecordRelations.HasTarget(InternalRecordRelationKinds.WorldObjectCompatibleLayer, type, LayerId))
+                return false;
+            admitted = (client.SchemaResolution, grid, type);
+            return true;
+        }
 
         public string LinkValueId
         {
@@ -1360,8 +1372,10 @@ namespace NeoCompose.Runtime
         {
             NeoGridLayerLinkModel? overrideOwner = null;
             bool linked = false;
-            foreach (var link in CandidateLinksForLayer(layerClassId, isTileLayer))
+            var links = CandidateLinksForLayer(layerClassId, isTileLayer);
+            for (int i = 0; i < links.Count; i++)
             {
+                var link = links[i];
                 if (link.IsTileLink != isTileLayer || link.LayerId != layerClassId)
                     continue;
                 linked = true;
@@ -1442,8 +1456,10 @@ namespace NeoCompose.Runtime
             NeoGridLayerLinkModel? overrideOwner = null;
             NeoGridLayerLinkModel? tileOverlaySource = null;
             int matches = 0;
-            foreach (var link in CandidateLinksForLayer(layerClassId, isTileLayer))
+            var links = CandidateLinksForLayer(layerClassId, isTileLayer);
+            for (int i = 0; i < links.Count; i++)
             {
+                var link = links[i];
                 if (link.IsTileLink != isTileLayer || link.LayerId != layerClassId)
                     continue;
                 NeoValueOwnership? declared = ResolveCollectionOwnership(link);
@@ -1487,14 +1503,16 @@ namespace NeoCompose.Runtime
             if (target is null)
                 return NeoPlacementOutcome.Error(ambiguous ? "tile-grid-layer-link-ambiguous" : "tile-grid-layer-link-missing",
                     $"Grid '{GridValueId}' requires an unambiguous direct link for layer '{layerId}'.");
-            if (!tile && entry.Local is { } local && aliasContext is not null && LookupCache.Lifecycle is null &&
-                target.PlacedObjects is { isDisposed: false, ownership: NeoValueOwnership.Save } list && list.value?.id == target.ListValueId &&
-                list.IsUnordered && list.value.value is { Length: 0 } && client.ChildOwnership(list.EntryMember, list.ownership) == list.ownership &&
-                client.ResolveValueRow(GridValueId, ref gridNode)?.classId is string gridClass &&
-                client.InternalRecordRelations.HasTarget(InternalRecordRelationKinds.WorldGridObjectImport, gridClass, local.plan.classId) &&
-                client.InternalRecordRelations.HasTarget(InternalRecordRelationKinds.WorldObjectCompatibleLayer, local.plan.classId, layerId) &&
-                client.PlaceInline(LookupCache, layerId, list, local, cell, aliasContext))
-                return NeoPlacementOutcome.Success();
+            if (!tile && entry.Local is { } local && aliasContext is not null)
+            {
+                var cache = LookupCache;
+                if (cache.Lifecycle is null && target.CurrentObjects is { } list &&
+                    list.IsUnordered && list.value is { value.Length: 0 } links &&
+                    client.ChildOwnership(list.EntryMember, list.ownership) == list.ownership &&
+                    ensuredGridClassId is { } gridClass && target.Admits(client, gridClass, local.plan.classId) &&
+                    client.PlaceInline(cache, layerId, list, links, local, cell, aliasContext))
+                    return NeoPlacementOutcome.Success();
+            }
             var link = ResolveGeneratedClassValue(target.LinkValueId)
                 ?? throw new NeoScript.NSGetterRuntimeError("Layer placement requires a class value with an identity.");
             NeoValueOwnership? overlay = null;
@@ -1858,7 +1876,13 @@ namespace NeoCompose.Runtime
 
         internal IReadOnlyList<NeoGeneratedClassValue> GetObjectValues(
             string layerId, string expectedObjectFamilyClassId = "") =>
-            ResolveObjectValues(layerId, LookupCache.ObjectRecords(layerId), expectedObjectFamilyClassId);
+            ReadObjects(layerId, expectedObjectFamilyClassId);
+
+        private IReadOnlyList<NeoGeneratedClassValue> ReadObjects(string layerId, string expectedFamily)
+        {
+            using var read = LookupCache.ReadObjects(layerId);
+            return ResolveObjectValues(layerId, read.Items, expectedFamily);
+        }
 
         internal IReadOnlyList<NeoGeneratedClassValue> GetObjectValues(
             string layerId, Vector2Int cell, string expectedObjectFamilyClassId = "") =>
@@ -1868,9 +1892,9 @@ namespace NeoCompose.Runtime
             string layerId, IReadOnlyList<NeoObjectPlacementRecord> records, string expectedFamilyClassId)
         {
             var values = new List<NeoGeneratedClassValue>(records.Count);
-            foreach (var record in records)
+            for (int i = 0; i < records.Count; i++)
             {
-                var value = ResolveObjectValue(layerId, record, expectedFamilyClassId);
+                var value = ResolveObjectValue(layerId, records[i], expectedFamilyClassId);
                 if (value is not null)
                     values.Add(value);
             }
@@ -2140,11 +2164,7 @@ namespace NeoCompose.Runtime
             string layerClassId,
             HashSet<string>? dependencyIds)
         {
-            string? overrideValueId = linkRow.value is null
-                ? null
-                : ReadDirectReference(
-                    linkRow.value,
-                    "layerOverrideValueId");
+            string? overrideValueId = ReadDirectReference(linkRow, "layerOverrideValueId");
             if (overrideValueId is null)
                 return null;
             dependencyIds?.Add(overrideValueId);
@@ -2270,9 +2290,7 @@ namespace NeoCompose.Runtime
         {
             if (objectRow.classId != record.AssetClassId)
                 return false;
-            string? assetValueId = objectRow.value is null
-                ? null
-                : ReadDirectReference(objectRow.value, "assetValueId");
+            string? assetValueId = ReadDirectReference(objectRow, "assetValueId");
             if (assetValueId != record.AssetValueId)
                 return false;
             dependencyIds.Add(objectRow.id);
@@ -2336,19 +2354,10 @@ namespace NeoCompose.Runtime
                 cellValueId);
         }
 
-        protected static string? ReadDirectReference(
-            IReadOnlyDictionary<string, string> record,
-            params string[] keys)
+        protected static string? ReadDirectReference(ObjectMemberValue row, string key)
         {
-            foreach (string key in keys)
-            {
-                if (record.TryGetValue(key, out var value)
-                    && !string.IsNullOrWhiteSpace(value))
-                {
-                    return value;
-                }
-            }
-            return null;
+            var id = row.StoredFieldId(key);
+            return string.IsNullOrWhiteSpace(id) ? null : id;
         }
 
         private NeoValueOwnership? ResolveCollectionOwnership(NeoGridLayerLinkModel link)
@@ -2376,7 +2385,7 @@ namespace NeoCompose.Runtime
                 if (node.PlacementLayerId != layerId)
                     continue;
                 var row = node.Row;
-                string? assetValueId = row.value is null ? null : ReadDirectReference(row.value, "assetValueId");
+                string? assetValueId = ReadDirectReference(row, "assetValueId");
                 records.Add(new NeoObjectPlacementRecord(row.id, node.Cell,
                     ReadObjectFootprint(row, node.Cell, dependencyIds), records.Count,
                     row.classId!, assetValueId, node.Ownership, node.SourceLinkId, node.ParentObjectId));
@@ -3128,7 +3137,7 @@ namespace NeoCompose.Runtime
             {
                 return NeoPlacementOutcome.Error(
                     "tile-grid-object-cell-occupied",
-                    $"Object layer '{layerId}' already has object instance '{occupant!.InstanceId}' at cell ({occupiedCell.x}, {occupiedCell.y}).");
+                    $"Object layer '{layerId}' already has object instance '{occupant!.Value.InstanceId}' at cell ({occupiedCell.x}, {occupiedCell.y}).");
             }
 
             return null;
@@ -3202,11 +3211,11 @@ namespace NeoCompose.Runtime
                 Lifecycle?.BeforeDespawnObject(new NeoObjectDespawnContext(
                     this,
                     layerId,
-                    record.Cell,
+                    record.Value.Cell,
                     instanceId.Value,
-                    BuildObjectInstanceJson(record, layerId)));
+                    BuildObjectInstanceJson(record.Value, layerId)));
 
-                RemoveMemberRow(record.InstanceId);
+                RemoveMemberRow(record.Value.InstanceId);
                 return NeoPlacementOutcome.Success();
             }
             catch (NeoPlacementValidationException error)

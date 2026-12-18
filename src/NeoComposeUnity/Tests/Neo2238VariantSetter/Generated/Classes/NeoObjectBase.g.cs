@@ -60,6 +60,11 @@ namespace NeoCompose.Tests.VariantOverrides
         {
         }
 
+        internal NeoObjectBase(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         internal static NeoObjectBase Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoObjectBase>(client, node, static (factoryClient, factoryNode) =>
@@ -92,6 +97,18 @@ namespace NeoCompose.Tests.VariantOverrides
             });
         }
 
+        internal static NeoObjectBase? CreateDetached(NeoClient client, NeoDetachedValue value, bool saved)
+        {
+            return NeoGeneratedTypesSupport.DetachedClassId(value) switch
+            {
+                "456b0f60-7756-47bd-92af-166eb3991063" => new PlacedItem(client, value, !saved),
+                "87c6539c-9525-4953-9839-73151b1aa227" => new PlacedMailboxItem(client, value, !saved),
+                "d2e25ce2-1727-4048-aa5f-b19a02ee63ae" => new PlacedPrimaryItem(client, value, !saved),
+                "f3b73fb6-2286-45ba-9bbe-9cb6472a5867" => new UnrelatedItem(client, value, !saved),
+                _ => null,
+            };
+        }
+
         public NeoObjectBase Clone()
         {
             return CreateWritable(client, NeoGeneratedTypesSupport.CloneClassValue(client, this));
@@ -120,6 +137,10 @@ namespace NeoCompose.Tests.VariantOverrides
         {
             get
             {
+                if (TryReadDetached("Name", out object? detachedValue))
+                {
+                    return (string)detachedValue!;
+                }
                 return node.Get<NeoMemberString>("Name").value?.value ?? throw new InvalidOperationException("Required string 'Name' has no value.");
             }
             set
@@ -133,6 +154,7 @@ namespace NeoCompose.Tests.VariantOverrides
         {
             get
             {
+                if (TryReadStoredPosition(true, out var directVector)) return directVector;
                 var memberNode = writableNode.Get<NeoMemberVector3Writable>("Position");
                 if (TryGetStoredView<NeoVector3>("Position", memberNode, out var cached)) return cached;
                 return CacheStoredView("Position", memberNode, new NeoVector3(memberNode, this));
@@ -186,6 +208,10 @@ namespace NeoCompose.Tests.VariantOverrides
         {
             get
             {
+                if (TryReadDetached("Enabled", out object? detachedValue))
+                {
+                    return (bool)detachedValue!;
+                }
                 return node.Get<NeoMemberBool>("Enabled").value?.value ?? throw new InvalidOperationException("Required bool 'Enabled' has no value.");
             }
             set
@@ -202,15 +228,19 @@ namespace NeoCompose.Tests.VariantOverrides
         {
             get
             {
+                if (TryReadDetached("Collider", out object? detachedValue))
+                {
+                    return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, true, static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantOverrides.NeoCollider.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantOverrides.NeoCollider.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.VariantOverrides.NeoCollider.CreateDetached(factoryClient, factoryValue, factorySaved));
+                }
                 if (IsReadOnly)
                 {
                     var child = node.Get<NeoMemberClass>("Collider");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.VariantOverrides.NeoCollider.Create(client, child);
+                    return child.HasInstance ? global::NeoCompose.Tests.VariantOverrides.NeoCollider.Create(client, child) : null;
                 }
                 else
                 {
                     var child = writableNode.Get<NeoMemberClassWritable>("Collider");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.VariantOverrides.NeoCollider.CreateWritable(client, child);
+                    return child.HasInstance ? global::NeoCompose.Tests.VariantOverrides.NeoCollider.CreateWritable(client, child) : null;
                 }
             }
             set
@@ -229,8 +259,12 @@ namespace NeoCompose.Tests.VariantOverrides
         {
             get
             {
+                if (TryReadDetached("Collider", out object? detachedValue))
+                {
+                    return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, false, static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantOverrides.NeoCollider.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantOverrides.NeoCollider.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.VariantOverrides.NeoCollider.CreateDetached(factoryClient, factoryValue, factorySaved));
+                }
                 var child = node.Get<NeoMemberClass>("Collider");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.VariantOverrides.NeoCollider.Create(client, child);
+                return child.HasInstance ? global::NeoCompose.Tests.VariantOverrides.NeoCollider.Create(client, child) : null;
             }
         }
 

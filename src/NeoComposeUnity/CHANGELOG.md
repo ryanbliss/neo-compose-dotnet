@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.98.0] - 2026-12-18
+
+- World objects read a placement’s position and child values without opening the entire object. A child that needs its own row during initialization keeps that identity when its parent opens.
+- Placement, removal and replay reuse field indexes and track only the layer inputs that changed. Script functions can reuse selections over immutable asset tables. Changes to the active content invalidate those selections.
+- For generated views, `NeoDetachedValue` is now a readonly struct. Regenerate with CLI 0.116.0. Custom vector wrappers still read `memberNode` through the protected property.
+- Custom `NSGetterEvaluator.Context` callers that share row caches now pass a `Dictionary<RowKey, RowViews>` for `rowUnwrapCache` and a `RowReferences` for `rowReverseIndex`. Remove `rowCacheKeysByRow` and `RowCacheKey`. The evaluator manages the individual views. Stored collections track enumeration changes on their own row.
+- Local saves skip cloud patch tracking. Temporary constructor links, removed grid dependencies and expired list aliases no longer accumulate across repeated placements and variant changes.
+- Optional class reads use `NeoMemberClass.HasInstance`. Reading one field leaves other defaults deferred. Regenerate with CLI 0.116.0 to use this in generated properties and collection entries.
+- Grid subclasses that call `ReadDirectReference` now pass the object row and one field key. Moving an object with an empty footprint keeps pending ranks and still notifies observers.
+- Flat clones defer copying constructor arguments until access. Variant replay reuses temporary indexes, and detached script objects allocate storage only for slots beyond the inline fields.
+- Script reads share the stored field map until mutation or enumeration. Removal walks only existing rows. An unload hook can still read deferred defaults without writing them into the save.
+- Reuse small synchronous write plans and constructor replay buffers. Store optional row metadata only where needed, and share single enum options across evaluator paths.
+
 ## [0.97.0] - 2026-12-18
 
 - Inside a generic class, `new Bag<List<T>>()` and other constructions that wrap the class's own `T` now close it over the instance, in member initializers, methods and delegates. Requires the matching Neo CLI, which stops rejecting these constructions.

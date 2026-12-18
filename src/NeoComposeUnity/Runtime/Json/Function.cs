@@ -63,7 +63,11 @@ namespace NeoCompose.Runtime.Json
         [JsonIgnore]
         internal NeoGeneratedTypesSupport.ResolvedSite? resolvedSite;
 
-        void ISchemaResolutionSite.ForgetResolution() => resolvedSite = null;
+        void ISchemaResolutionSite.ForgetResolution()
+        {
+            resolvedSite = null;
+            buffers = null;
+        }
 
         [JsonIgnore]
         internal NeoGeneratedTypesSupport.ConstructionSiteBuffers? buffers;
@@ -109,7 +113,11 @@ namespace NeoCompose.Runtime.Json
         [JsonIgnore]
         internal NeoGeneratedTypesSupport.ResolvedSite? resolvedSite;
 
-        void ISchemaResolutionSite.ForgetResolution() => resolvedSite = null;
+        void ISchemaResolutionSite.ForgetResolution()
+        {
+            resolvedSite = null;
+            buffers = null;
+        }
 
         [JsonIgnore]
         internal NeoGeneratedTypesSupport.ConstructionSiteBuffers? buffers;
@@ -264,6 +272,7 @@ namespace NeoCompose.Runtime.Json
         // built, so later evaluations reuse them. 0 until its first
         // evaluation, then 1 when cached or -1 for a constructor that reads anything else.
         internal sbyte constant;
+        internal NeoScript.NSGetterEvaluator.VectorPlan? calculation;
         internal byte constantShape;
         internal double constantX, constantY, constantZ, constantW;
     }

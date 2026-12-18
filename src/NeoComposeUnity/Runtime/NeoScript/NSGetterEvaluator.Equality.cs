@@ -49,6 +49,20 @@ namespace NeoCompose.Runtime.NeoScript
         // array so legacy conditions need no structural collection fallback.
         private static readonly NeoWeakTable<object, object> enumValues = new();
         private static readonly object enumValueMarker = new();
+        // Single options made from an id are immutable in the interpreter.
+        // Bound the cache even for host-supplied ids. Stored selections keep
+        // their own arrays because a script can trace them back to a row.
+        private static readonly object?[]?[] optionsById = new object?[512][];
+
+        internal static object?[] EnumOption(string id)
+        {
+            ref var slot = ref optionsById[id.GetHashCode() & (optionsById.Length - 1)];
+            var cached = slot;
+            if (cached is not null && id.Equals(cached[0]))
+                return cached;
+            return slot = MarkEnumValue(new object?[] { id });
+        }
+
         internal static object?[] MarkEnumValue(object?[] value)
         {
             enumValues.GetValue(value, _ => enumValueMarker);
@@ -333,7 +347,7 @@ namespace NeoCompose.Runtime.NeoScript
                 equalsMember = declaration.members["Equals"].id;
                 hashMember = declaration.members["GetHashCode"].id;
             }
-            internal object DictionaryKey(string key) => Default.Type.Head!.Type == MemberKind.Enum ? MarkEnumValue(new object?[] { key }) : key;
+            internal object DictionaryKey(string key) => Default.Type.Head!.Type == MemberKind.Enum ? EnumOption(key) : key;
             internal string KeyText(object? key) => PayloadText(key, Default.Type, ctx);
             internal bool UsesDefault => Comparer is null || UnwrapComparer(Comparer) is { Kind: NeoBuiltInComparerKind.Default, Family: NeoComparerFamilyKind.Equality } builtIn && builtIn.Type!.Equals(Default.Type);
             public new bool Equals(object? entry, object? candidate) => Comparer is null

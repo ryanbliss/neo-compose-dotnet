@@ -26,6 +26,24 @@ namespace NeoCompose.Runtime
         {
         }
 
+        internal NeoVector3? initialPosition;
+        internal NeoGeneratedClassValue? initialChild;
+        internal string? initialChildKey;
+        internal int initialChildGeneration;
+        internal long initialRevision;
+
+        internal void ClearInitialViews()
+        {
+            initialChild = null;
+            initialPosition = null;
+            initialChildKey = null;
+        }
+
+        protected NeoGeneratedWorldObjectValue(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         /// <inheritdoc cref="INeoWorldObjectValue.TryGetGameObject"/>
         public bool TryGetGameObject([NotNullWhen(true)] out GameObject? gameObject)
         {

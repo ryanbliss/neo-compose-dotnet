@@ -190,7 +190,7 @@ namespace NeoCompose.Runtime
         {
             if (authoredIndexes.storedSlots.TryGetValue(valueId, out slot))
                 return true;
-            slot = virtualClassPlacementByChildId.TryGetValue(valueId, out VirtualClassPlacement? placement)
+            slot = TryCommittedPlacement(valueId, out VirtualClassPlacement placement)
                 ? placement.member
                 : null;
             return slot is not null;

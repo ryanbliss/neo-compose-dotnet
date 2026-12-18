@@ -26,7 +26,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// query result derived from them.
         /// </summary>
         internal static bool IsLocalCollection(object?[] entries, Context ctx) =>
-            !ctx.rowReverseIndex.TryGetValue(entries, out _)
+            !ctx.TryRowReference(entries, out _)
             && DerivedEntryMember(entries) is null;
 
         /// <summary>
@@ -69,7 +69,7 @@ namespace NeoCompose.Runtime.NeoScript
         internal static void RememberAttachedObject(NeoScriptObject value, string id, Context ctx)
         {
             var ownership = ctx.client.TryGetValueOwnership(id, out var stored) ? stored : NeoValueOwnership.Session;
-            if (ctx.rowReverseIndex.TryGetValue(value, out var existing)
+            if (ctx.TryRowReference(value, out var existing)
                 && existing.valueId == id && existing.ownership == ownership)
                 return;
             SetRowReference(ctx, value, new RowReference(id, ownership,
@@ -99,7 +99,7 @@ namespace NeoCompose.Runtime.NeoScript
             // children do not become independent host references.
             if (value is NeoObjectRecord or NeoScriptObject
                 || value is not (RuntimeTuple or object?[] or IDictionary<string, object?>)
-                || ctx.rowReverseIndex.TryGetValue(value, out _))
+                || ctx.TryRowReference(value, out _))
                 return;
             if (value is RuntimeTuple tuple)
                 foreach (object? entry in tuple)
@@ -601,7 +601,7 @@ namespace NeoCompose.Runtime.NeoScript
                     listRef?.ownership,
                     CollectionEntryMember(listRef, ids, ctx));
             }
-            if (read is null || !ctx.rowReverseIndex.TryGetValue(read, out rowRef))
+            if (read is null || !ctx.TryRowReference(read, out rowRef))
                 return false;
             SetRowReference(ctx, leaf, rowRef);
             return true;

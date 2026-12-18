@@ -17,7 +17,12 @@ namespace NeoCompose.Runtime
         private static readonly Unity.Profiling.ProfilerMarker FindReplayMarker = new("NeoCompose.Write.FindReplay");
         private static readonly Unity.Profiling.ProfilerMarker ExpandReplayMarker = new("NeoCompose.Write.ExpandReplay");
 #endif
-        private CandidateReplay? candidateReplay;
+        private CandidateReplay? currentCandidateReplay;
+        private CandidateReplay? candidateReplay
+        {
+            get => currentCandidateReplay;
+            set => SetReadScope(ref currentCandidateReplay, value);
+        }
         internal MemberValue? ReplayAllocation(string id) =>
             candidateReplay is not null && candidateReplay.Allocations.TryGetValue(id, out MemberValue? row) ? row : null;
 
@@ -62,7 +67,7 @@ namespace NeoCompose.Runtime
                 foreach (var graph in plan.ClonedGraphs!)
                     if (graph.Immutable.Count != 0 && graph.IsCurrent(plan))
                     {
-                        candidate ??= new CandidateReplay(this, plan);
+                        candidate ??= RentReplay(plan);
                         candidate.Add(PrepareClonedExpansion(graph));
                     }
             HashSet<string>? completeLocalRoots = null;
@@ -92,7 +97,7 @@ namespace NeoCompose.Runtime
                             || ResolveValueRow(id) is ObjectMemberValue row && IsStoredClassDefaultRoot(row))
                         && RequiresExpansion(plan, id))
                         AddRoot(id);
-                    if (virtualClassPlacementByChildId.TryGetValue(id, out var placement)
+                    if (TryCommittedPlacement(id, out var placement)
                         && placement.rootId != id && ReselectsVariant(plan, id))
                         AddRoot(placement.rootId);
                 }
@@ -117,7 +122,7 @@ namespace NeoCompose.Runtime
                     (completeLocalRoots ??= new HashSet<string>()).Add(id);
                     return;
                 }
-                candidate ??= new CandidateReplay(this, plan);
+                candidate ??= RentReplay(plan);
                 if (!candidate.AffectedRoots.Add(id))
                     return;
                 pending.Enqueue(id);
@@ -143,7 +148,7 @@ namespace NeoCompose.Runtime
                             && TryGetCommittedOwnership(id, out var previous) && next != previous);
             // A nested construction inside another root's graph rematerializes
             // when its own constructor inputs change, through its boundary.
-            if (virtualRootByFootprintId.ContainsKey(id))
+            if (TryFootprintRoot(id, out _))
                 return nestedReplayBoundaries.ContainsKey(id) && plan.WritesRow(id)
                     && ChangesConstruction(PreviousReplayRow(id), plan.Resolve(id));
             // An unchanged or merely moved stored root keeps its graph.
@@ -173,7 +178,7 @@ namespace NeoCompose.Runtime
             if (CurrentChangeSource == NeoChangeSource.External
                 || virtualValueIdsByRoot.TryGetValue(rootId, out var virtualIds) && virtualIds.Count != 0
                 || virtualClassParentIdsByRoot.TryGetValue(rootId, out var virtualParents) && virtualParents.Count != 0
-                || plan.Resolve(rootId) is not ObjectMemberValue { classId: not null, value: not null } root)
+                || plan.Resolve(rootId) is not ObjectMemberValue { classId: not null, HasPayload: true } root)
                 return false;
             if (TryGetCommittedValue(rootId, out MemberValue? previous)
                 && !NeoSemanticJson.MemberRowsEqual(previous, root, ignoreObjectFields: true, ignorePlacement: true))
@@ -182,7 +187,7 @@ namespace NeoCompose.Runtime
                 return false;
             // Only a previously expanded root can reuse an unchanged
             // subtree. A new graph needs no walk up its placement ancestry.
-            var touched = previous is ObjectMemberValue { value: not null } && virtualFootprintByRoot.ContainsKey(rootId)
+            var touched = previous is ObjectMemberValue { HasPayload: true } && virtualFootprintByRoot.ContainsKey(rootId)
                 ? changedPaths ??= ChangedReplayPaths(plan) : null;
             var visited = new HashSet<(NeoValueOwnership, string)>();
             return Complete(rootId, null, rootOwnership);
@@ -201,7 +206,7 @@ namespace NeoCompose.Runtime
                 // part of the writable construction we are checking.
                 if (IsImmutableAsset(row))
                     return true;
-                if (row is ObjectMemberValue { classId: null, value: not null } && member is ClassMember)
+                if (row is ObjectMemberValue { classId: null, HasPayload: true } && member is ClassMember)
                     return false;
                 if (row is ObjectMemberValue { classId: { } objectClassId, value: not null } obj)
                     foreach (var field in ResolveInstanceSurfaceSchema(objectClassId))
@@ -295,7 +300,7 @@ namespace NeoCompose.Runtime
 
         private string? OverlayingRoot(string id, ObjectMemberValue row) =>
             !IsVirtualInstanceRoot(row)
-                && virtualRootByFootprintId.TryGetValue(id, out string? root)
+                && TryFootprintRoot(id, out string? root)
                 && root != id
                 ? root
                 : null;
@@ -307,7 +312,7 @@ namespace NeoCompose.Runtime
                 return;
             nestedReplayBoundaries.TryGetValue(rootId, out var boundary);
             string? ownerRoot = boundary?.OwnerRootId
-                ?? (virtualRootByFootprintId.TryGetValue(rootId, out var owner) ? owner : null);
+                ?? (TryFootprintRoot(rootId, out var owner) ? owner : null);
             if (ownerRoot is not null && ownerRoot != rootId && candidate.AffectedRoots.Contains(ownerRoot)
                 && !replayingVirtualRootIds.Contains(ownerRoot))
             {
@@ -331,7 +336,7 @@ namespace NeoCompose.Runtime
             // source defaults while retiring the removed writable graph.
             NeoValueOwnership? replayOwnership = rootWritten && candidate.Plan.TryGetOwnership(rootId, out var writtenOwnership)
                 ? writtenOwnership : null;
-            if (root is ObjectMemberValue { value: null }
+            if (root is ObjectMemberValue { HasPayload: false }
                 && data.values.TryGetValue(rootId, out var authored)
                 && authored is ObjectMemberValue { value: not null } authoredRoot)
             {
@@ -348,7 +353,7 @@ namespace NeoCompose.Runtime
             // A stored nested instance is the placing root's spine exactly
             // when that root's replay claims it (IsMaterializedSpine).
             if (IsVirtualInstanceRoot(root)
-                && virtualClassPlacementByChildId.TryGetValue(rootId, out var slot)
+                && TryCommittedPlacement(rootId, out var slot)
                 && slot.rootId != rootId && candidate.AffectedRoots.Contains(slot.rootId))
             {
                 if (!replayingVirtualRootIds.Contains(slot.rootId))
@@ -359,14 +364,14 @@ namespace NeoCompose.Runtime
                     return;
                 if (candidate.Expansions.TryGetValue(slot.rootId, out var placing)
                     ? placing.Footprint.Contains(rootId)
-                    : virtualRootByFootprintId.TryGetValue(rootId, out string? spineOwner) && spineOwner == slot.rootId)
+                    : TryFootprintRoot(rootId, out string? spineOwner) && spineOwner == slot.rootId)
                     return;
             }
             // A constructor can return fully materialized nested instances.
             // If this child has never owned a separate expansion, the enclosing
             // replay already constructed it and all its declaration defaults.
             if (!virtualFootprintByRoot.ContainsKey(rootId)
-                && virtualRootByFootprintId.TryGetValue(rootId, out var enclosing)
+                && TryFootprintRoot(rootId, out var enclosing)
                 && enclosing != rootId
                 && (candidate.RetainedRoots.Contains(enclosing)
                     || candidate.Values.ContainsKey(rootId) && candidate.Expansions.ContainsKey(enclosing)))
@@ -448,7 +453,7 @@ namespace NeoCompose.Runtime
                 || ChangesConstruction(PreviousReplayRow(root.id), root))
                 return false;
             foreach (var write in candidate.Plan.Rows.Keys)
-                if (virtualClassPlacementByChildId.TryGetValue(write.id, out var placement)
+                if (TryCommittedPlacement(write.id, out var placement)
                     && placement.rootId == root.id && ReselectsVariant(candidate.Plan, write.id))
                     return false;
             if (virtualValueIdsByRoot.TryGetValue(root.id, out var values))
@@ -463,9 +468,10 @@ namespace NeoCompose.Runtime
         {
             if (NeoSemanticJson.MemberRowsEqual(previous, next, ignorePlacement: ignorePlacement))
                 return true;
-            if (previous is not ObjectMemberValue { classId: not null, value: not null } oldObject
-                || next is not ObjectMemberValue { value: not null } newObject
+            if (previous is not ObjectMemberValue { classId: not null } oldObject
+                || next is not ObjectMemberValue newObject
                 || !virtualClassChildren.TryGetValue(previous.id, out var defaults)
+                || oldObject.value is null || newObject.value is null
                 || !NeoSemanticJson.MemberRowsEqual(previous, next, ignoreObjectFields: true, ignorePlacement: ignorePlacement))
                 return false;
             foreach (var field in oldObject.value)
@@ -540,7 +546,7 @@ namespace NeoCompose.Runtime
             }
             finally
             {
-                candidate.Dispose();
+                candidate.CloseViews();
                 candidateReplay = null;
             }
         }
@@ -637,7 +643,7 @@ namespace NeoCompose.Runtime
             {
                 string id = pair.Key;
                 if (candidate.HiddenVirtualIds.Contains(id)
-                    && virtualValues.TryGetValue(id, out var previous)
+                    && TryVirtualValue(id, out var previous)
                     && previous.owner == candidate.Ownership[id]
                     && previous.row.containerId == pair.Value.containerId
                     && NeoSemanticJson.MemberRowsEqual(previous.row, pair.Value, ignorePlacement: true))
@@ -693,10 +699,16 @@ namespace NeoCompose.Runtime
             }
             // Candidate expansions already include their nested boundaries.
             foreach (PreparedVirtualExpansion expansion in candidate.Expansions.Values)
+            {
                 if (candidate.RehomedRoots.Contains(expansion.Root.id))
                     InstallRehomedExpansion(expansion);
                 else
                     InstallVirtualExpansion(expansion, includeNested: false, changed: changed, retainLinks: retainLinks);
+                // Installation owns the entries. Both a fresh replay and a
+                // move can release the temporary indexes now.
+                if (preparedVariant == null)
+                    RecycleExpansion(expansion);
+            }
             foreach (string root in candidate.AffectedRoots)
                 if (!candidate.RetainedRoots.Contains(root))
                     foreach (NeoMember node in IndexedNodes(root))
@@ -765,22 +777,22 @@ namespace NeoCompose.Runtime
                 || AttachedUserClient?.VirtualOwner(id, out ownership) == true;
         }
 
-        private bool TryResolveVirtualPlacement(string id, [NotNullWhen(true)] out VirtualClassPlacement? placement)
+        private bool TryResolveVirtualPlacement(string id, out VirtualClassPlacement placement)
         {
             if (candidateReplay is not null)
             {
                 if (candidateReplay.Placements.TryGetValue(id, out placement))
                     return true;
-                if (virtualClassPlacementByChildId.TryGetValue(id, out var previous)
+                if (TryCommittedPlacement(id, out var previous)
                     && candidateReplay.AffectedRoots.Contains(previous.rootId)
                     && !candidateReplay.RetainedRoots.Contains(previous.rootId))
                 {
-                    placement = null!;
+                    placement = default;
                     return false;
                 }
             }
-            return virtualClassPlacementByChildId.TryGetValue(id, out placement)
-                || AttachedUserClient?.virtualClassPlacementByChildId.TryGetValue(id, out placement) == true;
+            return TryCommittedPlacement(id, out placement)
+                || AttachedUserClient?.TryCommittedPlacement(id, out placement) == true;
         }
 
         private bool TryResolveVirtualClassChildren(string parentId, [NotNullWhen(true)] out Dictionary<string, string>? children)
@@ -791,7 +803,7 @@ namespace NeoCompose.Runtime
             {
                 if (candidateReplay.ClassChildren.TryGetValue(parentId, out children))
                     return true;
-                if (virtualRootByFootprintId.TryGetValue(parentId, out var rootId)
+                if (TryFootprintRoot(parentId, out var rootId)
                     && candidateReplay.AffectedRoots.Contains(rootId)
                     && !candidateReplay.RetainedRoots.Contains(rootId))
                 {
@@ -803,17 +815,28 @@ namespace NeoCompose.Runtime
                 || AttachedUserClient?.virtualClassChildren.TryGetValue(parentId, out children) == true;
         }
 
-        // Constructor allocations and wrappers belong to the proposed graph.
-        // Existing stores and the public wrapper registry remain untouched.
+        // Validation returns the expansions to the caller, but its temporary
+        // rows and wrappers die together before publication. Reuse only their
+        // empty indexes, leaving the proposed graph with its original owner.
+        private CandidateReplay? spareReplay;
+
+        private CandidateReplay RentReplay(NeoWritePlan plan)
+        {
+            var replay = spareReplay ?? new CandidateReplay();
+            spareReplay = null;
+            replay.Plan = plan;
+            return replay;
+        }
+
         private sealed class CandidateReplay : IDisposable
         {
-            internal readonly NeoWritePlan Plan;
+            internal NeoWritePlan Plan = null!;
             internal bool PreparingVariant;
             internal PreparedVariant? PreparedVariant;
             internal readonly Dictionary<string, MemberValue> Allocations = new();
-            internal readonly Dictionary<string, (string rootId, Dictionary<string, NeoDelegateValue[]> members)> ConstructionDefaults = new();
             internal readonly Dictionary<NeoNodeKey, NeoMember> Nodes = new();
             internal readonly Dictionary<NeoNodeKey, NeoGeneratedClassValue> GeneratedValues = new();
+            internal readonly Dictionary<string, (string rootId, Dictionary<string, NeoDelegateValue[]> members)> ConstructionDefaults = new();
             internal readonly Dictionary<string, HashSet<string>> ContainerMembers = new();
             private Dictionary<string, object>? parents;
             internal readonly Dictionary<string, HashSet<string>> VirtualContainerMembers = new();
@@ -832,13 +855,9 @@ namespace NeoCompose.Runtime
             internal readonly HashSet<string> ReplacedConstructionRoots = new();
             internal readonly HashSet<string> HiddenVirtualIds = new();
             internal List<string>? ChangedDefaults;
-            internal readonly IReadOnlyDictionary<string, MemberValue> SessionRows;
-
-            internal CandidateReplay(NeoClient client, NeoWritePlan plan)
-            {
-                Plan = plan;
-                SessionRows = new ReplaySessionRows(client.sessionData.values, Allocations, plan);
-            }
+            private ReplaySessionRows? sessionRows;
+            internal IReadOnlyDictionary<string, MemberValue> SessionRows =>
+                sessionRows ??= new ReplaySessionRows(Plan.Client.sessionData.values, Allocations, Plan);
 
             // Many replays never walk up from a temporary row. Build the
             // reverse links on the first such walk, as for staged writes.
@@ -859,6 +878,13 @@ namespace NeoCompose.Runtime
             {
                 if (parents is not null && (row is ObjectMemberValue or ArrayMemberValue || row.comparer is not null))
                     Plan.IndexParents(parents, row, add);
+            }
+
+            internal void StampArguments(ObjectMemberValue row, string? constructorId, Dictionary<string, Newtonsoft.Json.Linq.JToken?> arguments)
+            {
+                IndexAllocation(row, false);
+                StampConstructionProvenance(row, constructorId, arguments);
+                IndexAllocation(row, true);
             }
 
             internal void SetAllocation(string id, MemberValue? row)
@@ -1014,7 +1040,9 @@ namespace NeoCompose.Runtime
                 plan.NotifyCompleted();
             }
 
-            public void Dispose()
+            // The views belong to validation, but their proposed rows stay
+            // live through installation and the final notifications.
+            internal void CloseViews()
             {
                 foreach (NeoGeneratedClassValue value in NeoCollections.Snapshot(GeneratedValues.Values))
                     value.Dispose();
@@ -1028,6 +1056,33 @@ namespace NeoCompose.Runtime
                     Plan.Client.ReturnParentIndex(parents);
                     parents = null;
                 }
+            }
+
+            public void Dispose()
+            {
+                var client = Plan.Client;
+                if (client.spareReplay != null || Allocations.EnsureCapacity(0) > 1024
+                    || Nodes.EnsureCapacity(0) > 1024 || GeneratedValues.EnsureCapacity(0) > 1024
+                    || AffectedRoots.Count > 128 || HiddenVirtualIds.Count > 1024
+                    || ContainerMembers.Count > 128 || VirtualContainerMembers.Count > 128)
+                    return;
+                rows = ExpansionRows.Empty;
+                ChangedDefaults = null;
+                Plan = null!;
+                sessionRows = null;
+                PreparedVariant = null;
+                PreparingVariant = false;
+                ConstructionDefaults.Clear();
+                ContainerMembers.Clear();
+                VirtualContainerMembers.Clear();
+                Expansions.Clear();
+                Constructions.Clear();
+                AffectedRoots.Clear();
+                RetainedRoots.Clear();
+                RehomedRoots.Clear();
+                ReplacedConstructionRoots.Clear();
+                HiddenVirtualIds.Clear();
+                client.spareReplay = this;
             }
         }
 

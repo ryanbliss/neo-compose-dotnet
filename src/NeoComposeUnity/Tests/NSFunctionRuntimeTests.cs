@@ -1891,6 +1891,92 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void WarmIdentityCallStillChecksTheCompilerRevision()
+        {
+            var type = new ClassTypeInfo { type = MemberKind.Class, classId = "receiver-class", required = true };
+            var args = Array.Empty<FunctionArgumentTypeInfo>();
+            var identity = ScriptFunction("identity", "Identity", false, type, args,
+                Action(type, args, Return(Variable("__this__"))));
+            var row = ObjectValue("owner", type.classId);
+            using var client = BuildClient(new JsonMember[] { identity }, ReceiverClass(("Identity", identity.id)),
+                additionalValues: new MemberValue[] { row });
+            var ctx = new NSGetterEvaluator.Context(client, null, null);
+            var receiver = NSGetterEvaluator.UnwrapRow(client.values[row.id], ctx, NeoValueOwnership.Asset);
+            var scope = new NeoScriptScope();
+            var call = Call(identity.id, "identity-site");
+            var resolved = NeoNSFunctionRuntime.ResolveSignature(client, identity.id);
+            object? Invoke() => NeoNSFunctionRuntime.RunInner(client, resolved, receiver, scope, ctx,
+                NeoScriptExecutionOptions.ForDirectFunction(client), call);
+
+            Assert.AreSame(receiver, Invoke());
+            Assert.AreSame(receiver, Invoke());
+            var body = ((NSFunctionMember)client.members[identity.id]).action!;
+            body.compilerRevision = FunctionWithReturnType.CurrentCompilerRevision + 1;
+            Assert.Throws<NeoScriptPreExecutionValidationError>(() => Invoke());
+        }
+
+        [Test]
+        public void TableLookupReevaluatesTheFallbackForEachOwner()
+        {
+            var type = new ClassTypeInfo { type = MemberKind.Class, classId = "receiver-class", required = true };
+            var entry = new ClassMember { id = "entry", kind = MemberKind.Class, DeclaredClassId = type.classId };
+            var table = new ListMember { id = "table", kind = MemberKind.List, entryMemberId = entry.id };
+            var code = new IntMember { id = "code", kind = MemberKind.Int };
+            var amount = new IntMember { id = "amount", kind = MemberKind.Int };
+            var args = new[] { Argument("key", MemberKind.Int) };
+            var loop = new ForEachInstruction
+            {
+                type = InstructionKind.ForEach,
+                binding = new LoopBinding { id = "item", typeInfo = type, isReadonly = true, writability = WritabilityKind.ReadOnly },
+                collectionPointer = Key(Variable("__this__"), "Table"),
+                collectionTypeInfo = ListType(type),
+                instructions = new Instruction[]
+                {
+                    If(Compare(OperatorKind.EqualTo, Key(Variable("item"), "Code"), Variable("__arg_0__")),
+                        Return(Key(Variable("item"), "Amount"))),
+                },
+            };
+            var lookup = ScriptFunction("lookup", "Lookup", false, IntType(), args,
+                Action(IntType(), args, loop, Return(Key(Variable("__this__"), "Amount"))));
+            var item = ObjectValue("item", type.classId);
+            item.value!["Code"] = "key";
+            item.value["Amount"] = "price";
+            var a = ObjectValue("first", type.classId);
+            var b = ObjectValue("second", type.classId);
+            a.value!["Table"] = b.value!["Table"] = "rows";
+            a.value["Amount"] = "first-price";
+            b.value["Amount"] = "second-price";
+            using var client = BuildClient(new JsonMember[] { lookup, table, entry, code, amount },
+                ReceiverClass(("Lookup", lookup.id), ("Table", table.id), ("Code", code.id), ("Amount", amount.id)),
+                additionalValues: new MemberValue[]
+                {
+                    a, b, item,
+                    new ArrayMemberValue { id = "rows", value = new[] { item.id } },
+                    new NumberMemberValue { id = "key", value = 1 },
+                    new NumberMemberValue { id = "price", value = 7 },
+                    new NumberMemberValue { id = "first-price", value = 11 },
+                    new NumberMemberValue { id = "second-price", value = 13 },
+                });
+            var ctx = new NSGetterEvaluator.Context(client, null, null);
+            var resolved = NeoNSFunctionRuntime.ResolveSignature(client, lookup.id);
+            var call = Call(lookup.id, "lookup-site");
+            call.args = new Pointer[] { Variable("key") };
+            double Read(ObjectMemberValue owner, double key)
+            {
+                var receiver = NSGetterEvaluator.UnwrapRow(client.values[owner.id], ctx, NeoValueOwnership.Asset);
+                var scope = new NeoScriptScope { ["key"] = key };
+                return Convert.ToDouble(NeoNSFunctionRuntime.RunInner(client, resolved, receiver, scope, ctx,
+                    NeoScriptExecutionOptions.ForDirectFunction(client), call));
+            }
+
+            Assert.AreEqual(7, Read(a, 1));
+            Assert.That(resolved.Selection, Is.Not.Null);
+            Assert.AreEqual(7, Read(b, 1));
+            Assert.AreEqual(11, Read(a, 2));
+            Assert.AreEqual(13, Read(b, 2));
+        }
+
+        [Test]
         public void RepeatedMemberReadsFollowAChildRebind()
         {
             var child = new ClassMember

@@ -47,6 +47,11 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
         }
 
+        internal PlacedThing(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         internal new static PlacedThing Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<PlacedThing>(client, node, static (factoryClient, factoryNode) =>
@@ -71,6 +76,11 @@ namespace NeoCompose.Tests.VariantSwapInPlace
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'PlacedThing' without a concrete client type id."),
                 };
             });
+        }
+
+        internal new static PlacedThing? CreateDetached(NeoClient client, NeoDetachedValue value, bool saved)
+        {
+            return null;
         }
 
         public new PlacedThing Clone()
@@ -110,6 +120,11 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             get
             {
+                if (TryReadDetached("Children", out _))
+                {
+                    if (TryGetDetachedView<NeoList<NeoObjectBase>>("Children", out var detachedView)) return detachedView;
+                    return DetachedList<NeoObjectBase>("Children", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, true, static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoObjectBase.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.VariantSwapInPlace.NeoObjectBase.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::NeoCompose.Tests.VariantSwapInPlace.NeoObjectBase.CreateWritable(client, writableChild) : global::NeoCompose.Tests.VariantSwapInPlace.NeoObjectBase.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("PlacedThing.Children"), () => IsReadOnly);
+                }
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Children");
                 if (TryGetStoredView<NeoList<NeoObjectBase>>("Children", memberNode, out var cached)) return cached;
                 return CacheStoredView("Children", memberNode, new NeoList<NeoObjectBase>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Children"), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::NeoCompose.Tests.VariantSwapInPlace.NeoObjectBase.CreateWritable(client, writableChild) : global::NeoCompose.Tests.VariantSwapInPlace.NeoObjectBase.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("PlacedThing.Children"), () => IsReadOnly));
@@ -123,15 +138,19 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             get
             {
+                if (TryReadDetached("Collider", out object? detachedValue))
+                {
+                    return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, true, static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoCollider.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoCollider.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.VariantSwapInPlace.NeoCollider.CreateDetached(factoryClient, factoryValue, factorySaved));
+                }
                 if (IsReadOnly)
                 {
                     var child = node.Get<NeoMemberClass>("Collider");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.VariantSwapInPlace.NeoCollider.Create(client, child);
+                    return child.HasInstance ? global::NeoCompose.Tests.VariantSwapInPlace.NeoCollider.Create(client, child) : null;
                 }
                 else
                 {
                     var child = writableNode.Get<NeoMemberClassWritable>("Collider");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.VariantSwapInPlace.NeoCollider.CreateWritable(client, child);
+                    return child.HasInstance ? global::NeoCompose.Tests.VariantSwapInPlace.NeoCollider.CreateWritable(client, child) : null;
                 }
             }
             set
@@ -150,6 +169,10 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             get
             {
+                if (TryReadDetached("Data", out object? detachedValue))
+                {
+                    return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, detachedValue, true, static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.StackData.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.StackData.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.VariantSwapInPlace.StackData.CreateDetached(factoryClient, factoryValue, factorySaved));
+                }
                 if (IsReadOnly)
                 {
                     var child = node.Get<NeoMemberClass>("Data");
@@ -172,6 +195,10 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             get
             {
+                if (TryReadDetached("Data", out object? detachedValue))
+                {
+                    return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, detachedValue, false, static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.StackData.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.StackData.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.VariantSwapInPlace.StackData.CreateDetached(factoryClient, factoryValue, factorySaved));
+                }
                 return global::NeoCompose.Tests.VariantSwapInPlace.StackData.Create(client, node.Get<NeoMemberClass>("Data"));
             }
         }
@@ -183,6 +210,11 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             get
             {
+                if (TryReadDetached("PlacementTiles", out _))
+                {
+                    if (TryGetDetachedView<NeoList<NeoPlacementTile>>("PlacementTiles", out var detachedView)) return detachedView;
+                    return DetachedList<NeoPlacementTile>("PlacementTiles", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, true, static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.CreateWritable(client, writableChild) : global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("PlacedThing.PlacementTiles"), () => IsReadOnly);
+                }
                 var memberNode = writableNode.Get<NeoMemberListWritable>("PlacementTiles");
                 if (TryGetStoredView<NeoList<NeoPlacementTile>>("PlacementTiles", memberNode, out var cached)) return cached;
                 return CacheStoredView("PlacementTiles", memberNode, new NeoList<NeoPlacementTile>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("PlacementTiles"), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.CreateWritable(client, writableChild) : global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("PlacedThing.PlacementTiles"), () => IsReadOnly));
@@ -193,6 +225,11 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             get
             {
+                if (TryReadDetached("PlacementTiles", out _))
+                {
+                    if (TryGetDetachedView<NeoReadOnlyList<IReadOnlyNeoPlacementTile>>("PlacementTiles", out var detachedView)) return detachedView;
+                    return DetachedReadOnlyList<IReadOnlyNeoPlacementTile>("PlacementTiles", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, false, static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.Create(client, (NeoMemberClass)child));
+                }
                 var memberNode = node.Get<NeoMemberList>("PlacementTiles");
                 if (TryGetStoredView<NeoReadOnlyList<IReadOnlyNeoPlacementTile>>("PlacementTiles", memberNode, out var cached)) return cached;
                 return CacheStoredView("PlacementTiles", memberNode, new NeoReadOnlyList<IReadOnlyNeoPlacementTile>(client, memberNode, (client, child) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.Create(client, (NeoMemberClass)child)));
@@ -229,15 +266,19 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             get
             {
+                if (TryReadDetached("SortingGroup", out object? detachedValue))
+                {
+                    return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, true, static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoSortingGroup.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoSortingGroup.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.VariantSwapInPlace.NeoSortingGroup.CreateDetached(factoryClient, factoryValue, factorySaved));
+                }
                 if (IsReadOnly)
                 {
                     var child = node.Get<NeoMemberClass>("SortingGroup");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.VariantSwapInPlace.NeoSortingGroup.Create(client, child);
+                    return child.HasInstance ? global::NeoCompose.Tests.VariantSwapInPlace.NeoSortingGroup.Create(client, child) : null;
                 }
                 else
                 {
                     var child = writableNode.Get<NeoMemberClassWritable>("SortingGroup");
-                    return child.value?.value is null ? null : global::NeoCompose.Tests.VariantSwapInPlace.NeoSortingGroup.CreateWritable(client, child);
+                    return child.HasInstance ? global::NeoCompose.Tests.VariantSwapInPlace.NeoSortingGroup.CreateWritable(client, child) : null;
                 }
             }
             set
@@ -256,21 +297,30 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             get
             {
+                if (TryReadDetached("SortingGroup", out object? detachedValue))
+                {
+                    return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, false, static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoSortingGroup.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoSortingGroup.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.VariantSwapInPlace.NeoSortingGroup.CreateDetached(factoryClient, factoryValue, factorySaved));
+                }
                 var child = node.Get<NeoMemberClass>("SortingGroup");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.VariantSwapInPlace.NeoSortingGroup.Create(client, child);
+                return child.HasInstance ? global::NeoCompose.Tests.VariantSwapInPlace.NeoSortingGroup.Create(client, child) : null;
             }
         }
 
         protected IReadOnlyArt SelectFirstSprite()
         {
             var result = InvokeFunction("SelectFirstSprite");
-            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => Art.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => Art.CreateWritable(factoryClient, factoryNode), source: "NSFunction");
+            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => Art.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => Art.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => Art.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction");
         }
 
         NeoReadOnlyList<IReadOnlyNeoPlacementTile> IReadOnlyNeoObject.PlacementTiles
         {
             get
             {
+                if (TryReadDetached("PlacementTiles", out _))
+                {
+                    if (TryGetDetachedView<NeoReadOnlyList<IReadOnlyNeoPlacementTile>>("PlacementTiles", out var detachedView)) return detachedView;
+                    return DetachedReadOnlyList<IReadOnlyNeoPlacementTile>("PlacementTiles", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, false, static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.Create(client, (NeoMemberClass)child));
+                }
                 var memberNode = node.Get<NeoMemberList>("PlacementTiles");
                 if (TryGetStoredView<NeoReadOnlyList<IReadOnlyNeoPlacementTile>>("PlacementTiles", memberNode, out var cached)) return cached;
                 return CacheStoredView("PlacementTiles", memberNode, new NeoReadOnlyList<IReadOnlyNeoPlacementTile>(client, memberNode, (client, child) => global::NeoCompose.Tests.VariantSwapInPlace.NeoPlacementTile.Create(client, (NeoMemberClass)child)));

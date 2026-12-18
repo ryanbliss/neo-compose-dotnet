@@ -98,7 +98,7 @@ namespace NeoCompose.Tests.OverloadParity
             get
             {
                 var child = writableNode.Get<NeoMemberClassWritable>("Watcher");
-                return child.value?.value is null ? null : global::NeoCompose.Tests.OverloadParity.DerivedWatch.CreateWritable(client, child);
+                return child.HasInstance ? global::NeoCompose.Tests.OverloadParity.DerivedWatch.CreateWritable(client, child) : null;
             }
             set
             {

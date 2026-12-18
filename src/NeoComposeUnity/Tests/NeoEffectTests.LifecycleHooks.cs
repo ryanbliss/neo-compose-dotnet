@@ -111,6 +111,28 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void OnUnloadCanReadAnUnopenedFieldWithoutWritingItBackIntoSave()
+        {
+            using Fixture fixture = BuildHooked(plants: 2);
+            var client = fixture.client;
+            client.StartScriptRuntime();
+            fixture.recorded.Clear();
+            var plant = (ObjectMemberValue)client.saveValues["plant-1"];
+            plant.value!.Remove("Count");
+            var clone = new NeoClient.FlatClone(plant, 1);
+            clone.Fields[0] = ("Count", "count-default", new NumberMemberValue { value = 17 });
+            plant.inlineFields = new NeoGeneratedTypesSupport.InlinePlacement { client = client, clone = clone };
+            client.pendingFields.Add(plant.id, plant);
+            RemovePlant(fixture, "plant-1", "plant-derived", "plant-0");
+
+            CollectionAssert.AreEqual(new[] { ("plant-1", 2017) }, fixture.recorded);
+            string id = NeoClient.VirtualValueId("plant-1", "count-default");
+            Assert.IsFalse(client.saveValues.ContainsKey(id));
+            Assert.IsNull(client.ResolveValueRow(id));
+            Assert.IsFalse(client.pendingFields.ContainsKey(plant.id));
+        }
+
+        [Test]
         public void OnUnloadReadsTheRemovedInstancesLastRows()
         {
             using Fixture fixture = BuildHooked(plants: 2);

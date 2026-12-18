@@ -175,19 +175,24 @@ namespace NeoCompose.Runtime
 
         internal void MarkDirtyValue(string valueId, string? field)
         {
-            if (string.IsNullOrEmpty(valueId))
+            // Local saves write a complete snapshot. Only a cloud patch consumes
+            // the per-row marks, which otherwise retain every transient id until capture.
+            if (!core.CloudEnabled || string.IsNullOrEmpty(valueId))
                 return;
             if (field != "value" && field != "mark")
                 field = null;
             uncapturedDirty.MarkValue(valueId, field);
         }
 
-        internal void MarkDirtyListener(string rootId, string ownerId) =>
-            uncapturedDirty.MarkListener(rootId, ownerId);
+        internal void MarkDirtyListener(string rootId, string ownerId)
+        {
+            if (core.CloudEnabled)
+                uncapturedDirty.MarkListener(rootId, ownerId);
+        }
 
         internal void MarkDirtyStaticBinding(string memberId)
         {
-            if (!string.IsNullOrEmpty(memberId))
+            if (core.CloudEnabled && !string.IsNullOrEmpty(memberId))
                 uncapturedDirty.staticBindings.Add(memberId);
         }
 

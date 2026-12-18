@@ -604,9 +604,9 @@ namespace NeoCompose.Runtime
             {
                 MarkEffectRows(data.values);
             }
-            foreach (var pair in virtualValues)
+            foreach (var pair in rowIndex)
             {
-                if (!IsEffectRow(pair.Value.row))
+                if (pair.Value.row == null || !IsEffectRow(pair.Value.row))
                     continue;
                 var ownership = pair.Value.owner;
                 if (ownership == NeoValueOwnership.Asset)
@@ -777,7 +777,7 @@ namespace NeoCompose.Runtime
             if (!ValueInferenceIndex.Parents.TryGetValue(id, out var parents))
                 return false;
             foreach (var parent in parents)
-                if (parent.Value is not ObjectMemberValue row || row.value?.ContainsValue(id) == true)
+                if (parent.Value is not ObjectMemberValue row || row.StoresChild(id))
                     return false;
             return true;
         }

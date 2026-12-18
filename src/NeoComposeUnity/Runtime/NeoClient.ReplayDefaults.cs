@@ -11,7 +11,12 @@ namespace NeoCompose.Runtime
 {
     public partial class NeoClient
     {
-        private ReplayDefaultGraph? replayDefaultGraph;
+        private ReplayDefaultGraph? currentReplayDefaultGraph;
+        private ReplayDefaultGraph? replayDefaultGraph
+        {
+            get => currentReplayDefaultGraph;
+            set => SetReadScope(ref currentReplayDefaultGraph, value);
+        }
         private ReplayDefaultGraph? spareDefaultGraph;
         private ReplayDefaultMember? replayDefaultMember;
 
@@ -280,7 +285,7 @@ namespace NeoCompose.Runtime
                     return;
                 try
                 {
-                    if (client.virtualClassPlacementByChildId.TryGetValue(id, out var placement)
+                    if (client.TryCommittedPlacement(id, out var placement)
                         && placement.rootId == Root.id
                         && placement.parentValueId != id
                         && placement.schemaKey is string key)
