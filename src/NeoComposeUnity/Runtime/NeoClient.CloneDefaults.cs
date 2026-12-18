@@ -69,7 +69,7 @@ namespace NeoCompose.Runtime
                 || !ReferenceEquals(current, stored)
                 || stored is not ObjectMemberValue
                 {
-                    classId: { } classId, value.Count: 0, genericBindings: null,
+                    classId: { } classId, value: { Count: 0 }, genericBindings: null,
                     typeSource: null, valueType: null, copiedChangeListeners: null
                 } source
                 || !TryResolveVirtualClassChildren(id, out var fields)
