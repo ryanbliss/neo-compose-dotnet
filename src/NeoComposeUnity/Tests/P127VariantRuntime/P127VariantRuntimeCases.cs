@@ -1,6 +1,7 @@
 // Copyright (c) Ryan Bliss and contributors. All rights reserved.
 // Licensed under the MIT License.
 #nullable enable
+using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
@@ -13,46 +14,48 @@ namespace NeoCompose.Tests
     {
         public static IEnumerable<TestCaseData> Rows()
         {
-            yield return new TestCaseData("Money", "String", "String").SetName("Variant_Money");
-            yield return new TestCaseData("Two", "A", "A").SetName("Variant_Two");
-            yield return new TestCaseData("TwoRev", "B", "B").SetName("Variant_TwoRev");
-            yield return new TestCaseData("Derived", "A", "B").SetName("Variant_Derived");
-            yield return new TestCaseData("Inh", "String", "String").SetName("Variant_Inh");
-            yield return new TestCaseData("Exact", "Object", "Object").SetName("Variant_Exact");
-            yield return new TestCaseData("Cons", "Object", "Object").SetName("Variant_Cons");
-            yield return new TestCaseData("Cons2", "String", "String").SetName("Variant_Cons2");
-            yield return new TestCaseData("T2", "default-A", "default-A").SetName("Variant_T2");
-            yield return new TestCaseData("Same", "default-Object", "explicit-string").SetName("Variant_Same");
-            yield return new TestCaseData("Derived15", "base-explicit-object", "derived-explicit-string").SetName("Variant_Derived15");
-            yield return new TestCaseData("Derived13", "default-Object", "derived-explicit-string").SetName("Variant_Derived13");
-            yield return new TestCaseData("Derived8", "base-explicit-A", "default-B").SetName("Variant_Derived8");
-            yield return new TestCaseData("Derived12", "base12-explicit-A", "over-B").SetName("Variant_Derived12");
-            yield return new TestCaseData("Derived18", "base-explicit-A", "base-explicit-A").SetName("Variant_Derived18");
-            yield return new TestCaseData("Derived1", "default-Object", "default-String").SetName("Variant_Derived1");
-            yield return new TestCaseData("DerC", "explicit-A", "base-public").SetName("Variant_DerC");
-            yield return new TestCaseData("DerD", "explicit-A", "base-public").SetName("Variant_DerD");
-            yield return new TestCaseData("DerE", "explicit-A", "base-public").SetName("Variant_DerE");
-            yield return new TestCaseData("DerF", "mid-explicit-A", "basef-public").SetName("Variant_DerF");
-            yield return new TestCaseData("PD", "pb-explicit-A", "pb-public-virtual").SetName("Variant_PD");
-            yield return new TestCaseData("ND", "nb-explicit-A", "nb-public-nonvirtual").SetName("Variant_ND");
-            yield return new TestCaseData("Q2", "q1-explicit-A", "q0-public").SetName("Variant_Q2");
-            yield return new TestCaseData("D21", "b19-explicit-A", "b19-explicit-A").SetName("Variant_D21");
-            yield return new TestCaseData("D19", "b19-explicit-A", "b19-explicit-A").SetName("Variant_D19");
-            yield return new TestCaseData("G2", "g1-explicit-A", "g1-explicit-A").SetName("Variant_G2");
-            yield return new TestCaseData("RD2", "rb2-explicit-A", "rd2-override").SetName("Variant_RD2");
-            yield return new TestCaseData("RD3", "rb2-explicit-A", "rd3-override").SetName("Variant_RD3");
+            yield return new TestCaseData("Money", "String", "String", "String").SetName("Variant_Money");
+            yield return new TestCaseData("Two", "A", "A", "A").SetName("Variant_Two");
+            yield return new TestCaseData("TwoRev", "B", "B", "B").SetName("Variant_TwoRev");
+            yield return new TestCaseData("Derived", "A", "B", "B").SetName("Variant_Derived");
+            yield return new TestCaseData("Inh", "String", "String", "String").SetName("Variant_Inh");
+            yield return new TestCaseData("Exact", "Object", "Object", "Object").SetName("Variant_Exact");
+            yield return new TestCaseData("Cons", "Object", "Object", "Object").SetName("Variant_Cons");
+            yield return new TestCaseData("Cons2", "String", "String", "String").SetName("Variant_Cons2");
+            yield return new TestCaseData("T2", "default-A", "default-A", "explicit-B").SetName("Variant_T2");
+            yield return new TestCaseData("Same", "default-Object", "explicit-string", "explicit-string").SetName("Variant_Same");
+            yield return new TestCaseData("Derived15", "base-explicit-object", "derived-explicit-string", "derived-explicit-string").SetName("Variant_Derived15");
+            yield return new TestCaseData("Derived13", "default-Object", "derived-explicit-string", "derived-explicit-string").SetName("Variant_Derived13");
+            yield return new TestCaseData("Derived8", "base-explicit-A", "default-B", "base-explicit-A").SetName("Variant_Derived8");
+            yield return new TestCaseData("Derived12", "base12-explicit-A", "over-B", "base12-explicit-A").SetName("Variant_Derived12");
+            yield return new TestCaseData("Derived18", "base-explicit-A", "base-explicit-A", "base-explicit-A").SetName("Variant_Derived18");
+            yield return new TestCaseData("Derived1", "default-Object", "default-String", "default-Object").SetName("Variant_Derived1");
+            yield return new TestCaseData("DerC", "explicit-A", "base-public", "base-public").SetName("Variant_DerC");
+            yield return new TestCaseData("DerD", "explicit-A", "base-public", "base-public").SetName("Variant_DerD");
+            yield return new TestCaseData("DerE", "explicit-A", "base-public", "base-public").SetName("Variant_DerE");
+            yield return new TestCaseData("DerF", "mid-explicit-A", "basef-public", "basef-public").SetName("Variant_DerF");
+            yield return new TestCaseData("PD", "pb-explicit-A", "pb-public-virtual", "pb-public-virtual").SetName("Variant_PD");
+            yield return new TestCaseData("ND", "nb-explicit-A", "nb-public-nonvirtual", "nb-public-nonvirtual").SetName("Variant_ND");
+            yield return new TestCaseData("Q2", "q1-explicit-A", "q0-public", "q0-public").SetName("Variant_Q2");
+            yield return new TestCaseData("D21", "b19-explicit-A", "b19-explicit-A", "b19-explicit-A").SetName("Variant_D21");
+            yield return new TestCaseData("D19", "b19-explicit-A", "b19-explicit-A", "b19-explicit-A").SetName("Variant_D19");
+            yield return new TestCaseData("G2", "g1-explicit-A", "g1-explicit-A", "g1-explicit-A").SetName("Variant_G2");
+            yield return new TestCaseData("RD2", "rb2-explicit-A", "rd2-override", "rd2-override").SetName("Variant_RD2");
+            yield return new TestCaseData("RD3", "rb2-explicit-A", "rd3-override", "rb2-explicit-A").SetName("Variant_RD3");
         }
 
         [TestCaseSource(nameof(Rows))]
-        public void ClrDispatchMatchesPinnedUnityResult(string row, string monoExpected, string il2cppExpected)
+        public void ClrDispatchMatchesPinnedUnityResult(string row, string monoExpected, string il2cppExpected, string coreClrExpected)
         {
             string actual = Invoke(row);
 #if ENABLE_IL2CPP
             string expected = il2cppExpected;
             const string runtime = "IL2CPP";
 #else
-            string expected = monoExpected;
-            const string runtime = "Mono";
+            // Unity 7's editor runs CoreCLR, which dispatches variant interfaces differently from Mono.
+            bool mono = Type.GetType("Mono.Runtime") is not null;
+            string expected = mono ? monoExpected : coreClrExpected;
+            string runtime = mono ? "Mono" : "CoreCLR";
 #endif
             TestContext.WriteLine($"{runtime} {row}: {actual}");
             Assert.That(actual, Is.EqualTo(expected), row);
