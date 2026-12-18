@@ -408,6 +408,25 @@ namespace NeoCompose.Tests
                 error.Message);
         }
 
+        [Test]
+        public void ToRuleTile_PreservesPriorityWithinEachRelativeOrder()
+        {
+            var tile = Convert(SmartTileWithRules(
+                new FakeSmartTileRule { SortingOrder = 5, MinAnimationSpeed = 2 },
+                new FakeSmartTileRule(),
+                new FakeSmartTileRule { SortingOrder = -1 },
+                new FakeSmartTileRule { SortingOrder = 5, MinAnimationSpeed = 3 }));
+
+            Assert.AreEqual(1, tile.m_TilingRules.Count);
+            Assert.AreEqual(2, tile.AdditionalOrders.Count);
+            var above = tile.AdditionalOrders[0];
+            Assert.AreEqual(5, above.Order);
+            Assert.AreEqual(2, above.Rules.Count);
+            Assert.AreEqual(2, above.Rules[0].m_MinAnimationSpeed);
+            Assert.AreEqual(3, above.Rules[1].m_MinAnimationSpeed);
+            Assert.AreEqual(-1, tile.AdditionalOrders[1].Order);
+        }
+
         private NeoRuleTile Convert(
             INeoSmartTile smartTile,
             INeoSmartTileNeighborMatcher? matcher = null,
@@ -475,6 +494,11 @@ namespace NeoCompose.Tests
             public float MinAnimationSpeed { get; set; } = 1f;
 
             public float MaxAnimationSpeed { get; set; } = 1f;
+
+            public int SortingOrder
+            {
+                get; set;
+            }
 
             IReadOnlyList<INeoSmartTileNeighbor> INeoSmartTileRule.Neighbors => Neighbors;
 

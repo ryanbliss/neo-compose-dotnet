@@ -137,6 +137,8 @@ namespace NeoCompose.Runtime
         // lifetime. A new project graph resolves its own imports and overrides.
         private readonly Dictionary<(string kind, string source), ResolvedTargets> cache = new();
 
+        private readonly Dictionary<string, InternalRecordRelation> neighborTargets = new(StringComparer.Ordinal);
+
         private sealed class ResolvedTargets
         {
             internal readonly IReadOnlyList<NeoResolvedInternalRecordRelation> Relations;
@@ -166,6 +168,18 @@ namespace NeoCompose.Runtime
         public NeoInternalRecordRelationGraph(ProjectData data)
         {
             this.data = data ?? throw new ArgumentNullException(nameof(data));
+            // NeoClient validates the export after constructing the graph. Leave
+            // malformed collections and records to its schema diagnostics.
+            if (data.internalRecordRelations is null)
+                return;
+            foreach (var relation in data.internalRecordRelations.Values)
+            {
+                if (relation?.sourceRecordId is not null
+                    && relation.relationKind == InternalRecordRelationKinds.WorldSmartTileNeighborTile
+                    && !neighborTargets.TryAdd(relation.sourceRecordId, relation))
+                    throw new InvalidOperationException(
+                        $"Exact internal record relation '{relation.relationKind}' has multiple targets for {relation.sourceRecordKind} '{relation.sourceRecordId}'.");
+            }
         }
 
         public IReadOnlyList<NeoResolvedInternalRecordRelation> Resolve(string relationKind, string sourceClassId) =>
@@ -344,34 +358,12 @@ namespace NeoCompose.Runtime
                     $"Internal record relation kind '{relationKind}' does not use exact endpoint resolution.");
             }
 
-            string? targetId = null;
-            foreach (InternalRecordRelation relation in data.internalRecordRelations.Values)
-            {
-                if (!string.Equals(relation.relationKind, relationKind, StringComparison.Ordinal)
-                    || !string.Equals(
-                        relation.sourceRecordKind,
-                        sourceRecordKind,
-                        StringComparison.Ordinal)
-                    || !string.Equals(
-                        relation.sourceRecordId,
-                        sourceRecordId,
-                        StringComparison.Ordinal)
-                    || !string.Equals(
-                        relation.targetRecordKind,
-                        targetRecordKind,
-                        StringComparison.Ordinal))
-                {
-                    continue;
-                }
-                if (targetId is not null)
-                {
-                    throw new InvalidOperationException(
-                        $"Exact internal record relation '{relationKind}' has multiple targets for {sourceRecordKind} '{sourceRecordId}'.");
-                }
-                targetId = relation.targetRecordId;
-            }
-            return targetId;
+            return neighborTargets.TryGetValue(sourceRecordId, out var relation)
+                && relation.sourceRecordKind == sourceRecordKind && relation.targetRecordKind == targetRecordKind
+                ? relation.targetRecordId : null;
         }
+
+        internal bool HasNeighborTarget(string sourceId) => neighborTargets.ContainsKey(sourceId);
 
         private IReadOnlyList<string> ResolveAncestry(string classId)
         {

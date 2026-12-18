@@ -109,7 +109,8 @@ namespace NeoCompose.Tests
                 BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
             var expected = primitive.GetTileProjections(BackgroundLayerClassId)
                 .Select(tile => (tile.InstanceId, tile.Cell)).ToArray();
-            using var iterator = primitive.EnumerateTileProjections(BackgroundLayerClassId).GetEnumerator();
+            using var iterator = primitive.EnumerateTileProjections(BackgroundLayerClassId, out int cellCount).GetEnumerator();
+            Assert.AreEqual(expected.Length, cellCount);
             Assert.IsTrue(iterator.MoveNext());
             var actual = new List<(NeoTileInstanceId, Vector2Int)> { (iterator.Current.InstanceId, iterator.Current.Cell) };
             client.SetWritableValue(NeoValueOwnership.Save, new Vector3MemberValue
@@ -5450,6 +5451,69 @@ namespace NeoCompose.Tests
         }
 
         [UnityTest]
+        public IEnumerator RenderAsync_LateOrderSharesTileBudgetAndRefreshesEarlierBatches()
+        {
+            yield return new EnterPlayMode();
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            var factories = BuildInheritanceTileFactories();
+            var writable = new Dictionary<string, NeoGeneratedTypesSupport.WritableClassFactory>();
+            var primitive = NeoReadOnlyTileGridPrimitive.Resolve(client, "town-grid", factories, writable);
+            var left = (TestTile)NeoGeneratedTypesSupport.ResolveClassValue(client, "floor-tile", factories, writable)!;
+            var right = (TestTile)NeoGeneratedTypesSupport.ResolveClassValue(client, "sub-tile", factories, writable)!;
+            var plain = (TestTile)NeoGeneratedTypesSupport.ResolveClassValue(client, "other-tile", factories, writable)!;
+            var fallback = CreateTestSprite("fallback");
+            var connected = CreateTestSprite("connected");
+            var go = new GameObject("Budgeted orders");
+            try
+            {
+                left.Sprite = right.Sprite = plain.Sprite = fallback;
+                var primary = SmartTileWithInheritsClassNeighbor(connected, OtherTileClassId);
+                ((TestSmartTileNeighbor)primary.Rules[0].Neighbors[0]).Cell = new Vector2Int(2, 0);
+                left.SmartTile = primary;
+                var extra = SmartTileWithInheritsClassNeighbor(connected, TileClassId);
+                var rule = (TestSmartTileRule)extra.Rules[0];
+                rule.SortingOrder = 2;
+                ((TestSmartTileNeighbor)rule.Neighbors[0]).Cell = Vector2Int.left;
+                right.SmartTile = extra;
+                var layer = new MutableTestTileLayerRuntime(BackgroundLayerClassId, "Terrain", TileClassId);
+                layer.SetTile(new NeoTileProjection("left", layer.LayerId, Vector2Int.zero, left, 0));
+                layer.SetTile(new NeoTileProjection("right", layer.LayerId, Vector2Int.right, right, 1));
+                layer.SetTile(new NeoTileProjection("plain", layer.LayerId, new Vector2Int(2, 0), plain, 2));
+
+                var renderer = go.AddComponent<NeoTileGridRenderer>();
+                int start = Time.frameCount;
+                var render = renderer.RenderAsync(primitive, new[] { layer }, options: new NeoTileGridRenderOptions
+                {
+                    MaxTilesPerFrame = 1,
+                    MaxMillisecondsPerFrame = double.PositiveInfinity,
+                    YieldBeforeRender = false,
+                }).GetAwaiter();
+                for (int i = 0; i < 20 && !render.IsCompleted; i++)
+                    yield return null;
+                Assert.IsTrue(render.IsCompleted);
+                render.GetResult();
+
+                Assert.GreaterOrEqual(Time.frameCount - start, 5, "Six tile writes must span six frames.");
+                var maps = go.GetComponentsInChildren<Tilemap>();
+                Assert.AreEqual(2, maps.Length);
+                Assert.AreSame(connected, maps[0].GetSprite(Vector3Int.zero), "A later plain tile refreshes the first batch.");
+                Assert.IsTrue(maps[1].HasTile(Vector3Int.zero), "The late order sees the earlier neighbor.");
+                Assert.IsNull(maps[1].GetSprite(Vector3Int.zero));
+                Assert.AreSame(connected, maps[1].GetSprite(Vector3Int.right));
+
+                Assert.IsTrue(renderer.TryClearTile(layer.LayerId, Vector2Int.zero));
+                Assert.IsNull(maps[1].GetSprite(Vector3Int.right), "Live refresh resumes after the initial fill.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+                DestroyTestSprite(fallback);
+                DestroyTestSprite(connected);
+            }
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
         public IEnumerator RenderAsync_RendersTileLayerOverFrames()
         {
             var client = NeoTestSaveStack.ClientFromSchema(BuildTileGridProjectData());
@@ -6559,8 +6623,10 @@ namespace NeoCompose.Tests
             }
         }
 
-        [Test]
-        public void Render_PaintingNeighborRefreshesSmartTileAndMatchesSubtype()
+        [TestCase(0)]
+        [TestCase(5)]
+        [TestCase(-2)]
+        public void Render_PaintingNeighborRefreshesSmartTileAndMatchesSubtype(int order)
         {
             var client = NeoTestSaveStack.ClientFromSchema(
                 BuildClassBackedTileGridProjectData());
@@ -6580,9 +6646,11 @@ namespace NeoCompose.Tests
             var neighborSprite = CreateTestSprite("subclass-neighbor");
             smartTileValue.Sprite = defaultSprite;
             neighborValue.Sprite = neighborSprite;
-            smartTileValue.SmartTile = SmartTileWithInheritsClassNeighbor(
+            var smart = SmartTileWithInheritsClassNeighbor(
                 connectedSprite,
                 BaseTileClassId);
+            ((TestSmartTileRule)smart.Rules[0]).SortingOrder = order;
+            smartTileValue.SmartTile = smart;
 
             var primitive = NeoReadOnlyTileGridPrimitive.Resolve(
                 client,
@@ -6612,6 +6680,15 @@ namespace NeoCompose.Tests
                 Assert.IsInstanceOf<NeoRuleTile>(tilemap!.GetTile(Vector3Int.zero));
                 Assert.AreSame(defaultSprite, tilemap.GetSprite(Vector3Int.zero));
 
+                var maps = go.GetComponentsInChildren<Tilemap>();
+                Assert.AreEqual(order == 0 ? 1 : 2, maps.Length);
+                var matchMap = order == 0 ? tilemap : maps[1];
+                var group = go.GetComponentInChildren<UnityEngine.Rendering.SortingGroup>();
+                Assert.AreEqual(order != 0, group != null);
+                Assert.AreEqual(order, matchMap.GetComponent<TilemapRenderer>().sortingOrder);
+                if (order != 0)
+                    Assert.IsNull(matchMap.GetSprite(Vector3Int.zero));
+
                 layer.SetTile(new NeoTileProjection(
                     "subclass-neighbor",
                     BackgroundLayerClassId,
@@ -6626,7 +6703,15 @@ namespace NeoCompose.Tests
                     null);
 
                 Assert.AreSame(neighborSprite, tilemap.GetSprite(new Vector3Int(1, 0, 0)));
-                Assert.AreSame(connectedSprite, tilemap.GetSprite(Vector3Int.zero));
+                Assert.AreSame(connectedSprite, matchMap.GetSprite(Vector3Int.zero));
+                if (order != 0)
+                {
+                    Assert.AreSame(defaultSprite, tilemap.GetSprite(Vector3Int.zero));
+                    Assert.IsNull(matchMap.GetSprite(Vector3Int.right));
+                    Assert.AreEqual(Tile.ColliderType.None, matchMap.GetColliderType(Vector3Int.zero));
+                    Assert.IsTrue(renderer.TryClearTile("background-layer", Vector2Int.right));
+                    Assert.IsNull(matchMap.GetSprite(Vector3Int.zero));
+                }
             }
             finally
             {
@@ -9284,6 +9369,11 @@ namespace NeoCompose.Tests
             public float MinAnimationSpeed { get; set; } = 1f;
 
             public float MaxAnimationSpeed { get; set; } = 1f;
+
+            public int SortingOrder
+            {
+                get; set;
+            }
 
             IReadOnlyList<INeoSmartTileNeighbor> INeoSmartTileRule.Neighbors => Neighbors;
 

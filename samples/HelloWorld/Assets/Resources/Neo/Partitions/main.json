@@ -790,7 +790,7 @@
         "classId": null
     },
     "1d23f3da-17a3-42a2-8a8d-2c33807a4026": {
-        "classId": null,
+        "classId": "system_49f62a6e-7238-4bee-b5fd-66458a138903",
         "createdAt": 1782974164267,
         "value": {
             "Collider": "627095cf-22ec-43c7-b289-5cff9af2d061",
@@ -801,9 +801,11 @@
             "RuleTransform": "e2554bfc-f855-463a-a19a-f2c8263e711b",
             "Sprites": "5189aff9-b6af-42f6-828f-5e8f6bfe5669"
         },
-        "updatedAt": 1788358543243,
+        "instanceConstructorId": null,
+        "constructorArgs": {},
         "id": "1d23f3da-17a3-42a2-8a8d-2c33807a4026",
-        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+        "updatedAt": 1797582895509
     },
     "627095cf-22ec-43c7-b289-5cff9af2d061": {
         "id": "627095cf-22ec-43c7-b289-5cff9af2d061",
@@ -1093,7 +1095,7 @@
         "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
     },
     "2852fc54-8c03-492d-8b03-a0b74085846b": {
-        "classId": null,
+        "classId": "system_49f62a6e-7238-4bee-b5fd-66458a138903",
         "createdAt": 1782973388582,
         "value": {
             "Collider": "0ef96c01-8187-47ac-8c0e-68fb609c909d",
@@ -1104,9 +1106,11 @@
             "RuleTransform": "29d8d06b-bc7e-4afd-b827-aeee17f5dbdd",
             "Sprites": "4bb2b590-cb74-4c73-8bef-f1129c407bec"
         },
-        "updatedAt": 1788358543243,
+        "instanceConstructorId": null,
+        "constructorArgs": {},
         "id": "2852fc54-8c03-492d-8b03-a0b74085846b",
-        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+        "updatedAt": 1797582891285
     },
     "0ef96c01-8187-47ac-8c0e-68fb609c909d": {
         "id": "0ef96c01-8187-47ac-8c0e-68fb609c909d",
@@ -1518,7 +1522,7 @@
         "classId": null
     },
     "39dc4d5d-cb3e-47b5-a316-e0db8a049c1d": {
-        "classId": null,
+        "classId": "system_49f62a6e-7238-4bee-b5fd-66458a138903",
         "createdAt": 1782974337661,
         "value": {
             "Collider": "25cb1168-311f-41fd-a807-ad779c805dfd",
@@ -1529,9 +1533,11 @@
             "RuleTransform": "40dfa9b4-3243-4702-ae45-e9b0756be29b",
             "Sprites": "a3ed87d7-e608-4672-b630-bb0683db20de"
         },
-        "updatedAt": 1788358543243,
+        "instanceConstructorId": null,
+        "constructorArgs": {},
         "id": "39dc4d5d-cb3e-47b5-a316-e0db8a049c1d",
-        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+        "updatedAt": 1797582897671
     },
     "25cb1168-311f-41fd-a807-ad779c805dfd": {
         "id": "25cb1168-311f-41fd-a807-ad779c805dfd",
@@ -1595,7 +1601,7 @@
         "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
     },
     "3c50a4d8-96a9-4148-9e1d-7902976cab19": {
-        "classId": null,
+        "classId": "system_49f62a6e-7238-4bee-b5fd-66458a138903",
         "createdAt": 1782974243567,
         "value": {
             "Collider": "ee88f848-0921-449d-8aee-f96505c4113d",
@@ -1606,9 +1612,11 @@
             "RuleTransform": "a6464a48-a5d6-4571-88f5-d44cb180d19a",
             "Sprites": "cc2b5c3d-69e7-47cb-bd8d-b03fc468332d"
         },
-        "updatedAt": 1788358543243,
+        "instanceConstructorId": null,
+        "constructorArgs": {},
         "id": "3c50a4d8-96a9-4148-9e1d-7902976cab19",
-        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+        "updatedAt": 1797582895509
     },
     "ee88f848-0921-449d-8aee-f96505c4113d": {
         "id": "ee88f848-0921-449d-8aee-f96505c4113d",
@@ -2293,7 +2301,7 @@
         "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
     },
     "53d387b0-05da-4356-9f0f-8048061c0737": {
-        "classId": null,
+        "classId": "system_49f62a6e-7238-4bee-b5fd-66458a138903",
         "createdAt": 1782973094143,
         "value": {
             "Collider": "f9740cda-fccf-4800-90a0-90acb3162ba7",
@@ -2304,9 +2312,11 @@
             "RuleTransform": "ff6c7407-639a-4e5f-9dbf-0efa2359a421",
             "Sprites": "0c42180f-1259-4304-8f5d-3b758e5940c7"
         },
-        "updatedAt": 1788358543243,
+        "instanceConstructorId": null,
+        "constructorArgs": {},
         "id": "53d387b0-05da-4356-9f0f-8048061c0737",
-        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+        "updatedAt": 1797582888138
     },
     "f9740cda-fccf-4800-90a0-90acb3162ba7": {
         "id": "f9740cda-fccf-4800-90a0-90acb3162ba7",
@@ -2475,7 +2485,7 @@
         "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
     },
     "58076c88-a18e-44ab-9400-5186efb417ed": {
-        "classId": null,
+        "classId": "system_49f62a6e-7238-4bee-b5fd-66458a138903",
         "createdAt": 1782973690110,
         "value": {
             "Collider": "3bf9ce10-60a1-4fb1-be98-cdc612e17d62",
@@ -2486,9 +2496,11 @@
             "RuleTransform": "09dfbe49-b531-4dea-91ef-a434a7fc729c",
             "Sprites": "8ce7638d-5961-4fa9-9767-715494f6c3d3"
         },
-        "updatedAt": 1788358543243,
+        "instanceConstructorId": null,
+        "constructorArgs": {},
         "id": "58076c88-a18e-44ab-9400-5186efb417ed",
-        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+        "updatedAt": 1797582893420
     },
     "3bf9ce10-60a1-4fb1-be98-cdc612e17d62": {
         "id": "3bf9ce10-60a1-4fb1-be98-cdc612e17d62",
@@ -2619,7 +2631,7 @@
         "classId": null
     },
     "5893342c-4222-4702-9d94-90c009e333e3": {
-        "classId": null,
+        "classId": "system_49f62a6e-7238-4bee-b5fd-66458a138903",
         "createdAt": 1782974008553,
         "value": {
             "Collider": "6cf2d9e3-1ad2-4b9c-b608-3974f377005e",
@@ -2630,9 +2642,11 @@
             "RuleTransform": "4ecc2e7c-2850-4959-b650-360a7c3bc562",
             "Sprites": "ee67e815-74ce-4c56-97d8-be97a4b387c9"
         },
-        "updatedAt": 1788358543243,
+        "instanceConstructorId": null,
+        "constructorArgs": {},
         "id": "5893342c-4222-4702-9d94-90c009e333e3",
-        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+        "updatedAt": 1797582895509
     },
     "6cf2d9e3-1ad2-4b9c-b608-3974f377005e": {
         "id": "6cf2d9e3-1ad2-4b9c-b608-3974f377005e",
@@ -2680,7 +2694,7 @@
         ]
     },
     "5b63f5a1-9102-4345-8796-02d29a15485f": {
-        "classId": null,
+        "classId": "system_49f62a6e-7238-4bee-b5fd-66458a138903",
         "createdAt": 1782973314013,
         "value": {
             "Collider": "d6547303-250e-460f-a051-59714e1e0da6",
@@ -2691,9 +2705,11 @@
             "RuleTransform": "0c892bbc-25dd-4875-a7b8-868e44960533",
             "Sprites": "5d7f9f70-409f-499d-ba6f-50cb23744655"
         },
-        "updatedAt": 1788358543243,
+        "instanceConstructorId": null,
+        "constructorArgs": {},
         "id": "5b63f5a1-9102-4345-8796-02d29a15485f",
-        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+        "updatedAt": 1797582888138
     },
     "d6547303-250e-460f-a051-59714e1e0da6": {
         "id": "d6547303-250e-460f-a051-59714e1e0da6",
@@ -2751,7 +2767,7 @@
         "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
     },
     "5d7ee67a-0d5d-42db-960d-0a92ba5b48df": {
-        "classId": null,
+        "classId": "system_49f62a6e-7238-4bee-b5fd-66458a138903",
         "createdAt": 1782973462379,
         "value": {
             "Collider": "3f92a0d9-ac8f-47e3-b191-3d17fe94021d",
@@ -2762,9 +2778,11 @@
             "RuleTransform": "d2969735-077e-4be3-8c15-b800a98307a9",
             "Sprites": "623ec647-2184-4d5e-ab74-a0d32c8b5f85"
         },
-        "updatedAt": 1788358543243,
+        "instanceConstructorId": null,
+        "constructorArgs": {},
         "id": "5d7ee67a-0d5d-42db-960d-0a92ba5b48df",
-        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+        "updatedAt": 1797582891285
     },
     "3f92a0d9-ac8f-47e3-b191-3d17fe94021d": {
         "id": "3f92a0d9-ac8f-47e3-b191-3d17fe94021d",
@@ -2865,7 +2883,7 @@
         "classId": null
     },
     "614ba275-6d1f-4095-b6b0-1a339cccfc47": {
-        "classId": null,
+        "classId": "system_49f62a6e-7238-4bee-b5fd-66458a138903",
         "createdAt": 1782974087030,
         "value": {
             "Collider": "0a10d8df-5d92-47b4-b4ff-91bfa17d3e9d",
@@ -2876,9 +2894,11 @@
             "RuleTransform": "be8022c7-b092-445a-8150-18c8b4f08094",
             "Sprites": "6a6a8fac-c6e5-4a8e-968c-20bbca2f944a"
         },
-        "updatedAt": 1788358543243,
+        "instanceConstructorId": null,
+        "constructorArgs": {},
         "id": "614ba275-6d1f-4095-b6b0-1a339cccfc47",
-        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+        "updatedAt": 1797582895509
     },
     "0a10d8df-5d92-47b4-b4ff-91bfa17d3e9d": {
         "id": "0a10d8df-5d92-47b4-b4ff-91bfa17d3e9d",
@@ -3071,7 +3091,7 @@
         "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
     },
     "69ffb699-0a33-4776-964f-5c39d15dc6e1": {
-        "classId": null,
+        "classId": "system_49f62a6e-7238-4bee-b5fd-66458a138903",
         "createdAt": 1782973852895,
         "value": {
             "Collider": "49971e61-074f-4861-b3e7-2a216fc6c4ec",
@@ -3082,9 +3102,11 @@
             "RuleTransform": "225b5125-3dd4-4a8f-ae9d-89cc31cf140e",
             "Sprites": "06995688-b339-40bc-894a-c7b3c4befab0"
         },
-        "updatedAt": 1788358543243,
+        "instanceConstructorId": null,
+        "constructorArgs": {},
         "id": "69ffb699-0a33-4776-964f-5c39d15dc6e1",
-        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+        "updatedAt": 1797582893420
     },
     "49971e61-074f-4861-b3e7-2a216fc6c4ec": {
         "id": "49971e61-074f-4861-b3e7-2a216fc6c4ec",
@@ -3475,7 +3497,7 @@
         "classId": null
     },
     "778c624a-7add-4dcf-ba26-fdf1582e925f": {
-        "classId": null,
+        "classId": "system_49f62a6e-7238-4bee-b5fd-66458a138903",
         "createdAt": 1782973537641,
         "value": {
             "Collider": "a7ce5833-cff5-492b-bea8-6e5a79d9492d",
@@ -3486,9 +3508,11 @@
             "RuleTransform": "14876ec1-1364-4917-b1e8-1867ca521f0c",
             "Sprites": "a91ac442-3f18-4e5f-bd03-1d21d61eda50"
         },
-        "updatedAt": 1788358543243,
+        "instanceConstructorId": null,
+        "constructorArgs": {},
         "id": "778c624a-7add-4dcf-ba26-fdf1582e925f",
-        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+        "updatedAt": 1797582891285
     },
     "a7ce5833-cff5-492b-bea8-6e5a79d9492d": {
         "id": "a7ce5833-cff5-492b-bea8-6e5a79d9492d",
@@ -4431,7 +4455,7 @@
         "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
     },
     "98373e62-3a1f-443c-9d60-b9f47734eb0a": {
-        "classId": null,
+        "classId": "system_49f62a6e-7238-4bee-b5fd-66458a138903",
         "createdAt": 1782973931190,
         "value": {
             "Collider": "c8328a22-f74c-4d76-b3d6-dae99f897ab7",
@@ -4442,9 +4466,11 @@
             "RuleTransform": "d34fc142-6555-4317-a5ae-79e08beacfc5",
             "Sprites": "519cbbef-7f6c-4339-88a3-f4b82a63707f"
         },
-        "updatedAt": 1788358543243,
+        "instanceConstructorId": null,
+        "constructorArgs": {},
         "id": "98373e62-3a1f-443c-9d60-b9f47734eb0a",
-        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+        "updatedAt": 1797582893420
     },
     "c8328a22-f74c-4d76-b3d6-dae99f897ab7": {
         "id": "c8328a22-f74c-4d76-b3d6-dae99f897ab7",
@@ -4908,7 +4934,7 @@
         "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
     },
     "acd8515f-e85f-44f7-8c3e-eceed211d7fd": {
-        "classId": null,
+        "classId": "system_49f62a6e-7238-4bee-b5fd-66458a138903",
         "createdAt": 1782973615255,
         "value": {
             "Collider": "de663db1-6655-44b5-b1ef-8bef65e72e9a",
@@ -4919,9 +4945,11 @@
             "RuleTransform": "457005c4-b385-49c9-8239-94abcd1b71e1",
             "Sprites": "1d49fea8-3281-4498-b186-05de8285a7d9"
         },
-        "updatedAt": 1788358543243,
+        "instanceConstructorId": null,
+        "constructorArgs": {},
         "id": "acd8515f-e85f-44f7-8c3e-eceed211d7fd",
-        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+        "updatedAt": 1797582891285
     },
     "de663db1-6655-44b5-b1ef-8bef65e72e9a": {
         "id": "de663db1-6655-44b5-b1ef-8bef65e72e9a",
@@ -5788,7 +5816,7 @@
         "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
     },
     "d2680317-e5b9-400a-a964-6cef7e90d60a": {
-        "classId": null,
+        "classId": "system_49f62a6e-7238-4bee-b5fd-66458a138903",
         "createdAt": 1782973165905,
         "value": {
             "Collider": "27b9fd12-e12e-476c-bb38-bf6e2885c0f2",
@@ -5799,9 +5827,11 @@
             "RuleTransform": "fa6a6d99-112e-4d9f-b0b1-1f984c576d16",
             "Sprites": "02ac1702-1d4b-4ecc-97c0-ba41cf2e7b83"
         },
-        "updatedAt": 1788358543243,
+        "instanceConstructorId": null,
+        "constructorArgs": {},
         "id": "d2680317-e5b9-400a-a964-6cef7e90d60a",
-        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+        "updatedAt": 1797582888138
     },
     "27b9fd12-e12e-476c-bb38-bf6e2885c0f2": {
         "id": "27b9fd12-e12e-476c-bb38-bf6e2885c0f2",
@@ -7073,7 +7103,7 @@
         "classId": null
     },
     "ed1a74e8-f948-4b02-9c88-f0337897d9ff": {
-        "classId": null,
+        "classId": "system_49f62a6e-7238-4bee-b5fd-66458a138903",
         "createdAt": 1782973770291,
         "value": {
             "Collider": "db89a82e-a328-4a7b-aee2-9c6b21cfb14c",
@@ -7084,9 +7114,11 @@
             "RuleTransform": "12345873-45f9-406e-965b-bc2ae4b8af50",
             "Sprites": "215fe507-a877-47de-8f60-2d055264936b"
         },
-        "updatedAt": 1788358543243,
+        "instanceConstructorId": null,
+        "constructorArgs": {},
         "id": "ed1a74e8-f948-4b02-9c88-f0337897d9ff",
-        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+        "updatedAt": 1797582893420
     },
     "db89a82e-a328-4a7b-aee2-9c6b21cfb14c": {
         "id": "db89a82e-a328-4a7b-aee2-9c6b21cfb14c",
@@ -7446,7 +7478,7 @@
         "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
     },
     "fe9b97ad-be47-46fb-8fc9-dadad1f4e6aa": {
-        "classId": null,
+        "classId": "system_49f62a6e-7238-4bee-b5fd-66458a138903",
         "createdAt": 1782973239692,
         "value": {
             "Collider": "5d233f9f-5d22-4935-9a30-bdd48c753bca",
@@ -7457,9 +7489,11 @@
             "RuleTransform": "793e9da0-8a32-4591-aaa7-5f1409b5c1ab",
             "Sprites": "3960e837-ba87-4dc0-ae98-91ea64d0776a"
         },
-        "updatedAt": 1788358543243,
+        "instanceConstructorId": null,
+        "constructorArgs": {},
         "id": "fe9b97ad-be47-46fb-8fc9-dadad1f4e6aa",
-        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+        "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+        "updatedAt": 1797582888138
     },
     "5d233f9f-5d22-4935-9a30-bdd48c753bca": {
         "id": "5d233f9f-5d22-4935-9a30-bdd48c753bca",

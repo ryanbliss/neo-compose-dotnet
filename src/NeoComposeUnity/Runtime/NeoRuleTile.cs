@@ -20,6 +20,39 @@ namespace NeoCompose.Runtime
         [SerializeField]
         private List<NeoRuleTileCustomNeighbor> serializedCustomNeighbors = new();
 
+        // Keep extra rules on the persisted asset. Each renderer creates its own
+        // runtime tiles, sharing the rule lists and their neighbor IDs.
+        [Serializable]
+        internal sealed class OrderedRules
+        {
+            public int Order;
+            public List<TilingRule> Rules = new();
+        }
+
+        [SerializeField]
+        private List<OrderedRules> additionalOrders = new();
+
+        internal IReadOnlyList<OrderedRules> AdditionalOrders => additionalOrders;
+
+        internal List<TilingRule> AddSortingOrder(int order)
+        {
+            var group = new OrderedRules { Order = order };
+            additionalOrders.Add(group);
+            return group.Rules;
+        }
+
+        internal NeoRuleTile CreateOrderedTile(OrderedRules group, INeoSmartTileNeighborMatcher neighborMatcher)
+        {
+            var tile = CreateInstance<NeoRuleTile>();
+            tile.name = $"{name} ({group.Order})";
+            tile.m_DefaultColliderType = Tile.ColliderType.None;
+            tile.m_TilingRules = group.Rules;
+            tile.matcher = neighborMatcher;
+            tile.customNeighbors = CustomNeighbors;
+            tile.UpdateNeighborPositions();
+            return tile;
+        }
+
         [NonSerialized]
         private Dictionary<int, NeoRuleTileNeighbor>? customNeighbors;
 
@@ -40,6 +73,14 @@ namespace NeoCompose.Runtime
             neighbors[id] = neighbor;
             serializedCustomNeighbors.Add(NeoRuleTileCustomNeighbor.From(id, neighbor));
             return id;
+        }
+
+        public override void RefreshTile(Vector3Int position, ITilemap tilemap)
+        {
+            if (matcher is NeoTileGridRenderer.RendererSmartTileNeighborMatcher renderer &&
+                renderer.TryRefreshBatch(position, tilemap))
+                return;
+            base.RefreshTile(position, tilemap);
         }
 
         public override bool RuleMatch(int neighbor, TileBase other)
