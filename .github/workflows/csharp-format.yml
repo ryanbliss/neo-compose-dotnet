@@ -6,6 +6,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# A newer commit on the same ref supersedes this run; cancel the stale one
+# instead of stacking billed runs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
