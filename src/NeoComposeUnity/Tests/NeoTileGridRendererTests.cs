@@ -2107,6 +2107,60 @@ namespace NeoCompose.Tests
             public string? Name => node.Get<NeoMemberString>("Name").Text;
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TileOffsetShiftsOnlyTheAnchorOfTheAuthoredLayer(bool useOverride)
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            data.classes[BackgroundLayerClassId].schema["TileOffset"] = "background-offset";
+            data.members["background-offset"] = new Vector2Member
+            {
+                id = "background-offset",
+                projectId = "project-a",
+                name = "TileOffset",
+                kind = MemberKind.Vector2,
+                defaultValue = new Vector2MemberValueBase
+                {
+                    value = new NeoVector2Value { x = 0.5f, y = 0.5f }
+                }
+            };
+            if (useOverride)
+            {
+                ((ObjectMemberValue)data.values["background-layer-override"]).value!["TileOffset"] = "offset";
+                data.values["offset"] = new Vector2MemberValue
+                {
+                    id = "offset",
+                    value = new NeoVector2Value { x = -0.25f, y = 0.125f }
+                };
+            }
+
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var sprite = CreateTestSprite("offset-tile");
+            var go = new GameObject("Tile offset");
+            try
+            {
+                var primitive = NeoReadOnlyTileGridPrimitive.Resolve(
+                    client, "town-grid", BuildClassBackedReadOnlyFactories(sprite),
+                    BuildClassBackedWritableFactories());
+                var layer = primitive.BindReadOnlyTileLayer<TestAuthoredTileLayer>(
+                    BackgroundLayerClassId, new[] { TileClassId });
+                var renderer = go.AddComponent<NeoTileGridRenderer>();
+                renderer.Render(new TestTileGridContent(primitive, new[] { layer }));
+                var map = go.GetComponentInChildren<Tilemap>();
+                var expected = useOverride ? new Vector3(0.25f, 0.625f, 0) : new Vector3(1, 1, 0);
+                Assert.AreEqual(expected, map.tileAnchor);
+                Assert.IsTrue(map.HasTile(new Vector3Int(2, 3, 0)));
+                Assert.IsNotNull(layer.GetTile(new Vector2Int(2, 3)));
+                Assert.AreEqual(Vector3.zero, map.transform.localPosition);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+                UnityEngine.Object.DestroyImmediate(sprite.texture);
+                UnityEngine.Object.DestroyImmediate(sprite);
+            }
+        }
+
         [Test]
         public void SchemaNineClassBackedLayerResolvesClassDefaultTileWithoutDefinitionValue()
         {

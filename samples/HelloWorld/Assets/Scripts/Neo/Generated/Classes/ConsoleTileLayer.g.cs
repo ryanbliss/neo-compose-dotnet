@@ -92,6 +92,14 @@ namespace HelloWorld.Assets.Scripts.Neo
             }
         }
 
+        NeoReadOnlyVector2 IReadOnlyNeoTileLayer.TileOffset
+        {
+            get
+            {
+                return (NeoReadOnlyVector2)(object)((NeoTileLayer)this).TileOffset!;
+            }
+        }
+
         public new sealed class Fields
         {
             private Fields() {}
@@ -104,9 +112,11 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<int> SortingOrder = new("SortingOrder", static owner => ((ConsoleTileLayer)owner).SortingOrder);
 
+            public static readonly NeoField<NeoVector2> TileOffset = new("TileOffset", static owner => ((ConsoleTileLayer)owner).TileOffset);
+
             public static readonly NeoField<string> DisplayName = new("DisplayName", static owner => ((ConsoleTileLayer)owner).DisplayName);
 
-            internal static readonly NeoFieldSet __fields = new(Count, Name, SortingLayer, SortingOrder, DisplayName);
+            internal static readonly NeoFieldSet __fields = new(Count, Name, SortingLayer, SortingOrder, TileOffset, DisplayName);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)

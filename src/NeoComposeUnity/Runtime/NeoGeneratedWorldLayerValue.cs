@@ -202,6 +202,11 @@ namespace NeoCompose.Runtime
             NeoWorldLayerMembers.ReadSortingLayerName(node);
         public int? SortingOrder => NeoWorldLayerMembers.ReadSortingOrder(node);
 
+        internal Vector2 RenderTileOffset =>
+            node.TryGet<NeoMemberVector2>("TileOffset", out var offset)
+                ? NeoVectorValues.ReadVector2(offset)
+                : Vector2.zero;
+
         internal IReadOnlyList<NeoTileProjection> GetTileProjections() =>
             Binding.Primitive.GetTileProjections(LayerClassId);
 

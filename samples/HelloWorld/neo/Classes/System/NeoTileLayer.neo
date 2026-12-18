@@ -61,6 +61,11 @@ abstract class NeoTileLayer : IEnumerable<NeoTile> {
   @system(kind: .WorldAuthoring)
   public virtual int SortingOrder = 0;
 
+  /// Shift tile art in cell units. Positive X moves right and positive Y moves up. Placement and neighbor checks stay on the original cells.
+  @id("system_3c81983c-0cd5-4a25-8331-63816909c9c3")
+  @system(kind: .WorldAuthoring)
+  public virtual Vector2 TileOffset = new(0, 0);
+
   @id("system_e1453818-2e4d-5ec3-b7ee-a2994507e539")
   @system(kind: .WorldAuthoring)
   native public NeoPlacementResult TrySet(Vector2Int cell, NeoTile obj);

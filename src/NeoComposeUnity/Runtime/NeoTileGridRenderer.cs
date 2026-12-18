@@ -2258,6 +2258,12 @@ namespace NeoCompose.Runtime
                 target ??= CreateDefaultTileLayerTarget(parent, layer);
                 ValidateTileLayerTarget(layer, parent, target);
 
+                // Preserve the prefab anchor and the grid's logical cell coordinates.
+                if (layer is NeoGeneratedTileLayerValue authored)
+                {
+                    target.Tilemap.tileAnchor += (Vector3)authored.RenderTileOffset;
+                }
+
                 var renderer = target.Tilemap.GetComponent<TilemapRenderer>();
                 ApplySorting(renderer, layer.SortingLayerName, effectiveSortingOrder);
 
