@@ -5,6 +5,7 @@
 ## [0.96.0] - 2026-12-18
 
 - Smart tiles select the first matching rule per relative `SortingOrder`. Nonzero orders draw inside the tile layer's sorting group. Order zero keeps the default sprite and owns collisions.
+- Grid loading reuses tile buffers and batches SmartTile refresh work. Async loads share the frame budget and the tile write limit across every sorting order.
 - Regenerate with the matching CLI. Custom `INeoSmartTileRule` implementations should return zero for ordinary rules.
 
 ## [0.95.0] - 2026-12-17

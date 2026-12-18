@@ -16,6 +16,7 @@ namespace NeoCompose.Runtime
 {
     public sealed class NeoTileGridRenderOptions
     {
+        /// <summary>Maximum tile writes per frame across all layers and sorting orders.</summary>
         public int MaxTilesPerFrame { get; set; } = int.MaxValue;
 
         public int MaxObjectsPerFrame { get; set; } = int.MaxValue;
@@ -89,7 +90,7 @@ namespace NeoCompose.Runtime
         private const string ColliderMemberKey = "Collider";
 
         private readonly Dictionary<string, TileBase> tileBasesByClassId = new();
-        private readonly Dictionary<TileBase, (NeoClient client, string classId, bool smart)> tileClasses = new();
+        private readonly Dictionary<TileBase, TileClass> tileClasses = new(ReferenceComparer<TileBase>.Instance);
         private readonly Dictionary<(TileBase, int), NeoRuleTile> orderedTiles = new();
         private readonly HashSet<TileBase> transientTileBases =
             new(ReferenceComparer<TileBase>.Instance);
@@ -914,23 +915,33 @@ namespace NeoCompose.Runtime
                     registration.Provider?.OnRenderTargetCreated(
                         CreateTargetContext(registration));
                     Lifecycle?.OnTileLayerCreated(new NeoTileLayerContext(this, layer, tilemap));
-                    var positions = new List<Vector3Int>();
-                    var tiles = new List<TileBase>();
-                    var renderedTiles = new Dictionary<Vector2Int, TileBase>();
                     var snapshot = NeoWorldLayerRuntimeSupport.GetRenderSnapshot(layer);
+                    var renderedTiles = new Dictionary<Vector2Int, TileBase>(snapshot.Winners.Count);
+                    var cells = new Vector3Int[snapshot.Winners.Count];
+                    var tiles = new TileBase[cells.Length];
+                    int count = 0;
                     foreach (var tile in snapshot.Winners)
                     {
                         var tileBase = TileBaseFor(tile.Tile);
                         if (tileBase == null)
                             continue;
-                        EnsureSortingOrders(registration, tileBase, renderedTiles, positions.Count);
-                        positions.Add(new Vector3Int(tile.Cell.x, tile.Cell.y, 0));
-                        tiles.Add(tileBase);
+                        EnsureSortingOrders(registration, tileBase);
+                        cells[count] = (Vector3Int)tile.Cell;
+                        tiles[count++] = tileBase;
                         renderedTiles[tile.Cell] = tileBase;
                     }
                     renderedTilesByLayerId[layer.LayerId] = renderedTiles;
-
-                    SetTileBatch(registration, positions, tiles);
+                    SetTileBatch(tilemap, cells, tiles, count);
+                    if (registration.AdditionalMaps != null)
+                    {
+                        var ordered = new TileBase[count];
+                        foreach (var pair in registration.AdditionalMaps)
+                        {
+                            for (int i = 0; i < count; i++)
+                                ordered[i] = OrderedTile(tiles[i], pair.Key);
+                            SetTileBatch(pair.Value, cells, ordered, count);
+                        }
+                    }
                     CompressBounds(registration);
                     registration.Provider?.OnInitiallyRendered(
                         CreateTargetContext(registration));
@@ -1114,40 +1125,74 @@ namespace NeoCompose.Runtime
                     Lifecycle?.OnTileLayerCreated(new NeoTileLayerContext(this, layer, tilemap));
                     token.ThrowIfCancellationRequested();
 
-                    var positions = new List<Vector3Int>(Math.Min(512, options.NormalizedMaxTilesPerFrame));
-                    var tiles = new List<TileBase>(Math.Min(512, options.NormalizedMaxTilesPerFrame));
+                    // SetTiles is synchronous. Keep each submission small relative
+                    // to the time budget, reusing both buffers across all orders.
+                    double budget = options.NormalizedMaxMillisecondsPerFrame;
+                    int limit = options.NormalizedMaxTilesPerFrame;
+                    // At 1 ms, 128 writes leave several opportunities to yield
+                    // within the old 512-cell batch. Larger budgets keep that cap.
+                    int capacity = Math.Min(limit, (int)Math.Max(1, Math.Min(512, budget * 128)));
+                    var cells = new Vector3Int[capacity];
+                    var tiles = new TileBase[capacity];
                     var renderedTiles = new Dictionary<Vector2Int, TileBase>();
+                    int count = 0;
+                    double lastSubmission = 0;
+
+                    async Awaitable FlushAsync(Tilemap map)
+                    {
+                        if (count == 0)
+                            return;
+                        // Reserve the last submission's cost, but don't let a
+                        // single slow sample waste most of the next frame.
+                        double elapsed = frameBudget.Elapsed.TotalMilliseconds;
+                        if (elapsed >= budget || (elapsed > budget / 2 && elapsed + lastSubmission > budget))
+                        {
+                            await YieldRenderFrameAsync();
+                            elapsed = 0;
+                        }
+                        SetTileBatch(map, cells, tiles, count);
+                        lastSubmission = frameBudget.Elapsed.TotalMilliseconds - elapsed;
+                        tilesThisFrame += count;
+                        count = 0;
+                    }
+
                     foreach (var tile in NeoWorldLayerRuntimeSupport.EnumerateRenderTiles(layer))
                     {
                         token.ThrowIfCancellationRequested();
-                        if (tilesThisFrame >= options.NormalizedMaxTilesPerFrame
-                            || frameBudget.Elapsed.TotalMilliseconds >= options.NormalizedMaxMillisecondsPerFrame)
-                        {
-                            SetTileBatch(registration, positions, tiles);
-                            positions.Clear();
-                            tiles.Clear();
+                        if (tilesThisFrame >= limit || frameBudget.Elapsed.TotalMilliseconds >= budget)
                             await YieldRenderFrameAsync();
-                        }
                         var tileBase = TileBaseFor(tile.Tile);
                         if (tileBase == null)
                             continue;
 
-                        EnsureSortingOrders(registration, tileBase, renderedTiles, positions.Count);
-                        positions.Add(new Vector3Int(tile.Cell.x, tile.Cell.y, 0));
-                        tiles.Add(tileBase);
+                        EnsureSortingOrders(registration, tileBase);
+                        cells[count] = (Vector3Int)tile.Cell;
+                        tiles[count++] = tileBase;
                         renderedTiles[tile.Cell] = tileBase;
-                        tilesThisFrame++;
-                        if (positions.Count < 512)
-                            continue;
-
-                        SetTileBatch(registration, positions, tiles);
-                        positions.Clear();
-                        tiles.Clear();
+                        if (count == capacity || tilesThisFrame + count >= limit)
+                            await FlushAsync(tilemap);
                     }
+                    await FlushAsync(tilemap);
 
-                    if (positions.Count > 0)
+                    // A late order needs all earlier neighbors too. Stream the
+                    // resolved cells under the same budget, without rehydrating
+                    // the grid or issuing an unbounded backfill.
+                    if (registration.AdditionalMaps != null)
                     {
-                        SetTileBatch(registration, positions, tiles);
+                        foreach (var pair in registration.AdditionalMaps)
+                        {
+                            foreach (var tile in renderedTiles)
+                            {
+                                token.ThrowIfCancellationRequested();
+                                if (tilesThisFrame >= limit || frameBudget.Elapsed.TotalMilliseconds >= budget)
+                                    await YieldRenderFrameAsync();
+                                cells[count] = (Vector3Int)tile.Key;
+                                tiles[count++] = OrderedTile(tile.Value, pair.Key);
+                                if (count == capacity || tilesThisFrame + count >= limit)
+                                    await FlushAsync(pair.Value);
+                            }
+                            await FlushAsync(pair.Value);
+                        }
                     }
 
                     CompressBounds(registration);
@@ -1454,7 +1499,7 @@ namespace NeoCompose.Runtime
                 renderedTiles.Remove(cell);
             else
             {
-                EnsureSortingOrders(registration, nextTile, renderedTiles, 0);
+                EnsureSortingOrders(registration, nextTile, renderedTiles);
                 renderedTiles[cell] = nextTile;
             }
 
@@ -2914,7 +2959,8 @@ namespace NeoCompose.Runtime
             var tileBase = assetDatabase?.TryGetTileBaseForClass(classId!);
             if (tileBase != null)
             {
-                NeoTileAssetFactory.ConfigureRuntimeTileBase(tileBase, SmartTileMatcher);
+                if (tileBase is NeoRuleTile)
+                    NeoTileAssetFactory.ConfigureRuntimeTileBase(tileBase, SmartTileMatcher);
             }
             else if (smart)
             {
@@ -2936,7 +2982,7 @@ namespace NeoCompose.Runtime
             if (tileBase == null)
                 return null;
             tileBasesByClassId[classId!] = tileBase;
-            tileClasses[tileBase] = (value.Client, classId!, smart);
+            tileClasses[tileBase] = new TileClass(value.Client, classId!, smart);
             if (tileBase is NeoRuleTile ruleTile)
             {
                 foreach (var group in ruleTile.AdditionalOrders)
@@ -3021,7 +3067,7 @@ namespace NeoCompose.Runtime
         private bool RequiresManualRefresh(TileBase? tileBase)
         {
             return tileBase != null &&
-                tileClasses.TryGetValue(tileBase, out var type) && type.smart;
+                tileClasses.TryGetValue(tileBase, out var type) && type.Smart;
         }
 
         /// <summary>
@@ -3070,83 +3116,55 @@ namespace NeoCompose.Runtime
             UnityEngine.Object.DestroyImmediate(root);
         }
 
-        private bool MatchesSmartTileNeighbor(
-            NeoRuleTileNeighbor neighbor,
-            TileBase? other)
+        // One class identity is shared by the primary tile and all its orders.
+        // Resolve ancestry only when an inheritance rule first needs it.
+        private sealed class TileClass
         {
-            switch (neighbor.Kind)
+            private readonly NeoClient client;
+            private HashSet<string>? ancestors;
+
+            public readonly string Id;
+            public readonly bool Smart;
+
+            public TileClass(NeoClient client, string id, bool smart)
             {
-                case NeoSmartTileNeighborKind.DontCare:
-                    return true;
-                case NeoSmartTileNeighborKind.ExactTile:
-                    return MatchesExactSmartTileNeighbor(neighbor, other);
-                case NeoSmartTileNeighborKind.NotExactTile:
-                    return !MatchesExactSmartTileNeighbor(neighbor, other);
-                case NeoSmartTileNeighborKind.InheritsFromClass:
-                    return MatchesInheritsSmartTileNeighbor(neighbor, other);
-                case NeoSmartTileNeighborKind.NotInheritsFromClass:
-                    return !MatchesInheritsSmartTileNeighbor(neighbor, other);
-                default:
+                this.client = client;
+                Id = id;
+                Smart = smart;
+            }
+
+            public bool Inherits(string? target)
+            {
+                if (string.IsNullOrEmpty(target))
                     return false;
-            }
-        }
-
-        private bool MatchesExactSmartTileNeighbor(
-            NeoRuleTileNeighbor neighbor,
-            TileBase? other)
-        {
-            if (other == null || !tileClasses.TryGetValue(other, out var type))
-            {
-                return false;
-            }
-            if (!string.IsNullOrEmpty(neighbor.TileClassId))
-            {
-                return string.Equals(
-                    type.classId,
-                    neighbor.TileClassId,
-                    StringComparison.Ordinal);
-            }
-            return false;
-        }
-
-        private bool MatchesInheritsSmartTileNeighbor(
-            NeoRuleTileNeighbor neighbor,
-            TileBase? other)
-        {
-            if (other == null)
-                return false;
-            if (!tileClasses.TryGetValue(other, out var type))
-            {
-                return false;
-            }
-            if (!string.IsNullOrEmpty(neighbor.TileClassId))
-            {
-                return IsClassOrSubclass(type.client, type.classId, neighbor.TileClassId!);
-            }
-            return false;
-        }
-
-        private static bool IsClassOrSubclass(
-            NeoClient client,
-            string classId,
-            string? requiredClassId)
-        {
-            if (string.IsNullOrEmpty(requiredClassId))
-                return false;
-            string? currentClassId = classId;
-            while (!string.IsNullOrEmpty(currentClassId))
-            {
-                if (string.Equals(currentClassId, requiredClassId, StringComparison.Ordinal))
-                {
+                if (Id == target)
                     return true;
-                }
-                if (!client.TryGetClass(currentClassId!, out var schemaClass))
+                if (ancestors == null)
                 {
-                    return false;
+                    ancestors = new HashSet<string>(StringComparer.Ordinal);
+                    var current = Id;
+                    while (client.TryGetClass(current, out var schema) &&
+                        !string.IsNullOrEmpty(schema.extendsClassId) && ancestors.Add(schema.extendsClassId!))
+                    {
+                        current = schema.extendsClassId!;
+                    }
                 }
-                currentClassId = schemaClass.extendsClassId;
+                return ancestors.Contains(target!);
             }
-            return false;
+        }
+
+        private bool MatchesSmartTileNeighbor(NeoRuleTileNeighbor neighbor, TileBase? other)
+        {
+            var type = other is null ? null : tileClasses.GetValueOrDefault(other);
+            return neighbor.Kind switch
+            {
+                NeoSmartTileNeighborKind.DontCare => true,
+                NeoSmartTileNeighborKind.ExactTile => type != null && type.Id == neighbor.TileClassId,
+                NeoSmartTileNeighborKind.NotExactTile => type == null || type.Id != neighbor.TileClassId,
+                NeoSmartTileNeighborKind.InheritsFromClass => type != null && type.Inherits(neighbor.TileClassId),
+                NeoSmartTileNeighborKind.NotInheritsFromClass => type == null || !type.Inherits(neighbor.TileClassId),
+                _ => false,
+            };
         }
 
         private static void ClearChildren(Transform parent)
@@ -3168,8 +3186,7 @@ namespace NeoCompose.Runtime
         private void EnsureSortingOrders(
             TileLayerTargetRegistration registration,
             TileBase tile,
-            Dictionary<Vector2Int, TileBase> rendered,
-            int pendingCount)
+            Dictionary<Vector2Int, TileBase>? rendered = null)
         {
             if (tile is not NeoRuleTile smart || smart.AdditionalOrders.Count == 0)
                 return;
@@ -3211,9 +3228,9 @@ namespace NeoCompose.Runtime
                 renderer.sortingOrder = order;
                 maps.Add(order, map);
 
-                // A live edit or later async batch may introduce a new order.
+                // A live edit may introduce a new order.
                 // Seed previously rendered cells so neighbor reads see the whole layer.
-                if (rendered.Count <= pendingCount)
+                if (rendered == null || rendered.Count == 0)
                     continue;
                 var cells = new Vector3Int[rendered.Count];
                 var tiles = new TileBase[rendered.Count];
@@ -3223,7 +3240,7 @@ namespace NeoCompose.Runtime
                     cells[i] = (Vector3Int)pair.Key;
                     tiles[i++] = OrderedTile(pair.Value, order);
                 }
-                map.SetTiles(cells, tiles);
+                SetTileBatch(map, cells, tiles, cells.Length);
             }
         }
 
@@ -3236,6 +3253,7 @@ namespace NeoCompose.Runtime
             // conditions. Its empty RuleTile also refreshes dependent cells.
             var tile = ScriptableObject.CreateInstance<NeoRuleTile>();
             tile.m_DefaultColliderType = Tile.ColliderType.None;
+            tile.Configure(SmartTileMatcher);
             CacheOrderedTile(primary, order, tile);
             return tile;
         }
@@ -3272,24 +3290,18 @@ namespace NeoCompose.Runtime
                 map.CompressBounds();
         }
 
-        private void SetTileBatch(
-            TileLayerTargetRegistration registration,
-            List<Vector3Int> positions,
-            List<TileBase> tiles)
+        private void SetTileBatch(Tilemap map, Vector3Int[] cells, TileBase[] tiles, int count)
         {
-            if (positions.Count == 0)
+            if (count == 0)
                 return;
-            var cells = positions.ToArray();
-            var batch = tiles.ToArray();
-            registration.Target.Tilemap.SetTiles(cells, batch);
-            if (registration.AdditionalMaps == null)
-                return;
-            foreach (var pair in registration.AdditionalMaps)
-            {
-                for (int index = 0; index < batch.Length; index++)
-                    batch[index] = OrderedTile(tiles[index], pair.Key);
-                pair.Value.SetTiles(cells, batch);
-            }
+            if (count != cells.Length)
+                Array.Resize(ref cells, count);
+            if (count != tiles.Length)
+                Array.Resize(ref tiles, count);
+            if (smartTileMatcher == null)
+                map.SetTiles(cells, tiles);
+            else
+                smartTileMatcher.Populate(map, cells, tiles);
         }
 
         private static async Awaitable YieldNextFrameAsync(CancellationToken token)
@@ -3355,10 +3367,14 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private sealed class RendererSmartTileNeighborMatcher
+        internal sealed class RendererSmartTileNeighborMatcher
             : INeoSmartTileNeighborMatcher
         {
             private NeoTileGridRenderer? owner;
+
+            private Tilemap? filling;
+            private TileBase[] used = Array.Empty<TileBase>();
+            private readonly HashSet<Vector3Int> offsets = new();
 
             public RendererSmartTileNeighborMatcher(NeoTileGridRenderer owner)
             {
@@ -3367,6 +3383,70 @@ namespace NeoCompose.Runtime
 
             public bool Matches(NeoRuleTileNeighbor neighbor, TileBase? other) =>
                 owner?.MatchesSmartTileNeighbor(neighbor, other) ?? false;
+
+            // Unity's RuleTile scans the used tiles on every refresh. During
+            // SetTiles all new cells already refresh themselves. Only earlier
+            // batches can have dependents, so collect their offsets once.
+            internal void Populate(Tilemap map, Vector3Int[] cells, TileBase[] tiles)
+            {
+                if (filling != null)
+                {
+                    map.SetTiles(cells, tiles);
+                    return;
+                }
+                int count = map.GetUsedTilesCount();
+                if (used.Length < count)
+                    used = new TileBase[count];
+                if (count > 0)
+                {
+                    count = map.GetUsedTilesNonAlloc(used);
+                    for (int i = 0; i < count; ++i)
+                    {
+                        if (used[i] is RuleTile rule)
+                            offsets.UnionWith(rule.neighborPositions);
+                        else if (used[i] is RuleOverrideTile { m_Tile: { } original })
+                            offsets.UnionWith(original.neighborPositions);
+                    }
+                    Array.Clear(used, 0, count);
+                }
+                filling = map;
+                try
+                {
+                    map.SetTiles(cells, tiles);
+                    // Plain tiles have no RuleTile callback. A smart tile in an
+                    // earlier batch can still depend on a newly placed plain tile.
+                    if (offsets.Count != 0)
+                    {
+                        for (int i = 0; i < tiles.Length; i++)
+                        {
+                            if (tiles[i] is not Tile)
+                                continue;
+                            foreach (var offset in offsets)
+                            {
+                                var cell = cells[i] - offset;
+                                if (map.GetTile(cell) is NeoRuleTile)
+                                    map.RefreshTile(cell);
+                            }
+                        }
+                    }
+                }
+                finally
+                {
+                    filling = null;
+                    offsets.Clear();
+                }
+            }
+
+            internal bool TryRefreshBatch(Vector3Int position, ITilemap tilemap)
+            {
+                if (ReferenceEquals(filling, null) || !ReferenceEquals(filling, tilemap.GetComponent<Tilemap>()))
+                    return false;
+
+                tilemap.RefreshTile(position);
+                foreach (var offset in offsets)
+                    tilemap.RefreshTile(position - offset);
+                return true;
+            }
 
             public void Detach() => owner = null;
         }

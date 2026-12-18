@@ -5450,6 +5450,69 @@ namespace NeoCompose.Tests
         }
 
         [UnityTest]
+        public IEnumerator RenderAsync_LateOrderSharesTileBudgetAndRefreshesEarlierBatches()
+        {
+            yield return new EnterPlayMode();
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            var factories = BuildInheritanceTileFactories();
+            var writable = new Dictionary<string, NeoGeneratedTypesSupport.WritableClassFactory>();
+            var primitive = NeoReadOnlyTileGridPrimitive.Resolve(client, "town-grid", factories, writable);
+            var left = (TestTile)NeoGeneratedTypesSupport.ResolveClassValue(client, "floor-tile", factories, writable)!;
+            var right = (TestTile)NeoGeneratedTypesSupport.ResolveClassValue(client, "sub-tile", factories, writable)!;
+            var plain = (TestTile)NeoGeneratedTypesSupport.ResolveClassValue(client, "other-tile", factories, writable)!;
+            var fallback = CreateTestSprite("fallback");
+            var connected = CreateTestSprite("connected");
+            var go = new GameObject("Budgeted orders");
+            try
+            {
+                left.Sprite = right.Sprite = plain.Sprite = fallback;
+                var primary = SmartTileWithInheritsClassNeighbor(connected, OtherTileClassId);
+                ((TestSmartTileNeighbor)primary.Rules[0].Neighbors[0]).Cell = new Vector2Int(2, 0);
+                left.SmartTile = primary;
+                var extra = SmartTileWithInheritsClassNeighbor(connected, TileClassId);
+                var rule = (TestSmartTileRule)extra.Rules[0];
+                rule.SortingOrder = 2;
+                ((TestSmartTileNeighbor)rule.Neighbors[0]).Cell = Vector2Int.left;
+                right.SmartTile = extra;
+                var layer = new MutableTestTileLayerRuntime(BackgroundLayerClassId, "Terrain", TileClassId);
+                layer.SetTile(new NeoTileProjection("left", layer.LayerId, Vector2Int.zero, left, 0));
+                layer.SetTile(new NeoTileProjection("right", layer.LayerId, Vector2Int.right, right, 1));
+                layer.SetTile(new NeoTileProjection("plain", layer.LayerId, new Vector2Int(2, 0), plain, 2));
+
+                var renderer = go.AddComponent<NeoTileGridRenderer>();
+                int start = Time.frameCount;
+                var render = renderer.RenderAsync(primitive, new[] { layer }, options: new NeoTileGridRenderOptions
+                {
+                    MaxTilesPerFrame = 1,
+                    MaxMillisecondsPerFrame = double.PositiveInfinity,
+                    YieldBeforeRender = false,
+                }).GetAwaiter();
+                for (int i = 0; i < 20 && !render.IsCompleted; i++)
+                    yield return null;
+                Assert.IsTrue(render.IsCompleted);
+                render.GetResult();
+
+                Assert.GreaterOrEqual(Time.frameCount - start, 5, "Six tile writes must span six frames.");
+                var maps = go.GetComponentsInChildren<Tilemap>();
+                Assert.AreEqual(2, maps.Length);
+                Assert.AreSame(connected, maps[0].GetSprite(Vector3Int.zero), "A later plain tile refreshes the first batch.");
+                Assert.IsTrue(maps[1].HasTile(Vector3Int.zero), "The late order sees the earlier neighbor.");
+                Assert.IsNull(maps[1].GetSprite(Vector3Int.zero));
+                Assert.AreSame(connected, maps[1].GetSprite(Vector3Int.right));
+
+                Assert.IsTrue(renderer.TryClearTile(layer.LayerId, Vector2Int.zero));
+                Assert.IsNull(maps[1].GetSprite(Vector3Int.right), "Live refresh resumes after the initial fill.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+                DestroyTestSprite(fallback);
+                DestroyTestSprite(connected);
+            }
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
         public IEnumerator RenderAsync_RendersTileLayerOverFrames()
         {
             var client = NeoTestSaveStack.ClientFromSchema(BuildTileGridProjectData());

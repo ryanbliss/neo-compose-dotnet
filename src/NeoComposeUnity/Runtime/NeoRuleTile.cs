@@ -75,6 +75,14 @@ namespace NeoCompose.Runtime
             return id;
         }
 
+        public override void RefreshTile(Vector3Int position, ITilemap tilemap)
+        {
+            if (matcher is NeoTileGridRenderer.RendererSmartTileNeighborMatcher renderer &&
+                renderer.TryRefreshBatch(position, tilemap))
+                return;
+            base.RefreshTile(position, tilemap);
+        }
+
         public override bool RuleMatch(int neighbor, TileBase other)
         {
             if (CustomNeighbors.TryGetValue(neighbor, out var customNeighbor))
