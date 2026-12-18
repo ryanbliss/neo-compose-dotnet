@@ -872,6 +872,20 @@ namespace NeoCompose.Runtime
                 }
             }
 
+            internal void MoveEmpty(string id, Vector2Int cell)
+            {
+                // An insertion before an older population leaves the new slot exact.
+                // Only repair ranks if this record itself has since shifted.
+                var row = ById[id];
+                if ((uint)row.Order >= (uint)records.Count || !ReferenceEquals(records[row.Order], row))
+                {
+                    EnsureRanks();
+                    row = ById[id];
+                }
+                ById[id] = records[row.Order] = new NeoObjectPlacementRecord(id, cell, row.Footprint,
+                    row.Order, row.AssetClassId, row.AssetValueId, row.Ownership, row.SourceLayerLinkId, row.ParentObjectId);
+            }
+
             internal void Insert(int slot, NeoObjectPlacementRecord added)
             {
                 if (slot != records.Count)

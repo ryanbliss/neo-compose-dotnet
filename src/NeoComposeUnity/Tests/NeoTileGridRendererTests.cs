@@ -2786,6 +2786,42 @@ namespace NeoCompose.Tests
             }
         }
 
+        [Test]
+        public void MovingAnEmptyPlacementPreservesPendingRanksAndNotifiesObservers()
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            const string listId = "objects-link-objects";
+            ((ArrayMemberValue)data.values[listId]).value = Array.Empty<string>();
+            data.values["shop-1"].containerId = listId;
+            ConfigureObjectPlacementFootprint(data, "shop-object", Vector2Int.one);
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var factories = BuildClassBackedReadOnlyFactories();
+            var writable = BuildClassBackedWritableFactories();
+            var types = new Dictionary<Type, string> { [typeof(TestComposedObject)] = ObjectClassId };
+            var primitive = NeoTileGridPrimitive.ResolveForSave(client, "town-grid", factories, writable, types);
+            var layer = primitive.BindWritableObjectLayer<TestAuthoredObjectLayer>(ObjectsLayerClassId, new[] { ObjectClassId });
+            var asset = (TestComposedObject)NeoGeneratedTypesSupport.ResolveClassValue(client, "shop-object", factories, writable)!;
+            var cache = primitive.LookupCache;
+            var changes = new List<NeoTileGridChangedArgs>();
+            using var subscription = primitive.OnChanged(changes.Add);
+            var shop = cache.ObjectRecord(ObjectsLayerClassId, "shop-1")!;
+            Assert.IsTrue(layer.SpawnClone(new Vector2Int(101, 0), asset).Ok);
+            string id = changes.Single().ObjectLayers.Single().AddedOrChangedInstances.Single();
+            var placed = cache.ObjectPlacement(ObjectsLayerClassId, id)!;
+            Assert.IsEmpty(placed.Footprint);
+            changes.Clear();
+            NeoGeneratedTypesSupport.SetPlacementVector3(WritableObject(client, id), "Position", new NeoReadOnlyVector3(103, 0, 0));
+            Assert.AreSame(shop, cache.ObjectPlacement(ObjectsLayerClassId, "shop-1"));
+            Assert.AreEqual(new Vector2Int(101, 0), placed.Cell);
+            Assert.AreEqual(new Vector2Int(103, 0), cache.ObjectPlacement(ObjectsLayerClassId, id)!.Cell);
+            var move = changes.Single().ObjectLayers.Single();
+            Assert.IsTrue(move.PositionsOnly);
+            Assert.IsEmpty(move.ChangedCells);
+            Assert.AreEqual(id, move.ChangedInstances.Single().Value);
+            Assert.AreEqual(0, cache.ObjectIndex(ObjectsLayerClassId, id));
+            Assert.AreEqual(1, cache.ObjectIndex(ObjectsLayerClassId, "shop-1"));
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void RemovingObjectsPreservesSnapshotsAndDensifiesRanksBeforeTheNextOrderedRead(bool hooks)

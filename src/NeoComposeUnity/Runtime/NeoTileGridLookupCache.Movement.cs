@@ -20,6 +20,7 @@ namespace NeoCompose.Runtime
             private readonly List<(string layer, TileLayerIndex index, int slot, NeoTilePlacementRecord before, NeoTilePlacementRecord after)> tiles = new();
             private readonly List<(NeoReadOnlyTileGridPrimitive.PlacementNode node, (double x, double y) offset)> nodes = new();
             private NeoReadOnlyTileGridPrimitive.PlacementNode? movedNode;
+            private ObjectLayerIndex? emptyLayer;
             private (double x, double y) position;
             internal NeoTileGridChangedArgs? Change;
 
@@ -45,6 +46,16 @@ namespace NeoCompose.Runtime
                     if (root.Children.Count == 0 && NeoReadOnlyTileGridPrimitive.RoundedPlacementCell(offset.x, offset.y) == root.Cell)
                     {
                         move.nodes.Add((root, offset));
+                        return move;
+                    }
+                    // A leaf without occupied cells can only change its own record.
+                    // It has no collision candidates, children or carried tiles to translate.
+                    if (root.Children.Count == 0 && root.PlacementLayerId is string layer
+                        && cache.objectLayers.TryGetValue(layer, out var leafIndex)
+                        && leafIndex.ById.TryGetValue(objectId, out var record) && record.Footprint.Count == 0)
+                    {
+                        move.nodes.Add((root, offset));
+                        move.emptyLayer = leafIndex;
                         return move;
                     }
                     Collect(move, root, offset);
@@ -120,6 +131,7 @@ namespace NeoCompose.Runtime
                 tiles.Clear();
                 nodes.Clear();
                 movedNode = null;
+                emptyLayer = null;
                 Change = null;
                 Cache.objectMovePool.Push(this);
             }
@@ -139,6 +151,22 @@ namespace NeoCompose.Runtime
                 foreach (var state in nodes)
                 {
                     state.node.Offset = state.offset;
+                }
+                if (emptyLayer != null)
+                {
+                    string id = movedNode.Row.id;
+                    emptyLayer.MoveEmpty(id, movedNode.Cell);
+                    Change = new NeoTileGridChangedArgs(Cache.primitive.GridValueId,
+                        objectLayers: new[]
+                        {
+                            new NeoObjectLayerChangedArgs(movedNode.PlacementLayerId!, Array.Empty<NeoObjectInstanceId>(),
+                                new NeoObjectInstanceId[] { id }, Array.Empty<Vector2Int>(), NeoTileGridChangeSourceKind.Direct, null)
+                            {
+                                PositionsOnly = true
+                            }
+                        }, source: Cache.primitive.Client.CurrentChangeSource);
+                    Cache.primitive.Client.ScriptGridQueries.NotifyChanged(Change);
+                    return;
                 }
                 if (objects.Count == 0 && tiles.Count == 0)
                     return;

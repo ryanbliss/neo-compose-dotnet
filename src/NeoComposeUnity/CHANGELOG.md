@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.93.3] - 2026-12-17
+
+- Moving an object with no children or occupied cells now updates its placement directly. Spawning and moving several objects ahead of existing ones in a saved layer no longer rebuilds every later rank for each move.
+
 ## [0.93.2] - 2026-12-17
 
 - Fix Unity 6 error CS8773 when compiling the SDK's asset clone check. The check now uses C# 9 syntax.
