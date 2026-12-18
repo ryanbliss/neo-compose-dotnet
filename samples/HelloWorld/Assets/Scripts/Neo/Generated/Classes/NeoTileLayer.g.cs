@@ -58,6 +58,12 @@ namespace HelloWorld.Assets.Scripts.Neo
         IReadOnlyNeoSortingLayer SortingLayer { get; }
 
         new int SortingOrder { get; }
+
+
+        /// <summary>
+        /// Shift tile art in cell units. Positive X moves right and positive Y moves up. Placement and neighbor checks stay on the original cells.
+        /// </summary>
+        NeoReadOnlyVector2 TileOffset { get; }
     }
 
     public abstract partial class NeoTileLayer : NeoGeneratedTileLayerValue, IReadOnlyNeoTileLayer, INeoTileLayerRenderTargetProvider, INeoNamedValue
@@ -207,6 +213,34 @@ namespace HelloWorld.Assets.Scripts.Neo
             }
         }
 
+        /// <summary>
+        /// Shift tile art in cell units. Positive X moves right and positive Y moves up. Placement and neighbor checks stay on the original cells.
+        /// </summary>
+        public virtual NeoVector2 TileOffset
+        {
+            get
+            {
+                var memberNode = writableNode.Get<NeoMemberVector2Writable>("TileOffset");
+                if (TryGetStoredView<NeoVector2>("TileOffset", memberNode, out var cached)) return cached;
+                return CacheStoredView("TileOffset", memberNode, new NeoVector2(memberNode, this));
+            }
+            set
+            {
+                ThrowIfReadOnly("NeoTileLayer.TileOffset");
+                NeoGeneratedTypesSupport.SetVector2(writableNode, "TileOffset", value);
+            }
+        }
+
+        NeoReadOnlyVector2 IReadOnlyNeoTileLayer.TileOffset
+        {
+            get
+            {
+                var memberNode = node.Get<NeoMemberVector2>("TileOffset");
+                if (TryGetStoredView<NeoReadOnlyVector2>("TileOffset", memberNode, out var cached)) return cached;
+                return CacheStoredView("TileOffset", memberNode, new NeoReadOnlyVector2(memberNode));
+            }
+        }
+
 
         [NeoMemberMethod("system_f77c4cbb-2df3-5350-b0bc-9bf99ade5082")]
         public void Clear()
@@ -289,7 +323,9 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<int> SortingOrder = new("SortingOrder", static owner => ((NeoTileLayer)owner).SortingOrder);
 
-            internal static readonly NeoFieldSet __fields = new(Count, Name, SortingLayer, SortingOrder);
+            public static readonly NeoField<NeoVector2> TileOffset = new("TileOffset", static owner => ((NeoTileLayer)owner).TileOffset);
+
+            internal static readonly NeoFieldSet __fields = new(Count, Name, SortingLayer, SortingOrder, TileOffset);
         }
 
         public string? GetLocalizedTextId<TField>(NeoField<TField> field)

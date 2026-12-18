@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.94.0] - 2026-12-17
+
+- Set `NeoTileLayer.TileOffset` in cell units to shift tile art while keeping placement, object positions and SmartTile neighbor checks on the original grid. For example, `new(0.5, 0.5)` shifts art half a cell right and up. The offset adds to the Unity Tilemap's existing anchor and defaults to zero.
+- Regenerate bindings with Neo CLI 0.112.0 to access the field from C#.
+
 ## [0.93.2] - 2026-12-17
 
 - Fix Unity 6 error CS8773 when compiling the SDK's asset clone check. The check now uses C# 9 syntax.

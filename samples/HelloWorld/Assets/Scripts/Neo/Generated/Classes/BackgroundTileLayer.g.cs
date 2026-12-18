@@ -41,12 +41,12 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
         }
 
-        public BackgroundTileLayer(string? DisplayName = null, string? Name = null, NeoLookupSelection? SortingLayer = null, int? SortingOrder = null)
-            : this(HelloWorldNeo.RequireInstance().Client, CreateFactoryNode(DisplayName, Name, SortingLayer, SortingOrder), false, NeoValueOwnership.Session)
+        public BackgroundTileLayer(string? DisplayName = null, string? Name = null, NeoLookupSelection? SortingLayer = null, int? SortingOrder = null, NeoVector2? TileOffset = null)
+            : this(HelloWorldNeo.RequireInstance().Client, CreateFactoryNode(DisplayName, Name, SortingLayer, SortingOrder, TileOffset), false, NeoValueOwnership.Session)
         {
         }
 
-        private static NeoMemberClassWritable CreateFactoryNode(string? DisplayName = null, string? Name = null, NeoLookupSelection? SortingLayer = null, int? SortingOrder = null)
+        private static NeoMemberClassWritable CreateFactoryNode(string? DisplayName = null, string? Name = null, NeoLookupSelection? SortingLayer = null, int? SortingOrder = null, NeoVector2? TileOffset = null)
         {
             var client = HelloWorldNeo.RequireInstance().Client;
             return NeoGeneratedTypesSupport.CreateWritableClassValue(
@@ -55,7 +55,8 @@ namespace HelloWorld.Assets.Scripts.Neo
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("DisplayName", "neo-tile-grid-record-relations-v1-member-19bb46903f92e702276a608d54e9ac49", DisplayName),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("Name", "neo-tile-grid-record-relations-v1-member-a37891a546e2e1bfb8365f499e4d0b27", Name),
                 new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("SortingLayer", "neo-tile-grid-record-relations-v1-member-05518aaa5d34a1a6a242fe8e0f6b6134", SortingLayer),
-                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("SortingOrder", "neo-tile-grid-record-relations-v1-member-bfb14c8f7f3c5d6ceaec91328dd7d46c", SortingOrder)
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("SortingOrder", "neo-tile-grid-record-relations-v1-member-bfb14c8f7f3c5d6ceaec91328dd7d46c", SortingOrder),
+                new global::NeoCompose.Runtime.NeoGeneratedConstructorValue("TileOffset", "system_3c81983c-0cd5-4a25-8331-63816909c9c3", TileOffset)
             );
         }
 
@@ -186,6 +187,14 @@ namespace HelloWorld.Assets.Scripts.Neo
             }
         }
 
+        NeoReadOnlyVector2 IReadOnlyNeoTileLayer.TileOffset
+        {
+            get
+            {
+                return (NeoReadOnlyVector2)(object)((NeoTileLayer)this).TileOffset!;
+            }
+        }
+
         public new sealed class Fields
         {
             private Fields() {}
@@ -200,7 +209,9 @@ namespace HelloWorld.Assets.Scripts.Neo
 
             public static readonly NeoField<int> Count = new("Count", static owner => ((BackgroundTileLayer)owner).Count);
 
-            internal static readonly NeoFieldSet __fields = new(DisplayName, Name, SortingLayer, SortingOrder, Count);
+            public static readonly NeoField<NeoVector2> TileOffset = new("TileOffset", static owner => ((BackgroundTileLayer)owner).TileOffset);
+
+            internal static readonly NeoFieldSet __fields = new(DisplayName, Name, SortingLayer, SortingOrder, Count, TileOffset);
         }
 
         public new string? GetLocalizedTextId<TField>(NeoField<TField> field)
