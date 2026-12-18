@@ -19,6 +19,8 @@ namespace NeoCompose.Runtime
             private readonly List<(string layer, ObjectLayerIndex index, NeoObjectPlacementRecord before, NeoObjectPlacementRecord after)> objects = new();
             private readonly List<(string layer, TileLayerIndex index, int slot, NeoTilePlacementRecord before, NeoTilePlacementRecord after)> tiles = new();
             private readonly List<(NeoReadOnlyTileGridPrimitive.PlacementNode node, (double x, double y) offset)> nodes = new();
+            private readonly HashSet<string> moving = new(StringComparer.Ordinal);
+            private readonly Dictionary<(string layer, Vector2Int cell), string> occupied = new();
             private NeoReadOnlyTileGridPrimitive.PlacementNode? movedNode;
             private (double x, double y) position;
             internal NeoTileGridChangedArgs? Change;
@@ -48,13 +50,13 @@ namespace NeoCompose.Runtime
                         return move;
                     }
                     Collect(move, root, offset);
-                    var moving = new HashSet<string>(StringComparer.Ordinal);
+                    var moving = move.moving;
                     foreach (var state in move.nodes)
                         if (state.node.PlacementLayerId is not null)
                             moving.Add(state.node.Row.id);
                     // Validate the candidate subtree against itself and against
                     // committed occupants outside it. No stored row/index changes.
-                    var occupied = new Dictionary<(string layer, Vector2Int cell), string>();
+                    var occupied = move.occupied;
                     foreach (var state in move.nodes)
                     {
                         var node = state.node;
@@ -65,7 +67,8 @@ namespace NeoCompose.Runtime
                         {
                             var index = cache.RankedObjects(layerId);
                             var before = index.ById[node.Row.id];
-                            var footprint = new Vector2Int[before.Footprint.Count];
+                            var footprint = before.Footprint.Count == 0
+                                ? Array.Empty<Vector2Int>() : new Vector2Int[before.Footprint.Count];
                             for (int i = 0; i < footprint.Length; i++)
                             {
                                 var next = footprint[i] = Translate(before.Footprint[i], dx, dy);
@@ -114,11 +117,21 @@ namespace NeoCompose.Runtime
                     Collect(move, child, (offset.x + child.Position.x, offset.y + child.Position.y));
             }
 
+            private static void ReplaceRecord(ObjectLayerIndex index, NeoObjectPlacementRecord after)
+            {
+                index.ById[after.InstanceId] = after;
+                index.Records[index.RecordIndices[after.InstanceId]] = after;
+            }
+
             internal void Release()
             {
+                if (nodes.Count > 64 || occupied.Count > 64 || tiles.Count > 64)
+                    return;
                 objects.Clear();
                 tiles.Clear();
                 nodes.Clear();
+                moving.Clear();
+                occupied.Clear();
                 movedNode = null;
                 Change = null;
                 Cache.objectMovePool.Push(this);
@@ -142,6 +155,23 @@ namespace NeoCompose.Runtime
                 }
                 if (objects.Count == 0 && tiles.Count == 0)
                     return;
+                // A single unoccupied object still changes cell and must notify
+                // observers, but has no footprint buckets or tile edits to merge.
+                if (objects.Count == 1 && tiles.Count == 0 && objects[0].before.Footprint.Count == 0)
+                {
+                    var item = objects[0];
+                    ReplaceRecord(item.index, item.after);
+                    var change = new NeoObjectLayerChangedArgs(item.layer, Array.Empty<NeoObjectInstanceId>(),
+                        new NeoObjectInstanceId[] { item.after.InstanceId }, Array.Empty<Vector2Int>(),
+                        NeoTileGridChangeSourceKind.Direct, null)
+                    {
+                        PositionsOnly = true
+                    };
+                    Change = new NeoTileGridChangedArgs(Cache.primitive.GridValueId, objectLayers: new[] { change },
+                        source: Cache.primitive.Client.CurrentChangeSource);
+                    Cache.primitive.Client.ScriptGridQueries.NotifyChanged(Change);
+                    return;
+                }
                 var objectCells = new Dictionary<string, HashSet<Vector2Int>>();
                 var objectIds = new Dictionary<string, List<NeoObjectInstanceId>>();
                 var tileCells = new Dictionary<string, HashSet<Vector2Int>>();
@@ -152,8 +182,7 @@ namespace NeoCompose.Runtime
                     Remove(item.index.CandidatesByCell, item.before.Cell, item.before);
                 foreach (var item in objects)
                 {
-                    item.index.ById[item.after.InstanceId] = item.after;
-                    item.index.Records[item.index.RecordIndices[item.after.InstanceId]] = item.after;
+                    ReplaceRecord(item.index, item.after);
                     foreach (var cell in item.after.Footprint)
                         Add(item.index.CandidatesByCell, cell, item.after).Sort((a, b) => a.Order.CompareTo(b.Order));
                     if (!objectCells.TryGetValue(item.layer, out var cells))

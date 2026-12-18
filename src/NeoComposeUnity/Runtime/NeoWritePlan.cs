@@ -56,6 +56,7 @@ namespace NeoCompose.Runtime
         internal HashSet<string>? PromotedRows;
         internal int DetachedMoveVersion = -1;
         internal int FreshPlacementVersion = -1;
+        internal bool ReclaimingEntries;
         // Collections most writes never fill are allocated on first use.
         internal HashSet<string>? UnchangedValueIds;
         internal List<NeoValidatedTileConversion>? ValidatedTileConversions;
@@ -412,6 +413,18 @@ namespace NeoCompose.Runtime
                     Rebase();
             }
             Stage(ownership, row, changedField, silent, explicitPartition);
+        }
+
+        // A detached graph assigns every row a new id, including clone fields.
+        // No previous write, equality index or departed handle can refer to it.
+        internal void StagePlacementRow(NeoValueOwnership ownership, MemberValue row)
+        {
+            if (ownership is not (NeoValueOwnership.Save or NeoValueOwnership.Session) || row is DelegateMemberValue or ActionMemberValue)
+            {
+                Set(ownership, row, explicitPartition: true);
+                return;
+            }
+            Stage(ownership, row, null, silent: false, explicitPartition: true);
         }
 
         private void Stage(NeoValueOwnership ownership, MemberValue row, string? changedField, bool silent, bool explicitPartition)
@@ -1318,6 +1331,13 @@ namespace NeoCompose.Runtime
                         if (pair.Value is not null)
                             InstallTransferredRow(pair.Value);
                     }
+                    else if (isolatedPlacement && plan.FreshPlacementVersion == plan.Version)
+                    {
+                        // Private placement rows have no old parent, binding or container.
+                        // Publish every row through the ordinary change and save pipeline.
+                        GetWritableStore(pair.Key.ownership).values.Add(pair.Key.id, pair.Value!);
+                        IndexStoreWrite(pair.Key.ownership, pair.Value!, fresh: true);
+                    }
                     else if (pair.Value is null)
                     {
                         GetWritableStore(pair.Key.ownership).values.Remove(pair.Key.id);
@@ -1746,9 +1766,14 @@ namespace NeoCompose.Runtime
         {
             if (!virtualFootprintByRoot.TryGetValue(rootId, out var footprint))
                 return;
+            // Reclamation stages removals only. A virtual default without a
+            // stored override has no row to remove from either writable store.
+            bool retiring = plan.ReclaimingEntries && ReadsUnobserved;
             foreach (string id in footprint)
             {
                 if (id == rootId)
+                    continue;
+                if (retiring && !saveData.values.ContainsKey(id) && !sessionData.values.ContainsKey(id))
                     continue;
                 bool observed = false;
                 Drop(ownership, id, ref observed);

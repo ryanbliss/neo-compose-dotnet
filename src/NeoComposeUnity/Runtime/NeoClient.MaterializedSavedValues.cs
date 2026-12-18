@@ -459,9 +459,9 @@ namespace NeoCompose.Runtime
                 return;
             foreach (string id in expansion.SavedValues)
             {
-                if (!virtualValues.TryGetValue(id, out MemberValue? row)
-                    || !virtualValueOwnership.TryGetValue(id, out NeoValueOwnership ownership))
+                if (!virtualValues.TryGetValue(id, out var entry))
                     continue;
+                var (row, ownership) = entry;
                 if (ownership is not (NeoValueOwnership.Save or NeoValueOwnership.User))
                     continue;
                 if (ownership == NeoValueOwnership.User && !IsUserClient)

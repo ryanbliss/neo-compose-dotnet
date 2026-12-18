@@ -254,7 +254,7 @@ namespace NeoCompose.Runtime
                     staging.byId.Add(positionId, new Vector3MemberValue { id = positionId, createdAt = staging.now });
                 }
                 StageFields(root, local.plan.runtimePlan, NeoValueOwnership.Save);
-                plan.Set(NeoValueOwnership.Save, root, explicitPartition: true);
+                plan.StagePlacementRow(NeoValueOwnership.Save, root);
                 if (plan.Rows.Count != staging.byId.Count)
                     throw new InvalidOperationException("Local placement must own every staged row.");
                 int version = plan.Version;
@@ -282,7 +282,7 @@ namespace NeoCompose.Runtime
                         child.mapKey = client.ResolveCreatedValueMapKey(member, parent.mapKey, parent.classId);
                         if (child is ObjectMemberValue { value: not null, classId: string id } nested)
                             StageFields(nested, ResolveRuntimeClassPlan(client, id), store);
-                        plan.Set(store, child, explicitPartition: true);
+                        plan.StagePlacementRow(store, child);
                     }
                 }
 

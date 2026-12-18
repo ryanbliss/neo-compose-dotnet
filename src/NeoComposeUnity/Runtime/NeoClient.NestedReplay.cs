@@ -89,7 +89,7 @@ namespace NeoCompose.Runtime
             : saveData.values.TryGetValue(id, out var save) ? save
             : userSource.userData.values.TryGetValue(id, out var user) ? user
             : data.values.TryGetValue(id, out var asset) ? asset
-            : virtualValues.TryGetValue(id, out var cached) ? cached : null;
+            : VirtualRow(id, out var cached) ? cached : null;
 
         private static bool SameReplayIdentity(MemberValue? left, MemberValue? right)
             => ReferenceEquals(left, right) || left is not null && right is not null

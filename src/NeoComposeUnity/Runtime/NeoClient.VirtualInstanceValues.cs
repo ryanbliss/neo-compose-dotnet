@@ -697,7 +697,7 @@ namespace NeoCompose.Runtime
             // children it omits from the virtual row beneath it.
             if (!found
                 && candidateReplay?.HiddenVirtualIds.Contains(parentValueId) != true
-                && virtualValues.TryGetValue(parentValueId, out MemberValue? beneath)
+                && VirtualRow(parentValueId, out MemberValue? beneath)
                 && beneath is ObjectMemberValue { value: { } fields })
                 found = fields.TryGetValue(schemaKey, out childValueId);
             // An unchanged parent can still point to a nested constructor
@@ -829,8 +829,7 @@ namespace NeoCompose.Runtime
             }
             foreach (MemberValue row in rows)
             {
-                virtualValues[row.id] = row;
-                virtualValueOwnership[row.id] = NeoValueOwnership.Asset;
+                virtualValues[row.id] = (row, NeoValueOwnership.Asset);
                 SyncValueNode(row.id);
                 TrackVirtualValue(ConstantDeclarationValuesRoot, row.id);
                 constantDeclarationRowIds.Add(row.id);
@@ -926,11 +925,10 @@ namespace NeoCompose.Runtime
                 outgoingVirtualIds.UnionWith(ids);
             InvalidateSharedEvaluationContext();
             if (Random.HasStoredInstances)
-                foreach (var entry in virtualValueOwnership)
-                    ForgetRandomInstance(entry.Key, entry.Value);
+                foreach (var entry in virtualValues)
+                    ForgetRandomInstance(entry.Key, entry.Value.owner);
             virtualValues.Clear();
             effectRescanPending |= instancesTracked;
-            virtualValueOwnership.Clear();
             ClearVirtualValueNodes();
             foreach (var parents in virtualClassParentIdsByRoot.Values)
                 foreach (var parent in parents)
@@ -3032,20 +3030,19 @@ namespace NeoCompose.Runtime
                 // partition. A partition change only needs a new row pointer.
                 if (changed is not null && pair.Value is not (ObjectMemberValue or ArrayMemberValue)
                     && pair.Value.containerId is null && !changed.Contains((ownership, pair.Key))
-                    && virtualValues.TryGetValue(pair.Key, out var previous))
+                    && VirtualRow(pair.Key, out var previous))
                 {
                     if (previous.mapKey != pair.Value.mapKey)
                     {
-                        virtualValues[pair.Key] = pair.Value;
+                        virtualValues[pair.Key] = (pair.Value, ownership);
                         SyncVirtualValueNode(pair.Key, pair.Value, ownership);
                     }
                     continue;
                 }
-                virtualValues[pair.Key] = pair.Value;
+                virtualValues[pair.Key] = (pair.Value, ownership);
                 InvalidateListenerOwner(ownership, pair.Key);
                 NoteEffectRowChange(ownership, pair.Key, pair.Value);
                 EvictSharedEvaluationRow(pair.Key);
-                virtualValueOwnership[pair.Key] = ownership;
                 SyncVirtualValueNode(pair.Key, pair.Value, ownership);
                 if (!string.IsNullOrEmpty(pair.Value.containerId))
                     AddMembership(virtualEntriesByContainer, virtualContainerByRow, pair.Key, pair.Value.containerId!);
@@ -3756,9 +3753,12 @@ namespace NeoCompose.Runtime
                 }
                 RemoveVirtualLookupBinding(previousPlacement.member.id, childValueId);
             }
-            if (!virtualLookupBindingsByMember.TryGetValue(member.id, out var bindings))
-                virtualLookupBindingsByMember[member.id] = bindings = new(StringComparer.Ordinal);
-            bindings.Add(childValueId);
+            if (indexVirtualBindings)
+            {
+                if (!virtualLookupBindingsByMember.TryGetValue(member.id, out var bindings))
+                    virtualLookupBindingsByMember[member.id] = bindings = new(StringComparer.Ordinal);
+                bindings.Add(childValueId);
+            }
             virtualPlacementsVersion++;
             virtualClassPlacementByChildId[childValueId] = placement;
         }
@@ -3865,7 +3865,7 @@ namespace NeoCompose.Runtime
                         NoteDeparture(valueId, RowLayer.Virtual, replacement?.Values.GetValueOrDefault(valueId));
                 foreach (string valueId in valueIds)
                 {
-                    var ownership = virtualValueOwnership.GetValueOrDefault(valueId);
+                    var ownership = virtualValues.GetValueOrDefault(valueId).owner;
                     ForgetRandomInstance(valueId, ownership);
                     // Replacing a row in the same store updates its indexes once
                     // during installation. An absent row still departs normally.
@@ -3876,7 +3876,6 @@ namespace NeoCompose.Runtime
                     virtualValues.Remove(valueId);
                     NoteEffectRowChange(ownership, valueId, null);
                     EvictSharedEvaluationRow(valueId);
-                    virtualValueOwnership.Remove(valueId);
                     SyncVirtualValueNode(valueId, null, default);
                     if (virtualContainerByRow.TryGetValue(
                             valueId,

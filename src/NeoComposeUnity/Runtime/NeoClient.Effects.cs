@@ -606,8 +606,9 @@ namespace NeoCompose.Runtime
             }
             foreach (var pair in virtualValues)
             {
-                if (!IsEffectRow(pair.Value) || !virtualValueOwnership.TryGetValue(pair.Key, out NeoValueOwnership ownership))
+                if (!IsEffectRow(pair.Value.row))
                     continue;
+                var ownership = pair.Value.owner;
                 if (ownership == NeoValueOwnership.Asset)
                     MarkEffectRow(pair.Key);
                 else if (ownership == PersistedOwnership)

@@ -12,12 +12,12 @@ namespace NeoCompose.Runtime
         {
             foreach (var pair in expansion.Ownership)
             {
-                var previous = virtualValueOwnership[pair.Key];
+                var (stored, previous) = virtualValues[pair.Key];
                 if (previous == pair.Value)
                     continue;
                 InvalidateListenerOwner(previous, pair.Key);
                 InvalidateListenerOwner(pair.Value, pair.Key);
-                virtualValueOwnership[pair.Key] = pair.Value;
+                virtualValues[pair.Key] = (stored, pair.Value);
                 var row = expansion.Values[pair.Key];
                 NoteEffectRowChange(previous, pair.Key, row);
                 NoteEffectRowChange(pair.Value, pair.Key, row);
@@ -65,9 +65,10 @@ namespace NeoCompose.Runtime
                 foreach (string id in values)
                 {
                     var scope = Scope(id);
-                    if (scope != virtualValueOwnership[id])
+                    var (row, owner) = virtualValues[id];
+                    if (scope != owner)
                     {
-                        result.Values[id] = virtualValues[id];
+                        result.Values[id] = row;
                         result.Ownership[id] = scope;
                     }
                 }

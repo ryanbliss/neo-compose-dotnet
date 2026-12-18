@@ -187,6 +187,81 @@ namespace NeoCompose.Runtime
             pendingChanges.Add((node, changed, listChange));
         }
 
+        // Only a detached, runtime-created Save entry can wait for reclamation.
+        // Membership changes immediately. The outer call rechecks ownership because
+        // a later script can have placed the same object again.
+        private int worldDepth;
+        private Dictionary<string, Json.Member>? retiredEntries;
+
+        internal bool RetireLater(string id, NeoValueOwnership store, Json.Member member, bool tombstone)
+        {
+            if (worldDepth == 0 || tombstone || store != NeoValueOwnership.Save || values.ContainsKey(id)
+                || candidateReplay is not null || nestedConstructorCapture is not null)
+                return false;
+            (retiredEntries ??= new())[id] = member;
+            return true;
+        }
+
+        private void FlushRetiredEntries()
+        {
+            // A save can run inside an open transaction. A callback during
+            // publication can detach another entry that must leave that save too.
+            while (retiredEntries is { Count: > 0 } entries)
+            {
+                retiredEntries = null;
+                using var immediate = new NeoWritePlan.Immediate(this);
+                var plan = immediate.Plan;
+                plan.ReclaimingEntries = true;
+                try
+                {
+                    foreach (var entry in entries)
+                    {
+                        if (plan.Resolve(NeoValueOwnership.Save, entry.Key) is { containerId: null }
+                            && !TryFindOwnedParent(NeoValueOwnership.Save, entry.Key, out _))
+                            StageOwnedRemoval(plan, NeoValueOwnership.Save, entry.Key, entry.Value, false);
+                    }
+                    if (plan.Rows.Count != 0)
+                        plan.Commit();
+                }
+                catch
+                {
+                    if (!plan.Installed)
+                    {
+                        if (retiredEntries is null)
+                            retiredEntries = entries;
+                        else
+                            foreach (var entry in entries)
+                                retiredEntries.TryAdd(entry.Key, entry.Value);
+                    }
+                    throw;
+                }
+                if (entries.Count <= 64 && retiredEntries is null)
+                {
+                    entries.Clear();
+                    retiredEntries = entries;
+                }
+            }
+        }
+
+        private void BeginWorldWrites()
+        {
+            HoldGetterChanges();
+            worldDepth++;
+        }
+
+        private void FinishWorldWrites()
+        {
+            try
+            {
+                if (--worldDepth == 0)
+                    FlushRetiredEntries();
+            }
+            finally
+            {
+                ReleaseGetterChanges();
+            }
+        }
+
         /// <summary>
         /// Runs <paramref name="transaction"/> and holds the OnChanged handlers
         /// its writes reach until it returns, as a NeoScript execution does:
@@ -200,7 +275,7 @@ namespace NeoCompose.Runtime
             if (transaction is null)
                 throw new ArgumentNullException(nameof(transaction));
             BeginChangeBatch();
-            HoldGetterChanges();
+            BeginWorldWrites();
             try
             {
                 transaction();
@@ -210,7 +285,7 @@ namespace NeoCompose.Runtime
                 try
                 {
                     // Released into the batch, so a getter's watchers hear it with the rest.
-                    ReleaseGetterChanges();
+                    FinishWorldWrites();
                 }
                 finally
                 {

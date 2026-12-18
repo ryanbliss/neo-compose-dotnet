@@ -164,8 +164,21 @@ namespace NeoCompose.Runtime
         /// <summary>The P113 §3.5 implementer index for the current schema.</summary>
         internal NeoInterfaceImplementers InterfaceImplementers =>
             interfaceImplementers ??= new NeoInterfaceImplementers(this, data);
-        private readonly Dictionary<string, MemberValue> virtualValues = new();
-        private readonly Dictionary<string, NeoValueOwnership> virtualValueOwnership = new();
+        private readonly Dictionary<string, (MemberValue row, NeoValueOwnership owner)> virtualValues = new();
+
+        private bool VirtualRow(string id, out MemberValue row)
+        {
+            bool found = virtualValues.TryGetValue(id, out var entry);
+            row = entry.row;
+            return found;
+        }
+
+        private bool VirtualOwner(string id, out NeoValueOwnership store)
+        {
+            bool found = virtualValues.TryGetValue(id, out var entry);
+            store = entry.owner;
+            return found;
+        }
         private readonly Dictionary<string, Dictionary<string, string>> virtualClassChildren = new();
         private readonly Dictionary<string, VirtualClassPlacement>
             virtualClassPlacementByChildId = new();
@@ -5602,7 +5615,10 @@ namespace NeoCompose.Runtime
                 plan.RemoveTransferredLeaf(valueId);
                 return;
             }
-            string? parentClassId = sourceMember is ClassMember field ? field.RowClassId(row.classId) : row.classId;
+            // A null interface entry has no instance class or fields to partition.
+            string? parentClassId = sourceMember is ClassMember field && row is not ObjectMemberValue { value: null }
+                ? field.RowClassId(row.classId)
+                : row.classId;
             foreach (var child in EnumerateOwnedChildLinks(row, sourceMember))
             {
                 // Inherited children follow the adopted root. Explicit Session
@@ -7641,19 +7657,20 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>Index maintenance chokepoint for a store write at <c>value.id</c>.</summary>
-        private void IndexStoreWrite(NeoValueOwnership ownership, MemberValue value, NeoValueNode? node = null, bool fromSession = false)
+        private void IndexStoreWrite(NeoValueOwnership ownership, MemberValue value, NeoValueNode? node = null, bool fromSession = false, bool fresh = false)
         {
             if (ownership == NeoValueOwnership.Session)
                 NoteOwnSessionRow(value.id);
             IndexCopiedListeners(ownership, value.id, value.copiedChangeListeners);
             NoteEffectRowChange(ownership, value.id, value);
             SyncStoredValueNode(ownership, value, node, fromSession);
-            if (!fromSession || value is ObjectMemberValue or ArrayMemberValue || value.comparer is not null)
+            bool inserted = fromSession || fresh;
+            if (!inserted || value is ObjectMemberValue or ArrayMemberValue || value.comparer is not null)
                 IndexPlacementParent(ownership, value);
-            if (!fromSession || value is ObjectMemberValue)
+            if (!inserted || value is ObjectMemberValue)
                 IndexLookupBindingRow(ownership, value.id, value);
             var (byContainer, byRow) = MembershipMaps(ownership);
-            if (!fromSession && byRow.TryGetValue(value.id, out var previousContainerId)
+            if (!inserted && byRow.TryGetValue(value.id, out var previousContainerId)
                 && previousContainerId != value.containerId)
             {
                 if (byContainer.TryGetValue(previousContainerId, out var previousMembers))
@@ -11047,6 +11064,18 @@ namespace NeoCompose.Runtime
 
         public string SerializeSaveData() => SaveSnapshot().ToString(Formatting.None);
 
+        // Applying a pending set can detach another entry, and a retirement
+        // callback can in turn edit a set. Settle both before taking dirty ids.
+        private void FlushSaveRemovals()
+        {
+            do
+            {
+                SetRemovals?.Flush();
+                FlushRetiredEntries();
+            }
+            while (SetRemovals is not null);
+        }
+
         private JObject SaveSnapshot() => CaptureSave().Serialize();
 
         /// <summary>
@@ -11058,7 +11087,7 @@ namespace NeoCompose.Runtime
             IReadOnlyDictionary<string, HashSet<string>>? listenerOwners = null,
             NeoSaveSynchronizer.DirtyRecords? dirty = null)
         {
-            SetRemovals?.Flush();
+            FlushSaveRemovals();
             var sessionKeysByClass = new Dictionary<string, string[]>();
             foreach (var value in PersistedData.values.Values)
                 if (value is ObjectMemberValue { classId: { Length: > 0 } classId, value: { Count: > 0 } }
@@ -11413,7 +11442,9 @@ namespace NeoCompose.Runtime
                     await synchronizer.WaitForRevisionApplyAsync();
                 // C#'s writes to held cultures mark their rows before the
                 // capture takes the marks (P127 §12.1).
+                FlushRetiredEntries();
                 PublishHeldPayloadWrites(PersistedOwnership);
+                FlushSaveRemovals();
                 if (synchronizer != null)
                     dirty = synchronizer.TakeDirtyRecords();
                 var listenerOwners = forceCapture || PersistedData.serverId is null ? null : synchronizer?.ListenerOwnersForCapture(dirty);

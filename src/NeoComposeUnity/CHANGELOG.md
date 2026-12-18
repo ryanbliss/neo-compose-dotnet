@@ -4,7 +4,8 @@
 
 ## [0.95.0] - 2026-12-17
 
-- With Neo CLI 0.112.0, generated placement results use the NeoScript constructor path. Reading `Ok`, `ErrorCode` or `Message` leaves the result detached. Asking for its row ID still gives it Session storage.
+- Nested scripts and `RunTransaction` now reclaim detached Save entries together. Grid membership updates immediately. Saving flushes pending removals, and entries placed again keep their identities.
+- With Neo CLI 0.113.0, generated placement results use the NeoScript constructor path. Reading `Ok`, `ErrorCode` or `Message` leaves the result detached. Asking for its row ID still gives it Session storage.
 - Regenerate with the new CLI to pick up this optimization.
 - Removing a placed Save object now releases its unclaimed Session fields after the object leaves the layer. Fields still reachable through a Session binding survive.
 

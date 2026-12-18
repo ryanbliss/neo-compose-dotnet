@@ -133,7 +133,9 @@ namespace NeoCompose.Runtime
                 }
                 else
                     PrepareConstructedPlacement(plan, list, entry, localCell, tile, placement, preparedPlan is not null);
-                if (!tile && gridId is not null)
+                if (entry.Local is not null && gridId is not null && !tile && plan.FreshPlacementVersion == plan.Version)
+                    plan.ObjectInsertion = (gridId, layerId, list.value!.id, entryId!);
+                else if (!tile && gridId is not null)
                 {
                     using (ReadCandidate(plan))
                     {
