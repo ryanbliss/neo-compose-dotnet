@@ -40,12 +40,12 @@ namespace NeoCompose.Runtime
         // A view's member views, by key and view type. A class has few and
         // generated accessors read them by literal key, so a scan by
         // reference beats hashing the key and the type.
-        private sealed class StoredView
+        private readonly struct StoredView
         {
             internal readonly string key;
             internal readonly Type type;
-            internal NeoMember? node;
-            internal object view;
+            internal readonly NeoMember? node;
+            internal readonly object view;
 
             internal StoredView(string key, Type type, NeoMember? node, object view)
             {
@@ -56,7 +56,8 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private List<StoredView>? storedViews;
+        // Store entries together so each view does not need its own cache object.
+        private StoredView[]? storedViews;
         private bool isClassDefaultReference;
         // Minted on first use: only an animated view without a row needs it.
         private string? animationWrapperIdentity;
@@ -391,11 +392,9 @@ namespace NeoCompose.Runtime
         protected bool TryGetStoredView<TView>(
             string key, NeoMember member, out TView view) where TView : class
         {
-            if (FindStoredView(key, typeof(TView)) is { } cached
-                && ReferenceEquals(cached.node, member)
-                && !member.isDisposed)
+            if (FindStoredView(key, typeof(TView), member) is { } cached && !member.isDisposed)
             {
-                view = (TView)cached.view;
+                view = (TView)cached;
                 return true;
             }
             view = null!;
@@ -409,35 +408,31 @@ namespace NeoCompose.Runtime
             return view;
         }
 
-        private StoredView? FindStoredView(string key, Type type)
+        private object? FindStoredView(string key, Type type, NeoMember? member)
         {
-            if (storedViews is null)
+            if (storedViews is not { } entries)
                 return null;
-            for (int i = 0; i < storedViews.Count; i++)
+            foreach (ref readonly var entry in entries.AsSpan())
             {
-                StoredView entry = storedViews[i];
-                if (ReferenceEquals(entry.key, key) && ReferenceEquals(entry.type, type))
-                    return entry;
-            }
-            // A key built at runtime matches by value.
-            for (int i = 0; i < storedViews.Count; i++)
-            {
-                StoredView entry = storedViews[i];
-                if (ReferenceEquals(entry.type, type) && entry.key == key)
-                    return entry;
+                if (ReferenceEquals(entry.node, member) && ReferenceEquals(entry.type, type) && entry.key == key)
+                    return entry.view;
             }
             return null;
         }
 
         private void StoreView(string key, Type type, NeoMember? member, object view)
         {
-            if (FindStoredView(key, type) is { } entry)
+            var entries = storedViews ??= new StoredView[1];
+            int index = 0;
+            while (index < entries.Length && entries[index].key is not null
+                && !(ReferenceEquals(entries[index].type, type) && entries[index].key == key))
+                index++;
+            if (index == entries.Length)
             {
-                entry.node = member;
-                entry.view = view;
-                return;
+                Array.Resize(ref entries, entries.Length * 2);
+                storedViews = entries;
             }
-            (storedViews ??= new List<StoredView>()).Add(new StoredView(key, type, member, view));
+            entries[index] = new StoredView(key, type, member, view);
         }
 
         /// <summary>A pending view's List member, reading its slot until the owner attaches.</summary>
@@ -473,9 +468,9 @@ namespace NeoCompose.Runtime
         protected bool TryGetDetachedView<TView>(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TView? view)
             where TView : class
         {
-            if (FindStoredView(key, typeof(TView)) is { node: null } cached)
+            if (FindStoredView(key, typeof(TView), null) is { } cached)
             {
-                view = (TView)cached.view;
+                view = (TView)cached;
                 return true;
             }
             view = null;
@@ -525,7 +520,7 @@ namespace NeoCompose.Runtime
             if (isDisposed)
                 return;
             isDisposed = true;
-            storedViews?.Clear();
+            storedViews = null;
             // A pending view has no node, and disposing it must not make rows.
             if (nodeStore is null)
             {
@@ -585,7 +580,7 @@ namespace NeoCompose.Runtime
                     $"Cannot retarget generated value '{NeoDiagnostic.NameOf(this)}' to non-class member '{member.id}'.");
             }
 
-            storedViews?.Clear();
+            storedViews = null;
             if (previous is not null)
             {
                 previous.OnDisposed -= HandleNodeDisposed;

@@ -9604,6 +9604,10 @@ namespace NeoCompose.Runtime
         internal static string NewRowId()
         {
             long count = System.Threading.Interlocked.Increment(ref rowIdCount);
+            return IdAt(count);
+        }
+        private static string IdAt(long count)
+        {
             return string.Create(36, count, static (id, value) =>
             {
                 RowIdHead.AsSpan().CopyTo(id);
@@ -9837,7 +9841,7 @@ namespace NeoCompose.Runtime
             return resolved;
         }
 
-        private static RuntimeClassPlan ResolveRuntimeClassPlan(
+        internal static RuntimeClassPlan ResolveRuntimeClassPlan(
             NeoClient client,
             string classId,
             IReadOnlyDictionary<string, NeoGenericEnvEntry>?

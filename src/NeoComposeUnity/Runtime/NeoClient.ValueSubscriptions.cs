@@ -221,7 +221,7 @@ namespace NeoCompose.Runtime
                             StageOwnedRemoval(plan, NeoValueOwnership.Save, entry.Key, entry.Value, false);
                     }
                     if (plan.Rows.Count != 0)
-                        plan.Commit();
+                        PublishRetirements(plan);
                 }
                 catch
                 {
@@ -243,6 +243,64 @@ namespace NeoCompose.Runtime
             }
         }
 
+
+        private void PublishRetirements(NeoWritePlan plan)
+        {
+            if (OnSaveValueChanged != null || !ReadsUnobserved || !CommitsLeavesDirectly || hasListenerSources
+                || plan.Bindings.Count != 0 || plan.ListenerEntries != null || plan.ListenerMoves != null
+                || plan.ConstructionBindings != null || plan.LocalSelections != null || plan.HeldBy != null)
+            {
+                plan.Commit();
+                return;
+            }
+            // The removed roots have already left their grids. Their owned
+            // overrides and virtual defaults can retire as one set.
+            foreach (var pair in plan.Rows)
+                if (pair.Value != null || pair.Key.ownership != NeoValueOwnership.Save
+                    || values.ContainsKey(pair.Key.id))
+                {
+                    plan.Commit();
+                    return;
+                }
+            NoteDepartures(plan);
+            var retired = RentIdSet();
+            try
+            {
+                foreach (var pair in plan.Rows)
+                    if (virtualValueIdsByRoot.TryGetValue(pair.Key.id, out var children))
+                        foreach (var child in children)
+                            if (nodesByValueId.ContainsKey(child) || generatedValuesByValueId.ContainsKey(child))
+                                retired.Add(child);
+                foreach (var pair in plan.Rows)
+                {
+                    saveData.values.Remove(pair.Key.id);
+                    IndexStoreRemove(pair.Key.ownership, pair.Key.id);
+                }
+                plan.MarkInstalled();
+                PersistedData.updatedAt = Json.NeoTimestamp.Now();
+                foreignWriteRevision = ++WriteRevision;
+                DisposeWrappersTouchingRows(retired);
+                foreach (var pair in plan.Rows)
+                    if (virtualFootprintByRoot.ContainsKey(pair.Key.id))
+                        ClearVirtualInstanceRoot(pair.Key.id);
+
+                InvalidateGetterMemoForRows(plan.Rows.Keys);
+                plan.RetiredOutsideGrid = true;
+                OnWritableValuesPublished?.Invoke(plan.Rows.Keys, plan);
+                plan.NotifyCommitted();
+                OnWritableValuesChanged?.Invoke(plan.Rows.Keys);
+                foreach (var pair in plan.Rows)
+                {
+                    NotifyWritableValueChanged(pair.Key.ownership, pair.Key.id, membershipChanged: false, plan: plan);
+                }
+                plan.NotifyCompleted();
+            }
+            finally
+            {
+                ReturnIdSet(retired);
+            }
+
+        }
         private void BeginWorldWrites()
         {
             HoldGetterChanges();

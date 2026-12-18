@@ -142,6 +142,36 @@ namespace NeoCompose.Runtime
             }
         }
 
+        internal static object? RunInnerBlock(NeoClient client, FunctionWithReturnType body, NeoScriptScope scope,
+            NSGetterEvaluator.Context ctx, NeoScriptExecutionOptions options, NeoScriptTerminalNormalizer terminal)
+        {
+            ValidateBodyForExecution(body, client);
+            ctx.trace.Push(body);
+            try
+            {
+                var r = CallbackExpression(body) is Pointer expression ?
+                    ReturnResult(Eval(expression, scope, ctx), body.typeInfo, ctx) :
+                    ExecuteImmediateBlock(client, body.instructions, body.typeInfo, scope, ctx, options, ctx);
+                if (r.IsFailed)
+                    throw r.Failure!;
+                if (r.IsPaused || r.IsBreak || r.IsContinue)
+                    throw new NSGetterRuntimeError("Unexpected control transfer");
+                return terminal(r, ctx).ReturnValue;
+            }
+            catch (Exception error)
+            {
+                Exception failure = NSGetterEvaluator.NormalizeError(error, ctx);
+                ctx.trace.Attach(failure);
+                if (failure is NSGetterRuntimeError scriptError)
+                    ctx.allocationTracker.MarkEscaped(scriptError.Payload.Value, ctx);
+                throw failure;
+            }
+            finally
+            {
+                ctx.trace.Pop();
+            }
+        }
+
         /// <summary>
         /// <see cref="Execute"/> for a body whose
         /// <see cref="FunctionWithReturnType.returnExpression"/> is set, on a
@@ -2732,6 +2762,13 @@ namespace NeoCompose.Runtime
             {
                 foreach (Variable binding in instruction.bindings)
                 {
+                    if (binding.pointer is VariablePointer variable && scope.ReadObject(variable) is NeoScriptObject { privateCache: not null } attached &&
+                        !scope.MaterializesRoot && !client.HasPendingScriptWrites && client.ReadsUnobserved && attached.privateRevision == client.NodeRevision &&
+                        attached.tracker == ctx.allocationTracker && attached.trackerGeneration == attached.tracker.Generation)
+                    {
+                        scope.SetEvaluationValue(binding, attached, 0);
+                        continue;
+                    }
                     object? value = EvaluateLocal(binding.pointer, binding.id, scope, ctx, out double number);
                     CoerceLocalNumeric(ref value, ref number, binding.typeInfo, ctx);
                     value = NSGetterEvaluator.DeclaredRuntimeSet(value, binding.typeInfo, ctx);
@@ -2798,6 +2835,13 @@ namespace NeoCompose.Runtime
                 NSGetterEvaluator.AssertNotSorting(Eval(writeTarget.pointer, scope, ctx), ctx);
             if (writeTarget.pointer is KeyOfPointer keyOfPointer)
             {
+                if (assigned is NeoVector3Value vector && keyOfPointer.keyOf.pointer is VariablePointer variableTarget &&
+                    NSGetterEvaluator.PlacementLocal(scope.ReadObject(variableTarget)) is { privateCache: not null } local &&
+                    writeTarget.writability is WritabilityKind.Session or WritabilityKind.Local or WritabilityKind.Save or WritabilityKind.Runtime &&
+                    keyOfPointer.keyOf.key is ValuePointer literal && Eval(literal, scope, ctx) is "Position" &&
+                    local.tracker == ctx.allocationTracker && local.trackerGeneration == local.tracker.Generation &&
+                    client.TryMoveRecent(local, vector))
+                    return;
                 object? receiver;
                 if (client.PendingScriptWrites is { HasCollections: true } && WritesStorage(writeTarget))
                 {
@@ -4312,6 +4356,12 @@ namespace NeoCompose.Runtime
                     return null;
                 }
             }
+            if (pointer.receiver.IsStatic && pointer.interfaceMember == null && pointer.receiver.staticConstruction == null &&
+                pointer.staticConstruction == null && pointer.resolvedTargets is { receiverClassId: null, nativeFunction: { intrinsic: true } } cached &&
+                ReferenceEquals(cached.schemaResolution, client.SchemaResolution) &&
+                (cached.memberId == NeoRandomContract.Value && pointer.args.Length == 0 ||
+                 cached.memberId == NeoRandomContract.RangeFloat && pointer.args.Length == 2))
+                return NSGetterEvaluator.StaticRandom(cached.memberId, pointer.args, scope, ctx);
             if (NSGetterEvaluator.TryComparerPointer(pointer, receiver, scope, ctx, out object? comparerResult))
                 return comparerResult;
             if (NSGetterEvaluator.TryCollectionCall(pointer.interfaceMember, receiver, pointer.args, scope, ctx, out object? collectionResult))
@@ -4329,6 +4379,12 @@ namespace NeoCompose.Runtime
                 implementation: implementation);
             if (target?.function is { } resolved)
             {
+                if (options is { AllowDeferredFunctionCalls: false, immediateHandlers: not null } && resolved.CanRunInline &&
+                    ReferenceEquals(ctx.expressionHandlers, options.immediateHandlers) && pointer.receiver.staticConstruction == null &&
+                    pointer.interfaceConstruction == null && pointer.staticConstruction == null &&
+                    pointer.interfaceMember == null && (receiver != null || resolved.IsStatic) && ctx.staticConstruction == null && ctx.interfaceConstruction == null &&
+                    ReferenceEquals(client.ActiveScriptContext, ctx) && ctx.allocationTracker.ActiveExecutionCount != 0)
+                    return NeoNSFunctionRuntime.RunInner(client, resolved, receiver, scope, ctx, options, pointer);
                 bool deferred = resolved.Deferred;
                 if (deferred && options?.AllowDeferredFunctionCalls != true)
                 {
@@ -4363,6 +4419,13 @@ namespace NeoCompose.Runtime
                 }
                 return nested.ReturnValue;
             }
+            return InvokeNative(client, pointer, scope, ctx, options, resumeKey, receiver, target);
+        }
+
+        private static object? InvokeNative(NeoClient client, CallFunctionPointer pointer, NeoScriptScope scope,
+            NSGetterEvaluator.Context ctx, NeoScriptExecutionOptions? options, string resumeKey,
+            object? receiver, NSGetterEvaluator.CallSiteTarget? target)
+        {
             object?[] args = NSGetterEvaluator.RentArguments(pointer);
             try
             {
@@ -6099,7 +6162,8 @@ namespace NeoCompose.Runtime
 
         private static void PrepareWrite(NeoClient client, Action<NeoWritePlan> prepare, NeoWritePlan? preparedPlan = null)
         {
-            var plan = preparedPlan ?? new NeoWritePlan(client);
+            using var immediate = preparedPlan == null ? new NeoWritePlan.Immediate(client) : default;
+            var plan = preparedPlan ?? immediate.Plan;
             try
             {
                 using (client.ReadCandidate(plan))

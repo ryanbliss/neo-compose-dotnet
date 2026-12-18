@@ -11,6 +11,7 @@ namespace NeoCompose.Runtime
 {
     public sealed class NeoScriptGridQueries
     {
+        internal void Advance() => changeEpoch++;
         private readonly NeoClient client;
         private readonly Dictionary<string, INeoTileGridContent> contentByGrid = new();
         private readonly Dictionary<(string grid, string layer, NeoValueOwnership ownership), object> layerViews = new();
@@ -136,6 +137,15 @@ namespace NeoCompose.Runtime
             }
             // Direct stored-row invocation may precede access through generated grid content.
             // Resolve its owning grid once; subsequent calls use the placement/cache binding.
+            if (client.IndexedGridOf(receiverId, out _) is string gridId && contentByGrid.TryGetValue(gridId, out content)
+                && content.Primitive.LookupCache.TryGetIndexedObject(receiverId, out var layerId, out var found))
+            {
+                Bind(receiverId, gridId, layerId!, found!.InstanceId);
+                var direct = placements[receiverId];
+                if (HoldPlacement(direct, content))
+                    return Remember(receiverId, direct);
+                placements.Remove(receiverId);
+            }
             string current = receiverId;
             var visited = new HashSet<string>();
             while (visited.Add(current))

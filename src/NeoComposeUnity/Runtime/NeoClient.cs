@@ -1476,9 +1476,7 @@ namespace NeoCompose.Runtime
             var shared = sharedEvaluationContext;
             if (shared is null)
                 return;
-            NeoScript.NSGetterEvaluator.EvictCachedRow(shared, NeoValueOwnership.Save, valueId);
-            NeoScript.NSGetterEvaluator.EvictCachedRow(shared, NeoValueOwnership.Session, valueId);
-            NeoScript.NSGetterEvaluator.EvictCachedRow(shared, NeoValueOwnership.User, valueId);
+            NeoScript.NSGetterEvaluator.EvictAllStores(shared, valueId);
         }
 
         internal void BeginAnimationFrame() => animationFrameDepth++;
@@ -6535,7 +6533,9 @@ namespace NeoCompose.Runtime
         private string? ClassChildValueId(ObjectMemberValue row, string schemaKey)
         {
             string? childId = null;
-            row.value?.TryGetValue(schemaKey, out childId);
+            if (row.inlineFields is not null)
+                MaterializePrivate(row, schemaKey);
+            row.Materialized?.TryGetValue(schemaKey, out childId);
             if (string.IsNullOrWhiteSpace(childId)
                 && !TryGetConstructorSettledAggregateChildValueId(
                     row,
@@ -7659,6 +7659,8 @@ namespace NeoCompose.Runtime
         /// <summary>Index maintenance chokepoint for a store write at <c>value.id</c>.</summary>
         private void IndexStoreWrite(NeoValueOwnership ownership, MemberValue value, NeoValueNode? node = null, bool fromSession = false, bool fresh = false)
         {
+            if (ownership == NeoValueOwnership.Save && pendingFields.Count != 0 && pendingFields.TryGetValue(value.id, out var old) && !ReferenceEquals(old, value))
+                pendingFields.Remove(value.id);
             if (ownership == NeoValueOwnership.Session)
                 NoteOwnSessionRow(value.id);
             IndexCopiedListeners(ownership, value.id, value.copiedChangeListeners);
@@ -7690,6 +7692,8 @@ namespace NeoCompose.Runtime
         /// <summary>Index maintenance chokepoint for a store removal at <paramref name="id"/>.</summary>
         private void IndexStoreRemove(NeoValueOwnership ownership, string id, MemberValue? transferred = null)
         {
+            if (ownership == NeoValueOwnership.Save && pendingFields.Count != 0)
+                pendingFields.Remove(id);
             IndexCopiedListeners(ownership, id, null);
             RemoveListenerDefault(ownership, id);
             NoteEffectRowChange(ownership, id, null);
@@ -8519,6 +8523,7 @@ namespace NeoCompose.Runtime
 
             var candidates = new List<string>();
             AddBoundValueCandidates(sessionData.values.Values, schemaKeys, candidates);
+            MaterializePlacedFields();
             AddBoundValueCandidates(saveData.values.Values, schemaKeys, candidates);
             AddBoundValueCandidates(userSource.userData.values.Values, schemaKeys, candidates);
             AddBoundValueCandidates(data.values.Values, schemaKeys, candidates);
@@ -11062,6 +11067,42 @@ namespace NeoCompose.Runtime
             return save;
         }
 
+        internal readonly Dictionary<string, ObjectMemberValue> pendingFields = new();
+        internal void MaterializePrivate(ObjectMemberValue obj, string? key = null)
+        {
+            if (obj.inlineFields is not { } pending || !saveData.values.TryGetValue(obj.id, out var current)
+                || !ReferenceEquals(current, obj))
+                return;
+            int before = obj.Materialized!.Count;
+            if (pending.Expand(this, obj, key))
+            {
+                pendingFields.Remove(obj.id);
+                obj.inlineFields = null;
+                IndexLookupBindingRow(NeoValueOwnership.Save, obj.id, obj);
+            }
+            if (obj.Materialized.Count != before)
+                IndexPlacementParent(NeoValueOwnership.Save, obj);
+        }
+        internal void InstallPrivate(NeoValueOwnership owner, MemberValue row)
+        {
+            if (owner == NeoValueOwnership.Save && row.containerId == null && row.comparer == null
+                && !hasListenerSources && row.copiedChangeListeners == null
+                && !valueNodes.ContainsKey(row.id) && !writableValueSubscriptions.ContainsKey(row.id)
+                && (row is not ObjectMemberValue obj || obj.inlineFields != null && obj.Materialized!.Count == 0)
+                && row is not ArrayMemberValue { value: { Length: > 0 } })
+            {
+                saveData.values.Add(row.id, row);
+                NoteEffectRowChange(owner, row.id, row);
+                if (!suppressLiveAutoCommit && loader is NeoSaveSynchronizer live)
+                    live.MarkDirtyValue(row.id, null);
+                NodeRevision++;
+                return;
+            }
+            StoreWritableValue(owner, row);
+            if (!suppressLiveAutoCommit && owner == NeoValueOwnership.Save && loader is NeoSaveSynchronizer sync)
+                sync.MarkDirtyValue(row.id, null);
+        }
+
         public string SerializeSaveData() => SaveSnapshot().ToString(Formatting.None);
 
         // Applying a pending set can detach another entry, and a retirement
@@ -11074,6 +11115,19 @@ namespace NeoCompose.Runtime
                 FlushRetiredEntries();
             }
             while (SetRemovals is not null);
+            MaterializePlacedFields();
+        }
+
+        private void MaterializePlacedFields()
+        {
+            while (pendingFields.Count != 0)
+            {
+                foreach (var obj in new List<ObjectMemberValue>(pendingFields.Values))
+                {
+                    MaterializePrivate(obj);
+                    pendingFields.Remove(obj.id);
+                }
+            }
         }
 
         private JObject SaveSnapshot() => CaptureSave().Serialize();
@@ -11345,6 +11399,7 @@ namespace NeoCompose.Runtime
             {
                 var plan = new NeoWritePlan(this, incoming.requiredSaveFormatRevision ?? NeoSaveFormat.LegacyRevision);
                 var changedValueIds = new HashSet<string>(System.StringComparer.Ordinal);
+                MaterializePlacedFields();
                 foreach (string id in persistedValues.Keys)
                 {
                     if (rows.ContainsKey(id))

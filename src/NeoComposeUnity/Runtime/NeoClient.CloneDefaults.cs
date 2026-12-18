@@ -60,6 +60,7 @@ namespace NeoCompose.Runtime
         // A flat authored recipe already has its resolved fields. With no
         // nested ownership, generic placement or listeners, the only work is
         // to give the root and each independent field a new identity.
+        private readonly Dictionary<string, FlatClone> immutableCopies = new();
         private FlatClone? CloneFlatAsset(string id, ClassMember declaration)
         {
             const NeoValueOwnership asset = NeoValueOwnership.Asset;
@@ -77,11 +78,30 @@ namespace NeoCompose.Runtime
                 || ResolveClassNode(classId) is { DeclaresParam: true } or { Tracked: true }
                 || identitySensitiveExpansionRoots.Contains(id) || IsAuthoredPartialValue(id))
                 return null;
+            if (!hasListenerSources && authoredListenerRoots.Count == 0 && PersistedData.changeListeners is not { Count: > 0 }
+                && immutableCopies.TryGetValue(id, out var cached) && ReferenceEquals(cached.Source, source)
+                && cached.Declaration.id == declaration.id && cached.Fields.Length == fields.Count)
+            {
+                if (cached.Inputs != null)
+                    foreach (string input in cached.Inputs)
+                        if (!data.values.ContainsKey(input) || sessionValues.ContainsKey(input))
+                            return null;
+                return cached;
+            }
             foreach (var link in EnumerateConstructorSettledAggregateLinks(source, declaration))
                 return null;
+            bool cacheable = true;
+            List<string>? inputs = null;
             foreach (var input in EnumerateTypedConstructorReferences(source, NeoValueOwnership.Session))
+            {
+                // Aggregate inputs can acquire new owned rows between copies.
+                if (input.type.type is MemberKind.List or MemberKind.Set or MemberKind.Dictionary || TupleTypeInfo.From(input.type) != null)
+                    cacheable = false;
+                else
+                    (inputs ??= new()).Add(input.id);
                 if (!data.values.ContainsKey(input.id) || sessionValues.ContainsKey(input.id))
                     return null;
+            }
             string root = authoredListenerRoots.Count == 0 && PersistedData.changeListeners is not { Count: > 0 }
                 ? id : ListenerBindingRoot(id, asset);
             if (HasInheritedListenerSlots(root, id, asset)
@@ -91,7 +111,7 @@ namespace NeoCompose.Runtime
 
             // All children are direct virtual fields of this one root. Their
             // recorded identities already give the inputs to ClonedGraphId.
-            var snapshot = new FlatClone(source, fields.Count);
+            var snapshot = new FlatClone(source, fields.Count) { Declaration = declaration };
             int index = 0;
             foreach (var field in fields)
             {
@@ -108,6 +128,9 @@ namespace NeoCompose.Runtime
                     return null;
                 snapshot.Fields[index++] = (field.Key, identity, child);
             }
+            snapshot.Inputs = inputs;
+            if (cacheable)
+                immutableCopies[id] = snapshot;
             return snapshot;
         }
 
@@ -115,6 +138,8 @@ namespace NeoCompose.Runtime
         // answers. Each materialization owns its ids and mutable rows.
         internal sealed class FlatClone
         {
+            internal List<string>? Inputs;
+            internal ClassMember Declaration = null!;
             internal readonly ObjectMemberValue Source;
             internal readonly (string key, string identity, MemberValue value)[] Fields;
 
@@ -122,6 +147,36 @@ namespace NeoCompose.Runtime
             {
                 Source = source;
                 Fields = new (string, string, MemberValue)[count];
+            }
+
+            internal ObjectMemberValue Begin(NeoClient client, string id)
+            {
+                if (client.HasReplayCollision(id))
+                    throw new InvalidOperationException($"Clone identity '{id}' is already in use.");
+                var copy = (ObjectMemberValue)client.FreshCopy(Source, id, clonedSpine: false);
+                copy.inlineFields = new NeoGeneratedTypesSupport.InlinePlacement { client = client, clone = this };
+                return copy;
+            }
+
+            internal bool Expand(NeoClient client, ObjectMemberValue parent, string? requested,
+                NeoValueOwnership store = NeoValueOwnership.Save)
+            {
+                foreach (var field in Fields)
+                {
+                    if (requested != null ? field.key != requested : parent.Materialized!.ContainsKey(field.key))
+                        continue;
+                    var id = VirtualValueId(parent.id, field.identity);
+                    if (client.HasReplayCollision(id))
+                        throw new InvalidOperationException($"Clone identity '{id}' is already in use.");
+                    var child = client.FreshCopy(field.value, id, clonedSpine: true);
+                    var member = NeoGeneratedTypesSupport.ResolveRuntimeClassPlan(client, parent.classId!).membersBySchemaKey[field.key];
+                    child.mapKey = client.ResolveCreatedValueMapKey(member, parent.mapKey, parent.classId);
+                    client.InstallPrivate(client.ChildOwnership(member, store), child);
+                    parent.Materialized!.Add(field.key, id);
+                    if (requested != null)
+                        break;
+                }
+                return parent.Materialized!.Count == Fields.Length;
             }
 
             internal ObjectMemberValue Stage(NeoClient client, List<MemberValue> rows)

@@ -905,6 +905,7 @@ namespace NeoCompose.Runtime
     /// </summary>
     internal sealed class NeoObjectPlacementRecord
     {
+        internal HashSet<string>? placementDependencies;
         public NeoObjectPlacementRecord(
             string instanceId,
             Vector2Int cell,
@@ -995,6 +996,7 @@ namespace NeoCompose.Runtime
 
         // The placement graph owns a link for the lifetime of its list slot.
         // Cache the declaration only. The effective store can still change.
+        internal NeoMemberListWritable? PlacedObjects;
         internal ListMember? Collection;
 
         public string LinkValueId
@@ -1481,6 +1483,14 @@ namespace NeoCompose.Runtime
             if (target is null)
                 return NeoPlacementOutcome.Error(ambiguous ? "tile-grid-layer-link-ambiguous" : "tile-grid-layer-link-missing",
                     $"Grid '{GridValueId}' requires an unambiguous direct link for layer '{layerId}'.");
+            if (!tile && entry.Local is { } local && aliasContext is not null && LookupCache.Lifecycle is null &&
+                target.PlacedObjects is { isDisposed: false, ownership: NeoValueOwnership.Save } list && list.value?.id == target.ListValueId &&
+                list.IsUnordered && list.value.value is { Length: 0 } && client.ChildOwnership(list.EntryMember, list.ownership) == list.ownership &&
+                client.ResolveValueRow(GridValueId, ref gridNode)?.classId is string gridClass &&
+                client.InternalRecordRelations.HasTarget(InternalRecordRelationKinds.WorldGridObjectImport, gridClass, local.plan.classId) &&
+                client.InternalRecordRelations.HasTarget(InternalRecordRelationKinds.WorldObjectCompatibleLayer, local.plan.classId, layerId) &&
+                client.PlaceInline(LookupCache, layerId, list, local, cell, aliasContext))
+                return NeoPlacementOutcome.Success();
             var link = ResolveGeneratedClassValue(target.LinkValueId)
                 ?? throw new NeoScript.NSGetterRuntimeError("Layer placement requires a class value with an identity.");
             NeoValueOwnership? overlay = null;
@@ -1491,7 +1501,10 @@ namespace NeoCompose.Runtime
                 if (ownership == NeoValueOwnership.Asset)
                     overlay = overlayOwnership ?? (this is NeoTileGridPrimitive writable ? writable.WriteOwnership : NeoValueOwnership.Save);
             }
-            return client.TryPlaceLayerEntry(link, cell, entry, tile, overlay, aliasContext: aliasContext);
+            var outcome = client.TryPlaceLayerEntry(link, cell, entry, tile, overlay, aliasContext: aliasContext);
+            if (outcome.Ok && !tile && entry.Local != null)
+                target.PlacedObjects = link.WritableBackingNode.Get<NeoMemberList>("Objects") as NeoMemberListWritable;
+            return outcome;
         }
 
         internal string ResolveGeneratedClassId(Type generatedType)

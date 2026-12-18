@@ -56,6 +56,7 @@ namespace NeoCompose.Runtime
         internal HashSet<string>? PromotedRows;
         internal int DetachedMoveVersion = -1;
         internal int FreshPlacementVersion = -1;
+        internal bool RetiredOutsideGrid;
         internal bool ReclaimingEntries;
         // Collections most writes never fill are allocated on first use.
         internal HashSet<string>? UnchangedValueIds;
@@ -1169,6 +1170,83 @@ namespace NeoCompose.Runtime
                     StageConstructorDependencies(plan, root);
         }
 
+        // A numeric override can live in a nested component. Only follow
+        // declared ownership through plain records in this same expansion.
+        // Tiles anywhere on this path require full placement validation.
+        private bool WithinObject(VirtualClassPlacement field)
+        {
+            string root = field.rootId;
+            for (int depth = 0; field.parentValueId != root; depth++)
+            {
+                if (depth >= 16 || !virtualValues.TryGetValue(field.parentValueId, out var parent)
+                    || parent.row is not ObjectMemberValue { classId: string type }
+                    || WorldKinds(type).Length != 0 || saveData.values.ContainsKey(field.parentValueId)
+                    || !virtualClassPlacementByChildId.TryGetValue(field.parentValueId, out var next)
+                    || next.rootId != root || next.ownership != NeoValueOwnership.Save)
+                    return false;
+                field = next;
+            }
+            return true;
+        }
+
+        private bool TryWorldEdit(NeoWritePlan plan)
+        {
+            if (worldDepth == 0 || !ReadsUnobserved || hasListenerSources || plan.Rows.Count != 1 || plan.Bindings.Count != 0
+                || plan.BaseRevision != WriteRevision || !CommitsLeavesDirectly
+                || plan.HeldBy != null || plan.LocalSelections != null || plan.ListenerEntries != null
+                || plan.ListenerMoves != null || plan.ConstructionBindings != null || plan.ObjectInsertion != null)
+                return false;
+            var cursor = plan.Rows.GetEnumerator();
+            cursor.MoveNext();
+            var entry = cursor.Current;
+            if (entry.Key.ownership != NeoValueOwnership.Save || plan.IsSilent(entry.Key) || entry.Value is not { } row || row.IsRemoved)
+                return false;
+            bool detach = plan.DetachedObjects != null;
+            if (!detach && (!plan.StagesOnlyLeaves || row is not NumberMemberValue || row.containerId != null
+                || !virtualClassPlacementByChildId.TryGetValue(row.id, out var field)
+                || field.ownership != NeoValueOwnership.Save || !WithinObject(field)
+                || !saveData.values.TryGetValue(field.rootId, out var parent) || !HasWorldKind(parent.classId, "object")
+                || PlacementGraphReads(row.id)))
+                return false;
+            if (!TryGetValue(NeoValueOwnership.Save, row.id, out MemberValue? previous) || previous.GetType() != row.GetType())
+                return false;
+            if (detach)
+            {
+                if (previous.containerId == null || previous is not ObjectMemberValue prior || row is not ObjectMemberValue next
+                    || !ReferenceEquals(prior.Materialized, next.Materialized) || values.ContainsKey(row.id)
+                    || !Detaches(plan, row.id, row) || row.containerId != null
+                    || previous.classId != row.classId || previous.mapKey != row.mapKey)
+                    return false;
+                bool known = false;
+                if (IndexedGridOf(row.id, out _) is string grid &&
+                    (plan.PlacementGridId == null || plan.PlacementGridId == grid))
+                    known = gridLookupCaches[grid].DetachOne(plan, row.id, previous.containerId);
+                if (!known)
+                    using (ReadCandidate(plan))
+                        if (!TryValidateCachedObjectRemoval(plan))
+                            return false;
+            }
+            else if (previous.containerId != null || previous.IsRemoved || previous.classId != row.classId || previous.comparer != null || row.comparer != null)
+                return false;
+            else if (!plan.HasExplicitPartition(entry.Key))
+                StampMapKeyForWrite(NeoValueOwnership.Save, row);
+            NoteDepartures(plan);
+            StoreWritableValue(NeoValueOwnership.Save, row);
+            PersistedData.updatedAt = NeoTimestamp.Now();
+            plan.MarkInstalled();
+            WriteRevision++;
+            foreignWriteRevision = WriteRevision;
+            InvalidateGetterMemoForRow(row.id);
+            if (detach)
+                InvalidateGetterMemoForRow(previous.containerId!);
+            plan.NotifyCommitted();
+            NotifyWritableValueChanged(NeoValueOwnership.Save, row.id, plan.ChangedField(entry.Key), membershipChanged: false, plan: plan);
+            if (detach)
+                RaiseContainerChanged(NeoValueOwnership.Save, previous.containerId!, plan);
+            plan.NotifyCompleted();
+            return true;
+        }
+
         internal void CommitWritePlan(NeoWritePlan plan)
         {
             bool held = scriptWriteBatch is not null;
@@ -1176,7 +1254,7 @@ namespace NeoCompose.Runtime
                 commitsUnderScriptBatch++;
             try
             {
-                if (!TryCommitLeaves(plan))
+                if (!TryWorldEdit(plan) && !TryCommitLeaves(plan))
                     CommitPreparedPlan(plan);
             }
             catch

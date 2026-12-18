@@ -192,10 +192,32 @@ namespace NeoCompose.Runtime
                     Array.Empty<NeoGeneratedTypesSupport.RuntimeConstructorField>());
                 NeoGeneratedTypesSupport.CacheResolvedSite(ctx.client, ResultSite, resolved);
             }
+            // The stock result forwards its three arguments unchanged. Authored
+            // bodies and computed initializers still run their full construction.
+            static bool Forwards(NeoGeneratedTypesSupport.DetachedSlot slot, string parameter) =>
+                slot.initializer?.compiled?.instructions is { Length: 1 } body &&
+                body[0] is ReturnInstruction { pointer: VariablePointer variable } && variable.variableId == parameter;
             object?[] arguments = resolved.NewArgumentValues();
-            arguments[resolved.argumentPositions[0]] = result.Ok;
+            arguments[resolved.argumentPositions[0]] = NSGetterEvaluator.Box(result.Ok);
             arguments[resolved.argumentPositions[1]] = result.ErrorCode;
             arguments[resolved.argumentPositions[2]] = result.Message;
+            if (!ctx.client.IsReplayingVirtualInstance && !ctx.client.IsPreparingVariant &&
+                resolved.metadata.DetachedPlan(ctx.client, resolved.classTypeInfo.classId) is { slots: { Length: 3 } } plan &&
+                resolved.link.record is { action: { instructions: { Length: 0 } }, argumentTypes: { Length: 3 } } record &&
+                plan.slotByKey.TryGetValue("Ok", out int ok) && plan.slotByKey.TryGetValue("ErrorCode", out int code) &&
+                plan.slotByKey.TryGetValue("Message", out int message) &&
+                resolved.argumentPositions[0] == 0 && resolved.argumentPositions[1] == 1 && resolved.argumentPositions[2] == 2 &&
+                Forwards(plan.slots[ok], "__arg_0__") && Forwards(plan.slots[code], "__arg_1__") && Forwards(plan.slots[message], "__arg_2__"))
+            {
+                var response = new NeoScriptObject(ctx.client, plan, ctx.allocationTracker) { constructorArgs = arguments, constructor = record };
+                response.Slot(ok) = arguments[resolved.argumentPositions[0]];
+                response.Slot(code) = result.ErrorCode;
+                response.Slot(message) = result.Message;
+                response.MarkWritten(ok);
+                response.MarkWritten(code);
+                response.MarkWritten(message);
+                return response;
+            }
             return NSGetterEvaluator.ConstructDeclared(resolved, arguments,
                 Array.Empty<NeoGeneratedTypesSupport.RuntimeConstructorField>(), ctx,
                 evaluateFieldValues: null, replayContext: false)!;

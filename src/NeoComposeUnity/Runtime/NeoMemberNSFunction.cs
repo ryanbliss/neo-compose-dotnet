@@ -467,6 +467,7 @@ namespace NeoCompose.Runtime
             HasGenericSignature = NeoNSFunctionRuntime.ContainsGeneric(ReturnTypeInfo)
                 || Array.Exists(ArgumentTypes, NeoNSFunctionRuntime.ContainsGeneric);
             GenericParams = signature.GenericParams;
+            CanRunInline = HasParameterSlots && !Deferred && action.generator == null && !IsExtension && GenericParams == null && !HasGenericSignature;
             DefaultTypeArguments = NeoFunctionTypeArguments.Defaults(GenericParams);
         }
 
@@ -522,6 +523,7 @@ namespace NeoCompose.Runtime
         // Receiver-bound generics are a property of the signature, not the call.
         internal readonly bool HasParameterSlots;
         internal readonly bool IsExtension;
+        internal readonly bool CanRunInline;
         internal bool HasGenericSignature
         {
             get;
@@ -737,6 +739,38 @@ namespace NeoCompose.Runtime
                 args,
                 ctx,
                 options);
+        }
+
+        internal static object? RunInner(NeoClient client, NeoResolvedNSFunction function, object? receiver, NeoScriptScope caller,
+            NSGetterEvaluator.Context ctx, NeoScriptExecutionOptions options, CallFunctionPointer site)
+        {
+#if NEO_COMPOSE_PROFILING
+            using var sample = function.Profile.Auto();
+#endif
+            ValidateInvocation(client, function, receiver, site.args.Length, ctx, false, site);
+            var action = function.Action;
+            NeoScriptScopeLayout layout = action.scopeLayout ??= new NeoScriptScopeLayout(action);
+            var scope = layout.RentScope();
+            int index = -1;
+            try
+            {
+                if (function.ArgumentTypes.Length == 0)
+                {
+                    scope.SetParameter(0, receiver);
+                    scope.SetParameter(1, ctx.rootValue);
+                }
+                else
+                    BindParameters(client, function, scope, receiver, Array.Empty<object?>(), site, caller, ctx, function.ArgumentTypes, false);
+                index = ctx.EnterFunction(function.MemberId, function.DirectCallStack, function.IsStatic ? null : receiver);
+                var normalizer = function.TerminalNormalizer ??= CreateTerminalNormalizer(client, function, function.ReturnTypeInfo, false);
+                return NeoScriptExecutor.RunInnerBlock(client, action, scope, ctx, options, normalizer);
+            }
+            finally
+            {
+                if (index >= 0)
+                    ctx.ExitFunction(index);
+                layout.ReturnScope(scope, client, BoundParameterCount(function));
+            }
         }
 
         internal static NeoScriptExecutionResult ExecuteResolved(
@@ -1228,6 +1262,12 @@ namespace NeoCompose.Runtime
                     }
                     if (value is NeoOutReference)
                         throw new NSGetterRuntimeError($"Parameter '{argument.name}' does not accept an out argument.");
+                    if (site != null && !hostBoundary && argument.type == MemberKind.Class && argumentTypes[i].type == MemberKind.Class
+                        && (NSGetterEvaluator.IsRowRecord(value, ctx) || value is NeoScriptObject { attachedId: null } local && ReferenceEquals(local.client, client)))
+                    {
+                        scope.SetParameter(i + argumentParameterOffset, value);
+                        continue;
+                    }
                     object? normalized = NeoScriptValueMarshaller.Normalize(
                         client,
                         ctx.valueOwnership,

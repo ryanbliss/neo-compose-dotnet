@@ -78,6 +78,31 @@ namespace NeoCompose.Runtime
             }
         }
 
+        // When the only row under this id is a virtual scalar, retain that row directly.
+        // Composite rows may need inherited fields, placement details and lifecycle hooks.
+        private bool RetireVirtualNode(string id)
+        {
+            if (!valueNodes.TryGetValue(id, out var node))
+            {
+                if (virtualValues.TryGetValue(id, out var item) && item.row is not ObjectMemberValue && !item.row.IsRemoved &&
+                    !saveData.values.ContainsKey(id) && !sessionData.values.ContainsKey(id) && !data.values.ContainsKey(id)
+                    && !userSource.userData.values.ContainsKey(id))
+                {
+                    departedNodes.TryAdd(id, (null, item.row, item.owner));
+                    return true;
+                }
+            }
+            else if (node.session == null && node.save == null && node.user == null
+                && node.virtualRow is { IsRemoved: false } value && value is not ObjectMemberValue
+                && node.Asset(data) == null && departedNodes.TryAdd(id, (null, value, node.virtualOwnership)))
+            {
+                DropValueNode(node);
+                return true;
+            }
+            CaptureDeparture(id, RowLayer.Virtual, null);
+            return false;
+        }
+
         /// <param name="planRows">The rows a plan writes, which decide its writable layers.</param>
         private void CaptureDeparture(
             string id,

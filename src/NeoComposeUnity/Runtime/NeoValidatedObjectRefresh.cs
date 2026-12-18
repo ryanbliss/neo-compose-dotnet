@@ -197,6 +197,11 @@ namespace NeoCompose.Runtime
                 if (!objectLayers.TryGetValue(refresh.LayerId, out var index)
                     || !index.ById.ContainsKey(refresh.ObjectId))
                     continue;
+                if (index.ById[refresh.ObjectId].placementDependencies is { } tracked)
+                {
+                    tracked.UnionWith(refresh.PlacementDependencyIds);
+                    tracked.UnionWith(refresh.CarriedDependencyIds);
+                }
                 index.DependencyIds.UnionWith(refresh.PlacementDependencyIds);
                 (refreshedObjects ??= new()).Add(refresh);
             }

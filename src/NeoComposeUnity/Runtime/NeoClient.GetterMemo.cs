@@ -67,6 +67,9 @@ namespace NeoCompose.Runtime
         // references out of the table costs a GC write barrier per field.
         internal sealed class GetterMemoEntry
         {
+            // Only mutable vector results need a fresh value on each memo hit.
+            internal bool copyScalar;
+            internal object? ReadScalar() => copyScalar ? NeoScript.NSGetterEvaluator.GetterScalarCopy(scalar) : scalar;
             public object? scalar;
             public NeoScript.NSGetterEvaluator.RowReference? row;
             // A container recipe keeps shared entry identities and live slot origins.
@@ -144,6 +147,7 @@ namespace NeoCompose.Runtime
             internal void ForgetResult()
             {
                 forgotten = true;
+                copyScalar = false;
                 scalar = null;
                 row = null;
                 list = null;
@@ -680,6 +684,13 @@ namespace NeoCompose.Runtime
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void ReplayGetterReads(GetterMemoEntry entry)
         {
+            if (ActiveSequenceOwners is not null || getterReadCapture is not null
+                || capturedValueReads is not null || getterValueReadCapture is not null)
+                ReplayObservedGetterReads(entry);
+        }
+
+        private void ReplayObservedGetterReads(GetterMemoEntry entry)
+        {
             if (ActiveSequenceOwners is not null)
             {
                 if ((entry.replayReads ?? entry.reads) is { } sequenceReads)
@@ -689,14 +700,8 @@ namespace NeoCompose.Runtime
                     for (int i = 0; i < sequenceGrid.Count; i++)
                         NoteSequenceGrid(sequenceGrid[i]);
             }
-            if (getterReadCapture is not null
-                || capturedValueReads is not null
-                || getterValueReadCapture is not null)
-                ReplayObservedGetterReads(entry);
-        }
-
-        private void ReplayObservedGetterReads(GetterMemoEntry entry)
-        {
+            if (getterReadCapture is null && capturedValueReads is null && getterValueReadCapture is null)
+                return;
             if (entry.valueReads is { } ids && (capturedValueReads is not null || getterValueReadCapture is not null))
             {
                 // Only a getter capture is open: it takes the ids as they are.
@@ -837,6 +842,7 @@ namespace NeoCompose.Runtime
                 return null;
             }
             KeepOwnResult(entry, ownResult);
+            entry.copyScalar = scalar is NeoVector2Value;
             entry.scalar = scalar;
             entry.row = row;
             entry.list = list;
@@ -1512,7 +1518,7 @@ namespace NeoCompose.Runtime
         private readonly List<GetterMemoEntry> departedViewGetters = new();
 
         /// <summary>Drops every memoized getter that read one of the changed rows.</summary>
-        private void InvalidateGetterMemoForRows(HashSet<(NeoValueOwnership ownership, string valueId)> changed)
+        private void InvalidateGetterMemoForRows(IReadOnlyCollection<(NeoValueOwnership ownership, string valueId)> changed)
         {
             if (NeoScript.NSGetterEvaluator.HasStoredEqualityIndexes(this))
                 foreach (var (ownership, valueId) in changed)
@@ -1563,6 +1569,8 @@ namespace NeoCompose.Runtime
             dirtyMemoRows.Remove(valueId);
             ForgetChangedGetters();
         }
+
+        internal bool ReadsGrid(string grid) => HasReadDependents && getterMemoEntriesByGrid.ContainsKey(grid);
 
         /// <summary>Drops every memoized getter that read a cell or placement the grid change names.</summary>
         internal void InvalidateGetterMemoForGridChange(NeoTileGridChangedArgs change)

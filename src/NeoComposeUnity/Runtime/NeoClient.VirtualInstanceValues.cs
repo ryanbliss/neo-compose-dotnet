@@ -927,8 +927,10 @@ namespace NeoCompose.Runtime
             if (Random.HasStoredInstances)
                 foreach (var entry in virtualValues)
                     ForgetRandomInstance(entry.Key, entry.Value.owner);
+            immutableCopies.Clear();
             virtualValues.Clear();
             effectRescanPending |= instancesTracked;
+
             ClearVirtualValueNodes();
             foreach (var parents in virtualClassParentIdsByRoot.Values)
                 foreach (var parent in parents)
@@ -3043,6 +3045,7 @@ namespace NeoCompose.Runtime
                 InvalidateListenerOwner(ownership, pair.Key);
                 NoteEffectRowChange(ownership, pair.Key, pair.Value);
                 EvictSharedEvaluationRow(pair.Key);
+
                 SyncVirtualValueNode(pair.Key, pair.Value, ownership);
                 if (!string.IsNullOrEmpty(pair.Value.containerId))
                     AddMembership(virtualEntriesByContainer, virtualContainerByRow, pair.Key, pair.Value.containerId!);
@@ -3835,6 +3838,7 @@ namespace NeoCompose.Runtime
 
         private void ClearVirtualInstanceRoot(string rootId, PreparedVirtualExpansion? replacement = null, bool retainLinks = false)
         {
+            immutableCopies.Remove(rootId);
             replayedEmptyRoots.Remove(rootId);
             identitySensitiveExpansionRoots.Remove(rootId);
             constructionSnapshots.Remove(rootId);
@@ -3848,35 +3852,55 @@ namespace NeoCompose.Runtime
                 {
                     if (retainLinks && replacement!.Footprint.Contains(valueId))
                         continue;
-                    if (virtualRootByFootprintId.TryGetValue(
-                            valueId,
-                            out string? owner)
-                        && owner == rootId)
-                    {
-                        virtualRootByFootprintId.Remove(valueId);
-                    }
+                    if (virtualRootByFootprintId.Remove(valueId, out var owner) && owner != rootId)
+                        virtualRootByFootprintId.Add(valueId, owner);
                 }
                 virtualFootprintByRoot.Remove(rootId);
             }
             if (virtualValueIdsByRoot.TryGetValue(rootId, out HashSet<string>? valueIds))
             {
-                if (KeepsDepartedRows)
+                bool invalidateEquality = replacement == null && NeoScript.NSGetterEvaluator.HasStoredEqualityIndexes(this);
+                bool retire = KeepsDepartedRows && replacement == null;
+                if (KeepsDepartedRows && !retire)
                     foreach (string valueId in valueIds)
                         NoteDeparture(valueId, RowLayer.Virtual, replacement?.Values.GetValueOrDefault(valueId));
                 foreach (string valueId in valueIds)
                 {
-                    var ownership = virtualValues.GetValueOrDefault(valueId).owner;
-                    ForgetRandomInstance(valueId, ownership);
+                    bool dropped = retire && RetireVirtualNode(valueId);
+
+                    (MemberValue row, NeoValueOwnership owner) removed;
+                    if (replacement == null)
+                        virtualValues.Remove(valueId, out removed);
+                    else
+                        virtualValues.TryGetValue(valueId, out removed);
+                    NeoValueOwnership ownership = removed.owner;
+                    if (Random.HasStoredInstances)
+                        ForgetRandomInstance(valueId, ownership);
                     // Replacing a row in the same store updates its indexes once
                     // during installation. An absent row still departs normally.
                     if (replacement is not null && replacement.Ownership.TryGetValue(valueId, out var next)
                         && next == ownership && !virtualContainerByRow.ContainsKey(valueId))
                         continue;
-                    InvalidateListenerOwner(ownership, valueId);
-                    virtualValues.Remove(valueId);
+                    if (listenerSlotsByOwner.Count != 0)
+                        InvalidateListenerOwner(ownership, valueId);
+                    if (replacement == null)
+                    {
+                        if (getterMemoEntriesByRow.Count != 0)
+                            InvalidateGetterMemoForRow(valueId);
+                        if (invalidateEquality)
+                            NeoScript.NSGetterEvaluator.InvalidateStoredEquality(this, ownership, valueId);
+                    }
+                    if (replacement != null)
+                        virtualValues.Remove(valueId);
                     NoteEffectRowChange(ownership, valueId, null);
-                    EvictSharedEvaluationRow(valueId);
-                    SyncVirtualValueNode(valueId, null, default);
+                    // A virtual Save row is visible only through Save. An asset
+                    // can have a different cached view in every store.
+                    if (replacement == null && ownership == NeoValueOwnership.Save && sharedEvaluationContext is { } shared)
+                        NeoScript.NSGetterEvaluator.EvictCachedRow(shared, ownership, valueId);
+                    else
+                        EvictSharedEvaluationRow(valueId);
+                    if (!dropped)
+                        SyncVirtualValueNode(valueId, null, default);
                     if (virtualContainerByRow.TryGetValue(
                             valueId,
                             out string? containerId))
@@ -3923,14 +3947,16 @@ namespace NeoCompose.Runtime
                 {
                     if (replacement?.Placements.ContainsKey(childId) == true)
                         continue;
-                    if (virtualClassPlacementByChildId.TryGetValue(
-                            childId,
-                            out VirtualClassPlacement? placement)
-                        && placement.rootId == rootId)
+                    if (virtualClassPlacementByChildId.Remove(childId, out var placement))
                     {
-                        virtualClassPlacementByChildId.Remove(childId);
+                        if (placement.rootId != rootId)
+                        {
+                            virtualClassPlacementByChildId.Add(childId, placement);
+                            continue;
+                        }
                         virtualPlacementsVersion++;
-                        RemoveVirtualLookupBinding(placement.member.id, childId);
+                        if (virtualLookupBindingsByMember.Count > 0)
+                            RemoveVirtualLookupBinding(placement.member.id, childId);
                     }
                 }
                 if (retainLinks && replacement!.Placements.Count != 0)
@@ -4115,8 +4141,12 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal static string VirtualValueId(string instanceRootId, string sourceIdentity)
         {
+#if NET10_0_OR_GREATER
+            return DerivedValueId(instanceRootId, VirtualNamespaceBytes, sourceIdentity, null);
+#else
             using var sha1 = SHA1.Create();
             return VirtualValueId(instanceRootId, sourceIdentity, sha1);
+#endif
         }
 
         private static string VirtualValueId(string instanceRootId, string sourceIdentity, SHA1 sha1) =>
@@ -4128,7 +4158,7 @@ namespace NeoCompose.Runtime
             return DerivedValueId(memberId, MemberValueNamespaceBytes, null, sha1);
         }
 
-        private static string DerivedValueId(string rootId, byte[] namespaceBytes, string? sourceIdentity, SHA1 sha1)
+        private static string DerivedValueId(string rootId, byte[] namespaceBytes, string? sourceIdentity, SHA1? sha1)
         {
             const string systemPrefix = "system_";
             bool isSystemRecord = rootId.StartsWith(systemPrefix, StringComparison.Ordinal);
@@ -4147,7 +4177,12 @@ namespace NeoCompose.Runtime
                 length += Encoding.UTF8.GetBytes(sourceIdentity.AsSpan(), input.Slice(length));
             }
             Span<byte> hash = stackalloc byte[20];
-            if (!sha1.TryComputeHash(input.Slice(0, length), hash, out _))
+#if NET10_0_OR_GREATER
+            if (sha1 == null)
+                SHA1.HashData(input.Slice(0, length), hash);
+            else
+#endif
+            if (!sha1!.TryComputeHash(input.Slice(0, length), hash, out _))
                 throw new InvalidOperationException("Could not derive a value identity.");
             hash[6] = (byte)((hash[6] & 0x0f) | 0x50);
             hash[8] = (byte)((hash[8] & 0x3f) | 0x80);

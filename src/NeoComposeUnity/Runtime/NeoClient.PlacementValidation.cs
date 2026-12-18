@@ -59,8 +59,8 @@ namespace NeoCompose.Runtime
         {
             if (row is ObjectMemberValue objectRow)
             {
-                if (objectRow.value is not null)
-                    foreach (var pair in objectRow.value)
+                if (objectRow.Materialized is not null)
+                    foreach (var pair in objectRow.Materialized)
                     {
                         if (objectRow.classId is null)
                             into.Add(pair.Key);

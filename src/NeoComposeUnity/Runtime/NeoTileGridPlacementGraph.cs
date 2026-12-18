@@ -139,7 +139,7 @@ namespace NeoCompose.Runtime
             return matched == records.Count && rank >= 0;
         }
 
-        private static int SortedSlot(List<PlacementNode> children, string id)
+        internal static int SortedSlot(List<PlacementNode> children, string id)
         {
             int lo = 0;
             int hi = children.Count;
