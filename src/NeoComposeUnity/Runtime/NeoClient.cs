@@ -3783,7 +3783,7 @@ namespace NeoCompose.Runtime
             RestampAdoptedGraph(plan, ownership, valueId, member, mapKey, new());
         }
 
-        private string? AdoptedMapKey(NeoWritePlan plan, Member member, MemberValue parent, string? parentClassId = null)
+        internal string? AdoptedMapKey(NeoWritePlan plan, Member member, MemberValue parent, string? parentClassId = null)
         {
             if (member.extendsMemberId is null && member.storageKey is null)
                 return NormalizeMapKey(parent.mapKey);
@@ -4257,8 +4257,13 @@ namespace NeoCompose.Runtime
         internal string CloneValueReference(
             string sourceValueId,
             NeoValueOwnership? sourceOwnership = null,
-            Member? sourceMember = null)
+            Member? sourceMember = null) =>
+            CloneValueReference(sourceValueId, sourceOwnership, sourceMember, null, out _)!;
+
+        internal string? CloneValueReference(string sourceValueId, NeoValueOwnership? sourceOwnership,
+            Member? sourceMember, NeoScript.NeoScriptAllocationTracker? tracker, out NeoScript.NeoScriptObject? local)
         {
+            local = null;
             ObjectMemberValue? sourceRow;
             bool foundSource = sourceOwnership is NeoValueOwnership exactOwnership
                 ? TryGetValue(exactOwnership, sourceValueId, out sourceRow)
@@ -4281,14 +4286,29 @@ namespace NeoCompose.Runtime
                 throw new System.InvalidOperationException(
                     $"Cannot clone Class value '{sourceValueId}' of immutable-only class '{sourceClassId}'. Immutable Classes cannot produce writable clones.");
             }
-            return CloneOwnedValueGraphWithFreshIdsAtomic(
-                NeoValueOwnership.Session,
-                sourceOwnership ?? (TryGetValueOwnership(sourceValueId, out var inferredSourceOwnership)
-                    ? inferredSourceOwnership
-                    : NeoValueOwnership.Asset),
-                sourceRow.id,
-                sourceMember,
-                detached: true);
+            var store = sourceOwnership ?? (TryGetValueOwnership(sourceValueId, out var inferredSourceOwnership)
+                ? inferredSourceOwnership : NeoValueOwnership.Asset);
+            if (store == NeoValueOwnership.Asset && EnclosingWritePlan is null
+                && sourceMember is ClassMember { Payload: not NeoMemberPayloadKind.Partial } declaration)
+            {
+                EnsureVirtualReplayArgumentReady(sourceValueId);
+                if (CloneFlatAsset(sourceValueId, declaration) is { } snapshot)
+                {
+                    // Native random streams need an identity before their first draw.
+                    if (tracker is not null && sourceClassId != NeoScript.NeoRandomContract.Class
+                        && WorldKinds(sourceClassId).Length == 0)
+                    {
+                        local = NeoGeneratedTypesSupport.CreateLocalClone(this, tracker, snapshot);
+                        return null;
+                    }
+                    var rows = new List<MemberValue>(snapshot.Fields.Length + 1);
+                    var copy = snapshot.Stage(this, rows);
+                    PublishConstructedSessionRows(rows);
+                    return copy.id;
+                }
+            }
+            return CloneOwnedValueGraphWithFreshIdsAtomic(NeoValueOwnership.Session, store,
+                sourceRow.id, sourceMember, detached: true);
         }
 
         private string CloneOwnedValueGraphWithFreshIdsAtomic(
@@ -4318,11 +4338,6 @@ namespace NeoCompose.Runtime
                     throw;
                 }
             }
-            if (detached && sourceOwnership == NeoValueOwnership.Asset && targetOwnership == NeoValueOwnership.Session
-                && intent == ListenerCopyIntent.IndependentCopy && clonedValueIds is null
-                && sourceMember is ClassMember { Payload: not NeoMemberPayloadKind.Partial } declaration
-                && CloneFlatAsset(sourceValueId, declaration) is string fresh)
-                return fresh;
             var plan = new NeoWritePlan(this);
             string result = PrepareFreshClone(plan, targetOwnership, sourceOwnership, sourceValueId, sourceMember, intent, clonedValueIds);
             if (detached)

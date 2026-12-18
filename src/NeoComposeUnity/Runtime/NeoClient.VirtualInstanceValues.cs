@@ -128,18 +128,18 @@ namespace NeoCompose.Runtime
                     return false;
             }
             return true;
+        }
 
-            static bool SameChildren(Dictionary<string, string> held, Dictionary<string, string> installed)
+        private static bool SameChildren(Dictionary<string, string> held, Dictionary<string, string> installed)
+        {
+            if (held.Count != installed.Count)
+                return false;
+            foreach (var pair in installed)
             {
-                if (held.Count != installed.Count)
+                if (!held.TryGetValue(pair.Key, out string? id) || id != pair.Value)
                     return false;
-                foreach (var pair in installed)
-                {
-                    if (!held.TryGetValue(pair.Key, out string? id) || id != pair.Value)
-                        return false;
-                }
-                return true;
             }
+            return true;
         }
 
         private static bool SamePlacement(VirtualClassPlacement held, VirtualClassPlacement installed) =>
@@ -1659,12 +1659,8 @@ namespace NeoCompose.Runtime
                 }
                 if (placesOnly)
                     replayedEmptyRoots[instanceRoot.id] = expansion;
-                else if (spareExpansion is null && expansion.Placements.EnsureCapacity(0) <= 128
-                    && expansion.Values.EnsureCapacity(0) <= 128)
-                {
-                    expansion.ReleaseInstalledState();
-                    spareExpansion = expansion;
-                }
+                else
+                    RecycleExpansion(expansion);
             }
             // Effects its constructors' writes queued run once no replay encloses them.
             DrainDeferredEffects();
@@ -2039,7 +2035,7 @@ namespace NeoCompose.Runtime
                 RestoreNestedCallSiteFields(graph, replayBoundary);
             }
             PreparedVirtualExpansion expansion;
-            if (!prepareOnly && isInitializingVirtualInstanceValues && spareExpansion is { } spare)
+            if (spareExpansion is { } spare && (prepareOnly || isInitializingVirtualInstanceValues))
             {
                 spareExpansion = null;
                 expansion = spare;
@@ -2860,6 +2856,18 @@ namespace NeoCompose.Runtime
 
         private PreparedVirtualExpansion? spareExpansion;
 
+        // Once the caller has finished publishing, only the rows and individual
+        // link maps survive. Keep the outer tables for the next replay.
+        private void RecycleExpansion(PreparedVirtualExpansion expansion)
+        {
+            if (spareExpansion is null && expansion.Placements.EnsureCapacity(0) <= 128
+                && expansion.Values.EnsureCapacity(0) <= 128)
+            {
+                expansion.ReleaseInstalledState();
+                spareExpansion = expansion;
+            }
+        }
+
         private class ExpansionRows
         {
             internal static readonly ExpansionRows Empty = new();
@@ -3020,12 +3028,19 @@ namespace NeoCompose.Runtime
                 valueIds ??= VirtualValueIds(rootId, expansion.Values.Count);
                 valueIds.Add(pair.Key);
                 NeoValueOwnership ownership = expansion.Ownership[pair.Key];
-                // Candidate diffing already compared the values. Keep equal leaves
-                // and their evaluation caches when they also kept their partition.
+                // The candidate diff compared values independently of their
+                // partition. A partition change only needs a new row pointer.
                 if (changed is not null && pair.Value is not (ObjectMemberValue or ArrayMemberValue)
                     && pair.Value.containerId is null && !changed.Contains((ownership, pair.Key))
-                    && virtualValues.TryGetValue(pair.Key, out var previous) && previous.mapKey == pair.Value.mapKey)
+                    && virtualValues.TryGetValue(pair.Key, out var previous))
+                {
+                    if (previous.mapKey != pair.Value.mapKey)
+                    {
+                        virtualValues[pair.Key] = pair.Value;
+                        SyncVirtualValueNode(pair.Key, pair.Value, ownership);
+                    }
                     continue;
+                }
                 virtualValues[pair.Key] = pair.Value;
                 InvalidateListenerOwner(ownership, pair.Key);
                 NoteEffectRowChange(ownership, pair.Key, pair.Value);
@@ -3035,8 +3050,7 @@ namespace NeoCompose.Runtime
                 if (!string.IsNullOrEmpty(pair.Value.containerId))
                     AddMembership(virtualEntriesByContainer, virtualContainerByRow, pair.Key, pair.Value.containerId!);
             }
-            if (!retainLinks)
-                InstallVirtualLinks(expansion);
+            InstallVirtualLinks(expansion, retainLinks);
             if (expansion.Boundary is not null)
                 InstallNestedReplayBoundary(expansion.Boundary);
             InstallListenerDefaults(expansion);
@@ -3047,18 +3061,24 @@ namespace NeoCompose.Runtime
             InstallSavedValues(expansion);
         }
 
-        private void InstallVirtualLinks(PreparedVirtualExpansion expansion)
+        private void InstallVirtualLinks(PreparedVirtualExpansion expansion, bool retainLinks = false)
         {
             string rootId = expansion.Root.id;
             HashSet<string>? childIds = null;
+            bool linksChanged = false;
             foreach (var pair in expansion.ClassChildren)
             {
-                virtualClassChildren[pair.Key] = pair.Value;
                 NeoValueOwnership parentOwnership = expansion.ClassParentOwnership[pair.Key];
-                InvalidateListenerOwner(parentOwnership, pair.Key);
                 TrackVirtualClassParent(rootId, pair.Key, parentOwnership);
+                if (retainLinks && virtualClassChildren.TryGetValue(pair.Key, out var held)
+                    && SameChildren(held, pair.Value))
+                    continue;
+                linksChanged = true;
+                virtualClassChildren[pair.Key] = pair.Value;
+                InvalidateListenerOwner(parentOwnership, pair.Key);
             }
-            virtualClassChildrenEpoch++;
+            if (linksChanged || !retainLinks)
+                virtualClassChildrenEpoch++;
             foreach (var pair in expansion.Placements)
             {
                 // Partitioning has finished. The prepared placement is final.
@@ -3820,12 +3840,14 @@ namespace NeoCompose.Runtime
             constructionSnapshots.Remove(rootId);
             ClearListenerDefaults(rootId);
             ClearNestedReplayBoundary(rootId);
-            if (!retainLinks && virtualFootprintByRoot.TryGetValue(
+            if (virtualFootprintByRoot.TryGetValue(
                     rootId,
                     out HashSet<string>? footprint))
             {
                 foreach (string valueId in footprint)
                 {
+                    if (retainLinks && replacement!.Footprint.Contains(valueId))
+                        continue;
                     if (virtualRootByFootprintId.TryGetValue(
                             valueId,
                             out string? owner)
@@ -3871,21 +3893,28 @@ namespace NeoCompose.Runtime
                         }
                     }
                 }
-                virtualValueIdsByRoot.Remove(rootId);
+                if (retainLinks && replacement!.Values.Count != 0)
+                    valueIds.Clear();
+                else
+                    virtualValueIdsByRoot.Remove(rootId);
             }
-            if (retainLinks)
-                return;
             if (virtualClassParentIdsByRoot.TryGetValue(
                     rootId,
                     out Dictionary<string, NeoValueOwnership>? parentIds))
             {
                 foreach (var parent in parentIds)
                 {
+                    if (retainLinks && replacement!.ClassParentOwnership.GetValueOrDefault(parent.Key) == parent.Value
+                        && replacement.ClassChildren.ContainsKey(parent.Key))
+                        continue;
                     InvalidateListenerOwner(parent.Value, parent.Key);
                     virtualClassChildren.Remove(parent.Key);
+                    virtualClassChildrenEpoch++;
                 }
-                virtualClassChildrenEpoch++;
-                virtualClassParentIdsByRoot.Remove(rootId);
+                if (retainLinks && replacement!.ClassChildren.Count != 0)
+                    parentIds.Clear();
+                else
+                    virtualClassParentIdsByRoot.Remove(rootId);
             }
             if (virtualClassChildIdsByRoot.TryGetValue(
                     rootId,
@@ -3905,7 +3934,10 @@ namespace NeoCompose.Runtime
                         RemoveVirtualLookupBinding(placement.member.id, childId);
                     }
                 }
-                virtualClassChildIdsByRoot.Remove(rootId);
+                if (retainLinks && replacement!.Placements.Count != 0)
+                    childIds.Clear();
+                else
+                    virtualClassChildIdsByRoot.Remove(rootId);
             }
         }
 

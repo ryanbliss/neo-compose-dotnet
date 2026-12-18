@@ -555,6 +555,7 @@ namespace NeoCompose.Runtime
 
         internal sealed class RuntimeClassPlan
         {
+            internal DetachedClassPlan? clonePlan;
             // Keep declaration order for initializers. The list holds the
             // resolved declarations, never their evaluated defaults.
             internal List<(MergedSchemaEntry entry, Member member)> stored = null!;
@@ -3584,8 +3585,7 @@ namespace NeoCompose.Runtime
             NeoConstructionScope scope,
             bool requireCompleteRoot = true,
             bool trustedMaterialization = false,
-            RuntimeClassPlan? trustedRootPlan = null,
-            NeoWritePlan? placement = null)
+            RuntimeClassPlan? trustedRootPlan = null)
         {
             ConstructedGraphScratch scratch = ConstructedGraphScratch.Rent();
             try
@@ -3599,21 +3599,9 @@ namespace NeoCompose.Runtime
                     requireCompleteRoot,
                     trustedMaterialization,
                     trustedRootPlan);
-                var imports = NeoTypeSources.PlaceConstructed(
+                return NeoTypeSources.PlaceConstructed(
                     client, root, rows, scratch.stagedById,
                     trustedMaterialization && scratch.LocalConstruction);
-                if (placement is not null)
-                {
-                    if (imports is { Count: > 0 } || rows.Count != root.value!.Count + 1)
-                        throw new InvalidOperationException("Placement requires independent constructor fields.");
-                    foreach (var field in root.value)
-                    {
-                        var member = trustedRootPlan!.membersBySchemaKey[field.Key];
-                        placement.Set(client.ChildOwnership(member, NeoValueOwnership.Save), scratch.stagedById[field.Value]);
-                    }
-                    placement.Set(NeoValueOwnership.Save, root);
-                }
-                return imports;
             }
             finally
             {
@@ -3972,8 +3960,12 @@ namespace NeoCompose.Runtime
                 return binding.Constructor;
             // Assignment of an existing class may copy or retain an alias.
             // Only adopt an unplaced value made in this invocation.
-            return scope.TryReadSlotValue(binding.Child, out object? value)
-                && NeoScript.NSGetterEvaluator.FindRowReference(value, context, observe: false)
+            if (!scope.TryReadSlotValue(binding.Child, out object? value))
+                return null;
+            if (value is NeoScript.NeoScriptObject { flatClone: not null, owner: null } clone
+                && clone.client == client && clone.IsPrivateTo(context.allocationTracker))
+                return binding.Constructor;
+            return NeoScript.NSGetterEvaluator.FindRowReference(value, context, observe: false)
                     is { ownership: NeoValueOwnership.Session } reference
                 && context.allocationTracker.IsKnownParentlessAllocatedRoot(reference.valueId)
                 ? binding.Constructor : null;
@@ -11543,8 +11535,9 @@ namespace NeoCompose.Runtime
             {
                 if (temporary.view is { IsDisposed: false } view && view is T typedView)
                     return typedView;
-                // A factory declines a class it has no view of; the row path takes it.
-                if (temporary.attachedId is null
+                // A flat clone has no local slots. Materialize before a host
+                // takes a view so adoption can retarget that view by row id.
+                if (temporary.attachedId is null && temporary.flatClone is null
                     && detachedFactory is not null
                     && detachedFactory(client, temporary, saved) is { } created)
                 {

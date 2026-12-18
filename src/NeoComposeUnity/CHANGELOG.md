@@ -5,7 +5,7 @@
 ## [0.93.1] - 2026-12-17
 
 - Fix the Unity 6 compile error in the cached object initializer introduced in 0.93.0.
-- Keep more NeoScript temporaries local. Eligible new objects attach directly to their destination on a successful layer spawn. Existing objects keep their identity when moving into Save.
+- Keep more NeoScript temporaries local. Eligible new objects and their independent flat asset clones attach together on a successful layer spawn. Reading a clone first still materializes it in Session. Existing objects keep their identity when moving into Save.
 - Reuse staging buffers between synchronous world edits and retain unchanged virtual fields and placement links during variant swaps.
 
 ## [0.93.0] - 2026-12-17

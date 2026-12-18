@@ -94,7 +94,8 @@ namespace NeoCompose.Runtime
                 // A hook can observe the original object before commit.
                 // Keep attachment and its Session identity in that case.
                 if (entry.Local is { } local && (grid is null || grid.Lifecycle is not null
-                    || preparedPlan is not null || !list.IsUnordered || list.ownership != NeoValueOwnership.Save
+                    || preparedPlan is not null || !list.IsUnordered || list.value?.value is not { Length: 0 }
+                    || list.ownership != NeoValueOwnership.Save
                     || ChildOwnership(list.EntryMember, list.ownership) != NeoValueOwnership.Save))
                     entry = NeoLayerLinkRuntime.View(local, aliasContext!);
                 var placement = entry.Local is null ? CheckPlacementOwnership(list.ownership, entry) : default;
@@ -128,12 +129,7 @@ namespace NeoCompose.Runtime
                 string? entryId = entry.ValueId;
                 if (entry.Local is { } fresh)
                 {
-                    entryId = NeoGeneratedTypesSupport.StageLocalPlacement(fresh, plan, aliasContext!);
-                    using (ReadCandidate(plan))
-                    {
-                        SetPlacementCoordinate(plan, entryId, localCell, false, NeoValueOwnership.Save);
-                        list.PrepareAddSerialized(plan, NeoValueWritePayload.FromValueReference(entryId));
-                    }
+                    entryId = NeoGeneratedTypesSupport.StageLocalPlacement(fresh, plan, list, localCell, aliasContext!);
                 }
                 else
                     PrepareConstructedPlacement(plan, list, entry, localCell, tile, placement, preparedPlan is not null);

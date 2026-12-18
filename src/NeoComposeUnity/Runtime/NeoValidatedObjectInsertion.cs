@@ -11,8 +11,9 @@ namespace NeoCompose.Runtime
     public partial class NeoClient
     {
         // Another write or a rollback invalidates the proof made during promotion.
-        private bool IsDetachedTransfer(NeoWritePlan plan, string instanceId) =>
-            plan.DetachedMoveVersion == plan.Version && plan.CheckedSessionMove?.id == instanceId
+        private bool IsIsolatedPlacement(NeoWritePlan plan, string instanceId) =>
+            (plan.FreshPlacementVersion == plan.Version
+                || plan.DetachedMoveVersion == plan.Version && plan.CheckedSessionMove?.id == instanceId)
             && plan.BaseRevision == WriteRevision && candidateReplay is null
             && preparedVariant is null && CurrentChangeSource != NeoChangeSource.External
             && !isReplayingVirtualInstance && plan.ClonedGraphs is null && plan.ConstructionBindings is null
@@ -41,7 +42,7 @@ namespace NeoCompose.Runtime
             NeoReadOnlyTileGridPrimitive primitive;
             if (grids is null)
             {
-                if (plan.PlacementGridId != insertion.gridId || !IsDetachedTransfer(plan, root.id))
+                if (plan.PlacementGridId != insertion.gridId || !IsIsolatedPlacement(plan, root.id))
                     return false;
                 primitive = NeoReadOnlyTileGridPrimitive.Resolve(this, insertion.gridId);
                 primitive.PlacementGraphRetention = NeoPlacementGraphRetention.Scoped;

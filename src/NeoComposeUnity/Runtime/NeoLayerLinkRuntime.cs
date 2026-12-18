@@ -46,22 +46,23 @@ namespace NeoCompose.Runtime
         }
 
         private static bool CanPlaceLocal(NeoScriptObject local, NSGetterEvaluator.Context ctx) =>
-            local is
-            {
-                attachedId: null, owner: null, constructing: false, sharedGetterResult: false,
-                escaped: false, constructorArgs: null
-            } && local.client == ctx.client
-            && local.tracker == ctx.allocationTracker && local.trackerGeneration == local.tracker.Generation
-            && local.plan.directPlacement && !HasAccessedList(local) && ctx.client.Random.FindInstance(local, null) is null
+            local.client == ctx.client && local.owner is null && local.constructorArgs is null
+            && local.IsPrivateTo(ctx.allocationTracker)
+            && local.plan.directPlacement && !NeedsAttachment(local) && ctx.client.Random.FindInstance(local, null) is null
             && ctx.client.PendingScriptWrites is null && !ctx.client.IsCapturingGetterReads
             && !ctx.client.IsReplayingVirtualInstance && !ctx.client.IsPreparingVariant;
 
-        private static bool HasAccessedList(NeoScriptObject local)
+        private static bool NeedsAttachment(NeoScriptObject local)
         {
             for (int i = 0; i < local.SlotCount; i++)
+            {
+                if (local.State(i) == NeoScriptObject.DefaultSlot)
+                    continue;
                 if (local.plan.slots[i].kind == NeoGeneratedTypesSupport.DetachedSlotKind.List
-                    && local.State(i) != NeoScriptObject.DefaultSlot)
+                    || local.Slot(i) is NeoScriptObject child
+                    && (child.flatClone is null || !child.IsPrivateTo(local.tracker)))
                     return true;
+            }
             return false;
         }
 

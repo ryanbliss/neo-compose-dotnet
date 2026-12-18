@@ -64,6 +64,8 @@ namespace NeoCompose.Runtime
             finally
             {
                 preparedVariant = null;
+                if (prepared is not null)
+                    RecycleExpansion(prepared.Expansion);
             }
         }
 

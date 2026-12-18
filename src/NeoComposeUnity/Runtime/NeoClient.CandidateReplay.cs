@@ -464,7 +464,7 @@ namespace NeoCompose.Runtime
             return true;
         }
 
-        private CandidateReplay? ValidatePreparedWrite(NeoWritePlan plan, out bool movedTree,
+        private CandidateReplay? ValidatePreparedWrite(NeoWritePlan plan, out bool isolatedPlacement,
             out Dictionary<(NeoValueOwnership ownership, NeoValueOwnership scope, string rootId), NeoChangeListenerMap>? preparedListeners)
         {
 #if NEO_COMPOSE_PROFILING
@@ -473,30 +473,30 @@ namespace NeoCompose.Runtime
             // An isolated promotion can prove both that construction is
             // unchanged and that only one grid receives a placement.
             int version = plan.Version;
-            movedTree = false;
-            if (plan.ObjectInsertion is not null && plan.PromotedRows is not null)
+            isolatedPlacement = false;
+            if (plan.ObjectInsertion is not null && (plan.PromotedRows is not null || plan.FreshPlacementVersion == version))
             {
                 using (ReadCandidate(plan))
-                    movedTree = TryValidateObjectInsertion(plan, grids: null);
+                    isolatedPlacement = TryValidateObjectInsertion(plan, grids: null);
             }
             CandidateReplay? candidate;
 #if NEO_COMPOSE_PROFILING
             using (FindReplayMarker.Auto())
 #endif
             {
-                candidate = movedTree ? null : PrepareCandidateExpansions(plan);
+                candidate = isolatedPlacement ? null : PrepareCandidateExpansions(plan);
             }
             if (candidate is null)
             {
                 using (ReadCandidate(plan))
                 {
-                    if (!movedTree)
+                    if (!isolatedPlacement)
                         ValidateWritePlan(plan);
                     PrepareListenerMoves(plan);
                     PrepareCopiedListeners(plan);
                     preparedListeners = PrepareListenerEntries(plan);
                 }
-                movedTree &= plan.Version == version;
+                isolatedPlacement &= plan.Version == version;
                 return null;
             }
             // Read parent links before hiding the previous virtual graph. A
@@ -517,6 +517,7 @@ namespace NeoCompose.Runtime
                         foreach (string id in replayOrder)
                             PrepareCandidateRoot(id);
                     }
+                    candidate.ChangedDefaults = CompareDefaults(candidate);
                     ValidateWritePlan(plan);
                     PrepareListenerMoves(plan);
                     PrepareCopiedListeners(plan);
@@ -614,6 +615,26 @@ namespace NeoCompose.Runtime
             }
         }
 
+        // Placement and publication observe the same prepared answers. Changing
+        // a save partition alone neither moves an object nor changes its value.
+        private List<string> CompareDefaults(CandidateReplay candidate)
+        {
+            var changes = new List<string>();
+            foreach (var pair in candidate.Values)
+            {
+                string id = pair.Key;
+                if (candidate.HiddenVirtualIds.Contains(id)
+                    && virtualValueOwnership.TryGetValue(id, out var previousOwner)
+                    && previousOwner == candidate.Ownership[id]
+                    && virtualValues.TryGetValue(id, out var previous)
+                    && previous.containerId == pair.Value.containerId
+                    && NeoSemanticJson.MemberRowsEqual(previous, pair.Value, ignorePlacement: true))
+                    continue;
+                changes.Add(id);
+            }
+            return changes;
+        }
+
         private void InstallCandidateExpansions(CandidateReplay? candidate, HashSet<string>? retired,
             HashSet<(NeoValueOwnership ownership, string valueId)> changed)
         {
@@ -624,40 +645,26 @@ namespace NeoCompose.Runtime
 #endif
             if (retired is not null)
                 DisposeWrappersTouchingRows(retired);
-            // Replaying an enclosing root also rebuilds unchanged siblings.
-            // Only semantic row or ownership changes need notifications.
+            foreach (string id in candidate.ChangedDefaults!)
+            {
+                changed.Add((candidate.Ownership[id], id));
+                if (candidate.HiddenVirtualIds.Contains(id) && virtualValueOwnership.TryGetValue(id, out var old))
+                    changed.Add((old, id));
+            }
             foreach (string id in candidate.HiddenVirtualIds)
             {
-                if (!virtualValueOwnership.TryGetValue(id, out var oldOwnership))
+                if (candidate.Values.ContainsKey(id) || !virtualValueOwnership.TryGetValue(id, out var oldOwnership))
                     continue;
-                if (!candidate.Values.TryGetValue(id, out var next))
-                {
-                    // The plan is installed. A surviving stored selection hides
-                    // its old default, so retiring that default changes nothing.
-                    if (oldOwnership != NeoValueOwnership.Asset
-                        && GetWritableStore(oldOwnership).values.TryGetValue(id, out var row)
-                        && row is ArrayMemberValue { IsRemoved: false }
-                        && TryInferMemberForValueId(id, out Member? member)
-                        && member is LookupMember or DialogueLookupMember or EnumMember)
-                        continue;
-                    changed.Add((oldOwnership, id));
-                    continue;
-                }
-                var nextOwnership = candidate.Ownership[id];
-                if (oldOwnership == nextOwnership
-                    && virtualValues.TryGetValue(id, out var previous)
-                    // A virtual row inherits its root's save partition. A new
-                    // partition stamp alone does not change the field value.
-                    && previous.containerId == next.containerId
-                    && NeoSemanticJson.MemberRowsEqual(previous, next, ignorePlacement: true))
+                // The plan is installed. A surviving stored selection hides
+                // its old default, so retiring that default changes nothing.
+                if (oldOwnership != NeoValueOwnership.Asset
+                    && GetWritableStore(oldOwnership).values.TryGetValue(id, out var row)
+                    && row is ArrayMemberValue { IsRemoved: false }
+                    && TryInferMemberForValueId(id, out Member? member)
+                    && member is LookupMember or DialogueLookupMember or EnumMember)
                     continue;
                 changed.Add((oldOwnership, id));
-                if (oldOwnership != nextOwnership)
-                    changed.Add((nextOwnership, id));
             }
-            foreach (var row in candidate.Ownership)
-                if (!candidate.HiddenVirtualIds.Contains(row.Key))
-                    changed.Add((row.Value, row.Key));
             // A single-root variant often changes only leaf values. No
             // neighbouring replay can claim a child while we retain its links.
             bool retainLinks = false;
@@ -669,7 +676,7 @@ namespace NeoCompose.Runtime
                     ? null : candidate.Expansions.GetValueOrDefault(root);
                 retainLinks = replacement is not null && candidate.AffectedRoots.Count == 1
                     && candidate.Expansions.Count == 1 && replacement.Nested.Count == 0
-                    && replacement.Boundary is null && StillHolds(replacement);
+                    && replacement.Boundary is null;
                 ClearVirtualInstanceRoot(root, replacement, retainLinks);
             }
             // Candidate expansions already include their nested boundaries.
@@ -812,6 +819,7 @@ namespace NeoCompose.Runtime
             internal readonly HashSet<string> RehomedRoots = new();
             internal readonly HashSet<string> ReplacedConstructionRoots = new();
             internal readonly HashSet<string> HiddenVirtualIds = new();
+            internal List<string>? ChangedDefaults;
             internal readonly IReadOnlyDictionary<string, MemberValue> SessionRows;
 
             internal CandidateReplay(NeoClient client, NeoWritePlan plan)
