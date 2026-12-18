@@ -305,6 +305,14 @@ namespace NeoCompose.Runtime
         {
             if (plan.ValidatedObjectRemovalGrid == primitive.GridValueId)
                 return;
+            // The earlier detach already published and removed every placement.
+            if (plan.RetiredOutsideGrid)
+            {
+                foreach (var row in changed)
+                    if (!primitive.Client.IsSharedValue(row.valueId))
+                        ForgetPlacementDependency(row.valueId);
+                return;
+            }
             if (plan.ValidatedObjectSlot is int slot && plan.ObjectInsertion is { } insertion
                 && insertion.gridId == primitive.GridValueId)
             {
@@ -903,6 +911,18 @@ namespace NeoCompose.Runtime
                         EnsureRanks();
                     return records;
                 }
+            }
+
+            internal bool TryMoveEmpty(NeoObjectPlacementRecord old, Vector2Int cell)
+            {
+                // A new placement knows its actual slot even if a later suffix still needs ranking.
+                int slot = old.Order;
+                if ((uint)slot >= (uint)records.Count || !ReferenceEquals(records[slot], old))
+                    return false;
+                var moved = new NeoObjectPlacementRecord(old.InstanceId, cell, old.Footprint, slot,
+                    old.AssetClassId, old.AssetValueId, old.Ownership, old.SourceLayerLinkId, old.ParentObjectId);
+                ById[old.InstanceId] = records[slot] = moved;
+                return true;
             }
 
             internal void Insert(int slot, NeoObjectPlacementRecord added)

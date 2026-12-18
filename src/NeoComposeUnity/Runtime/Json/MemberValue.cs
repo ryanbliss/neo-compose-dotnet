@@ -1716,7 +1716,7 @@ namespace NeoCompose.Runtime.Json
         // partition and membership. Mutable listener state stays isolated.
         internal MemberValue ForTransfer() =>
             changeListeners is null && changeListenerEndpoints is null && copiedChangeListeners is null
-                && comparer is null && this is not (ActionMemberValue or PartialLeafMemberValue or PayloadMemberValue)
+                && comparer is null && this is not ObjectMemberValue { inlineFields: not null } && this is not (ActionMemberValue or PartialLeafMemberValue or PayloadMemberValue)
                 ? (MemberValue)MemberwiseClone()
                 : NeoClient.CloneValueRow(this);
 
@@ -1979,7 +1979,7 @@ namespace NeoCompose.Runtime.Json
     public abstract class MemberValue<TValue>
         : MemberValue, IMemberValueBase<TValue>
     {
-        public TValue? value { get; set; } = default!;
+        public virtual TValue? value { get; set; } = default!;
     }
 
     /// <summary>
@@ -2044,6 +2044,17 @@ namespace NeoCompose.Runtime.Json
     /// <summary>Stored value for a Dictionary / Class member.</summary>
     public sealed class ObjectMemberValue : MemberValue<Dictionary<string, string>?>
     {
+        [JsonIgnore] internal Dictionary<string, string>? Materialized => base.value;
+        public override Dictionary<string, string>? value
+        {
+            get
+            {
+                inlineFields?.client.MaterializePrivate(this);
+                return base.value;
+            }
+            set => base.value = value;
+        }
+        [JsonIgnore] internal NeoGeneratedTypesSupport.InlinePlacement? inlineFields;
         /// <summary>
         /// This row reading <paramref name="fields"/> in place of its own.
         /// The view shares everything else the row carries, so it is read
@@ -2051,6 +2062,7 @@ namespace NeoCompose.Runtime.Json
         /// </summary>
         internal ObjectMemberValue ReadOnlyViewOver(Dictionary<string, string> fields)
         {
+            inlineFields?.client.MaterializePrivate(this);
             var view = (ObjectMemberValue)MemberwiseClone();
             view.value = fields;
             return view;
@@ -2060,6 +2072,7 @@ namespace NeoCompose.Runtime.Json
         // As with ReadOnlyViewOver, never mutate the shared payload.
         internal ObjectMemberValue WithContainer(string? id)
         {
+            inlineFields?.client.MaterializePrivate(this);
             var row = (ObjectMemberValue)MemberwiseClone();
             row.containerId = id;
             return row;

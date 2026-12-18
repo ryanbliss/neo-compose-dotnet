@@ -173,6 +173,9 @@ namespace NeoCompose.Runtime.NeoScript
         internal bool constructing;
         /// <summary>The local list each List slot was stored from during construction, so a constructor argument the body stored records as that field's row.</summary>
         internal object?[]? storedLists;
+        internal NeoTileGridLookupCache? privateCache;
+        internal Vector3MemberValue? privatePosition;
+        internal long privateRevision;
         internal readonly NeoScriptAllocationTracker tracker;
         internal readonly int trackerGeneration;
         /// <summary>A host caller explicitly holds this object, rather than only its owning graph.</summary>

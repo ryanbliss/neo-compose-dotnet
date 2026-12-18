@@ -40,6 +40,15 @@ namespace NeoCompose.Runtime.NeoScript
             return ArithmeticValue.NumberOf(value, 0);
         }
 
+        internal static object? StaticRandom(string id, Pointer[] args, NeoScriptScope scope, Context ctx)
+        {
+            if (id == NeoRandomContract.Value)
+                return (double)ctx.Random.Value();
+            object? min = EvaluatePointer(args[0], scope, ctx);
+            object? max = EvaluatePointer(args[1], scope, ctx);
+            return (double)ctx.Random.Range((float)RandomNumberArg(min, "Range min"), (float)RandomNumberArg(max, "Range max"));
+        }
+
         private static bool TryInvokeRandom(string memberId, string receiverKind, object? receiver, object?[] args,
             Context ctx, out object? result)
         {

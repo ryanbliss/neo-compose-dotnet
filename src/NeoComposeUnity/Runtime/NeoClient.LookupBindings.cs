@@ -68,6 +68,7 @@ namespace NeoCompose.Runtime
 
         private Dictionary<string, Dictionary<(NeoValueOwnership, string), ObjectMemberValue>> WritableLookupBindings()
         {
+            MaterializePlacedFields();
             if (writableLookupBindingsByField is null)
             {
                 writableLookupBindingsByField = new(StringComparer.Ordinal);

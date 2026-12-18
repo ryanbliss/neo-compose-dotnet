@@ -8,6 +8,8 @@
 - With Neo CLI 0.113.0, generated placement results use the NeoScript constructor path. Reading `Ok`, `ErrorCode` or `Message` leaves the result detached. Asking for its row ID still gives it Session storage.
 - Regenerate with the new CLI to pick up this optimization.
 - Removing a placed Save object now releases its unclaimed Session fields after the object leaves the layer. Fields still reachable through a Session binding survive.
+- Repeated NeoScript spawns into unobserved Save layers can reuse a validated object layout. Each placement keeps its own assigned values and clone identities. Reading or saving resolves the remaining defaults.
+- Handwritten callers that supply `rowCacheKeysByRow` to `NSGetterEvaluator.Context` now pass `Dictionary<RowKey, RowViews>`. Omit the optional argument to let the context manage it. The JSON member value property is now virtual so object reads can resolve deferred fields.
 
 ## [0.94.0] - 2026-12-17
 

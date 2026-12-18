@@ -1396,6 +1396,21 @@ namespace NeoCompose.Runtime.NeoScript
             SetSlot(binding!.Slot, value, number);
         }
 
+        internal object? ReadObject(VariablePointer variable)
+        {
+            for (var env = this; env != null; env = env.Parent)
+            {
+                if (env.materializing.client != null)
+                    return null;
+                int index = env.OccupiedSlot(variable);
+                if (index >= 0)
+                    return env.slotKinds[index] == ValueSlot ? env.slotValues[index].value : null;
+                if (env.TryGetDynamicValue(variable, out _))
+                    return null;
+            }
+            return null;
+        }
+
         /// <summary>
         /// Reads a variable through the scope chain. Each frame answers from
         /// the pointer's cached slot when the frame's layout declared it, so a

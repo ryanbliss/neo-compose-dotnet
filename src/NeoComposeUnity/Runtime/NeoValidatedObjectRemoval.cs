@@ -11,12 +11,19 @@ namespace NeoCompose.Runtime
     public partial class NeoClient
     {
         // Another instance can still depend on a shared default or nested root.
-        internal void ForgetPlacementDependencies(NeoTileGridLookupCache cache, string id, string? position)
+        internal void ForgetPlacementDependencies(NeoTileGridLookupCache cache, string id, string? position, HashSet<string>? known = null)
         {
             if (!IsSharedValue(id))
                 cache.ForgetPlacementDependency(id);
             if (position is not null && !IsSharedValue(position) && !values.ContainsKey(position))
                 cache.ForgetPlacementDependency(position);
+            if (known != null)
+            {
+                foreach (var child in known)
+                    if (child != id && child != position && virtualRootByFootprintId.GetValueOrDefault(child) == id && !IsSharedValue(child))
+                        cache.ForgetPlacementDependency(child);
+                return;
+            }
             if (virtualFootprintByRoot.TryGetValue(id, out var footprint))
                 foreach (var child in footprint)
                     if (child != id && child != position && !IsSharedValue(child)
@@ -184,6 +191,56 @@ namespace NeoCompose.Runtime
                 index.DependencyIds.Remove(rowId);
         }
 
+        private static void RemoveFromIndex(ObjectLayerIndex index, NeoObjectPlacementRecord record, HashSet<Vector2Int>? cells)
+        {
+            index.ById.Remove(record.InstanceId);
+            index.RecordIndices.Remove(record.InstanceId);
+            foreach (var cell in record.Footprint)
+            {
+                cells?.Add(cell);
+                // A script may be iterating this very bucket.
+                var bucket = index.CandidatesByCell[cell];
+                if (bucket.Count == 1)
+                    index.CandidatesByCell.Remove(cell);
+                else
+                {
+                    var survivors = new List<NeoObjectPlacementRecord>(bucket);
+                    survivors.Remove(record);
+                    index.CandidatesByCell[cell] = survivors;
+                }
+            }
+        }
+
+        internal bool DetachOne(NeoWritePlan plan, string id, string list)
+        {
+            if (!TryGetIndexedObject(id, out var layer, out var record) || primitive.CachedPlacementGraph is not { } graph ||
+               !graph.Nodes.TryGetValue(id, out var node) || node.Children.Count != 0 || node.CarriesTiles || CarriesTiles(id)
+               || node.Parent?.Link?.ListValueId != list || Lifecycle != null)
+                return false;
+            plan.ValidatedObjectRemovalGrid = primitive.GridValueId;
+            plan.RemovedObjectEntries = new()
+            {
+                [list] = new() { id }
+            };
+            plan.AfterCommit(() =>
+            {
+                primitive.Client.ForgetPlacementDependencies(this, id, node.PositionRowId, record!.placementDependencies);
+                primitive.RemovePlacementGraphObject(id);
+                var index = objectLayers[layer!];
+                RemoveFromIndex(index, record, null);
+                DropObjectLayers();
+                if (Changed == null && !primitive.Client.ReadsGrid(primitive.GridValueId))
+                {
+                    primitive.Client.ScriptGridQueries.Advance();
+                    return;
+                }
+                var change = new NeoTileGridChangedArgs(primitive.GridValueId, objectLayers: new[]{
+                    new NeoObjectLayerChangedArgs(layer!,new NeoObjectInstanceId[]{id},Array.Empty<NeoObjectInstanceId>(),record.Footprint,NeoTileGridChangeSourceKind.Direct,null)}, source: primitive.Client.CurrentChangeSource);
+                primitive.Client.ScriptGridQueries.NotifyChanged(change);
+                plan.AfterNotifications(() => Changed?.Invoke(change));
+            });
+            return true;
+        }
         internal void PrepareObjectRemoval(NeoWritePlan plan,
             Dictionary<string, (string layer, NeoObjectPlacementRecord record)> removed)
         {
@@ -214,23 +271,7 @@ namespace NeoCompose.Runtime
                         if (primitive.CachedPlacementGraph is { } graph && graph.Nodes.TryGetValue(id, out var node))
                             primitive.Client.ForgetPlacementDependencies(this, id, node.PositionRowId);
                         primitive.RemovePlacementGraphObject(id);
-                        var record = index.ById[id];
-                        index.ById.Remove(id);
-                        index.RecordIndices.Remove(id);
-                        foreach (var cell in record.Footprint)
-                        {
-                            cells.Add(cell);
-                            // A script may be iterating this very bucket.
-                            var bucket = index.CandidatesByCell[cell];
-                            if (bucket.Count == 1)
-                                index.CandidatesByCell.Remove(cell);
-                            else
-                            {
-                                var survivors = new List<NeoObjectPlacementRecord>(bucket);
-                                survivors.Remove(record);
-                                index.CandidatesByCell[cell] = survivors;
-                            }
-                        }
+                        RemoveFromIndex(index, index.ById[id], cells);
                         removedIds[i] = new NeoObjectInstanceId(id);
                     }
                     changes.Add(new NeoObjectLayerChangedArgs(layer,

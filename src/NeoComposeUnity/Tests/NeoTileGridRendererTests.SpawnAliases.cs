@@ -82,12 +82,8 @@ namespace NeoCompose.Tests
             Assert.IsNull(local.attachedId);
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public void LocalCloneMaterializesWithItsFirstOwner(bool readBeforeSpawn)
+        private static ClassMember AddCloneTemplate(ProjectData data)
         {
-            var data = BuildClassBackedTileGridProjectData();
-            AddPlacementResultSchema(data);
             var reward = new ClassMember
             {
                 id = "reward",
@@ -125,6 +121,71 @@ namespace NeoCompose.Tests
                 constructorArgs = new(),
             };
             data.classes[ObjectClassId].schema["Reward"] = reward.id;
+            return reward;
+        }
+
+        [Test]
+        public void RepeatedScriptSpawnsSaveTheirOwnValuesAcrossGraphRebuild()
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            var reward = AddCloneTemplate(data);
+            ((Vector3Member)data.members["object-position-member"]).defaultValue =
+                new Vector3MemberValueBase { value = new NeoVector3Value() };
+            foreach (var name in new[] { "object-children-member", "object-placement-tiles-member" })
+                ((ListMember)data.members[name]).defaultValue = new ArrayMemberValueBase { value = Array.Empty<string>() };
+            AddSpawnCounter(data);
+            data.members["object-layer-link-objects-member"].Storage = NeoMemberStorage.Save;
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            client.RegisterGeneratedClassFactories(BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid",
+                BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Save);
+            var schema = NeoGeneratedTypesSupport.ResolveDetachedClassPlan(client, ObjectClassId)!;
+            var ids = new List<string>();
+            var clones = new List<string>();
+            client.RunTransaction(() =>
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    client.CloneValueReference("template", NeoValueOwnership.Asset, reward, ctx.allocationTracker, out var clone);
+                    var local = NeoGeneratedTypesSupport.CreateDetached(schema, new NeoGeneratedTypesSupport.RuntimeConstructorField[]
+                    {
+                        new() { schemaKey = "Reward", memberId = reward.id, value = clone },
+                        new() { schemaKey = "Counter", memberId = "spawn-counter", value = (double)(i + 1) },
+                    }, ctx)!;
+                    var placement = NeoPlacementEntry.FromScript(local, false, ctx);
+                    Assert.That(grid.TryPlaceConstructedLayerEntry(ObjectsLayerClassId, new Vector2Int(80 + i, 90),
+                        placement, false, NeoValueOwnership.Save, ctx).Ok, Is.True);
+                    ids.Add(local.attachedId!);
+                    clones.Add(clone!.attachedId!);
+                }
+            });
+            Assert.That(clones, Is.Unique);
+            var row = (ObjectMemberValue)client.saveValues[ids[2]];
+            Assert.That(schema.placements?.Values.Any(layout => layout.Valid), Is.True);
+            Assert.That(row.inlineFields, Is.Not.Null);
+            grid.LookupCache.Primitive.ForgetPlacementGraph();
+            var save = client.SerializeSaveData();
+            Assert.That(grid.LookupCache.DependsOn(row.value!["PlacementTiles"]), Is.True);
+            Assert.That(grid.LookupCache.DependsOn(row.value!["Children"]), Is.True);
+            using var reload = NeoTestSaveStack.ClientFromSchema(data, loadedSaveContent: save);
+            for (int i = 0; i < ids.Count; i++)
+            {
+                var placed = (ObjectMemberValue)reload.ResolveValueRow(ids[i])!;
+                Assert.That(placed.value!["Reward"], Is.EqualTo(clones[i]));
+                Assert.That(((NumberMemberValue)reload.ResolveClassChildRow(placed, "Counter")!).value, Is.EqualTo(i + 1));
+                var copy = (ObjectMemberValue)reload.ResolveValueRow(clones[i])!;
+                Assert.That(((NumberMemberValue)reload.ResolveClassChildRow(copy, "Count")!).value, Is.EqualTo(5));
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LocalCloneMaterializesWithItsFirstOwner(bool readBeforeSpawn)
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            AddPlacementResultSchema(data);
+            var reward = AddCloneTemplate(data);
             data.members["art"] = new SpriteMember
             {
                 id = "art",

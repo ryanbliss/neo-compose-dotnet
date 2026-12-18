@@ -1000,6 +1000,8 @@ namespace NeoCompose.Runtime
                         // weak entries from these existing participating indexes.
                         void AssociateAliases(NSGetterEvaluator.Context context)
                         {
+                            foreach (var id in removedIds)
+                                context.allocationTracker.IndexPlacement(context, id);
                             if (removedIds.Count <= context.rowAliases.Keys.Count)
                             {
                                 foreach (string id in removedIds)

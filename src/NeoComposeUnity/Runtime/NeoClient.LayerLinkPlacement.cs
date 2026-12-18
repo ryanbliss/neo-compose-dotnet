@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 #nullable enable
 
+using NeoCompose.Runtime.NeoScript;
 using System;
 using System.Collections.Generic;
 using NeoCompose.Runtime.Json;
@@ -49,6 +50,58 @@ namespace NeoCompose.Runtime
             {
                 return NeoPlacementOutcome.Error(error.ErrorCode, error.Message);
             }
+        }
+
+        internal bool TryMoveRecent(NeoScriptObject temp, NeoVector3Value v)
+        {
+            if (worldDepth == 0 || !ReadsUnobserved || HasPendingScriptWrites || NodeRevision != temp.privateRevision ||
+                hasListenerSources || OnSaveValueChanged != null || temp.privatePosition is not { } stored ||
+                !Finite(v.x) || !Finite(v.y) || !Finite(v.z) || writableValueSubscriptions.ContainsKey(stored.id) ||
+                valueNodes.ContainsKey(stored.id) || getterMemoEntriesByRow.ContainsKey(stored.id) || temp.attachedId == null ||
+                !temp.privateCache!.MoveRecent(temp.attachedId, (v.x, v.y)))
+                return false;
+            stored.value = new NeoVector3Value { x = v.x, y = v.y, z = v.z };
+            stored.updatedAt = PersistedData.updatedAt = NeoTimestamp.Now();
+            foreignWriteRevision = ++WriteRevision;
+            NodeRevision++;
+            if (loader is NeoSaveSynchronizer)
+                RaiseSaveValueChanged(stored.id, "value");
+            return true;
+        }
+        internal bool PlaceInline(NeoTileGridLookupCache cache, string layer, NeoMemberListWritable list, NeoScriptObject local, Vector2Int cell, NSGetterEvaluator.Context ctx)
+        {
+            if (worldDepth == 0 || !CommitsLeavesDirectly || OnSaveValueChanged != null || !ReadsUnobserved ||
+                hasListenerSources || containerNotificationSuspensions != 0 || !cache.CanCoalesce ||
+                list.EntryMember.extendsMemberId != null || list.EntryMember.storageKey != null || !list.CanDeferAppend ||
+                !cache.Primitive.PlacementGraph.RootObjectLinks.TryGetValue(list.value!.id, out var parent) ||
+                !parent.CompleteMembership || parent.Offset != (0d, 0d) || !cache.DirectChildrenOnly(layer, parent) ||
+                writableValueSubscriptions.TryGetValue(list.value.id, out var watchers) && !ReferenceEquals(watchers, list))
+                return false;
+            if (!NeoGeneratedTypesSupport.CreatePacked(local, ctx, list.value!.id, NormalizeMapKey(list.value.mapKey), cell, out var root, out var position))
+                return false;
+            string id = root.id;
+            saveData.values.Add(id, root);
+            saveData.values.Add(position.id, position);
+            pendingFields.Add(id, root);
+            root.inlineFields!.Expand(this, root, null, local);
+            IndexPlacementParent(NeoValueOwnership.Save, root);
+            AddMembership(saveEntriesByContainer, saveContainerByRow, id, root.containerId!);
+            if (OnSaveValueChanged is not null || loader is NeoSaveSynchronizer)
+            {
+                RaiseSaveValueChanged(id);
+                RaiseSaveValueChanged(position.id);
+            }
+            NodeRevision++;
+            foreignWriteRevision = ++WriteRevision;
+            PersistedData.updatedAt = root.updatedAt;
+            InvalidateGetterMemoForRow(root.containerId!);
+            RefreshSharedEvaluationRow(NeoValueOwnership.Save, root.containerId!);
+            list.DeferAppend();
+            local.privateCache = cache;
+            cache.AppendEmpty(parent, root, position, layer);
+            local.privatePosition = position;
+            local.privateRevision = NodeRevision;
+            return true;
         }
 
         internal NeoPlacementOutcome TryPlaceLayerEntry(
@@ -317,6 +370,23 @@ namespace NeoCompose.Runtime
         {
             if (IndexedGridOf(valueId, out var indexedOffset) is string grid)
                 return (grid, indexedOffset);
+            if (worldDepth > 0 && candidateReplay == null && candidateReadPlan == null && gridChangesPending == 0 &&
+                !CapturesValueReads && SetRemovals == null && ActiveSequenceOwners == null &&
+                scriptWriteBatch == null && !isReplayingVirtualInstance && departedReads == DepartedReads.None && replayDefaultGraph == null &&
+                lastGrid is { } cached && cached.Primitive.CachedPlacementGraph is { } graph &&
+                graph.Nodes.TryGetValue(valueId, out var target) && target.Parent?.Parent == null)
+            {
+                for (var n = target; n != null; n = n.Parent)
+                {
+                    NoteRowRead(n.Row.id);
+                    if (n.PositionRowId != null)
+                        NoteRowRead(n.PositionRowId);
+                    if (n.Row.containerId != null)
+                        NoteRowRead(n.Row.containerId);
+                }
+                NoteRowRead(cached.Primitive.GridValueId);
+                return (cached.Primitive.GridValueId, target.Offset);
+            }
             string current = valueId;
             var seen = new HashSet<string>();
             var owners = new List<ObjectMemberValue>();

@@ -68,7 +68,29 @@ namespace NeoCompose.Runtime
         // Construction replaces this with the built children; until then every
         // node shares one empty map, which nothing writes.
         private static readonly Dictionary<string, NeoMember> NoChildren = new();
-        protected Dictionary<string, NeoMember> childMembers = NoChildren;
+        private Dictionary<string, NeoMember> children = NoChildren;
+
+        // A read-bound view starts in its slots. Mutations and dictionary
+        // readers spill once, including when a ninth key is opened.
+        protected Dictionary<string, NeoMember> childMembers
+        {
+            get
+            {
+                if (ReferenceEquals(children, NoChildren) && childSlotCount != 0)
+                {
+                    var map = new Dictionary<string, NeoMember>(childSlotCount);
+                    for (int i = 0; i < childSlotCount; i++)
+                        map.Add(childSlots![i].key, childSlots[i].child);
+                    children = map;
+                }
+                return children;
+            }
+            set
+            {
+                childSlotCount = 0;
+                children = value;
+            }
+        }
         // The generated view the client's registry last gave this node, and
         // the version of that view before removal or retargeting.
         internal NeoGeneratedClassValue? keptGeneratedValue;
@@ -148,6 +170,7 @@ namespace NeoCompose.Runtime
             get => Get<NeoMember>(key);
         }
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public TNeoMember Get<TNeoMember>(string key)
             where TNeoMember : NeoMember
         {
@@ -155,9 +178,11 @@ namespace NeoCompose.Runtime
             // cost more than the lookup on every generated accessor read.
             if (FindChild(key) is TNeoMember member)
                 return member;
-            throw new System.Collections.Generic.KeyNotFoundException(
-                $"No child {nameof(NeoMember)} for {nameof(key)} '{key}' on {nameof(NeoMemberClass)} {this.member.id}");
+            throw MissingChild(key);
         }
+
+        private KeyNotFoundException MissingChild(string key) =>
+            new($"No child {nameof(NeoMember)} for {nameof(key)} '{key}' on {nameof(NeoMemberClass)} {member.id}");
 
         public bool TryGet<TNeoMember>(string key, [NotNullWhen(true)] out TNeoMember? outMember)
             where TNeoMember : NeoMember
@@ -183,47 +208,57 @@ namespace NeoCompose.Runtime
 
         private ChildSlot[]? childSlots;
         private int childSlotCount;
-        private Dictionary<string, NeoMember>? childSlotsSource;
         private const int MaxChildSlots = 8;
 
         private protected void ForgetChildSlots() => childSlotCount = 0;
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         private protected NeoMember? FindChild(string key)
         {
-            if (ReferenceEquals(childSlotsSource, childMembers))
+            var slots = childSlots;
+            for (int i = 0; i < childSlotCount; i++)
+                if (ReferenceEquals(slots![i].key, key))
+                    return slots[i].child;
+            return FindUncachedChild(key);
+        }
+
+        private NeoMember? FindUncachedChild(string key)
+        {
+            if (ReferenceEquals(children, NoChildren))
             {
                 for (int i = 0; i < childSlotCount; i++)
-                {
-                    if (ReferenceEquals(childSlots![i].key, key))
-                        return childSlots[i].child;
-                }
-                // A key built at runtime matches by value.
-                for (int i = 0; i < childSlotCount; i++)
-                {
                     if (childSlots![i].key == key)
                         return childSlots[i].child;
+
+                if (childSlotCount < MaxChildSlots)
+                {
+                    if (!callablesDeferred && !storedDeferred)
+                        return null;
+                    return BindDeferredChild(key);
                 }
-            }
-            else
-            {
-                childSlotCount = 0;
-                childSlotsSource = childMembers;
             }
             if (!childMembers.TryGetValue(key, out NeoMember? child))
             {
                 if (!callablesDeferred && !storedDeferred)
                     return null;
                 child = BindDeferredChild(key);
-                if (child is null)
+                if (child == null)
                     return null;
             }
-            // Bounded: further children take the dictionary.
             if (childSlotCount < MaxChildSlots)
             {
-                childSlots ??= new ChildSlot[MaxChildSlots];
-                childSlots[childSlotCount++] = new ChildSlot { key = key, child = child };
+                for (int i = 0; i < childSlotCount; i++)
+                    if (childSlots![i].key == key)
+                        return childSlots[i].child;
+                AddSlot(key, child);
             }
             return child;
+        }
+
+        private void AddSlot(string key, NeoMember child)
+        {
+            childSlots ??= new ChildSlot[MaxChildSlots];
+            childSlots[childSlotCount++] = new ChildSlot { key = key, child = child };
         }
 
         /// <summary>
@@ -422,8 +457,17 @@ namespace NeoCompose.Runtime
         {
             if (!BeginDisposeChildren())
                 return;
-            DisposeChildren(childMembers);
-            childMembers.Clear();
+            if (ReferenceEquals(children, NoChildren))
+            {
+                for (int i = 0; i < childSlotCount; i++)
+                    childSlots![i].child.Release(this);
+            }
+            else
+            {
+                DisposeChildren(children);
+                children.Clear();
+            }
+            childSlots = null;
             callablesDeferred = false;
             storedDeferred = false;
             ForgetChildSlots();
@@ -449,7 +493,7 @@ namespace NeoCompose.Runtime
         protected void ReinitializeChildren(bool recordRebound = false)
         {
             var previousChildren = childMembers;
-            childMembers = bindsOnRead ? new(previousChildren.Count) : new(mergedSchema.Count);
+            childMembers = bindsOnRead ? previousChildren.Count == 0 ? NoChildren : new(previousChildren.Count) : new(mergedSchema.Count);
             callablesDeferred = false;
             storedDeferred = false;
             // A Class member explicitly bound to a Null row has no object
@@ -471,7 +515,7 @@ namespace NeoCompose.Runtime
             // An optional Class member without a row, or with a null one,
             // reads null and has no children to bind.
             if (member.Requirement != NeoMemberRequirementKind.Required
-                && value?.value is null)
+                && value?.Materialized is null)
             {
                 DisposeChildren(previousChildren);
                 return;
@@ -541,7 +585,10 @@ namespace NeoCompose.Runtime
                 || !(IsCallable(declared) ? callablesDeferred : storedDeferred)
                 || !HasChild(entry))
                 return null;
-            BindChild(entry, NoChildren, valueId, recordRebound: false, OutlivesCandidate);
+            int before = childSlotCount;
+            BindChild(entry, NoChildren, valueId, recordRebound: false, OutlivesCandidate, key);
+            if (ReferenceEquals(children, NoChildren))
+                return childSlotCount > before ? childSlots![before].child : null;
             return childMembers.TryGetValue(key, out NeoMember? child) ? child : null;
         }
 
@@ -610,7 +657,7 @@ namespace NeoCompose.Runtime
             Dictionary<string, NeoMember> previousChildren,
             string? resolvedValueId,
             bool recordRebound,
-            bool committed)
+            bool committed, string? accessKey = null)
         {
             Member childMember;
             try
@@ -635,9 +682,13 @@ namespace NeoCompose.Runtime
                     $"__neo_class_default_member:{member.RuntimeDeclarationIdentity}/{childMember.RuntimeDeclarationIdentity}";
                 childMember = declaration;
             }
+            // Only a stored child that has yet to bind needs its backing row.
+            // A cached child, including one outside the slot array, reads as usual.
+            if (value is { inlineFields: not null } packed && !packed.Materialized!.ContainsKey(entry.schemaKey) && !IsCallable(childMember))
+                client.MaterializePrivate(packed, entry.schemaKey);
             string? childValueId = null;
-            if (value?.value is not null
-                && value.value.TryGetValue(entry.schemaKey, out var valueIdForKey)
+            if (value?.Materialized is not null
+                && value.Materialized.TryGetValue(entry.schemaKey, out var valueIdForKey)
                 && !client.IsUnresolvedConstantKey(childMember, valueIdForKey))
             {
                 childValueId = valueIdForKey;
@@ -713,6 +764,13 @@ namespace NeoCompose.Runtime
                     : CreateChild(client, childMember, childValueId);
             }
             child.Hold(this);
+            if (accessKey != null && ReferenceEquals(children, NoChildren) && childSlotCount < MaxChildSlots)
+            {
+                AddSlot(accessKey, child);
+                return;
+            }
+            if (ReferenceEquals(childMembers, NoChildren))
+                children = new(3);
             childMembers[entry.schemaKey] = child;
             if (recordRebound
                 && (child.overrideValueId ?? child.value?.id)

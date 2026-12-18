@@ -196,6 +196,7 @@ namespace NeoCompose.Runtime
 
         private protected override void OnWatched()
         {
+            ObserveChildren();
             foreach (var child in childMembers)
                 child.WatchSubtree();
         }
@@ -308,11 +309,21 @@ namespace NeoCompose.Runtime
         private List<string>? RemovedEntries() => valueId is { } id
             && client.PublishingPlan?.RemovedObjectEntries?.TryGetValue(id, out var entries) == true ? entries : null;
 
+        internal bool CanDeferAppend => !SubtreeWatched && derivedIndexes.Count == 0;
+        internal void DeferAppend()
+        {
+            if (!childrenNeedRefresh)
+                InvalidateAllIndexes();
+            childrenNeedRefresh = true;
+        }
+
         private bool TryUpdatePlacements(NeoWritePlan? plan)
         {
             if (!IsUnordered || value?.value is not { Length: 0 }
                 || !ReferenceEquals(childrenEntryMember, entryMember)
                 || childrenEntryIds is not List<string> ids || ids.Count != childMembers.Count)
+                return false;
+            if (childrenNeedRefresh)
                 return false;
             if (RemovedEntries() is { } removed)
             {

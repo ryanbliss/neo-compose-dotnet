@@ -448,7 +448,8 @@ namespace NeoCompose.Runtime
 
         private void Remove(string id, NSGetterEvaluator.Context context)
         {
-            var plan = new NeoWritePlan(client);
+            using var immediate = new NeoWritePlan.Immediate(client);
+            var plan = immediate.Plan;
             PrepareRemove(plan, id, context);
             plan.Commit();
         }

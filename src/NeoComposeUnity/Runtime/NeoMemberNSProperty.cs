@@ -245,7 +245,7 @@ namespace NeoCompose.Runtime
                     else if (hit.row is null)
                     {
                         client.ReplayGetterReads(hit);
-                        return NSGetterResult.Ok(hit.scalar);
+                        return NSGetterResult.Ok(hit.ReadScalar());
                     }
                     else if (client.ReadReplayReference(hit.row.valueId, ref hit.row.node, hit.row.ownership) is { } hitRow)
                     {
