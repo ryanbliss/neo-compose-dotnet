@@ -46,6 +46,39 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void PlacementStatusReadsLeaveSessionUnchanged()
+        {
+            int before = client.sessionValues.Count;
+            var first = NeoPlacementResult.FromOutcome(client, NeoPlacementOutcome.Error("occupied", "Cell is full"));
+            for (int i = 0; i < 32; i++)
+            {
+                var placed = NeoPlacementResult.FromOutcome(client, NeoPlacementOutcome.Success());
+                Assert.IsTrue(placed.Ok);
+                Assert.IsNull(placed.ErrorCode);
+                Assert.IsNull(placed.Message);
+            }
+
+            Assert.IsFalse(first.Ok);
+            Assert.AreEqual("occupied", first.ErrorCode);
+            Assert.AreEqual("Cell is full", first.Message);
+            Assert.AreEqual(before, client.sessionValues.Count);
+        }
+
+        [Test]
+        public void PlacementResultCanBeClonedAndStoredOnDemand()
+        {
+            var result = NeoPlacementResult.FromOutcome(client, NeoPlacementOutcome.Error("occupied", "Cell is full"));
+            var clone = result.Clone();
+            string id = result.valueId!;
+            Assert.IsTrue(client.sessionValues.ContainsKey(id));
+            Assert.AreEqual(id, result.valueId);
+            Assert.AreNotEqual(id, clone.valueId);
+            Assert.IsFalse(clone.Ok);
+            Assert.AreEqual(result.ErrorCode, clone.ErrorCode);
+            Assert.AreEqual(result.Message, clone.Message);
+        }
+
+        [Test]
         public void BoundLayerCountTracksSpawnAndReloadWithoutAnInstanceRow()
         {
             var garden = Stored.Grid.Content.Garden;

@@ -11618,6 +11618,30 @@ namespace NeoCompose.Runtime
                     : new NeoMemberClass(client, member, valueId, NeoValueOwnership.Asset, bindsOnRead: true));
         }
 
+        /// <summary>
+        /// Run the placement result constructor just as NeoScript does. Reading
+        /// status fields can use the detached value until a caller needs row identity.
+        /// </summary>
+        public static T ReadPlacementResult<T>(
+            NeoClient client,
+            NeoPlacementOutcome outcome,
+            Func<NeoClient, NeoMemberClass, T> read,
+            Func<NeoClient, NeoMemberClassWritable, T> write,
+            Func<NeoClient, NeoDetachedValue, bool, T?> detached)
+        {
+            var ctx = client.RentDirectFunctionContext(NeoValueOwnership.Session);
+            object? value = null;
+            try
+            {
+                value = NeoLayerLinkRuntime.ConstructResult(outcome, ctx);
+                return ReadRequiredNSPropertyClass(client, value, true, read, write, detached, "placement");
+            }
+            finally
+            {
+                client.ReturnDirectFunctionContext(ctx, value);
+            }
+        }
+
         public static T ReadRequiredNSPropertyClass<T>(
             NeoClient client,
             object? value,
