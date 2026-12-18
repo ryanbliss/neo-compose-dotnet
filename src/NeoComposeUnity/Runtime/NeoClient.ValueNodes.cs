@@ -133,7 +133,7 @@ namespace NeoCompose.Runtime
         /// store's slot changed, so the node's other slots still hold.
         /// </summary>
         /// <param name="node">The live node of <paramref name="value"/>'s id, when the caller holds it.</param>
-        private void SyncStoredValueNode(NeoValueOwnership ownership, MemberValue value, NeoValueNode? node)
+        private void SyncStoredValueNode(NeoValueOwnership ownership, MemberValue value, NeoValueNode? node, bool fromSession = false)
         {
             NodeRevision++;
             if (node is null && !valueNodes.TryGetValue(value.id, out node))
@@ -147,6 +147,11 @@ namespace NeoCompose.Runtime
                     break;
                 case NeoValueOwnership.Save:
                     node.save = value;
+                    if (fromSession)
+                    {
+                        node.session = null;
+                        node.retainedRoot = null;
+                    }
                     break;
                 default:
                     node.user = value;

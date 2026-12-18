@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.93.1] - 2026-12-17
+
+- Fix the Unity 6 compile error in the cached object initializer introduced in 0.93.0.
+- Keep more NeoScript temporaries local. Eligible new objects and their independent flat asset clones attach together on a successful layer spawn. Reading a clone first still materializes it in Session. Existing objects keep their identity when moving into Save.
+- Reuse staging buffers between synchronous world edits and retain unchanged virtual fields and placement links during variant swaps.
+
 ## [0.93.0] - 2026-12-17
 
 - Upgrade to CLI 0.111.0 and regenerate together. Generated grid, layer and cell pattern calls now use typed operations in place of the removed `NeoScriptGridQueries.Invoke` method. Immediate generic calls reuse argument buffers for up to four arguments. Handwritten calls to `InvokeGenericStatic` now pass type arguments first.

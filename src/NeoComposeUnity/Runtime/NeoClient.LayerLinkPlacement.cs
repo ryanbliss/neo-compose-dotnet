@@ -30,7 +30,9 @@ namespace NeoCompose.Runtime
                 long y = (long)cell.y - origin.y;
                 if (x < int.MinValue || x > int.MaxValue || y < int.MinValue || y > int.MaxValue)
                     return NeoPlacementOutcome.Error("object-position-invalid", "Child position exceeds the integer cell range.");
-                var plan = new NeoWritePlan(this) { PlacementGridId = gridId };
+                using var immediate = new NeoWritePlan.Immediate(this);
+                var plan = immediate.Plan;
+                plan.PlacementGridId = gridId;
                 PrepareConstructedPlacement(plan, list, child, (cell.x - offset.x, cell.y - offset.y), tile: false, placement);
                 using (ReadCandidate(plan))
                 {
@@ -76,7 +78,6 @@ namespace NeoCompose.Runtime
                     throw new InvalidOperationException($"Cannot place content into immutable layer-link collection '{collectionKey}'.");
                 if (collection is not NeoMemberListWritable list)
                     throw new InvalidOperationException($"Layer-link collection '{collectionKey}' has no writable storage view.");
-                var placement = CheckPlacementOwnership(list.ownership, entry);
                 var (gridId, offset) = WorldPlacementOffset(linkId);
                 var origin = NeoReadOnlyTileGridPrimitive.RoundedPlacementCell(offset.x, offset.y);
                 long localX = (long)cell.x - origin.x;
@@ -90,6 +91,14 @@ namespace NeoCompose.Runtime
                     : list.ownership == NeoValueOwnership.Session
                         ? NeoTileGridPrimitive.ResolveForSession(this, gridId)
                         : NeoTileGridPrimitive.ResolveForSave(this, gridId);
+                // A hook can observe the original object before commit.
+                // Keep attachment and its Session identity in that case.
+                if (entry.Local is { } local && (grid is null || grid.Lifecycle is not null
+                    || preparedPlan is not null || !list.IsUnordered || list.value?.value is not { Length: 0 }
+                    || list.ownership != NeoValueOwnership.Save
+                    || ChildOwnership(list.EntryMember, list.ownership) != NeoValueOwnership.Save))
+                    entry = NeoLayerLinkRuntime.View(local, aliasContext!);
+                var placement = entry.Local is null ? CheckPlacementOwnership(list.ownership, entry) : default;
                 if (!tile && grid is not null)
                 {
                     NeoPlacementOutcome? conflict = grid.ObjectPlacementConflict(layerId, cell, entry.ClassId!, entry.ValueId);
@@ -101,7 +110,8 @@ namespace NeoCompose.Runtime
                 }
                 if (grid?.Lifecycle is not null && entry.View is null)
                     entry = entry.RequireView();
-                var plan = preparedPlan ?? new NeoWritePlan(this);
+                using var immediate = preparedPlan is null ? new NeoWritePlan.Immediate(this) : default;
+                var plan = preparedPlan ?? immediate.Plan;
                 plan.PlacementGridId = gridId;
                 if (tile && preparedPlan is null && grid is not null && list.value?.id is string listId
                     && grid.LookupCache.CoversTileLink(layerId, linkId, listId, origin))
@@ -116,14 +126,20 @@ namespace NeoCompose.Runtime
                         if (ResolveValueRow(id) is ObjectMemberValue existing && PlacementCell(existing) == tileCell)
                             list.PrepareRemoveUnorderedEntry(plan, id);
                 }
-                PrepareConstructedPlacement(plan, list, entry, localCell, tile, placement, preparedPlan is not null);
+                string? entryId = entry.ValueId;
+                if (entry.Local is { } fresh)
+                {
+                    entryId = NeoGeneratedTypesSupport.StageLocalPlacement(fresh, plan, list, localCell, aliasContext!);
+                }
+                else
+                    PrepareConstructedPlacement(plan, list, entry, localCell, tile, placement, preparedPlan is not null);
                 if (!tile && gridId is not null)
                 {
                     using (ReadCandidate(plan))
                     {
                         var owner = (ObjectMemberValue)ResolveValueRow(linkId)!;
                         var candidateList = (ArrayMemberValue)ResolveClassChildRow(owner, "Objects")!;
-                        plan.ObjectInsertion = (gridId, layerId, candidateList.id, entry.ValueId!);
+                        plan.ObjectInsertion = (gridId, layerId, candidateList.id, entryId!);
                     }
                 }
                 if (gridId is null)
@@ -133,7 +149,8 @@ namespace NeoCompose.Runtime
                     ValidatePlacementCandidate(plan);
                 if (grid?.Lifecycle is not null)
                     grid.BeforeLinkPlacement(linkId, layerId, cell, entry.View!, tile);
-                RetargetPlacementAliases(plan, aliasContext);
+                if (entry.Local is null)
+                    RetargetPlacementAliases(plan, aliasContext);
                 if (preparedPlan is null)
                     plan.Commit();
                 return NeoPlacementOutcome.Success();
@@ -186,7 +203,12 @@ namespace NeoCompose.Runtime
                 && OwnedValueGraphCollidesWithOwnership(NeoValueOwnership.Session, PersistedOwnership,
                     id, entry.View?.BackingNode.member, new()))
                 throw PlacementOwnershipConflict(id);
-            NeoValueOwnership ownership = placement.store;
+            SetPlacementCoordinate(plan, id, cell, tile, placement.store);
+            return id;
+        }
+
+        private void SetPlacementCoordinate(NeoWritePlan plan, string id, (double x, double y) cell, bool tile, NeoValueOwnership ownership)
+        {
             if (!TryGetValue(ownership, id, out ObjectMemberValue? source))
                 throw new InvalidOperationException($"Constructed placement '{id}' has no class row.");
             string key = tile ? "Cell" : "Position";
@@ -218,7 +240,6 @@ namespace NeoCompose.Runtime
             coordinate.updatedAt = NeoTimestamp.Now();
             coordinate.mapKey = source.mapKey;
             plan.Set(ownership, coordinate);
-            return id;
         }
 
         private NeoPlacementOutcome TryPlaceConstructedTileOverlay(
@@ -236,7 +257,9 @@ namespace NeoCompose.Runtime
             if (localX < int.MinValue || localX > int.MaxValue || localY < int.MinValue || localY > int.MaxValue)
                 return NeoPlacementOutcome.Error("tile-cell-invalid", "Placement cell exceeds the supported integer range.");
             var local = new Vector2Int((int)localX, (int)localY);
-            var plan = new NeoWritePlan(this) { PlacementGridId = gridId };
+            using var immediate = new NeoWritePlan.Immediate(this);
+            var plan = immediate.Plan;
+            plan.PlacementGridId = gridId;
             foreach (var existing in grid.LookupCache.TilesForReplacement(layerId, link.valueId!, cell))
             {
                 string existingId = existing.PlacementValueId;

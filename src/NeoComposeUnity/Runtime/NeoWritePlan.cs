@@ -55,6 +55,7 @@ namespace NeoCompose.Runtime
         // The promotion walk already collected the graph that moved.
         internal HashSet<string>? PromotedRows;
         internal int DetachedMoveVersion = -1;
+        internal int FreshPlacementVersion = -1;
         // Collections most writes never fill are allocated on first use.
         internal HashSet<string>? UnchangedValueIds;
         internal List<NeoValidatedTileConversion>? ValidatedTileConversions;
@@ -62,7 +63,7 @@ namespace NeoCompose.Runtime
         internal Dictionary<(string gridId, string layerId), NeoTileLayerBuild>? PreparedTileLayers;
         internal Dictionary<(string gridId, string layerId), NeoPreparedLayerRecords<NeoObjectPlacementRecord>>? PreparedObjectLayers;
         // Sized for a collection write: its row, and an entry with a few fields.
-        internal readonly Dictionary<(NeoValueOwnership ownership, string id), MemberValue?> Rows = new(8);
+        internal readonly Dictionary<(NeoValueOwnership ownership, string id), MemberValue?> Rows;
 
         // Each moved value has one write in the destination and one removal
         // at its source. Reserve both together before descending into fields.
@@ -186,11 +187,45 @@ namespace NeoCompose.Runtime
         internal NeoWriteBatch? HeldBy;
         internal NeoScript.LocalCollectionSelections.Publication? LocalSelections;
 
-        internal NeoWritePlan(NeoClient client, int? requiredSaveFormatRevision = null)
+        // Immediate callers publish all changes before returning. Only lend
+        // the tables, never a plan whose callbacks or proof could outlive it.
+        [ThreadStatic]
+        private static Dictionary<(NeoValueOwnership ownership, string id), MemberValue?>? availableRows;
+        [ThreadStatic]
+        private static Dictionary<(NeoValueOwnership ownership, string id), RowOptions>? availableOptions;
+
+        internal NeoWritePlan(NeoClient client, int? requiredSaveFormatRevision = null, bool immediate = false)
         {
             Client = client;
             RequiredSaveFormatRevision = requiredSaveFormatRevision;
             BaseRevision = client.WriteRevision;
+            Rows = immediate && availableRows is not null ? availableRows : new(8);
+            if (immediate)
+            {
+                rowOptions = availableOptions;
+                availableRows = null;
+                availableOptions = null;
+            }
+        }
+
+        internal readonly struct Immediate : IDisposable
+        {
+            internal readonly NeoWritePlan Plan;
+
+            internal Immediate(NeoClient client)
+            {
+                Plan = new NeoWritePlan(client, immediate: true);
+            }
+
+            public void Dispose()
+            {
+                if (Plan is null || Plan.Rows.Count > 256)
+                    return;
+                Plan.Rows.Clear();
+                Plan.rowOptions?.Clear();
+                availableRows = Plan.Rows;
+                availableOptions = Plan.rowOptions;
+            }
         }
 
         /// <summary>
@@ -475,6 +510,17 @@ namespace NeoCompose.Runtime
 
         internal IEnumerable<KeyValuePair<NeoMember, string>> NodeBindings =>
             nodeBindings ?? (IEnumerable<KeyValuePair<NeoMember, string>>)Array.Empty<KeyValuePair<NeoMember, string>>();
+
+        internal void RemoveTransferredLeaf(string id)
+        {
+            var key = (NeoValueOwnership.Session, id);
+            if (openCheckpoints != 0 || Client.SetRemovals is not null || Rows.ContainsKey(key))
+            {
+                Remove(key.Item1, id);
+                return;
+            }
+            Restage(key, null);
+        }
 
         internal void Remove(NeoValueOwnership ownership, string id, bool silent = false)
         {
@@ -1182,12 +1228,12 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException("The data graph changed while this write was being prepared.");
             // An unsupported revision fails before anything commits.
             NeoSaveFormat.RequireSupported(plan.RequiredSaveFormatRevision);
-            CandidateReplay? preparedExpansions = ValidatePreparedWrite(plan, out bool movedTree, out var preparedListeners);
+            CandidateReplay? preparedExpansions = ValidatePreparedWrite(plan, out bool isolatedPlacement, out var preparedListeners);
             if (plan.BaseRevision < foreignWriteRevision)
                 throw new InvalidOperationException("The data graph changed during candidate validation.");
-            // In a proven Session-to-Save transfer every row changes store,
-            // keeps its identity and had no previous list membership.
-            if (!movedTree)
+            // An isolated placement either creates private rows or changes
+            // their store. Neither case replaces an existing destination row.
+            if (!isolatedPlacement)
                 foreach (var row in plan.Rows)
                     if (TryGetCommittedOwnership(row.Key.id, out var previousOwnership)
                         && previousOwnership == row.Key.ownership
@@ -1231,7 +1277,7 @@ namespace NeoCompose.Runtime
                     }
                 foreach (var pair in plan.Rows)
                 {
-                    if (!movedTree && TryResolveContainerIdForValueId(pair.Key.id, out string? containerId))
+                    if (!isolatedPlacement && TryResolveContainerIdForValueId(pair.Key.id, out string? containerId))
                     {
                         if (pair.Value is { IsRemoved: false } next
                             && TryGetCommittedValue(pair.Key.ownership, pair.Key.id, out MemberValue? previous)
@@ -1262,12 +1308,17 @@ namespace NeoCompose.Runtime
                 // until then.
                 BeginGridChange();
                 gridChange = true;
-                if (!movedTree)
+                if (!isolatedPlacement)
                     NoteDepartures(plan);
                 bool persisted = false;
                 foreach (var pair in plan.Rows)
                 {
-                    if (pair.Value is null)
+                    if (isolatedPlacement && plan.PromotedRows is not null)
+                    {
+                        if (pair.Value is not null)
+                            InstallTransferredRow(pair.Value);
+                    }
+                    else if (pair.Value is null)
                     {
                         GetWritableStore(pair.Key.ownership).values.Remove(pair.Key.id);
                         IndexStoreRemove(pair.Key.ownership, pair.Key.id);
@@ -1345,9 +1396,9 @@ namespace NeoCompose.Runtime
                             valueChanged: !(plan.UnchangedValueIds?.Contains(pair.Key.id) == true
                                 && pair.Value is ObjectMemberValue { classId: not null, value: not null } parentRow
                                 && WritesAnyChild(plan, pair.Key.ownership, parentRow)),
-                            membershipChanged: movedTree ? pair.Key.id == plan.ObjectInsertion!.Value.instanceId
+                            membershipChanged: isolatedPlacement ? pair.Key.id == plan.ObjectInsertion!.Value.instanceId
                                 : !sameMembership.Contains(pair.Key), plan: plan);
-                        if (!movedTree && oldContainers.TryGetValue(pair.Key, out string? containerId))
+                        if (!isolatedPlacement && oldContainers.TryGetValue(pair.Key, out string? containerId))
                             RaiseContainerChanged(pair.Key.ownership, containerId, plan);
                     }
                     if (preparedExpansions?.HiddenVirtualIds is { Count: > 0 } hidden)

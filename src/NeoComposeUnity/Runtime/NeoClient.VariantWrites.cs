@@ -20,7 +20,8 @@ namespace NeoCompose.Runtime
         {
             string? receiverId = receiver.overrideValueId ?? receiver.value?.id;
             var placement = FindVariantPlacement(receiverId);
-            var plan = new NeoWritePlan(this);
+            using var immediate = new NeoWritePlan.Immediate(this);
+            var plan = immediate.Plan;
             var candidate = new CandidateReplay(this, plan) { PreparingVariant = true };
             PreparedVariant? prepared = null;
             if (candidateReplay is not null)
@@ -63,6 +64,8 @@ namespace NeoCompose.Runtime
             finally
             {
                 preparedVariant = null;
+                if (prepared is not null)
+                    RecycleExpansion(prepared.Expansion);
             }
         }
 
@@ -131,6 +134,43 @@ namespace NeoCompose.Runtime
             finally { replayingVirtualRootIds.Remove(root.id); }
             node.RefreshCommittedValue();
             RefreshVirtualWrapperTree(node);
+        }
+
+        // The replay validated and applied these overrides already. The
+        // second pass only clears stored pins. Prove that an entire answer
+        // is virtual before skipping it, including sparse pins below it.
+        internal bool HasOnlyVariantDefaults(NeoMemberClass target, NeoMemberClass overrides)
+        {
+            if (candidateReplay?.PreparedVariant is not { } prepared
+                || prepared.Plan.Version != prepared.Version || prepared.WriteRevision != WriteRevision
+                || (target.overrideValueId ?? target.value?.id) is not string id
+                || overrides.value?.value is not { } fields)
+                return false;
+            var expansion = prepared.Expansion;
+            if (!expansion.ClassChildren.TryGetValue(id, out var links))
+                return false;
+            foreach (var key in fields.Keys)
+                if (!links.TryGetValue(key, out var child) || !EntirelyVirtual(id, child))
+                    return false;
+            return true;
+
+            bool EntirelyVirtual(string parent, string child)
+            {
+                if (!expansion.Placements.TryGetValue(child, out var placement)
+                    || placement.parentValueId != parent || !expansion.Values.TryGetValue(child, out var row)
+                    || row is ArrayMemberValue || row.valueType is not null
+                    || TryGetWritableValue(expansion.Ownership[child], child, out _))
+                    return false;
+                if (row is ObjectMemberValue { value: { } children })
+                {
+                    if (expansion.ClassChildren.ContainsKey(child))
+                        return false;
+                    foreach (var field in children.Values)
+                        if (field is null || !EntirelyVirtual(child, field))
+                            return false;
+                }
+                return true;
+            }
         }
 
         // The last replay of a variant apply, kept for its commit.

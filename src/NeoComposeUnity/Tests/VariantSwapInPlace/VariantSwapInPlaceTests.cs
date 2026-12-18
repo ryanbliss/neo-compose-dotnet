@@ -87,6 +87,21 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void ReapplyingOverridesKeepsTheUntouchedVirtualField()
+        {
+            var machine = Spawn();
+            Probe.ToIdle(machine);
+            var before = machine.BackingNode.Get<NeoMemberBool>("Enabled").value!;
+            Assert.IsNotNull(before);
+            Assert.IsTrue(client.HasVirtualValue(before.id));
+            Probe.ToReady(machine);
+            Assert.AreSame(before, machine.BackingNode.Get<NeoMemberBool>("Enabled").value);
+            string ready = Observe(machine);
+            Reload();
+            Assert.AreEqual(ready, Observe(PlacedMachine()));
+        }
+
+        [Test]
         public void TwoSwapsInOneTransactionKeepIndependentFieldsAcrossReload()
         {
             var first = Spawn();

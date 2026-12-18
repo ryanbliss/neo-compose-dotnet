@@ -668,12 +668,10 @@ namespace NeoCompose.Runtime
             foreach (var binding in plan.Bindings)
                 if (binding.Value.valueId is not null)
                     pending.Enqueue(binding.Value.valueId);
-            if (candidateReplay is not null)
-                foreach (var pair in candidateReplay.Values)
-                    if (copied?.Contains(pair.Key) != true
-                        && (!virtualValues.TryGetValue(pair.Key, out var previousVirtual)
-                        || !NeoSemanticJson.MemberRowsEqual(previousVirtual, pair.Value)))
-                        pending.Enqueue(pair.Key);
+            if (candidateReplay is { } replay)
+                foreach (string id in replay.ChangedDefaults ?? CompareDefaults(replay))
+                    if (copied?.Contains(id) != true)
+                        pending.Enqueue(id);
             HashSet<string> visited = scratch.visited;
             HashSet<string> grids = scratch.grids;
             HashSet<string> tiles = scratch.tiles;

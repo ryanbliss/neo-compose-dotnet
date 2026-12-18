@@ -1,6 +1,7 @@
 // Copyright (c) Ryan Bliss and contributors. All rights reserved.
 // Licensed under the MIT License.
 #nullable enable
+using System;
 using System.Collections.Generic;
 using NeoCompose.Runtime.Json;
 
@@ -59,7 +60,7 @@ namespace NeoCompose.Runtime
         // A flat authored recipe already has its resolved fields. With no
         // nested ownership, generic placement or listeners, the only work is
         // to give the root and each independent field a new identity.
-        private string? CloneFlatAsset(string id, ClassMember declaration)
+        private FlatClone? CloneFlatAsset(string id, ClassMember declaration)
         {
             const NeoValueOwnership asset = NeoValueOwnership.Asset;
             if (candidateReplay is not null || isReplayingVirtualInstance || candidateReadPlan is not null
@@ -90,10 +91,8 @@ namespace NeoCompose.Runtime
 
             // All children are direct virtual fields of this one root. Their
             // recorded identities already give the inputs to ClonedGraphId.
-            using var hash = System.Security.Cryptography.SHA1.Create();
-            var copy = (ObjectMemberValue)FreshCopy(source, NeoGeneratedTypesSupport.NewRowId(), clonedSpine: false);
-            copy.value!.EnsureCapacity(fields.Count);
-            var rows = new List<MemberValue>(fields.Count + 1);
+            var snapshot = new FlatClone(source, fields.Count);
+            int index = 0;
             foreach (var field in fields)
             {
                 if (TryResolveOwnedChildMember(source, declaration, field.Key) is not { } member
@@ -107,17 +106,42 @@ namespace NeoCompose.Runtime
                     || placement.identityRoot != id || placement.identity is not string identity
                     || virtualFootprintByRoot.ContainsKey(child.id))
                     return null;
-                MemberValue leaf = FreshCopy(child, VirtualValueId(copy.id, identity, hash), clonedSpine: true);
-                copy.value[field.Key] = leaf.id;
-                rows.Add(leaf);
+                snapshot.Fields[index++] = (field.Key, identity, child);
             }
-            rows.Add(copy);
-            // No row has an existing partition or container to inherit from.
-            foreach (MemberValue row in rows)
-                if (HasReplayCollision(row.id))
-                    return null;
-            PublishConstructedSessionRows(rows);
-            return copy.id;
+            return snapshot;
+        }
+
+        // Keep the resolved immutable inputs, including virtual constructor
+        // answers. Each materialization owns its ids and mutable rows.
+        internal sealed class FlatClone
+        {
+            internal readonly ObjectMemberValue Source;
+            internal readonly (string key, string identity, MemberValue value)[] Fields;
+
+            internal FlatClone(ObjectMemberValue source, int count)
+            {
+                Source = source;
+                Fields = new (string, string, MemberValue)[count];
+            }
+
+            internal ObjectMemberValue Stage(NeoClient client, List<MemberValue> rows)
+            {
+                using var hash = System.Security.Cryptography.SHA1.Create();
+                var copy = (ObjectMemberValue)client.FreshCopy(Source, NeoGeneratedTypesSupport.NewRowId(), clonedSpine: false);
+                if (client.HasReplayCollision(copy.id))
+                    throw new InvalidOperationException($"Clone identity '{copy.id}' is already in use.");
+                copy.value!.EnsureCapacity(Fields.Length);
+                foreach (var field in Fields)
+                {
+                    var id = VirtualValueId(copy.id, field.identity, hash);
+                    if (client.HasReplayCollision(id))
+                        throw new InvalidOperationException($"Clone identity '{id}' is already in use.");
+                    copy.value.Add(field.key, id);
+                    rows.Add(client.FreshCopy(field.value, id, clonedSpine: true));
+                }
+                rows.Add(copy);
+                return copy;
+            }
         }
 
         // Only the standalone clone path calls this. A complete graph of new

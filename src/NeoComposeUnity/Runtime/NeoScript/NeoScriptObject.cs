@@ -47,6 +47,7 @@ namespace NeoCompose.Runtime.NeoScript
         internal bool listBuffersNoted;
         /// <summary>The detached object whose slot holds this one; it materializes through that root.</summary>
         internal NeoScriptObject? owner;
+        internal NeoClient.FlatClone? flatClone;
         private string? attachedValueId;
         internal RuntimeSetReferences? setReferences;
         internal string? attachedId
@@ -200,6 +201,12 @@ namespace NeoCompose.Runtime.NeoScript
             this.tracker = tracker;
             trackerGeneration = tracker.Generation;
         }
+
+        // A host view already promises a Session identity. Only private
+        // objects from this execution can acquire their first store on spawn.
+        internal bool IsPrivateTo(NeoScriptAllocationTracker current) =>
+            tracker == current && trackerGeneration == current.Generation && attachedId is null
+            && view is null && !hasHostReference && !escaped && !constructing && !sharedGetterResult;
 
         internal int SlotCount => plan.slots.Length;
 

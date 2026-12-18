@@ -555,6 +555,7 @@ namespace NeoCompose.Runtime
 
         internal sealed class RuntimeClassPlan
         {
+            internal DetachedClassPlan? clonePlan;
             // Keep declaration order for initializers. The list holds the
             // resolved declarations, never their evaluated defaults.
             internal List<(MergedSchemaEntry entry, Member member)> stored = null!;
@@ -3949,25 +3950,38 @@ namespace NeoCompose.Runtime
             NeoScript.NeoScriptScope scope, NeoScript.NSGetterEvaluator.Context context)
         {
             NeoClient client = context.client;
-            if (!TryGetResolvedSite(client, site, out object cached))
+            if (!TryGetResolvedSite(client, site, out InitializerSite binding))
             {
                 var constructor = BindInitializer(client, site, out var child);
-                cached = new InitializerSite(constructor, child);
-                CacheResolvedSite(client, site, cached);
+                binding = new InitializerSite(constructor, child);
+                CacheResolvedSite(client, site, binding);
             }
-            var binding = (InitializerSite)cached;
             if (binding.Constructor is null || binding.Child is null)
                 return binding.Constructor;
             // Assignment of an existing class may copy or retain an alias.
             // Only adopt an unplaced value made in this invocation.
-            return scope.TryReadSlotValue(binding.Child, out object? value)
-                && NeoScript.NSGetterEvaluator.FindRowReference(value, context, observe: false)
+            if (!scope.TryReadSlotValue(binding.Child, out object? value))
+                return null;
+            if (value is NeoScript.NeoScriptObject { flatClone: not null, owner: null } clone
+                && clone.client == client && clone.IsPrivateTo(context.allocationTracker))
+                return binding.Constructor;
+            return NeoScript.NSGetterEvaluator.FindRowReference(value, context, observe: false)
                     is { ownership: NeoValueOwnership.Session } reference
                 && context.allocationTracker.IsKnownParentlessAllocatedRoot(reference.valueId)
                 ? binding.Constructor : null;
         }
 
-        private sealed record InitializerSite(FunctionPointer? Constructor, VariablePointer? Child);
+        private sealed class InitializerSite
+        {
+            internal readonly FunctionPointer? Constructor;
+            internal readonly VariablePointer? Child;
+
+            internal InitializerSite(FunctionPointer? constructor, VariablePointer? child)
+            {
+                Constructor = constructor;
+                Child = child;
+            }
+        }
 
         private static FunctionPointer? BindInitializer(NeoClient client, ObjectInitializerPointer site, out VariablePointer? child)
         {
@@ -11521,8 +11535,9 @@ namespace NeoCompose.Runtime
             {
                 if (temporary.view is { IsDisposed: false } view && view is T typedView)
                     return typedView;
-                // A factory declines a class it has no view of; the row path takes it.
-                if (temporary.attachedId is null
+                // A flat clone has no local slots. Materialize before a host
+                // takes a view so adoption can retarget that view by row id.
+                if (temporary.attachedId is null && temporary.flatClone is null
                     && detachedFactory is not null
                     && detachedFactory(client, temporary, saved) is { } created)
                 {

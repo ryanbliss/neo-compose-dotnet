@@ -49,6 +49,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal sealed class DetachedClassPlan
         {
+            internal bool directPlacement;
             internal string classId = null!;
             internal ClassTypeInfo classTypeInfo = null!;
             internal RuntimeClassPlan runtimePlan = null!;
@@ -158,11 +159,17 @@ namespace NeoCompose.Runtime
                     return null;
                 slots.Add(slot);
             }
-            // A class with a member no slot holds stays rows when it also has
-            // a List slot. An alias of a List slot reads the slot's current
-            // list, so it would follow a replacement of the field.
-            if (unslotted && slots.Exists(slot => slot.kind == DetachedSlotKind.List))
-                return null;
+            // A list alias must never follow a field replacement when another
+            // member forces attachment. Leave such lists in the row defaults
+            // and materialize on first access, just like other unslotted fields.
+            if (unslotted)
+            {
+                foreach (var slot in slots)
+                    if (slot.kind == DetachedSlotKind.List && !slot.hasLiteralDefault
+                        && slot.member.Requirement == NeoMemberRequirementKind.Required)
+                        return null;
+                slots.RemoveAll(slot => slot.kind == DetachedSlotKind.List);
+            }
             var slotByKey = new Dictionary<string, int>(slots.Count, StringComparer.Ordinal);
             for (int index = 0; index < slots.Count; index++)
                 slotByKey.Add(slots[index].schemaKey, index);
@@ -176,10 +183,127 @@ namespace NeoCompose.Runtime
                     classId = classId,
                 },
                 runtimePlan = runtimePlan,
+                directPlacement = client.HasWorldKind(classId, "object")
+                    && !client.ResolveClassNode(classId).Tracked && CanStagePlacement(client, runtimePlan),
                 slots = slots.ToArray(),
                 slotByKey = slotByKey,
                 requiresConstructor = !string.IsNullOrEmpty(schemaClass.requiredConstructorId),
             };
+        }
+
+        // Snapshot values have no writable slots until a read or write
+        // materializes them. They can still travel as children of a local.
+        internal static NeoScriptObject CreateLocalClone(NeoClient client, NeoScriptAllocationTracker tracker, NeoClient.FlatClone snapshot)
+        {
+            string id = snapshot.Source.classId!;
+            var runtime = ResolveRuntimeClassPlan(client, id);
+            runtime.clonePlan ??= new DetachedClassPlan
+            {
+                classId = id,
+                classTypeInfo = new ClassTypeInfo { type = MemberKind.Class, required = true, classId = id },
+                runtimePlan = runtime,
+                slots = Array.Empty<DetachedSlot>(),
+                slotByKey = new Dictionary<string, int>(),
+            };
+            return new NeoScriptObject(client, runtime.clonePlan, tracker) { flatClone = snapshot };
+        }
+
+        private static bool CanStagePlacement(NeoClient client, RuntimeClassPlan plan)
+        {
+            // The placement coordinate is staged in the root store. A
+            // Session-only position must be set before adopting the graph.
+            if (!plan.membersBySchemaKey.TryGetValue("Position", out var position)
+                || client.ChildOwnership(position, NeoValueOwnership.Save) != NeoValueOwnership.Save)
+                return false;
+            foreach (var (_, member) in plan.stored)
+            {
+                if (member is ClassMember { Payload: NeoMemberPayloadKind.Full, TypeArguments: null } field
+                    && field.defaultValue?.value is null && InitializerOf(member) is null)
+                    continue;
+                if (member is ListMember list && list is not SetMember && list.defaultValue?.value is not { Length: > 0 })
+                    continue;
+                if (member is not (BoolMember or IntMember or FloatMember or StringMember or Vector2Member
+                    or Vector2IntMember or Vector3Member or Vector3IntMember or ColorMember or SpriteMember or LookupMember or EnumMember))
+                    return false;
+            }
+            return true;
+        }
+
+        internal static string StageLocalPlacement(NeoScriptObject local, NeoWritePlan plan,
+            NeoMemberListWritable list, (double x, double y) cell,
+            NeoScript.NSGetterEvaluator.Context context)
+        {
+            var client = local.client;
+            var staging = DetachedStaging.Rent(client, null, context.allocationTracker.ConstructionTimestamp);
+            try
+            {
+                ObjectMemberValue root = staging.Stage(local);
+                // The list determines storage only now, once placement is known.
+                // All descendants are private scalars, empty collections or the
+                // resolved fields of an independent clone. Stamp them in place.
+                ArrayMemberValue container = list.value!;
+                root.containerId = container.id;
+                root.mapKey = client.AdoptedMapKey(plan, list.EntryMember, container);
+                foreach (MemberValue row in staging.rows)
+                    staging.byId.Add(row.id, row);
+                bool hasPosition = root.value!.TryGetValue("Position", out var positionId);
+                if (!hasPosition)
+                {
+                    positionId = NewRowId();
+                    root.value.Add("Position", positionId);
+                    staging.byId.Add(positionId, new Vector3MemberValue { id = positionId, createdAt = staging.now });
+                }
+                StageFields(root, local.plan.runtimePlan, NeoValueOwnership.Save);
+                plan.Set(NeoValueOwnership.Save, root, explicitPartition: true);
+                if (plan.Rows.Count != staging.byId.Count)
+                    throw new InvalidOperationException("Local placement must own every staged row.");
+                int version = plan.Version;
+                using (client.ReadCandidate(plan))
+                    list.PrepareFreshEntry(plan, container, root.id);
+                if (version == plan.Version)
+                    plan.FreshPlacementVersion = version;
+
+                void StageFields(ObjectMemberValue parent, RuntimeClassPlan schema, NeoValueOwnership ownership)
+                {
+                    foreach (var field in parent.value!)
+                    {
+                        Member member = schema.membersBySchemaKey[field.Key];
+                        var store = client.ChildOwnership(member, ownership);
+                        MemberValue child = staging.byId[field.Value];
+                        bool coordinate = child.id == positionId;
+                        if ((!coordinate || hasPosition) && RefusesNullRow(client, member, child))
+                            throw new InvalidOperationException($"Constructed required field '{field.Key}' has a null value.");
+                        if (coordinate)
+                        {
+                            var position = (Vector3MemberValue)child;
+                            position.value = new NeoVector3Value { x = cell.x, y = cell.y, z = position.value?.z ?? 0 };
+                            position.updatedAt = staging.now;
+                        }
+                        child.mapKey = client.ResolveCreatedValueMapKey(member, parent.mapKey, parent.classId);
+                        if (child is ObjectMemberValue { value: not null, classId: string id } nested)
+                            StageFields(nested, ResolveRuntimeClassPlan(client, id), store);
+                        plan.Set(store, child, explicitPartition: true);
+                    }
+                }
+
+                var children = staging.children.Count == 0 ? null : staging.children.ToArray();
+                plan.AfterCommit(() =>
+                {
+                    if (children is not null)
+                        foreach (var (child, row) in children)
+                        {
+                            child.attachedId = row.id;
+                            NSGetterEvaluator.RememberAttachedObject(child, row.id, context);
+                        }
+                    local.attachedId = root.id;
+                    NSGetterEvaluator.RememberAttachedObject(local, root.id, context);
+                });
+                return root.id;
+            }
+            finally
+            {
+                DetachedStaging.Return(staging);
+            }
         }
 
         /// <summary>Whether any row reachable from <paramref name="member"/>'s literal default is computed.</summary>
@@ -304,6 +428,12 @@ namespace NeoCompose.Runtime
             for (int fieldIndex = 0; fieldIndex < fields.Count; fieldIndex++)
             {
                 RuntimeConstructorField field = fields[fieldIndex];
+                // An omitted optional sprite and its null default have the
+                // same stored representation. Keep the default in the row.
+                if (field.value is null && plan.runtimePlan.membersBySchemaKey[field.schemaKey] is SpriteMember sprite
+                    && sprite.Requirement != NeoMemberRequirementKind.Required && sprite.defaultValue?.value is null
+                    && InitializerOf(sprite) is null)
+                    continue;
                 if (!plan.slotByKey.TryGetValue(field.schemaKey, out int index)
                     || field.value is null
                         && RequiresRuntimeConstructorArgument(plan.slots[index].member)
@@ -834,6 +964,7 @@ namespace NeoCompose.Runtime
         {
             var copy = new NeoScriptObject(source.client, source.plan, tracker)
             {
+                flatClone = source.flatClone,
                 constructorArgs = source.constructorArgs,
                 constructor = source.constructor,
             };
@@ -1077,7 +1208,7 @@ namespace NeoCompose.Runtime
             try
             {
                 ObjectMemberValue rootRow = staging.Stage(root);
-                List<MemberValue>? placedImports = PrepareConstructedGraph(
+                List<MemberValue>? placedImports = root.flatClone is not null ? null : PrepareConstructedGraph(
                     client,
                     rootRow,
                     staging.rows,
@@ -1146,7 +1277,8 @@ namespace NeoCompose.Runtime
             /// <summary>Staged nested objects, attached once the graph publishes.</summary>
             internal readonly List<(NeoScriptObject value, ObjectMemberValue row)> children = new();
             internal readonly NeoConstructionScope scope;
-            private NeoTimestamp now;
+            internal NeoTimestamp now;
+            internal readonly Dictionary<string, MemberValue> byId = new();
             private Func<object?, NeoConstructorValueReference?>? valueReference;
 
             private DetachedStaging(NeoClient client, NSGetterEvaluator.Context? scopeCtx)
@@ -1171,6 +1303,7 @@ namespace NeoCompose.Runtime
                 if (staging.rows.Count > MaxPooledRows)
                     return;
                 staging.rows.Clear();
+                staging.byId.Clear();
                 staging.children.Clear();
                 // Pooled across clients, so it holds none between materializations.
                 staging.scope.Rebind(null!, null);
@@ -1191,6 +1324,8 @@ namespace NeoCompose.Runtime
 
             internal ObjectMemberValue Stage(NeoScriptObject value)
             {
+                if (value.flatClone is { } clone)
+                    return clone.Stage(value.client, rows);
                 DetachedClassPlan plan = value.plan;
                 var supplied = new Dictionary<string, string>(plan.slots.Length);
                 for (int index = 0; index < plan.slots.Length; index++)

@@ -990,10 +990,25 @@ namespace NeoCompose.Runtime
         {
             ObserveChildren();
             string id = PrepareAddSerializedCore(plan, entryValue, equality, candidate, candidateHash);
+            ReportAddition(plan, id);
+            return id;
+        }
+
+        // Newly staged rows already have their final ownership and partition.
+        // They still pass the same slot checks and publish the same list event.
+        internal void PrepareFreshEntry(NeoWritePlan plan, ArrayMemberValue container, string id)
+        {
+            ObserveChildren();
+            ValidateAddition(NeoValueWritePayload.FromValueReference(id));
+            NeoTypeSources.PlaceCreatedUnder(client, plan, container.id, container, member, id);
+            ReportAddition(plan, id);
+        }
+
+        private void ReportAddition(NeoWritePlan plan, string id)
+        {
             plan.ReportsOwnChange(this);
             plan.RefreshAfterCommit(this);
             plan.AfterNotifications(new AddedNotification(this, id));
-            return id;
         }
 
         private sealed class AddedNotification : INeoPlanCallback
@@ -1011,11 +1026,16 @@ namespace NeoCompose.Runtime
                 NeoListChangeKind.Add, addedValueIds: new[] { valueId }));
         }
 
-        private string PrepareAddSerializedCore(NeoWritePlan plan, NeoValueWritePayload? entryValue, NSGetterEvaluator.StoredEqualityIndex? equality = null, object? candidate = null, int candidateHash = 0)
+        private void ValidateAddition(NeoValueWritePayload? entryValue)
         {
             client.RequireStoredValue(entryMember, entryValue, $"[{Count}]", pathContainerId: valueId, pathContainerMember: member);
             client.RequireSlotAdmits(entryMember, null, member.name, entryValue, entryMember.ownerEnvironment ?? NeoGenericResolution.EmptyEnv);
             client.RequireNoGenericStaticTargets(entryMember, null, member.name, entryValue);
+        }
+
+        private string PrepareAddSerializedCore(NeoWritePlan plan, NeoValueWritePayload? entryValue, NSGetterEvaluator.StoredEqualityIndex? equality = null, object? candidate = null, int candidateHash = 0)
+        {
+            ValidateAddition(entryValue);
             if (IsUnordered)
             {
                 return PrepareAddSerializedUnordered(plan, entryValue);

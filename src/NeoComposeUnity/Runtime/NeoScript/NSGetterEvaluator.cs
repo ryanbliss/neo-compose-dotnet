@@ -9433,10 +9433,11 @@ namespace NeoCompose.Runtime.NeoScript
             }
             try
             {
-                string cloneId = ctx.client.CloneValueReference(
-                    source.valueId,
-                    source.ownership,
-                    source.member);
+                string? id = ctx.client.CloneValueReference(source.valueId, source.ownership, source.member,
+                    ctx.allocationTracker, out var local);
+                if (local is not null)
+                    return local;
+                string cloneId = id!;
                 ctx.allocationTracker.RegisterSessionRoot(ctx.client, cloneId);
                 if (!ctx.client.TryGetValue(
                         NeoValueOwnership.Session,

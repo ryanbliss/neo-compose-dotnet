@@ -708,7 +708,8 @@ namespace NeoCompose.Runtime
             // Null Overrides settles to an empty partial: TryGet failing and a
             // row with no value are the same answer.
             if (graph.TryGet(OverridesKey, out NeoMemberClass? overrides)
-                && overrides.value is not null)
+                && overrides.value is not null
+                && !(resolveSelectorsImmediately && client.HasOnlyVariantDefaults(node, overrides)))
             {
                 NeoAnimationCompiler.FlattenOverrides(
                     client,

@@ -84,8 +84,8 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// Whether the client holds exactly what an expansion installed, so
-        /// that clearing its root and installing it again would change nothing.
+        /// Whether the installed child links, placements and footprint still
+        /// match the expansion. Leaf values can change independently.
         /// </summary>
         private bool StillHolds(PreparedVirtualExpansion expansion)
         {
@@ -95,7 +95,9 @@ namespace NeoCompose.Runtime
                 return false;
             foreach (var pair in expansion.ClassChildren)
             {
-                if (!virtualClassChildren.TryGetValue(pair.Key, out Dictionary<string, string>? held)
+                if (parentIds is null || !parentIds.TryGetValue(pair.Key, out var owner)
+                    || owner != expansion.ClassParentOwnership[pair.Key]
+                    || !virtualClassChildren.TryGetValue(pair.Key, out Dictionary<string, string>? held)
                     || (!ReferenceEquals(held, pair.Value) && !SameChildren(held, pair.Value)))
                 {
                     return false;
@@ -106,7 +108,8 @@ namespace NeoCompose.Runtime
                 return false;
             foreach (var pair in expansion.Placements)
             {
-                if (!virtualClassPlacementByChildId.TryGetValue(pair.Key, out VirtualClassPlacement? held)
+                if (childIds?.Contains(pair.Key) != true
+                    || !virtualClassPlacementByChildId.TryGetValue(pair.Key, out VirtualClassPlacement? held)
                     || (!ReferenceEquals(held, pair.Value) && !SamePlacement(held, pair.Value)))
                 {
                     return false;
@@ -125,30 +128,30 @@ namespace NeoCompose.Runtime
                     return false;
             }
             return true;
-
-            static bool SameChildren(Dictionary<string, string> held, Dictionary<string, string> installed)
-            {
-                if (held.Count != installed.Count)
-                    return false;
-                foreach (var pair in installed)
-                {
-                    if (!held.TryGetValue(pair.Key, out string? id) || id != pair.Value)
-                        return false;
-                }
-                return true;
-            }
-
-            static bool SamePlacement(VirtualClassPlacement held, VirtualClassPlacement installed) =>
-                held.rootId == installed.rootId
-                && held.path == installed.path
-                && held.parentValueId == installed.parentValueId
-                && held.identity == installed.identity
-                && held.identityRoot == installed.identityRoot
-                && held.schemaKey == installed.schemaKey
-                && ReferenceEquals(held.member, installed.member)
-                && held.ownership == installed.ownership
-                && held.parentOwnership == installed.parentOwnership;
         }
+
+        private static bool SameChildren(Dictionary<string, string> held, Dictionary<string, string> installed)
+        {
+            if (held.Count != installed.Count)
+                return false;
+            foreach (var pair in installed)
+            {
+                if (!held.TryGetValue(pair.Key, out string? id) || id != pair.Value)
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool SamePlacement(VirtualClassPlacement held, VirtualClassPlacement installed) =>
+            held.rootId == installed.rootId
+            && held.path == installed.path
+            && held.parentValueId == installed.parentValueId
+            && held.identity == installed.identity
+            && held.identityRoot == installed.identityRoot
+            && held.schemaKey == installed.schemaKey
+            && ReferenceEquals(held.member, installed.member)
+            && held.ownership == installed.ownership
+            && held.parentOwnership == installed.parentOwnership;
 
         private readonly ConstructionStack replayingVirtualRootIds = new();
 
@@ -1656,12 +1659,8 @@ namespace NeoCompose.Runtime
                 }
                 if (placesOnly)
                     replayedEmptyRoots[instanceRoot.id] = expansion;
-                else if (spareExpansion is null && expansion.Placements.EnsureCapacity(0) <= 128
-                    && expansion.Values.EnsureCapacity(0) <= 128)
-                {
-                    expansion.ReleaseInstalledState();
-                    spareExpansion = expansion;
-                }
+                else
+                    RecycleExpansion(expansion);
             }
             // Effects its constructors' writes queued run once no replay encloses them.
             DrainDeferredEffects();
@@ -2036,7 +2035,7 @@ namespace NeoCompose.Runtime
                 RestoreNestedCallSiteFields(graph, replayBoundary);
             }
             PreparedVirtualExpansion expansion;
-            if (!prepareOnly && isInitializingVirtualInstanceValues && spareExpansion is { } spare)
+            if (spareExpansion is { } spare && (prepareOnly || isInitializingVirtualInstanceValues))
             {
                 spareExpansion = null;
                 expansion = spare;
@@ -2857,6 +2856,18 @@ namespace NeoCompose.Runtime
 
         private PreparedVirtualExpansion? spareExpansion;
 
+        // Once the caller has finished publishing, only the rows and individual
+        // link maps survive. Keep the outer tables for the next replay.
+        private void RecycleExpansion(PreparedVirtualExpansion expansion)
+        {
+            if (spareExpansion is null && expansion.Placements.EnsureCapacity(0) <= 128
+                && expansion.Values.EnsureCapacity(0) <= 128)
+            {
+                expansion.ReleaseInstalledState();
+                spareExpansion = expansion;
+            }
+        }
+
         private class ExpansionRows
         {
             internal static readonly ExpansionRows Empty = new();
@@ -2997,7 +3008,8 @@ namespace NeoCompose.Runtime
             return parents;
         }
 
-        private void InstallVirtualExpansion(PreparedVirtualExpansion expansion, bool includeNested = true)
+        private void InstallVirtualExpansion(PreparedVirtualExpansion expansion, bool includeNested = true,
+            HashSet<(NeoValueOwnership ownership, string valueId)>? changed = null, bool retainLinks = false)
         {
             string rootId = expansion.Root.id;
             if (expansion.IdentitySensitive)
@@ -3011,29 +3023,62 @@ namespace NeoCompose.Runtime
             // Every row and placement below belongs to this root, so its sets
             // are found once rather than once per id.
             HashSet<string>? valueIds = null;
-            HashSet<string>? childIds = null;
             foreach (var pair in expansion.Values)
             {
-                virtualValues[pair.Key] = pair.Value;
+                valueIds ??= VirtualValueIds(rootId, expansion.Values.Count);
+                valueIds.Add(pair.Key);
                 NeoValueOwnership ownership = expansion.Ownership[pair.Key];
+                // The candidate diff compared values independently of their
+                // partition. A partition change only needs a new row pointer.
+                if (changed is not null && pair.Value is not (ObjectMemberValue or ArrayMemberValue)
+                    && pair.Value.containerId is null && !changed.Contains((ownership, pair.Key))
+                    && virtualValues.TryGetValue(pair.Key, out var previous))
+                {
+                    if (previous.mapKey != pair.Value.mapKey)
+                    {
+                        virtualValues[pair.Key] = pair.Value;
+                        SyncVirtualValueNode(pair.Key, pair.Value, ownership);
+                    }
+                    continue;
+                }
+                virtualValues[pair.Key] = pair.Value;
                 InvalidateListenerOwner(ownership, pair.Key);
                 NoteEffectRowChange(ownership, pair.Key, pair.Value);
                 EvictSharedEvaluationRow(pair.Key);
                 virtualValueOwnership[pair.Key] = ownership;
                 SyncVirtualValueNode(pair.Key, pair.Value, ownership);
-                valueIds ??= VirtualValueIds(rootId, expansion.Values.Count);
-                valueIds.Add(pair.Key);
                 if (!string.IsNullOrEmpty(pair.Value.containerId))
                     AddMembership(virtualEntriesByContainer, virtualContainerByRow, pair.Key, pair.Value.containerId!);
             }
+            InstallVirtualLinks(expansion, retainLinks);
+            if (expansion.Boundary is not null)
+                InstallNestedReplayBoundary(expansion.Boundary);
+            InstallListenerDefaults(expansion);
+            if (includeNested)
+                foreach (var nested in expansion.Nested)
+                    InstallVirtualExpansion(nested);
+            InstallConstructionSnapshot(rootId, expansion.Construction);
+            InstallSavedValues(expansion);
+        }
+
+        private void InstallVirtualLinks(PreparedVirtualExpansion expansion, bool retainLinks = false)
+        {
+            string rootId = expansion.Root.id;
+            HashSet<string>? childIds = null;
+            bool linksChanged = false;
             foreach (var pair in expansion.ClassChildren)
             {
-                virtualClassChildren[pair.Key] = pair.Value;
                 NeoValueOwnership parentOwnership = expansion.ClassParentOwnership[pair.Key];
-                InvalidateListenerOwner(parentOwnership, pair.Key);
                 TrackVirtualClassParent(rootId, pair.Key, parentOwnership);
+                if (retainLinks && virtualClassChildren.TryGetValue(pair.Key, out var held)
+                    && SameChildren(held, pair.Value))
+                    continue;
+                linksChanged = true;
+                virtualClassChildren[pair.Key] = pair.Value;
+                InvalidateListenerOwner(parentOwnership, pair.Key);
             }
-            virtualClassChildrenEpoch++;
+            if (linksChanged || !retainLinks)
+                virtualClassChildrenEpoch++;
             foreach (var pair in expansion.Placements)
             {
                 // Partitioning has finished. The prepared placement is final.
@@ -3055,14 +3100,6 @@ namespace NeoCompose.Runtime
                 }
             }
             InstallVirtualFootprint(rootId, expansion.Footprint);
-            if (expansion.Boundary is not null)
-                InstallNestedReplayBoundary(expansion.Boundary);
-            InstallListenerDefaults(expansion);
-            if (includeNested)
-                foreach (var nested in expansion.Nested)
-                    InstallVirtualExpansion(nested);
-            InstallConstructionSnapshot(rootId, expansion.Construction);
-            InstallSavedValues(expansion);
         }
 
         private void OverlaySparseInstance(
@@ -3709,6 +3746,8 @@ namespace NeoCompose.Runtime
             Member member = placement.member;
             if (virtualClassPlacementByChildId.TryGetValue(childValueId, out var previousPlacement))
             {
+                if (SamePlacement(previousPlacement, placement))
+                    return;
                 if (previousPlacement.member.id == member.id)
                 {
                     virtualClassPlacementByChildId[childValueId] = placement;
@@ -3794,7 +3833,7 @@ namespace NeoCompose.Runtime
             return fields.TryGetValue(schemaKey, out string? linked) && linked != childId;
         }
 
-        private void ClearVirtualInstanceRoot(string rootId, PreparedVirtualExpansion? replacement = null)
+        private void ClearVirtualInstanceRoot(string rootId, PreparedVirtualExpansion? replacement = null, bool retainLinks = false)
         {
             replayedEmptyRoots.Remove(rootId);
             identitySensitiveExpansionRoots.Remove(rootId);
@@ -3807,6 +3846,8 @@ namespace NeoCompose.Runtime
             {
                 foreach (string valueId in footprint)
                 {
+                    if (retainLinks && replacement!.Footprint.Contains(valueId))
+                        continue;
                     if (virtualRootByFootprintId.TryGetValue(
                             valueId,
                             out string? owner)
@@ -3852,7 +3893,10 @@ namespace NeoCompose.Runtime
                         }
                     }
                 }
-                virtualValueIdsByRoot.Remove(rootId);
+                if (retainLinks && replacement!.Values.Count != 0)
+                    valueIds.Clear();
+                else
+                    virtualValueIdsByRoot.Remove(rootId);
             }
             if (virtualClassParentIdsByRoot.TryGetValue(
                     rootId,
@@ -3860,11 +3904,17 @@ namespace NeoCompose.Runtime
             {
                 foreach (var parent in parentIds)
                 {
+                    if (retainLinks && replacement!.ClassParentOwnership.GetValueOrDefault(parent.Key) == parent.Value
+                        && replacement.ClassChildren.ContainsKey(parent.Key))
+                        continue;
                     InvalidateListenerOwner(parent.Value, parent.Key);
                     virtualClassChildren.Remove(parent.Key);
+                    virtualClassChildrenEpoch++;
                 }
-                virtualClassChildrenEpoch++;
-                virtualClassParentIdsByRoot.Remove(rootId);
+                if (retainLinks && replacement!.ClassChildren.Count != 0)
+                    parentIds.Clear();
+                else
+                    virtualClassParentIdsByRoot.Remove(rootId);
             }
             if (virtualClassChildIdsByRoot.TryGetValue(
                     rootId,
@@ -3884,7 +3934,10 @@ namespace NeoCompose.Runtime
                         RemoveVirtualLookupBinding(placement.member.id, childId);
                     }
                 }
-                virtualClassChildIdsByRoot.Remove(rootId);
+                if (retainLinks && replacement!.Placements.Count != 0)
+                    childIds.Clear();
+                else
+                    virtualClassChildIdsByRoot.Remove(rootId);
             }
         }
 
