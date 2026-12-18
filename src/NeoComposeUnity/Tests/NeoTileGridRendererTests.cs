@@ -6559,8 +6559,10 @@ namespace NeoCompose.Tests
             }
         }
 
-        [Test]
-        public void Render_PaintingNeighborRefreshesSmartTileAndMatchesSubtype()
+        [TestCase(0)]
+        [TestCase(5)]
+        [TestCase(-2)]
+        public void Render_PaintingNeighborRefreshesSmartTileAndMatchesSubtype(int order)
         {
             var client = NeoTestSaveStack.ClientFromSchema(
                 BuildClassBackedTileGridProjectData());
@@ -6580,9 +6582,11 @@ namespace NeoCompose.Tests
             var neighborSprite = CreateTestSprite("subclass-neighbor");
             smartTileValue.Sprite = defaultSprite;
             neighborValue.Sprite = neighborSprite;
-            smartTileValue.SmartTile = SmartTileWithInheritsClassNeighbor(
+            var smart = SmartTileWithInheritsClassNeighbor(
                 connectedSprite,
                 BaseTileClassId);
+            ((TestSmartTileRule)smart.Rules[0]).SortingOrder = order;
+            smartTileValue.SmartTile = smart;
 
             var primitive = NeoReadOnlyTileGridPrimitive.Resolve(
                 client,
@@ -6612,6 +6616,15 @@ namespace NeoCompose.Tests
                 Assert.IsInstanceOf<NeoRuleTile>(tilemap!.GetTile(Vector3Int.zero));
                 Assert.AreSame(defaultSprite, tilemap.GetSprite(Vector3Int.zero));
 
+                var maps = go.GetComponentsInChildren<Tilemap>();
+                Assert.AreEqual(order == 0 ? 1 : 2, maps.Length);
+                var matchMap = order == 0 ? tilemap : maps[1];
+                var group = go.GetComponentInChildren<UnityEngine.Rendering.SortingGroup>();
+                Assert.AreEqual(order != 0, group != null);
+                Assert.AreEqual(order, matchMap.GetComponent<TilemapRenderer>().sortingOrder);
+                if (order != 0)
+                    Assert.IsNull(matchMap.GetSprite(Vector3Int.zero));
+
                 layer.SetTile(new NeoTileProjection(
                     "subclass-neighbor",
                     BackgroundLayerClassId,
@@ -6626,7 +6639,15 @@ namespace NeoCompose.Tests
                     null);
 
                 Assert.AreSame(neighborSprite, tilemap.GetSprite(new Vector3Int(1, 0, 0)));
-                Assert.AreSame(connectedSprite, tilemap.GetSprite(Vector3Int.zero));
+                Assert.AreSame(connectedSprite, matchMap.GetSprite(Vector3Int.zero));
+                if (order != 0)
+                {
+                    Assert.AreSame(defaultSprite, tilemap.GetSprite(Vector3Int.zero));
+                    Assert.IsNull(matchMap.GetSprite(Vector3Int.right));
+                    Assert.AreEqual(Tile.ColliderType.None, matchMap.GetColliderType(Vector3Int.zero));
+                    Assert.IsTrue(renderer.TryClearTile("background-layer", Vector2Int.right));
+                    Assert.IsNull(matchMap.GetSprite(Vector3Int.zero));
+                }
             }
             finally
             {
@@ -9284,6 +9305,11 @@ namespace NeoCompose.Tests
             public float MinAnimationSpeed { get; set; } = 1f;
 
             public float MaxAnimationSpeed { get; set; } = 1f;
+
+            public int SortingOrder
+            {
+                get; set;
+            }
 
             IReadOnlyList<INeoSmartTileNeighbor> INeoSmartTileRule.Neighbors => Neighbors;
 

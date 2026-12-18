@@ -82,7 +82,7 @@ namespace NeoCompose.Runtime
             string sourceRecordKind,
             string targetRecordKind)
         {
-            string? sourceRecordId = node.overrideValueId ?? node.value?.id;
+            string? sourceRecordId = node.value?.sourceValueId ?? node.overrideValueId ?? node.value?.id;
             if (string.IsNullOrWhiteSpace(sourceRecordId))
                 return null;
             return client.InternalRecordRelations.ResolveExactTargetId(

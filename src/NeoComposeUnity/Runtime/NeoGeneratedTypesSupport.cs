@@ -10838,6 +10838,11 @@ namespace NeoCompose.Runtime
             IReadOnlyDictionary<string, string> clonedIdsBySourceId,
             IReadOnlyDictionary<string, NeoGenericEnvEntry> env)
         {
+            // A default neighbor receives a fresh instance ID. Its class relation
+            // still belongs to the authored row, including inside a nested list.
+            string authoredId = source.sourceValueId ?? source.id;
+            if (client.InternalRecordRelations.HasNeighborTarget(authoredId))
+                clone.sourceValueId = authoredId;
             clone.genericBindings = source.genericBindings is null
                 ? null
                 : new Dictionary<string, TypeBinding>(source.genericBindings);

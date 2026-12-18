@@ -42,6 +42,9 @@ namespace NeoCompose.Runtime
 
     public interface INeoSmartTileRule
     {
+        /// <summary>Order within the layer's sorting group. Each order selects its first match.</summary>
+        int SortingOrder => 0;
+
         IReadOnlyList<INeoSmartTileNeighbor> Neighbors
         {
             get;
@@ -321,10 +324,24 @@ namespace NeoCompose.Runtime
             tile.m_DefaultColliderType =
                 NeoSmartTileOptionIds.ParseCollider(smartTile.DefaultCollider);
 
+            Dictionary<int, List<RuleTile.TilingRule>>? extraOrders = null;
             var rules = smartTile.Rules;
             for (int ruleIndex = 0; ruleIndex < rules.Count; ruleIndex += 1)
             {
                 var smartRule = rules[ruleIndex];
+                int order = smartRule.SortingOrder;
+                var output = tile.m_TilingRules;
+                if (order != 0)
+                {
+                    if (order < short.MinValue || order > short.MaxValue)
+                        throw new ArgumentOutOfRangeException(nameof(smartRule.SortingOrder), order, "Unity sorting orders must fit in a signed 16-bit integer.");
+                    extraOrders ??= new();
+                    if (!extraOrders.TryGetValue(order, out output))
+                    {
+                        output = tile.AddSortingOrder(order);
+                        extraOrders.Add(order, output);
+                    }
+                }
                 var rule = new RuleTile.TilingRule
                 {
                     m_Sprites = SpritesForRule(smartRule.Sprites, tile.m_DefaultSprite),
@@ -332,8 +349,9 @@ namespace NeoCompose.Runtime
                     m_MaxAnimationSpeed = ToAnimationSpeed(smartRule.MaxAnimationSpeed),
                     m_Output = ToUnityOutput(
                         NeoSmartTileOptionIds.ParseOutput(smartRule.Output)),
-                    m_ColliderType =
-                        NeoSmartTileOptionIds.ParseCollider(smartRule.Collider),
+                    m_ColliderType = order == 0
+                        ? NeoSmartTileOptionIds.ParseCollider(smartRule.Collider)
+                        : Tile.ColliderType.None,
                     m_RuleTransform = ToUnityTransform(
                         NeoSmartTileOptionIds.ParseTransform(smartRule.RuleTransform)),
                 };
@@ -343,7 +361,7 @@ namespace NeoCompose.Runtime
                     ruleIndex,
                     tile,
                     selfTileClassId));
-                tile.m_TilingRules.Add(rule);
+                output.Add(rule);
             }
 
             tile.UpdateNeighborPositions();

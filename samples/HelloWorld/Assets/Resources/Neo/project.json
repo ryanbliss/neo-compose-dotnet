@@ -16791,6 +16791,23 @@
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "updatedAt": 1796331560280
         },
+        "system_8eb4619f-344b-4d9f-b082-1344bd93852b": {
+            "createdAt": 1797582887033,
+            "defaultValue": {
+                "value": 0
+            },
+            "kind": 2,
+            "maxValue": 32767,
+            "minValue": -32768,
+            "name": "SortingOrder",
+            "requirement": 1,
+            "system": {
+                "kind": "worldAuthoring"
+            },
+            "id": "system_8eb4619f-344b-4d9f-b082-1344bd93852b",
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1797582887033
+        },
         "system_8ece74e4-e17e-4e56-9ef6-8dc2bc9f59f0": {
             "createdAt": 1781855034923,
             "defaultValue": {
@@ -36368,15 +36385,16 @@
                 "Neighbors": "system_8bfadaa8-14e9-4488-a103-ee688c1cc9c4",
                 "Output": "system_9b22d8df-ea41-4c76-9d2e-a6c64c95a64a",
                 "RuleTransform": "system_29a3d2a7-ce2e-4d40-bcdf-ee6c314023fe",
+                "SortingOrder": "system_8eb4619f-344b-4d9f-b082-1344bd93852b",
                 "Sprites": "system_fd3a7f0f-cff8-4069-9b19-004015a6aca1"
             },
             "system": {
                 "kind": "worldAuthoring",
                 "worldKind": "smartTileRule"
             },
-            "updatedAt": 1788081185682,
             "id": "system_49f62a6e-7238-4bee-b5fd-66458a138903",
-            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1797582887033
         },
         "system_57342999-9cf1-4e01-b6d1-18d26ad554f5": {
             "createdAt": 1778021394905,
