@@ -70,6 +70,52 @@ namespace NeoCompose.Runtime
         private readonly Dictionary<string, ConstructionSnapshot> constructionSnapshots = new(StringComparer.Ordinal);
         private HashSet<string>? variantClassIds;
 
+        // Consecutive initializations of the same unbound variant can share
+        // its recipe when the only external inputs were immutable assets.
+        // Restore only temporary rows. Each root still gets its own ids,
+        // projections, listener state and writable overlays.
+        private long hostInvocations;
+        private ConstructionSnapshot? lastVariant;
+        private int variantPartition;
+        private long variantLocale;
+        private readonly List<MemberValue> variantSources = new();
+
+        private ConstructionSnapshot? RepeatedVariant(ObjectMemberValue root)
+        {
+            if (lastVariant is not { } snapshot || ConstructorInputsDidChange(snapshot.Inputs, root)
+                || variantPartition != ValuePartitionEpoch || variantLocale != Localization.Revision)
+                return null;
+            foreach (var source in variantSources)
+                if (!ReferenceEquals(ResolveValueRow(source.id), source))
+                    return null;
+            return snapshot;
+        }
+
+        private void RememberVariant(ConstructionSnapshot snapshot, HashSet<string> reads)
+        {
+            lastVariant = null;
+            variantSources.Clear();
+            if (snapshot.Rows.Count > 256 || reads.Count > 512)
+                return;
+            foreach (string dependency in reads)
+            {
+                string id = DependencyValueId(dependency);
+                if (IsScopeAllocation(id))
+                    continue;
+                var asset = data.values.GetValueOrDefault(id);
+                if (asset == null && TryVirtualValue(id, out var source) && source.owner == NeoValueOwnership.Asset)
+                    asset = source.row;
+                if (asset == null || sessionData.values.ContainsKey(id) || saveData.values.ContainsKey(id)
+                    || userSource.userData.values.ContainsKey(id))
+                    return;
+                if (id == dependency || !reads.Contains(id))
+                    variantSources.Add(asset);
+            }
+            variantPartition = ValuePartitionEpoch;
+            variantLocale = Localization.Revision;
+            lastVariant = snapshot;
+        }
+
         /// <summary>Every run of a sparse root's constructor, as opposed to a restored snapshot.</summary>
         internal int VirtualConstructionCount
         {
@@ -151,8 +197,10 @@ namespace NeoCompose.Runtime
                 MemberValue? row = candidateReplay is not null
                     ? candidateReplay.Allocations.GetValueOrDefault(id)
                     : sessionData.values.GetValueOrDefault(id);
+                // A candidate owns its temporary rows. Applying another layer
+                // replaces them in the overlay, just as RestoreConstruction does.
                 if (row is not null)
-                    rows.Add(CloneRowForWrite(row));
+                    rows.Add(candidateReplay == null ? CloneRowForWrite(row) : row);
             }
             return new ConstructionSnapshot((ObjectMemberValue)CloneRowForWrite(root), constructed.value, constructed.member, rows, new List<DeclarativeReplayWrite>(declarativeReplayWrites!), identitySensitive);
         }

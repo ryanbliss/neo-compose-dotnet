@@ -74,6 +74,12 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal void ForgetObjectPlacements() => placedObjects.Clear();
 
+        internal void ForgetPlacedObject(string id)
+        {
+            placedObjects.Remove(id);
+            scriptGridQueries?.Unbind(id);
+        }
+
         /// <summary>A validated insertion placed <paramref name="objectId"/>; no other object's placement changed.</summary>
         internal void RememberPlacedObject(string objectId) => placedObjects[objectId] = true;
 

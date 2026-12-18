@@ -54,10 +54,8 @@ namespace NeoCompose.Runtime
 
         private static bool NeedsAttachment(NeoScriptObject local)
         {
-            for (int i = 0; i < local.SlotCount; i++)
+            for (int i = local.NextActiveSlot(0); i < local.SlotCount; i = local.NextActiveSlot(i + 1))
             {
-                if (local.State(i) == NeoScriptObject.DefaultSlot)
-                    continue;
                 if (local.plan.slots[i].kind == NeoGeneratedTypesSupport.DetachedSlotKind.List
                     || local.Slot(i) is NeoScriptObject child
                     && (child.flatClone is null || !child.IsPrivateTo(local.tracker)))
@@ -78,7 +76,8 @@ namespace NeoCompose.Runtime
         private static readonly object ResultSite = new();
 
         internal static bool TryInvoke(string memberId, object? receiver, object?[] args,
-            NSGetterEvaluator.Context ctx, out object? result)
+            NSGetterEvaluator.Context ctx, out object? result,
+            NeoScriptScope? caller = null, CallFunctionPointer? site = null)
         {
             result = null;
             if (memberId != TrySpawnId && memberId != TrySetId && memberId != TrySpawnChildId)
@@ -97,46 +96,53 @@ namespace NeoCompose.Runtime
             if (entryId is not null && ctx.client.PendingScriptWrites is { } batch
                 && batch.TryGetEntryParent(entryId, out string? pendingParent) && pendingParent is null)
             {
-                NeoPlacementOutcome outcome;
-                var previousInsertion = batch.Plan.ObjectInsertion;
-                string? previousGrid = batch.Plan.PlacementGridId;
-                try
-                {
-                    outcome = NeoPlacementOutcome.Success();
-                    batch.Stage(_ =>
-                    {
-                        using var read = ctx.client.ReadCandidate(batch.Plan);
-                        outcome = ctx.client.TryPlaceLayerEntry(View(receiver, ctx), cell, View(args[1], ctx),
-                            memberId == TrySetId, preparedPlan: batch.Plan, aliasContext: ctx);
-                        if (!outcome.Ok)
-                            throw new RejectedPlacement(outcome);
-                    });
-                    ctx.client.CommitScriptWrites();
-                }
-                catch (RejectedPlacement rejected)
-                {
-                    batch.Plan.ObjectInsertion = previousInsertion;
-                    batch.Plan.PlacementGridId = previousGrid;
-                    outcome = rejected.Outcome;
-                }
-                catch
-                {
-                    if (!batch.Plan.Installed)
-                    {
-                        batch.Plan.ObjectInsertion = previousInsertion;
-                        batch.Plan.PlacementGridId = previousGrid;
-                    }
-                    throw;
-                }
-                result = ConstructResult(outcome, ctx);
+                var outcome = StagePlacement(batch, receiver, cell, args[1], memberId == TrySetId, ctx);
+                result = ConstructResult(outcome, ctx, caller, site);
                 return true;
             }
             ctx.client.CommitScriptWritesForGrid();
             NeoGeneratedClassValue link = View(receiver, ctx);
             var entry = NeoPlacementEntry.FromScript(args[1], memberId == TrySetId, ctx);
             NeoPlacementOutcome placed = ctx.client.TryPlaceLayerEntry(link, cell, entry, memberId == TrySetId, aliasContext: ctx);
-            result = ConstructResult(placed, ctx);
+            result = ConstructResult(placed, ctx, caller, site);
             return true;
+        }
+
+        private static NeoPlacementOutcome StagePlacement(NeoWriteBatch batch, object? receiver, Vector2Int cell,
+            object? value, bool tile, NSGetterEvaluator.Context ctx)
+        {
+            NeoPlacementOutcome outcome;
+            var previousInsertion = batch.Plan.ObjectInsertion;
+            string? previousGrid = batch.Plan.PlacementGridId;
+            try
+            {
+                outcome = NeoPlacementOutcome.Success();
+                batch.Stage(_ =>
+                {
+                    using var read = ctx.client.ReadCandidate(batch.Plan);
+                    outcome = ctx.client.TryPlaceLayerEntry(View(receiver, ctx), cell, View(value, ctx),
+                        tile, preparedPlan: batch.Plan, aliasContext: ctx);
+                    if (!outcome.Ok)
+                        throw new RejectedPlacement(outcome);
+                });
+                ctx.client.CommitScriptWrites();
+            }
+            catch (RejectedPlacement rejected)
+            {
+                batch.Plan.ObjectInsertion = previousInsertion;
+                batch.Plan.PlacementGridId = previousGrid;
+                outcome = rejected.Outcome;
+            }
+            catch
+            {
+                if (!batch.Plan.Installed)
+                {
+                    batch.Plan.ObjectInsertion = previousInsertion;
+                    batch.Plan.PlacementGridId = previousGrid;
+                }
+                throw;
+            }
+            return outcome;
         }
 
         internal static object SpawnChild(object? receiver, Vector2Int cell, object? obj, NSGetterEvaluator.Context ctx)
@@ -181,36 +187,54 @@ namespace NeoCompose.Runtime
                 : base(client, value, isReadOnly: false) { }
         }
 
-        internal static object ConstructResult(NeoPlacementOutcome result, NSGetterEvaluator.Context ctx)
+        // Resolve the loaded constructor and its field forwarding once per
+        // schema. Changes to either still select the authored implementation.
+        private sealed class ResultLayout
         {
-            if (!NeoGeneratedTypesSupport.TryGetResolvedSite(ctx.client, ResultSite,
-                out NeoGeneratedTypesSupport.NeoResolvedDeclaredConstructor resolved))
+            internal readonly NeoGeneratedTypesSupport.NeoResolvedDeclaredConstructor resolved;
+            internal readonly NeoGeneratedTypesSupport.DetachedClassPlan? plan;
+            internal readonly int ok, code, message;
+
+            internal ResultLayout(NeoClient client)
             {
-                resolved = NeoGeneratedTypesSupport.ResolveDeclaredConstructor(ctx.client,
+                resolved = NeoGeneratedTypesSupport.ResolveDeclaredConstructor(client,
                     new ClassTypeInfo { type = MemberKind.Class, required = true, classId = "system_8244dd57-5f81-569e-96b8-6a4d46dc5e09" },
                     "system_62070d17-25e9-5cca-96a6-da2e97cb15aa", new[] { "ok", "errorCode", "message" },
                     Array.Empty<NeoGeneratedTypesSupport.RuntimeConstructorField>());
-                NeoGeneratedTypesSupport.CacheResolvedSite(ctx.client, ResultSite, resolved);
+                static bool Forwards(NeoGeneratedTypesSupport.DetachedSlot slot, string parameter) =>
+                    slot.initializer?.compiled?.instructions is { Length: 1 } body &&
+                    body[0] is ReturnInstruction { pointer: VariablePointer variable } && variable.variableId == parameter;
+                if (resolved.metadata.DetachedPlan(client, resolved.classTypeInfo.classId) is { slots: { Length: 3 } } shape &&
+                    resolved.link.record is { action: { instructions: { Length: 0 } }, argumentTypes: { Length: 3 } } &&
+                    shape.slotByKey.TryGetValue("Ok", out ok) && shape.slotByKey.TryGetValue("ErrorCode", out code) &&
+                    shape.slotByKey.TryGetValue("Message", out message) &&
+                    resolved.argumentPositions[0] == 0 && resolved.argumentPositions[1] == 1 && resolved.argumentPositions[2] == 2 &&
+                    Forwards(shape.slots[ok], "__arg_0__") && Forwards(shape.slots[code], "__arg_1__") && Forwards(shape.slots[message], "__arg_2__"))
+                    plan = shape;
             }
-            // The stock result forwards its three arguments unchanged. Authored
-            // bodies and computed initializers still run their full construction.
-            static bool Forwards(NeoGeneratedTypesSupport.DetachedSlot slot, string parameter) =>
-                slot.initializer?.compiled?.instructions is { Length: 1 } body &&
-                body[0] is ReturnInstruction { pointer: VariablePointer variable } && variable.variableId == parameter;
-            object?[] arguments = resolved.NewArgumentValues();
-            arguments[resolved.argumentPositions[0]] = NSGetterEvaluator.Box(result.Ok);
-            arguments[resolved.argumentPositions[1]] = result.ErrorCode;
-            arguments[resolved.argumentPositions[2]] = result.Message;
-            if (!ctx.client.IsReplayingVirtualInstance && !ctx.client.IsPreparingVariant &&
-                resolved.metadata.DetachedPlan(ctx.client, resolved.classTypeInfo.classId) is { slots: { Length: 3 } } plan &&
-                resolved.link.record is { action: { instructions: { Length: 0 } }, argumentTypes: { Length: 3 } } record &&
-                plan.slotByKey.TryGetValue("Ok", out int ok) && plan.slotByKey.TryGetValue("ErrorCode", out int code) &&
-                plan.slotByKey.TryGetValue("Message", out int message) &&
-                resolved.argumentPositions[0] == 0 && resolved.argumentPositions[1] == 1 && resolved.argumentPositions[2] == 2 &&
-                Forwards(plan.slots[ok], "__arg_0__") && Forwards(plan.slots[code], "__arg_1__") && Forwards(plan.slots[message], "__arg_2__"))
+        }
+
+        internal static object ConstructResult(NeoPlacementOutcome result, NSGetterEvaluator.Context ctx,
+            NeoScriptScope? caller = null, CallFunctionPointer? site = null)
+        {
+            if (!NeoGeneratedTypesSupport.TryGetResolvedSite(ctx.client, ResultSite, out ResultLayout layout))
             {
-                var response = new NeoScriptObject(ctx.client, plan, ctx.allocationTracker) { constructorArgs = arguments, constructor = record };
-                response.Slot(ok) = arguments[resolved.argumentPositions[0]];
+                layout = new ResultLayout(ctx.client);
+                NeoGeneratedTypesSupport.CacheResolvedSite(ctx.client, ResultSite, layout);
+            }
+            var resolved = layout.resolved;
+            if (layout.plan is { } plan && !ctx.client.IsReplayingVirtualInstance && !ctx.client.IsPreparingVariant)
+            {
+                if (caller?.ReadsOnlyResultFields(site) == true)
+                    return result;
+                var record = resolved.link.record!;
+                int ok = layout.ok, code = layout.code, message = layout.message;
+                object?[] values = resolved.NewArgumentValues();
+                values[resolved.argumentPositions[0]] = NSGetterEvaluator.Box(result.Ok);
+                values[resolved.argumentPositions[1]] = result.ErrorCode;
+                values[resolved.argumentPositions[2]] = result.Message;
+                var response = new NeoScriptObject(ctx.client, plan, ctx.allocationTracker) { constructorArgs = values, constructor = record };
+                response.Slot(ok) = values[resolved.argumentPositions[0]];
                 response.Slot(code) = result.ErrorCode;
                 response.Slot(message) = result.Message;
                 response.MarkWritten(ok);
@@ -218,6 +242,10 @@ namespace NeoCompose.Runtime
                 response.MarkWritten(message);
                 return response;
             }
+            object?[] arguments = resolved.NewArgumentValues();
+            arguments[resolved.argumentPositions[0]] = NSGetterEvaluator.Box(result.Ok);
+            arguments[resolved.argumentPositions[1]] = result.ErrorCode;
+            arguments[resolved.argumentPositions[2]] = result.Message;
             return NSGetterEvaluator.ConstructDeclared(resolved, arguments,
                 Array.Empty<NeoGeneratedTypesSupport.RuntimeConstructorField>(), ctx,
                 evaluateFieldValues: null, replayContext: false)!;

@@ -309,8 +309,8 @@ namespace NeoCompose.Runtime
         private List<string>? RemovedEntries() => valueId is { } id
             && client.PublishingPlan?.RemovedObjectEntries?.TryGetValue(id, out var entries) == true ? entries : null;
 
-        internal bool CanDeferAppend => !SubtreeWatched && derivedIndexes.Count == 0;
-        internal void DeferAppend()
+        internal bool CanDeferMembershipChange => !SubtreeWatched && derivedIndexes.Count == 0;
+        internal void DeferMembershipChange()
         {
             if (!childrenNeedRefresh)
                 InvalidateAllIndexes();
@@ -646,26 +646,42 @@ namespace NeoCompose.Runtime
                 return value.value;
             if (value.value.Length == 0)
                 return client.GetUnorderedListEntryIds(value.id);
-            var ids = new List<string>();
-            var seen = new HashSet<string>();
-            foreach (var entryId in value.value)
+            // Most inline lists already contain their live entries in order.
+            // Copy the prefix only when a filter or membership join changes it.
+            string[] entries = value.value;
+            var seen = client.RentIdSet();
+            try
             {
-                if (string.IsNullOrEmpty(entryId))
-                    continue;
-                if (!seen.Add(entryId))
-                    continue;
-                var row = client.ResolveValueRow(entryId);
-                if (row is null || row.IsRemoved)
-                    continue;
-                ids.Add(entryId);
+                List<string>? ids = null;
+                for (int i = 0; i < entries.Length; i++)
+                {
+                    string id = entries[i];
+                    if (!string.IsNullOrEmpty(id) && seen.Add(id) && client.ResolveValueRow(id) is { IsRemoved: false })
+                    {
+                        ids?.Add(id);
+                        continue;
+                    }
+                    if (ids == null)
+                    {
+                        ids = new List<string>(entries.Length);
+                        for (int j = 0; j < i; j++)
+                            ids.Add(entries[j]);
+                    }
+                }
+                var joined = client.GetUnorderedListEntryIds(value.id);
+                for (int i = 0; i < joined.Count; i++)
+                {
+                    if (!seen.Add(joined[i]))
+                        continue;
+                    ids ??= new List<string>(entries);
+                    ids.Add(joined[i]);
+                }
+                return ids is null ? entries : ids;
             }
-            foreach (var entryId in client.GetUnorderedListEntryIds(value.id))
+            finally
             {
-                if (!seen.Add(entryId))
-                    continue;
-                ids.Add(entryId);
+                client.ReturnIdSet(seen);
             }
-            return ids;
         }
 
         protected void ReinitializeChildren()
@@ -1570,10 +1586,13 @@ namespace NeoCompose.Runtime
             value = valueData;
         }
 
-        internal void PrepareRemoveUnorderedEntry(NeoWritePlan plan, string entryValueId)
+        private static string[] WithoutEntry(string[]? entries, string removed) =>
+            System.Array.FindAll(entries ?? System.Array.Empty<string>(), id => id != removed);
+
+        internal void PrepareRemoveUnorderedEntry(NeoWritePlan plan, string entryValueId, MemberValue? resolved = null)
         {
             NeoValueOwnership entryOwnership = client.ChildOwnership(entryMember, ownership);
-            MemberValue? row = plan.Resolve(entryValueId);
+            MemberValue? row = resolved ?? plan.Resolve(entryValueId);
             string? listId = valueId;
             if (plan.HeldBy is { } batch && client.ActiveScriptContext is { } ctx && row is not null && listId is not null)
             {
@@ -1585,7 +1604,7 @@ namespace NeoCompose.Runtime
             if (!joined)
             {
                 var container = EnsureWritableArray(plan, NeoTimestamp.Now(), replacesEntries: true);
-                container.value = System.Array.FindAll(container.value ?? System.Array.Empty<string>(), id => id != entryValueId);
+                container.value = WithoutEntry(container.value, entryValueId);
                 plan.Set(ownership, container);
             }
             bool tombstone = client.values.ContainsKey(entryValueId)
@@ -1599,9 +1618,14 @@ namespace NeoCompose.Runtime
                     || tombstone && NSGetterEvaluator.HasClassAliases(script, NeoValueOwnership.Asset, entryValueId))
                 {
                     var detached = root.containerId is null ? root : root.WithContainer(null);
+                    if (joined && root.containerId != null && !tombstone)
+                    {
+                        plan.DetachedList = this;
+                        plan.DetachedSource = root;
+                    }
                     plan.Set(entryOwnership, detached);
                     (plan.DetachedObjects ??= new())[entryValueId] = detached;
-                    plan.AfterCommit(() => script.allocationTracker.Detached(entryValueId, entryOwnership, entryMember, tombstone));
+                    plan.AfterDetach(script.allocationTracker, entryValueId, entryOwnership, entryMember, tombstone);
                     return;
                 }
             }

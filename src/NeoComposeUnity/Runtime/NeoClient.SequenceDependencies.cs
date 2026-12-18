@@ -15,7 +15,12 @@ namespace NeoCompose.Runtime
         private object? sequenceSchema;
         private readonly HashSet<string> sequenceInterfaces = new(StringComparer.Ordinal);
         private readonly Dictionary<string, Dictionary<string, SequenceGeneration>> sequenceGenerations = new(StringComparer.Ordinal);
-        internal IReadOnlyList<SequenceGeneration>? ActiveSequenceOwners;
+        private IReadOnlyList<SequenceGeneration>? currentActiveSequenceOwners;
+        internal IReadOnlyList<SequenceGeneration>? ActiveSequenceOwners
+        {
+            get => currentActiveSequenceOwners;
+            set => SetReadScope(ref currentActiveSequenceOwners, value);
+        }
 
         // Most types are no interface: that answer inlines at the caller.
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]

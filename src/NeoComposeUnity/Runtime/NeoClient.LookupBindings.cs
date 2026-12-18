@@ -44,9 +44,11 @@ namespace NeoCompose.Runtime
         {
             if (!indexVirtualBindings)
             {
-                foreach (var pair in virtualClassPlacementByChildId)
+                foreach (var pair in rowIndex)
                 {
-                    var key = pair.Value.member.id;
+                    if (pair.Value.placement is not { } placement)
+                        continue;
+                    var key = placement.member.id;
                     if (!virtualLookupBindingsByMember.TryGetValue(key, out var bindings))
                         virtualLookupBindingsByMember[key] = bindings = new(StringComparer.Ordinal);
                     bindings.Add(pair.Key);

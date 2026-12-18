@@ -135,14 +135,14 @@ namespace NeoCompose.Runtime
         internal sealed class GeneratorRetention
         {
             private static readonly object Seen = new();
-            private readonly ConditionalWeakTable<object, object> visited = new();
+            private ConditionalWeakTable<object, object>? visited;
             private readonly List<object> pending = new();
             private readonly Dictionary<string, HashSet<string>?> children = new(StringComparer.Ordinal);
             internal GeneratorRetention? ParentActive;
 
             internal bool Visit(object value)
             {
-                if (visited.TryGetValue(value, out _))
+                if ((visited ??= new()).TryGetValue(value, out _))
                     return false;
                 visited.Add(value, Seen);
                 return true;
@@ -150,15 +150,23 @@ namespace NeoCompose.Runtime
 
             internal void Track(object? value)
             {
-                if (value is not null && value is not string && !NSGetterEvaluator.ArithmeticValue.IsBare(value) && !value.GetType().IsValueType && !visited.TryGetValue(value, out _))
+                if (value is not null && value is not string && !NSGetterEvaluator.ArithmeticValue.IsBare(value) && !value.GetType().IsValueType && visited?.TryGetValue(value, out _) != true)
                     pending.Add(value);
             }
 
             internal void Mutation(object? collection, object? value)
             {
                 for (GeneratorRetention? owner = this; owner is not null; owner = owner.ParentActive)
-                    if (collection is not null && owner.visited.TryGetValue(collection, out _))
+                    if (collection is not null && owner.visited?.TryGetValue(collection, out _) == true)
                         owner.Track(value);
+            }
+
+            internal void Clear()
+            {
+                pending.Clear();
+                children.Clear();
+                visited = null;
+                ParentActive = null;
             }
 
             internal void Flush(NSGetterEvaluator.Context ctx)
@@ -173,20 +181,35 @@ namespace NeoCompose.Runtime
         internal sealed class GeneratorExecution
         {
             private readonly FunctionWithReturnType body;
-            private readonly TypeInfo elementType;
+            private TypeInfo elementType = null!;
             private readonly GeneratorBlock root;
             private GeneratorBlock? current;
             internal readonly GeneratorRetention Retention = new();
             internal object? Current;
 
-            internal GeneratorExecution(FunctionWithReturnType body, NeoScriptScope scope, TypeInfo elementType)
+            private GeneratorExecution(FunctionWithReturnType body, NeoScriptScopeLayout layout)
             {
                 this.body = body;
-                this.elementType = elementType;
-                root = new GeneratorBlock(body.instructions, scope, null, null);
-                current = root;
-                scope.RetainBindings(Retention);
+                root = new GeneratorBlock(body.instructions, new NeoScriptScope(layout), null, null);
             }
+
+            // The cursor owns the live frame across yields. Park only the
+            // empty control tree, after unwind has restored every loop.
+            internal static GeneratorExecution Rent(FunctionWithReturnType body, TypeInfo elementType)
+            {
+                var layout = body.scopeLayout ??= new NeoScriptScopeLayout(body);
+                var execution = layout.spareGenerator;
+                layout.spareGenerator = null;
+                if (execution == null || !ReferenceEquals(body, execution.body)
+                    || !ReferenceEquals(body.instructions, execution.root.Instructions))
+                    execution = new GeneratorExecution(body, layout);
+                execution.elementType = elementType;
+                execution.current = execution.root;
+                execution.root.Index = 0;
+                return execution;
+            }
+
+            internal NeoScriptScope Scope => root.Scope;
 
             internal NeoScriptExecutionResult Run(NSGetterEvaluator.Context ctx)
             {
@@ -438,6 +461,10 @@ namespace NeoCompose.Runtime
                     block.BlockScope?.ResetLocals();
                 }
                 Current = null;
+                Scope.EndRetention();
+                Retention.Clear();
+                elementType = null!;
+                body.scopeLayout!.spareGenerator ??= this;
             }
 
             internal void MarkRetained(NSGetterEvaluator.Context ctx)

@@ -233,6 +233,8 @@ namespace NeoCompose.Runtime.Json
     /// <summary>Mirror of <c>INSPointerIsCheck</c>.</summary>
     public sealed class IsCheckPointer : Pointer
     {
+        [JsonIgnore] internal NeoScript.NSGetterEvaluator.InstanceCheck? checkedClass;
+        [JsonIgnore] internal TypeBinding? closedTarget;
         public Pointer pointer = null!;
         public TypeInfo checkType = null!;
         public string? bindingId;
@@ -499,6 +501,8 @@ namespace NeoCompose.Runtime.Json
         public Pointer selector = null!;
         public string selectorId = null!;
         public SwitchExpressionArm[] arms = null!;
+        internal bool checkedOptions;
+        internal Dictionary<string, Pointer>? byOption;
     }
 
     /// <summary>
@@ -532,8 +536,11 @@ namespace NeoCompose.Runtime.Json
     }
 
     /// <summary>Constructs once and applies ordinary assignments in order.</summary>
-    public sealed class ObjectInitializerPointer : Pointer
+    public sealed class ObjectInitializerPointer : Pointer, ISchemaResolutionSite
     {
+        [JsonIgnore] internal NeoGeneratedTypesSupport.ResolvedSite? resolvedSite;
+        void ISchemaResolutionSite.ForgetResolution() => resolvedSite = null;
+
         public Variable receiver = null!;
         public AssignInstruction[] assignments = null!;
 

@@ -604,9 +604,9 @@ namespace NeoCompose.Runtime
             {
                 MarkEffectRows(data.values);
             }
-            foreach (var pair in virtualValues)
+            foreach (var pair in rowIndex)
             {
-                if (!IsEffectRow(pair.Value.row))
+                if (pair.Value.row == null || !IsEffectRow(pair.Value.row))
                     continue;
                 var ownership = pair.Value.owner;
                 if (ownership == NeoValueOwnership.Asset)

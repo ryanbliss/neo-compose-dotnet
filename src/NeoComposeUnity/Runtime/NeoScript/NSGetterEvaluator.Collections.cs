@@ -18,6 +18,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal sealed class RuntimeListIdentity
         {
+            internal SequenceTag sequenceTag;
             internal readonly object?[] origin;
             internal object?[] current;
             internal LocalList? growing;
@@ -53,7 +54,6 @@ namespace NeoCompose.Runtime.NeoScript
             orderedResults.Forget();
             CollectionVersions.Forget();
             enumShapes.Forget();
-            spareCountSnapshot = null;
         }
 
         /// <summary>Drops the weak tables' remembered answers for one evicted value.</summary>
@@ -68,7 +68,7 @@ namespace NeoCompose.Runtime.NeoScript
             enumValues.Forget(value);
             orderedResults.Forget(value);
             CollectionVersions.Forget(value);
-            client.SequenceCollectionTypes.Forget(value);
+            client.SequenceCollectionTypes?.Forget(value);
         }
 
         // Every expression's value passes through here, and most are not

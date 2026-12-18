@@ -61,6 +61,11 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
         }
 
+        internal NeoSpriteObject(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         public NeoSpriteObject(NeoCollider? Collider = null, bool? Enabled = null, string? Name = null, NeoVector3? Position = null, NeoVector3? Size = null, IEnumerable<NeoObjectBase>? Children = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null, bool? FlipX = null, bool? FlipY = null, NeoSpriteMaskInteraction? MaskInteraction = null, int? SortingOrder = null, Sprite? Sprite = null)
             : this(HelloWorldNeo.RequireInstance().Client, CreateFactoryNode(Collider, Enabled, Name, Position, Size, Children, PlacementTiles, FlipX, FlipY, MaskInteraction, SortingOrder, Sprite), false, NeoValueOwnership.Session)
         {
@@ -111,6 +116,11 @@ namespace HelloWorld.Assets.Scripts.Neo
             });
         }
 
+        internal new static NeoSpriteObject? CreateDetached(NeoClient client, NeoDetachedValue value, bool saved)
+        {
+            return new NeoSpriteObject(client, value, !saved);
+        }
+
         public new NeoSpriteObject Clone()
         {
             return CreateWritable(client, NeoGeneratedTypesSupport.CloneClassValue(client, this));
@@ -151,6 +161,10 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("FlipX", out object? detachedValue))
+                {
+                    return (bool)detachedValue!;
+                }
                 return node.Get<NeoMemberBool>("FlipX").value?.value ?? throw new InvalidOperationException("Required bool 'FlipX' has no value.");
             }
             set
@@ -168,6 +182,10 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("FlipY", out object? detachedValue))
+                {
+                    return (bool)detachedValue!;
+                }
                 return node.Get<NeoMemberBool>("FlipY").value?.value ?? throw new InvalidOperationException("Required bool 'FlipY' has no value.");
             }
             set
@@ -185,6 +203,10 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("MaskInteraction", out object? detachedValue))
+                {
+                    return NeoGeneratedTypesSupport.ReadEnumSingle(detachedValue, static (factoryOptionId) => NeoSpriteMaskInteractionOptions.FromOptionId(factoryOptionId)) ?? throw new InvalidOperationException("Required enum 'MaskInteraction' has no selected option.");
+                }
                 var selected = NeoGeneratedTypesSupport.ReadSingleSelected(node.Get<NeoMemberEnum>("MaskInteraction"));
                 return selected is null ? throw new InvalidOperationException("Required enum 'MaskInteraction' has no selected option.") : NeoSpriteMaskInteractionOptions.FromOptionId(selected);
             }
@@ -203,6 +225,10 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("SortingOrder", out object? detachedValue))
+                {
+                    return detachedValue is null ? (int?)null : Convert.ToInt32(detachedValue);
+                }
                 return NeoGeneratedTypesSupport.ReadInt(node.Get<NeoMemberInt>("SortingOrder"));
             }
             set
@@ -243,6 +269,11 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("PlacementTiles", out _))
+                {
+                    if (TryGetDetachedView<NeoReadOnlyList<IReadOnlyNeoPlacementTile>>("PlacementTiles", out var detachedView)) return detachedView;
+                    return DetachedReadOnlyList<IReadOnlyNeoPlacementTile>("PlacementTiles", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, false, static (factoryClient, factoryNode) => global::HelloWorld.Assets.Scripts.Neo.NeoPlacementTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::HelloWorld.Assets.Scripts.Neo.NeoPlacementTile.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::HelloWorld.Assets.Scripts.Neo.NeoPlacementTile.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => global::HelloWorld.Assets.Scripts.Neo.NeoPlacementTile.Create(client, (NeoMemberClass)child));
+                }
                 var memberNode = node.Get<NeoMemberList>("PlacementTiles");
                 if (TryGetStoredView<NeoReadOnlyList<IReadOnlyNeoPlacementTile>>("PlacementTiles", memberNode, out var cached)) return cached;
                 return CacheStoredView("PlacementTiles", memberNode, new NeoReadOnlyList<IReadOnlyNeoPlacementTile>(client, memberNode, (client, child) => global::HelloWorld.Assets.Scripts.Neo.NeoPlacementTile.Create(client, (NeoMemberClass)child)));

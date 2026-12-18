@@ -39,6 +39,11 @@ namespace Assets.Scripts.Neo
         {
         }
 
+        internal NeoObjectBase(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         internal static NeoObjectBase Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoObjectBase>(client, node, static (factoryClient, factoryNode) =>
@@ -69,6 +74,17 @@ namespace Assets.Scripts.Neo
             });
         }
 
+        internal static NeoObjectBase? CreateDetached(NeoClient client, NeoDetachedValue value, bool saved)
+        {
+            return NeoGeneratedTypesSupport.DetachedClassId(value) switch
+            {
+                "class-animated-sprite" => new AnimatedSprite(client, value, !saved),
+                "class-animated-sprite-child" => new AnimatedSpriteChild(client, value, !saved),
+                "system_d48b66ab-4d59-47e7-a25a-591fe97062de" => new NeoSpriteObject(client, value, !saved),
+                _ => null,
+            };
+        }
+
         public NeoObjectBase Clone()
         {
             return CreateWritable(client, NeoGeneratedTypesSupport.CloneClassValue(client, this));
@@ -97,6 +113,10 @@ namespace Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("Name", out object? detachedValue))
+                {
+                    return (string)detachedValue!;
+                }
                 return node.Get<NeoMemberString>("Name").value?.value ?? throw new InvalidOperationException("Required string 'Name' has no value.");
             }
             set
@@ -110,6 +130,7 @@ namespace Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadStoredPosition(true, out var directVector)) return directVector;
                 var memberNode = writableNode.Get<NeoMemberVector3Writable>("Position");
                 if (TryGetStoredView<NeoVector3>("Position", memberNode, out var cached)) return cached;
                 return CacheStoredView("Position", memberNode, new NeoVector3(memberNode, this));
@@ -160,6 +181,10 @@ namespace Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("Enabled", out object? detachedValue))
+                {
+                    return (bool)detachedValue!;
+                }
                 return node.Get<NeoMemberBool>("Enabled").value?.value ?? throw new InvalidOperationException("Required bool 'Enabled' has no value.");
             }
             set
@@ -173,6 +198,10 @@ namespace Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("Collider", out object? detachedValue))
+                {
+                    return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, true, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.NeoCollider.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.NeoCollider.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.NeoCollider.CreateDetached(factoryClient, factoryValue, factorySaved));
+                }
                 if (IsReadOnly)
                 {
                     var child = node.Get<NeoMemberClass>("Collider");
@@ -200,6 +229,10 @@ namespace Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("Collider", out object? detachedValue))
+                {
+                    return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, false, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.NeoCollider.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.NeoCollider.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.NeoCollider.CreateDetached(factoryClient, factoryValue, factorySaved));
+                }
                 var child = node.Get<NeoMemberClass>("Collider");
                 return child.HasInstance ? global::Assets.Scripts.Neo.NeoCollider.Create(client, child) : null;
             }

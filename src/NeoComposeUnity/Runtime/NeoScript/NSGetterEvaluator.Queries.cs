@@ -181,11 +181,6 @@ namespace NeoCompose.Runtime.NeoScript
             }
         }
 
-        // A spare snapshot for CountListMatches. A nested count takes a new one.
-        // It keeps its last list's node, so a disposed client drops it.
-        [ThreadStatic]
-        private static CollectionSnapshot? spareCountSnapshot;
-
         /// <summary>
         /// What a QueryCursor over <paramref name="where"/> does when counted,
         /// without its two cursors: the ScriptCollectionCursor's snapshot and
@@ -194,8 +189,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// </summary>
         private static int CountListMatches(QuerySequence where, object?[] list, Context ctx)
         {
-            CollectionSnapshot snapshot = spareCountSnapshot ?? new CollectionSnapshot();
-            spareCountSnapshot = null;
+            CollectionSnapshot snapshot = CollectionSnapshot.Rent();
             try
             {
                 snapshot.Take(list, ctx);
@@ -217,10 +211,7 @@ namespace NeoCompose.Runtime.NeoScript
             }
             finally
             {
-                snapshot.Clear();
-                // It keeps its last list's node and rows, which a disposed client leaves nowhere.
-                if (!ctx.client.IsDisposed)
-                    spareCountSnapshot = snapshot;
+                snapshot.Return();
             }
         }
 

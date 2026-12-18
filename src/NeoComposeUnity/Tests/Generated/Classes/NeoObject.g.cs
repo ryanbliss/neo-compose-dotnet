@@ -41,6 +41,11 @@ namespace Assets.Scripts.Neo
         {
         }
 
+        internal NeoObject(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         internal new static NeoObject Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoObject>(client, node, static (factoryClient, factoryNode) =>
@@ -69,6 +74,17 @@ namespace Assets.Scripts.Neo
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'NeoObject' without a concrete client type id."),
                 };
             });
+        }
+
+        internal new static NeoObject? CreateDetached(NeoClient client, NeoDetachedValue value, bool saved)
+        {
+            return NeoGeneratedTypesSupport.DetachedClassId(value) switch
+            {
+                "class-animated-sprite" => new AnimatedSprite(client, value, !saved),
+                "class-animated-sprite-child" => new AnimatedSpriteChild(client, value, !saved),
+                "system_d48b66ab-4d59-47e7-a25a-591fe97062de" => new NeoSpriteObject(client, value, !saved),
+                _ => null,
+            };
         }
 
         public new NeoObject Clone()
@@ -152,6 +168,11 @@ namespace Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("PlacementTiles", out _))
+                {
+                    if (TryGetDetachedView<NeoList<NeoObjectPlacementTile>>("PlacementTiles", out var detachedView)) return detachedView;
+                    return DetachedList<NeoObjectPlacementTile>("PlacementTiles", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, true, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.NeoObjectPlacementTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.NeoObjectPlacementTile.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.NeoObjectPlacementTile.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::Assets.Scripts.Neo.NeoObjectPlacementTile.CreateWritable(client, writableChild) : global::Assets.Scripts.Neo.NeoObjectPlacementTile.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("NeoObject.PlacementTiles"), () => IsReadOnly);
+                }
                 var memberNode = writableNode.Get<NeoMemberListWritable>("PlacementTiles");
                 if (TryGetStoredView<NeoList<NeoObjectPlacementTile>>("PlacementTiles", memberNode, out var cached)) return cached;
                 return CacheStoredView("PlacementTiles", memberNode, new NeoList<NeoObjectPlacementTile>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("PlacementTiles"), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::Assets.Scripts.Neo.NeoObjectPlacementTile.CreateWritable(client, writableChild) : global::Assets.Scripts.Neo.NeoObjectPlacementTile.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("NeoObject.PlacementTiles"), () => IsReadOnly));
@@ -162,6 +183,11 @@ namespace Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("PlacementTiles", out _))
+                {
+                    if (TryGetDetachedView<NeoReadOnlyList<IReadOnlyNeoObjectPlacementTile>>("PlacementTiles", out var detachedView)) return detachedView;
+                    return DetachedReadOnlyList<IReadOnlyNeoObjectPlacementTile>("PlacementTiles", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, false, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.NeoObjectPlacementTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.NeoObjectPlacementTile.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.NeoObjectPlacementTile.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => global::Assets.Scripts.Neo.NeoObjectPlacementTile.Create(client, (NeoMemberClass)child));
+                }
                 var memberNode = node.Get<NeoMemberList>("PlacementTiles");
                 if (TryGetStoredView<NeoReadOnlyList<IReadOnlyNeoObjectPlacementTile>>("PlacementTiles", memberNode, out var cached)) return cached;
                 return CacheStoredView("PlacementTiles", memberNode, new NeoReadOnlyList<IReadOnlyNeoObjectPlacementTile>(client, memberNode, (client, child) => global::Assets.Scripts.Neo.NeoObjectPlacementTile.Create(client, (NeoMemberClass)child)));
@@ -172,6 +198,11 @@ namespace Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("Children", out _))
+                {
+                    if (TryGetDetachedView<NeoList<NeoObjectBase>>("Children", out var detachedView)) return detachedView;
+                    return DetachedList<NeoObjectBase>("Children", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, true, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.NeoObjectBase.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.NeoObjectBase.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::Assets.Scripts.Neo.NeoObjectBase.CreateWritable(client, writableChild) : global::Assets.Scripts.Neo.NeoObjectBase.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("NeoObject.Children"), () => IsReadOnly);
+                }
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Children");
                 if (TryGetStoredView<NeoList<NeoObjectBase>>("Children", memberNode, out var cached)) return cached;
                 return CacheStoredView("Children", memberNode, new NeoList<NeoObjectBase>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Children"), (client, child) => child is NeoMemberClassWritable writableChild && !IsReadOnly ? global::Assets.Scripts.Neo.NeoObjectBase.CreateWritable(client, writableChild) : global::Assets.Scripts.Neo.NeoObjectBase.Create(client, (NeoMemberClass)child), item => NeoGeneratedTypesSupport.ValueReference(item), () => ThrowIfReadOnly("NeoObject.Children"), () => IsReadOnly));
@@ -182,6 +213,11 @@ namespace Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("Children", out _))
+                {
+                    if (TryGetDetachedView<NeoReadOnlyList<IReadOnlyNeoObjectBase>>("Children", out var detachedView)) return detachedView;
+                    return DetachedReadOnlyList<IReadOnlyNeoObjectBase>("Children", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, false, static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::Assets.Scripts.Neo.NeoObjectBase.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::Assets.Scripts.Neo.NeoObjectBase.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => global::Assets.Scripts.Neo.NeoObjectBase.Create(client, (NeoMemberClass)child));
+                }
                 var memberNode = node.Get<NeoMemberList>("Children");
                 if (TryGetStoredView<NeoReadOnlyList<IReadOnlyNeoObjectBase>>("Children", memberNode, out var cached)) return cached;
                 return CacheStoredView("Children", memberNode, new NeoReadOnlyList<IReadOnlyNeoObjectBase>(client, memberNode, (client, child) => global::Assets.Scripts.Neo.NeoObjectBase.Create(client, (NeoMemberClass)child)));

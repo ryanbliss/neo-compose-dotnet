@@ -30,6 +30,33 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void UnchangedInlineEntriesReuseTheStoredArray()
+        {
+            var data = BuildProjectData(2, null);
+            var list = (ArrayMemberValue)data.values["items-value"];
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            Assert.AreSame(list.value, NeoMemberList.ResolveEntryValueIds(client, list, isUnordered: true));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void JoiningEntriesPreservesInlineOrderAndSkipsDuplicates(bool filter)
+        {
+            var data = BuildProjectData(4, null);
+            var list = (ArrayMemberValue)data.values["items-value"];
+            list.value = filter
+                ? new[] { "item-1", "missing", "item-1", "item-3", "", "item-0" }
+                : new[] { "item-1", "item-0" };
+            data.values["item-2"].containerId = list.id;
+            data.values["item-3"].containerId = list.id;
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var expected = filter
+                ? new[] { "item-1", "item-3", "item-0", "item-2" }
+                : new[] { "item-1", "item-0", "item-2", "item-3" };
+            CollectionAssert.AreEqual(expected, NeoMemberList.ResolveEntryValueIds(client, list, isUnordered: true));
+        }
+
+        [Test]
         public void RetiredEntryIsReboundWithoutChangingMembership()
         {
             var node = LoadItems(3, out NeoClient client);

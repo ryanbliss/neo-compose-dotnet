@@ -872,8 +872,14 @@ namespace NeoCompose.Runtime
         {
             if (value is null || value is INeoValueReference or NSGetterEvaluator.NeoBuiltInComparer || !IsComparer(value))
                 return value;
-            return importedComparers.GetOrCreateValue(context.client).GetValue(value, comparer =>
-                NSGetterEvaluator.ReadBuiltInComparer(ComparerPayload(context.client, "argument", comparer), context));
+            var table = importedComparers.GetOrCreateValue(context.client);
+            if (table.TryGetValue(value, out var cached))
+                return cached;
+            return Import(value, context);
+
+            static object Import(object value, NSGetterEvaluator.Context input) =>
+                importedComparers.GetOrCreateValue(input.client).GetValue(value, comparer =>
+                    NSGetterEvaluator.ReadBuiltInComparer(ComparerPayload(input.client, "argument", comparer), input));
         }
 
         internal static object? GeneratedResult(object? value, TypeInfo type, NSGetterEvaluator.Context context)

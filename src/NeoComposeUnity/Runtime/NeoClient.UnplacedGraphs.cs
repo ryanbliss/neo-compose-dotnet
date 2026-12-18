@@ -267,7 +267,7 @@ namespace NeoCompose.Runtime
             // An unordered list's entry names its list instead.
             if (TryGetValue(ownership, id, out MemberValue? child) && !child.IsRemoved && child.containerId == owner.id)
                 return true;
-            if (TryResolveVirtualPlacement(id, out VirtualClassPlacement? virtualPlacement)
+            if (TryResolveVirtualPlacement(id, out VirtualClassPlacement virtualPlacement)
                 && virtualPlacement.parentValueId == owner.id
                 && virtualPlacement.ownership == ownership
                 && CandidateRetainsVirtualParent(id, virtualPlacement))
@@ -402,7 +402,7 @@ namespace NeoCompose.Runtime
                     ? containerOwnership
                     : childOwnership));
             }
-            if (TryResolveVirtualPlacement(childValueId, out VirtualClassPlacement? virtualPlacement)
+            if (TryResolveVirtualPlacement(childValueId, out VirtualClassPlacement virtualPlacement)
                 && virtualPlacement.ownership == childOwnership
                 && CandidateRetainsVirtualParent(childValueId, virtualPlacement))
                 into.Add((virtualPlacement.parentValueId, virtualPlacement.parentOwnership));

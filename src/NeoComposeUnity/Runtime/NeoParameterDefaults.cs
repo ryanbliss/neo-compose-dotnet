@@ -133,7 +133,7 @@ namespace NeoCompose.Runtime
                 return null;
             // JSON reads an integral default as a long.
             if (defaultValue.value is long integer)
-                return (double)integer;
+                return NeoNumbers.Box((double)integer);
             // P127 §12.1: a float default may store NaN, an infinity or -0 as
             // its symbol string.
             if (parameter.type == MemberKind.Float && defaultValue.value is string symbol && NeoStoredFloat.IsSymbol(symbol))

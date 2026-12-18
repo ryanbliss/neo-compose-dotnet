@@ -27,7 +27,7 @@ namespace NeoCompose.Runtime
             // grid change has moved an object.
             internal INeoTileGridContent? content;
             internal NeoTileGridLookupCache? cache;
-            internal NeoObjectPlacementRecord? record;
+            internal Vector2Int? cell;
             internal int layersVersion;
             internal int changeEpoch;
 
@@ -39,7 +39,22 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private readonly Dictionary<string, PlacementBinding> placements = new();
+        // Enumerating a layer binds each result, but only a subsequent grid
+        // query on that object needs a resolved placement and its cache.
+        private readonly Dictionary<string, (string grid, string layer, string instance, PlacementBinding? cached)> placements = new();
+
+        private PlacementBinding? BoundPlacement(string receiver)
+        {
+            if (!placements.TryGetValue(receiver, out var entry))
+                return null;
+            if (entry.cached == null)
+            {
+                entry.cached = new PlacementBinding(entry.grid, entry.layer, entry.instance);
+                placements[receiver] = entry;
+            }
+            return entry.cached;
+        }
+
         private readonly Dictionary<string, PlacementBinding> departedPlacements = new();
 
         internal void CaptureDeparture(string receiverId)
@@ -47,11 +62,11 @@ namespace NeoCompose.Runtime
             using var liveRows = client.ReadLiveRows();
             if (TryResolve(receiverId) is not { } binding)
                 return;
-            // Keep the immutable placement record, not the mutable live binding.
+            // Capture the cell before the live binding moves.
             departedPlacements[receiverId] = new PlacementBinding(binding.grid, binding.layer, binding.instance)
             {
                 content = binding.content,
-                record = binding.record,
+                cell = binding.cell,
             };
         }
 
@@ -92,19 +107,45 @@ namespace NeoCompose.Runtime
         {
             contentByGrid[gridId] = content;
             layerViews.Clear();
+            boundLayer = previousLayer = default;
             changeEpoch++;
         }
+        // A class declares its layer relation once. Keep the generated view
+        // until the grid content or the loaded schema changes.
+        private (object schema, string grid, string type, string layer, NeoGeneratedClassValue view) boundLayer, previousLayer;
+        internal NeoGeneratedClassValue? BoundLayer(string grid, string type, string layer) =>
+            ReferenceEquals(boundLayer.schema, client.SchemaResolution) && boundLayer.grid == grid
+                && boundLayer.type == type && boundLayer.layer == layer ? boundLayer.view :
+            ReferenceEquals(previousLayer.schema, client.SchemaResolution) && previousLayer.grid == grid && previousLayer.type == type
+                && previousLayer.layer == layer ? previousLayer.view : null;
+
+        internal void BindLayer(string grid, string type, string layer, NeoGeneratedClassValue view)
+        {
+            previousLayer = boundLayer;
+            boundLayer = (client.SchemaResolution, grid, type, layer, view);
+        }
+
+        internal void Unbind(string id)
+        {
+            placements.Remove(id);
+            if (lastReceiverId == id)
+            {
+                lastReceiverId = null;
+                lastBinding = null;
+            }
+        }
+
         internal void Bind(string receiverId, string gridId, string layerId, string instanceId)
         {
             // Queries rebind the same placements every call; only a change writes.
-            if (placements.TryGetValue(receiverId, out PlacementBinding? bound)
+            if (placements.TryGetValue(receiverId, out var bound)
                 && ReferenceEquals(bound.grid, gridId)
                 && ReferenceEquals(bound.layer, layerId)
                 && ReferenceEquals(bound.instance, instanceId))
             {
                 return;
             }
-            placements[receiverId] = new PlacementBinding(gridId, layerId, instanceId);
+            placements[receiverId] = (gridId, layerId, instanceId, null);
             lastReceiverId = null;
         }
 
@@ -120,10 +161,10 @@ namespace NeoCompose.Runtime
         private PlacementBinding? TryResolve(string receiverId)
         {
             INeoTileGridContent? content;
-            PlacementBinding? binding = ReferenceEquals(lastReceiverId, receiverId) ? lastBinding : null;
-            if (binding is not null || placements.TryGetValue(receiverId, out binding))
+            PlacementBinding? binding = ReferenceEquals(lastReceiverId, receiverId) ? lastBinding : BoundPlacement(receiverId);
+            if (binding is not null)
             {
-                if (binding.record is not null && binding.changeEpoch == changeEpoch)
+                if (binding.cell is not null && binding.changeEpoch == changeEpoch)
                 {
                     // Read on every query: the getter re-ensures an unloaded world partition.
                     NeoTileGridLookupCache cache = binding.content!.Primitive.LookupCache;
@@ -140,8 +181,8 @@ namespace NeoCompose.Runtime
             if (client.IndexedGridOf(receiverId, out _) is string gridId && contentByGrid.TryGetValue(gridId, out content)
                 && content.Primitive.LookupCache.TryGetIndexedObject(receiverId, out var layerId, out var found))
             {
-                Bind(receiverId, gridId, layerId!, found!.InstanceId);
-                var direct = placements[receiverId];
+                Bind(receiverId, gridId, layerId!, found!.Value.InstanceId);
+                var direct = BoundPlacement(receiverId)!;
                 if (HoldPlacement(direct, content))
                     return Remember(receiverId, direct);
                 placements.Remove(receiverId);
@@ -163,8 +204,8 @@ namespace NeoCompose.Runtime
                             var placement = content.Primitive.LookupCache.ObjectPlacement(layer.LayerId, receiverId);
                             if (placement is null)
                                 continue;
-                            Bind(receiverId, current, layer.LayerId, placement.InstanceId);
-                            PlacementBinding bound = placements[receiverId];
+                            Bind(receiverId, current, layer.LayerId, placement.Value.InstanceId);
+                            PlacementBinding bound = BoundPlacement(receiverId)!;
                             HoldPlacement(bound, content);
                             return Remember(receiverId, bound);
                         }
@@ -195,8 +236,8 @@ namespace NeoCompose.Runtime
         private bool HoldPlacement(PlacementBinding binding, INeoTileGridContent content)
         {
             NeoTileGridLookupCache cache = content.Primitive.LookupCache;
-            binding.record = cache.ObjectPlacement(binding.layer, binding.instance);
-            if (binding.record is null)
+            binding.cell = cache.ObjectPlacement(binding.layer, binding.instance)?.Cell;
+            if (binding.cell is null)
                 return false;
             binding.content = content;
             binding.cache = cache;
@@ -364,6 +405,17 @@ namespace NeoCompose.Runtime
 
         public Vector2Int? GetGridCell(INeoValueReference receiver, bool tile) => GridCell(ReceiverId(receiver), tile);
 
+        internal bool TryReadCellOperand(string operation, string receiverId, out Vector2Int cell)
+        {
+            if (operation is ObjectGridCellId or TileGridCellId && GridCell(receiverId, operation == TileGridCellId) is { } placed)
+            {
+                cell = placed;
+                return true;
+            }
+            cell = default;
+            return false;
+        }
+
         private Vector2Int? GridCell(string receiverId, bool tile)
         {
             var (gridId, origin) = client.WorldPlacementOrigin(receiverId);
@@ -381,12 +433,17 @@ namespace NeoCompose.Runtime
         public object? GetArea(INeoValueReference receiver, TypeInfo[] types) =>
             receiver.valueId is string id ? Area(id, types, QueryContext(id)) : null;
 
-        private object? Area(string? receiverId, TypeInfo[]? types, NSGetterEvaluator.Context ctx)
+        private NeoValueNode? areaNode;
+
+        internal static bool IsAreaQuery(string id) => id is GetObjectAreaId or GetTileAreaId;
+        internal object? Area(string? receiverId, TypeInfo[]? types, NSGetterEvaluator.Context ctx)
         {
             // This climb only reads rows. It never needs to flush pending grid writes.
             if (receiverId is null || AreaOf(receiverId) is not string areaId)
                 return null;
-            var area = RuntimeValue(areaId, ctx);
+            if (!ReferenceEquals(areaId, areaNode?.id))
+                areaNode = null;
+            var area = RuntimeValue(areaId, ref areaNode, ctx);
             return FilterClassId(types) is string filter && !NSGetterEvaluator.RuntimeClassExtends(area, filter, ctx) ? null : area;
         }
 
@@ -428,8 +485,8 @@ namespace NeoCompose.Runtime
                 if (binding is not null)
                 {
                     content = binding.content!;
-                    receiverCell = binding.record!.Cell;
-                    placementId = binding.record.InstanceId;
+                    receiverCell = binding.cell!.Value;
+                    placementId = binding.instance;
                 }
                 else
                 {

@@ -21,21 +21,30 @@ namespace NeoCompose.Runtime
         protected NeoMemberClass node
         {
             get => nodeStore ?? AttachDetachedNode();
-            private set => nodeStore = value;
+            private set => source = value;
         }
-        private NeoMemberClass? nodeStore;
-        /// <summary>The pending temporary this view reads until it attaches.</summary>
-        private NeoScriptObject? detached;
+        // Attaching replaces the temporary or stored row with its bound node.
+        private NeoMemberClass? nodeStore => source as NeoMemberClass;
+        private object? source;
+        private NeoScriptObject? detached => source as NeoScriptObject;
+        private ObjectMemberValue? stored => source as ObjectMemberValue;
+        private ClassMember? storedField;
         // The registry key a view claimed when its temporary's rows attached,
         // until its node takes it over. The view watches the root row as
         // long as it holds the key.
-        private NeoNodeKey? attachedRegistryKey;
+        private string? registeredMemberId;
         private readonly string fallbackClassId;
         private bool isDisposed;
-        // Most views never subscribe; the list comes with the first.
-        private List<IDisposable>? subscriptions;
-        private Action? retargetSubscriptions;
-        private int getterReaders;
+        private bool pendingChild;
+        private sealed class Subscriptions : List<IDisposable>
+        {
+            internal Action? Retarget;
+            internal int GetterReaders;
+            internal string? AnimationIdentity;
+            internal object? FunctionHandler;
+        }
+
+        private Subscriptions? subscriptions;
         private NeoMemberClassWritable? writableNodeCache;
         // A view's member views, by key and view type. A class has few and
         // generated accessors read them by literal key, so a scan by
@@ -59,11 +68,14 @@ namespace NeoCompose.Runtime
         // Store entries together so each view does not need its own cache object.
         private StoredView[]? storedViews;
         private bool isClassDefaultReference;
-        // Minted on first use: only an animated view without a row needs it.
-        private string? animationWrapperIdentity;
         protected object? FunctionHandlerObject
         {
-            get; set;
+            get => subscriptions?.FunctionHandler;
+            set
+            {
+                if (value != null || subscriptions != null)
+                    (subscriptions ??= new()).FunctionHandler = value;
+            }
         }
         protected NeoValueOwnership InheritedStorageOwnership
         {
@@ -95,7 +107,7 @@ namespace NeoCompose.Runtime
         public string? valueId => isClassDefaultReference
             ? null
             : nodeStore is null
-                ? AttachDetachedRows()
+                ? (stored == null ? AttachDetachedRows() : StoredIdentity().id)
                 : node.overrideValueId ?? node.value?.id;
         protected NeoPlacementOutcome TryPlaceLayerEntry(Vector2Int cell, INeoValueReference entry, bool tile)
         {
@@ -104,7 +116,7 @@ namespace NeoCompose.Runtime
             return client.TryPlaceLayerEntry(this, cell, generated, tile);
         }
 
-        public string? classId => detached?.plan.classId ?? node.ClassId;
+        public string? classId => nodeStore?.ClassId ?? (stored != null ? fallbackClassId : detached?.plan.classId);
         internal ClassMember BackingMember => node.member;
         public bool IsReadOnly
         {
@@ -116,7 +128,7 @@ namespace NeoCompose.Runtime
         /// <summary>The store this view's calls write through, as <see cref="InvokeFunction(string, object?[])"/> uses.</summary>
         internal NeoValueOwnership StorageOwnership => InheritedStorageOwnership;
         internal string AnimationInstanceIdentity =>
-            valueId ?? $"wrapper:{animationWrapperIdentity ??= System.Guid.NewGuid().ToString("N")}";
+            valueId ?? $"wrapper:{(subscriptions ??= new()).AnimationIdentity ??= System.Guid.NewGuid().ToString("N")}";
 
         internal void MarkClassDefaultReference()
         {
@@ -139,7 +151,7 @@ namespace NeoCompose.Runtime
             // computed members or methods away from a Save/Session receiver.
             InheritedStorageOwnership = inheritedStorageOwnership == NeoValueOwnership.Asset
                 ? node.ownership : inheritedStorageOwnership;
-            this.node.OnDisposed += HandleNodeDisposed;
+            this.node.OnDisposed += DisposeHandler;
             LazyInitialize();
             // A view over a value no member holds (C# `new`, a clone) is the
             // row's identity: NeoScript calling back into the row must reach
@@ -156,8 +168,39 @@ namespace NeoCompose.Runtime
         protected NeoGeneratedClassValue(NeoClient client, NeoDetachedValue value, bool isReadOnly)
             : base(client)
         {
-            detached = (NeoScriptObject)value;
-            detached.hasHostReference = true;
+            if (value.Row is { } row)
+            {
+                source = row;
+                storedField = value.Field;
+                if (this is NeoGeneratedWorldObjectValue world)
+                    world.initialRevision = client.NodeRevision;
+                IsReadOnly = isReadOnly;
+                InheritedStorageOwnership = NeoValueOwnership.Save;
+                fallbackClassId = NeoGeneratedTypesSupport.DetachedClassId(value);
+                if (value.Key.memberId == null)
+                {
+                    // LazyInitialize may immediately read or materialize this child.
+                    pendingChild = true;
+                    row.inlineFields!.pendingView = this;
+                }
+                else
+                {
+                    RegisterStored(row, value.Key);
+                }
+                try
+                {
+                    LazyInitialize();
+                }
+                catch
+                {
+                    // Initialization may already have opened this view's row.
+                    DisposeView();
+                    throw;
+                }
+                return;
+            }
+            source = value.Temporary!;
+            detached!.hasHostReference = true;
             fallbackClassId = detached.plan.classId;
             IsReadOnly = isReadOnly;
             InheritedStorageOwnership = NeoValueOwnership.Session;
@@ -173,6 +216,18 @@ namespace NeoCompose.Runtime
         {
             if (detached is null)
             {
+                if (stored != null && !isDisposed)
+                {
+                    if (registeredMemberId != null)
+                        return ReadStoredField(stored, key, out value);
+                    if (client.ReadsUnobserved && stored.inlineFields is { pendingSnapshot: { } snapshot } packed
+                        && ReferenceEquals(packed.pendingView, this))
+                    {
+                        foreach (var field in snapshot.Fields)
+                            if (field.key == key)
+                                return ReadScalar(field.value, out value);
+                    }
+                }
                 value = null;
                 return false;
             }
@@ -180,7 +235,7 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>The temporary this view reads until it builds its node; its rows may already be attached.</summary>
-        internal NeoDetachedValue? PendingValue => detached;
+        internal NeoScriptObject? PendingValue => detached;
 
         /// <summary>
         /// Reads single-select lookup <paramref name="key"/> of a pending
@@ -267,8 +322,17 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException(
                     $"Cannot invoke NSFunction '{key}' without a backing receiver value id.");
             }
-            // The writable view keeps an inherited Save/Session ownership.
-            return writableNode.Get<NeoMemberNSFunction>(key).Invoke(valueId!, args, typeArguments);
+            // Resolve against the current schema. Dispatch still runs through
+            // the loaded function body, including overrides on script subclasses.
+            var owner = writableNode;
+            if (owner.ClassId is { } classId && client.ResolveInstanceSurfaceMember(classId, key)?.member is NSFunctionMember method)
+            {
+                var id = valueId!;
+                var held = owner.HeldValueNode(id);
+                return NeoMemberNSFunction.Invoke(client, method, client.ChildValueOwnership(method, owner.ownership, null),
+                    id, ref held, args, typeArguments);
+            }
+            return owner.Get<NeoMemberNSFunction>(key).Invoke(valueId!, args, typeArguments);
         }
 
         // Explicit implementations can be inherited system members or script overrides.
@@ -329,22 +393,49 @@ namespace NeoCompose.Runtime
         /// a caller needs, and a list add retargets the view to the entry's
         /// own node anyway.
         /// </summary>
+        private void RegisterStored(ObjectMemberValue row, NeoNodeKey key)
+        {
+            registeredMemberId = key.memberId;
+            client.RegisterGeneratedClassValue(this, key);
+            client.AddWritableValueListener(row.id, this);
+        }
+
+        internal void BindStoredChild(ObjectMemberValue child)
+        {
+            pendingChild = false;
+            source = child;
+            RegisterStored(child, new NeoNodeKey(storedField!.RuntimeDeclarationIdentity, child.id, NeoValueOwnership.Save));
+        }
+
+        private ObjectMemberValue StoredIdentity()
+        {
+            if (!pendingChild)
+                return stored!;
+            if (isDisposed)
+                throw new ObjectDisposedException(nameof(NeoGeneratedClassValue));
+            if (stored?.inlineFields is { } fields && ReferenceEquals(fields.pendingView, this))
+                client.MaterializePrivate(stored, fields.pendingKey);
+            if (pendingChild)
+                throw new InvalidOperationException("The containing placement has been removed.");
+            return stored!;
+        }
+
         private string AttachDetachedRows()
         {
             NeoScriptObject value = detached!;
             // An attached view keeps its id after disposal, as a node-backed one does.
-            if (value.attachedId is string attached && (attachedRegistryKey is not null || isDisposed))
+            if (value.attachedId is string attached && (registeredMemberId is not null || isDisposed))
                 return attached;
             if (isDisposed)
                 throw new ObjectDisposedException(NeoDiagnostic.NameOf(this));
             string id = NSGetterEvaluator.AttachDetached(value, null);
-            if (attachedRegistryKey is null)
+            if (registeredMemberId is null)
             {
                 var key = new NeoNodeKey(
                     NeoGeneratedTypesSupport.UnplacedClassMemberId(value.plan.classId),
                     id,
                     NeoValueOwnership.Session);
-                attachedRegistryKey = key;
+                registeredMemberId = key.memberId;
                 client.RegisterGeneratedClassValue(this, key);
                 client.AddWritableValueListener(id, this);
             }
@@ -354,7 +445,7 @@ namespace NeoCompose.Runtime
         // A node disposes its view when its row is removed; a view without one watches the row itself.
         void INeoWritableValueListener.OnWritableValueChanged(NeoValueOwnership ownership, string changedValueId)
         {
-            if (ownership == NeoValueOwnership.Session
+            if (ownership == InheritedStorageOwnership
                 && !client.TryGetOverlaidValue(ownership, changedValueId, out MemberValue? _))
             {
                 Dispose();
@@ -363,15 +454,36 @@ namespace NeoCompose.Runtime
 
         private void ReleaseAttachedRows()
         {
-            if (attachedRegistryKey is not NeoNodeKey key)
+            if (registeredMemberId == null)
                 return;
-            client.RemoveWritableValueListener(key.valueId!, this);
-            client.UnregisterGeneratedClassValue(this, key);
-            attachedRegistryKey = null;
+            string registeredRowId = stored?.id ?? detached!.attachedId!;
+            client.RemoveWritableValueListener(registeredRowId, this);
+            client.UnregisterGeneratedClassValue(this, new NeoNodeKey(registeredMemberId, registeredRowId, InheritedStorageOwnership));
+            registeredMemberId = null;
         }
 
         private NeoMemberClass AttachDetachedNode()
         {
+            if (stored != null)
+            {
+                if (isDisposed)
+                    throw new ObjectDisposedException(NeoDiagnostic.NameOf(this));
+                var row = StoredIdentity();
+                var member = storedField ?? NeoGeneratedTypesSupport.ClassValueMember(client, row.id, row, row.classId!);
+                client.RemoveWritableValueListener(row.id, this);
+                registeredMemberId = null;
+                var bound = (NeoMemberClassWritable)NeoMember.CreateWritable(client, member, row.id, NeoValueOwnership.Save, bindsOnRead: true);
+                node = bound;
+                storedField = null;
+                if (this is NeoGeneratedWorldObjectValue world)
+                {
+                    if (world.initialPosition is { } position)
+                        CacheStoredView("Position", bound.Get<NeoMemberVector3Writable>("Position"), position);
+                    world.ClearInitialViews();
+                }
+                bound.OnDisposed += DisposeHandler;
+                return bound;
+            }
             NeoScriptObject value = detached!;
             string id = AttachDetachedRows();
             NeoMemberClass attached = NeoGeneratedTypesSupport.ClassValueNode(
@@ -380,11 +492,107 @@ namespace NeoCompose.Runtime
                 value.plan.classId,
                 NeoValueOwnership.Session);
             ReleaseAttachedRows();
-            nodeStore = attached;
-            detached = null;
-            attached.OnDisposed += HandleNodeDisposed;
+            node = attached;
+            attached.OnDisposed += DisposeHandler;
             client.RegisterGeneratedClassValue(this, attached);
             return attached;
+        }
+
+        // Revalidate a private placement once after any row was replaced.
+        // Observers always use the member node so they capture dependencies.
+        private bool CurrentPlacement(ObjectMemberValue row, NeoGeneratedWorldObjectValue world)
+        {
+            if (!client.ReadsUnobserved || isDisposed || pendingChild)
+                return false;
+            if (client.NodeRevision == world.initialRevision)
+                return true;
+            if (!client.saveValues.TryGetValue(row.id, out var current) || !ReferenceEquals(current, row))
+                return false;
+            world.initialRevision = client.NodeRevision;
+            world.initialChild = null;
+            return true;
+        }
+
+        private bool ReadStoredField(ObjectMemberValue row, string key, out object? value)
+        {
+            value = null;
+            if (this is not NeoGeneratedWorldObjectValue world || !CurrentPlacement(row, world))
+                return false;
+            if (ReferenceEquals(world.initialChildKey, key) && world.initialChild is { IsDisposed: false } cached
+                && cached.RegistryGeneration == world.initialChildGeneration)
+            {
+                value = cached;
+                return true;
+            }
+            if (row.inlineFields is { } fields && fields.scalarKey == key)
+            {
+                value = fields.scalar;
+                return true;
+            }
+            if (row.inlineFields is { pendingSnapshot: { } pending } packed && packed.pendingKey == key)
+            {
+                if (packed.pendingView is not { IsDisposed: false })
+                {
+                    var schema = NeoGeneratedTypesSupport.ResolveRuntimeClassPlan(client, row.classId!);
+                    if (schema.membersBySchemaKey[key] is not ClassMember member)
+                        return false;
+                    value = client.OpenStoredChild(row, member, pending);
+                }
+                else
+                    value = packed.pendingView;
+                return value != null;
+            }
+            if (row.StoredFieldId(key, expand: false) is not string id || !client.saveValues.TryGetValue(id, out var field))
+                return false;
+            switch (field)
+            {
+                case ObjectMemberValue { inlineFields.clone: not null } nested:
+                    var schema = NeoGeneratedTypesSupport.ResolveRuntimeClassPlan(client, row.classId!);
+                    if (schema.membersBySchemaKey[key] is not ClassMember member
+                        || client.OpenStoredView(nested, member) is not { } view)
+                        return false;
+                    value = world.initialChild = view;
+                    world.initialChildKey = key;
+                    world.initialChildGeneration = view.RegistryGeneration;
+                    return true;
+                default:
+                    return ReadScalar(field, out value);
+            }
+        }
+
+        private static bool ReadScalar(MemberValue field, out object? value)
+        {
+            value = field switch
+            {
+                NumberMemberValue number => number.BoxedValue,
+                BoolMemberValue { value: bool flag } => NSGetterEvaluator.Box(flag),
+                _ => null,
+            };
+            return value != null;
+        }
+
+        internal bool ReadInitialPosition(out Vector3 result)
+        {
+            if (stored is { inlineFields.Position: { } position } row
+                && this is NeoGeneratedWorldObjectValue world && CurrentPlacement(row, world))
+            {
+                result = new Vector3((float)position.x, (float)position.y, (float)position.z);
+                return true;
+            }
+            result = default;
+            return false;
+        }
+
+        protected bool TryReadStoredPosition(bool guard, out NeoVector3 value)
+        {
+            if (stored is { } row && this is NeoGeneratedWorldObjectValue world
+                && CurrentPlacement(row, world) && (world.initialPosition != null || row.inlineFields?.Position != null))
+            {
+                value = world.initialPosition ??= new NeoVector3(world, guard);
+                return true;
+            }
+            value = null!;
+            return false;
         }
 
         // Views read their current backing node; cache the wrapper, never its value.
@@ -515,7 +723,9 @@ namespace NeoCompose.Runtime
             return new NeoReference<T>(client, this, field.Key, NeoScriptExecutor.ReferenceTargetId(client, this, field.Key));
         }
 
-        public virtual void Dispose()
+        public virtual void Dispose() => DisposeView();
+
+        private void DisposeView()
         {
             if (isDisposed)
                 return;
@@ -524,6 +734,8 @@ namespace NeoCompose.Runtime
             // A pending view has no node, and disposing it must not make rows.
             if (nodeStore is null)
             {
+                if (pendingChild && stored?.inlineFields is { } fields && ReferenceEquals(fields.pendingView, this))
+                    fields.pendingView = null;
                 ReleaseAttachedRows();
                 return;
             }
@@ -537,7 +749,7 @@ namespace NeoCompose.Runtime
                 }
                 subscriptions.Clear();
             }
-            node.OnDisposed -= HandleNodeDisposed;
+            node.OnDisposed -= DisposeHandler;
             if (writableNodeCache is not null && !ReferenceEquals(writableNodeCache, node))
             {
                 writableNodeCache.Dispose();
@@ -583,8 +795,8 @@ namespace NeoCompose.Runtime
             storedViews = null;
             if (previous is not null)
             {
-                previous.OnDisposed -= HandleNodeDisposed;
-                if (getterReaders != 0)
+                previous.OnDisposed -= DisposeHandler;
+                if (subscriptions is { GetterReaders: > 0 })
                     previous.PrepareChanged -= PrepareGetter;
                 client.UnregisterGeneratedClassValue(this, previous);
             }
@@ -592,7 +804,10 @@ namespace NeoCompose.Runtime
             {
                 ReleaseAttachedRows();
             }
-            detached = null;
+            source = null;
+            storedField = null;
+            if (this is NeoGeneratedWorldObjectValue world)
+                world.ClearInitialViews();
             if (writableNodeCache is not null && !ReferenceEquals(writableNodeCache, previous))
             {
                 writableNodeCache.Dispose();
@@ -601,11 +816,11 @@ namespace NeoCompose.Runtime
             node = next;
             InheritedStorageOwnership = ownership;
             writableNodeCache = next;
-            node.OnDisposed += HandleNodeDisposed;
+            node.OnDisposed += DisposeHandler;
             client.RegisterGeneratedClassValue(this, node);
-            if (getterReaders != 0)
+            if (subscriptions is { GetterReaders: > 0 })
                 node.PrepareChanged += PrepareGetter;
-            retargetSubscriptions?.Invoke();
+            subscriptions?.Retarget?.Invoke();
 
             if (previous is not null && !ReferenceEquals(previous, next))
             {
@@ -653,6 +868,9 @@ namespace NeoCompose.Runtime
         // The node's disposal listener keeps this wrapper alive as the single
         // owner of child subscriptions, which generated OnChanged methods
         // register. A change listener would make every node it wraps watched.
+        private Action<NeoMember>? disposeHandler;
+        private Action<NeoMember> DisposeHandler => disposeHandler ??= HandleNodeDisposed;
+
         private void HandleNodeDisposed(NeoMember disposed)
         {
             Dispose();
@@ -895,18 +1113,19 @@ namespace NeoCompose.Runtime
         private IDisposable TrackRetargetableSubscription(Func<IDisposable> subscribe, bool readsGetters = false)
         {
             IDisposable current = subscribe();
-            if (readsGetters && ++getterReaders == 1)
+            var listeners = subscriptions ??= new();
+            if (readsGetters && ++listeners.GetterReaders == 1)
                 node.PrepareChanged += PrepareGetter;
             void Rebind()
             {
                 current.Dispose();
                 current = subscribe();
             }
-            retargetSubscriptions += Rebind;
+            listeners.Retarget += Rebind;
             return TrackSubscription(new NeoDisposableSubscription(() =>
             {
-                retargetSubscriptions -= Rebind;
-                if (readsGetters && --getterReaders == 0)
+                listeners.Retarget -= Rebind;
+                if (readsGetters && --listeners.GetterReaders == 0)
                     node.PrepareChanged -= PrepareGetter;
                 current.Dispose();
             }));
@@ -914,7 +1133,7 @@ namespace NeoCompose.Runtime
 
         private IDisposable TrackSubscription(IDisposable subscription)
         {
-            List<IDisposable> tracked = subscriptions ??= new List<IDisposable>();
+            var tracked = subscriptions ??= new();
             tracked.Add(subscription);
             return new NeoDisposableSubscription(() =>
             {

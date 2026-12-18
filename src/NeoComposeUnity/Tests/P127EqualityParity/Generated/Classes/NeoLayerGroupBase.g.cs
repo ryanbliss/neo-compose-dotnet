@@ -29,6 +29,11 @@ namespace NeoCompose.Tests.P127EqualityParity
         {
         }
 
+        internal NeoLayerGroupBase(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         internal new static NeoLayerGroupBase Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoLayerGroupBase>(client, node, static (factoryClient, factoryNode) =>
@@ -51,6 +56,11 @@ namespace NeoCompose.Tests.P127EqualityParity
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'NeoLayerGroupBase' without a concrete client type id."),
                 };
             });
+        }
+
+        internal new static NeoLayerGroupBase? CreateDetached(NeoClient client, NeoDetachedValue value, bool saved)
+        {
+            return null;
         }
 
         public new NeoLayerGroupBase Clone()

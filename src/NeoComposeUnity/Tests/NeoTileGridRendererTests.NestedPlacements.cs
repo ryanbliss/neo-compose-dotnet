@@ -62,7 +62,7 @@ namespace NeoCompose.Tests
             var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid",
                 BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
             var cache = grid.LookupCache;
-            var door = cache.ObjectRecord(ObjectsLayerClassId, "door")!;
+            var door = cache.ObjectRecord(ObjectsLayerClassId, "door")!.Value;
             Assert.That(door.Cell, Is.EqualTo(new Vector2Int(16, 21)));
             Assert.That(door.SourceLayerLinkId, Is.EqualTo("nested-objects-link"));
             Assert.That(cache.ObjectCandidatesAt(ObjectsLayerClassId, new Vector2Int(17, 21)).Single().InstanceId, Is.EqualTo("door"));
@@ -70,7 +70,7 @@ namespace NeoCompose.Tests
             var node = NeoGeneratedTypesSupport.AsWritable(((NeoGeneratedClassValue)NeoGeneratedTypesSupport.ResolveClassValue(
                 client, "shop-part", BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories())!).BackingNode);
             NeoGeneratedTypesSupport.SetValue(node, "Position", NeoValueWritePayload.FromValue(new Vector3(5, 1, 0)));
-            Assert.That(cache.ObjectRecord(ObjectsLayerClassId, "door")!.Cell, Is.EqualTo(new Vector2Int(18, 21)));
+            Assert.That(cache.ObjectRecord(ObjectsLayerClassId, "door")!.Value.Cell, Is.EqualTo(new Vector2Int(18, 21)));
             Assert.That(cache.ObjectRecords(ObjectsLayerClassId), Is.SameAs(records), "Movement patches the existing index.");
             Assert.That(cache.ObjectCandidatesAt(ObjectsLayerClassId, new Vector2Int(16, 21)), Is.Empty);
         }
@@ -89,7 +89,7 @@ namespace NeoCompose.Tests
                 client, "shop-part", BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories())!).BackingNode);
             Assert.Throws<NeoPlacementValidationException>(() => NeoGeneratedTypesSupport.SetValue(node, "Position",
                 NeoValueWritePayload.FromValue(new Vector3(5, 1, 0))));
-            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door"), Is.SameAs(before));
+            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door"), Is.EqualTo(before));
             Assert.That(((Vector3MemberValue)client.ResolveClassChildRow((ObjectMemberValue)client.ResolveValueRow("shop-part")!, "Position")!).value!.x,
                 Is.EqualTo(3));
         }
@@ -105,7 +105,7 @@ namespace NeoCompose.Tests
             Assert.That(link.TrySpawn(new Vector2Int(17, 21), entry).Ok, Is.False);
             var result = link.TrySpawn(new Vector2Int(40, 50), entry);
             Assert.That(result.Ok, Is.True, result.Message);
-            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, entry.valueId!)!.Cell, Is.EqualTo(new Vector2Int(40, 50)));
+            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, entry.valueId!)!.Value.Cell, Is.EqualTo(new Vector2Int(40, 50)));
             var row = (ObjectMemberValue)client.ResolveValueRow(entry.valueId!)!;
             var position = ((Vector3MemberValue)client.ResolveClassChildRow(row, "Position")!).value!;
             Assert.That(position.x, Is.EqualTo(25));
@@ -164,9 +164,9 @@ namespace NeoCompose.Tests
             _ = grid.LookupCache.ObjectRecords(ObjectsLayerClassId);
             Assert.Throws<NeoPlacementValidationException>(() => NeoGeneratedTypesSupport.SetPlacementVector3(
                 WritableObject(client, "door-copy"), "Position", new NeoReadOnlyVector3(2, 0, 0)));
-            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door-copy")!.Cell, Is.EqualTo(new Vector2Int(16, 21)));
+            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door-copy")!.Value.Cell, Is.EqualTo(new Vector2Int(16, 21)));
             NeoGeneratedTypesSupport.SetPlacementVector3(WritableObject(client, "door-copy"), "Position", new NeoReadOnlyVector3(5, 0, 0));
-            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door-copy")!.Cell, Is.EqualTo(new Vector2Int(20, 21)));
+            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door-copy")!.Value.Cell, Is.EqualTo(new Vector2Int(20, 21)));
         }
 
         [Test]
@@ -190,7 +190,7 @@ namespace NeoCompose.Tests
             });
             var error = Assert.Throws<NeoPlacementValidationException>(() => plan.Commit());
             StringAssert.Contains("door-copy", error!.Message);
-            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door-copy")!.SourceLayerLinkId, Is.EqualTo("nested-objects-link"));
+            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door-copy")!.Value.SourceLayerLinkId, Is.EqualTo("nested-objects-link"));
         }
 
         [Test]
@@ -203,7 +203,7 @@ namespace NeoCompose.Tests
             onRock.Set(NeoValueOwnership.Save, new Vector3MemberValue { id = "door-position", value = new NeoVector3Value { x = 2, y = 0, z = 0 } });
             // A cold cache first read inside a candidate scope still indexes committed rows.
             using (client.ReadCandidate(onRock))
-                Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Cell, Is.EqualTo(new Vector2Int(16, 21)));
+                Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Value.Cell, Is.EqualTo(new Vector2Int(16, 21)));
             Assert.Throws<NeoPlacementValidationException>(() => onRock.Commit());
 
             // An abandoned candidate that moved the door away must not free its cell.
@@ -284,7 +284,7 @@ namespace NeoCompose.Tests
             using var client = NeoTestSaveStack.ClientFromSchema(data);
             var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid",
                 BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
-            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Cell, Is.EqualTo(new Vector2Int(16, 21)));
+            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Value.Cell, Is.EqualTo(new Vector2Int(16, 21)));
             var plan = new NeoWritePlan(client);
             plan.Set(NeoValueOwnership.Save, new ObjectMemberValue
             {
@@ -298,7 +298,7 @@ namespace NeoCompose.Tests
                 },
             });
             Assert.Throws<NeoPlacementValidationException>(() => plan.Commit());
-            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Cell, Is.EqualTo(new Vector2Int(16, 21)));
+            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Value.Cell, Is.EqualTo(new Vector2Int(16, 21)));
         }
 
         [Test]
@@ -316,7 +316,7 @@ namespace NeoCompose.Tests
                 Assert.That(result.Ok, Is.True, result.Message);
                 Assert.That(grid.LookupCache.ObjectRecords(ObjectsLayerClassId), Is.SameAs(records),
                     "A root spawn beside nested members is validated as an insertion, not by rebuilding the grid.");
-                Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, entry.valueId!)!.Cell, Is.EqualTo(new Vector2Int(x, 50)));
+                Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, entry.valueId!)!.Value.Cell, Is.EqualTo(new Vector2Int(x, 50)));
             }
             var rebuilt = NeoReadOnlyTileGridPrimitive.Resolve(client, "town-grid").BuildObjectLayerRecords(ObjectsLayerClassId, null);
             CollectionAssert.AreEqual(rebuilt.Select(record => (record.InstanceId, record.Order)),
@@ -330,10 +330,10 @@ namespace NeoCompose.Tests
             ((Vector3MemberValue)data.values["door-position"]).value!.x = 0.1;
             using var client = NeoTestSaveStack.ClientFromSchema(data);
             var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid", BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
-            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Cell.x, Is.EqualTo(15));
+            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Value.Cell.x, Is.EqualTo(15));
             NeoGeneratedTypesSupport.SetPlacementVector3(WritableObject(client, "door"), "Position", new NeoReadOnlyVector3(0.4f, 0, 0));
             NeoGeneratedTypesSupport.SetPlacementVector3(WritableObject(client, "shop-part"), "Position", new NeoReadOnlyVector3(3.2f, 1, 0));
-            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Cell.x, Is.EqualTo(16));
+            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Value.Cell.x, Is.EqualTo(16));
             Assert.That(grid.LookupCache.ObjectCandidatesAt(ObjectsLayerClassId, new Vector2Int(15, 21)), Is.Empty);
         }
 
@@ -361,7 +361,7 @@ namespace NeoCompose.Tests
             var link = WritableObjectLink(client, "objects-link");
             var entry = ClonePlacementObject(client);
             Assert.That(link.TrySpawn(new Vector2Int(40, 50), entry).Ok, Is.True);
-            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, entry.valueId!)!.SourceLayerLinkId, Is.EqualTo("objects-link"));
+            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, entry.valueId!)!.Value.SourceLayerLinkId, Is.EqualTo("objects-link"));
             var ctx = client.CreateGetterContext(NeoValueOwnership.Save);
             Assert.That(NeoWorldLayerRuntime.TryInvoke("system_cce85e15-bede-5e77-8463-63805445eeeb", link,
                 new object?[] { new Vector2Int(40, 50) }, null, ctx, out var sequence), Is.True);
@@ -784,14 +784,14 @@ namespace NeoCompose.Tests
             ((Vector3MemberValue)data.values["door-position"]).value!.x = 1.2;
             using var client = NeoTestSaveStack.ClientFromSchema(data);
             var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid", BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
-            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Cell, Is.EqualTo(new Vector2Int(27, 21)));
+            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Value.Cell, Is.EqualTo(new Vector2Int(27, 21)));
             var spawned = ClonePlacementObject(client);
             Assert.That(WritableObjectLink(client, "objects-link").TrySpawn(new Vector2Int(60, 60), spawned).Ok, Is.True);
             var row = (ObjectMemberValue)client.ResolveValueRow(spawned.valueId!)!;
             Assert.That(((Vector3MemberValue)client.ResolveClassChildRow(row, "Position")!).value!.x, Is.EqualTo(49.6).Within(0.0001));
-            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, spawned.valueId!)!.Cell, Is.EqualTo(new Vector2Int(60, 60)));
+            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, spawned.valueId!)!.Value.Cell, Is.EqualTo(new Vector2Int(60, 60)));
             NeoGeneratedTypesSupport.SetPlacementVector3(NeoGeneratedTypesSupport.AsWritable(WritableObjectLink(client, "objects-link").BackingNode), "Position", new NeoReadOnlyVector3(11.4f, 0, 0));
-            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Cell, Is.EqualTo(new Vector2Int(28, 21)));
+            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Value.Cell, Is.EqualTo(new Vector2Int(28, 21)));
 
             // A direct grid spawn after the link moved must use the same
             // updated origin as a spawn through the link itself.
@@ -799,7 +799,7 @@ namespace NeoCompose.Tests
             var cell = new Vector2Int(70, 60);
             var result = grid.TrySpawn(ObjectsLayerClassId, cell, next);
             Assert.IsTrue(result.Ok, result.Message);
-            Assert.AreEqual(cell, grid.LookupCache.ObjectRecord(ObjectsLayerClassId, next.valueId!)!.Cell);
+            Assert.AreEqual(cell, grid.LookupCache.ObjectRecord(ObjectsLayerClassId, next.valueId!)!.Value.Cell);
             var placed = (ObjectMemberValue)client.ResolveValueRow(next.valueId!)!;
             var local = (Vector3MemberValue)client.ResolveClassChildRow(placed, "Position")!;
             Assert.That(local.value!.x, Is.EqualTo(58.6).Within(0.0001));
@@ -817,7 +817,7 @@ namespace NeoCompose.Tests
             var layer = grid.BindWritableObjectLayer<TestAuthoredObjectLayer>(ObjectsLayerClassId, new[] { ObjectClassId });
             var spawned = ClonePlacementObject(client);
             Assert.That(layer.Spawn(new Vector2Int(60, 60), spawned).Ok, Is.True);
-            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, spawned.valueId!)!.Cell, Is.EqualTo(new Vector2Int(60, 60)));
+            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, spawned.valueId!)!.Value.Cell, Is.EqualTo(new Vector2Int(60, 60)));
             Assert.That(layer.Spawn(new Vector2Int(60, 60), ClonePlacementObject(client)).Ok, Is.False);
         }
 
@@ -833,10 +833,10 @@ namespace NeoCompose.Tests
             }
             using var client = NeoTestSaveStack.ClientFromSchema(data);
             var grid = NeoTileGridPrimitive.ResolveForSave(client, "town-grid", BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
-            var before = grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Footprint.ToArray();
+            var before = grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Value.Footprint.ToArray();
             var door = WritableObject(client, "door");
             Assert.DoesNotThrow(() => client.PrepareVariantApply(door, _ => { }));
-            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Footprint, Is.EqualTo(before));
+            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Value.Footprint, Is.EqualTo(before));
             var error = Assert.Throws<NeoPlacementValidationException>(() => client.PrepareVariantApply(door, _ =>
                 client.SetWritableValue(NeoValueOwnership.Save, new Vector2MemberValue
                 {
@@ -844,7 +844,7 @@ namespace NeoCompose.Tests
                     value = new NeoVector2Value { x = 4, y = 0 },
                 })));
             Assert.That(error!.ErrorCode, Is.EqualTo("object-variant-footprint-changed"));
-            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Footprint, Is.EqualTo(before));
+            Assert.That(grid.LookupCache.ObjectRecord(ObjectsLayerClassId, "door")!.Value.Footprint, Is.EqualTo(before));
         }
 
         [Test]

@@ -33,20 +33,32 @@ namespace NeoCompose.Runtime.NeoScript
             return result;
         }
 
-        private static double RandomNumberArg(object? value, string label)
+        private static double RandomNumberArg(object? value, string label, double number = 0)
         {
             if (!ArithmeticValue.IsNumeric(value))
                 throw new NSGetterRuntimeError($"NeoRandom.{label} must be numeric.", NeoErrorContract.NeoArgumentError);
-            return ArithmeticValue.NumberOf(value, 0);
+            return ArithmeticValue.NumberOf(value, number);
         }
 
-        internal static object? StaticRandom(string id, Pointer[] args, NeoScriptScope scope, Context ctx)
+        internal static bool TryStaticRandom(CallFunctionPointer pointer, NeoScriptScope scope, Context ctx, out double number)
         {
-            if (id == NeoRandomContract.Value)
-                return (double)ctx.Random.Value();
-            object? min = EvaluatePointer(args[0], scope, ctx);
-            object? max = EvaluatePointer(args[1], scope, ctx);
-            return (double)ctx.Random.Range((float)RandomNumberArg(min, "Range min"), (float)RandomNumberArg(max, "Range max"));
+            number = default;
+            if (!(pointer.receiver.IsStatic && pointer.interfaceMember == null && pointer.receiver.staticConstruction == null &&
+                pointer.staticConstruction == null && pointer.resolvedTargets is { receiverClassId: null, nativeFunction: { intrinsic: true } } cached &&
+                ReferenceEquals(cached.schemaResolution, ctx.client.SchemaResolution) &&
+                (cached.memberId == NeoRandomContract.Value && pointer.args.Length == 0 ||
+                 cached.memberId == NeoRandomContract.RangeFloat && pointer.args.Length == 2)))
+                return false;
+            if (cached.memberId == NeoRandomContract.Value)
+            {
+                number = ctx.Random.Value();
+                return true;
+            }
+            // Evaluate both arguments before validation, as in native dispatch.
+            var min = EvaluateOperand(pointer.args[0], scope, ctx, out var lo);
+            var max = EvaluateOperand(pointer.args[1], scope, ctx, out var hi);
+            number = ctx.Random.Range((float)RandomNumberArg(min, "Range min", lo), (float)RandomNumberArg(max, "Range max", hi));
+            return true;
         }
 
         private static bool TryInvokeRandom(string memberId, string receiverKind, object? receiver, object?[] args,

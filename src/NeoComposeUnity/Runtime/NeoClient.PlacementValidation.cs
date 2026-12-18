@@ -636,7 +636,7 @@ namespace NeoCompose.Runtime
             foreach (var row in plan.Rows)
                 if (row.Key.ownership != NeoValueOwnership.Session
                     || !replayAllocationScope.Ids.Contains(row.Key.id)
-                    || data.values.ContainsKey(row.Key.id) || virtualValues.ContainsKey(row.Key.id)
+                    || data.values.ContainsKey(row.Key.id) || TryVirtualValue(row.Key.id, out _)
                     || saveData.values.ContainsKey(row.Key.id) || userSource.userData.values.ContainsKey(row.Key.id))
                     return false;
             return true;

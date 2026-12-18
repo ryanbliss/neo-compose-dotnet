@@ -39,7 +39,7 @@ namespace NeoCompose.Tests.VariantSwapInPlace
             var client = TestProjectNeo.RequireInstance().Client;
             var node = NeoMemberNSFunction.GetOrCreateStatic(client, "59167c25-cc84-4f83-a535-c064d4d59d34");
             var result = node.InvokeStatic();
-            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => GardenLink.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => GardenLink.CreateWritable(factoryClient, factoryNode), source: "NSFunction");
+            return NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, result, true, static (factoryClient, factoryNode) => GardenLink.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => GardenLink.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => GardenLink.CreateDetached(factoryClient, factoryValue, factorySaved), source: "NSFunction");
         }
 
         public static IReadOnlyMachine Place()

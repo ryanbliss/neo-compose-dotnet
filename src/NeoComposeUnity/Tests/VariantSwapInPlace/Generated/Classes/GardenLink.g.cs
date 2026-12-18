@@ -31,6 +31,11 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
         }
 
+        internal GardenLink(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         public GardenLink(NeoCollider? Collider = null, bool? Enabled = null, string? Name = null, NeoVector3? Position = null, NeoVector3? Size = null, IEnumerable<NeoObjectBase>? Objects = null)
             : this(TestProjectNeo.RequireInstance().Client, CreateFactoryNode(Collider, Enabled, Name, Position, Size, Objects), false, NeoValueOwnership.Session)
         {
@@ -75,6 +80,11 @@ namespace NeoCompose.Tests.VariantSwapInPlace
             });
         }
 
+        internal new static GardenLink? CreateDetached(NeoClient client, NeoDetachedValue value, bool saved)
+        {
+            return new GardenLink(client, value, !saved);
+        }
+
         public new GardenLink Clone()
         {
             return CreateWritable(client, NeoGeneratedTypesSupport.CloneClassValue(client, this));
@@ -106,6 +116,11 @@ namespace NeoCompose.Tests.VariantSwapInPlace
         {
             get
             {
+                if (TryReadDetached("Objects", out _))
+                {
+                    if (TryGetDetachedView<NeoList<NeoObjectBase>>("Objects", out var detachedView)) return detachedView;
+                    return DetachedList<NeoObjectBase>("Objects", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, true, static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoObjectBase.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantSwapInPlace.NeoObjectBase.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.VariantSwapInPlace.NeoObjectBase.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => global::NeoCompose.Tests.VariantSwapInPlace.NeoObjectBase.CreateWritable(client, (NeoMemberClassWritable)child), item => NeoGeneratedTypesSupport.ValueReference(item));
+                }
                 var memberNode = writableNode.Get<NeoMemberListWritable>("Objects");
                 if (TryGetStoredView<NeoList<NeoObjectBase>>("Objects", memberNode, out var cached)) return cached;
                 return CacheStoredView("Objects", memberNode, new NeoList<NeoObjectBase>(client, memberNode, () => writableNode.GetOrCreateCollection<NeoMemberListWritable>("Objects"), (client, child) => global::NeoCompose.Tests.VariantSwapInPlace.NeoObjectBase.CreateWritable(client, (NeoMemberClassWritable)child), item => NeoGeneratedTypesSupport.ValueReference(item)));

@@ -22,7 +22,8 @@ namespace NeoCompose.Runtime
             var placement = FindVariantPlacement(receiverId);
             using var immediate = new NeoWritePlan.Immediate(this);
             var plan = immediate.Plan;
-            var candidate = new CandidateReplay(this, plan) { PreparingVariant = true };
+            var candidate = RentReplay(plan);
+            candidate.PreparingVariant = true;
             PreparedVariant? prepared = null;
             if (candidateReplay is not null)
                 throw new InvalidOperationException("A candidate graph is already active.");
@@ -53,8 +54,9 @@ namespace NeoCompose.Runtime
             }
             finally
             {
-                candidate.Dispose();
+                candidate.CloseViews();
                 candidateReplay = null;
+                candidate.Dispose();
             }
             try
             {
@@ -76,7 +78,7 @@ namespace NeoCompose.Runtime
             if (IndexedGridOf(receiverId, out _) is { } gridId
                 && gridLookupCaches[gridId] is { } cacheForGrid
                 && cacheForGrid.TryGetIndexedObject(receiverId, out _, out var placed))
-                return (cacheForGrid.Primitive, new HashSet<Vector2Int>(placed!.Footprint));
+                return (cacheForGrid.Primitive, new HashSet<Vector2Int>(placed!.Value.Footprint));
             var visited = new HashSet<string>();
             string id = receiverId;
             while (visited.Add(id))
@@ -91,7 +93,7 @@ namespace NeoCompose.Runtime
                     {
                         var record = cache.ObjectPlacement(layerId, receiverId);
                         if (record is not null)
-                            return (primitive, new HashSet<Vector2Int>(record.Footprint));
+                            return (primitive, new HashSet<Vector2Int>(record.Value.Footprint));
                     }
                 }
                 if (!TryGetGridQueryParent(id, out string? parent, out _))

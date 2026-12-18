@@ -25,6 +25,26 @@ namespace NeoCompose.Runtime
         internal ClassMember? LastUnplacedMember;
         private string? generatedClassId;
         private int typeRevision;
+        private bool resolvedStorage;
+        private NeoValueOwnership? allowedStorage;
+
+        internal NeoValueOwnership? AllowedStorage
+        {
+            get
+            {
+                if (!resolvedStorage)
+                {
+                    for (int i = 0; i < Chain.Count; i++)
+                    {
+                        allowedStorage = NeoMemberStorageResolution.ToOwnership(NeoMemberStorageResolution.Validate(Chain[i].allowedStorage));
+                        if (allowedStorage.HasValue)
+                            break;
+                    }
+                    resolvedStorage = true;
+                }
+                return allowedStorage;
+            }
+        }
 
         // Keep the actual schema and dispatch on the row. Only the wrapper
         // selection uses the nearest class compiled into this project.

@@ -122,11 +122,20 @@ namespace NeoCompose.Runtime
         /// <see cref="PlacementMayReadLeaf"/>.
         /// </summary>
         /// <param name="node">The caller's node for <paramref name="next"/>'s id, if it holds one; on success, its live node.</param>
-        internal bool CanWriteStructuredLeaf(NeoValueOwnership ownership, MemberValue next, ref NeoValueNode? node)
+        internal bool CanWriteStructuredLeaf(NeoValueOwnership ownership, MemberValue next, ref NeoValueNode? node, bool unchanged = false)
         {
             if (scriptWriteBatch?.Touches(next.id) == true)
                 ObserveScriptWrites(next.id);
-            return CanWriteLeaf(ownership, next, null, ref node) && !PlacementMayReadLeaf(next);
+            if (!CanWriteLeaf(ownership, next, null, ref node))
+                return false;
+            // An existing component kept bit-for-bit cannot move a placement.
+            // Recheck the stored row after any pending writes above.
+            return unchanged
+                ? ReferenceEquals(next, StoredRow(node, ownership)) && node is { subscribers: null }
+                    && ownership != NeoValueOwnership.User && !hasListenerSources && OnWritableValueChanged == null
+                    && (ownership != PersistedOwnership || OnSaveValueChanged == null)
+                    && !GridDependsOn(next.id)
+                : !PlacementMayReadLeaf(next);
         }
 
         /// <summary>

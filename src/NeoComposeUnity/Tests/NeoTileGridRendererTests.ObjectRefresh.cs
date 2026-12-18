@@ -92,7 +92,7 @@ namespace NeoCompose.Tests
                 id = "shop-1-repointed",
                 value = new NeoVector3Value { x = 30, y = 20, z = 0 },
             });
-            Assert.AreEqual(new Vector2Int(30, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "shop-1")!.Cell);
+            Assert.AreEqual(new Vector2Int(30, 20), primitive.LookupCache.ObjectRecord(ObjectsLayerClassId, "shop-1")!.Value.Cell);
         }
 
         [Test]

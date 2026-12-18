@@ -42,6 +42,11 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
         }
 
+        internal BlockedPath(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         public IBlockedPathFunctionHandler? FunctionHandler
         {
             get => FunctionHandlerObject as IBlockedPathFunctionHandler;
@@ -92,6 +97,11 @@ namespace HelloWorld.Assets.Scripts.Neo
                     _ => new BlockedPath(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
+        }
+
+        internal new static BlockedPath? CreateDetached(NeoClient client, NeoDetachedValue value, bool saved)
+        {
+            return new BlockedPath(client, value, false);
         }
 
         public new BlockedPath Clone()

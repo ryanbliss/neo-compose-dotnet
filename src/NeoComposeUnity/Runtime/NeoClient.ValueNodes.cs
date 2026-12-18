@@ -10,10 +10,6 @@ namespace NeoCompose.Runtime
 {
     public partial class NeoClient
     {
-        // Nodes exist only for ids some store holds. Each store mutation
-        // refreshes the node it touches, so a read costs one lookup.
-        private readonly Dictionary<string, NeoValueNode> valueNodes = new(System.StringComparer.Ordinal);
-
         /// <summary>
         /// Moves whenever a node's writable, user or virtual rows change or a
         /// node is dropped. With it and <see cref="ValuePartitionEpoch"/>
@@ -31,36 +27,40 @@ namespace NeoCompose.Runtime
         /// <see cref="NodeRevision"/> stays.
         /// </summary>
         internal bool ReadsUnobserved =>
-            candidateReplay is null
-            && candidateReadPlan is null
-            && replayDefaultGraph is null
-            && scriptWriteBatch is null
-            && SetRemovals is null
-            && ActiveSequenceOwners is null
-            && capturedValueReads is null
-            && getterValueReadCapture is null
-            && getterReadCapture is null
-            && getterOwnReadCapture is null
-            && readFrame is null
+            readScopes == 0
             // Removed rows can wait for a lifecycle callback for the entire
             // transaction. Only a callback reading that history sees an overlay.
             && (departedReads == DepartedReads.None || departedNodes.Count == 0);
 
+        // Change the read mode at scope boundaries. The interpreter can
+        // then test one counter instead of probing each observer per operand.
+        private int readScopes;
+
+        private void SetReadScope<T>(ref T? field, T? next) where T : class
+        {
+            if (field == null && next != null)
+                readScopes++;
+            else if (field != null && next == null)
+                readScopes--;
+            field = next;
+        }
+
         /// <summary>The node for <paramref name="id"/>, or null when no store holds it.</summary>
         internal NeoValueNode? ValueNode(string id)
         {
-            if (valueNodes.TryGetValue(id, out var node))
+            rowIndex.TryGetValue(id, out var slot);
+            if (slot.node is { } node)
                 return departedReads == DepartedReads.Prefer && !node.live ? ReadDepartedNode(id) : node;
-            return departedNodes.Count == 0 ? CreateValueNode(id) : DepartedValueNode(id);
+            return departedNodes.Count == 0 ? CreateValueNode(id, slot) : DepartedValueNode(id, slot);
         }
 
-        private NeoValueNode? CreateValueNode(string id)
+        private NeoValueNode? CreateValueNode(string id, RowSlot slot)
         {
             // Removed and unwritten ids are read often; a miss makes no node.
             sessionData.values.TryGetValue(id, out MemberValue? session);
             saveData.values.TryGetValue(id, out MemberValue? save);
             userSource.userData.values.TryGetValue(id, out MemberValue? user);
-            TryGetVirtualRow(id, out MemberValue? virtualRow, out NeoValueOwnership virtualOwnership);
+            TryGetVirtualRow(id, in slot, out var virtualRow, out var virtualOwnership);
             MemberValue? asset = null;
             bool stored = session is not null || save is not null || user is not null || virtualRow is not null;
             if (!stored && (!data.values.TryGetValue(id, out asset) || asset is null))
@@ -76,7 +76,8 @@ namespace NeoCompose.Runtime
             if (!stored)
                 node.SeedAsset(asset, data.valuesEpoch);
             writableValueSubscriptions.TryGetValue(id, out node.subscribers);
-            valueNodes.Add(id, node);
+            slot.node = node;
+            rowIndex[id] = slot;
             return node;
         }
 
@@ -102,13 +103,13 @@ namespace NeoCompose.Runtime
 
         /// <summary>The node for <paramref name="id"/> if one was already made.</summary>
         internal NeoValueNode? ExistingValueNode(string id) =>
-            valueNodes.TryGetValue(id, out var node) ? node : null;
+            rowIndex.TryGetValue(id, out var slot) ? slot.node : null;
 
         /// <summary>Re-reads a node's rows after a store changed <paramref name="id"/>.</summary>
         private void SyncValueNode(string id)
         {
             NodeRevision++;
-            if (valueNodes.TryGetValue(id, out var node) && !FillValueNode(node))
+            if (ExistingValueNode(id) is { } node && !FillValueNode(node))
                 DropValueNode(node);
         }
 
@@ -120,7 +121,7 @@ namespace NeoCompose.Runtime
         private void SyncRemovedSessionValueNode(string id)
         {
             NodeRevision++;
-            if (!valueNodes.TryGetValue(id, out var node))
+            if (ExistingValueNode(id) is not { } node)
                 return;
             node.session = null;
             node.retainedRoot = null;
@@ -136,7 +137,7 @@ namespace NeoCompose.Runtime
         private void SyncStoredValueNode(NeoValueOwnership ownership, MemberValue value, NeoValueNode? node, bool fromSession = false)
         {
             NodeRevision++;
-            if (node is null && !valueNodes.TryGetValue(value.id, out node))
+            if (node is null && (node = ExistingValueNode(value.id)) == null)
                 return;
             switch (ownership)
             {
@@ -160,7 +161,8 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>The row a node holds for a writable store, or null for Asset.</summary>
-        private static MemberValue? StoredRow(NeoValueNode? node, NeoValueOwnership ownership) => ownership switch
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        internal static MemberValue? StoredRow(NeoValueNode? node, NeoValueOwnership ownership) => ownership switch
         {
             NeoValueOwnership.Session => node?.session,
             NeoValueOwnership.Save => node?.save,
@@ -175,9 +177,16 @@ namespace NeoCompose.Runtime
         /// </summary>
         private bool TryGetVirtualRow(string id, out MemberValue? row, out NeoValueOwnership ownership)
         {
-            if (virtualValues.TryGetValue(id, out var entry))
+            rowIndex.TryGetValue(id, out var slot);
+            return TryGetVirtualRow(id, in slot, out row, out ownership);
+        }
+
+        private bool TryGetVirtualRow(string id, in RowSlot slot, out MemberValue? row, out NeoValueOwnership ownership)
+        {
+            if (slot.row != null)
             {
-                (row, ownership) = entry;
+                row = slot.row;
+                ownership = slot.owner;
                 return true;
             }
             if (!ReferenceEquals(userSource, this) && userSource.VirtualRow(id, out row))
@@ -209,10 +218,15 @@ namespace NeoCompose.Runtime
         // by store writes, even while an expansion is being replaced.
         private void SyncVirtualValueNode(string id, MemberValue? row, NeoValueOwnership ownership)
         {
+            SyncVirtualValueNode(ExistingValueNode(id), row, ownership);
+        }
+
+        private void SyncVirtualValueNode(NeoValueNode? node, MemberValue? row, NeoValueOwnership ownership)
+        {
             NodeRevision++;
-            if (!valueNodes.TryGetValue(id, out var node))
+            if (node == null)
                 return;
-            if (row is null && !ReferenceEquals(userSource, this) && userSource.VirtualRow(id, out row))
+            if (row is null && !ReferenceEquals(userSource, this) && userSource.VirtualRow(node.id, out row))
                 ownership = NeoValueOwnership.User;
             node.virtualRow = row;
             node.virtualOwnership = row is null ? default : ownership;
@@ -224,14 +238,19 @@ namespace NeoCompose.Runtime
         {
             NodeRevision++;
             List<NeoValueNode>? empty = null;
-            foreach (NeoValueNode node in valueNodes.Values)
+            var keep = new RowTable();
+            foreach (var entry in rowIndex.Values)
             {
+                if (entry.node is not { } node)
+                    continue;
+                keep[node.id] = new RowSlot { node = node };
                 if (node.virtualRow is null)
                     continue;
                 node.virtualRow = null;
                 if (node.session is null && node.save is null && node.user is null && node.Asset(data) is null)
                     (empty ??= new List<NeoValueNode>()).Add(node);
             }
+            rowIndex = keep;
             if (empty is not null)
                 foreach (NeoValueNode node in empty)
                     DropValueNode(node);
@@ -308,10 +327,21 @@ namespace NeoCompose.Runtime
 
         private void DropValueNode(NeoValueNode node)
         {
+            if (rowIndex.TryGetValue(node.id, out var slot))
+            {
+                slot.node = null;
+                PutRowSlot(node.id, slot);
+            }
+            ReleaseValueNode(node);
+        }
+
+        private void ReleaseValueNode(NeoValueNode node)
+        {
             NodeRevision++;
             node.live = false;
             node.retainedRoot = null;
-            valueNodes.Remove(node.id);
+            if (node.unwrapMemo != null)
+                NeoScript.NSGetterEvaluator.UnwrapMemo.Release(node);
         }
     }
 }

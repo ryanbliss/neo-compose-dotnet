@@ -11,6 +11,8 @@ namespace NeoCompose.Runtime.NeoScript
     /// <summary>Evaluator-only ordered membership; host and stored values remain arrays.</summary>
     internal sealed class RuntimeSet : IEnumerable<object?>
     {
+        internal NSGetterEvaluator.SequenceTag sequenceTag;
+
         private static readonly object NullKey = new();
         private readonly OrderedMap<object, object?> entries;
         internal readonly NeoHashTable<object?, object?>? Table;

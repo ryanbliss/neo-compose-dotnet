@@ -59,7 +59,15 @@ namespace NeoCompose.Runtime
         /// replays take the id path. The row comes back as the return value:
         /// an out parameter would cost a GC write barrier on every read.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal MemberValue? ReadReplayReference(string id, ref NeoValueNode? node, NeoValueOwnership ownership)
+        {
+            if (readScopes == 0 && node is { live: true } && !isReplayingVirtualInstance)
+                return CommittedRow(ownership, id, node);
+            return ReadObservedReference(id, ref node, ownership);
+        }
+
+        private MemberValue? ReadObservedReference(string id, ref NeoValueNode? node, NeoValueOwnership ownership)
         {
             if (isReplayingVirtualInstance || candidateReplay is not null || candidateReadPlan is not null)
             {
@@ -414,7 +422,7 @@ namespace NeoCompose.Runtime
                 // The root's placement belongs to its enclosing collection.
                 if (!isRoot && expansion.Placements.Remove(id, out var placement))
                 {
-                    placement.rootId = nested.Root.id;
+                    placement.address.rootId = nested.Root.id;
                     nested.Placements[id] = placement;
                 }
                 foreach (var child in node.classChildren.Values)

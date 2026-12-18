@@ -18,6 +18,7 @@ namespace NeoCompose.Tests.ReferenceParity
             {
                 ["0c6da5c6-6592-4cf0-9e01-adfe3b7d7067"] = (client, value, saved) => global::NeoCompose.Tests.ReferenceParity.RipeItem.CreateDetached(client, value, saved),
                 ["2f0e4267-c477-4594-a39a-cd9e40c8ae9e"] = (client, value, saved) => global::NeoCompose.Tests.ReferenceParity.Probe.CreateDetached(client, value, saved),
+                ["5cc420b5-58c3-4414-9d19-a53de02117e3"] = (client, value, saved) => global::NeoCompose.Tests.ReferenceParity.Critter.CreateDetached(client, value, saved),
                 ["67fa205f-066d-4f8c-8aef-4c04b1059bb1"] = (client, value, saved) => global::NeoCompose.Tests.ReferenceParity.Tally.CreateDetached(client, value, saved),
                 ["96c616e0-e204-5f56-9f77-90b195896a5a"] = (client, value, saved) => global::NeoCompose.Tests.ReferenceParity.User.CreateDetached(client, value, saved),
                 ["a177335a-aa69-48a3-9ed2-2b85975cec64"] = (client, value, saved) => global::NeoCompose.Tests.ReferenceParity.Gauge.CreateDetached(client, value, saved),

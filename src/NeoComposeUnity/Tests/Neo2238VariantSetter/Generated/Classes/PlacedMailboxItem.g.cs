@@ -29,6 +29,11 @@ namespace NeoCompose.Tests.VariantOverrides
         {
         }
 
+        internal PlacedMailboxItem(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         public PlacedMailboxItem(string? Name = null, NeoVector3? Position = null, NeoVector3? Size = null, bool? Enabled = null, NeoCollider? Collider = null, IEnumerable<NeoPlacementTile>? PlacementTiles = null, IEnumerable<NeoObjectBase>? Children = null)
             : this(TestProjectNeo.RequireInstance().Client, CreateFactoryNode(Name, Position, Size, Enabled, Collider, PlacementTiles, Children), false, NeoValueOwnership.Session)
         {
@@ -72,6 +77,11 @@ namespace NeoCompose.Tests.VariantOverrides
                     _ => new PlacedMailboxItem(factoryClient, factoryNode, false, factoryNode.ownership),
                 };
             });
+        }
+
+        internal new static PlacedMailboxItem? CreateDetached(NeoClient client, NeoDetachedValue value, bool saved)
+        {
+            return new PlacedMailboxItem(client, value, !saved);
         }
 
         public new PlacedMailboxItem Clone()
@@ -127,6 +137,11 @@ namespace NeoCompose.Tests.VariantOverrides
         {
             get
             {
+                if (TryReadDetached("PlacementTiles", out _))
+                {
+                    if (TryGetDetachedView<NeoReadOnlyList<IReadOnlyNeoPlacementTile>>("PlacementTiles", out var detachedView)) return detachedView;
+                    return DetachedReadOnlyList<IReadOnlyNeoPlacementTile>("PlacementTiles", entry => NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client, entry, false, static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantOverrides.NeoPlacementTile.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.VariantOverrides.NeoPlacementTile.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.VariantOverrides.NeoPlacementTile.CreateDetached(factoryClient, factoryValue, factorySaved)), (client, child) => global::NeoCompose.Tests.VariantOverrides.NeoPlacementTile.Create(client, (NeoMemberClass)child));
+                }
                 var memberNode = node.Get<NeoMemberList>("PlacementTiles");
                 if (TryGetStoredView<NeoReadOnlyList<IReadOnlyNeoPlacementTile>>("PlacementTiles", memberNode, out var cached)) return cached;
                 return CacheStoredView("PlacementTiles", memberNode, new NeoReadOnlyList<IReadOnlyNeoPlacementTile>(client, memberNode, (client, child) => global::NeoCompose.Tests.VariantOverrides.NeoPlacementTile.Create(client, (NeoMemberClass)child)));

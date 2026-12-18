@@ -146,26 +146,16 @@ namespace NeoCompose.Runtime
         internal bool DirectChildrenOnly(string layer, NeoReadOnlyTileGridPrimitive.PlacementNode parent) =>
             parent.Parent is null && objectLayers.TryGetValue(layer, out var index) && index.InsertionOrder.Count == parent.Children.Count;
 
-        internal void AppendEmpty(NeoReadOnlyTileGridPrimitive.PlacementNode parent, ObjectMemberValue root, Vector3MemberValue pos, string layerId)
+        internal void AppendEmpty(NeoReadOnlyTileGridPrimitive.PlacementNode parent, ObjectMemberValue root, Vector2Int cell, string layerId)
         {
             var graph = primitive.PlacementGraph;
             var index = objectLayers[layerId];
             string id = root.id;
-            int rank = NeoReadOnlyTileGridPrimitive.SortedSlot(parent.Children, id);
-            var offset = (pos.value!.x, pos.value.y);
-            var node = new NeoReadOnlyTileGridPrimitive.PlacementNode(root)
-            {
-                Parent = parent,
-                PlacementLayerId = layerId,
-                SourceLinkId = parent.Row.id,
-                Ownership = NeoValueOwnership.Save,
-                RootObjectId = id,
-                IsRootPlacement = true,
-                Enabled = true,
-                PositionRowId = pos.id,
-                Position = offset,
-                Offset = offset
-            };
+            int count = parent.Children.Count;
+            int rank = count == 0 || string.CompareOrdinal(parent.Children[count - 1].Row.id, id) < 0
+                ? count : NeoReadOnlyTileGridPrimitive.SortedSlot(parent.Children, id);
+            var offset = ((double)cell.x, (double)cell.y);
+            var node = primitive.NewLeaf(root, parent, layerId, offset);
             graph.Nodes.Add(id, node);
             parent.Children.Insert(rank, node);
             graph.InvalidateOrder();
@@ -175,14 +165,21 @@ namespace NeoCompose.Runtime
             var added = new NeoObjectPlacementRecord(id, node.Cell, Array.Empty<Vector2Int>(), rank, root.classId!, null, NeoValueOwnership.Save, parent.Row.id);
             index.Insert(rank, added);
             primitive.Client.RememberPlacedObject(id);
-            index.DependencyIds.Add(id);
-            index.DependencyIds.Add(pos.id);
-            foreach (var layer in tileLayers.Values)
-            {
-                layer.DependencyIds.Add(id);
-                layer.DependencyIds.Add(pos.id);
-            }
+            // This is a fresh row. Publish both subscriptions together.
+            additions.Add(id, (index, tileLayers.Count != 0));
             primitive.Client.ScriptGridQueries.Advance();
+        }
+
+        internal void TrackPosition(ObjectMemberValue root, string id)
+        {
+            if (primitive.CachedPlacementGraph is { } graph && graph.Nodes.TryGetValue(root.id, out var node))
+            {
+                node.PositionRowId = id;
+                graph.TrackTransform(node);
+            }
+            if (TryGetIndexedObject(root.id, out var layerId, out _))
+                TrackObjectInput(objectLayers[layerId!], id);
+            TrackTileInput(id);
         }
 
         // Layer indexes can survive a graph rebuild. Subscribe them when
@@ -192,14 +189,13 @@ namespace NeoCompose.Runtime
             if (!children)
             {
                 if (TryGetIndexedObject(root.id, out var layerId, out _))
-                    objectLayers[layerId!].DependencyIds.Add(id);
+                    TrackObjectInput(objectLayers[layerId!], id);
                 return;
             }
             primitive.CachedPlacementGraph?.Dependencies.Add(id);
             foreach (var layer in objectLayers.Values)
-                layer.DependencyIds.Add(id);
-            foreach (var layer in tileLayers.Values)
-                layer.DependencyIds.Add(id);
+                TrackObjectInput(layer, id);
+            TrackTileInput(id);
         }
 
         internal bool PrepareObjectInsertion(NeoWritePlan plan, string layerId, string listId, bool singleAdd,
@@ -216,17 +212,16 @@ namespace NeoCompose.Runtime
                     throw Occupied(layerId, added.InstanceId, occupants[0].InstanceId, cell);
 
             dependencies.UnionWith(tileDependencies);
-            added = WithOrder(added, insertedAt);
-            added.placementDependencies = dependencies;
+            added = WithOrder(added, insertedAt, dependencies);
             plan.ValidatedObjectSlot = linkSlot;
             plan.AfterCommit(() =>
             {
                 index.Insert(insertedAt, added);
                 primitive.Client.RememberPlacedObject(added.InstanceId);
-                index.DependencyIds.UnionWith(dependencies);
+                foreach (var id in dependencies)
+                    TrackObjectInput(index, id);
                 // Future changes may add carried tile links to this object.
-                foreach (var layer in tileLayers.Values)
-                    layer.DependencyIds.UnionWith(tileDependencies);
+                TrackTileInputs(tileDependencies);
                 var change = new NeoTileGridChangedArgs(primitive.GridValueId,
                     objectLayers: new[] { new NeoObjectLayerChangedArgs(layerId, Array.Empty<NeoObjectInstanceId>(),
                         new NeoObjectInstanceId[] { added.InstanceId }, added.Footprint, NeoTileGridChangeSourceKind.Direct, null) },
@@ -237,10 +232,8 @@ namespace NeoCompose.Runtime
             return true;
         }
 
-        private static NeoObjectPlacementRecord WithOrder(NeoObjectPlacementRecord row, int order) =>
-            new(row.InstanceId, row.Cell, row.Footprint, order, row.AssetClassId, row.AssetValueId, row.Ownership, row.SourceLayerLinkId, row.ParentObjectId)
-            {
-                placementDependencies = row.placementDependencies
-            };
+        private static NeoObjectPlacementRecord WithOrder(NeoObjectPlacementRecord row, int order, HashSet<string>? dependencies = null) =>
+            new(row.InstanceId, row.Cell, row.Footprint, order, row.AssetClassId, row.AssetValueId, row.Ownership,
+                row.SourceLayerLinkId, row.ParentObjectId, dependencies ?? row.placementDependencies);
     }
 }

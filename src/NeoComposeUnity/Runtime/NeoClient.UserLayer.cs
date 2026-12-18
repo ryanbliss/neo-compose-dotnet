@@ -63,8 +63,9 @@ namespace NeoCompose.Runtime
             userClient.attachedSaveClients.Add(this);
             // Nothing read the empty layer through a node yet, except during
             // construction; refresh what did.
-            foreach (NeoValueNode node in valueNodes.Values)
-                userClient.userData.values.TryGetValue(node.id, out node.user);
+            foreach (var slot in rowIndex.Values)
+                if (slot.node is { } node)
+                    userClient.userData.values.TryGetValue(node.id, out node.user);
             NodeRevision++;
             InvalidateSharedEvaluationContext();
             InvalidateGetterMemo();

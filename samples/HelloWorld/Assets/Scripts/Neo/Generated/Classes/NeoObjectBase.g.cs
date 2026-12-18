@@ -60,6 +60,11 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
         }
 
+        internal NeoObjectBase(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         internal static NeoObjectBase Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoObjectBase>(client, node, static (factoryClient, factoryNode) =>
@@ -106,6 +111,25 @@ namespace HelloWorld.Assets.Scripts.Neo
             });
         }
 
+        internal static NeoObjectBase? CreateDetached(NeoClient client, NeoDetachedValue value, bool saved)
+        {
+            return NeoGeneratedTypesSupport.DetachedClassId(value) switch
+            {
+                "27874300-3e78-4d1c-802b-caf34d25d1ab" => new RecoveryCacheObject(client, value, !saved),
+                "47a1f7dd-b16d-4f04-96f8-6c0199d18c7b" => new BlockedPath(client, value, false),
+                "7d9647b1-df4d-4cb6-9f4d-7d80fe381f2f" => new PlayerSpawnObject(client, value, !saved),
+                "cacf06dd-db1d-4f48-99c7-f3cea5a6961f" => new VaultPlaqueObject(client, value, !saved),
+                "f1b08825-2ad0-4666-acf1-3df7ffbda64e" => new ObjectLayerLink(client, value, !saved),
+                "neo-tile-grid-record-relations-v1-class-0ee0f2029e90035300231c3c8937f67d" => new ExitPromptObject37f67d(client, value, !saved),
+                "neo-tile-grid-record-relations-v1-class-1d3037f78d2219adfc19bfb7cfa26352" => new ExitPromptObjecta26352(client, value, !saved),
+                "neo-tile-grid-record-relations-v1-class-67cc76a0b44ac0bc49a91ded3b573152" => new BackgroundTileLayerLink(client, value, !saved),
+                "neo-tile-grid-record-relations-v1-class-c0ae01529031e2de38dc078687d59140" => new CollisionsTileLayerLink(client, value, !saved),
+                "neo-tile-grid-record-relations-v1-class-f937471d208e5283ebd4905292987403" => new ExitPromptObject987403(client, value, !saved),
+                "system_d48b66ab-4d59-47e7-a25a-591fe97062de" => new NeoSpriteObject(client, value, !saved),
+                _ => null,
+            };
+        }
+
         public NeoObjectBase Clone()
         {
             return CreateWritable(client, NeoGeneratedTypesSupport.CloneClassValue(client, this));
@@ -137,6 +161,10 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("Collider", out object? detachedValue))
+                {
+                    return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, false, static (factoryClient, factoryNode) => global::HelloWorld.Assets.Scripts.Neo.NeoCollider.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::HelloWorld.Assets.Scripts.Neo.NeoCollider.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::HelloWorld.Assets.Scripts.Neo.NeoCollider.CreateDetached(factoryClient, factoryValue, factorySaved));
+                }
                 var child = node.Get<NeoMemberClass>("Collider");
                 return child.HasInstance ? global::HelloWorld.Assets.Scripts.Neo.NeoCollider.Create(client, child) : null;
             }
@@ -149,6 +177,10 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("Enabled", out object? detachedValue))
+                {
+                    return (bool)detachedValue!;
+                }
                 return node.Get<NeoMemberBool>("Enabled").value?.value ?? throw new InvalidOperationException("Required bool 'Enabled' has no value.");
             }
         }
@@ -158,6 +190,10 @@ namespace HelloWorld.Assets.Scripts.Neo
         {
             get
             {
+                if (TryReadDetached("Name", out object? detachedValue))
+                {
+                    return (string)detachedValue!;
+                }
                 return node.Get<NeoMemberString>("Name").value?.value ?? throw new InvalidOperationException("Required string 'Name' has no value.");
             }
         }

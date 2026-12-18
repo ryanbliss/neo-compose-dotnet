@@ -121,7 +121,7 @@ namespace NeoCompose.Tests
             plant.value!.Remove("Count");
             var clone = new NeoClient.FlatClone(plant, 1);
             clone.Fields[0] = ("Count", "count-default", new NumberMemberValue { value = 17 });
-            plant.inlineFields = new NeoGeneratedTypesSupport.InlinePlacement { client = client, clone = clone, assigned = 0 };
+            plant.inlineFields = new NeoGeneratedTypesSupport.InlinePlacement { client = client, clone = clone };
             client.pendingFields.Add(plant.id, plant);
             RemovePlant(fixture, "plant-1", "plant-derived", "plant-0");
 

@@ -179,24 +179,194 @@ namespace NeoCompose.Runtime
         /// <summary>The P113 §3.5 implementer index for the current schema.</summary>
         internal NeoInterfaceImplementers InterfaceImplementers =>
             interfaceImplementers ??= new NeoInterfaceImplementers(this, data);
-        private readonly Dictionary<string, (MemberValue row, NeoValueOwnership owner)> virtualValues = new();
+        // The client indexes all information about an id together. Most
+        // virtual fields have a live node. Removing a private field retires
+        // both in one lookup. An explicit pin can still have a placement
+        // after the default itself is gone.
+        internal struct RowSlot
+        {
+            internal NeoValueNode? node;
+            internal bool indexed;
+            internal bool observed;
+            internal bool noScriptViews;
+            internal MemberValue? row;
+            internal NeoValueOwnership owner;
+            private VirtualAddress? address;
+            private NeoValueOwnership childStore, parentStore;
+            private string? ownerRoot;
+            internal bool placedAtRoot;
+            internal string? root
+            {
+                get => ownerRoot;
+                set
+                {
+                    ownerRoot = value;
+                    placedAtRoot = address != null && address.rootId == value;
+                }
+            }
+
+            internal VirtualClassPlacement? placement
+            {
+                get => address != null ? new VirtualClassPlacement(address, childStore, parentStore) : null;
+                set
+                {
+                    var next = value.GetValueOrDefault();
+                    address = next.address;
+                    placedAtRoot = address != null && address.rootId == ownerRoot;
+                    childStore = next.ownership;
+                    parentStore = next.parentOwnership;
+                }
+            }
+            internal bool TryPlacement(out VirtualClassPlacement value)
+            {
+                value = new VirtualClassPlacement(address!, childStore, parentStore);
+                return address != null;
+            }
+            internal bool Linked => address != null;
+            internal string? PlacementRoot => address?.rootId;
+        }
+
+        private RowTable rowIndex = new();
+
+        private sealed class RowTable
+        {
+            private Dictionary<string, RowSlot>? initial;
+            private Dictionary<string, RowSlot> active = new();
+            internal void BeginSession()
+            {
+                if (initial == null && active.Count >= 2048)
+                {
+                    initial = active;
+                    active = new();
+                }
+            }
+            internal int Count => active.Count + (initial?.Count ?? 0);
+            internal RowSlot this[string id]
+            {
+                get => active.TryGetValue(id, out var value) ? value : initial![id];
+                set
+                {
+                    int previous = active.Count;
+                    active[id] = value;
+                    if (previous != active.Count)
+                        initial?.Remove(id);
+                }
+            }
+            internal void Add(string id, RowSlot slot) => active.Add(id, slot);
+            internal bool TryGetValue(string id, out RowSlot slot) => active.TryGetValue(id, out slot) || initial != null && initial.TryGetValue(id, out slot);
+            internal RowSlot GetValueOrDefault(string id) => TryGetValue(id, out var slot) ? slot : default;
+            internal bool Remove(string id, out RowSlot slot) => active.Remove(id, out slot) || initial != null && initial.Remove(id, out slot);
+            internal void Remove(string id) => Remove(id, out _);
+            internal IEnumerable<RowSlot> Values
+            {
+                get
+                {
+                    if (initial != null)
+                        foreach (var slot in initial.Values)
+                            yield return slot;
+                    foreach (var slot in active.Values)
+                        yield return slot;
+                }
+            }
+            public IEnumerator<KeyValuePair<string, RowSlot>> GetEnumerator()
+            {
+                if (initial != null)
+                    foreach (var pair in initial)
+                        yield return pair;
+                foreach (var pair in active)
+                    yield return pair;
+            }
+        }
+
+        private bool TryVirtualValue(string id, out (MemberValue row, NeoValueOwnership owner) value)
+        {
+            rowIndex.TryGetValue(id, out var slot);
+            value = (slot.row!, slot.owner);
+            return slot.row != null;
+        }
+
+        internal bool TryCommittedPlacement(string id, out VirtualClassPlacement placement)
+        {
+            rowIndex.TryGetValue(id, out var slot);
+            return slot.TryPlacement(out placement);
+        }
+
+        private bool TryFootprintRoot(string id, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? root)
+        {
+            rowIndex.TryGetValue(id, out var slot);
+            root = slot.root;
+            return root != null;
+        }
+
+        // Lazy reads can create nodes during enumeration. Walk placement
+        // membership, which changes only when a replay publishes.
+        private IEnumerable<string> PlacedVirtualIds()
+        {
+            foreach (var group in virtualClassChildIdsByRoot)
+                foreach (string id in group.Value)
+                    if (rowIndex.TryGetValue(id, out var slot) && slot.PlacementRoot == group.Key)
+                        yield return id;
+        }
+
+        private void MarkViews(string id)
+        {
+            if (rowIndex.TryGetValue(id, out var slot) && slot.row != null && !slot.indexed)
+            {
+                slot.indexed = true;
+                rowIndex[id] = slot;
+                if (slot.root != null && id != slot.root && footprintPins.TryGetValue(slot.root, out var pins))
+                    pins.Add(id);
+            }
+        }
+
+        // Installed defaults evict the previous view. Most children stay
+        // unread for their entire lifetime, so retire only views created since.
+        internal void MarkScriptViews(string id)
+        {
+            if (rowIndex.TryGetValue(id, out var slot) && slot.noScriptViews)
+            {
+                slot.noScriptViews = false;
+                rowIndex[id] = slot;
+            }
+        }
+
+        private void SetVirtualValue(string id, MemberValue row, NeoValueOwnership owner, bool evictViews = false)
+        {
+            rowIndex.TryGetValue(id, out var slot);
+            if (slot.row == null)
+            {
+                slot.indexed = nodesByValueId.ContainsKey(id) || generatedValuesByValueId.ContainsKey(id);
+                slot.observed = getterMemoEntriesByRow.ContainsKey(id);
+            }
+            slot.noScriptViews = evictViews && owner == NeoValueOwnership.Save;
+            slot.row = row;
+            slot.owner = owner;
+            rowIndex[id] = slot;
+        }
+
+        private void PutRowSlot(string id, RowSlot slot)
+        {
+            if (slot.node != null || slot.row != null || slot.Linked || slot.root != null)
+                rowIndex[id] = slot;
+            else
+                rowIndex.Remove(id);
+        }
+
 
         private bool VirtualRow(string id, out MemberValue row)
         {
-            bool found = virtualValues.TryGetValue(id, out var entry);
+            bool found = TryVirtualValue(id, out var entry);
             row = entry.row;
             return found;
         }
 
         private bool VirtualOwner(string id, out NeoValueOwnership store)
         {
-            bool found = virtualValues.TryGetValue(id, out var entry);
+            bool found = TryVirtualValue(id, out var entry);
             store = entry.owner;
             return found;
         }
         private readonly Dictionary<string, Dictionary<string, string>> virtualClassChildren = new();
-        private readonly Dictionary<string, VirtualClassPlacement>
-            virtualClassPlacementByChildId = new();
         private readonly Dictionary<string, HashSet<string>> virtualEntriesByContainer = new();
         private readonly Dictionary<string, string> virtualContainerByRow = new();
         private readonly Dictionary<string, HashSet<string>> virtualValueIdsByRoot = new();
@@ -684,6 +854,25 @@ namespace NeoCompose.Runtime
             generatedDetachedClassFactories = factories;
         }
 
+        internal NeoGeneratedClassValue? OpenStoredChild(ObjectMemberValue parent, ClassMember field, FlatClone child)
+        {
+            if (generatedDetachedClassFactories is null || !generatedDetachedClassFactories.TryGetValue(child.Source.classId!, out var create))
+                return null;
+            return create(this, new NeoDetachedValue(parent, field, default), true);
+        }
+
+        internal NeoGeneratedClassValue? OpenStoredView(ObjectMemberValue row, ClassMember? field)
+        {
+            if (generatedDetachedClassFactories is null || !generatedDetachedClassFactories.TryGetValue(row.classId!, out var create))
+                return null;
+            var key = new NeoNodeKey(field?.RuntimeDeclarationIdentity ?? NeoGeneratedTypesSupport.UnplacedClassMemberId(row.classId!), row.id, NeoValueOwnership.Save);
+            if (generatedValuesInternal.TryGetValue(key, out var existing))
+                return existing.classId == row.classId ? existing : null;
+            if (nodesInternal.ContainsKey(key))
+                return null;
+            return create(this, new NeoDetachedValue(row, field, key), true);
+        }
+
         internal NeoGeneratedClassValue ResolveDetachedGeneratedClassValue(NeoScript.NeoScriptObject value)
         {
             if (!ReferenceEquals(value.client, this))
@@ -1108,10 +1297,12 @@ namespace NeoCompose.Runtime
             OnSaveValueChanged = null;
             OnWritableValueChanged = null;
             // Value nodes mirror these listeners, so drop them as well.
-            foreach (var pair in valueNodes)
+            foreach (var slot in rowIndex.Values)
             {
-                pair.Value.subscribers = null;
-                pair.Value.retainedRoot = null;
+                if (slot.node is not { } node)
+                    continue;
+                node.subscribers = null;
+                node.retainedRoot = null;
             }
             writableValueSubscriptions.Clear();
             OnStaticBindingChanged = null;
@@ -1126,6 +1317,15 @@ namespace NeoCompose.Runtime
             // parent. They share cached children and belong to this client too.
             foreach (var node in new List<NeoMember>(nodesInternal.Values))
                 node.Dispose();
+            // Direct reads can leave a registered view without a member node.
+            // Its unopened child only belongs to the placement until it gets an id.
+            var views = new List<NeoGeneratedClassValue>(generatedValuesInternal.Values);
+            foreach (var row in pendingFields.Values)
+                if (row.inlineFields?.pendingView is { } child)
+                    views.Add(child);
+            foreach (var view in views)
+                if (!view.IsDisposed)
+                    view.Dispose();
             getterSubscriptionsByRow.Clear();
             pendingGetterSubscriptions.Clear();
             pendingGetterArms.Clear();
@@ -1452,8 +1652,7 @@ namespace NeoCompose.Runtime
             var context = new NeoScript.NSGetterEvaluator.Context(this, null, null,
                 valueOwnership: ownership,
                 rowUnwrapCache: shared.rowUnwrapCache,
-                rowReverseIndex: shared.rowReverseIndex,
-                rowCacheKeysByRow: shared.rowCacheKeysByRow);
+                rowReverseIndex: shared.rowReverseIndex);
             context.ShareFrames(shared);
             return context;
         }
@@ -1564,7 +1763,12 @@ namespace NeoCompose.Runtime
                 pendingAnimationRenderUpdates.Add(update);
         }
 
-        private HashSet<string>? capturedValueReads;
+        private HashSet<string>? currentCapturedValueReads;
+        private HashSet<string>? capturedValueReads
+        {
+            get => currentCapturedValueReads;
+            set => SetReadScope(ref currentCapturedValueReads, value);
+        }
         // Stands in for a capture whose ids nothing reads back, such as a
         // replay root's with no capture around it. It stays empty: it only
         // keeps a capture open for the code that checks for one.
@@ -1685,7 +1889,7 @@ namespace NeoCompose.Runtime
         {
             if (candidateReplay is not null)
                 return TryResolveVirtualValue(id, out var row) ? row : null;
-            return TryGetReplayDefaultVirtualRow(id, out var projected) ? projected : node?.virtualRow;
+            return replayDefaultGraph != null && TryGetReplayDefaultVirtualRow(id, out var projected) ? projected : node?.virtualRow;
         }
 
         internal bool TryGetValue<TValue>(
@@ -1809,16 +2013,22 @@ namespace NeoCompose.Runtime
             return value is not null;
         }
 
-        private MemberValue? CommittedRow(
-            NeoValueOwnership ownership,
-            string id,
-            NeoValueNode? node)
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        private MemberValue? CommittedRow(NeoValueOwnership ownership, string id, NeoValueNode? node)
         {
-            MemberValue? writable = StoredRow(node, ownership);
-            if (writable is not null)
-                return writable;
-            if (node?.Asset(data) is { } asset)
-                return asset;
+            if (node != null)
+            {
+                if ((StoredRow(node, ownership) ?? node.Asset(data)) is { } stored)
+                    return stored;
+                if (replayDefaultGraph == null && candidateReplay == null)
+                    return node.virtualOwnership == ownership || node.virtualOwnership == NeoValueOwnership.Asset
+                        ? node.virtualRow : null;
+            }
+            return ProjectedVirtualRow(ownership, id, node);
+        }
+
+        private MemberValue? ProjectedVirtualRow(NeoValueOwnership ownership, string id, NeoValueNode? node)
+        {
             // A virtual row belongs to the store its instance root belongs to,
             // and reads fall through to assets exactly like the authored lookup
             // above: a Save- or Session-scoped read that misses its own store
@@ -2009,18 +2219,9 @@ namespace NeoCompose.Runtime
             string classId,
             out NeoValueOwnership ownership)
         {
-            foreach (NeoSchemaClass schemaClass in ResolveClassInheritanceChain(classId))
-            {
-                NeoValueOwnership? declared = NeoMemberStorageResolution.ToOwnership(
-                    NeoMemberStorageResolution.Validate(schemaClass.allowedStorage));
-                if (declared is not null)
-                {
-                    ownership = declared.Value;
-                    return true;
-                }
-            }
-            ownership = NeoValueOwnership.Asset;
-            return false;
+            var declared = ResolveClassNode(classId).AllowedStorage;
+            ownership = declared ?? NeoValueOwnership.Asset;
+            return declared.HasValue;
         }
 
         /// <summary>
@@ -2914,6 +3115,9 @@ namespace NeoCompose.Runtime
             ScriptCallableDispatch.Clear();
             ForgetSchemaResolutionSites();
             SchemaResolution = new object();
+            lastVariant = null;
+            immutableCopies.Clear();
+            variantSources.Clear();
             Comparers = null;
             staticReadKeys.Clear();
             staticBindings.Clear();
@@ -3672,11 +3876,11 @@ namespace NeoCompose.Runtime
         }
 
         /// <param name="node">The live node of <paramref name="value"/>'s id, when the caller holds it.</param>
-        private void StoreWritableValue(NeoValueOwnership ownership, MemberValue value, NeoValueNode? node = null)
+        private void StoreWritableValue(NeoValueOwnership ownership, MemberValue value, NeoValueNode? node = null, bool fresh = false)
         {
             ThrowIfUserWrite(ownership);
             GetWritableStore(ownership).values[value.id] = value;
-            IndexStoreWrite(ownership, value, node);
+            IndexStoreWrite(ownership, value, node, fresh: fresh);
         }
 
         /// <param name="node">The live node of <paramref name="valueId"/>, when the caller holds it.</param>
@@ -4321,7 +4525,7 @@ namespace NeoCompose.Runtime
                 && sourceMember is ClassMember { Payload: not NeoMemberPayloadKind.Partial } declaration)
             {
                 EnsureVirtualReplayArgumentReady(sourceValueId);
-                if (CloneFlatAsset(sourceValueId, declaration) is { } snapshot)
+                if (CloneFlatAsset(sourceValueId, sourceRow, declaration) is { } snapshot)
                 {
                     // Native random streams need an identity before their first draw.
                     if (tracker is not null && sourceClassId != NeoScript.NeoRandomContract.Class
@@ -4473,7 +4677,7 @@ namespace NeoCompose.Runtime
             // Identity-seeded defaults must evaluate under the new identity,
             // matching what save/reload reconstructs without storing defaults.
             bool identitySensitive = identitySensitiveExpansionRoots.Contains(sourceValueId)
-                || (virtualRootByFootprintId.TryGetValue(sourceValueId, out var expansionRoot)
+                || (TryFootprintRoot(sourceValueId, out var expansionRoot)
                     && identitySensitiveExpansionRoots.Contains(expansionRoot));
             if (!identitySensitive && !isReplayingVirtualInstance && candidateReplay is null
                 && sourceMember is not ClassMember { Payload: NeoMemberPayloadKind.Partial }
@@ -4908,7 +5112,7 @@ namespace NeoCompose.Runtime
             }
             bool virtualHit = TryResolveVirtualPlacement(
                     childValueId,
-                    out VirtualClassPlacement? virtualPlacement)
+                    out VirtualClassPlacement virtualPlacement)
                 && virtualPlacement.ownership == childOwnership
                 && CandidateRetainsVirtualParent(childValueId, virtualPlacement)
                 && !VirtualParentRebound(childValueId, virtualPlacement);
@@ -5534,7 +5738,7 @@ namespace NeoCompose.Runtime
             if (source is null || source.containerId is not null
                 || source.IsRemoved || row.IsRemoved || source.classId != row.classId || data.values.ContainsKey(id)
                 || userSource.userData.values.ContainsKey(id) || saveData.values.ContainsKey(id)
-                || sharedValueIds.ContainsKey(id) || virtualRootByFootprintId.ContainsKey(id)
+                || sharedValueIds.ContainsKey(id) || TryFootprintRoot(id, out _)
                 || virtualFootprintByRoot.ContainsKey(id) || TryResolveVirtualPlacement(id, out _)
                 || !root && (row.containerId is not null || row is ObjectMemberValue
                     && (row.classId is null || WorldKinds(row.classId).Length != 0))
@@ -6546,7 +6750,7 @@ namespace NeoCompose.Runtime
                 if (graph.Holds(id))
                     return false;
             }
-            return !TryResolveVirtualClassChildren(id, out _) && !virtualValues.ContainsKey(id);
+            return !TryResolveVirtualClassChildren(id, out _) && !TryVirtualValue(id, out _);
         }
 
         /// <summary>The id of the row <paramref name="row"/> holds at <paramref name="schemaKey"/>, stored, settled or virtual.</summary>
@@ -6659,7 +6863,7 @@ namespace NeoCompose.Runtime
                     member = VariantGraphMember(graph.record, row);
                     return true;
                 }
-                if (TryResolveVirtualPlacement(valueId, out VirtualClassPlacement? virtualPlacement))
+                if (TryResolveVirtualPlacement(valueId, out VirtualClassPlacement virtualPlacement))
                 {
                     member = virtualPlacement.member;
                     return true;
@@ -7675,6 +7879,13 @@ namespace NeoCompose.Runtime
             IndexStoreRemove(source, id, transferred: row);
         }
 
+        private void TrackFootprintPin(string id)
+        {
+            if (footprintPins.Count != 0 && TryFootprintRoot(id, out var root) && id != root
+                && footprintPins.TryGetValue(root, out var pins))
+                pins.Add(id);
+        }
+
         /// <summary>Index maintenance chokepoint for a store write at <c>value.id</c>.</summary>
         private void IndexStoreWrite(NeoValueOwnership ownership, MemberValue value, NeoValueNode? node = null, bool fromSession = false, bool fresh = false)
         {
@@ -7684,6 +7895,7 @@ namespace NeoCompose.Runtime
                 NoteOwnSessionRow(value.id);
             IndexCopiedListeners(ownership, value.id, value.copiedChangeListeners);
             NoteEffectRowChange(ownership, value.id, value);
+            TrackFootprintPin(value.id);
             SyncStoredValueNode(ownership, value, node, fromSession);
             bool inserted = fromSession || fresh;
             if (!inserted || value is ObjectMemberValue or ArrayMemberValue || value.comparer is not null)
@@ -7711,8 +7923,17 @@ namespace NeoCompose.Runtime
         /// <summary>Index maintenance chokepoint for a store removal at <paramref name="id"/>.</summary>
         private void IndexStoreRemove(NeoValueOwnership ownership, string id, MemberValue? transferred = null)
         {
-            if (ownership == NeoValueOwnership.Save && pendingFields.Count != 0)
-                pendingFields.Remove(id);
+            if (ownership == NeoValueOwnership.Save && pendingFields.Remove(id, out var removed))
+            {
+                removed.inlineFields?.pendingView?.Dispose();
+                if (transferred == null && removed.inlineFields?.layout != null && removed.StoredCount == 0)
+                {
+                    if (IsDeparted(id))
+                        (departingPlacements ??= new()).Add(removed);
+                    else
+                        ReleasePlacement(removed);
+                }
+            }
             IndexCopiedListeners(ownership, id, null);
             RemoveListenerDefault(ownership, id);
             NoteEffectRowChange(ownership, id, null);
@@ -8220,7 +8441,10 @@ namespace NeoCompose.Runtime
         // The caller has already resolved a non-null list in the active view.
         private IReadOnlyList<string> LiveContainerEntries(string containerValueId, IComparer<string>? order = null)
         {
-            var members = new List<string>();
+            int capacity = authoredEntriesByContainer.TryGetValue(containerValueId, out var authored) ? authored.Count : 0;
+            if (saveEntriesByContainer.TryGetValue(containerValueId, out var saved))
+                capacity = System.Math.Max(capacity, saved.Count);
+            var members = new List<string>(capacity);
             var seen = RentIdSet();
             try
             {
@@ -8548,10 +8772,10 @@ namespace NeoCompose.Runtime
             AddBoundValueCandidates(data.values.Values, schemaKeys, candidates);
             // Sparse instances keep their collection bindings in the replay graph,
             // even after a Save overlay adds entries without writing the parent.
-            foreach (string id in virtualClassPlacementByChildId.Keys)
+            foreach (var id in PlacedVirtualIds())
                 AddVirtualCandidate(id);
             if (AttachedUserClient is { } userClient)
-                foreach (string id in userClient.virtualClassPlacementByChildId.Keys)
+                foreach (var id in userClient.PlacedVirtualIds())
                     AddVirtualCandidate(id);
             if (candidateReplay is not null)
                 foreach (string id in candidateReplay.Placements.Keys)
@@ -8807,6 +9031,7 @@ namespace NeoCompose.Runtime
         {
             if (generated.valueId is not string valueId)
                 return;
+            MarkViews(valueId);
             if (!generatedValuesByValueId.TryGetValue(valueId, out object? wrappers))
                 generatedValuesByValueId[valueId] = generated;
             else if (wrappers is HashSet<NeoGeneratedClassValue> set)
@@ -9058,6 +9283,8 @@ namespace NeoCompose.Runtime
             Json.TypeInfo[]? typeArguments,
             bool ownsArguments = false)
         {
+            if (isReplayingVirtualInstance)
+                hostInvocations++;
             // Native code reads rows through views, which observe pending
             // collections themselves (NeoMember.ObserveScriptWrites).
             CommitScriptRows();
@@ -9367,6 +9594,8 @@ namespace NeoCompose.Runtime
             private readonly string[]? argumentNames;
             /// <summary>Whether a platform intrinsic (a cell pattern or grid query) may answer the call instead of its invoker.</summary>
             internal readonly bool intrinsic;
+            internal readonly (bool tile, bool link, string operation) layerMethod;
+            internal readonly bool gridQuery;
             /// <summary>The type arguments of a call that supplies none, or null when a parameter has no default (P110 §5).</summary>
             internal readonly Json.TypeInfo[]? defaultTypeArguments;
             // The invoker found in invokerTable. Written before the table and
@@ -9388,6 +9617,11 @@ namespace NeoCompose.Runtime
                 this.signature = signature;
                 this.argumentNames = argumentNames;
                 intrinsic = memberId.StartsWith("system_", System.StringComparison.Ordinal);
+                if (intrinsic)
+                {
+                    layerMethod = NeoWorldLayerRuntime.Resolve(memberId);
+                    gridQuery = NeoScriptGridQueries.Handles(memberId);
+                }
                 defaultTypeArguments = NeoScript.NeoFunctionTypeArguments.Defaults(signature.genericParams);
             }
 
@@ -11086,6 +11320,19 @@ namespace NeoCompose.Runtime
             return save;
         }
 
+        private List<ObjectMemberValue>? departingPlacements;
+
+        private void ReleasePlacement(ObjectMemberValue row)
+        {
+            // A hook can have materialized the row or placed it again.
+            if (row.inlineFields is { } fields && row.StoredCount == 0
+                && !ReferenceEquals(saveData.values.GetValueOrDefault(row.id), row))
+            {
+                row.inlineFields = null;
+                fields.Return();
+            }
+        }
+
         internal readonly Dictionary<string, ObjectMemberValue> pendingFields = new();
         internal void MaterializePrivate(ObjectMemberValue obj, string? key = null)
         {
@@ -11120,11 +11367,12 @@ namespace NeoCompose.Runtime
             }
             if (owner == NeoValueOwnership.Save && row.containerId == null && row.comparer == null
                 && !hasListenerSources && row.copiedChangeListeners == null
-                && !valueNodes.ContainsKey(row.id) && !writableValueSubscriptions.ContainsKey(row.id)
+                && ExistingValueNode(row.id) == null && !writableValueSubscriptions.ContainsKey(row.id)
                 && (row is not ObjectMemberValue obj || obj.inlineFields != null && obj.StoredCount == 0)
                 && row is not ArrayMemberValue { value: { Length: > 0 } })
             {
                 saveData.values.Add(row.id, row);
+                TrackFootprintPin(row.id);
                 NoteEffectRowChange(owner, row.id, row);
                 if (!suppressLiveAutoCommit && loader is NeoSaveSynchronizer live)
                     live.MarkDirtyValue(row.id, null);
@@ -11838,7 +12086,7 @@ namespace NeoCompose.Runtime
                     pending.Enqueue(container);
                 // The collector treats all ids in a live expansion as edges
                 // from its root, in addition to ordinary class-field links.
-                if (virtualRootByFootprintId.TryGetValue(id, out var expansionRoot)
+                if (TryFootprintRoot(id, out var expansionRoot)
                     && virtualValueIdsByRoot.TryGetValue(expansionRoot, out var expansionIds)
                     && expansionIds.Contains(id)
                     && !CandidateSeversVirtualId(id, expansionRoot)
@@ -11873,7 +12121,7 @@ namespace NeoCompose.Runtime
                     // The replay hides a placement by its root, the collector
                     // a parent's links by the parent's own root. Offer the
                     // committed parent too; its link test below decides.
-                    if (virtualClassPlacementByChildId.TryGetValue(id, out var committedPlacement))
+                    if (TryCommittedPlacement(id, out var committedPlacement))
                         parents.Add(committedPlacement.parentValueId);
                 }
                 foreach (string parentId in parents)

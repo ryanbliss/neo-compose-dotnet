@@ -304,6 +304,75 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void RepeatedComponentWriteKeepsTheStoredRowAndStillChecksWritability()
+        {
+            NeoClient client = BuildClient();
+            // A standalone row has no member node listening for writes.
+            var row = new Vector2MemberValue
+            {
+                id = "standalone",
+                value = new NeoVector2Value { x = 1, y = 2 },
+                createdAt = "x",
+                updatedAt = "x",
+            };
+            var plan = new NeoWritePlan(client);
+            plan.Set(NeoValueOwnership.Session, row);
+            plan.Commit();
+            var ctx = new NSGetterEvaluator.Context(client, null, null, valueOwnership: NeoValueOwnership.Session);
+            var scope = new Dictionary<string, object?>
+            {
+                ["point"] = NSGetterEvaluator.UnwrapRow(row, ctx, NeoValueOwnership.Session),
+            };
+            long revision = client.WriteRevision;
+            var assignment = AssignLocalField("point", "y", NumberLiteral(2));
+            NeoScriptExecutor.Execute(client, Action(assignment), scope, ctx);
+            Assert.AreSame(row.value, RequireVector2(client, row.id));
+            Assert.AreEqual(revision, client.WriteRevision);
+
+            var rejected = AssignLocalField("point", "y", NumberLiteral(2));
+            rejected.target.writability = WritabilityKind.ReadOnly;
+            Assert.Catch<NSGetterRuntimeError>(() => NeoScriptExecutor.Execute(client, Action(rejected), scope, ctx));
+            Assert.AreEqual(revision, client.WriteRevision);
+
+            NeoScriptExecutor.Execute(client, Action(AssignLocalField("point", "y", NumberLiteral(4))), scope, ctx);
+            Assert.AreEqual(4, RequireVector2(client, row.id).y);
+        }
+
+        [Test]
+        public void RepeatedComponentWriteStillPublishesToObservers()
+        {
+            NeoClient client = BuildClient();
+            AssignLeafField(client, "Position", "y", NumberLiteral(0.25), FloatType());
+            int notifications = 0;
+            client.OnWritableValueChanged += (_, id) =>
+            {
+                if (id == "value-position")
+                    notifications++;
+            };
+            AssignLeafField(client, "Position", "y", NumberLiteral(0.25), FloatType());
+            Assert.AreEqual(1, notifications);
+        }
+
+        [Test]
+        public void ComponentAssignmentCanNestAnotherWriteAndReuseTheTarget()
+        {
+            using var outer = BuildClient();
+            using var inner = BuildClient();
+            outer.OnWritableValueChanged += (_, id) =>
+            {
+                if (id == "value-position")
+                    AssignLeafField(inner, "Tint", "a", NumberLiteral(0.5), FloatType());
+            };
+            AssignLeafField(outer, "Position", "y", NumberLiteral(0.25), FloatType());
+            Assert.AreEqual(0.5f, RequireColor(inner, "value-tint").a);
+            Assert.AreEqual(0.25f, RequireVector3(outer, "value-position").y);
+
+            AssignLeafField(outer, "Position", "x", NumberLiteral(0.75), FloatType());
+            Assert.AreEqual(0.75f, RequireVector3(outer, "value-position").x);
+            Assert.AreEqual(0.25f, RequireVector3(outer, "value-position").y);
+        }
+
+        [Test]
         public void DetachedTemporary_FieldWritesReachItsRow()
         {
             // `var p = new Point(); p.Cell.y = 7; p.Tint.a = 0.5; return p;`

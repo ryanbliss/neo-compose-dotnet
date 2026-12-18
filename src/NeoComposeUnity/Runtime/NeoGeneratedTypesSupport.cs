@@ -631,6 +631,28 @@ namespace NeoCompose.Runtime
             internal string schemaKey = null!;
             internal string memberId = null!;
             internal object? value;
+
+            private DetachedClassPlan? owner;
+            private int slot;
+            private bool optionalSprite;
+            private bool required;
+
+            // The field buffer belongs to one constructor site. Rebind the
+            // offsets when a different client supplies its own class plan.
+            internal int ResolveSlot(DetachedClassPlan plan, out bool omit)
+            {
+                if (!ReferenceEquals(owner, plan))
+                {
+                    var member = plan.runtimePlan.membersBySchemaKey[schemaKey];
+                    slot = plan.slotByKey.TryGetValue(schemaKey, out var index) ? index : -1;
+                    optionalSprite = member is SpriteMember sprite && sprite.Requirement != NeoMemberRequirementKind.Required
+                        && sprite.defaultValue?.value is null && InitializerOf(sprite) is null;
+                    required = RequiresRuntimeConstructorArgument(member);
+                    owner = plan;
+                }
+                omit = value == null && optionalSprite;
+                return value == null && required ? -1 : slot;
+            }
             // P130 §4: whether evaluating the value read mutable state.
             internal bool readMutable;
         }
@@ -2107,6 +2129,10 @@ namespace NeoCompose.Runtime
             ref NeoValueNode? node,
             InterfaceResolver? interfaceResolver = null)
         {
+            if (placementOwnership == NeoValueOwnership.Save && member is null && client.ReadsUnobserved
+                && client.saveValues.TryGetValue(valueId, out var stored) && stored is ObjectMemberValue { inlineFields.layout: not null } placed
+                && client.OpenStoredView(placed, null) is { } projected)
+                return projected;
             NeoValueOwnership ownership = placementOwnership
                 ?? (client.TryGetValueOwnership(valueId, ref node, out NeoValueOwnership existing)
                     ? existing : NeoValueOwnership.Asset);
@@ -3950,11 +3976,11 @@ namespace NeoCompose.Runtime
             NeoScript.NeoScriptScope scope, NeoScript.NSGetterEvaluator.Context context)
         {
             NeoClient client = context.client;
-            if (!TryGetResolvedSite(client, site, out InitializerSite binding))
+            if (!TryGetResolvedSite(client, site, ref site.resolvedSite, out InitializerSite binding))
             {
                 var constructor = BindInitializer(client, site, out var child);
                 binding = new InitializerSite(constructor, child);
-                CacheResolvedSite(client, site, binding);
+                CacheResolvedSite(client, site, ref site.resolvedSite, binding);
             }
             if (binding.Constructor is null || binding.Child is null)
                 return binding.Constructor;
@@ -3969,6 +3995,45 @@ namespace NeoCompose.Runtime
                     is { ownership: NeoValueOwnership.Session } reference
                 && context.allocationTracker.IsKnownParentlessAllocatedRoot(reference.valueId)
                 ? binding.Constructor : null;
+        }
+
+        internal static object? InitializeSimple(FunctionPointer initializer, NeoScript.NeoScriptScope scope, NeoScript.NSGetterEvaluator.Context ctx)
+        {
+            var info = ((ClassConstructorFunction)initializer.function).info;
+            var buffers = info.buffers;
+            if (buffers != null && !ctx.client.HasPendingScriptWrites && !ctx.client.HoldsScriptReleases
+                && TryGetResolvedSite<object>(ctx.client, info, ref info.resolvedSite, out var known)
+                && known is RuntimeConstructorMetadata { replayStoredInstance: false, frameLabel: not null } metadata
+                && metadata.DetachedPlan(ctx.client, info.schemaClassInfo.classId) is { requiresConstructor: false, hasInitializers: false } plan
+                && buffers.TryRent())
+            {
+                try
+                {
+                    var fields = buffers.Fields(info.fields);
+                    for (int i = 0; i < fields.Length; i++)
+                    {
+                        var variable = (VariablePointer)info.fields[i].valuePointer;
+                        if (!scope.TryReadSlotValue(variable, out var value) || value is not (null or double or bool or NeoScript.NeoScriptObject { attachedId: null }))
+                            return NeoScript.NSGetterEvaluator.EvalPointer(initializer, scope, ctx);
+                        fields[i].value = value;
+                    }
+                    int frame = EnterConstructionFrame(ctx, metadata.frameLabel, ref metadata.constructionFrames);
+                    try
+                    {
+                        if (CreateDetached(plan, fields, ctx) is { } created)
+                            return created;
+                    }
+                    finally
+                    {
+                        ctx.ExitFunction(frame);
+                    }
+                }
+                finally
+                {
+                    buffers.Return();
+                }
+            }
+            return NeoScript.NSGetterEvaluator.EvalPointer(initializer, scope, ctx);
         }
 
         private sealed class InitializerSite
@@ -4403,8 +4468,9 @@ namespace NeoCompose.Runtime
                 if (comparerRow is not ObjectMemberValue { classId: { } comparerClass })
                     throw new InvalidOperationException($"Constructed field '{path}.Comparer' requires an authored comparer class row.");
                 var comparerMember = UnplacedClassMember(client, comparerClass, null, comparerRow);
+                var owner = row;
                 ValidateConstructedValueLink(client, comparerMember, comparerId,
-                    replacement => row.comparer!.valueId = replacement, row.mapKey, row.classId,
+                    replacement => owner.comparer!.valueId = replacement, row.mapKey, row.classId,
                     stagedById, reachableStagedIds, ownedByPath, parentByChildId, pending,
                     row.id, $"{path}.Comparer", traversal, env, referenceOwnershipByPath, trustedMaterialization);
             }
@@ -11693,10 +11759,12 @@ namespace NeoCompose.Runtime
 
         /// <summary>The class id a generated view over a pending temporary dispatches on.</summary>
         public static string DetachedClassId(NeoDetachedValue value) =>
-            ((NeoScript.NeoScriptObject)value).plan.classId;
+            value.Row is not { } row ? value.Temporary!.plan.classId
+            : value.Key.memberId == null ? row.inlineFields!.pendingSnapshot!.Source.classId!
+            : row.classId!;
 
         /// <summary>The synthetic placement a class value read by id is viewed through.</summary>
-        private static ClassMember ClassValueMember(
+        internal static ClassMember ClassValueMember(
             NeoClient client,
             string valueId,
             ObjectMemberValue row,

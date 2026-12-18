@@ -185,7 +185,6 @@ namespace NeoCompose.Tests
             Assert.That(System.GC.GetAllocatedBytesForCurrentThread() - before, Is.LessThan(40000),
                 "Only the numeric result may be boxed; reads must not construct string keys or row indexes.");
             Assert.That(context.rowUnwrapCache, Is.Empty);
-            Assert.That(context.rowCacheKeysByRow, Is.Empty);
         }
 
         [Test]

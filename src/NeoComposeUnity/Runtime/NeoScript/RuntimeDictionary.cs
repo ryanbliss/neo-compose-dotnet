@@ -12,6 +12,8 @@ namespace NeoCompose.Runtime.NeoScript
     /// <summary>A dictionary whose scripted comparer observes the F4 hash table's calls.</summary>
     internal sealed class RuntimeDictionary : IDictionary<string, object?>, IDictionary
     {
+        internal NSGetterEvaluator.SequenceTag sequenceTag;
+
         internal readonly NSGetterEvaluator.BoundEquality Equality;
         internal readonly NeoHashTable<object?, object?> Table;
         // The table owns equality. This identity map preserves insertion order

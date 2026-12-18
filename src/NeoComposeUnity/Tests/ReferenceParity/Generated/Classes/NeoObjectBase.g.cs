@@ -60,6 +60,11 @@ namespace NeoCompose.Tests.ReferenceParity
         {
         }
 
+        internal NeoObjectBase(NeoClient client, NeoDetachedValue value, bool isReadOnly)
+            : base(client, value, isReadOnly)
+        {
+        }
+
         internal static NeoObjectBase Create(NeoClient client, NeoMemberClass node)
         {
             return NeoGeneratedTypesSupport.GetOrCreateGeneratedClassValue<NeoObjectBase>(client, node, static (factoryClient, factoryNode) =>
@@ -84,6 +89,15 @@ namespace NeoCompose.Tests.ReferenceParity
                     _ => throw new InvalidOperationException("Cannot instantiate abstract generated type 'NeoObjectBase' without a concrete client type id."),
                 };
             });
+        }
+
+        internal static NeoObjectBase? CreateDetached(NeoClient client, NeoDetachedValue value, bool saved)
+        {
+            return NeoGeneratedTypesSupport.DetachedClassId(value) switch
+            {
+                "5cc420b5-58c3-4414-9d19-a53de02117e3" => new Critter(client, value, !saved),
+                _ => null,
+            };
         }
 
         public NeoObjectBase Clone()
@@ -117,6 +131,10 @@ namespace NeoCompose.Tests.ReferenceParity
         {
             get
             {
+                if (TryReadDetached("Collider", out object? detachedValue))
+                {
+                    return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, true, static (factoryClient, factoryNode) => global::NeoCompose.Tests.ReferenceParity.NeoCollider.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.ReferenceParity.NeoCollider.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.ReferenceParity.NeoCollider.CreateDetached(factoryClient, factoryValue, factorySaved));
+                }
                 if (IsReadOnly)
                 {
                     var child = node.Get<NeoMemberClass>("Collider");
@@ -144,6 +162,10 @@ namespace NeoCompose.Tests.ReferenceParity
         {
             get
             {
+                if (TryReadDetached("Collider", out object? detachedValue))
+                {
+                    return NeoGeneratedTypesSupport.ReadNSPropertyClass(client, detachedValue, false, false, static (factoryClient, factoryNode) => global::NeoCompose.Tests.ReferenceParity.NeoCollider.Create(factoryClient, factoryNode), static (factoryClient, factoryNode) => global::NeoCompose.Tests.ReferenceParity.NeoCollider.CreateWritable(factoryClient, factoryNode), static (factoryClient, factoryValue, factorySaved) => global::NeoCompose.Tests.ReferenceParity.NeoCollider.CreateDetached(factoryClient, factoryValue, factorySaved));
+                }
                 var child = node.Get<NeoMemberClass>("Collider");
                 return child.HasInstance ? global::NeoCompose.Tests.ReferenceParity.NeoCollider.Create(client, child) : null;
             }
@@ -156,6 +178,10 @@ namespace NeoCompose.Tests.ReferenceParity
         {
             get
             {
+                if (TryReadDetached("Enabled", out object? detachedValue))
+                {
+                    return (bool)detachedValue!;
+                }
                 return node.Get<NeoMemberBool>("Enabled").value?.value ?? throw new InvalidOperationException("Required bool 'Enabled' has no value.");
             }
             set
@@ -170,6 +196,10 @@ namespace NeoCompose.Tests.ReferenceParity
         {
             get
             {
+                if (TryReadDetached("Name", out object? detachedValue))
+                {
+                    return (string)detachedValue!;
+                }
                 return node.Get<NeoMemberString>("Name").value?.value ?? throw new InvalidOperationException("Required string 'Name' has no value.");
             }
             set
@@ -183,6 +213,7 @@ namespace NeoCompose.Tests.ReferenceParity
         {
             get
             {
+                if (TryReadStoredPosition(true, out var directVector)) return directVector;
                 var memberNode = writableNode.Get<NeoMemberVector3Writable>("Position");
                 if (TryGetStoredView<NeoVector3>("Position", memberNode, out var cached)) return cached;
                 return CacheStoredView("Position", memberNode, new NeoVector3(memberNode, this));

@@ -209,16 +209,29 @@ namespace NeoCompose.Runtime
             while (retiredEntries is { Count: > 0 } entries)
             {
                 retiredEntries = null;
-                using var immediate = new NeoWritePlan.Immediate(this);
+                using var immediate = new NeoWritePlan.Immediate(this, retiring: true);
                 var plan = immediate.Plan;
                 plan.ReclaimingEntries = true;
                 try
                 {
                     foreach (var entry in entries)
                     {
-                        if (plan.Resolve(NeoValueOwnership.Save, entry.Key) is { containerId: null }
-                            && !TryFindOwnedParent(NeoValueOwnership.Save, entry.Key, out _))
-                            StageOwnedRemoval(plan, NeoValueOwnership.Save, entry.Key, entry.Value, false);
+                        if (plan.Resolve(NeoValueOwnership.Save, entry.Key) is not { containerId: null } row)
+                            continue;
+                        var visited = RentIdSet();
+                        try
+                        {
+                            var privateRoot = ReadsUnobserved && row is Json.ObjectMemberValue && !IsSharedValue(entry.Key)
+                                && !HasMemberRoot(NeoValueOwnership.Save, entry.Key)
+                                && !TryCommittedPlacement(entry.Key, out _) && !HasStoredSource(entry.Key, visited);
+                            if (privateRoot || !TryFindOwnedParent(NeoValueOwnership.Save, entry.Key, out _))
+                                StageOwnedRemoval(plan, NeoValueOwnership.Save, entry.Key, entry.Value, false, visited, null,
+                                    resolved: row, exclusive: privateRoot);
+                        }
+                        finally
+                        {
+                            ReturnIdSet(visited);
+                        }
                     }
                     if (plan.Rows.Count != 0)
                         PublishRetirements(plan);
@@ -262,12 +275,16 @@ namespace NeoCompose.Runtime
                     plan.Commit();
                     return;
                 }
-            NoteDepartures(plan);
+            if (KeepsDepartedRows)
+                foreach (var key in plan.Rows.Keys)
+                    CaptureDeparture(key.id, RowLayer.Save, null, plan.Rows, detached: true);
             var retired = RentIdSet();
             try
             {
                 foreach (var pair in plan.Rows)
-                    if (virtualValueIdsByRoot.TryGetValue(pair.Key.id, out var children))
+                    if (footprintPins.TryGetValue(pair.Key.id, out var pins))
+                        retired.UnionWith(pins);
+                    else if (virtualValueIdsByRoot.TryGetValue(pair.Key.id, out var children))
                         CollectRetiredViews(children, retired);
                 foreach (var pair in plan.Rows)
                 {
@@ -302,13 +319,14 @@ namespace NeoCompose.Runtime
         private void CollectRetiredViews(HashSet<string> children, HashSet<string> retired)
         {
             foreach (var child in children)
-                if (nodesByValueId.ContainsKey(child) || generatedValuesByValueId.ContainsKey(child))
+                if (!rowIndex.TryGetValue(child, out var slot) || slot.row == null || slot.indexed)
                     retired.Add(child);
         }
 
         private void BeginWorldWrites()
         {
             HoldGetterChanges();
+            rowIndex.BeginSession();
             worldDepth++;
         }
 
@@ -524,7 +542,12 @@ namespace NeoCompose.Runtime
         private void PublishWritableValueChange(
             NeoValueOwnership ownership, string valueId, NeoWritePlan? plan = null, NeoValueNode? node = null)
         {
-            RefreshSharedEvaluationRow(ownership, valueId, plan);
+            // Removing a container stamp leaves the script payload intact.
+            // Existing aliases still point to the same row id and field map.
+            if (plan?.DetachedRow is { } detached && detached.id == valueId)
+                NeoScript.NSGetterEvaluator.InvalidateStoredEquality(this, ownership, valueId);
+            else
+                RefreshSharedEvaluationRow(ownership, valueId, plan);
             DispatchWritableValueChange(ownership, valueId, plan, node);
         }
 

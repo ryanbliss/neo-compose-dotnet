@@ -3747,10 +3747,8 @@ namespace NeoCompose.Tests
             var count = client.save.Get<NeoMemberClassWritable>("Thing").Get<NeoMemberClassWritable>("Nested")
                 .Get<NeoMemberClassWritable>("Deep").Get<NeoMemberIntWritable>("Count");
             Assert.AreEqual(5d, count.value!.value);
-            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-            var placements = (System.Collections.IDictionary)typeof(NeoClient).GetField("virtualClassPlacementByChildId", flags)!.GetValue(client)!;
-            object placement = placements[count.value.id]!;
-            Assert.AreEqual(nested.id, placement.GetType().GetField("rootId", flags | System.Reflection.BindingFlags.Public)!.GetValue(placement));
+            Assert.IsTrue(client.TryCommittedPlacement(count.value.id, out var placement));
+            Assert.AreEqual(nested.id, placement!.rootId);
         }
 
         private static void AddSparsePayloadSibling(ProjectData data)

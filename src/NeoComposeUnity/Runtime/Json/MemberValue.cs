@@ -158,8 +158,18 @@ namespace NeoCompose.Runtime.Json
             internal string? instanceVariantRowValueId;
             internal string? instanceAppliedVariantRowValueId;
             internal string? appliedVariantId;
+            internal IReadOnlyDictionary<string, TypeBinding>? placedBindings;
+            internal NeoChangeListenerMap? copiedChangeListeners;
 
-            internal Metadata Copy() => (Metadata)MemberwiseClone();
+
+            internal bool shared;
+
+            internal Metadata Copy()
+            {
+                var copy = (Metadata)MemberwiseClone();
+                copy.shared = false;
+                return copy;
+            }
         }
 
         private protected Metadata? metadata;
@@ -167,8 +177,18 @@ namespace NeoCompose.Runtime.Json
         private protected MemberValueBase CopyRow()
         {
             var row = (MemberValueBase)MemberwiseClone();
-            row.metadata = metadata?.Copy();
+            if (metadata is not null)
+                metadata.shared = true;
             return row;
+        }
+
+        private protected Metadata WritableMetadata()
+        {
+            if (metadata is null)
+                metadata = new();
+            else if (metadata.shared)
+                metadata = metadata.Copy();
+            return metadata;
         }
 
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
@@ -178,7 +198,7 @@ namespace NeoCompose.Runtime.Json
             set
             {
                 if (value != null || metadata != null)
-                    (metadata ??= new()).changeListeners = value;
+                    WritableMetadata().changeListeners = value;
             }
         }
 
@@ -189,7 +209,7 @@ namespace NeoCompose.Runtime.Json
             set
             {
                 if (value != null || metadata != null)
-                    (metadata ??= new()).changeListenerEndpoints = value;
+                    WritableMetadata().changeListenerEndpoints = value;
             }
         }
 
@@ -221,7 +241,7 @@ namespace NeoCompose.Runtime.Json
             set
             {
                 if (value != null || metadata != null)
-                    (metadata ??= new()).init = value;
+                    WritableMetadata().init = value;
             }
         }
 
@@ -237,7 +257,7 @@ namespace NeoCompose.Runtime.Json
             set
             {
                 if (value != null || metadata != null)
-                    (metadata ??= new()).valueType = value;
+                    WritableMetadata().valueType = value;
             }
         }
 
@@ -255,14 +275,24 @@ namespace NeoCompose.Runtime.Json
             set
             {
                 if (value != null || metadata != null)
-                    (metadata ??= new()).typeSource = value;
+                    WritableMetadata().typeSource = value;
                 placedStamp = null;
             }
         }
 
         /// <summary>The bindings <see cref="typeSource"/> resolved to, keyed by the member it was read under.</summary>
         [JsonIgnore]
-        internal (string memberId, IReadOnlyDictionary<string, TypeBinding>? stamp)? placedStamp;
+        internal (string memberId, IReadOnlyDictionary<string, TypeBinding>? stamp)? placedStamp
+        {
+            get => placedMemberId == null ? null : (placedMemberId, metadata?.placedBindings);
+            set
+            {
+                placedMemberId = value?.memberId;
+                if (metadata is not null || value?.stamp is not null)
+                    WritableMetadata().placedBindings = value?.stamp;
+            }
+        }
+        private string? placedMemberId;
 
         /// <summary>
         /// P127 §9.5. A stored Set's or Dictionary's comparer; absent for the
@@ -275,7 +305,7 @@ namespace NeoCompose.Runtime.Json
             set
             {
                 if (value != null || metadata != null)
-                    (metadata ??= new()).comparer = value;
+                    WritableMetadata().comparer = value;
             }
         }
     }
@@ -1759,7 +1789,15 @@ namespace NeoCompose.Runtime.Json
     public abstract class MemberValue : MemberValueBase
     {
         [JsonIgnore]
-        internal NeoChangeListenerMap? copiedChangeListeners;
+        internal NeoChangeListenerMap? copiedChangeListeners
+        {
+            get => metadata?.copiedChangeListeners;
+            set
+            {
+                if (value != null || metadata != null)
+                    WritableMetadata().copiedChangeListeners = value;
+            }
+        }
 
         [JsonIgnore]
         internal bool copiedListenersAdopted;
@@ -1812,6 +1850,7 @@ namespace NeoCompose.Runtime.Json
 
         private Dictionary<string, JToken?>? arguments;
         private protected bool sharedArguments;
+        private string? storedInstanceConstructorId;
 
         /// <summary>
         /// P75 creation provenance. A string names the exact declared
@@ -1820,7 +1859,7 @@ namespace NeoCompose.Runtime.Json
         /// — the two travel as one set, and a row carrying arguments without
         /// this key names a construction no reader will replay.
         /// </summary>
-        private string? storedInstanceConstructorId;
+
 
         /// <summary>
         /// Whether <see cref="instanceConstructorId"/> is PRESENT on this row,
@@ -1890,7 +1929,7 @@ namespace NeoCompose.Runtime.Json
             set
             {
                 if (value != null || metadata != null)
-                    (metadata ??= new()).instanceVariantId = value;
+                    WritableMetadata().instanceVariantId = value;
             }
         }
 
@@ -1902,7 +1941,7 @@ namespace NeoCompose.Runtime.Json
             set
             {
                 if (value != null || metadata != null)
-                    (metadata ??= new()).instanceVariantRowValueId = value;
+                    WritableMetadata().instanceVariantRowValueId = value;
             }
         }
 
@@ -1929,7 +1968,7 @@ namespace NeoCompose.Runtime.Json
             set
             {
                 if (value != null || metadata != null)
-                    (metadata ??= new()).appliedVariantId = value;
+                    WritableMetadata().appliedVariantId = value;
                 hasInstanceAppliedVariant = true;
             }
         }
@@ -1942,7 +1981,7 @@ namespace NeoCompose.Runtime.Json
             set
             {
                 if (value != null || metadata != null)
-                    (metadata ??= new()).instanceAppliedVariantRowValueId = value;
+                    WritableMetadata().instanceAppliedVariantRowValueId = value;
             }
         }
 
@@ -2025,7 +2064,7 @@ namespace NeoCompose.Runtime.Json
             set
             {
                 if (value != null || metadata != null)
-                    (metadata ??= new()).genericBindings = value;
+                    WritableMetadata().genericBindings = value;
             }
         }
 
@@ -2131,7 +2170,7 @@ namespace NeoCompose.Runtime.Json
     /// <summary>Stored value for a Dictionary / Class member.</summary>
     public sealed class ObjectMemberValue : MemberValue<Dictionary<string, string>?>
     {
-        // A private placement stores ids by schema offset. Its dictionary
+        // A private placement can keep one edge inline. Its dictionary
         // belongs to the row and is built only if a map consumer asks for it.
         [JsonIgnore]
         internal Dictionary<string, string>? Materialized
@@ -2139,67 +2178,59 @@ namespace NeoCompose.Runtime.Json
             get
             {
                 if (base.value == null && inlineFields != null)
-                    base.value = inlineFields.ids != null ? inlineFields.ExportFields() : new();
+                {
+                    base.value = new();
+                    if (inlineFields.childId is { } child)
+                    {
+                        base.value.Add(inlineFields.childKey!, child);
+                        inlineFields.childKey = inlineFields.childId = null;
+                    }
+                }
                 return base.value;
             }
         }
 
         [JsonIgnore] internal bool HasPayload => base.value != null || inlineFields != null;
-        [JsonIgnore] internal int StoredCount => base.value?.Count ?? inlineFields?.assigned ?? 0;
+        [JsonIgnore] internal bool HasMaterializedMap => base.value != null;
+        [JsonIgnore] internal int StoredCount => base.value?.Count ?? (inlineFields?.childId == null ? 0 : 1);
 
         // Ownership and indexing walk only children that already exist.
         // Enumeration must not give an unopened default a row or an id.
         internal struct StoredFields
         {
             private Dictionary<string, string>.Enumerator fields;
-            private readonly NeoGeneratedTypesSupport.InlineLayout? layout;
-            private readonly string?[]? ids;
-            private int index;
+            private readonly KeyValuePair<string, string> single;
+            private bool consumed;
 
             internal StoredFields(ObjectMemberValue row, bool expand = false)
             {
                 this = default;
                 if (expand)
                     row.inlineFields?.client.MaterializePrivate(row);
-                if (row.inlineFields?.ids is { } packed)
-                {
-                    ids = packed;
-                    layout = row.inlineFields.layout;
-                    index = -1;
-                }
+                if (row.inlineFields?.childId is { } child)
+                    single = new(row.inlineFields.childKey!, child);
                 else if (row.StoredCount != 0)
                     fields = row.Materialized!.GetEnumerator();
                 else
-                    index = -1;
+                    consumed = true;
             }
 
             public readonly StoredFields GetEnumerator() => this;
-            public readonly KeyValuePair<string, string> Current
-            {
-                get
-                {
-                    if (layout == null)
-                        return fields.Current;
-                    if (index == 0)
-                        return new("Position", ids![layout.PositionOffset]!);
-                    var item = layout.fields[index - 1];
-                    return new(item.key, ids![item.offset]!);
-                }
-            }
+            public readonly KeyValuePair<string, string> Current => single.Key != null ? single : fields.Current;
 
             public bool MoveNext()
             {
-                if (layout == null)
-                    return index == 0 && fields.MoveNext();
-                while (++index <= layout.fields.Count)
-                    if (index == 0 || ids![layout.fields[index - 1].offset] != null)
-                        return true;
-                return false;
+                if (consumed)
+                    return false;
+                if (single.Key == null)
+                    return fields.MoveNext();
+                consumed = true;
+                return true;
             }
         }
 
         internal bool StoresChild(string id) =>
-            base.value?.ContainsValue(id) ?? (inlineFields?.ids is { } ids && Array.IndexOf(ids, id) >= 0);
+            base.value?.ContainsValue(id) ?? (inlineFields?.childId == id);
 
         internal bool HasField(string key)
         {
@@ -2220,8 +2251,8 @@ namespace NeoCompose.Runtime.Json
             string? id = null;
             if (base.value != null)
                 base.value.TryGetValue(key, out id);
-            else if (inlineFields?.ids is { } ids && inlineFields.layout.offsets.TryGetValue(key, out int index))
-                id = ids[index];
+            else if (inlineFields?.childKey == key)
+                id = inlineFields.childId;
             if (id == null && expand && inlineFields != null)
             {
                 inlineFields.client.MaterializePrivate(this, key);
