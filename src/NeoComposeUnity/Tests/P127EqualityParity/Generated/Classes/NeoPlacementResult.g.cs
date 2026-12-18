@@ -96,8 +96,7 @@ namespace NeoCompose.Tests.P127EqualityParity
 
         internal static NeoPlacementResult FromOutcome(NeoClient client, global::NeoCompose.Runtime.NeoPlacementOutcome outcome)
         {
-            var node = NeoGeneratedTypesSupport.EvaluateDeclaredConstructor(client, "system_8244dd57-5f81-569e-96b8-6a4d46dc5e09", "system_62070d17-25e9-5cca-96a6-da2e97cb15aa", new NeoDeclaredConstructorArgument[] { new("ok", outcome.Ok), new("errorCode", outcome.ErrorCode), new("message", outcome.Message) }, Array.Empty<NeoGeneratedConstructorValue>());
-            return new NeoPlacementResult(client, node, false);
+            return NeoGeneratedTypesSupport.ReadPlacementResult<NeoPlacementResult>(client, outcome, Create, CreateWritable, CreateDetached);
         }
 
         public string? ErrorCode

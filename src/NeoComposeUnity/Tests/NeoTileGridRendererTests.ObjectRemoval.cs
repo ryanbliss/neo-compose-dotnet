@@ -71,6 +71,39 @@ namespace NeoCompose.Tests
             Assert.Throws<NeoPlacementValidationException>(() => client.SetWritableValues(NeoValueOwnership.Save, PlacedObject("collision", x, 20)));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void RemovingSavePlacementReleasesOnlyUnclaimedSessionFields(bool claimed)
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            data.members["object-position-member"].DeclaredStorage = NeoMemberStorage.Session;
+            const string key = "HeldPosition";
+            data.members[key] = new Vector3Member
+            {
+                id = key,
+                name = key,
+                kind = MemberKind.Vector3,
+                Storage = NeoMemberStorage.Session,
+                Modifier = NeoMemberModifierKind.Static,
+            };
+            data.classes[ObjectClassId].schema[key] = key;
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var rows = PlacedObject("second", 14, 20);
+            var position = rows[0];
+            client.SetWritableValue(NeoValueOwnership.Session, position);
+            client.SetWritableValues(NeoValueOwnership.Save, rows.Skip(1).ToArray());
+            if (claimed)
+                client.SetStaticBinding(key, NeoValueOwnership.Session, position.id);
+
+            Assert.IsTrue(client.TryInferMemberForValueId("second", out Member? member));
+            var plan = new NeoWritePlan(client);
+            client.StageOwnedRemoval(plan, NeoValueOwnership.Save, "second", member);
+            Assert.IsTrue(client.sessionValues.ContainsKey(position.id));
+            plan.Commit();
+            Assert.IsFalse(client.saveValues.ContainsKey("second"));
+            Assert.AreEqual(claimed, client.sessionValues.ContainsKey(position.id));
+        }
+
         [Test]
         public void ObjectRemovalRetainsDetachedSessionAliasesWithoutRebuildingTheLayer()
         {

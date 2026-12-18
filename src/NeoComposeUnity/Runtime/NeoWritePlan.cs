@@ -1674,13 +1674,22 @@ namespace NeoCompose.Runtime
                 }
                 return;
             }
+            List<(string valueId, Member? member)>? sessionChildren = null;
             if (row is not null)
             {
                 foreach (var child in EnumerateOwnedChildLinks(row, member))
                 {
                     NeoValueOwnership childOwnership = ChildOwnership(child.member, ownership);
                     if (childOwnership != ownership)
+                    {
+                        // A placed Save object can own transient fields. Collect only
+                        // on definite removal, after ruling out a retained recipe.
+                        if (ownership == NeoValueOwnership.Save && childOwnership == NeoValueOwnership.Session
+                            && removals is null && reachable is null && (writable || tombstone)
+                            && plan.TryGetWritable(childOwnership, child.valueId, out _))
+                            (sessionChildren ??= new()).Add((child.valueId, child.member));
                         continue;
+                    }
                     StageOwnedRemoval(plan, ownership, child.valueId, child.member, false, visited, reachable, removals);
                 }
                 if (member is ListMember list && IsUnorderedList(list))
@@ -1713,6 +1722,8 @@ namespace NeoCompose.Runtime
                 else
                     RemoveOwnedRow(plan, ownership, valueId);
             }
+            if (sessionChildren is not null)
+                StageUnlinkedRemovals(plan, NeoValueOwnership.Session, sessionChildren);
         }
 
         private void RemoveOwnedRow(NeoWritePlan plan, NeoValueOwnership ownership, string valueId)

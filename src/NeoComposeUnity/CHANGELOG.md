@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.95.0] - 2026-12-17
+
+- With Neo CLI 0.112.0, generated placement results use the NeoScript constructor path. Reading `Ok`, `ErrorCode` or `Message` leaves the result detached. Asking for its row ID still gives it Session storage.
+- Regenerate with the new CLI to pick up this optimization.
+- Removing a placed Save object now releases its unclaimed Session fields after the object leaves the layer. Fields still reachable through a Session binding survive.
+
 ## [0.94.0] - 2026-12-17
 
 - Set `NeoTileLayer.TileOffset` in cell units to shift tile art while keeping placement, object positions and SmartTile neighbor checks on the original grid. For example, `new(0.5, 0.5)` shifts art half a cell right and up. The offset adds to the Unity Tilemap's existing anchor and defaults to zero.
