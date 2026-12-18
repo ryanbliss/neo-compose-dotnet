@@ -8086,9 +8086,23 @@ namespace NeoCompose.Runtime
                 StringComparer.Ordinal);
             foreach (var pair in typeArguments)
             {
-                classArguments[pair.Key] = pair.Value is GenericTypeInfo parameter
-                    ? EnclosingBinding(client, pair.Key, parameter, enclosingEnv)
-                    : NeoTypeBindings.FromTypeInfo(NeoTypeRules.Declared(pair.Value));
+                if (pair.Value is GenericTypeInfo parameter)
+                {
+                    classArguments[pair.Key] = EnclosingBinding(client, pair.Key, parameter, enclosingEnv);
+                    continue;
+                }
+                TypeInfo argument = pair.Value;
+                // `new Bag<List<T>>()` closes the `T` it wraps through the enclosing instance.
+                if (NeoNSFunctionRuntime.ContainsGeneric(argument))
+                {
+                    if (enclosingEnv is null)
+                    {
+                        throw new InvalidOperationException(
+                            $"Class constructor type argument '{pair.Key}' wraps an enclosing generic param outside an instance of its class.");
+                    }
+                    argument = NeoGenericResolution.SubstituteTypeInfo(client, argument, enclosingEnv);
+                }
+                classArguments[pair.Key] = NeoTypeBindings.FromTypeInfo(NeoTypeRules.Declared(argument));
             }
             return classArguments;
         }
