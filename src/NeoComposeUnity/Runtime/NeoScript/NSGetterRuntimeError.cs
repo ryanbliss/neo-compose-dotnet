@@ -40,6 +40,16 @@ namespace NeoCompose.Runtime.NeoScript
             get;
         }
 
+        /// <summary>
+        /// A text read named the variable that failed. Texts that read that
+        /// text pass the error on as it is. The wrappers a failure passes on
+        /// its way out of a read copy the mark: an evaluator frame, a native
+        /// reentry, a sort comparison and an action listener. A static
+        /// construction's failure does not, because the client keeps it and
+        /// throws it again, and neither does the error this one wraps.
+        /// </summary>
+        internal bool NamedByText;
+
         public NSGetterRuntimeError(string message) : this(message, NeoErrorContract.NeoInvalidOperationError) { }
 
         internal NSGetterRuntimeError(string message, string errorClassId) : base(message)
@@ -54,8 +64,15 @@ namespace NeoCompose.Runtime.NeoScript
 
         public NSGetterRuntimeError(string message, System.Exception innerException) : base(message, innerException)
         {
-            Payload = innerException is NSGetterRuntimeError runtime ? runtime.Payload
-                : new NeoScriptErrorPayload(NeoErrorContract.NeoInvalidOperationError, message);
+            if (innerException is NSGetterRuntimeError runtime)
+            {
+                Payload = runtime.Payload;
+                NamedByText = runtime.NamedByText;
+            }
+            else
+            {
+                Payload = new NeoScriptErrorPayload(NeoErrorContract.NeoInvalidOperationError, message);
+            }
             if (innerException.Data.Contains("neoScriptFrames"))
                 Data["neoScriptFrames"] = innerException.Data["neoScriptFrames"];
         }

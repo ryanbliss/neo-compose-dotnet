@@ -10,11 +10,15 @@ namespace NeoCompose.Runtime.NeoScript.Ordering
     {
         /// <summary>
         /// .NET's <c>InvalidOperationException</c> for a comparer that threw,
-        /// with the original as <c>InnerError</c>.
+        /// with the original as <c>InnerError</c>. A text that named its
+        /// failed variable stays named, so a text that sorts by it does not
+        /// run again.
         /// </summary>
         internal static NeoRuntimeError CompareFailed(System.Exception inner)
         {
-            return new(NeoErrorClass.NeoInvalidOperationError, "Failed to compare two elements in the array.", inner);
+            NeoRuntimeError failed = new(NeoErrorClass.NeoInvalidOperationError, "Failed to compare two elements in the array.", inner);
+            failed.NamedByText = inner is NSGetterRuntimeError { NamedByText: true };
+            return failed;
         }
 
         internal static NeoRuntimeError InconsistentComparer(string comparer) => new(
