@@ -160,7 +160,6 @@ namespace NeoCompose.Runtime.Json
     public class DialogueTextNode : DialogueBodyNode
     {
         public string text = null!;
-        public Dictionary<string, DialogueTextVariable>? variables;
         public DialogueOptionSettings? optionSettings;
     }
 
@@ -202,33 +201,9 @@ namespace NeoCompose.Runtime.Json
     {
         public string id = null!;
         public string text = null!;
-        public Dictionary<string, DialogueTextVariable>? variables;
         public string? name;
         public string? toNodeId;
         public DialogueTextOptionSettings? settings;
-    }
-
-    public class DialogueTextVariable
-    {
-        public string id = null!;
-        public string sourcePath = null!;
-        public string displayPath = null!;
-        public string label = null!;
-        public TypeInfo typeInfo = null!;
-        public Pointer pointer = null!;
-        public FunctionWithReturnType getter = null!;
-
-        /// <summary>The reusable NeoFlow function this variable calls.</summary>
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string? sourceFunctionId;
-
-        /// <summary>The reusable function's body, or an inline getter for a direct path.</summary>
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string? code;
-
-        /// <summary>True when this variable owns its expression instead of calling a reusable function.</summary>
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public bool? sourceInline;
     }
 
     public class DialogueTextOptionSettings

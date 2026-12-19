@@ -299,6 +299,36 @@ namespace NeoCompose.Tests
             Assert.That(client, Is.Not.Null);
         }
 
+        [Test]
+        public void InlineTextVariableNamingAGenericStaticIsRefused()
+        {
+            var error = Assert.Throws<InvalidOperationException>(() => BuildClient(data =>
+                AddTextVariable(data, "{'id':'v1','code':'Box.Items','sourcePath':'Box.Items','displayPath':'Box.Items','label':'Items'," + StaticGetter + "}")))!;
+
+            StringAssert.Contains($"Localized text \"greeting-text\" binds \"memberId\" to \"box-items-field\". {StaticRefusal}", error.Message);
+        }
+
+        [Test]
+        public void ReusableTextVariableFunctionNamingAGenericStaticLoads()
+        {
+            using NeoClient client = BuildClient(data =>
+                AddTextVariable(data, "{'id':'v1','code':'Box.Items','sourceFunction':{'id':'f1','name':'Items','returnTypeName':'int'},'sourcePath':'Items()','displayPath':'Items()','label':'Items'," + StaticGetter + "}"));
+
+            Assert.That(client, Is.Not.Null);
+        }
+
+        private static void AddTextVariable(ProjectData data, string variable)
+        {
+            data.localization ??= new ProjectLocalizationExport { schemaVersion = 1, mainLocale = "en-US" };
+            data.localization.textVariables = new Dictionary<string, Dictionary<string, TextVariable>>
+            {
+                ["greeting-text"] = new Dictionary<string, TextVariable>
+                {
+                    ["v1"] = JsonConvert.DeserializeObject<TextVariable>(variable)!,
+                },
+            };
+        }
+
         private static void AddGate(ProjectData data, string condition) =>
             data.dialogueGroups["gate"] = new StandardDialogueGroup
             {
