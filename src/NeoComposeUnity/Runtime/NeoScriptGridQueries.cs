@@ -303,11 +303,11 @@ namespace NeoCompose.Runtime
         private const string TileGridCellId = "system_223292cc-c600-57b6-a927-69bee647d82a";
         private const string GetCellId = "system_df1c2d06-eeec-5340-addc-740f3668c9e4";
         private const string GetObjectsId = "system_f5ca386c-990c-54a1-8473-2d49d2cd887d";
-        private const string GetObjectsAtOffsetsId = "system_bd1f4e99-0191-5725-a4f8-e794ee705e4a";
+        private const string GetObjectsOffsetsId = "system_18b9916a-9f55-45b2-a7e1-10e0b702698e";
         private const string GetTileId = "system_593e6208-e2ca-505e-9933-04b17102b6d2";
         private const string GetTilesId = "system_5a41d36a-bcd9-4867-9e46-d743f6e09582";
         private const string TileGetObjectsId = "system_bf87a1b7-b1ff-48dc-bbf0-286bd2739a9b";
-        private const string TileGetObjectsAtOffsetsId = "system_00218f13-b3ad-5c51-b7f9-977c55754685";
+        private const string TileGetObjectsOffsetsId = "system_ea5dab1e-aa7d-4ced-98b0-9345e96c393b";
         private const string TileGetTileId = "system_2c92a799-5733-418c-af70-31d7fe22956f";
         private const string TileGetTilesId = "system_7aac6739-41ad-4d7f-88d0-15b5f0416e67";
         private const string NeoObjectClassId = "system_f671535d-0eb6-4139-9caf-5c5276febd31";
@@ -320,8 +320,8 @@ namespace NeoCompose.Runtime
 
         /// <summary>Whether <paramref name="memberId"/> is a grid query this class answers.</summary>
         internal static bool Handles(string memberId) => memberId is
-            ObjectGridCellId or TileGridCellId or GetCellId or GetObjectsId or GetObjectsAtOffsetsId or GetTileId or GetTilesId or GetObjectAreaId or GetTileAreaId
-            or TileGetObjectsId or TileGetObjectsAtOffsetsId or TileGetTileId or TileGetTilesId;
+            ObjectGridCellId or TileGridCellId or GetCellId or GetObjectsId or GetObjectsOffsetsId or GetTileId or GetTilesId or GetObjectAreaId or GetTileAreaId
+            or TileGetObjectsId or TileGetObjectsOffsetsId or TileGetTileId or TileGetTilesId;
 
         /// <summary>
         /// P110 §6. The class a generic query keeps, or null to keep every
@@ -367,10 +367,10 @@ namespace NeoCompose.Runtime
             }
             else
             {
-                bool tile = memberId is TileGetObjectsId or TileGetObjectsAtOffsetsId or TileGetTileId or TileGetTilesId;
+                bool tile = memberId is TileGetObjectsId or TileGetObjectsOffsetsId or TileGetTileId or TileGetTilesId;
                 var query = memberId switch
                 {
-                    GetObjectsAtOffsetsId or TileGetObjectsAtOffsetsId => Query.ObjectOffsets,
+                    GetObjectsOffsetsId or TileGetObjectsOffsetsId => Query.ObjectOffsets,
                     GetTileId or TileGetTileId => Query.Tile,
                     GetTilesId or TileGetTilesId => Query.Tiles,
                     _ => Query.Objects,
@@ -467,7 +467,7 @@ namespace NeoCompose.Runtime
 
         private static readonly PrimitiveTypeInfo OffsetType = new() { type = MemberKind.Vector2Int, required = true };
 
-        public object? GetObjectsAtOffsets(INeoValueReference receiver, bool tile, IEnumerable<Vector2Int> offsets, Vector2Int? offset, TypeInfo[] types) =>
+        public object? GetObjects(INeoValueReference receiver, bool tile, IEnumerable<Vector2Int> offsets, Vector2Int? offset, TypeInfo[] types) =>
             Nearby(ReceiverId(receiver), tile, Query.ObjectOffsets,
                 NeoSequences.WriteEnumerable(client, offsets, OffsetType, static cell => NeoVectorValues.FromVector2Int(cell)),
                 offset.GetValueOrDefault(), types, null);

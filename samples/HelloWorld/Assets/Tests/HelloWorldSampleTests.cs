@@ -600,7 +600,7 @@ namespace HelloWorld.Assets.Tests
         }
 
         [Test]
-        public async System.Threading.Tasks.Task GetObjectsAtOffsets_QueriesFromPlacedObjectsAndTiles()
+        public async System.Threading.Tasks.Task GetObjects_Offsets_QueriesFromPlacedObjectsAndTiles()
         {
             var client = await LoadSampleClient(EnglishLocalizationOptions());
             var content = client.Assets.Worlds.OldConsoleLanding.Content;
@@ -611,8 +611,8 @@ namespace HelloWorld.Assets.Tests
             var selected = cells.Where(pattern.Contains);
 
             CollectionAssert.AreEqual(new[] { spawn.valueId, spawn.valueId },
-                glyph.GetObjectsAtOffsets<IReadOnlyPlayerSpawnObject>(selected, new Vector2Int(0, 8)).Select(obj => obj.valueId));
-            Assert.AreEqual(spawn.valueId, spawn.GetObjectsAtOffsets(new[] { Vector2Int.zero }).First().valueId);
+                glyph.GetObjects<IReadOnlyPlayerSpawnObject>(selected, new Vector2Int(0, 8)).Select(obj => obj.valueId));
+            Assert.AreEqual(spawn.valueId, spawn.GetObjects(new[] { Vector2Int.zero }).First().valueId);
         }
 
         [Test]
