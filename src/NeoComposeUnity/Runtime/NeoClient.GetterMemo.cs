@@ -228,8 +228,8 @@ namespace NeoCompose.Runtime
         // Open while a write has changed a grid's indexes but not yet
         // published the change that forgets the getters that read them.
         private int gridChangesPending;
-        // Getter dependencies are collected at consumption (NoteRowRead), separate
-        // from value lookup. Looking up a row alone does not consume its fields.
+        // ReadTrackedReference and ReadTrackedEntry consume the resolved row.
+        // A bare lookup leaves tracking to the eventual consumer.
         private IdBuffer? getterReadCapture;
         // Opened by a capture's first grid read.
         private GridReadBuffer? getterGridReadCapture;
@@ -748,8 +748,7 @@ namespace NeoCompose.Runtime
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void NoteResolvedRow(string id, MemberValue row, NeoValueNode? node)
         {
-            if (readScopes != 0 && (candidateReadPlan != null || candidateReplay != null
-                || replayDefaultGraph != null || isReplayingVirtualInstance))
+            if (readScopes != 0 && (ReadsCandidate || ReadsConstruction))
                 NoteRowRead(row, node);
             else if (getterReadCapture != null)
                 // Use the same string as NotePendingRead, even before a node exists.

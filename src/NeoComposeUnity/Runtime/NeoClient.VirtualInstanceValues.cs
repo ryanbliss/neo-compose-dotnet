@@ -4071,7 +4071,7 @@ namespace NeoCompose.Runtime
                     // can have a different cached view in every store.
                     if (replacement == null && ownership == NeoValueOwnership.Save && sharedEvaluationContext is { } shared)
                     {
-                        // UnwrapCached returns unboxed scalar payloads directly.
+                        // TrackAndUnwrap returns unboxed scalar payloads directly.
                         if (!removed.noScriptViews && (removed.row is not (NumberMemberValue or BoolMemberValue or StringMemberValue or NullMemberValue)
                             || removed.row.valueType != null))
                             NeoScript.NSGetterEvaluator.EvictCachedRow(shared, ownership, valueId);

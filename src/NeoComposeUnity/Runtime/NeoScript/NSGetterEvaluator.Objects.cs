@@ -94,7 +94,7 @@ namespace NeoCompose.Runtime.NeoScript
             }
             if (form.Member is ObjectMember { objectType: NeoObjectTypeKind } declared)
                 return ReadDeclaredRow(row, declared, ownership, ctx);
-            object? held = UnwrapCached(row, ctx, ownership, form.Member);
+            object? held = TrackAndUnwrap(row, ctx, ownership, form.Member);
             if (held is null)
                 return null;
             NeoBox box = NeoBox.Of(valueType, held);

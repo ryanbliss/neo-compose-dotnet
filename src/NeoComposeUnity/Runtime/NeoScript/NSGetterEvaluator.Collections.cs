@@ -117,7 +117,7 @@ namespace NeoCompose.Runtime.NeoScript
                 // also publishes any pending write before Count/Contains reads.
                 if (assignedCollections.TryGetValue(value, out var index) && ReferenceEquals(index, ctx.rowReverseIndex))
                     return value;
-                return UnwrapCached(setRow, ctx, setReference.ownership, setReference.member, setReference.node);
+                return TrackAndUnwrap(setRow, ctx, setReference.ownership, setReference.member, setReference.node);
             }
             if (array is null)
                 return value;
@@ -143,7 +143,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         private static object? ReadAssignedList(RuntimeListIdentity identity, ArrayMemberValue row, RowReference reference, Context ctx)
         {
-            object? current = UnwrapCached(row, ctx, reference.ownership, reference.member, reference.node);
+            object? current = TrackAndUnwrap(row, ctx, reference.ownership, reference.member, reference.node);
             if (current is object?[] array && !ReferenceEquals(identity.current, array))
             {
                 identity.current = array;
@@ -225,7 +225,7 @@ namespace NeoCompose.Runtime.NeoScript
                 && ctx.client.ReadValue(ownership, valueId, ref previous.node) is { } previousRow)
             {
                 // The local keeps its entries, as a replaced list's local does (neo-compose#3244).
-                object snapshot = CopiedCollectionContents(UnwrapCached(previousRow, ctx, ownership, member, previous.node)!, ctx, shallow: true);
+                object snapshot = CopiedCollectionContents(TrackAndUnwrap(previousRow, ctx, ownership, member, previous.node)!, ctx, shallow: true);
                 foreach (object alias in aliases)
                     plan.HeldBy?.TrackAttachment(alias);
                 plan.AfterCommit(() =>
@@ -313,7 +313,7 @@ namespace NeoCompose.Runtime.NeoScript
                     continue;
                 // The local keeps its entries: a held inner list stays the one
                 // its own handles name, which keeps its contents when released.
-                object? snapshot = CopiedCollectionContents(UnwrapCached(row, ctx, ownership, member, reference.node)!, ctx, shallow: true);
+                object? snapshot = CopiedCollectionContents(TrackAndUnwrap(row, ctx, ownership, member, reference.node)!, ctx, shallow: true);
                 if (ctx.allocationTracker.LocalSelections?.Find(previous.origin) is { } outgoingSelection)
                 {
                     (plan.LocalSelections ??= new LocalCollectionSelections.Publication(plan))

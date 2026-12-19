@@ -1824,14 +1824,19 @@ namespace NeoCompose.Runtime
                 || node is not { live: true } || batch.Marked(node));
         }
 
+        private bool ReadsCandidate => candidateReplay != null || candidateReadPlan != null;
+
+        // These are the only overlays that can supply a row before ObserveValue.
+        private bool ReadsConstruction => replayDefaultGraph != null || isReplayingVirtualInstance;
+
         private MemberValue? ReadObservedValue(string id, ref NeoValueNode? node)
         {
-            if (candidateReplay is not null || candidateReadPlan is not null)
+            if (ReadsCandidate)
             {
                 TryGetValue(id, out MemberValue? overlaid);
                 return overlaid;
             }
-            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (ReadsConstruction && TryGetReplayDefaultRow(id, out MemberValue? staged))
                 return staged;
             if (ObserveValue(id, ref node, null) is { } pending)
                 return pending;
@@ -1960,12 +1965,12 @@ namespace NeoCompose.Runtime
 
         private MemberValue? ReadObservedValue(NeoValueOwnership ownership, string id, ref NeoValueNode? node)
         {
-            if (candidateReplay is not null || candidateReadPlan is not null)
+            if (ReadsCandidate)
             {
                 TryGetValue(ownership, id, out MemberValue? overlaid);
                 return overlaid;
             }
-            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (ReadsConstruction && TryGetReplayDefaultRow(id, out MemberValue? staged))
                 return staged;
             return ObserveValue(id, ref node, ownership) ?? CommittedRow(ownership, id, node);
         }
@@ -1980,7 +1985,7 @@ namespace NeoCompose.Runtime
         {
             if (node is { live: true } && ownership != NeoValueOwnership.Asset && !RequiresObservation(id, node))
                 return StoredRow(node, ownership);
-            if (candidateReplay is not null || candidateReadPlan is not null)
+            if (ReadsCandidate)
             {
                 return (ownership == NeoValueOwnership.Asset || HasWritableValue(ownership, id))
                     && TryGetValue(ownership, id, out MemberValue? overlaid)
@@ -3582,7 +3587,7 @@ namespace NeoCompose.Runtime
         {
             if (TryGetReplayDefaultRow(id, out MemberValue? staged))
                 return staged;
-            if (candidateReplay is not null || candidateReadPlan is not null)
+            if (ReadsCandidate)
             {
                 TryGetOverlaidValue(ownership, id, out MemberValue? overlaid);
                 return overlaid;
@@ -7795,7 +7800,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal MemberValue? ReadWritableValue(NeoValueOwnership ownership, string id, ref NeoValueNode? node)
         {
-            if (candidateReplay is not null || candidateReadPlan is not null)
+            if (ReadsCandidate)
             {
                 TryGetWritableValue(ownership, id, out MemberValue? overlaid);
                 return overlaid;

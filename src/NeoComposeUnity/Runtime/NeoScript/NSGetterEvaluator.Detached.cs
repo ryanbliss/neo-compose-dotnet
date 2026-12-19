@@ -150,7 +150,7 @@ namespace NeoCompose.Runtime.NeoScript
                     ctx,
                     evaluateFieldValues);
             ctx.allocationTracker.RegisterSessionRoot(ctx.client, constructed.value.id);
-            return UnwrapCached(constructed.value, ctx, NeoValueOwnership.Session, constructed.member);
+            return TrackAndUnwrap(constructed.value, ctx, NeoValueOwnership.Session, constructed.member);
         }
 
         /// <summary>
@@ -168,7 +168,7 @@ namespace NeoCompose.Runtime.NeoScript
                 : NeoValueOwnership.Session;
             if (!ctx.client.TryGetValue(ownership, id, out MemberValue? row))
                 throw new NSGetterRuntimeError($"Class value '{id}' is no longer stored.");
-            object? record = UnwrapCached(row!, ctx, ownership, value.plan.runtimePlan.factoryMember);
+            object? record = TrackAndUnwrap(row!, ctx, ownership, value.plan.runtimePlan.factoryMember);
             // A shadow that moves the row onto a static leaf renames the object through its record.
             if (record is NeoObjectRecord { attachedObject: null } forwarded)
                 forwarded.attachedObject = value;

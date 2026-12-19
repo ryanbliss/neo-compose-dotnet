@@ -46,7 +46,7 @@ namespace NeoCompose.Runtime
             && (departedReads == DepartedReads.None || departedNodes.Count == 0);
 
         // Only scopes that affect value resolution. Getter dependencies are
-        // recorded separately by NoteRowRead, even when this counter is zero.
+        // recorded by tracked reads and NoteRowRead even when this is zero.
         // Code that skips both must use CanReuseRow or ReadsWithoutCapture.
         private int readScopes;
 
