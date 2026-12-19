@@ -1594,9 +1594,10 @@ namespace NeoCompose.Runtime
             NeoValueOwnership entryOwnership = client.ChildOwnership(entryMember, ownership);
             MemberValue? row = resolved ?? plan.Resolve(entryValueId);
             string? listId = valueId;
-            if (plan.HeldBy is { } batch && client.ActiveScriptContext is { } ctx && row is not null && listId is not null)
+            NSGetterEvaluator.Context? context = client.ActiveScriptContext;
+            if (plan.HeldBy is { } batch && context is not null && row is not null && listId is not null)
             {
-                batch.RemoveUnordered(ownership, entryOwnership, listId, row, member, entryMember, ctx);
+                batch.RemoveUnordered(ownership, entryOwnership, listId, row, member, entryMember, context);
                 return;
             }
             bool joined = row?.containerId == listId
@@ -1612,7 +1613,7 @@ namespace NeoCompose.Runtime
             // A script can keep reading a removed entry or place the same
             // tile or object again. Detach only its membership until it returns.
             if (row is ObjectMemberValue root && (joined || root.containerId is null)
-                && client.ActiveScriptContext is { } script && script.allocationTracker.ActiveExecutionCount > 0)
+                && context is { } script && script.allocationTracker.ActiveExecutionCount > 0)
             {
                 if (NSGetterEvaluator.HasClassAliases(script, entryOwnership, entryValueId)
                     || tombstone && NSGetterEvaluator.HasClassAliases(script, NeoValueOwnership.Asset, entryValueId))
@@ -1629,7 +1630,11 @@ namespace NeoCompose.Runtime
                     return;
                 }
             }
-            client.StageOwnedRemoval(plan, entryOwnership, entryValueId, entryMember, tombstone);
+            // A local that a removed row backs keeps its contents as a released
+            // row of its own. Without that, its cached view would keep row ids
+            // that no longer resolve and read them as values.
+            client.StageOwnedRemoval(plan, entryOwnership, entryValueId, entryMember, tombstone,
+                context is null ? null : removed => NSGetterEvaluator.RetainRemovedOwnedAliases(plan, context, entryOwnership, removed));
         }
 
         /// <summary>

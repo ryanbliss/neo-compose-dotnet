@@ -2,7 +2,7 @@
 // Licensed under the MIT License.
 namespace NeoCompose.Tests
 {
-    public sealed class P127VariantMonoTests : P127VariantRuntimeCases
+    public sealed class P127VariantEditorTests : P127VariantRuntimeCases
     {
     }
 }
