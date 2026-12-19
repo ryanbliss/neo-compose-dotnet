@@ -14,6 +14,33 @@ namespace NeoCompose.Tests
     public class P127HashingTests
     {
         [Test]
+        public void ReusedSlotsKeepInsertionOrderAndSkipRemovedSuccessors()
+        {
+            var table = new NeoHashTable<int, int>(EqualityComparer<int>.Default, NeoHashTableKind.Dictionary);
+            for (int i = 0; i < 12; ++i)
+                table.Add(i, i, NeoInsertBehavior.Throw);
+            table.Remove(0);
+            table.Remove(2);
+            table.Add(12, 12, NeoInsertBehavior.Throw);
+            table.Add(13, 13, NeoInsertBehavior.Throw);
+            int first = table.FirstSlot;
+            Assert.AreEqual(1, table.KeyAt(first));
+            table.Remove(1);
+            table.Remove(3);
+            Assert.AreEqual(4, table.KeyAt(table.NextSlot(first)));
+            for (int i = 4; i <= 11; ++i)
+                table.Remove(i);
+            table.Add(14, 14, NeoInsertBehavior.Throw);
+            var copy = NeoHashTable<int, int>.CopyDictionary(table, table.Comparer);
+            var keys = new List<int>();
+            foreach (int slot in copy.Slots())
+                keys.Add(copy.KeyAt(slot));
+            CollectionAssert.AreEqual(new[] { 12, 13, 14 }, keys);
+            copy.Clear();
+            Assert.AreEqual(-1, copy.FirstSlot);
+        }
+
+        [Test]
         public void OrphanValueFoldsFnv1aOverUtf16CodeUnits()
         {
             // FNV-1a("a") = 0xE40C292C and FNV-1a("foobar") = 0xBF9CF968, the reference test vectors.

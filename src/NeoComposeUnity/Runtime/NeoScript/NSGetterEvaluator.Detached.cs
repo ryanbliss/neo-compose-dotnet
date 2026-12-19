@@ -520,10 +520,10 @@ namespace NeoCompose.Runtime.NeoScript
         internal static object CopyScalarCollection(object source) => source switch
         {
             RuntimeSet { Table: { } table, Equality: { } equality } set => KeepDerived(
-                new RuntimeSet(NeoHashTable<object?, object?>.CopySet(table, preserveHashes: true, comparer: equality), equality, set),
+                new RuntimeSet(NeoHashTable<object?, object?>.CopySet(table, preserveHashes: true, comparer: equality), equality),
                 DerivedEntryMember(set), true),
             RuntimeDictionary dict => KeepDerived(new RuntimeDictionary(dict.Equality,
-                NeoHashTable<object?, object?>.CopyDictionary(dict.Table, dict.Equality, dict.Equality.KeyText, sameComparer: true), dict),
+                NeoHashTable<object?, object?>.CopyDictionary(dict.Table, dict.Equality, dict.Equality.KeyText, sameComparer: true)),
                 DerivedEntryMember(dict), true),
             _ => throw new InvalidOperationException(),
         };

@@ -379,9 +379,48 @@ namespace NeoCompose.Tests
             client.MemoizeGetter(input, 1, null, captured);
             var frame = client.EndGetterReadCapture(outer);
             Assert.IsNotNull(frame.deps);
-            Assert.AreNotSame(frame.ownReads, frame.reads);
-            Assert.AreEqual(2, frame.ownReads!.Count);
+            Assert.AreEqual(1, frame.deps!.Count);
+            Assert.IsNull(frame.deps[0].entry.replayReads);
+            Assert.AreEqual(1, frame.reads!.Count);
+            Assert.IsTrue(frame.reads.Contains("b"));
             client.RecycleGetterCapture(frame);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReplacedInputPreservesTheReadsOfItsInFlightConsumer(bool isolated)
+        {
+            using Fixture fixture = Build();
+            var client = fixture.client;
+            var input = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "value-watcher", "member-value", NeoValueOwnership.Save);
+            var reader = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "value-watcher", "member-echo", NeoValueOwnership.Save);
+            var probe = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "value-watcher", "member-sum", NeoValueOwnership.Save);
+            var parent = client.BeginGetterReadCapture();
+            var first = client.BeginGetterReadCapture();
+            client.NoteRowRead("a");
+            client.MemoizeGetter(input, 1, null, client.EndGetterReadCapture(first));
+            client.MemoizeGetter(probe, 1, null, client.EndGetterReadCapture(parent));
+
+            var prior = client.BeginGetterReadCapture();
+            client.ReplayGetterReads(client.FindMemoizedGetter(input)!);
+            client.InvalidateGetterMemoForRow("a");
+            if (isolated)
+            {
+                // Verifying the probe suspends the outer capture and runs
+                // Value against its real source (Left is zero).
+                Assert.IsNull(client.FindMemoizedGetter(probe));
+                Assert.IsNotNull(client.FindMemoizedGetter(input));
+            }
+            else
+            {
+                var second = client.BeginGetterReadCapture();
+                client.NoteRowRead("b");
+                client.MemoizeGetter(input, 2, null, client.EndGetterReadCapture(second));
+            }
+            client.MemoizeGetter(reader, 3, null, client.EndGetterReadCapture(prior));
+            Assert.IsNotNull(client.FindMemoizedGetter(reader));
+            client.InvalidateGetterMemoForRow("a");
+            Assert.IsNull(client.FindMemoizedGetter(reader));
         }
 
         [Test]
@@ -407,12 +446,19 @@ namespace NeoCompose.Tests
             StoreInput("a", 1);
             client.MemoizeGetter(middle, 2, null, client.EndGetterReadCapture(inner));
             client.MemoizeGetter(reader, 3, null, client.EndGetterReadCapture(outer));
+            foreach (var key in new[] { reader, middle })
+            {
+                var entry = client.FindMemoizedGetter(key)!;
+                Assert.AreEqual(1, entry.deps!.Count);
+                Assert.IsNull(entry.replayReads);
+                Assert.IsFalse(entry.reads?.Contains("a") == true);
+            }
 
             client.InvalidateGetterMemoForRow("a");
             StoreInput("b", 1);
             var current = client.FindMemoizedGetter(reader);
             Assert.AreEqual(3, current?.ReadScalar());
-            var frame = client.BeginGetterReadCapture(readsOnly: true);
+            var frame = client.BeginGetterReadCapture(edges: false, readsOnly: true);
             client.ReplayGetterReads(current!);
             var capture = client.EndGetterReadCapture(frame);
             Assert.IsTrue(capture.reads!.Contains("b"));

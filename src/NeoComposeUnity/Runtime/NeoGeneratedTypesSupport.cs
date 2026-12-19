@@ -11477,11 +11477,8 @@ namespace NeoCompose.Runtime
             var result = new Dictionary<TKey, TValue>();
             if (value is NeoScript.RuntimeDictionary runtime)
             {
-                foreach (object key in runtime.StoredKeys())
-                {
-                    if (runtime.TryGetStoredValue(key, out var entry))
-                        result.Add(readKey(key), readValue(entry));
-                }
+                foreach (int slot in runtime.Table.Slots())
+                    result.Add(readKey(runtime.Table.KeyAt(slot)!), readValue(runtime.Table.ValueAt(slot)));
             }
             else if (value is IEnumerable<KeyValuePair<object, object?>> pairs)
             {

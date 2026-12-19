@@ -618,7 +618,7 @@ namespace NeoCompose.Runtime.NeoScript
             var table = new NeoHashTable<object?, object?>(equality, NeoHashTableKind.Set, capacity);
             if (info.op == "ToSet" && RuntimeCollection(collection, ctx) is RuntimeSet { Table: { } original, Equality: { } sourceEquality } originalSet
                 && SameEquality(sourceEquality, equality, ctx))
-                return KeepDerived(new RuntimeSet(NeoHashTable<object?, object?>.CopySet(original, preserveHashes: true, comparer: equality), equality, originalSet), CollectionEntryMember(collection, ctx), true);
+                return KeepDerived(new RuntimeSet(NeoHashTable<object?, object?>.CopySet(original, preserveHashes: true, comparer: equality), equality), CollectionEntryMember(collection, ctx), true);
             var cursor = new CollectionCursor(collection, ctx);
             try
             {

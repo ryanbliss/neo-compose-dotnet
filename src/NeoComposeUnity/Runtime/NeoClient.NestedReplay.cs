@@ -74,10 +74,7 @@ namespace NeoCompose.Runtime
                 TryGetReplayReference(id, out MemberValue? row, ownership);
                 return row;
             }
-            NoteValueRead(id);
-            if (node is not { live: true })
-                node = ValueNode(id);
-            return CommittedRow(ownership, id, node);
+            return ReadValue(ownership, id, ref node);
         }
 
         // Every stored-member read calls this; only a replay records.

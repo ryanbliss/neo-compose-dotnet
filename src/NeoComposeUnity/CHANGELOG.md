@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.99.1] - 2026-12-19
+
+- Scripts can read pending scalar edits and stage layer transfers until an observer needs the result. Unrelated grid reads leave the transaction open.
+- Nested getters track their immediate dependencies. Sequences and effects can still recover the exact rows and cells they read.
+- Unordered lists apply membership edits to stable snapshots. Placement queries share ownership and layer indexes.
+- Local dictionaries and sets enumerate directly from their hash tables while preserving insertion order and mutation checks.
+
 ## [0.99.0] - 2026-12-19
 
 - Placed objects and tiles can query objects directly from a sequence of relative cell offsets. Enumeration preserves order and repeated matches, and stops reading offsets when the caller stops.

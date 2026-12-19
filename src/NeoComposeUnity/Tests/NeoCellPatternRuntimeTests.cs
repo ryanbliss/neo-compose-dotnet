@@ -259,6 +259,40 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void FailedPatternReadKeepsTheWatchedGettersRecoveryDependency()
+        {
+            using var client = Client();
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Session);
+            object source = Construct(client, EightNeighbors);
+            string id = NSGetterEvaluator.FindRowIdByReference(source, ctx)!;
+            using var node = new NeoMemberClass(client, new ClassMember
+            {
+                id = "pattern",
+                name = "Pattern",
+                kind = MemberKind.Class,
+                DeclaredClassId = NeoCellPatternOffsets.ClassId,
+            }, id, NeoValueOwnership.Session);
+            using var watch = client.WatchGetters(id, node);
+            Assert.IsTrue(client.TryGetValue(id, out ObjectMemberValue? row));
+            var list = (ArrayMemberValue)client.ResolveClassChildRow(row!, "_offsets")!;
+            Assert.IsTrue(client.TryGetValue(list.value![0], out Vector2MemberValue? entry));
+            var valid = entry!.value;
+            entry.value = null;
+            var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Session, id, "read-offsets", NeoValueOwnership.Session);
+            var outer = client.BeginGetterReadCapture();
+            Assert.Throws<NSGetterRuntimeError>(() => NeoCellPatternOffsets.Read(source, ctx));
+            client.MemoizeGetterReads(key, client.EndGetterReadCapture(outer));
+            client.FindMemoizedGetter(key, out bool watched);
+            Assert.IsTrue(watched);
+
+            entry.value = valid;
+            client.SetWritableValue(NeoValueOwnership.Session, entry);
+            client.FindMemoizedGetter(key, out watched);
+            Assert.IsFalse(watched);
+            CollectionAssert.AreEqual(EightNeighbors, NeoCellPatternOffsets.Read(source, ctx));
+        }
+
+        [Test]
         public void RowRead_IsKeptUntilAnOffsetRowChangesAndAnEnclosingGetterRecordsItsRows()
         {
             using NeoClient client = Client();

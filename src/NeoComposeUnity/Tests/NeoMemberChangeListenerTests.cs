@@ -363,6 +363,7 @@ namespace NeoCompose.Tests
         [TestCase(2, "leaf")]
         [TestCase(1, "class")]
         [TestCase(1, "wrapper")]
+        [TestCase(1, "pendingGetter")]
         [TestCase(1, "classRead")]
         [TestCase(1, "classRepeat")]
         public void ListenerEnvelopeOverflowRollsBackThePendingValueAndMetadataBatch(int targetCount, string writePath)
@@ -417,10 +418,20 @@ namespace NeoCompose.Tests
                     client.save.Get<NeoMemberIntWritable>("Count").Set(7);
                 else
                     WriteCount(client, 7);
+                var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "save", "test-count", NeoValueOwnership.Save);
+                if (writePath == "pendingGetter")
+                {
+                    var outer = client.BeginGetterReadCapture();
+                    var count = (NumberMemberValue)client.ResolveValueRow("count")!;
+                    client.MemoizeGetter(key, count.value, null, client.EndGetterReadCapture(outer));
+                    Assert.AreEqual(7, client.FindMemoizedGetter(key)!.ReadScalar());
+                }
                 foreach (var target in targets)
                     client.EditMemberChangeListener("save", NeoValueOwnership.Save, "field", IntType(), target, true);
                 var error = Assert.Throws<NeoCompose.Runtime.NeoScript.NSGetterRuntimeError>(() => client.CommitScriptWrites());
                 Assert.That(error!.Message, Does.Contain("save.field"));
+                if (writePath == "pendingGetter")
+                    Assert.IsNull(client.FindMemoizedGetter(key));
             }
             finally
             {
@@ -2209,6 +2220,35 @@ namespace NeoCompose.Tests
         }
 
         private static PrimitiveTypeInfo IntType() => new() { type = MemberKind.Int, required = true };
+
+        [TestCase("held")]
+        [TestCase("transferred")]
+        [TestCase("planned")]
+        public void PublishingTheLeafAGetterAlreadyReadKeepsItsAnswer(string path)
+        {
+            using var client = BuildClient();
+            var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "save", "test-count", NeoValueOwnership.Save);
+            client.EnterScriptWrites();
+            try
+            {
+                if (path == "planned")
+                    _ = client.ScriptWriteBatch("count")!.Plan;
+                WriteCount(client, 7);
+                var outer = client.BeginGetterReadCapture();
+                var count = (NumberMemberValue)client.ResolveValueRow("count")!;
+                client.MemoizeGetter(key, count.value, null, client.EndGetterReadCapture(outer));
+                if (path == "transferred")
+                    _ = client.PendingScriptWrites!.Plan;
+                client.CommitScriptWrites();
+                Assert.AreEqual(7, client.FindMemoizedGetter(key)?.ReadScalar());
+                WriteCount(client, 8);
+                Assert.IsNull(client.FindMemoizedGetter(key));
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
 
         private static void WriteCount(NeoClient client, double value)
         {

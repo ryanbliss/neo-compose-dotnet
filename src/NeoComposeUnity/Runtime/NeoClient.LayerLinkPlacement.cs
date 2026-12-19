@@ -365,62 +365,139 @@ namespace NeoCompose.Runtime
             return (gridId, NeoReadOnlyTileGridPrimitive.RoundedPlacementCell(offset.x, offset.y));
         }
 
-        internal (string? gridId, (double x, double y) offset) WorldPlacementOffset(string valueId)
+        internal (string? gridId, (double x, double y) offset) WorldPlacementOffset(string valueId) =>
+            LocateGrid(valueId, geometry: true);
+
+        internal string? OwningGrid(string valueId) => LocateGrid(valueId, geometry: false).gridId;
+
+        // Spatial reads subscribe to the resolved placement and cell. The
+        // search for its grid is not itself a read of the owning fields.
+        internal string? PlacementGridId(string id)
         {
-            if (IndexedGridOf(valueId, out var indexedOffset) is string grid)
-                return (grid, indexedOffset);
-            if (worldDepth > 0 && candidateReplay == null && candidateReadPlan == null && gridChangesPending == 0 &&
-                !CapturesValueReads && SetRemovals == null && ActiveSequenceOwners == null &&
-                scriptWriteBatch == null && !isReplayingVirtualInstance && departedReads == DepartedReads.None && replayDefaultGraph == null &&
-                PlacementGrid(valueId) is { } cached && cached.Primitive.CachedPlacementGraph is { } graph &&
-                graph.Nodes.TryGetValue(valueId, out var target))
+            if (CanUsePlacementGraph && PlacementGrid(id) is { } cache)
+                return cache.Primitive.GridValueId;
+            return ResolveGridPath(id, geometry: false, observe: false).gridId;
+        }
+
+        private bool CanUsePlacementGraph => gridChangesPending == 0 && CanMemoizeGetters
+            && departedReads == DepartedReads.None && replayDefaultGraph == null
+            && (scriptWriteBatch == null || !scriptWriteBatch.ChangesOwnership
+                && !scriptWriteBatch.GridDependent && !scriptWriteBatch.GridNeedsRows());
+
+        // The placement graph covers world nodes. Fields, inventory entries
+        // and cold links can also have an area. Keep their resolved path in
+        // the same reverse read index as a getter, so moving any edge drops
+        // just its dependents. An area never depends on a position.
+        private (string? gridId, (double x, double y) offset) LocateGrid(string valueId, bool geometry)
+        {
+            if (IndexedGridOf(valueId, out var offset) is string grid)
+                return (grid, offset);
+            if (!CanUsePlacementGraph)
+                return ResolveGridPath(valueId, geometry);
+
+            // A built placement carries its final offset. Subscribe to
+            // transforms and placements once, never to sibling lists.
+            if (geometry && !CapturesValueReads && PlacementGrid(valueId) is { } cache
+                && cache.Primitive.CachedPlacementGraph is { } graph
+                && graph.Nodes.TryGetValue(valueId, out var node))
             {
-                // Match the parent walk below. Moving or detaching changes the placement
-                // row itself. Its container list also changes on every sibling edit.
-                for (var n = target; n != null; n = n.Parent)
+                for (var n = node; n != null; n = n.Parent)
                 {
                     NoteRowRead(n.Row.id);
                     if (n.PositionRowId != null)
                         NoteRowRead(n.PositionRowId);
                 }
-                NoteRowRead(cached.Primitive.GridValueId);
-                return (cached.Primitive.GridValueId, target.Offset);
+                NoteRowRead(cache.Primitive.GridValueId);
+                return (cache.Primitive.GridValueId, node.Offset);
             }
-            string current = valueId;
-            var seen = new HashSet<string>();
-            var owners = new List<ObjectMemberValue>();
-            while (seen.Add(current))
+
+            var key = new GetterMemoKey(NeoValueOwnership.Asset, valueId,
+                geometry ? "\0placement" : "\0area", NeoValueOwnership.Asset);
+            if (FindMemoizedGetter(key) is { } found)
             {
-                if (ResolveValueRow(current) is ObjectMemberValue row)
-                {
-                    NoteRowRead(row.id);
-                    string? classId = row.classId;
-                    if (classId is null && TryInferMemberForValueId(row.id, out Member? member)
-                        && member is ClassMember placing && placing.TryGetDeclaredClassId(out string declaredClassId))
-                        classId = declaredClassId;
-                    if (HasWorldKind(classId, "tileGrid"))
-                    {
-                        (double x, double y) offset = (0, 0);
-                        foreach (var owner in owners)
-                        {
-                            var position = PlacementPosition(owner);
-                            offset = (offset.x + position.x, offset.y + position.y);
-                        }
-                        return (current, offset);
-                    }
-                    owners.Add(row);
-                }
-                string? parent = PlacementParent(current);
-                if (parent is null)
-                    return (null, (0, 0));
-                current = parent;
+                ReplayGetterReads(found);
+                return ((string, (double, double)))found.scalar!;
             }
-            throw PlacementError("placement-containment-cycle", $"World value '{valueId}' has cyclic ownership.");
+            var prior = BeginGetterReadCapture(edges: false);
+            (string? gridId, (double x, double y) offset) result = default;
+            try
+            {
+                result = ResolveGridPath(valueId, geometry);
+                return result;
+            }
+            finally
+            {
+                var reads = EndGetterReadCapture(prior);
+                if (result.gridId != null)
+                    MemoizeGetter(key, result, null, reads);
+                else
+                    RecycleGetterCapture(reads);
+            }
         }
 
-        private string? PlacementParent(string id)
+        private (string? gridId, (double x, double y) offset) ResolveGridPath(string valueId, bool geometry, bool observe = true)
         {
-            if (ResolveValueRow(id) is { containerId: not null } child && !string.IsNullOrEmpty(child.containerId))
+            string current = valueId;
+            bool stamped = false;
+            (double x, double y) offset = default;
+            // Placement validation rejects ambiguous ownership. Area queries
+            // also follow pending transfers and non-placement containment.
+            var seen = geometry ? RentIdSet() : null;
+            try
+            {
+                for (int depth = 0; seen?.Add(current) ?? depth < 256; depth++)
+                {
+                    // The child's stamp owns this edge. Observing the list
+                    // here would subscribe the query to every sibling edit.
+                    MemberValue? row = null;
+                    if (!stamped)
+                    {
+                        if (geometry)
+                            row = ResolveValueRow(current);
+                        else if (!TryGetValue(current, out row))
+                            return default;
+                        if (observe && (!geometry || row is ObjectMemberValue))
+                            NoteRowRead(current);
+                        if (row is ObjectMemberValue owner)
+                        {
+                            string? classId = owner.classId;
+                            if (classId == null && TryInferMemberForValueId(current, out Member? member)
+                                && member is ClassMember placing && placing.TryGetDeclaredClassId(out string declared))
+                                classId = declared;
+                            if (HasWorldKind(classId, "tileGrid"))
+                                return (current, offset);
+                            if (geometry)
+                            {
+                                var position = PlacementPosition(owner);
+                                offset = (offset.x + position.x, offset.y + position.y);
+                            }
+                        }
+                    }
+                    if (geometry)
+                    {
+                        if (PlacementParent(current, row) is not string parent)
+                            return default;
+                        current = parent;
+                    }
+                    else if (TryGetGridQueryParent(current, out string? parentId, out stamped))
+                        current = parentId;
+                    else
+                        return default;
+                }
+                if (geometry)
+                    throw PlacementError("placement-containment-cycle", $"World value '{valueId}' has cyclic ownership.");
+                return default;
+            }
+            finally
+            {
+                if (seen != null)
+                    ReturnIdSet(seen);
+            }
+        }
+
+        private string? PlacementParent(string id, MemberValue? child)
+        {
+            if (!string.IsNullOrEmpty(child?.containerId))
                 return child.containerId;
             if (TryResolveVirtualPlacement(id, out var virtualPlacement))
                 return virtualPlacement.parentValueId;
@@ -430,7 +507,7 @@ namespace NeoCompose.Runtime
             {
                 MemberValue? parent = ResolveValueRow(candidate);
                 bool owns = parent is ObjectMemberValue record && record.StoresChild(id)
-                    || parent is ArrayMemberValue array && array.value is not null && Array.IndexOf(array.value, id) >= 0;
+                    || parent is ArrayMemberValue array && ArrayHolds(array, id);
                 if (!owns)
                     continue;
                 if (found is not null && found != candidate)

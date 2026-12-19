@@ -184,7 +184,7 @@ namespace NeoCompose.Runtime.NeoScript
                     ctx.ExitFunction(frame);
                 }
             }
-            var enclosing = client.BeginGetterReadCapture();
+            var enclosing = client.BeginGetterReadCapture(edges: false);
             object? result = null;
             try
             {

@@ -403,13 +403,12 @@ namespace NeoCompose.Runtime.NeoScript
             if (value is RuntimeDictionary runtimeDictionary)
             {
                 MarkEscaped(runtimeDictionary.Equality.Comparer, ctx, visited, ownedChildren, retention, retainedOwners);
-                if (runtimeDictionary.HasValueKeys)
+                foreach (int i in runtimeDictionary.Table.Slots())
                 {
-                    foreach (var key in runtimeDictionary.StoredKeys())
-                        MarkEscaped(key, ctx, visited, ownedChildren, retention, retainedOwners);
+                    if (runtimeDictionary.HasValueKeys)
+                        MarkEscaped(runtimeDictionary.Table.KeyAt(i), ctx, visited, ownedChildren, retention, retainedOwners);
+                    MarkEscaped(runtimeDictionary.Table.ValueAt(i), ctx, visited, ownedChildren, retention, retainedOwners);
                 }
-                foreach (var entry in runtimeDictionary)
-                    MarkEscaped(entry.Value, ctx, visited, ownedChildren, retention, retainedOwners);
                 return;
             }
             if (value is System.Collections.IDictionary dictionary)
@@ -2642,14 +2641,14 @@ namespace NeoCompose.Runtime.NeoScript
                 var cache = collection ??= new();
                 cache.source = source;
                 if (member is ListMember list && client.IsUnorderedList(list))
-                    cache.membership = client.MembershipVersion(valueId);
+                    cache.membership = client.MembershipVersion(source);
             }
 
             internal bool IsCurrentCollection(NeoClient client) =>
                 collection?.source is { } source
                 && ReferenceEquals(source, client.ReadValue(ownership, valueId, ref node))
                 && (member is not ListMember list || !client.IsUnorderedList(list)
-                    || collection.membership != null && ReferenceEquals(collection.membership, client.MembershipVersion(valueId)));
+                    || collection.membership != null && ReferenceEquals(collection.membership, client.MembershipVersion(source)));
 
             /// <summary>The row's own collection type, built once: its member and bindings don't change.</summary>
             internal CollectionTypeInfo? HeldType(NeoClient client)
@@ -3625,7 +3624,7 @@ namespace NeoCompose.Runtime.NeoScript
                 && SameObject(equality.Comparer ?? DefaultComparer(equality.Default.Type, NeoComparerFamilyKind.Equality, ctx),
                     original.Equality.Comparer ?? DefaultComparer(original.Equality.Default.Type, NeoComparerFamilyKind.Equality, ctx), ctx))
                 return CreatedCollection(KeepDerived(new RuntimeDictionary(equality,
-                    NeoCompose.Runtime.NeoScript.Hashing.NeoHashTable<object?, object?>.CopyDictionary(original.Table, equality, equality.KeyText, sameComparer: true), original),
+                    NeoCompose.Runtime.NeoScript.Hashing.NeoHashTable<object?, object?>.CopyDictionary(original.Table, equality, equality.KeyText, sameComparer: true)),
                     null, HoldsStringValues(dlp.typeInfo?.entryTypeInfo)), MemberKind.Dictionary, dlp.typeInfo?.entryTypeInfo, ctx, dlp.typeInfo?.keyEnumId, dlp.typeInfo?.keyTypeInfo);
             var dict = new RuntimeDictionary(equality, capacity);
             if (source is not null && (source is ScriptSequence or object?[] || FindRowClassIdByReference(source, ctx) is not null))
@@ -9239,7 +9238,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (set is { Table: { } table, Equality: { } equality })
                 return KeepDerived(
-                    new RuntimeSet(NeoHashTable<object?, object?>.CopySet(table, preserveHashes: true, comparer: equality), equality, set),
+                    new RuntimeSet(NeoHashTable<object?, object?>.CopySet(table, preserveHashes: true, comparer: equality), equality),
                     CollectionEntryMember(set, ctx),
                     true);
             var entries = new object?[set.Count];
@@ -9267,8 +9266,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 copy = new RuntimeDictionary(
                     dictionary.Equality,
-                    NeoHashTable<object?, object?>.CopyDictionary(dictionary.Table, dictionary.Equality, dictionary.Equality.KeyText, sameComparer: true),
-                    dictionary);
+                    NeoHashTable<object?, object?>.CopyDictionary(dictionary.Table, dictionary.Equality, dictionary.Equality.KeyText, sameComparer: true));
             }
             else
             {
@@ -11159,7 +11157,7 @@ namespace NeoCompose.Runtime.NeoScript
             collection = null;
             var client = ctx.client;
             if (assetIndex == null && pointer is ReferencePointer { source: null, withProvenance: not true } reference
-                && !client.HasPendingScriptWrites)
+                && client.PendingScriptWrites?.Touches(reference.valueId) != true)
             {
                 var site = ReferenceSite(reference, ctx);
                 var ownership = ResolveOwnershipForValueId(ctx, reference.valueId, ref site.node);
@@ -11176,7 +11174,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return null;
             }
             if (pointer is KeyOfPointer { source: null, keyOf.key: ValuePointer literal } field
-                && (assetIndex == null || field.memberId == assetIndex) && !client.HasPendingScriptWrites)
+                && (assetIndex == null || field.memberId == assetIndex))
             {
                 object? receiver = EvalPointer(field.keyOf.pointer, scope, ctx);
                 if ((literal.primitiveResolved ? literal.primitive : literal.value?.typeInfo?.type == MemberKind.String
@@ -11188,6 +11186,7 @@ namespace NeoCompose.Runtime.NeoScript
                     && SurfaceRowMember(parent, classId, key, field.keyOf, ctx) is { member: ListMember list } entry
                     && entry.memberId == list.id && (assetIndex == null || list.id == assetIndex)
                     && record.TryGetValue(key, out var selected) && selected is string id
+                    && client.PendingScriptWrites?.Touches(id) != true
                     && client.ChildValueOwnership(list, parent.ownership, id) is var owner
                     && (assetIndex == null || owner == NeoValueOwnership.Asset))
                 {
@@ -13158,9 +13157,10 @@ namespace NeoCompose.Runtime.NeoScript
         private struct CollectionCursor : IDisposable
         {
             private readonly object?[]? array;
-            // A dictionary's keys, taken up front; each value is read live
-            // and a removed key is skipped, as .NET's enumerator does. A
-            // RuntimeDictionary's are its stored keys, read back by identity.
+            // Runtime collections can follow live slots directly. Insertion
+            // invalidates a cursor before a free slot can be observed twice.
+            private readonly NeoHashTable<object?, object?>? table;
+            private int slot;
             private readonly IDictionary<string, object?>? dictionary;
             private readonly NeoClient? dictionaryClient;
             private readonly CollectionVersion? version;
@@ -13240,6 +13240,19 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 // A Set keeps its entries' values.
                 values = collection is RuntimeSet || collectionRef is null && HoldsValues(collection);
+                table = collection switch
+                {
+                    RuntimeSet typed => typed.Table,
+                    RuntimeDictionary map => map.Table,
+                    _ => null,
+                };
+                if (table != null)
+                {
+                    dictionary = collection as RuntimeDictionary;
+                    insertions = table.Insertions;
+                    slot = -1;
+                    return;
+                }
                 if (collection is RuntimeSet set)
                 {
                     localSet = set;
@@ -13254,13 +13267,6 @@ namespace NeoCompose.Runtime.NeoScript
                 {
                     this.array = array;
                     count = array.Length;
-                }
-                else if (collection is RuntimeDictionary runtime)
-                {
-                    this.dictionary = runtime;
-                    insertions = runtime.Insertions;
-                    keys = runtime.StoredKeys();
-                    count = keys.Length;
                 }
                 else if (collection is IDictionary<string, object?> dictionary)
                 {
@@ -13294,8 +13300,8 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 get; private set;
             }
-            internal readonly object Key => keys is null ? Index
-                : dictionary is RuntimeDictionary runtime ? runtime.ProjectKey(keys[Index])
+            internal readonly object Key => dictionary is RuntimeDictionary runtime ? runtime.ProjectKey(table!.KeyAt(slot)!)
+                : keys is null ? Index
                 : projectedKeys is null ? keys[Index] : projectedKeys[Index];
             private readonly object[]? projectedKeys;
             internal readonly string? ValueId => values ? null : Raw as string;
@@ -13315,6 +13321,16 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 version?.Check();
                 ++Index;
+                if (table != null)
+                {
+                    if (insertions != table.Insertions)
+                        throw ModifiedCollection();
+                    slot = Index == 0 ? table.FirstSlot : slot < 0 ? -1 : table.NextSlot(slot);
+                    if (slot < 0)
+                        return false;
+                    current = dictionary == null ? table.KeyAt(slot) : table.ValueAt(slot);
+                    return true;
+                }
                 if (localSet is not null)
                 {
                     if (insertions != localSet.Insertions)
@@ -13333,14 +13349,12 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 if (keys is not null)
                 {
-                    if (dictionary is RuntimeDictionary runtime && insertions != runtime.Insertions)
-                        throw ModifiedCollection();
                     if (version is { DictionaryChanged: true } && dictionaryClient is not null)
                     {
                         dictionaryClient.ObserveScriptWrites(collectionRef!.valueId);
                         version.DictionaryChanged = false;
                     }
-                    while (Index < count && !TryReadEntry(keys[Index], out current))
+                    while (Index < count && !dictionary!.TryGetValue((string)keys[Index], out current))
                     {
                         ++Index;
                     }
@@ -13354,10 +13368,6 @@ namespace NeoCompose.Runtime.NeoScript
                     : ReadSequenceCurrent(sequenceCursor, sequenceContext);
                 return true;
             }
-
-            private readonly bool TryReadEntry(object key, out object? raw) => dictionary is RuntimeDictionary runtime
-                ? runtime.TryGetStoredValue(key, out raw)
-                : dictionary!.TryGetValue((string)key, out raw);
 
             // An exception filter records fatal termination before finally runs.
             internal bool CaptureFailure(Exception error)
@@ -14224,6 +14234,9 @@ namespace NeoCompose.Runtime.NeoScript
 
         private static void ObserveRow(MemberValue row, Context ctx, NeoValueNode? node)
         {
+            // Pending reads were recorded when the batch supplied the row.
+            if (ctx.client.PendingScriptWrites?.SuppliesLeaf(row) == true)
+                return;
             if (node is not null && ReferenceEquals(node.id, row.id))
                 ctx.client.NoteRowRead(row.id, ref node.capturedIn);
             else
@@ -15158,7 +15171,9 @@ namespace NeoCompose.Runtime.NeoScript
         private static object?[] ToObjectArray(IReadOnlyList<string> arr)
         {
             var result = new object?[arr.Count];
-            if (arr is ICollection source)
+            if (arr is NeoClient.Membership membership)
+                membership.CopyTo(result);
+            else if (arr is ICollection source)
                 source.CopyTo(result, 0);
             else
                 for (int i = 0; i < arr.Count; i++)

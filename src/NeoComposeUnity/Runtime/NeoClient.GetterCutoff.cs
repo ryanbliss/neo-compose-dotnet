@@ -199,7 +199,7 @@ namespace NeoCompose.Runtime
         internal int BeginOrderTest()
         {
             repeatedOrderSlot = 0;
-            return getterOwnReadCapture is null || InEffectCapture() ? -1 : getterDepCapture?.Count ?? 0;
+            return !captureEdges || InEffectCapture() ? -1 : getterDepCapture?.Count ?? 0;
         }
 
         // Replay records one edge per input. Only weaken an exact read
@@ -294,44 +294,28 @@ namespace NeoCompose.Runtime
         }
 
         // The open capture's own reads (not through a node) and the nodes it read.
-        private IdBuffer? currentGetterOwnReadCapture;
-        private IdBuffer? getterOwnReadCapture
-        {
-            get => currentGetterOwnReadCapture;
-            set => SetReadScope(ref currentGetterOwnReadCapture, value);
-        }
+        private bool captureEdges;
         private List<DependencyEdge>? getterDepCapture;
         // Suspect nodes someone watches: verified before changes are raised.
         private List<GetterMemoEntry> pendingSuspects = new();
         private List<GetterMemoEntry>? spareSuspects;
 
-        /// <summary>
-        /// Records what a freshly indexed entry depends on. A node keeps the
-        /// full reads for replay; anything else drops node bookkeeping.
-        /// </summary>
-        private void LinkDependencies(GetterMemoEntry entry, bool node, IdBuffer? replayReads, List<DependencyEdge>? deps)
+        private void LinkDependencies(GetterMemoEntry entry, bool node, List<DependencyEdge>? deps)
         {
             entry.depGeneration++;
-            entry.replayStale = false;
             entry.node = node;
             entry.suspect = false;
-            if (entry.replayReads is { } old && !ReferenceEquals(old, replayReads))
-                ReturnReadList(old);
-            entry.replayReads = null;
-            DropReplayGridReads(entry);
-            entry.deps = null;
-            if (!node)
-            {
-                if (replayReads is not null)
-                    ReturnReadList(replayReads);
-                return;
-            }
-            entry.replayReads = replayReads;
+            ReleaseReplay(entry);
             entry.deps = deps;
-            if (deps is null)
+            entry.replayStale = deps != null;
+            entry.dependsOnGrid = false;
+            if (deps == null)
                 return;
-            for (int i = 0; i < deps.Count; i++)
-                AddDependent(deps[i].entry, entry);
+            foreach (var edge in deps)
+            {
+                entry.dependsOnGrid |= edge.entry.readsGrid;
+                AddDependent(edge.entry, entry);
+            }
         }
 
         // Relinking leaves a dependent's older links in its nodes' lists,
@@ -514,47 +498,64 @@ namespace NeoCompose.Runtime
             entry.replayStale = true;
             // A pending grid change must block even direct readers as soon
             // as an input first starts querying a grid.
-            if (gainedGrid && !entry.readsGrid && entry.key.kind == DependentKind.Getter)
-                RefreshReplay(entry);
+            entry.dependsOnGrid |= gainedGrid;
             return true;
         }
 
         private void RefreshReplay(GetterMemoEntry entry)
         {
             entry.replayStale = false;
-            var deps = entry.deps;
             IdBuffer replay = RentReadList();
             if (entry.reads is { } own)
                 replay.AddRange(own);
             GridReadBuffer? replayGrid = null;
-            if (deps is not null)
+            if (entry.gridReads != null)
             {
-                for (int i = 0; i < deps.Count; i++)
-                {
-                    GetterMemoEntry dep = deps[i].entry;
-                    if (dep.replayStale)
-                        RefreshReplay(dep);
-                    if ((dep.replayReads ?? dep.reads) is { } depReads)
-                        replay.AddRange(depReads);
-                    if ((dep.replayGridReads ?? dep.gridReads) is { } depGrid)
-                    {
-                        if (replayGrid is null)
-                        {
-                            replayGrid = RentGridReads();
-                            if (entry.gridReads is { } ownGrid)
-                                replayGrid.AddRange(ownGrid);
-                        }
-                        replayGrid.AddRange(depGrid);
-                    }
-                }
+                replayGrid = RentGridReads();
+                replayGrid.AddRange(entry.gridReads);
             }
-            KeepDistinct(replay);
-            replayGrid?.KeepDistinct(distinctGridReads);
+            if (entry.deps != null)
+                AppendDependencies(entry.deps, replay, ref replayGrid);
             if (entry.replayReads is { } old)
                 ReturnReadList(old);
             entry.replayReads = replay;
             DropReplayGridReads(entry);
             entry.replayGridReads = replayGrid;
+        }
+
+        private long replayPass;
+        private void AppendDependencies(List<DependencyEdge> deps, IdBuffer rows, ref GridReadBuffer? grid)
+        {
+            // Visit shared inputs once per consumer, without constructing
+            // a transitive buffer on every intermediate node.
+            Append(deps, ++replayPass, ref grid);
+            KeepDistinct(rows);
+            grid?.KeepDistinct(distinctGridReads);
+
+            void Append(List<DependencyEdge> edges, long pass, ref GridReadBuffer? cells)
+            {
+                foreach (var edge in edges)
+                {
+                    var input = edge.entry;
+                    if (input.visitedInReplay == pass)
+                        continue;
+                    input.visitedInReplay = pass;
+                    if (input.reads != null)
+                        rows.AddRange(input.reads);
+                    if (input.gridReads != null)
+                        (cells ??= RentGridReads()).AddRange(input.gridReads);
+                    if (input.deps != null)
+                        Append(input.deps, pass, ref cells);
+                }
+            }
+        }
+
+        private void ReleaseReplay(GetterMemoEntry entry)
+        {
+            if (entry.replayReads is { } old)
+                ReturnReadList(old);
+            entry.replayReads = null;
+            DropReplayGridReads(entry);
         }
 
         private void DropReplayGridReads(GetterMemoEntry entry)
@@ -600,7 +601,7 @@ namespace NeoCompose.Runtime
             IdBuffer? valueReads = getterValueReadCapture;
             HashSet<string>? constructed = getterConstructedRows;
             long captureId = getterCaptureId;
-            IdBuffer? own = getterOwnReadCapture;
+            bool edges = captureEdges;
             List<DependencyEdge>? deps = getterDepCapture;
             HashSet<string>? dependencyReads = capturedValueReads;
             getterReadCapture = null;
@@ -608,7 +609,7 @@ namespace NeoCompose.Runtime
             getterValueReadCapture = null;
             getterConstructedRows = null;
             getterCaptureId = 0;
-            getterOwnReadCapture = null;
+            captureEdges = false;
             getterDepCapture = null;
             capturedValueReads = null;
             try
@@ -629,7 +630,7 @@ namespace NeoCompose.Runtime
                 getterValueReadCapture = valueReads;
                 getterConstructedRows = constructed;
                 getterCaptureId = captureId;
-                getterOwnReadCapture = own;
+                captureEdges = edges;
                 getterDepCapture = deps;
                 capturedValueReads = dependencyReads;
             }

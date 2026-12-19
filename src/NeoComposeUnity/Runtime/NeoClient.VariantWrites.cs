@@ -75,32 +75,12 @@ namespace NeoCompose.Runtime
         {
             if (receiverId is null || !HasWorldKind(ResolveValueRow(receiverId)?.classId, "object"))
                 return null;
-            if (IndexedGridOf(receiverId, out _) is { } gridId
-                && gridLookupCaches[gridId] is { } cacheForGrid
-                && cacheForGrid.TryGetIndexedObject(receiverId, out _, out var placed))
-                return (cacheForGrid.Primitive, new HashSet<Vector2Int>(placed!.Value.Footprint));
-            var visited = new HashSet<string>();
-            string id = receiverId;
-            while (visited.Add(id))
-            {
-                if (ResolveValueRow(id) is ObjectMemberValue row
-                    && HasWorldKind(NeoGeneratedTypesSupport.ResolveClassValueClassId(this, id, row), "tileGrid"))
-                {
-                    var primitive = NeoReadOnlyTileGridPrimitive.Resolve(this, id);
-                    var cache = primitive.LookupCache;
-                    var layers = candidateReadPlan is null ? cache.Primitive : primitive;
-                    foreach (string layerId in layers.ResolveObjectLayerIds())
-                    {
-                        var record = cache.ObjectPlacement(layerId, receiverId);
-                        if (record is not null)
-                            return (primitive, new HashSet<Vector2Int>(record.Value.Footprint));
-                    }
-                }
-                if (!TryGetGridQueryParent(id, out string? parent, out _))
-                    break;
-                id = parent;
-            }
-            return null;
+            if (PlacementGridId(receiverId) is not { } gridId)
+                return null;
+            var primitive = NeoReadOnlyTileGridPrimitive.Resolve(this, gridId);
+            return primitive.LookupCache.TryResolveObject(receiverId, out _, out var placed)
+                ? (primitive, new HashSet<Vector2Int>(placed!.Value.Footprint))
+                : null;
         }
 
         internal bool DeferVariantAliasRetarget(NeoGeneratedClassValue value, ClassMember member,

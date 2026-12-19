@@ -423,8 +423,8 @@ namespace NeoCompose.Runtime
         private NeoWritePlan plan;
         // Whether anything has read the plan since the batch began staging
         // into it. Until then it holds nothing, and leaf writes stay out of
-        // it (HoldLeaf), oldest first: a script loop that writes a field and
-        // reads it back commits each one, and a plan costs more than the leaf.
+        // it (HoldLeaf). A short run can read its own rows without creating
+        // the plan's indexes or publishing a change.
         private bool planRead;
         private bool touchesGridRow;
         private List<HeldLeaf>? leaves;
@@ -436,9 +436,11 @@ namespace NeoCompose.Runtime
             internal readonly NeoValueOwnership Ownership;
             internal readonly MemberValue Row;
             internal readonly string? ChangedField;
+            internal readonly bool Component;
 
-            internal HeldLeaf(NeoValueOwnership ownership, MemberValue row, string? changedField)
+            internal HeldLeaf(NeoValueOwnership ownership, MemberValue row, string? changedField, bool component = false)
             {
+                Component = component;
                 Ownership = ownership;
                 Row = row;
                 ChangedField = changedField;
@@ -448,12 +450,15 @@ namespace NeoCompose.Runtime
         /// <summary>The leaves held outside the plan, which commit without it (<see cref="NeoClient.TryCommitHeldLeaves"/>).</summary>
         internal List<HeldLeaf>? HeldLeaves => leaves;
 
+        internal bool OnlyLeaves => !planRead && !HasCollections && !HasReleases && !HasAttachments
+            && requiredPublicationCallbacks == null && deferredCompletions == null;
+
         /// <summary>
         /// Stages a leaf <see cref="NeoClient.CanWriteLeaf"/> admitted, as
         /// <see cref="NeoWritePlan.SetLeaf"/> does. It joins the plan, in
         /// order, the first time anything reads the plan.
         /// </summary>
-        internal void HoldLeaf(NeoValueOwnership ownership, MemberValue row, string? changedField)
+        internal void HoldLeaf(NeoValueOwnership ownership, MemberValue row, string? changedField, bool component = false)
         {
             // A pending set removal is the plan's to observe.
             if (planRead || leaves is { Count: MaxHeldLeaves } || plan.Client.SetRemovals is not null)
@@ -471,12 +476,51 @@ namespace NeoCompose.Runtime
                 {
                     if (leaves[i].Ownership == ownership && leaves[i].Row.id == row.id)
                     {
-                        leaves[i] = new HeldLeaf(ownership, row, changedField);
+                        leaves[i] = new HeldLeaf(ownership, row, changedField, component && leaves[i].Component);
                         return;
                     }
                 }
             }
-            leaves.Add(new HeldLeaf(ownership, row, changedField));
+            leaves.Add(new HeldLeaf(ownership, row, changedField, component));
+        }
+
+        // Leaf replacements keep the id, type and containment edges. Only
+        // those rows can be read independently of validation and adoption.
+        internal MemberValue? Leaf(NeoValueOwnership ownership, string id)
+        {
+            if (planRead)
+                return plan.StagesOnlyLeaves ? plan.Rows.GetValueOrDefault((ownership, id)) : null;
+            if (leaves != null)
+                foreach (var leaf in leaves)
+                    if (leaf.Ownership == ownership && leaf.Row.id == id)
+                        return leaf.Row;
+            return null;
+        }
+
+        internal bool SuppliesLeaf(MemberValue row)
+        {
+            if (!Touches(row.id))
+                return false;
+            if (planRead)
+                return plan.StagesOnlyLeaves
+                    && (ReferenceEquals(Leaf(NeoValueOwnership.Save, row.id), row)
+                        || ReferenceEquals(Leaf(NeoValueOwnership.Session, row.id), row)
+                        || ReferenceEquals(Leaf(NeoValueOwnership.User, row.id), row));
+            if (leaves != null)
+                foreach (var leaf in leaves)
+                    if (ReferenceEquals(leaf.Row, row))
+                        return true;
+            return false;
+        }
+
+        internal bool HasPlacement => plan.PlacementGridId != null || plan.ObjectInsertion != null;
+
+        internal bool ChangesOwnership => HasCollections || HasReleases || HasAttachments || planRead && !plan.StagesOnlyLeaves;
+
+        internal void ObserveContainer(string? id)
+        {
+            if (id != null && plan.Client.HasGridInput(id))
+                GridDependent = true;
         }
 
         private void StageHeldLeaves()
@@ -485,7 +529,7 @@ namespace NeoCompose.Runtime
             List<HeldLeaf> held = leaves!;
             leaves = null;
             foreach (HeldLeaf leaf in held)
-                plan.StageHeldLeaf(leaf.Ownership, leaf.Row, leaf.ChangedField);
+                plan.SetLeaf(leaf.Ownership, leaf.Row, leaf.ChangedField, alreadyHeld: true);
             held.Clear();
             leaves = held;
         }
@@ -506,14 +550,9 @@ namespace NeoCompose.Runtime
             leaves ??= committed;
         }
 
-        // A cursor advancing over an index does not observe ordinary
-        // scalar edits. Reading a touched row still observes the batch.
-        internal bool GridNeedsRows()
-        {
-            if (HasAttachments || HasReleases)
-                return true;
-            return planRead && !plan.StagesOnlyLeaves || touchesGridRow;
-        }
+        // A layer that has not been built observes the rows it actually
+        // reads. A built layer only needs a barrier for its indexed inputs.
+        internal bool GridNeedsRows() => touchesGridRow;
 
         internal bool IsStaging => staging != 0;
 
@@ -871,6 +910,7 @@ namespace NeoCompose.Runtime
         internal void Release(NeoValueOwnership ownership, string id, Member? member, string parentId, bool tombstone = false)
         {
             Plan.Client.CaptureListenerMove(Plan, ownership, ownership, id, member, parentId);
+            ObserveContainer(parentId);
             (releases ??= new()).Add((ownership, id, member, parentId, tombstone));
             SetEntryParent(ownership, id, null, member is ListMember or DictionaryMember && Plan.Resolve(ownership, id) is { } row
                 ? new RemovalContext(Plan, ownership, row, member) : null);
@@ -892,6 +932,7 @@ namespace NeoCompose.Runtime
                     else
                         entries.Remove(key);
                 });
+            ObserveContainer(parentId);
             entries[key] = (parentId, context);
         }
 
@@ -1507,12 +1548,41 @@ namespace NeoCompose.Runtime
         private NeoWriteBatch? CommittableScriptWrites =>
             scriptWriteBatch is { IsStaging: false } batch && commitsUnderScriptBatch == 0 ? batch : null;
 
+        private MemberValue? PendingLeaf(string id, NeoValueOwnership? ownership = null, bool observe = true)
+        {
+            if (CommittableScriptWrites is not { } batch || !batch.Touches(id) || batch.HasCollection(id)
+                || candidateReadPlan != null || candidateReplay != null || isReplayingVirtualInstance
+                || SetRemovals != null || departedReads != DepartedReads.None || replayDefaultGraph != null)
+                return null;
+            MemberValue? row;
+            if (ownership is { } store)
+                row = batch.Leaf(store, id);
+            else
+            {
+                // Preserve overlay precedence even when the staged write
+                // belongs to a store below a committed shadow.
+                NeoValueNode? node = ValueNode(id);
+                row = batch.Leaf(NeoValueOwnership.Session, id) ?? node?.session
+                    ?? batch.Leaf(NeoValueOwnership.Save, id) ?? node?.save
+                    ?? batch.Leaf(NeoValueOwnership.User, id);
+                if (ReferenceEquals(row, node?.session) || ReferenceEquals(row, node?.save))
+                    return null;
+            }
+            if (observe && row != null)
+                NotePendingRead(id);
+            return row;
+        }
+
         /// <summary>Commits the held batch.</summary>
         internal void CommitScriptWrites()
         {
             if (CommittableScriptWrites is not { } batch)
                 return;
             scriptWriteBatch = null;
+            // A batch containing only held leaves needs no plan, including
+            // when it reaches the end of the script without an earlier read.
+            if (batch.OnlyLeaves && TryCommitHeldLeaves(batch))
+                return;
             Exception? failure = null;
             bool completed = false;
             try
@@ -1529,8 +1599,11 @@ namespace NeoCompose.Runtime
                 // A failed preparation never published its pending reads. A
                 // notification failure after installation is not a rollback.
                 if (!batch.Plan.Installed)
+                {
                     foreach (string id in batch.CollectionIds)
                         InvalidateGetterMemoForRow(id);
+                    InvalidatePendingReads(batch.Plan);
+                }
             }
             batch.FinishCommit(failure, completed || batch.Plan.Installed);
         }
@@ -1575,8 +1648,24 @@ namespace NeoCompose.Runtime
         {
             if (CommittableScriptWrites is not { } batch || TryCommitHeldLeaves(batch))
                 return;
+            if (batch.HasPlacement)
+            {
+                CommitScriptWrites();
+                return;
+            }
             if (batch.TakeRows() is NeoWritePlan rows)
-                CommitScriptPlan(rows);
+            {
+                try
+                {
+                    CommitScriptPlan(rows);
+                }
+                catch
+                {
+                    if (!rows.Installed)
+                        InvalidatePendingReads(rows);
+                    throw;
+                }
+            }
         }
 
         /// <summary>
@@ -1591,6 +1680,14 @@ namespace NeoCompose.Runtime
                 CommitScriptWrites();
             else
                 CommitScriptRows();
+        }
+
+        // A getter can have read staged scalars before validation failed.
+        // No publication will arrive to invalidate those provisional answers.
+        private void InvalidatePendingReads(NeoWritePlan plan)
+        {
+            foreach (var key in plan.Rows.Keys)
+                InvalidateGetterMemoForRow(key.id);
         }
 
         internal bool HasPendingScriptWrites => scriptWriteBatch is not null;
@@ -1618,7 +1715,7 @@ namespace NeoCompose.Runtime
         {
             if (CommittableScriptWrites is not { } batch)
                 return;
-            if (batch.GridDependent)
+            if (batch.GridDependent || batch.HasPlacement)
                 CommitScriptWrites();
             else if (batch.GridNeedsRows())
                 CommitScriptRows();

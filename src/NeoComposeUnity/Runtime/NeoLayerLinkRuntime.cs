@@ -119,13 +119,13 @@ namespace NeoCompose.Runtime
                 outcome = NeoPlacementOutcome.Success();
                 batch.Stage(_ =>
                 {
-                    using var read = ctx.client.ReadCandidate(batch.Plan);
                     outcome = ctx.client.TryPlaceLayerEntry(View(receiver, ctx), cell, View(value, ctx),
                         tile, preparedPlan: batch.Plan, aliasContext: ctx);
                     if (!outcome.Ok)
                         throw new RejectedPlacement(outcome);
                 });
-                ctx.client.CommitScriptWrites();
+                // Publish both ends of a transfer together when the grid
+                // is next observed or the outer execution finishes.
             }
             catch (RejectedPlacement rejected)
             {

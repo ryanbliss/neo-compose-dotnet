@@ -120,6 +120,15 @@ namespace NeoCompose.Runtime
         // Refreshed objects whose layers stayed built, reported once the commit publishes.
         private List<NeoValidatedObjectRefresh>? refreshedObjects;
 
+        internal bool TryResolveObject(string id, out string? layerId, out NeoObjectPlacementRecord? record)
+        {
+            if (TryGetIndexedObject(id, out layerId, out record))
+                return true;
+            layerId = primitive.PlacementGraph.Nodes.GetValueOrDefault(id)?.PlacementLayerId;
+            record = layerId == null ? null : ObjectPlacement(layerId, id);
+            return record != null;
+        }
+
         /// <summary>The built object layer index holding <paramref name="objectId"/>, building none.</summary>
         internal bool TryGetIndexedObject(string objectId, out string? layerId, out NeoObjectPlacementRecord? record)
         {

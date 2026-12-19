@@ -176,50 +176,23 @@ namespace NeoCompose.Runtime
                 placements.Remove(receiverId);
                 lastReceiverId = null;
             }
-            // Direct stored-row invocation may precede access through generated grid content.
-            // Resolve its owning grid once; subsequent calls use the placement/cache binding.
-            if (client.IndexedGridOf(receiverId, out _) is string gridId && contentByGrid.TryGetValue(gridId, out content)
-                && content.Primitive.LookupCache.TryGetIndexedObject(receiverId, out var layerId, out var found))
+            if (client.PlacementGridId(receiverId) is not { } gridId)
+                return null;
+            if (!contentByGrid.TryGetValue(gridId, out content))
             {
-                Bind(receiverId, gridId, layerId!, found!.Value.InstanceId);
-                var direct = BoundPlacement(receiverId)!;
-                if (HoldPlacement(direct, content))
-                    return Remember(receiverId, direct);
-                placements.Remove(receiverId);
+                if (client.ResolveValueRow(gridId)?.classId is not { } classId || !factories.TryGetValue(classId, out var factory))
+                    return null;
+                content = factory(client, gridId);
+                RegisterContent(content);
             }
-            string current = receiverId;
-            var visited = client.RentIdSet();
-            try
-            {
-                while (visited.Add(current))
-                {
-                    if (!client.TryGetValue(current, out MemberValue? row))
-                        break;
-                    if (row.classId is string classId && factories.TryGetValue(classId, out var factory))
-                    {
-                        content = contentByGrid.TryGetValue(current, out var existing) ? existing : factory(client, current);
-                        RegisterContent(content);
-                        foreach (var layer in content.ObjectLayersInOrder)
-                        {
-                            var placement = content.Primitive.LookupCache.ObjectPlacement(layer.LayerId, receiverId);
-                            if (placement is null)
-                                continue;
-                            Bind(receiverId, current, layer.LayerId, placement.Value.InstanceId);
-                            PlacementBinding bound = BoundPlacement(receiverId)!;
-                            HoldPlacement(bound, content);
-                            return Remember(receiverId, bound);
-                        }
-                        break;
-                    }
-                    if (!client.TryGetGridQueryParent(current, out string? parent, out _))
-                        break;
-                    current = parent;
-                }
-            }
-            finally
-            {
-                client.ReturnIdSet(visited);
-            }
+            var lookup = content.Primitive.LookupCache;
+            if (!lookup.TryResolveObject(receiverId, out var layerId, out var record))
+                return null;
+            Bind(receiverId, gridId, layerId!, record!.Value.InstanceId);
+            var resolved = BoundPlacement(receiverId)!;
+            if (HoldPlacement(resolved, content))
+                return Remember(receiverId, resolved);
+            placements.Remove(receiverId);
             return null;
         }
 
@@ -315,9 +288,6 @@ namespace NeoCompose.Runtime
         private const string GetObjectAreaId = "system_7ad477e2-be5b-4892-b9ba-2a2f2476988d";
         private const string GetTileAreaId = "system_a92b0911-8e7e-48ef-a12e-f3c55c33f64b";
         private const string NeoTileGridClassId = "system_b78f7f1d-f63c-4abb-ae65-852e69246534";
-        // P114 §3. Far past any world tree; ends a corrupt cycle without a visited set.
-        private const int MaxAreaDepth = 256;
-
         /// <summary>Whether <paramref name="memberId"/> is a grid query this class answers.</summary>
         internal static bool Handles(string memberId) => memberId is
             ObjectGridCellId or TileGridCellId or GetCellId or GetObjectsId or GetObjectsAtOffsetsId or GetTileId or GetTilesId or GetObjectAreaId or GetTileAreaId
@@ -445,8 +415,7 @@ namespace NeoCompose.Runtime
         internal static bool IsAreaQuery(string id) => id is GetObjectAreaId or GetTileAreaId;
         internal object? Area(string? receiverId, TypeInfo[]? types, NSGetterEvaluator.Context ctx)
         {
-            // This climb only reads rows. It never needs to flush pending grid writes.
-            if (receiverId is null || AreaOf(receiverId) is not string areaId)
+            if (receiverId is null || client.OwningGrid(receiverId) is not string areaId)
                 return null;
             if (!ReferenceEquals(areaId, areaNode?.id))
                 areaNode = null;
@@ -719,38 +688,6 @@ namespace NeoCompose.Runtime
                 RegisterContent(content);
             }
             return content;
-        }
-
-        /// <summary>
-        /// P114 §3. The nearest tile grid that owns <paramref name="valueId"/>,
-        /// or null. Notes the receiver and every owner it reaches except an
-        /// unordered list: an entry's stamp is its edge, and reading the list
-        /// would drop the getter whenever its layer spawns or despawns.
-        /// </summary>
-        private string? AreaOf(string valueId)
-        {
-            if (client.IndexedGridOf(valueId, out _) is string grid)
-                return grid;
-            client.NoteRowRead(valueId);
-            string current = valueId;
-            bool stamped = false;
-            for (int depth = 0; depth < MaxAreaDepth; depth++)
-            {
-                // A stamp names an unordered list, which is never a grid.
-                if (!stamped)
-                {
-                    if (!client.TryGetValue(current, out MemberValue? row))
-                        return null;
-                    if (row is not ArrayMemberValue && client.HasWorldKind(ClassIdOf(current, row), "tileGrid"))
-                        return current;
-                }
-                if (!client.TryGetGridQueryParent(current, out string? parent, out stamped))
-                    return null;
-                if (!stamped)
-                    client.NoteRowRead(parent);
-                current = parent;
-            }
-            return null;
         }
 
         /// <summary>A row's class: its stamp, else its placing member's (P75 virtual rows).</summary>

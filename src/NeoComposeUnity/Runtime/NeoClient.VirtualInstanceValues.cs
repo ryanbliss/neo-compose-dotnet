@@ -988,6 +988,8 @@ namespace NeoCompose.Runtime
             virtualPlacementsVersion++;
             virtualLookupBindingsByMember.Clear();
             membershipSnapshots.Clear();
+            foreach (var save in attachedSaveClients)
+                save.membershipSnapshots.Clear();
             virtualEntriesByContainer.Clear();
             virtualContainerByRow.Clear();
             virtualValueIdsByRoot.Clear();
@@ -2597,8 +2599,9 @@ namespace NeoCompose.Runtime
                     node.EnsureListChildren(ids.Count);
                     childPaths = IndexedChildPaths(path);
                 }
-                for (int index = 0; index < ids.Count; index++)
-                    node.listChildren.Add(IndexedChild(ids[index], entry, index));
+                int entryIndex = 0;
+                foreach (var id in ids)
+                    node.listChildren.Add(IndexedChild(id, entry, entryIndex++));
             }
             else if (payloadMember is DictionaryMember dictionary && row is ObjectMemberValue entries)
             {
@@ -4031,13 +4034,14 @@ namespace NeoCompose.Runtime
                         EvictSharedEvaluationRow(valueId);
                     if (!dropped)
                         SyncVirtualValueNode(removed.node, null, default);
+                    membershipSnapshots.Remove(valueId);
                     if (removed.row is not { containerId: null } && virtualContainerByRow.Count != 0 && virtualContainerByRow.Remove(valueId, out string? containerId))
                     {
                         if (virtualEntriesByContainer.TryGetValue(
                                 containerId,
                                 out HashSet<string>? entries))
                         {
-                            membershipSnapshots.Remove(containerId);
+                            ChangeMembership(containerId, valueId);
                             entries.Remove(valueId);
                             if (entries.Count == 0)
                                 virtualEntriesByContainer.Remove(containerId);

@@ -505,15 +505,16 @@ namespace NeoCompose.Runtime
             }
             NeoClient.GetterCaptureFrame enclosing = client.BeginGetterReadCapture();
             T value;
-            NeoClient.GetterCaptureFrame capture;
             try
             {
                 value = ReadReferenceThrough<T>(client, reference);
             }
-            finally
+            catch
             {
-                capture = client.EndGetterReadCapture(enclosing);
+                client.RecycleGetterCapture(client.EndGetterReadCapture(enclosing));
+                throw;
             }
+            var capture = client.EndGetterReadCapture(enclosing);
             client.MemoizeGetter(key, value, null, capture);
             return value;
         }

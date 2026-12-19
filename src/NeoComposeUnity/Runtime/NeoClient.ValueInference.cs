@@ -66,6 +66,27 @@ namespace NeoCompose.Runtime
             candidateReplay?.CollectParents(childId, candidates);
         }
 
+        // Reuse the owner index only for the exact published row. A staged
+        // replacement can have the same id but different entries.
+        private bool ArrayHolds(ArrayMemberValue array, string child)
+        {
+            if (array.value is not { } entries)
+                return false;
+            if (entries.Length > 16 && array.comparer == null)
+            {
+                string id = array.id;
+                if (ReferenceEquals(array, saveData.values.GetValueOrDefault(id)))
+                    return HasPlacementParent(IndexedPlacementParents(NeoValueOwnership.Save, child), id);
+                if (ReferenceEquals(array, sessionData.values.GetValueOrDefault(id)))
+                    return HasPlacementParent(IndexedPlacementParents(NeoValueOwnership.Session, child), id);
+                if (ReferenceEquals(array, userSource.userData.values.GetValueOrDefault(id)))
+                    return HasPlacementParent(IndexedPlacementParents(NeoValueOwnership.User, child), id);
+                if (ReferenceEquals(array, data.values.GetValueOrDefault(id)))
+                    return HasIndexedChildReference(id, array, ResolveAuthoredOwnership(id, array), child);
+            }
+            return Array.IndexOf(entries, child) >= 0;
+        }
+
         /// <summary>Whether an indexed parent places the row through a field or collection entry.</summary>
         internal bool HasFieldOrEntryPlacementParent(string childId)
         {
@@ -113,7 +134,7 @@ namespace NeoCompose.Runtime
                 && (parent is ObjectMemberValue obj && (obj.StoresChild(childId)
                         || obj.HasField(childId) && TryInferMemberForValueId(parentId, out Member? owner)
                             && TryResolveDictionaryKeyMember(owner, parent) is not null)
-                    || parent is ArrayMemberValue { value: { } entries } && Array.IndexOf(entries, childId) >= 0);
+                    || parent is ArrayMemberValue array && ArrayHolds(array, childId));
         }
 
         // During a full replay most children have only authored parents.

@@ -124,7 +124,7 @@ namespace NeoCompose.Runtime
         /// <param name="node">The caller's node for <paramref name="next"/>'s id, if it holds one; on success, its live node.</param>
         internal bool CanWriteStructuredLeaf(NeoValueOwnership ownership, MemberValue next, ref NeoValueNode? node, bool unchanged = false)
         {
-            if (scriptWriteBatch?.Touches(next.id) == true)
+            if (scriptWriteBatch?.Touches(next.id) == true && PendingLeaf(next.id, ownership, observe: false) == null)
                 ObserveScriptWrites(next.id);
             if (!CanWriteLeaf(ownership, next, null, ref node))
                 return false;
@@ -140,11 +140,16 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// Stores a field write <see cref="CanWriteStructuredLeaf"/> admitted.
-        /// It commits now even while a script batch is held, as the plan it
-        /// replaces did, and names no changed field, as that plan did not.
+        /// Component edits share the scalar overlay. The next component
+        /// reads the entire staged row, including previous component edits.
         /// </summary>
-        internal void WriteStructuredLeaf(NeoValueOwnership ownership, MemberValue next, NeoValueNode node) =>
-            WriteLeafNow(ownership, next, null, node);
+        internal void WriteStructuredLeaf(NeoValueOwnership ownership, MemberValue next, NeoValueNode node)
+        {
+            if (ScriptWriteBatch(next.id) is { } batch)
+                batch.HoldLeaf(ownership, next, null, component: true);
+            else
+                WriteLeafNow(ownership, next, null, node);
+        }
 
         // Structured writes can change a tile or transform before its grid
         // is built. Their owner is a direct edge. Other inputs (such as
@@ -433,8 +438,10 @@ namespace NeoCompose.Runtime
             {
                 SavedValueScope? mutableScope = TakeMutableWriteScope();
                 bool recordListeners = hasListenerSources;
+                bool publishPlan = plan != null;
                 for (int i = 0; i < leaves.Count; i++)
                 {
+                    publishPlan |= !leaves[i].Component;
                     NeoValueOwnership ownership = leaves[i].Ownership;
                     MemberValue next = leaves[i].Row;
                     if (nestedConstructedRows is not null && nestedConstructedRows.TryGetValue(next.id, out var producer))
@@ -468,16 +475,17 @@ namespace NeoCompose.Runtime
                     RecordListenerRow(row.scope, row.before, row.after);
                 HoldGetterChanges();
                 held = true;
-                InvalidateGetterMemoForRows(changed);
-                // These leaves are what a plan would have committed, so they
-                // publish as one. Only a subscriber pays for the empty plan.
-                if (OnWritableValuesPublished is { } published)
+                InvalidateGetterMemoForRows(changed, heldByScript, plan);
+                // Component edits publish their rows. A whole-value edit or
+                // an actual plan also publishes the batch once.
+                if (publishPlan && OnWritableValuesPublished is { } published)
                     published(changed, plan ?? new NeoWritePlan(this));
                 plan?.NotifyCommitted();
                 // A plan's commit callbacks run here; a replacement's run below, as it always has.
                 if (!replacement)
                     committed?.Run();
-                OnWritableValuesChanged?.Invoke(changed);
+                if (publishPlan)
+                    OnWritableValuesChanged?.Invoke(changed);
                 if (replacement)
                 {
                     // As a plan's callbacks run: the replacement is recorded even when the callback fails.
