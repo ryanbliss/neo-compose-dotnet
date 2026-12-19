@@ -49,16 +49,31 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 if (memo.index == null && (memo.keys == null || memo.keyType?.Head?.Type != MemberKind.String))
                     return ResolveMemoizedCollection(memo, ctx);
-                if (info.args[0] is KeyOfPointer field
-                    && (!scope.TryGetValue("__this__", out var receiver)
-                        || StoredFieldOnThis(field, FindRowClassIdByReference(receiver, ctx), ctx.client)
-                            is not StringMember { Modifier: not NeoMemberModifierKind.Static }))
-                    return ResolveMemoizedCollection(memo, ctx);
-                // The cached receiver is available. If its selected entry
-                // has expired, keep the evaluated key for the retry.
-                Key = EvalPointer(info.args[0], scope, ctx);
-                Probed = true;
-                if (Key is not string text)
+                // If a selected entry has expired, keep the key for the retry.
+                string? text;
+                if (info.args[0] is KeyOfPointer field)
+                {
+                    // Only a stored string can bypass ordinary argument evaluation.
+                    // In particular, never run an accessor before a possible retry.
+                    try
+                    {
+                        text = TryReadOwnLocal(field.keyOf.pointer, scope, ctx, out var receiver)
+                            && TryReadCurrentField(receiver, field.keyOf, ctx, out var value) ? value as string : null;
+                    }
+                    catch (Exception error) when (ctx.trace.Attach(error, field.source))
+                    {
+                        throw;
+                    }
+                    Key = text;
+                    Probed = text != null;
+                }
+                else
+                {
+                    Key = EvalPointer(info.args[0], scope, ctx);
+                    text = Key as string;
+                    Probed = true;
+                }
+                if (text == null)
                     return ResolveMemoizedCollection(memo, ctx);
                 // Only default string equality can produce this index.
                 int slot = memo.index != null
@@ -85,7 +100,7 @@ namespace NeoCompose.Runtime.NeoScript
                     && info.target.typeInfo is CollectionTypeInfo { type: MemberKind.Dictionary, keyTypeInfo: null or { type: MemberKind.String } }
                     && info.op is "GetValueOrDefault" or "ContainsKey" or "TryGetValue"
                     && info.args is { Length: > 0 } && (info.args[0] is ValuePointer or VariablePointer
-                        || info.args[0] is KeyOfPointer fieldKey && IsThis(fieldKey.keyOf.pointer)))
+                        || info.args[0] is KeyOfPointer { keyOf.pointer: VariablePointer }))
                 {
                     lookup = DictionaryLookup.Rent(info, scope);
                     collection = EvaluateConsumedGetter(getter, scope, ctx, lookup);

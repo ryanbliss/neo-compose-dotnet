@@ -6184,17 +6184,22 @@ namespace NeoCompose.Runtime.NeoScript
                 else
                     receiver = EvalPointer(keyOf.pointer, scope, ctx);
             }
-            // A current memo already is the object the full receiver path
-            // would unwrap. Keep one dispatch check for both paths.
-            if (receiver is NeoObjectRecord { reference: { } row } obj
+            return TryReadCurrentField(receiver, keyOf, ctx, out var stored)
+                ? stored : OtherKey(receiver, keyOf, scope, ctx, optional, declaredMember);
+        }
+
+        // Read a previously resolved storage slot only while the record still
+        // represents the current row in this context. No accessor dispatch.
+        private static bool TryReadCurrentField(object? receiver, KeyOf keyOf, Context ctx, out object? stored)
+        {
+            stored = null;
+            return receiver is NeoObjectRecord { reference: { } row } obj
                 && keyOf.key is ValuePointer { primitiveResolved: true } literal
                 && keyOf.resolvedMembers != null && ReferenceEquals(obj.referenceIndex, ctx.rowReverseIndex)
                 && SameId(obj.valueId, row.valueId) && obj.valueOwnership == row.ownership
                 && ReferenceEquals(obj.Source, ctx.client.ReadReplayReference(row.valueId, ref row.node, row.ownership))
                 && ReferenceEquals(obj, UnwrapMemo.Find(row.node, obj.Source, ctx, row.ownership, row.member?.id)?.Value)
-                && TryReadStoredField(obj, row, obj.Source, keyOf, literal.primitive, ctx, out var stored))
-                return stored;
-            return OtherKey(receiver, keyOf, scope, ctx, optional, declaredMember);
+                && TryReadStoredField(obj, row, obj.Source, keyOf, literal.primitive, ctx, out stored);
         }
 
         private static object? OtherKey(object? receiver, KeyOf keyOf, NeoScriptScope scope, Context ctx, bool optional, bool declaredMember)

@@ -1493,16 +1493,35 @@ namespace NeoCompose.Tests
                     },
                 };
                 data.members["member-echo"] = Getter("member-echo", "Echo", literal, returnType: outer);
+                data.members["key-base"] = new StringMember { id = "key-base", name = "Key", kind = MemberKind.String, projectId = ProjectId };
+                data.members["key-override"] = new StringMember
+                {
+                    id = "key-override",
+                    name = "Key",
+                    kind = MemberKind.String,
+                    projectId = ProjectId,
+                    extendsMemberId = "key-base",
+                };
+                data.classes["class-watcher"].schema["Key"] = "key-base";
+                data.classes["class-loud-watcher"].schema["Key"] = "key-override";
+                data.values["key-row"] = new StringMemberValue { id = "key-row", value = "a", neoLocalizationMode = NeoStringLocalizationMode.Literal };
+                data.values["key-object"] = ObjectValue("key-object", "class-loud-watcher", ("Key", "key-row"));
+                data.classes["class-computed-key"] = Class("class-computed-key", "class-watcher", ("Key", "key-getter"));
+                data.members["key-getter"] = Getter("key-getter", "Key", Key("a"), extendsMemberId: "key-base", returnType: text);
+                data.values["computed-key"] = ObjectValue("computed-key", "class-computed-key");
             });
             var ctx = fixture.client.CreateGetterContext(NeoValueOwnership.Save);
-            var scope = new NeoScriptScope(0);
+            var scope = new NeoScriptScope(new NeoScriptScopeLayout(new[] { Parameter("other") }, Array.Empty<Instruction>()));
+            var other = new VariablePointer { type = PointerKind.Variable, variableId = "other" };
+            var field = KeyOf(other, "Key");
+            field.memberId = "key-base";
             var getter = new CallGetterPointer
             {
                 type = PointerKind.CallGetter,
                 memberId = "member-echo",
                 receiver = CallReceiver.Instance(new ReferencePointer { type = PointerKind.Reference, valueId = "value-watcher" }),
             };
-            object? Read(string key, string op = "GetValueOrDefault") => NSGetterEvaluator.EvaluatePointer(new FunctionPointer
+            object? Read(string key, string op = "GetValueOrDefault", Pointer? argument = null) => NSGetterEvaluator.EvaluatePointer(new FunctionPointer
             {
                 type = PointerKind.Function,
                 function = new CollectionBuiltinFunction
@@ -1512,7 +1531,7 @@ namespace NeoCompose.Tests
                     {
                         op = op,
                         target = new WriteTarget { pointer = getter, typeInfo = outer },
-                        args = new[] { OuterKey(key) },
+                        args = new[] { argument ?? OuterKey(key) },
                     },
                 },
             }, scope, ctx);
@@ -1532,10 +1551,35 @@ namespace NeoCompose.Tests
                 var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "value-watcher", "member-echo", NeoValueOwnership.Save);
                 var memo = fixture.client.FindMemoizedGetter(key, out _)!.list!;
                 memo.entries![0] = new NSGetterEvaluator.RowReference("missing-value", NeoValueOwnership.Save);
+                object? Receiver(string id) => NSGetterEvaluator.EvaluatePointer(
+                    new ReferencePointer { type = PointerKind.Reference, valueId = id }, scope, ctx);
+                scope["other"] = Receiver("key-object");
+                // Warm the local slot. Its actual class supplies a stored
+                // override of the declaration named by the key expression.
+                Assert.AreEqual("a", NSGetterEvaluator.EvaluatePointer(field, scope, ctx));
+                Assert.IsTrue((bool)Read("a", "ContainsKey", field)!);
+                Assert.AreSame(memo, fixture.client.FindMemoizedGetter(key, out _)!.list);
                 Assert.IsTrue((bool)Read("a", "ContainsKey")!);
                 Assert.AreSame(memo, fixture.client.FindMemoizedGetter(key, out _)!.list);
                 Assert.That(((RuntimeDictionary)Read("a")!)["n"], Is.EqualTo(4));
                 Assert.AreNotSame(memo, fixture.client.FindMemoizedGetter(key, out _)!.list);
+
+                // An inherited local or a computed override must evaluate in
+                // normal argument order. The expired entry forces a full read.
+                void ExpectFullRead()
+                {
+                    var before = fixture.client.FindMemoizedGetter(key, out _)!.list!;
+                    before.entries![0] = new NSGetterEvaluator.RowReference("missing-value", NeoValueOwnership.Save);
+                    Assert.IsTrue((bool)Read("a", "ContainsKey", field)!);
+                    Assert.AreNotSame(before, fixture.client.FindMemoizedGetter(key, out _)!.list);
+                }
+                var parent = scope;
+                scope = parent.CreateChild();
+                ExpectFullRead();
+                scope = parent;
+                scope["other"] = Receiver("computed-key");
+                Assert.AreEqual("a", NSGetterEvaluator.EvaluatePointer(field, scope, ctx));
+                ExpectFullRead();
             }
             fixture.WriteLeft(9);
             Assert.That(((RuntimeDictionary)Read("a")!)["n"], Is.EqualTo(9));
