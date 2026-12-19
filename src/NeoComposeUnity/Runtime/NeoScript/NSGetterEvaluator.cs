@@ -1131,7 +1131,7 @@ namespace NeoCompose.Runtime.NeoScript
                 (collectionRows ??= new CollectionRowCache()).Find(collection, rowReverseIndex);
 
             /// <summary>The detached slot a list aliases, or null.</summary>
-            internal NeoGeneratedTypesSupport.DetachedArrayOrigin? ArrayDetachedOrigin(object?[] array) =>
+            internal NeoGeneratedTypesSupport.DetachedCollectionOrigin? ArrayDetachedOrigin(object?[] array) =>
                 (collectionRows ??= new CollectionRowCache()).Detached(array, rowReverseIndex);
 
             /// <summary>
@@ -1887,7 +1887,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 internal object? collection;
                 internal RowReference? row;
-                internal NeoGeneratedTypesSupport.DetachedArrayOrigin? detached;
+                internal NeoGeneratedTypesSupport.DetachedCollectionOrigin? detached;
                 internal int epoch;
                 internal bool detachedKnown;
             }
@@ -1913,14 +1913,14 @@ namespace NeoCompose.Runtime.NeoScript
                 entry.epoch = CollectionAliasEpoch;
             }
 
-            internal NeoGeneratedTypesSupport.DetachedArrayOrigin? Detached(
+            internal NeoGeneratedTypesSupport.DetachedCollectionOrigin? Detached(
                 object?[] array,
                 RowReferences index)
             {
                 ref Entry entry = ref Slot(array, index);
                 if (!entry.detachedKnown)
                 {
-                    NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(array, out entry.detached);
+                    NeoGeneratedTypesSupport.TryGetDetachedCollectionOrigin(array, out entry.detached);
                     entry.detachedKnown = true;
                 }
                 return entry.detached;
@@ -3417,7 +3417,7 @@ namespace NeoCompose.Runtime.NeoScript
                     return UnwrapCached(listRow, ctx, listRef.ownership, listRef.member, listRef.node);
                 }
                 if (ctx.ArrayDetachedOrigin(entries) is { } detachedArray)
-                    return ReadDetachedArrayAlias(detachedArray, ctx) ?? v;
+                    return ReadDetachedCollectionAlias(detachedArray, ctx) ?? v;
                 if (listRef is null)
                     scope.RememberListAlias(vrp, entries, ctx.rowReverseIndex, epoch, null);
             }
@@ -6171,9 +6171,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (!IsSettled(receiver, ctx))
                     receiver = EvalPointer(keyOf.pointer, scope, ctx);
             }
-            else if (ctx.client.PendingScriptWrites is { HasCollections: true } batch
-                && keyOf.pendingUnreachedShape != batch.Shape
-                && MayReachPending(keyOf, batch, scope, ctx))
+            else if (ctx.client.PendingScriptWrites is { HasCollections: true })
             {
                 if (EvalPendingCollection(keyOf.pointer, PendingRead.Entry, scope, ctx, out receiver) is { } pending)
                     return ReadPendingEntry(pending, keyOf.key, scope, ctx);
@@ -6674,7 +6672,7 @@ namespace NeoCompose.Runtime.NeoScript
                 // A detached field owns the live slot even when capturing
                 // the list also registered its original array as a local.
                 if (ctx.ArrayDetachedOrigin(array) is { } origin)
-                    return ReadDetachedArrayAlias(origin, ctx);
+                    return ReadDetachedCollectionAlias(origin, ctx);
                 return runtimeLists.Find(array) is { reference: null } local ? local.Snapshot() : array;
             }
             if (value is IDictionary<string, object?> and not NeoScriptObject
@@ -6729,61 +6727,6 @@ namespace NeoCompose.Runtime.NeoScript
             out object? entry) =>
             FindPending(pointer, PendingRead.Target, scope, ctx, evaluate: false, out entry, out receiver, out owner);
 
-        /// <summary>
-        /// Whether <paramref name="pointer"/> may name a pending collection
-        /// or an entry of one, decided from its shape: a read that can't
-        /// takes the ordinary path, which costs what it costs with no batch.
-        /// </summary>
-        private static bool MayReachPending(KeyOf site, NeoWriteBatch batch, NeoScriptScope scope, Context ctx)
-        {
-            // Constant keys off a root reference reach the same rows each
-            // time, so the site remembers the batch shape that proved it can't.
-            bool constant = true;
-            KeyOf keyOf = site;
-            while (true)
-            {
-                // An index reaches an entry, pending only as its list is,
-                // unless an entry is itself a pending collection.
-                Pointer key = keyOf.key;
-                if (key is ValuePointer { primitiveIsNumber: true })
-                {
-                    if (batch.HasUnkeyedMembers)
-                        return true;
-                }
-                else if (key is ValuePointer)
-                {
-                    if (batch.HasUnkeyedMembers || EvalPointer(key, scope, ctx) is not string field || batch.IsFieldKey(field))
-                        return true;
-                }
-                else if (key is VariablePointer variable && scope.TryReadNumber(variable, out _))
-                {
-                    if (batch.HasUnkeyedMembers)
-                        return true;
-                    constant = false;
-                }
-                else
-                    return true;
-                switch (keyOf.pointer)
-                {
-                    case KeyOfPointer receiver:
-                        keyOf = receiver.keyOf;
-                        continue;
-                    case ReferencePointer reference:
-                        if (batch.HasCollection(reference.valueId))
-                            return true;
-                        // So does every receiver along it.
-                        for (KeyOf? proven = constant ? site : null; proven is not null; proven = (proven.pointer as KeyOfPointer)?.keyOf)
-                            proven.pendingUnreachedShape = batch.Shape;
-                        return false;
-                    case VariablePointer:
-                    case StaticMemberPointer:
-                        return true;
-                    default:
-                        return false;
-                }
-            }
-        }
-
         /// <summary>The pending collection at root reference <paramref name="valueId"/>.</summary>
         internal static NeoWriteBatch.PendingCollection? PendingReference(NeoWriteBatch batch, string valueId, Context ctx) =>
             batch.HasCollection(valueId) ? batch.Collection(ResolveOwnershipForValueId(ctx, valueId), valueId) : null;
@@ -6829,7 +6772,7 @@ namespace NeoCompose.Runtime.NeoScript
                 batch = live;
                 if (keyOf.keyOf.key is ValuePointer
                     && EvalPointer(keyOf.keyOf.key, scope, ctx) is string key
-                    && StoredMemberId(batch, receiver, key, ctx, out NeoValueOwnership memberOwnership) is string memberId
+                    && StoredMemberId(receiver, key, ctx, out NeoValueOwnership memberOwnership) is string memberId
                     && Answers(batch, memberOwnership, memberId, read) is { } member)
                 {
                     value = null;
@@ -6930,7 +6873,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// no pending collection can be a member of <paramref name="receiver"/>.
         /// </summary>
         private static string? StoredMemberId(
-            NeoWriteBatch batch, object? receiver, string key, Context ctx, out NeoValueOwnership ownership)
+            object? receiver, string key, Context ctx, out NeoValueOwnership ownership)
         {
             // A member lives in its receiver's store. A detached receiver
             // has no stored fields until it is attached.
@@ -6947,14 +6890,17 @@ namespace NeoCompose.Runtime.NeoScript
                 return null;
             }
             ownership = reference?.ownership ?? ResolveOwnershipForValueId(ctx, receiverId!);
-            if (batch.PendingField(ownership, receiverId!, key) is { } pending)
-                return pending;
-            return batch.MayParent(ownership, receiverId!)
-                && ctx.client.TryGetOverlaidValue(ownership, receiverId!, out MemberValue? receiverRow)
-                && receiverRow is ObjectMemberValue { value: { } fields }
-                && fields.TryGetValue(key, out string? memberId)
-                    ? memberId
-                    : null;
+            // The receiver already indexes the field by key. Look up its
+            // pending row by id, just like a variable or a static binding.
+            if (ctx.client.TryGetOverlaidValue(ownership, receiverId!, out MemberValue? receiverRow)
+                && receiverRow is ObjectMemberValue row)
+            {
+                if (row.StoredFieldId(key, expand: false) is string id)
+                    return id;
+                if (row.classId is not null && ctx.client.TryGetVirtualClassChildValueId(receiverId!, key, out string? child))
+                    return child;
+            }
+            return null;
         }
 
         /// <summary>The pending collection at <paramref name="id"/> when it answers <paramref name="read"/>.</summary>
@@ -12628,7 +12574,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         // Stored aliases share the stamp on their node, even when its
         // CLR array changes. Only locals need a separate identity table.
-        private static readonly NeoWeakTable<object, CollectionVersion> CollectionVersions = new();
+        private static readonly ConditionalWeakTable<object, CollectionVersion> CollectionVersions = new();
 
         internal sealed class CollectionVersion
         {
@@ -14402,14 +14348,8 @@ namespace NeoCompose.Runtime.NeoScript
             string rowId, NeoValueOwnership ownership, Context ctx)
         {
             RowKey rowKey = RowCacheRowKey(ownership, rowId);
-            if (!ctx.rowUnwrapCache.TryGetValue(rowKey, out RowViews keys))
+            if (!ctx.rowUnwrapCache.Remove(rowKey))
                 return;
-            for (int i = 0; i < keys.Count; i++)
-            {
-                if (keys[i].value is { } evicted)
-                    ForgetRecentCollection(evicted, ctx.client);
-            }
-            ctx.rowUnwrapCache.Remove(rowKey);
             UnwrapMemo.Forget(ctx, rowId);
             // Existing aliases keep their reverse provenance and resolve the
             // current membership the next time a variable is evaluated.
@@ -14472,11 +14412,6 @@ namespace NeoCompose.Runtime.NeoScript
                     if (cached is object?[] array && runtimeLists.Find(array) is null
                         && ctx.TryRowReference(array, out var evicted))
                         ctx.BuiltRowAliases?.Settle(array, evicted);
-                    // As in InvalidateCachedCollection: a weak table's recent
-                    // slot must not keep the evicted view alive, or every later
-                    // write to this row patches it again as a live alias.
-                    if (cached is not null)
-                        ForgetRecentCollection(cached, ctx.client);
                     // Keep reverse provenance for existing locals/arguments even
                     // when a fixed-size CLR shape (notably object[]) cannot be
                     // patched in place. A future row read materializes a fresh
@@ -16442,7 +16377,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             internal object?[]? entries;
             internal JsonMember? entryMember;
-            internal NeoGeneratedTypesSupport.DetachedArrayOrigin? detached;
+            internal NeoGeneratedTypesSupport.DetachedCollectionOrigin? detached;
             internal RowReference? row;
             internal string[]? keys;
             internal TypeBinding? keyType;
@@ -16462,7 +16397,7 @@ namespace NeoCompose.Runtime.NeoScript
 
             MemoizedCollection? Capture(object source)
             {
-                if (source is object?[] array && NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(array, out var origin))
+                if (source is object?[] or RuntimeDictionary or RuntimeSet && NeoGeneratedTypesSupport.TryGetDetachedCollectionOrigin(source, out var origin))
                 {
                     origin!.owner.ShareGetterResult();
                     ctx.client.ReadOwnResult(in capture, origin.owner);
@@ -16559,7 +16494,7 @@ namespace NeoCompose.Runtime.NeoScript
         internal static object? ResolveMemoizedCollection(MemoizedCollection memo, Context ctx, CollectionSnapshot? consumer = null)
         {
             if (memo.detached is { } detached)
-                return ReadDetachedArrayAlias(detached, ctx);
+                return ReadDetachedCollectionAlias(detached, ctx);
             if (memo.row is { } rowRef)
                 return ctx.client.ReadReplayReference(rowRef.valueId, ref rowRef.node, rowRef.ownership) is { } rowValue
                     ? UnwrapCached(rowValue, ctx, rowRef.ownership, rowRef.member, rowRef.node)

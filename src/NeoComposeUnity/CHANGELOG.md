@@ -4,6 +4,8 @@
 
 ## [0.98.4] - 2026-12-18
 
+- Empty scalar sets and dictionaries on temporary NeoScript objects can stay local until the object needs storage. Aliases follow the same collection when it becomes stored. Lookup caches no longer keep these temporary objects alive.
+- Stored sets and dictionaries track the rows their keys and comparers read. Changes to unrelated rows skip parent searches, and removing a key releases its dependencies. Pending collection reads use the field's existing ID.
 - Clearing an empty collection already stored in writable data leaves dependent getters cached. A first clear still records an override of an inherited default, and clears respect pending additions.
 - Looking for pending collection writes no longer turns unrelated temporary objects into stored rows. A list held in a dictionary follows its original field when that field grows.
 - A foreach loop can consume an empty collection from a cached getter without constructing a mutable copy. Other callers still receive independent collections.

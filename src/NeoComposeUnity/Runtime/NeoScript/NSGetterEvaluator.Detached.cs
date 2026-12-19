@@ -7,6 +7,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using NeoCompose.Runtime.Json;
+using NeoCompose.Runtime.NeoScript.Hashing;
 using JsonMember = NeoCompose.Runtime.Json.Member;
 using DetachedClassPlan = NeoCompose.Runtime.NeoGeneratedTypesSupport.DetachedClassPlan;
 using DetachedSlot = NeoCompose.Runtime.NeoGeneratedTypesSupport.DetachedSlot;
@@ -394,6 +395,8 @@ namespace NeoCompose.Runtime.NeoScript
             if (value.sharedGetterResult && value.client.IsCapturingGetterReads)
                 value.NoteSharedRead();
             DetachedSlot slot = value.plan.slots[index];
+            if (slot.kind == DetachedSlotKind.HashCollection)
+                return false;
             if (slot.kind == DetachedSlotKind.Leaf && value.State(index) == NeoScriptObject.WrittenSlot)
             {
                 // C# parses a bare option or lookup id itself and keeps no
@@ -477,6 +480,26 @@ namespace NeoCompose.Runtime.NeoScript
                 return false;
             switch (slot.kind)
             {
+                case DetachedSlotKind.Class when slot.member is ClassMember { defaultValue: { value: not null, classId: { } id } }:
+                    if (NeoGeneratedTypesSupport.ResolveDetachedClassPlan(value.client, id) is not { requiresConstructor: false, hasInitializers: false } child)
+                        return false;
+                    result = new NeoScriptObject(value.client, child, value.tracker)
+                    {
+                        owner = value,
+                        sharedGetterResult = value.sharedGetterResult,
+                    };
+                    value.Slot(index) = result;
+                    value.MarkInitialized(index);
+                    return true;
+                case DetachedSlotKind.HashCollection:
+                    if (ctx is null)
+                        return false;
+                    var equality = new BoundEquality(slot.equalityType!, null, ctx);
+                    result = slot.member is SetMember
+                        ? KeepDerived(new RuntimeSet(new NeoHashTable<object?, object?>(equality, NeoHashTableKind.Set, 0), equality), slot.entryMember, true)
+                        : KeepDerived(new RuntimeDictionary(equality), slot.entryMember, true);
+                    value.Slot(index) = result;
+                    break;
                 case DetachedSlotKind.List:
                     // Fresh, never shared: the array's identity is its alias.
                     result = NeoGeneratedTypesSupport.SetDetachedArray(
@@ -493,6 +516,17 @@ namespace NeoCompose.Runtime.NeoScript
             result = NeoGeneratedTypesSupport.ExposeDetachedValue(value, index, result);
             return true;
         }
+
+        internal static object CopyScalarCollection(object source) => source switch
+        {
+            RuntimeSet { Table: { } table, Equality: { } equality } set => KeepDerived(
+                new RuntimeSet(NeoHashTable<object?, object?>.CopySet(table, preserveHashes: true, comparer: equality), equality, set),
+                DerivedEntryMember(set), true),
+            RuntimeDictionary dict => KeepDerived(new RuntimeDictionary(dict.Equality,
+                NeoHashTable<object?, object?>.CopyDictionary(dict.Table, dict.Equality, dict.Equality.KeyText, sameComparer: true), dict),
+                DerivedEntryMember(dict), true),
+            _ => throw new InvalidOperationException(),
+        };
 
         private static bool IsLocalizedDefault(JsonMember member) =>
             member is StringMember { defaultValue: StringMemberValueBase text }
@@ -608,11 +642,10 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         /// <summary>
-        /// A variable holding a detached slot's array reads the slot's
-        /// current value, the way an alias of a row-backed array does.
+        /// Read the current collection through its original field.
         /// </summary>
-        private static object? ReadDetachedArrayAlias(
-            NeoGeneratedTypesSupport.DetachedArrayOrigin origin,
+        private static object? ReadDetachedCollectionAlias(
+            NeoGeneratedTypesSupport.DetachedCollectionOrigin origin,
             Context ctx)
         {
             NeoScriptObject owner = origin.owner;
@@ -621,7 +654,9 @@ namespace NeoCompose.Runtime.NeoScript
                 return NeoGeneratedTypesSupport.ExposeDetachedValue(
                     owner,
                     origin.index,
-                    NeoGeneratedTypesSupport.DetachedArray(owner, origin.index));
+                    owner.plan.slots[origin.index].kind == DetachedSlotKind.HashCollection
+                        ? owner.Slot(origin.index)
+                        : NeoGeneratedTypesSupport.DetachedArray(owner, origin.index));
             }
             return DispatchedValue(DispatchSchemaMember(
                 ForwardDetached(owner, ctx),
@@ -650,13 +685,13 @@ namespace NeoCompose.Runtime.NeoScript
             && NeoGeneratedTypesSupport.TryStoreDetachedSlot(value, index, assigned, ctx);
 
         /// <summary>
-        /// The row collection a detached slot's array stands for, its owner
+        /// The row collection a detached field stands for, its owner
         /// attached first. Any other value comes back as it is.
         /// </summary>
-        internal static object? AttachDetachedArray(object? value, Context ctx)
+        internal static object? AttachDetachedCollection(object? value, Context ctx)
         {
-            if (value is not object?[] array
-                || !NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(array, out var origin))
+            if (value is not (object?[] or RuntimeSet or RuntimeDictionary)
+                || !NeoGeneratedTypesSupport.TryGetDetachedCollectionOrigin(value, out var origin))
                 return value;
             NeoScriptObject owner = origin!.owner;
             return DispatchedValue(DispatchSchemaMember(

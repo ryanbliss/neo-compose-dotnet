@@ -503,7 +503,12 @@ namespace NeoCompose.Tests
         public void StoredIndexRetainsFirstEqualEntryAndCachesHashes()
         {
             var log = new List<string>();
-            var comparer = Comparer(args => { log.Add("E"); return Convert.ToDouble(args[0]) % 10 == Convert.ToDouble(args[1]) % 10; }, args => { log.Add("H"); return 0d; });
+            var comparer = Comparer(args => { log.Add("E"); return Convert.ToDouble(args[0]) % 10 == Convert.ToDouble(args[1]) % 10; }, args =>
+            {
+                log.Add("H");
+                client.NoteRowRead("input-" + args[0]);
+                return 0d;
+            });
             var data = client.ProjectDataForRuntime;
             string interfaceId = NeoPrimitiveConformance.InterfaceId("IEqualityComparer`1");
             data.classes["b6-stored-comparer"] = new NeoSchemaClass
@@ -533,12 +538,58 @@ namespace NeoCompose.Tests
             Assert.That(index.Find(21d), Is.EqualTo("a"));
             Assert.That(log, Is.EqualTo(new[] { "H", "E" }));
             Assert.That(NSGetterEvaluator.GetStoredEqualityIndex(row, Binding(MemberKind.Int), NeoValueOwnership.Session, ctx, row.value, _ => throw new Exception("must not rebuild")), Is.SameAs(index));
+            Assert.IsNull(index.Find(2d));
+            index.Add("incremental", index.ProbeValue, index.ProbeHash);
+            Assert.IsTrue(index.Valid);
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Save, "input-2");
+            Assert.IsFalse(index.Valid, "The new key's hash reads are indexed across stores.");
+            index = NSGetterEvaluator.GetStoredEqualityIndex(row, Binding(MemberKind.Int), NeoValueOwnership.Session, ctx, row.value, _ => 1d);
             // A row below the comparer reaches the index, as rows below its entries would.
             NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, "b6-comparer-state");
             Assert.That(index.Valid, Is.False);
             index = NSGetterEvaluator.GetStoredEqualityIndex(row, Binding(MemberKind.Int), NeoValueOwnership.Session, ctx, row.value, id => id == "a" ? 1d : 11d);
             NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Session, row.id);
             Assert.That(index.Valid, Is.False);
+        }
+
+        [Test]
+        public void StoredKeyReadsInvalidateOnlyTheirReadersWithoutSearchingOwners()
+        {
+            const NeoValueOwnership store = NeoValueOwnership.Session;
+            var row = new ObjectMemberValue { id = "map", value = new() { ["key"] = "payload" } };
+            var index = NSGetterEvaluator.GetStoredEqualityIndex(row, Binding(MemberKind.Int), store, ctx,
+                row.value.Keys, _ => 1d, valueKeys: true);
+            NSGetterEvaluator.InvalidateStoredEquality(client, store, "payload");
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 16; i++)
+                NSGetterEvaluator.InvalidateStoredEquality(client, store, "unrelated");
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.AreEqual(0, bytes);
+            Assert.IsTrue(index.Valid);
+            NSGetterEvaluator.InvalidateStoredEquality(client, store, "key");
+            Assert.IsFalse(index.Valid);
+            Assert.AreEqual(0, client.Comparers!.EqualityReaders.Count);
+        }
+
+        [Test]
+        public void EqualityReadsCanShareAnInputOutsideBothCollections()
+        {
+            const NeoValueOwnership store = NeoValueOwnership.Session;
+            var type = TypeBinding.Closed(new TypeHead(MemberKind.Tuple, true),
+                new Dictionary<string, TypeBinding> { ["0"] = Binding(MemberKind.Int) });
+            NSGetterEvaluator.StoredEqualityIndex Build(string id) =>
+                NSGetterEvaluator.GetStoredEqualityIndex(new ArrayMemberValue { id = id }, type, store,
+                    ctx, new[] { id + "-entry" }, _ =>
+                    {
+                        client.NoteRowRead("shared");
+                        return null;
+                    });
+            var first = Build("first");
+            var second = Build("second");
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Save, "shared");
+            Assert.IsFalse(first.Valid);
+            Assert.IsFalse(second.Valid);
+            Assert.AreEqual(0, client.Comparers!.EqualityReaders.Count);
         }
 
         [Test]

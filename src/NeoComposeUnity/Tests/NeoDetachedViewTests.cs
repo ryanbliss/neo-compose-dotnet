@@ -432,7 +432,7 @@ namespace NeoCompose.Tests
             }
             var first = Read();
             Assert.AreSame(first[0], Read()[0]);
-            Assert.IsTrue(NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(first, out var origin));
+            Assert.IsTrue(NeoGeneratedTypesSupport.TryGetDetachedCollectionOrigin(first, out var origin));
             TestReport owner = ReadReport(client, origin!.owner);
             TestLine added = NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client,
                 Evaluate(client, LineType, Line()), true, TestLine.Create, TestLine.CreateWritable, TestLine.CreateDetached);

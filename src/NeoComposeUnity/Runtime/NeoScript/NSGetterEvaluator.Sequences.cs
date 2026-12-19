@@ -123,7 +123,7 @@ namespace NeoCompose.Runtime.NeoScript
                     case CollectionCallInstruction { mutation: CollectionMutationKind.Add, target: { pointer: VariablePointer local, typeInfo.type: MemberKind.List } }
                         when consumer != null && (consumer.ReadLocalList(local) is { Read: false }
                             || consumer.TryReadOwnValue(local, out var held) && held is object?[] { Length: 0 } empty
-                                && !NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(empty, out _)
+                                && !NeoGeneratedTypesSupport.TryGetDetachedCollectionOrigin(empty, out _)
                                 && FindRowReference(empty, ctx!, observe: false) == null):
                         break;
                     case IfInstruction conditional:

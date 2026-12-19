@@ -439,11 +439,11 @@ namespace NeoCompose.Runtime
         // Flush only overlapping writes, and never revive a stale plan.
         private void ObserveSetRemoval(string id)
         {
-            if (Client.SetRemovals is not { } pending || !pending.Touches(id))
+            if (Client.SetRemovals is not { } pending || !pending.AffectedByWrite(id))
                 return;
             bool current = BaseRevision == Client.WriteRevision;
             pending.Flush();
-            if (current)
+            if (current && Client.WriteRevision == BaseRevision + 1)
                 Rebase();
         }
 
@@ -458,14 +458,7 @@ namespace NeoCompose.Runtime
             Client.ThrowIfDepartedWrite(row.id);
             Client.ThrowIfConstantWrite(row.id);
             if (!silent)
-            {
-                // Parent inference during invalidation can itself read the filtered set.
-                // Only absorb that one commit, never an unrelated or already stale write.
-                bool current = Client.SetRemovals is not null && BaseRevision == Client.WriteRevision;
                 NeoScript.NSGetterEvaluator.InvalidateStoredEquality(Client, ownership, row.id, row);
-                if (current && Client.SetRemovals is null && Client.WriteRevision == BaseRevision + 1)
-                    Rebase();
-            }
             Stage(ownership, row, changedField, silent, explicitPartition);
         }
 
@@ -1370,7 +1363,8 @@ namespace NeoCompose.Runtime
                 || containerNotificationSuspensions != 0 || !CanDeferMembershipChange(list)
                 || ExistingValueNode(id) is not { live: true, session: null, save: ObjectMemberValue { IsRemoved: false } previous }
                 || previous.containerId != listId || !saveContainerByRow.TryGetValue(id, out var parent) || parent != listId
-                || values.ContainsKey(id) || NeoScript.NSGetterEvaluator.HasStoredEqualityIndexes(this)
+                || values.ContainsKey(id) || NeoScript.NSGetterEvaluator.ObservesEquality(this, save, id)
+                || NeoScript.NSGetterEvaluator.ObservesEquality(this, save, listId)
                 || !NeoScript.NSGetterEvaluator.HasClassAliases(context, save, id) || !cache.DetachOne(plan, id, listId, out var removal))
                 return false;
             ThrowIfUserWrite(save);

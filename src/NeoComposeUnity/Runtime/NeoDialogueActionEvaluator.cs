@@ -3020,10 +3020,10 @@ namespace NeoCompose.Runtime
             // An object entry that cannot join its detached slot is written
             // through the owner's rows instead, before the index evaluates.
             if (NSGetterEvaluator.AsList(receiver) is { } slotEntries
-                && NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(slotEntries, out var entryOrigin)
+                && NeoGeneratedTypesSupport.TryGetDetachedCollectionOrigin(slotEntries, out var entryOrigin)
                 && !NeoGeneratedTypesSupport.TryPrepareDetachedListEntry(entryOrigin!, slotEntries, ref assigned))
             {
-                receiver = NSGetterEvaluator.AttachDetachedArray(slotEntries, ctx);
+                receiver = NSGetterEvaluator.AttachDetachedCollection(slotEntries, ctx);
             }
             if (NSGetterEvaluator.AsList(receiver) is { } local && FindValueId(receiver, ctx) is null)
             {
@@ -3034,7 +3034,7 @@ namespace NeoCompose.Runtime
                     throw new NSGetterRuntimeError($"List assignment index {index} must be non-negative.");
                 if (index >= local.Length)
                     throw new NSGetterRuntimeError($"List assignment index {index} exceeds list length {local.Length}.");
-                if (NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(local, out var origin)
+                if (NeoGeneratedTypesSupport.TryGetDetachedCollectionOrigin(local, out var origin)
                     && origin!.owner.plan.slots[origin.index] is { entryMember: { } entryMember } slot)
                 {
                     // Detached fields still obey stored-slot requirements before they acquire rows.
@@ -3772,7 +3772,7 @@ namespace NeoCompose.Runtime
                             if (owner.attachedId is null
                                 && NeoGeneratedTypesSupport.TryAddDetachedListEntry(owner, slotIndex, args[0]))
                                 return;
-                            ResolveDetachedListTarget(client, owner, slotIndex, instruction.target.typeInfo, ctx)
+                            ResolveDetachedCollectionTarget(client, owner, slotIndex, instruction.target.typeInfo, ctx)
                                 .Mutate(client, instruction.mutation, args, instruction.reference, ctx);
                             return;
                         }
@@ -3876,7 +3876,7 @@ namespace NeoCompose.Runtime
                     Eval(instruction.target.pointer, scope, ctx); // Preserve the typed null error before arguments.
                 local = NSGetterEvaluator.RuntimeCollection(local, ctx);
                 if (local is object?[] aliased
-                    && NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(aliased, out var origin))
+                    && NeoGeneratedTypesSupport.TryGetDetachedCollectionOrigin(aliased, out var origin))
                 {
                     NeoScriptObject owner = origin!.owner;
                     if (owner.attachedId is null
@@ -3922,13 +3922,16 @@ namespace NeoCompose.Runtime
                 if (receiver is NeoScriptObject detached)
                 {
                     if (detached.attachedId is null
-                        && instruction.target.typeInfo.type == MemberKind.List
-                        && instruction.mutation == CollectionMutationKind.Add
+                        && (instruction.target.typeInfo.type is MemberKind.Set or MemberKind.Dictionary
+                            || instruction.target.typeInfo.type == MemberKind.List && instruction.mutation == CollectionMutationKind.Add)
                         && WritesSessionTarget(instruction.target.writability)
                         && Eval(keyOfTarget.keyOf.key, scope, ctx) is string key
                         && NSGetterEvaluator.TryFindDetachedSlot(detached.plan, key, keyOfTarget.keyOf, ctx, out int slotIndex))
                     {
                         var slot = detached.plan.slots[slotIndex];
+                        if (slot.kind == NeoGeneratedTypesSupport.DetachedSlotKind.HashCollection
+                            && NSGetterEvaluator.TryReadDetachedMember(detached, key, ctx, out var collection, keyOfTarget.keyOf))
+                            return CollectionMutation.Local(collection);
                         if (slot.kind == NeoGeneratedTypesSupport.DetachedSlotKind.List)
                             return CollectionMutation.DetachedList(detached, slotIndex);
                         // The list belongs to the selected row. Its detached holder needs no row.
@@ -3965,10 +3968,9 @@ namespace NeoCompose.Runtime
                 return CollectionMutation.UnboundStatic();
             if (instruction.target.pointer is CallGetterPointer)
             {
-                // A getter can answer with a detached object's slot list,
-                // which has no row to resolve until its owner attaches.
+                // A getter can return a slot before its owner has any rows.
                 object? value = Eval(instruction.target.pointer, scope, ctx);
-                if (value is object?[] array && NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(array, out _))
+                if (value is not null && NeoGeneratedTypesSupport.TryGetDetachedCollectionOrigin(value, out _))
                     return ResolveCollectionValueMutation(client, instruction, scope, ctx, value);
                 return CollectionMutation.Target(ResolveCollectionTarget(client, instruction.target, scope, ctx,
                     evaluatedTarget: value, targetEvaluated: true));
@@ -4007,15 +4009,16 @@ namespace NeoCompose.Runtime
             object? value,
             object? receiver = null)
         {
-            if (value is object?[] array
-                && NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(array, out var origin))
+            if (value is not null && NeoGeneratedTypesSupport.TryGetDetachedCollectionOrigin(value, out var origin))
             {
                 NeoScriptObject owner = origin!.owner;
+                if (owner.attachedId is null && owner.plan.slots[origin.index].kind == NeoGeneratedTypesSupport.DetachedSlotKind.HashCollection)
+                    return CollectionMutation.Local(value);
                 if (owner.attachedId is null
                     && instruction.mutation == CollectionMutationKind.Add
                     && WritesSessionTarget(instruction.target.writability))
                     return CollectionMutation.DetachedList(owner, origin.index);
-                return CollectionMutation.Target(ResolveDetachedListTarget(
+                return CollectionMutation.Target(ResolveDetachedCollectionTarget(
                     client, owner, origin.index, instruction.target.typeInfo, ctx));
             }
             if (FindValueId(receiver, ctx) is null)
@@ -4063,7 +4066,7 @@ namespace NeoCompose.Runtime
             if (collectionType is LookupTypeInfo lookup && !isSet)
                 target = new NeoLookupSetWriteTarget(id, lookup, pending.Ownership);
             else if (pending is NeoWriteBatch.PendingList)
-                target = new NeoListWriteTarget(id, EntryTypeInfo(collectionType), pending.EntryMember, pending.Ownership, isSet: isSet);
+                target = new NeoListWriteTarget(id, EntryTypeInfo(collectionType), pending.EntryMember, pending.Ownership, isSet: isSet) { Declaration = pending.CollectionMember };
             else
                 return PendingDictionaryTarget(pending, EntryTypeInfo(collectionType));
             pending.Target = target;
@@ -4075,12 +4078,12 @@ namespace NeoCompose.Runtime
         {
             if (pending.Target is NeoDictionaryWriteTarget existing)
                 return existing;
-            var target = new NeoDictionaryWriteTarget(pending.Row.id, entryType, pending.EntryMember, pending.Ownership);
+            var target = new NeoDictionaryWriteTarget(pending.Row.id, entryType, pending.EntryMember, pending.Ownership) { Declaration = pending.CollectionMember };
             pending.Target ??= target;
             return target;
         }
 
-        private static NeoResolvedCollectionTarget ResolveDetachedListTarget(
+        private static NeoResolvedCollectionTarget ResolveDetachedCollectionTarget(
             NeoClient client,
             NeoScriptObject owner,
             int slotIndex,
@@ -4090,15 +4093,17 @@ namespace NeoCompose.Runtime
             NSGetterEvaluator.ForwardDetached(owner, ctx);
             string ownerId = owner.attachedId!;
             var slot = owner.plan.slots[slotIndex];
-            var listId = CollectionFieldId(client, ownerId, slot.schemaKey);
-            if (listId is null)
+            var collectionId = CollectionFieldId(client, ownerId, slot.schemaKey);
+            if (collectionId is null)
                 throw new NSGetterRuntimeError($"Detached collection member '{slot.schemaKey}' was not materialized.");
-            NeoValueOwnership ownership = client.TryGetValueOwnership(listId, out var resolved)
+            NeoValueOwnership ownership = client.TryGetValueOwnership(collectionId, out var resolved)
                 ? resolved : NeoValueOwnership.Session;
-            EnsureWritableRow(client, listId, ownership);
-            client.TryGetValue(ownership, listId, out ArrayMemberValue? list);
-            return new NeoListWriteTarget(listId, EntryTypeInfo(collectionType),
-                client.TryResolveCollectionEntryMember(slot.member, list!), ownership);
+            EnsureWritableRow(client, collectionId, ownership);
+            client.TryGetValue(ownership, collectionId, out MemberValue? row);
+            var entry = client.TryResolveCollectionEntryMember(slot.member, row);
+            return slot.member is DictionaryMember
+                ? new NeoDictionaryWriteTarget(collectionId, EntryTypeInfo(collectionType), entry, ownership) { Declaration = slot.member }
+                : new NeoListWriteTarget(collectionId, EntryTypeInfo(collectionType), entry, ownership, isSet: slot.member is SetMember) { Declaration = slot.member };
         }
 
         // Its own method: the write's closure captures the call's state, and
@@ -4849,7 +4854,7 @@ namespace NeoCompose.Runtime
             if (receiver is NeoScriptObject detached)
                 receiver = NSGetterEvaluator.ForwardDetached(detached, ctx);
             else
-                receiver = NSGetterEvaluator.AttachDetachedArray(receiver, ctx);
+                receiver = NSGetterEvaluator.AttachDetachedCollection(receiver, ctx);
             NeoValueOwnership ownership = TargetOwnership(client, target, scope, ctx, receiver);
             return ResolveKeyOfTarget(client, keyOfPointer.keyOf, target.typeInfo, ownership, receiver, scope, ctx, rent);
         }
@@ -4960,12 +4965,18 @@ namespace NeoCompose.Runtime
                     client.TryResolveCollectionEntryMember(member, row),
                     ownership,
                     preparedPlan,
-                    member is SetMember);
+                    member is SetMember)
+                {
+                    Declaration = member
+                };
             }
             if (row is ObjectMemberValue)
             {
                 return new NeoDictionaryWriteTarget(rowId, EntryTypeInfo(target.typeInfo),
-                    client.TryResolveCollectionEntryMember(member, row), ownership, preparedPlan);
+                    client.TryResolveCollectionEntryMember(member, row), ownership, preparedPlan)
+                {
+                    Declaration = member
+                };
             }
             throw new NSGetterRuntimeError("Collection mutation target must be a list or dictionary.");
         }
@@ -5046,7 +5057,7 @@ namespace NeoCompose.Runtime
                 {
                     EnsureWritableRow(client, receiverRowId, ownership);
                     return new NeoDictionaryEntryWriteTarget(receiverRowId, key, targetType,
-                        client.TryResolveCollectionEntryMember(receiverRef?.member, row), ownership);
+                        receiverRef?.EntryMember(client), ownership, receiverRef?.CollectionMember(client) as DictionaryMember);
                 }
                 string keyString = ToStringKey(key, "Dictionary/class assignment key");
                 if (!string.IsNullOrEmpty(objectRow.classId)
@@ -5484,7 +5495,7 @@ namespace NeoCompose.Runtime
             if (member is ListMember or DictionaryMember && value is not null)
             {
                 // A detached object is unplaced, and so is its slot's list.
-                object? attached = NSGetterEvaluator.AttachDetachedArray(value, ctx);
+                object? attached = NSGetterEvaluator.AttachDetachedCollection(value, ctx);
                 if (TryGetValueReferenceId(attached, ctx, out string? sourceId)
                     && sourceId is not null
                     && sourceId != currentId
@@ -6324,13 +6335,15 @@ namespace NeoCompose.Runtime
         /// A collection no member holds, such as a NeoScript local's, is
         /// ownerless, so only its own stamp can close it.
         /// </summary>
-        internal static IReadOnlyDictionary<string, NeoGenericEnvEntry> CollectionRowEnv(NeoClient client, MemberValue? row)
+        internal static IReadOnlyDictionary<string, NeoGenericEnvEntry> CollectionRowEnv(NeoClient client, MemberValue? row, JsonMember? collection = null)
         {
             if (row is null)
                 return NeoGenericResolution.EmptyEnv;
-            // A collection no member holds, such as a script-built entry,
-            // reads its stamp, or its binding node's one hop away.
-            if (!client.TryInferMemberForValueId(row.id, out JsonMember? collection))
+            // A closed stamp is authoritative. Otherwise use the declaration
+            // already bound to the collection, including its source checks.
+            if (row.genericBindings is { } stamp)
+                return NeoGenericResolution.EnvFromStamp(client, stamp);
+            if (collection is not (ListMember or DictionaryMember) && !client.TryInferMemberForValueId(row.id, out collection))
                 return NeoGenericResolution.EnvFromStamp(client, row.genericBindings ?? NeoTypeSources.OriginStamp(client, row));
             return NeoGenericResolution.RowEnv(client, row, collection);
         }
@@ -7759,6 +7772,7 @@ namespace NeoCompose.Runtime
             private readonly object? key;
             private readonly TypeInfo typeInfo;
             private readonly JsonMember? entryMember;
+            private readonly DictionaryMember? declaration;
             private readonly NeoValueOwnership ownership;
 
             public NeoDictionaryEntryWriteTarget(
@@ -7766,8 +7780,9 @@ namespace NeoCompose.Runtime
                 object? key,
                 TypeInfo typeInfo,
                 JsonMember? entryMember,
-                NeoValueOwnership ownership)
+                NeoValueOwnership ownership, DictionaryMember? declaration = null)
             {
+                this.declaration = declaration;
                 this.parentRowId = parentRowId;
                 this.key = key;
                 this.typeInfo = typeInfo;
@@ -7781,7 +7796,7 @@ namespace NeoCompose.Runtime
             {
                 if (!client.TryGetValue(ownership, parentRowId, out ObjectMemberValue? parent)
                     || parent.value == null
-                    || NSGetterEvaluator.StoredDictionaryKey(parent, ownership, key, ctx, out _) is not { } canonicalKey
+                    || NSGetterEvaluator.StoredDictionaryKey(parent, ownership, key, ctx, out _, declaration) is not { } canonicalKey
                     || !parent.value.TryGetValue(canonicalKey, out var childId)
                     || !client.TryGetValue(ownership, childId, out MemberValue? child))
                 {
@@ -7795,7 +7810,7 @@ namespace NeoCompose.Runtime
                 object? value,
                 NSGetterEvaluator.Context ctx)
             {
-                var target = new NeoDictionaryWriteTarget(parentRowId, typeInfo, entryMember, ownership);
+                var target = new NeoDictionaryWriteTarget(parentRowId, typeInfo, entryMember, ownership) { Declaration = declaration };
                 target.Set(client, key, value, ctx);
             }
         }
@@ -7859,7 +7874,7 @@ namespace NeoCompose.Runtime
                 }
                 // A detached slot's list attaches before staging, so the entry can share its row.
                 else if (referenceId is null && IsCollectionWrite(typeInfo, ctx))
-                    value = NSGetterEvaluator.AttachDetachedArray(value, ctx);
+                    value = NSGetterEvaluator.AttachDetachedCollection(value, ctx);
                 // Publish the previous binding before retaining its outgoing alias.
                 if (client.HasPendingScriptWrites && IsCollectionWrite(typeInfo, ctx))
                     ReadCurrentValue(client, ctx);
@@ -7952,6 +7967,8 @@ namespace NeoCompose.Runtime
         private abstract class NeoResolvedCollectionTarget
         {
             /// <param name="reference">Entries compare by identity (Class and collection values).</param>
+            internal JsonMember? Declaration;
+
             public abstract void Mutate(
                 NeoClient client,
                 string mutation,
@@ -8227,7 +8244,7 @@ namespace NeoCompose.Runtime
                                         now,
                                         now,
                                         ctx,
-                                        CollectionRowEnv(client, list.Row),
+                                        CollectionRowEnv(client, list.Row, list.CollectionMember ?? Declaration),
                                         insertion ??= new NeoGeneratedTypesSupport.CollectionInsertion(batch.Plan, ctx, ownership),
                                         path: $"[{insertionIndex}]", pathContainerId: rowId));
                                 }
@@ -8300,7 +8317,7 @@ namespace NeoCompose.Runtime
             {
                 JsonMember member = entryMember ?? MemberFromTypeInfo(entryTypeInfo);
                 TypeBinding type = NeoTypeBindings.FromTypeInfo(NeoNSFunctionRuntime.TypeInfoFromBindingMember(
-                    ctx.client, member, CollectionRowEnv(ctx.client, list.Row), new HashSet<string>()));
+                    ctx.client, member, CollectionRowEnv(ctx.client, list.Row, list.CollectionMember ?? Declaration), new HashSet<string>()));
                 if (NSGetterEvaluator.SetDecidesByEquality(list.Row, type, ctx))
                     return list.FindEqualityEntry(value, member, type, batch.Plan, ctx);
                 if (member is not ClassMember)
@@ -8573,7 +8590,7 @@ namespace NeoCompose.Runtime
                 string? candidateId = TryGetClassValueReferenceId(value, entryTypeInfo, ctx, out string? id) ? id : null;
                 // A detached slot's list attaches before staging, so the entry can share its row.
                 if (candidateId is null && IsCollectionWrite(entryTypeInfo, ctx))
-                    value = NSGetterEvaluator.AttachDetachedArray(value, ctx);
+                    value = NSGetterEvaluator.AttachDetachedCollection(value, ctx);
                 if (client.HasPendingScriptWrites && IsCollectionWrite(entryTypeInfo, ctx)
                     && client.TryGetValue(ownership, rowId, out ObjectMemberValue? previous)
                     && NSGetterEvaluator.StoredDictionaryKey(previous, ownership, candidate, ctx, out _) is { } previousKey
@@ -8593,7 +8610,7 @@ namespace NeoCompose.Runtime
                     JsonMember entryMember = this.entryMember
                         ?? (pending is not null ? EntryMember(batch, pending, entryTypeInfo) : EntryMember(client, current!, entryTypeInfo));
                     var row = (ObjectMemberValue)current!;
-                    var declaration = pending?.CollectionMember as DictionaryMember;
+                    var declaration = (pending?.CollectionMember ?? Declaration) as DictionaryMember;
                     if (declaration is null && client.TryInferMemberForValueId(rowId, out var placedMember))
                         declaration = placedMember as DictionaryMember;
                     string? existingKey = NSGetterEvaluator.StoredDictionaryKey(row, ownership, candidate, ctx, out var equalityIndex, declaration);
@@ -8623,7 +8640,7 @@ namespace NeoCompose.Runtime
                                 break;
                             case SlotWrite.Release:
                                 referenceId = CreateReleasedEntryRow(plan, client, ownership, entryMember, value,
-                                    CollectionRowEnv(client, current), $"[{key}]", rowId, ctx);
+                                    CollectionRowEnv(client, current, declaration), $"[{key}]", rowId, ctx);
                                 break;
                         }
                     // A new key takes a stored collection by reference just as
@@ -8639,7 +8656,7 @@ namespace NeoCompose.Runtime
                             if (entryMember is ListMember or DictionaryMember
                                 && TryGetValueReferenceId(value, ctx, out sourceId) && sourceId == existingId)
                                 return;
-                            var targetEnv = CollectionRowEnv(client, current);
+                            var targetEnv = CollectionRowEnv(client, current, declaration);
                             var assignedCollection = value;
                             if (sourceId is not null)
                                 value = NSGetterEvaluator.CopiedCollectionContents(value!, ctx);
@@ -8713,7 +8730,7 @@ namespace NeoCompose.Runtime
                             now,
                             now,
                             ctx,
-                            CollectionRowEnv(client, current),
+                            CollectionRowEnv(client, current, declaration),
                             entryMember is ListMember or DictionaryMember
                                 ? new NeoGeneratedTypesSupport.CollectionInsertion(plan, ctx, ownership) : null, path: $"[{key}]", pathContainerId: rowId));
                     }

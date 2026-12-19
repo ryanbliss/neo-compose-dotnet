@@ -63,6 +63,150 @@ namespace NeoCompose.Tests
             data.values["map"] = new ObjectMemberValue { id = "map", value = pairs };
         }
 
+        private static NeoScriptObject NewTemporary(NeoClient client, NSGetterEvaluator.Context ctx)
+        {
+            var plan = NeoGeneratedTypesSupport.ResolveDetachedClassPlan(client, "wrapper")!;
+            return new NeoScriptObject(client, plan, ctx.allocationTracker);
+        }
+
+        private static ProjectData TemporarySchema()
+        {
+            var data = Schema();
+            ((DictionaryMember)data.members["items"]).defaultValue = new ObjectMemberValueBase { value = new() };
+            data.members["tags"] = new SetMember
+            {
+                id = "tags",
+                name = "Tags",
+                kind = MemberKind.Set,
+                Requirement = NeoMemberRequirementKind.Required,
+                entryMemberId = "entry",
+                defaultValue = new ArrayMemberValueBase { value = Array.Empty<string>() },
+            };
+            data.classes["map-host"].schema["Tags"] = "tags";
+            data.members["names"] = new ListMember
+            {
+                id = "names",
+                name = "Names",
+                kind = MemberKind.List,
+                Requirement = NeoMemberRequirementKind.Required,
+                entryMemberId = "entry",
+                defaultValue = new ArrayMemberValueBase { value = Array.Empty<string>() },
+            };
+            data.classes["map-host"].schema["Names"] = "names";
+            data.classes["wrapper"] = new NeoSchemaClass
+            {
+                id = "wrapper",
+                name = "Wrapper",
+                schema = new() { ["Child"] = "child" },
+            };
+            data.members["child"] = new ClassMember
+            {
+                id = "child",
+                name = "Child",
+                kind = MemberKind.Class,
+                Requirement = NeoMemberRequirementKind.Required,
+                DeclaredClassId = "map-host",
+                defaultValue = new ObjectMemberValueBase { classId = "map-host", value = new() },
+            };
+            return data;
+        }
+
+        private static T Read<T>(NeoScriptObject owner, string key, NSGetterEvaluator.Context ctx)
+        {
+            Assert.IsTrue(NSGetterEvaluator.TryReadDetachedMember(owner, key, ctx, out var result), key);
+            return (T)result!;
+        }
+
+        [TestCase("items", "map-host")]
+        [TestCase("tags", "map-host")]
+        [TestCase("child", "wrapper")]
+        public void ADefaultWithListenersRequiresRows(string memberId, string classId)
+        {
+            var data = TemporarySchema();
+            data.members[memberId].ChainDefault!.changeListeners = new NeoChangeListenerMap();
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            Assert.IsNull(NeoGeneratedTypesSupport.ResolveDetachedClassPlan(client, classId));
+        }
+
+        [Test]
+        public void EmptyFieldsStayLocalAndFollowTheirOwnerWhenStored()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(TemporarySchema());
+            var ctx = new NSGetterEvaluator.Context(client, null, null);
+            int before = client.sessionValues.Count;
+            var root = NewTemporary(client, ctx);
+            var child = Read<NeoScriptObject>(root, "Child", ctx);
+            var map = Read<RuntimeDictionary>(child, "Items", ctx);
+            var set = Read<RuntimeSet>(child, "Tags", ctx);
+            var scope = new NeoScriptScope();
+            void Add(object receiver, TypeInfo type, params object?[] arguments)
+            {
+                var target = new WriteTarget { pointer = new CallGetterPointer(), typeInfo = type, writability = WritabilityKind.Session };
+                NeoScriptExecutor.ApplyCollectionBuiltin(receiver, target, CollectionMutationKind.Add,
+                    arguments, false, scope, ctx, child);
+            }
+            var text = new PrimitiveTypeInfo { type = MemberKind.String, required = true };
+            var setType = new LookupTypeInfo { type = MemberKind.Set, entryTypeInfo = text };
+            var mapType = new CollectionTypeInfo
+            {
+                type = MemberKind.Dictionary,
+                entryTypeInfo = text,
+                keyTypeInfo = new PrimitiveTypeInfo { type = MemberKind.Int, required = true },
+            };
+            Add(map, mapType, 1d, "old");
+            map.SetKey(1d, "new");
+            Add(set, setType, "x");
+            Add(set, setType, "x");
+            Assert.AreEqual(1, set.Count);
+            Assert.AreSame(map, Read<RuntimeDictionary>(child, "Items", ctx));
+            var other = Read<NeoScriptObject>(NewTemporary(client, ctx), "Child", ctx);
+            Assert.AreEqual(0, Read<RuntimeDictionary>(other, "Items", ctx).Count);
+            Assert.AreEqual(0, Read<RuntimeSet>(other, "Tags", ctx).Count);
+            Assert.AreEqual(before, client.sessionValues.Count);
+            Assert.AreEqual(0, client.Comparers?.StoredIndexes.Count ?? 0);
+
+            NSGetterEvaluator.AttachDetached(root, ctx);
+            var row = (ObjectMemberValue)client.sessionValues[child.attachedId!];
+            var items = (ObjectMemberValue)client.sessionValues[row.value!["Items"]];
+            var tags = (ArrayMemberValue)client.sessionValues[row.value["Tags"]];
+            Assert.AreEqual("new", ((StringMemberValue)client.sessionValues[items.value!.Single().Value]).value);
+            Assert.AreEqual("x", ((StringMemberValue)client.sessionValues[tags.value!.Single()]).value);
+            Assert.AreEqual(items.id, NSGetterEvaluator.ValueIdOf(NSGetterEvaluator.RuntimeCollection(map, ctx), ctx));
+            Assert.AreEqual(tags.id, NSGetterEvaluator.ValueIdOf(NSGetterEvaluator.RuntimeCollection(set, ctx), ctx));
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static WeakReference UseTemporary(NeoClient client, NSGetterEvaluator.Context ctx)
+        {
+            var root = NewTemporary(client, ctx);
+            var child = Read<NeoScriptObject>(root, "Child", ctx);
+            var map = Read<RuntimeDictionary>(child, "Items", ctx);
+            var set = Read<RuntimeSet>(child, "Tags", ctx);
+            var list = Read<object?[]>(child, "Names", ctx);
+            NSGetterEvaluator.InvalidateCollectionOrdering(list);
+            NSGetterEvaluator.RuntimeCollection(list, ctx);
+            NSGetterEvaluator.InvalidateCollectionOrdering(map);
+            NSGetterEvaluator.InvalidateCollectionOrdering(set);
+            map.SetKey(1d, "x");
+            set.Add("x", "x");
+            NSGetterEvaluator.RuntimeCollection(set, ctx);
+            NSGetterEvaluator.RuntimeCollection(map, ctx);
+            return new WeakReference(root);
+        }
+
+        [Test]
+        public void TemporaryCollectionsDoNotRootTheirOwnerInTheClientOrLookupCaches()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(TemporarySchema());
+            var ctx = new NSGetterEvaluator.Context(client, null, null);
+            var weak = UseTemporary(client, ctx);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            Assert.IsFalse(weak.IsAlive);
+            GC.KeepAlive(ctx);
+        }
+
         [Test]
         public void KeyAloneCarriesTheOwnerTypeParameter()
         {

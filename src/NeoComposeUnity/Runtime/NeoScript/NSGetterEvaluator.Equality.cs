@@ -47,7 +47,7 @@ namespace NeoCompose.Runtime.NeoScript
         // Enum selections share the wire array representation with lists,
         // but retain value equality. Keep their type evidence weakly with the
         // array so legacy conditions need no structural collection fallback.
-        private static readonly NeoWeakTable<object, object> enumValues = new();
+        private static readonly ConditionalWeakTable<object, object> enumValues = new();
         private static readonly object enumValueMarker = new();
         // Single options made from an id are immutable in the interpreter.
         // Bound the cache even for host-supplied ids. Stored selections keep
@@ -110,8 +110,7 @@ namespace NeoCompose.Runtime.NeoScript
             internal ComparerMetadata? Metadata;
             internal readonly DelegateCaches Delegates = new();
             internal readonly Dictionary<(NeoValueOwnership, string), StoredEqualityIndex> StoredIndexes = new();
-            // Published indexes a write below their entries can stale.
-            internal int DescendantStoredIndexes;
+            internal readonly Dictionary<string, HashSet<StoredEqualityIndex>> EqualityReaders = new(StringComparer.Ordinal);
             internal readonly Dictionary<(TypeBinding, NeoComparerFamilyKind), NeoBuiltInComparer> BuiltIns = new();
             internal readonly Dictionary<TypeBinding, NeoBuiltInComparer> SetComparers = new();
             internal readonly ConditionalWeakTable<object, NeoBuiltInComparer> CollectionComparers = new();

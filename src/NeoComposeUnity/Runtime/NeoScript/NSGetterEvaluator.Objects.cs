@@ -33,7 +33,7 @@ namespace NeoCompose.Runtime.NeoScript
             TypeBinding.Closed(new TypeHead(MemberKind.Object, true, objectType: NeoObjectTypeKind.Type));
 
         // Each enum's options in authored order, indexed once for their numeric values.
-        private static readonly NeoWeakTable<JsonEnum, EnumShape> enumShapes = new();
+        private static readonly ConditionalWeakTable<JsonEnum, EnumShape> enumShapes = new();
 
         private sealed class EnumShape
         {

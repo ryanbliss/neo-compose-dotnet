@@ -167,6 +167,19 @@ namespace NeoCompose.Runtime
 
         internal bool Touches(string? id) => id == rowId || (ownsEntries && id is not null && removed.Contains(id));
 
+        // A predicate may edit a survivor whose hash depends on the edited
+        // row. Finish the removals before invalidating that set's index.
+        internal bool AffectedByWrite(string id)
+        {
+            if (Touches(id))
+                return true;
+            if (client.Comparers is { } cache && cache.EqualityReaders.TryGetValue(id, out var indexes))
+                foreach (var index in indexes)
+                    if (index.Key == (ownership, rowId))
+                        return true;
+            return false;
+        }
+
         internal void Observe(string? id)
         {
             if (Touches(id))

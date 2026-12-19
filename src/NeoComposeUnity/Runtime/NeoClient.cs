@@ -1469,14 +1469,14 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// Drops what evaluation parks outside this client for its next
-        /// run: the pooled write target, the remembered collections and the
+        /// run: the pooled write target, the enum option arrays and the
         /// IR sites. Each reaches this client, and shared IR and static
         /// slots outlive it.
         /// </summary>
         private void ForgetParkedEvaluation()
         {
             NeoScriptExecutor.DropPooledWriteTarget();
-            NeoScript.NSGetterEvaluator.ForgetRecentCollections();
+            NeoScript.NSGetterEvaluator.ForgetEnumOptions();
             ForgetSchemaResolutionSites();
         }
 

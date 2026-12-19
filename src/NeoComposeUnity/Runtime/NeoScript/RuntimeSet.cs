@@ -12,6 +12,7 @@ namespace NeoCompose.Runtime.NeoScript
     internal sealed class RuntimeSet : IEnumerable<object?>
     {
         internal NSGetterEvaluator.SequenceTag sequenceTag;
+        internal NeoGeneratedTypesSupport.DetachedCollectionOrigin? origin;
 
         private static readonly object NullKey = new();
         private readonly OrderedMap<object, object?> entries;
@@ -62,7 +63,10 @@ namespace NeoCompose.Runtime.NeoScript
                 foreach (var validate in validations.Values)
                     validate(value);
                 if (Table.Add(key, value, NeoInsertBehavior.None))
+                {
                     entries.Add(key ?? NullKey, key);
+                    origin?.Changed();
+                }
                 return;
             }
             key ??= NullKey;
@@ -84,13 +88,18 @@ namespace NeoCompose.Runtime.NeoScript
             if (Table is not null)
             {
                 if (Table.Remove(key, out object? stored))
+                {
                     entries.Remove(stored ?? NullKey);
+                    origin?.Changed();
+                }
             }
             else
                 entries.Remove(key ?? NullKey);
         }
         internal void Clear()
         {
+            if (Count != 0)
+                origin?.Changed();
             Table?.Clear();
             entries.Clear();
         }
