@@ -1936,9 +1936,22 @@ namespace NeoCompose.Tests
                     "value-watcher", "member-echo", readOwnership), fixture.client.EndGetterReadCapture(enclosing))!;
             }
             var first = Capture(NeoValueOwnership.Save);
-            var second = Capture(NeoValueOwnership.Session);
-            Assert.That(second, Is.SameAs(first));
-            Assert.That(first.Entries, Has.Count.EqualTo(2));
+            fixture.client.ActiveSequenceOwners = new[] { first };
+            try
+            {
+                fixture.client.NoteValueRead("repeated");
+                var second = Capture(NeoValueOwnership.Session);
+                Assert.That(second, Is.SameAs(first));
+                Assert.That(first.Entries, Has.Count.EqualTo(2));
+                fixture.client.NoteValueRead("repeated");
+                fixture.client.NoteRowRead("repeated");
+                foreach (var entry in first.Entries)
+                    Assert.That(entry.reads!.Count, Is.EqualTo(1));
+            }
+            finally
+            {
+                fixture.client.ActiveSequenceOwners = null;
+            }
             fixture.client.InvalidateGetterMemo();
             Assert.That(first.Live, Is.False);
             Assert.That(Capture(NeoValueOwnership.Save), Is.Not.SameAs(first));

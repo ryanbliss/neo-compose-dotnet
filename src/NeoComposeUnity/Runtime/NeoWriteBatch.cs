@@ -1723,8 +1723,10 @@ namespace NeoCompose.Runtime
         /// (see RequiresExpansion). Only a construction boundary needs replay.
         /// </summary>
         internal NeoWriteBatch? ScriptWriteBatch(string rowId) =>
-            CanHoldScriptWrites && !virtualFootprintByRoot.ContainsKey(rowId) && !nestedReplayBoundaries.ContainsKey(rowId)
-                ? HoldScriptWrites() : null;
+            CanHoldWrite(rowId) ? HoldScriptWrites() : null;
+
+        internal bool CanHoldWrite(string rowId) =>
+            CanHoldScriptWrites && !virtualFootprintByRoot.ContainsKey(rowId) && !nestedReplayBoundaries.ContainsKey(rowId);
 
         private bool CanHoldScriptWrites => InScriptWrites && CanStageWrites;
 
@@ -1830,6 +1832,10 @@ namespace NeoCompose.Runtime
         {
             if (scriptWriteDepth <= 1 || CommittableScriptWrites is not { } batch)
                 return false;
+            // A scalar-only write cannot retain a temporary at publication.
+            // A scalar result has no allocation root to preserve.
+            if (batch.OnlyLeaves && !tracker.HasCleanup && IsScalarResult(result.ReturnValue))
+                return true;
             tracker.DeferCompletion(batch, context, in result);
             return true;
         }

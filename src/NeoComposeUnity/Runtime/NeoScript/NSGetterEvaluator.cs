@@ -100,6 +100,11 @@ namespace NeoCompose.Runtime.NeoScript
         private DeferredCompletion? deferredCompletion;
         internal bool HasDeferredCompletion => deferredCompletion is not null;
 
+        // Once a root set exists, even an empty one can have associated
+        // escape and parent maps for ReclaimCompletedRoots to clear.
+        internal bool HasCleanup => _allocatedRootIds != null || LocalSelections != null
+            || placements is { Count: > 0 } || HasDetachedEntries;
+
         internal sealed class DeferredCompletion
         {
             internal readonly NeoScriptAllocationTracker Tracker;
@@ -4021,9 +4026,9 @@ namespace NeoCompose.Runtime.NeoScript
 
         // Unlike purity analysis, an immediate read has to prove up front
         // that the receiver dispatches to the declared storage field.
-        private static JsonMember? OwnStoredField(KeyOfPointer field, string? classId, NeoClient client)
+        private static JsonMember? StoredFieldOnThis(KeyOfPointer field, string? classId, NeoClient client)
         {
-            if (classId == null || !IsThis(field.keyOf.pointer) || field.keyOf.storedKey
+            if (classId == null || field.keyOf.storedKey
                 || field.keyOf.key is not ValuePointer { value.value: Newtonsoft.Json.Linq.JValue { Value: string key } })
                 return null;
             var entry = client.ResolveClassNode(classId).SurfaceMember(key);

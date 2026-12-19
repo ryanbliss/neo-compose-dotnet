@@ -49,6 +49,11 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 if (memo.index == null && (memo.keys == null || memo.keyType?.Head?.Type != MemberKind.String))
                     return ResolveMemoizedCollection(memo, ctx);
+                if (info.args[0] is KeyOfPointer field
+                    && (!scope.TryGetValue("__this__", out var receiver)
+                        || StoredFieldOnThis(field, FindRowClassIdByReference(receiver, ctx), ctx.client)
+                            is not StringMember { Modifier: not NeoMemberModifierKind.Static }))
+                    return ResolveMemoizedCollection(memo, ctx);
                 // The cached receiver is available. If its selected entry
                 // has expired, keep the evaluated key for the retry.
                 Key = EvalPointer(info.args[0], scope, ctx);
@@ -63,12 +68,6 @@ namespace NeoCompose.Runtime.NeoScript
                 return !Found || info.op == "ContainsKey" || ResolveMemoizedEntry(memo.entries![slot], ctx, out Value) ? this : null;
             }
         }
-
-        private static bool CanProbeKey(Pointer key, Context ctx) =>
-            key is ValuePointer or VariablePointer
-            || key is KeyOfPointer field
-                && OwnStoredField(field, FindRowClassIdByReference(ctx.thisValue, ctx), ctx.client)
-                    is StringMember { Modifier: not NeoMemberModifierKind.Static };
 
         private static object? EvalCollectionBuiltin(FunctionCollectionBuiltinInfo info, NeoScriptScope scope, Context ctx)
         {
@@ -85,7 +84,8 @@ namespace NeoCompose.Runtime.NeoScript
                 else if (info.target.pointer is CallGetterPointer getter
                     && info.target.typeInfo is CollectionTypeInfo { type: MemberKind.Dictionary, keyTypeInfo: null or { type: MemberKind.String } }
                     && info.op is "GetValueOrDefault" or "ContainsKey" or "TryGetValue"
-                    && info.args is { Length: > 0 } && CanProbeKey(info.args[0], ctx))
+                    && info.args is { Length: > 0 } && (info.args[0] is ValuePointer or VariablePointer
+                        || info.args[0] is KeyOfPointer fieldKey && IsThis(fieldKey.keyOf.pointer)))
                 {
                     lookup = DictionaryLookup.Rent(info, scope);
                     collection = EvaluateConsumedGetter(getter, scope, ctx, lookup);

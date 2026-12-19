@@ -685,7 +685,8 @@ namespace NeoCompose.Runtime.NeoScript
             function?.ArgumentTypes.Length == 0
             && function.Action is { generator: null, instructions: { Length: 1 } body }
             && body[0] is ReturnInstruction { pointer: SequenceConversionPointer { operation: "getEnumerator", pointer: KeyOfPointer field } }
-            && OwnStoredField(field, classId, client) is ListMember or DictionaryMember;
+            && IsThis(field.keyOf.pointer)
+            && StoredFieldOnThis(field, classId, client) is ListMember or DictionaryMember;
 
         private static object? InvokeSequenceMember(object? receiver, CallFunctionPointer call, Context ctx)
         {

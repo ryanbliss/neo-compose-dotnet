@@ -1587,8 +1587,10 @@ namespace NeoCompose.Runtime
         // Most common first: NeoScript numbers are doubles, which a C# entry
         // point hands back as the declared int, float or double.
         private static bool IsContextFreeResult(object? result) =>
-            result is null or double or int or float or bool or string or long or byte or short or decimal
-            or NeoScript.NeoScriptObject { attachedId: null };
+            IsScalarResult(result) || result is NeoScript.NeoScriptObject { attachedId: null };
+
+        private static bool IsScalarResult(object? result) =>
+            result is null or double or int or float or bool or string or long or byte or short or decimal;
 
         internal NeoScript.NSGetterEvaluator.Context CreateGetterContext(NeoValueOwnership ownership)
         {
@@ -6805,9 +6807,8 @@ namespace NeoCompose.Runtime
             return string.IsNullOrWhiteSpace(childId) ? null : childId;
         }
 
-        // Scratch id sets for the parent walks, reused between walks. A walk
-        // nested in another rents its own; a set that grew large is dropped
-        // so that clearing a pooled set stays cheap.
+        // Shared by graph walks and lazy sequence reads. Bound both the size
+        // and count retained when many sequences retire together.
         private readonly Stack<HashSet<string>> idSetPool = new();
 
         internal HashSet<string> RentIdSet() => idSetPool.Count != 0 ? idSetPool.Pop() : new HashSet<string>();
@@ -6838,7 +6839,7 @@ namespace NeoCompose.Runtime
 
         internal void ReturnIdSet(HashSet<string> set)
         {
-            if (set.Count > 64)
+            if (set.Count > 64 || idSetPool.Count >= 16)
                 return;
             set.Clear();
             idSetPool.Push(set);

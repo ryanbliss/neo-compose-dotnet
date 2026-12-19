@@ -3672,6 +3672,10 @@ namespace NeoCompose.Runtime
                     && instruction.mutation is CollectionMutationKind.Add or CollectionMutationKind.Remove
                     && args[0] is object?[] { Length: 1 } option)
                     args[0] = option[0];
+                // Statement calls, unlike the boolean Add expression, have
+                // not probed the set yet. A duplicate needs no write batch.
+                if (instruction.mutation == CollectionMutationKind.Add && mutate.TrySkipDuplicateAdd(client, args[0]))
+                    return;
                 mutate.Apply(client, instruction, scope, ctx, args);
             }
             finally
@@ -3766,6 +3770,9 @@ namespace NeoCompose.Runtime
             internal static CollectionMutation Target(NeoResolvedCollectionTarget target) => new(Kind.Target, target);
 
             internal static CollectionMutation UnboundStatic() => new(Kind.UnboundStatic, null);
+
+            internal bool TrySkipDuplicateAdd(NeoClient client, object? value) =>
+                kind == Kind.Target && subject is NeoListWriteTarget list && list.TrySkipDuplicateAdd(client, value);
 
             internal void Apply(
                 NeoClient client,
@@ -7064,13 +7071,11 @@ namespace NeoCompose.Runtime
                     || SharesStringRoot(client, existingId))
                     return false;
                 client.RequireStoredValue(member, value, script: true);
-                // Only explicit overrides can skip a write. An inherited default
-                // still needs pinning even if the assigned value is equal.
+                // A matching stored field can skip its write. An inherited
+                // default still needs a pin.
                 if (stored != null && MemberValueFactory.MatchesLeaf(member, value, stored))
                     return true;
-                MemberValue replaced = MemberValueFactory.Create(
-                    member, value, existingId, existing.createdAt, NeoTimestamp.Now());
-                replaced.classId = replaced.valueType is null ? existing.classId : null;
+                var replaced = ReplacementLeaf(member, value, existingId, existing);
                 // An object's Position and a tile's Cell carry grid
                 // invariants; the placement API keeps the grid indexes current
                 // and falls through to the plain leaf write for every other
@@ -7897,6 +7902,54 @@ namespace NeoCompose.Runtime
             }
         }
 
+        private static MemberValue ReplacementLeaf(JsonMember member, object? value, string id, MemberValue existing)
+        {
+            MemberValue next = MemberValueFactory.Create(member, value, id, existing.createdAt, NeoTimestamp.Now());
+            next.classId = next.valueType is null ? existing.classId : null;
+            return next;
+        }
+
+        // Non-null scalar entries only use the conversion rule. Build each
+        // declaration once through the same factory as the general writer.
+        private static readonly JsonMember IntegerEntry = MemberFromTypeInfo(new PrimitiveTypeInfo { type = MemberKind.Int, required = true });
+        private static readonly JsonMember FloatEntry = MemberFromTypeInfo(new PrimitiveTypeInfo { type = MemberKind.Float, required = true });
+        private static readonly JsonMember BooleanEntry = MemberFromTypeInfo(new PrimitiveTypeInfo { type = MemberKind.Bool, required = true });
+
+        private static JsonMember? ScalarEntry(TypeInfo type, object? value) => type.type switch
+        {
+            MemberKind.Int when value is int or double => IntegerEntry,
+            MemberKind.Float when value is double or float or int => FloatEntry,
+            MemberKind.Bool when value is bool => BooleanEntry,
+            _ => null,
+        };
+
+        // A release or structural edit can change the parent or which entry
+        // a slot names. Resolve those against the pending collection instead.
+        private static NeoValueNode? StableParent(NeoClient client, string id)
+        {
+            if (client.HoldsScriptAliases || !client.CanHoldWrite(id))
+                return null;
+            var parent = client.ValueNode(id);
+            return client.PendingScriptWrites?.Touches(id, parent) == true ? null : parent;
+        }
+
+        private static bool TryWriteEntryLeaf(NeoClient client, NeoValueNode parent, NeoValueOwnership ownership,
+            string id, JsonMember member, object value)
+        {
+            if (client.IsSharedValue(id))
+                return false;
+            var node = client.ValueNode(id);
+            var current = client.PendingScriptWrites is { } batch && batch.Touches(id, node)
+                ? batch.Leaf(ownership, id) : NeoClient.StoredRow(node, ownership);
+            if (current is not (NumberMemberValue or BoolMemberValue) || current.IsRemoved
+                || current.genericBindings != null || current.typeSource != null)
+                return false;
+            EnsureWritableRow(client, parent.id, ownership, parent);
+            // Entry assignments still write when equal, as StageInPlaceReplacement does.
+            var next = ReplacementLeaf(member, value, id, current);
+            return client.TryWriteLeaf(ownership, next, member, null, node);
+        }
+
         private sealed class NeoDictionaryEntryWriteTarget : NeoResolvedWriteTarget
         {
             private readonly string parentRowId;
@@ -7936,11 +7989,29 @@ namespace NeoCompose.Runtime
                 return ReadRowValue(child);
             }
 
+            private string? StoredSlot(NeoClient client, DictionaryMember dictionary)
+            {
+                if (dictionary.keyMemberId == null)
+                    return key as string;
+                // The first write builds the value-key index in the normal writer.
+                return NSGetterEvaluator.CachedStoredEquality(client, ownership, parentRowId) is { UsesPrimitiveEquality: true } keys
+                    ? keys.Find(key) : null;
+            }
+
             public override void Write(
                 NeoClient client,
                 object? value,
                 NSGetterEvaluator.Context ctx)
             {
+                // The slot still names the same id, so active cursors need no
+                // dictionary refresh. They read the pending value at that id.
+                if (declaration != null && ScalarEntry(typeInfo, value) is { } scalar
+                    && (entryMember == null || entryMember.kind == scalar.kind)
+                    && StableParent(client, parentRowId) is { } parent
+                    && NeoClient.StoredRow(parent, ownership) is ObjectMemberValue { comparer: null, value: { } entries }
+                    && StoredSlot(client, declaration) is string slot && entries.TryGetValue(slot, out var entryId)
+                    && TryWriteEntryLeaf(client, parent, ownership, entryId, entryMember ?? scalar, value!))
+                    return;
                 var target = new NeoDictionaryWriteTarget(parentRowId, typeInfo, entryMember, ownership) { Declaration = declaration };
                 target.Set(client, key, value, ctx);
             }
@@ -7992,6 +8063,15 @@ namespace NeoCompose.Runtime
                 object? value,
                 NSGetterEvaluator.Context ctx)
             {
+                if (ScalarEntry(typeInfo, value) is { } scalar
+                    && StableParent(client, parentRowId) is { } listNode
+                    && NeoClient.StoredRow(listNode, ownership) is ArrayMemberValue { value: { } entryIds }
+                    && (uint)index < (uint)entryIds.Length
+                    && TryWriteEntryLeaf(client, listNode, ownership, entryIds[index], scalar, value!))
+                {
+                    NSGetterEvaluator.InvalidateEnumeration(listNode);
+                    return;
+                }
                 string? referenceId = TryGetClassValueReferenceId(value, typeInfo, ctx, out string? id) ? id : null;
                 if (referenceId is not null)
                     RequireInterfaceSlotAdmits(client, typeInfo, referenceId, parentRowId, null);
@@ -8263,6 +8343,17 @@ namespace NeoCompose.Runtime
                 this.entryMember = entryMember;
                 this.ownership = ownership;
                 this.isSet = isSet;
+            }
+
+            internal bool TrySkipDuplicateAdd(NeoClient client, object? value)
+            {
+                if (!isSet || preparedPlan != null || !client.CanHoldWrite(rowId)
+                    || client.PendingScriptWrites?.Touches(rowId) == true
+                    || NSGetterEvaluator.CachedStoredEquality(client, ownership, rowId) is not { UsesPrimitiveEquality: true } keys
+                    || keys.Find(value) == null)
+                    return false;
+                EnsureWritableRow(client, rowId, ownership);
+                return true;
             }
 
             public override void Mutate(

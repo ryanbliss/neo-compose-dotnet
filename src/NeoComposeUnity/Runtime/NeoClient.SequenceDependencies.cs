@@ -63,7 +63,9 @@ namespace NeoCompose.Runtime
         {
             internal readonly string Row;
             internal readonly string Getter;
-            internal readonly HashSet<GetterMemoEntry> Entries = new();
+            // The usual case has just one read ownership.
+            internal readonly List<GetterMemoEntry> Entries = new(1);
+            internal string? LastRow;
             internal bool Live = true;
             internal Instruction[]? replayBody;
             internal bool volatileSource;
@@ -105,6 +107,7 @@ namespace NeoCompose.Runtime
                     return null;
                 entry.sequenceGeneration = group;
                 group.Entries.Add(entry);
+                group.LastRow = null;
             }
             return group;
         }
@@ -173,8 +176,11 @@ namespace NeoCompose.Runtime
             for (int i = 0; i < owners.Count; i++)
             {
                 SequenceGeneration group = owners[i];
-                if (!CanAppendSequence(group))
+                // Resolving, unwrapping and reading a field can all report
+                // the same row. A newly attached entry resets the hint.
+                if (!CanAppendSequence(group) || ReferenceEquals(group.LastRow, id))
                     continue;
+                group.LastRow = id;
                 foreach (GetterMemoEntry entry in group.Entries)
                     AppendSequenceRow(entry, id);
             }
@@ -198,7 +204,8 @@ namespace NeoCompose.Runtime
         {
             if (entry.sequenceRows is null)
             {
-                entry.sequenceRows = new(StringComparer.Ordinal) { entry.key.rowId };
+                entry.sequenceRows = RentIdSet();
+                entry.sequenceRows.Add(entry.key.rowId);
                 if (entry.reads is { } previous)
                     for (int i = 0; i < previous.Count; i++)
                         entry.sequenceRows.Add(previous.items[i]);
@@ -252,7 +259,11 @@ namespace NeoCompose.Runtime
             {
                 entry.sequenceGeneration = null;
                 entry.sequenceValues = null;
-                entry.sequenceRows = null;
+                if (entry.sequenceRows is { } rows)
+                {
+                    entry.sequenceRows = null;
+                    ReturnIdSet(rows);
+                }
                 entry.sequenceGridReads = null;
                 if (ForgetMemoEntry(entry))
                     notify ??= entry;

@@ -27,6 +27,9 @@ namespace NeoCompose.Runtime.NeoScript
                 get => valid && localization.Revision == localizationRevision;
                 set => valid = value;
             }
+            // A probe outside candidate evaluation must not execute authored code.
+            internal bool UsesPrimitiveEquality => equality.Comparer == null
+                && equality.Default.Type.Head?.Type is MemberKind.String or MemberKind.Int or MemberKind.Bool;
             internal int ProbeHash;
             internal object? ProbeValue;
             internal MemberValue? PendingRow;

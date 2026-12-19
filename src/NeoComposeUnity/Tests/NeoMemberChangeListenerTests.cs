@@ -2372,6 +2372,76 @@ namespace NeoCompose.Tests
             snapshot.Clear();
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void NestedScalarReturnKeepsOnlyLeavesWhileObjectReturnsWaitForPublication(bool returnsObject)
+        {
+            using var client = BuildClient();
+            var context = client.CreateGetterContext(NeoValueOwnership.Save);
+            var tracker = context.allocationTracker;
+            var revision = client.WriteRevision;
+            client.EnterScriptWrites();
+            try
+            {
+                client.EnterScriptWrites();
+                try
+                {
+                    tracker.EnterExecution();
+                    WriteCount(client, 123);
+                    object result = returnsObject ? new object() : 42d;
+                    tracker.ExitExecution(client, context, NeoScriptExecutionResult.Completed(true, result));
+                }
+                finally
+                {
+                    client.ExitScriptWrites();
+                }
+                Assert.That(client.WriteRevision, Is.EqualTo(revision));
+                Assert.That(tracker.HasDeferredCompletion, Is.EqualTo(returnsObject));
+                Assert.That(client.PendingScriptWrites!.OnlyLeaves, Is.EqualTo(!returnsObject));
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+            Assert.That(tracker.HasDeferredCompletion, Is.False);
+            Assert.That(client.WriteRevision, Is.EqualTo(revision + 1));
+        }
+
+        [Test]
+        public void NestedScalarReturnStillReclaimsTemporaryRootsAfterPublication()
+        {
+            using var client = BuildClient();
+            var plan = new NeoWritePlan(client);
+            plan.Set(NeoValueOwnership.Session, new NumberMemberValue { id = "temporary", value = 42 });
+            plan.Commit();
+            var context = client.CreateGetterContext(NeoValueOwnership.Save);
+            var tracker = context.allocationTracker;
+            client.EnterScriptWrites();
+            try
+            {
+                client.EnterScriptWrites();
+                try
+                {
+                    tracker.EnterExecution();
+                    tracker.RegisterSessionRoot(client, "temporary");
+                    WriteCount(client, 123);
+                    tracker.ExitExecution(client, context, NeoScriptExecutionResult.Completed(true, 42d));
+                }
+                finally
+                {
+                    client.ExitScriptWrites();
+                }
+                Assert.IsTrue(tracker.HasDeferredCompletion);
+                Assert.IsTrue(client.HasWritableValue(NeoValueOwnership.Session, "temporary"));
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+            Assert.IsFalse(tracker.HasDeferredCompletion);
+            Assert.IsFalse(client.HasWritableValue(NeoValueOwnership.Session, "temporary"));
+        }
+
         [Test]
         public void CollectionEntryReadsThePendingValueWithoutPublishingIt()
         {
