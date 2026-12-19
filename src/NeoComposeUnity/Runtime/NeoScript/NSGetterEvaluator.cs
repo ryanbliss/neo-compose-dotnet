@@ -2393,9 +2393,12 @@ namespace NeoCompose.Runtime.NeoScript
                 get;
             }
             // Only collection aliases need entry caches. Class references
-            // already have their complete member and class identity.
+            // already have their complete member and class identity. One
+            // whose string fields fill variables keeps their texts in the
+            // field it leaves empty, as a TextCache, so neither a reference
+            // nor a collection's cache is larger for them.
             private CollectionCache? collection;
-            private sealed class CollectionCache
+            private class CollectionCache
             {
                 internal MemberValue? source;
                 internal object? membership;
@@ -2409,6 +2412,12 @@ namespace NeoCompose.Runtime.NeoScript
                 internal object? valuesSchema;
                 internal string? key;
                 internal NeoValueNode? keyedNode;
+            }
+
+            private sealed class TextCache : CollectionCache
+            {
+                internal TextSlot[] slots = new TextSlot[2];
+                internal int count;
             }
 
             /// <summary>The row's value node, kept so repeated reads skip the id lookup.</summary>
@@ -2509,6 +2518,72 @@ namespace NeoCompose.Runtime.NeoScript
                     memberId = memberId,
                     readOwnership = readOwnership,
                     entry = entry,
+                };
+            }
+
+            private struct TextSlot
+            {
+                internal string rowId;
+                internal NeoValueOwnership readOwnership;
+                internal NeoKeptText text;
+            }
+
+            // The texts this row keeps of its string fields, by row id.
+            // Apart from the getters, so texts never crowd a getter out. A
+            // slot keeps its text after the memo forgets it, so the next
+            // fill reuses it.
+            private const int MaxTextSlots = 8;
+
+            /// <summary>
+            /// The text this instance last kept of its string field stored at
+            /// <paramref name="rowId"/>, current or not.
+            /// </summary>
+            internal NeoKeptText? KeptText(string rowId, NeoValueOwnership readOwnership)
+            {
+                if (collection is not TextCache cache)
+                    return null;
+                TextSlot[] slots = cache.slots;
+                for (int i = 0; i < cache.count; i++)
+                {
+                    ref TextSlot slot = ref slots[i];
+                    // A site passes the same id instance every time.
+                    if (slot.readOwnership == readOwnership
+                        && (ReferenceEquals(slot.rowId, rowId) || slot.rowId == rowId))
+                        return slot.text;
+                }
+                return null;
+            }
+
+            internal void KeepText(string rowId, NeoValueOwnership readOwnership, NeoKeptText text)
+            {
+                if (collection is not TextCache cache)
+                {
+                    // A reference that already caches as a collection alias
+                    // keeps no text: its reads take the memo's own lookup.
+                    if (collection is not null)
+                        return;
+                    collection = cache = new TextCache();
+                }
+                for (int i = 0; i < cache.count; i++)
+                {
+                    ref TextSlot slot = ref cache.slots[i];
+                    if (slot.readOwnership == readOwnership && string.Equals(slot.rowId, rowId))
+                    {
+                        if (!ReferenceEquals(slot.text, text))
+                            slot.text = text;
+                        return;
+                    }
+                }
+                // Bounded: further texts take the memo's own lookup.
+                if (cache.count == MaxTextSlots)
+                    return;
+                if (cache.count == cache.slots.Length)
+                    Array.Resize(ref cache.slots, cache.count * 2);
+                cache.slots[cache.count++] = new TextSlot
+                {
+                    rowId = rowId,
+                    readOwnership = readOwnership,
+                    text = text,
                 };
             }
 
@@ -2833,6 +2908,14 @@ namespace NeoCompose.Runtime.NeoScript
             NeoValueOwnership ownership,
             NeoValueNode? node) =>
             UnwrapCached(row, ctx, ownership, node: node);
+
+        internal static object? UnwrapRow(
+            MemberValue row,
+            Context ctx,
+            NeoValueOwnership ownership,
+            JsonMember? member,
+            NeoValueNode? node) =>
+            UnwrapCached(row, ctx, ownership, member, node);
 
         // Stored fields contain row IDs. Only the local overlay can hold
         // references to additional temporary objects.
@@ -4933,10 +5016,13 @@ namespace NeoCompose.Runtime.NeoScript
                     // pre-execution validation failure, a native-unavailable
                     // fault and a deferred-Function fault propagate as
                     // themselves, so the host handling that keys on their
-                    // class still applies.
+                    // class still applies. A listener's failed text keeps its
+                    // name, so a text that raised the action does not raise
+                    // it again to find its own.
                     var runtimeError = (NSGetterRuntimeError)error;
                     var wrapped = new NSGetterRuntimeError(
                         $"{ActionFrameName(frame, ownerReceiver, ctx)} listener {index} threw: {runtimeError.DiagnosticMessage}");
+                    wrapped.NamedByText = runtimeError.NamedByText;
                     if (runtimeError.NeoScriptFrames is { } frames)
                         wrapped.Data["neoScriptFrames"] = frames;
                     throw wrapped;
@@ -7176,8 +7262,37 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 return DispatchNSGetterById(member.id, receiver, ctx, getter, receiverRef);
             }
+            // The kind first: no other member pays for a type test.
+            if (member.kind == MemberKind.String && member is StringMember { textVariables: not null })
+            {
+                return ReadTemplatedField(record, receiverRef, receiverOwnership, entry!, member, schemaKey, ctx);
+            }
 
             return ReadResolvedField(record, receiverRef, receiverOwnership, entry!, member, schemaKey, ctx);
+        }
+
+        /// <summary>
+        /// <see cref="ReadResolvedField"/> for a string whose text fills
+        /// variables. They read the receiver, which a row that several
+        /// instances read, such as a default, does not name, so the read hands it to
+        /// <see cref="ResolveStringVariables"/> beside the shared read path.
+        /// </summary>
+        private static object? ReadTemplatedField(IDictionary<string, object?> record, RowReference? receiverRef,
+            NeoValueOwnership? receiverOwnership, MergedSchemaEntry entry, JsonMember member, string schemaKey, Context ctx)
+        {
+            NeoClient client = ctx.client;
+            if (!ReferenceEquals(client.textReceiver, receiverRef))
+                client.textReceiver = receiverRef;
+            client.textReceiverArmed = receiverRef is not null;
+            try
+            {
+                return ReadResolvedField(record, receiverRef, receiverOwnership, entry, member, schemaKey, ctx);
+            }
+            finally
+            {
+                // A field that holds no localized text never takes it.
+                client.textReceiverArmed = false;
+            }
         }
 
         // A site's class cache saves dispatch only. Both the first read
@@ -7298,12 +7413,14 @@ namespace NeoCompose.Runtime.NeoScript
             internal readonly string schemaKey;
             internal readonly MergedSchemaEntry? entry;
             /// <summary>
-            /// The entry is a member a row stores under its own key, which
-            /// <see cref="TryReadStoredField"/> reads without dispatching:
-            /// no accessor, generic slot or getter, and no key a
-            /// vector, a colour or the row id answers first.
+            /// Whether the entry is a member a row stores under its own key,
+            /// which <see cref="TryReadStoredField"/> reads without
+            /// dispatching: no accessor, generic slot or getter, and no key
+            /// a vector, a colour or the row id answers first. One field, so
+            /// a read tests it once whatever it holds.
             /// </summary>
-            internal readonly bool plain;
+            internal readonly StoredRead stored;
+            internal bool plain => stored == StoredRead.Plain;
             internal readonly MemberSiteTarget? next;
             internal readonly int count;
 
@@ -7320,14 +7437,27 @@ namespace NeoCompose.Runtime.NeoScript
                 this.entry = entry;
                 this.next = next;
                 count = (next?.count ?? 0) + 1;
-                plain = entry?.member is { } member
+                bool keyed = entry?.member is { } member
                     && member.id == entry.memberId
                     && member is not GenericMember
                     && !(member is LookupMember { declaredTypeInfo: { } declared } && NeoNSFunctionRuntime.ContainsGeneric(declared))
                     && member.kind != MemberKind.NSProperty
                     && !(schemaKey.Length == 1 && schemaKey[0] is 'x' or 'y' or 'z' or 'r' or 'g' or 'b' or 'a')
                     && schemaKey != "Id";
+                stored = !keyed
+                    ? StoredRead.None
+                    : entry!.member is StringMember { textVariables: not null }
+                        ? StoredRead.Templated
+                        : StoredRead.Plain;
             }
+        }
+
+        internal enum StoredRead : byte
+        {
+            None,
+            Plain,
+            /// <summary>A string whose text fills variables: <see cref="ReadTemplatedField"/> reads it.</summary>
+            Templated,
         }
 
         /// <summary>
@@ -7366,7 +7496,16 @@ namespace NeoCompose.Runtime.NeoScript
                 if (target is null)
                     return false;
             }
-            if (!target.plain || !site.storedKey && rowRef.CollectionMember(client) is DictionaryMember)
+            StoredRead stored = target.stored;
+            if (stored != StoredRead.Plain)
+            {
+                if (stored != StoredRead.Templated || !site.storedKey && rowRef.CollectionMember(client) is DictionaryMember)
+                    return false;
+                MergedSchemaEntry text = target.entry!;
+                value = ReadTemplatedField(record, rowRef, rowRef.ownership, text, text.member!, target.schemaKey, ctx);
+                return Dispatched(value);
+            }
+            if (!site.storedKey && rowRef.CollectionMember(client) is DictionaryMember)
                 return false;
             MergedSchemaEntry entry = target.entry!;
             value = ReadResolvedField(record, rowRef, rowRef.ownership, entry, entry.member!, target.schemaKey, ctx);
@@ -14124,7 +14263,7 @@ namespace NeoCompose.Runtime.NeoScript
                 // decimal representation IS the canonical stored string, and
                 // localization never applies. No Decimal case is needed.
                 StringMemberValue s => member is StringMember stringMember
-                    ? ResolveStringValue(s, stringMember, ctx)
+                    ? ResolveStringValue(s, stringMember, ctx, ownership)
                     : s.value,
                 ArrayMemberValue a => a.value is null
                     ? null
@@ -14211,7 +14350,7 @@ namespace NeoCompose.Runtime.NeoScript
                         return null;
                     case StringMemberValue text:
                         // Translations can change while an evaluation context is retained.
-                        return member is StringMember stringMember ? ResolveStringValue(text, stringMember, ctx) : text.value;
+                        return member is StringMember stringMember ? ResolveStringValue(text, stringMember, ctx, ownership) : text.value;
                 }
             }
             if (member is TupleMember tuple && row is ArrayMemberValue tupleRow)
@@ -15131,10 +15270,40 @@ namespace NeoCompose.Runtime.NeoScript
             string rowId) =>
             new RowKey(ownership, rowId);
 
+        /// <summary>A stored string row's read value. The member's text variables read the instance that holds the row.</summary>
         internal static string? ResolveStringValue(
             StringMemberValue value,
             StringMember member,
-            Context ctx) => NeoMemberString.ResolveText(ctx.client, member, value);
+            Context ctx,
+            NeoValueOwnership ownership)
+        {
+            if (value.value == null || !NeoMemberString.IsLocalized(member, value))
+                return value.value;
+            if (member.textVariables == null)
+                return ctx.client.Localization.ResolveTextTemplate(value.value);
+            return ResolveStringVariables(value, member, ctx, ownership);
+        }
+
+        // Out of line, so a read through a member without variables keeps
+        // nothing live across a call.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string ResolveStringVariables(
+            StringMemberValue value,
+            StringMember member,
+            Context ctx,
+            NeoValueOwnership ownership)
+        {
+            NeoClient client = ctx.client;
+            // The instance a field read named, taken before a variable
+            // reads another field's text.
+            if (client.textReceiverArmed)
+            {
+                client.textReceiverArmed = false;
+                return NeoTextInterpolator.InterpolateMember(
+                    client, value.value!, member, value, NeoTextOwner.OfReceiver(client.textReceiver!, ownership, ctx));
+            }
+            return NeoTextInterpolator.InterpolateMember(client, value.value!, member, value, NeoTextOwner.OfRow(value, ownership, ctx));
+        }
 
         // Only the current row view carries the store's validation guarantee.
         // A retained alias, converted sequence or host collection still needs

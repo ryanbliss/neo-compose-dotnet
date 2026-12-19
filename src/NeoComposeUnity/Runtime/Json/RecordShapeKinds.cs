@@ -407,6 +407,7 @@ namespace NeoCompose.Runtime.Json
             "interfaceId",
             "interfaceArguments",
             "enumId",
+            "textVariables",
         };
 
         private static readonly Dictionary<string, int> indexes = BuildIndexes();
@@ -597,6 +598,8 @@ namespace NeoCompose.Runtime.Json
                     return Transfer(ref row.uiAction, ref value, write);
                 case "valueTypeInfo" when member is VariantMember row:
                     return Transfer(ref row.valueTypeInfo, ref value, write);
+                case "textVariables" when member is StringMember row:
+                    return Transfer(ref row.textVariables, ref value, write);
                 default:
                     return false;
             }

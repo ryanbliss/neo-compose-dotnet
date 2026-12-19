@@ -320,9 +320,9 @@ namespace NeoCompose.Tests
         private static void AddTextVariable(ProjectData data, string variable)
         {
             data.localization ??= new ProjectLocalizationExport { schemaVersion = 1, mainLocale = "en-US" };
-            data.localization.textVariables = new Dictionary<string, Dictionary<string, TextVariable>>
+            data.localization.textVariables = new Dictionary<string, TextVariableTable>
             {
-                ["greeting-text"] = new Dictionary<string, TextVariable>
+                ["greeting-text"] = new TextVariableTable
                 {
                     ["v1"] = JsonConvert.DeserializeObject<TextVariable>(variable)!,
                 },

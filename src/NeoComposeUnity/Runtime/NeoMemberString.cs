@@ -3,6 +3,7 @@
 
 #nullable enable
 
+using System.Runtime.CompilerServices;
 using NeoCompose.Runtime.Json;
 
 namespace NeoCompose.Runtime
@@ -21,7 +22,8 @@ namespace NeoCompose.Runtime
             : base(client, member, overrideValueId, ownership) { }
 
         /// <summary>
-        /// The localized template, or literal value, without formatting.
+        /// The localized template with the member's text variables filled
+        /// in, or the literal value, without formatting.
         /// Supply arguments with <see cref="NeoLocalization.FormatResolvedText"/>.
         /// </summary>
         public string? Text => ResolveText(value);
@@ -38,19 +40,72 @@ namespace NeoCompose.Runtime
             }
         }
 
-        protected string? ResolveText(StringMemberValue? row) => ResolveText(client, member, row);
+        protected string? ResolveText(StringMemberValue? row)
+        {
+            if (row?.value == null)
+                return null;
+            if (!IsLocalized(member, row))
+                return row.value;
+            if (member.textVariables == null)
+                return client.Localization.ResolveTextTemplate(row.value);
+            return ResolveVariables(row);
+        }
 
+        // Out of line, so a read through a member without variables keeps
+        // nothing live across a call.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private string ResolveVariables(StringMemberValue row) =>
+            NeoTextInterpolator.InterpolateMember(client, row.value!, member, row, NeoTextOwner.Of(this));
+
+        /// <summary>
+        /// The text this wrapper last filled, current or not. Only the
+        /// wrapper <see cref="NeoMember.Create"/> builds for a member with
+        /// text variables keeps one, so no other string wrapper is larger
+        /// for it. Any other reads its text from the client's memo.
+        /// </summary>
+        internal virtual NeoKeptText? KeptText
+        {
+            get => null;
+            set
+            {
+            }
+        }
+
+        /// <summary>A string's text where no member declares text variables, such as a tuple's element.</summary>
         internal static string? ResolveText(NeoClient client, StringMember member, StringMemberValue? row)
         {
             if (row?.value == null)
                 return null;
-            if (member.Format == NeoStringFormatKind.Plain)
+            if (!IsLocalized(member, row))
                 return row.value;
-            if (row.neoLocalizationMode == NeoStringLocalizationMode.Literal)
-                return row.value;
-            // A member read returns the localized template. Its consumer supplies
-            // formatting arguments, including templates with escaped braces.
             return client.Localization.ResolveTextTemplate(row.value);
+        }
+
+        /// <summary>A string's text where its member declares text variables, which read <paramref name="owner"/>.</summary>
+        internal static string? ResolveText(NeoClient client, StringMember member, StringMemberValue row, in NeoTextOwner owner)
+        {
+            if (row.value == null || !IsLocalized(member, row))
+                return row.value;
+            return NeoTextInterpolator.InterpolateMember(client, row.value, member, row, owner);
+        }
+
+        /// <summary>Whether the row's value is a text id, which a read resolves, instead of the text itself.</summary>
+        internal static bool IsLocalized(StringMember member, StringMemberValue row) =>
+            member.Format != NeoStringFormatKind.Plain && row.neoLocalizationMode != NeoStringLocalizationMode.Literal;
+    }
+
+    /// <summary>The wrapper of a String member with text variables: it keeps the text it last filled.</summary>
+    internal sealed class NeoMemberTemplatedString : NeoMemberString
+    {
+        private NeoKeptText? keptText;
+
+        internal NeoMemberTemplatedString(NeoClient client, StringMember member, string? overrideValueId)
+            : base(client, member, overrideValueId) { }
+
+        internal override NeoKeptText? KeptText
+        {
+            get => keptText;
+            set => keptText = value;
         }
     }
 
@@ -123,6 +178,21 @@ namespace NeoCompose.Runtime
             if (id is null)
                 return;
             client.RemoveWritableShadow(ownership, id);
+        }
+    }
+
+    /// <summary>Writeable variant of <see cref="NeoMemberTemplatedString"/>.</summary>
+    internal sealed class NeoMemberTemplatedStringWritable : NeoMemberStringWritable
+    {
+        private NeoKeptText? keptText;
+
+        internal NeoMemberTemplatedStringWritable(NeoClient client, StringMember member, string? overrideValueId, NeoValueOwnership ownership)
+            : base(client, member, overrideValueId, ownership) { }
+
+        internal override NeoKeptText? KeptText
+        {
+            get => keptText;
+            set => keptText = value;
         }
     }
 }
