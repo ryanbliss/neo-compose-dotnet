@@ -13611,24 +13611,32 @@ namespace NeoCompose.Runtime.NeoScript
         private static bool RuntimeTypeCheck(object? value, TypeInfo checkType, Context ctx,
             HashSet<object>? seenCollections = null, IsCheckPointer? site = null)
         {
-            if (site != null && value is NeoObjectRecord { reference: { classId: string id } row } record
-                && ReferenceEquals(record.referenceIndex, ctx.rowReverseIndex) && record.Source.classId == id && record.Source.genericBindings == null
-                && ctx.client.CanReuseRow(row.node) && !ctx.client.HoldsScriptAliases)
+            if (site != null && checkType is (ClassTypeInfo { typeArguments: null } or InterfaceTypeInfo { typeArguments: null })
+                && value is NeoObjectRecord { reference: { classId: string id } row } record
+                && ReferenceEquals(record.referenceIndex, ctx.rowReverseIndex) && record.Source.classId == id
+                && record.Source.genericBindings == null && !ctx.client.HoldsScriptAliases)
             {
                 var schema = ctx.client.SchemaResolution;
                 var cached = site.checkedClass;
-                if (cached != null && cached.schema == schema && cached.target == checkType)
+                if (cached == null || cached.schema != schema || cached.target != checkType)
+                {
+                    if (checkType is ClassTypeInfo cls && NeoReferenceTypes.IsVariantClass(ctx.client, cls.classId))
+                        return CheckType(value, checkType, ctx, seenCollections, site);
+                    cached = null;
+                }
+
+                // Only the class relationship is reusable. Resolve the row as
+                // usual, including capture, replay and any pending replacement.
+                if (!ReferenceEquals(record.Source, ctx.client.ReadReplayReference(row.valueId, ref row.node, row.ownership)))
+                    return CheckType(value, checkType, ctx, seenCollections, site);
+                if (cached != null)
                 {
                     if (cached.source == id)
                         return cached.result;
                     if (cached.others != null && cached.others.TryGetValue(id, out bool known))
                         return known;
                 }
-                else
-                    cached = null;
-                if (checkType is ClassTypeInfo { typeArguments: null } or InterfaceTypeInfo { typeArguments: null }
-                    && row.ClassNode(ctx.client, id).Chain[0].genericParams is not { Count: > 0 }
-                    && (checkType is not ClassTypeInfo cls || !NeoReferenceTypes.IsVariantClass(ctx.client, cls.classId)))
+                if (row.ClassNode(ctx.client, id).Chain[0].genericParams is not { Count: > 0 })
                 {
                     bool result = CheckType(value, checkType, ctx, seenCollections, site);
                     if (cached == null)

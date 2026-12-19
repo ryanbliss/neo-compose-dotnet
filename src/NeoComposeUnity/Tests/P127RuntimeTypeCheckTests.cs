@@ -28,6 +28,45 @@ namespace NeoCompose.Tests
         public void TearDown() => client.Dispose();
 
         [Test]
+        public void CapturedClassTestReusesTheRelationshipButReadsTheCurrentRow()
+        {
+            const NeoValueOwnership owner = NeoValueOwnership.Session;
+            const string id = "changing-pet";
+            void Store(string name)
+            {
+                client.SetWritableValue(owner, new ObjectMemberValue
+                {
+                    id = id,
+                    classId = ClassId(name),
+                    value = new Dictionary<string, string>(),
+                });
+            }
+
+            Store("CastCat");
+            var record = NSGetterEvaluator.ResolveValueIfId(id, ctx, owner);
+            var scope = new NeoScriptScope(new Dictionary<string, object?> { ["pet"] = record });
+            var site = new IsCheckPointer
+            {
+                type = PointerKind.IsCheck,
+                pointer = new VariablePointer { type = PointerKind.Variable, variableId = "pet" },
+                checkType = Type("CastCat"),
+            };
+            var prior = client.BeginGetterReadCapture();
+            try
+            {
+                Assert.AreEqual(true, NSGetterEvaluator.EvalPointer(site, scope, ctx));
+                Assert.IsNotNull(site.checkedClass);
+            }
+            finally
+            {
+                client.RecycleGetterCapture(client.EndGetterReadCapture(prior));
+            }
+
+            Store("CastDog");
+            Assert.AreEqual(false, NSGetterEvaluator.EvalPointer(site, scope, ctx));
+        }
+
+        [Test]
         public void StoredCollectionViewsKeepTheirOwnTypeAsEnumerables()
         {
             using NeoClient local = NeoTestSaveStack.ClientFromSchema(NeoTestExport.ReadShared("Packages/com.ryanbliss.neocompose/Tests/sequence-generated-export.json"), assumeCurrentSchema: false);
