@@ -129,7 +129,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (source != action.instructions || !action.HasValidatedBody || !ctx.client.ReadsWithoutCapture || ctx.client.IsReplayingVirtualInstance ||
                     ctx.client.HoldsScriptAliases || !ReferenceEquals(ctx.client.SchemaResolution, list!.keyOf.resolvedMembers?.schemaResolution))
                     return false;
-                if (!Read(list, scope, ctx, out rows) || rows == null
+                if (!TryReadInput(list, scope, ctx, out rows) || rows == null
                     || FindRowReference(rows, ctx) is not { ownership: NeoValueOwnership.Asset })
                     return false;
                 if (argument is VariablePointer input)
@@ -145,23 +145,22 @@ namespace NeoCompose.Runtime.NeoScript
                         scalar = options[0];
                     return scalar is string or double;
                 }
-                return Read((KeyOfPointer)argument!, scope, ctx, out scalar) && scalar is double;
+                return TryReadInput((KeyOfPointer)argument!, scope, ctx, out scalar) && scalar is double;
             }
 
-            private static bool Read(KeyOfPointer field, NeoScriptScope scope, Context ctx, out object? value)
+            internal static bool TryReadInput(KeyOfPointer field, NeoScriptScope scope, Context ctx, out object? value)
             {
                 value = null;
                 object? owner;
                 if (field.keyOf.pointer is KeyOfPointer parent)
                 {
-                    if (!Read(parent, scope, ctx, out owner))
+                    if (!TryReadInput(parent, scope, ctx, out owner))
                         return false;
                 }
                 else if (!scope.TryReadOwnValue((VariablePointer)field.keyOf.pointer, out owner))
                     return false;
-                return owner is NeoObjectRecord { HasLocalFields: false, reference: { } row } record && record.referenceIndex == ctx.rowReverseIndex
-                    && field.keyOf.key is ValuePointer { primitive: string name }
-                    && TryReadStoredField(record, row, record.Source, field.keyOf, name, ctx, out value);
+                return owner is NeoObjectRecord { HasLocalFields: false }
+                    && TryReadCurrentField(owner, field.keyOf, ctx, out value);
             }
 
             internal bool TryEvaluate(FunctionWithReturnType action, NeoScriptScope scope, Context ctx, out object? result)

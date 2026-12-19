@@ -1826,7 +1826,7 @@ namespace NeoCompose.Runtime
                 return null;
             var row = ownership is { } store ? batch.Leaf(store, id) : batch.OverlayLeaf(id, node);
             if (observe && row != null)
-                NotePendingRead(id);
+                NotePendingRead(id, node);
             return row;
         }
 

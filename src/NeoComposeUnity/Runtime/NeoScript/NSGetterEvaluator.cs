@@ -3459,13 +3459,15 @@ namespace NeoCompose.Runtime.NeoScript
                     throw new NSGetterRuntimeError(error.Message);
                 }
             }
-            row ??= ctx.client.ReadReplayReference(valueId, ref node, ownership);
+            if (row != null)
+                return UnwrapCached(row, ctx, ownership, node: node);
+            row = ctx.client.ReadTrackedReference(valueId, ref node, ownership);
             if (row is null)
             {
                 throw new NSGetterRuntimeError(
                     $"Missing value reference: {valueId}");
             }
-            return UnwrapCached(row, ctx, ownership, node: node);
+            return UnwrapObserved(row, ctx, ownership, null, node);
         }
 
         /// <summary>A variant reference pair.</summary>
@@ -6225,7 +6227,7 @@ namespace NeoCompose.Runtime.NeoScript
                 && keyOf.key is ValuePointer { primitiveResolved: true } literal
                 && keyOf.resolvedMembers != null && ReferenceEquals(obj.referenceIndex, ctx.rowReverseIndex)
                 && SameId(obj.valueId, row.valueId) && obj.valueOwnership == row.ownership
-                && ReferenceEquals(obj.Source, ctx.client.ReadReplayReference(row.valueId, ref row.node, row.ownership))
+                && ReferenceEquals(obj.Source, ctx.client.ReadTrackedReference(row.valueId, ref row.node, row.ownership))
                 && ReferenceEquals(obj, UnwrapMemo.Find(row.node, obj.Source, ctx, row.ownership, row.member?.id)?.Value)
                 && TryReadStoredField(obj, row, obj.Source, keyOf, literal.primitive, ctx, out stored);
         }
@@ -6303,10 +6305,10 @@ namespace NeoCompose.Runtime.NeoScript
                     && SameId(unwrappedRef.valueId, unwrappedRecord.valueId)
                     && unwrappedRef.ownership == unwrappedRecord.valueOwnership)
                 {
-                    receiverRow = ctx.client.ReadReplayReference(unwrappedRef.valueId, ref unwrappedRef.node, unwrappedRef.ownership);
+                    receiverRow = ctx.client.ReadTrackedReference(unwrappedRef.valueId, ref unwrappedRef.node, unwrappedRef.ownership);
                     if (receiverRow is not null)
                     {
-                        receiver = UnwrapCached(receiverRow, ctx, unwrappedRef.ownership, unwrappedRef.member, unwrappedRef.node);
+                        receiver = UnwrapObserved(receiverRow, ctx, unwrappedRef.ownership, unwrappedRef.member, unwrappedRef.node);
                         if (!ReferenceEquals(receiver, unwrappedRecord) || constantKey is null)
                         {
                             receiverRow = null;
@@ -7156,19 +7158,19 @@ namespace NeoCompose.Runtime.NeoScript
                 return DispatchNSGetterById(member.id, receiver, ctx, getter, receiverRef);
             }
 
+            ctx.client.ReadReplayField(receiverRef?.valueId, schemaKey);
+            if (receiverRef?.valueId is { } receiverId)
+                ctx.client.NoteRowRead(receiverId, receiverRef.node);
             return ReadResolvedField(record, receiverRef, receiverOwnership, entry!, member, schemaKey, ctx);
         }
 
-        // A site's class cache saves dispatch only. Both the first read
-        // and all later reads see the same pins, defaults and dependencies.
+        // Callers track the receiver before reading the field. A site's class
+        // cache saves dispatch only, so pins and defaults still apply.
         private static object? ReadResolvedField(IDictionary<string, object?> record, RowReference? receiverRef,
             NeoValueOwnership? receiverOwnership, MergedSchemaEntry entry, JsonMember member, string schemaKey, Context ctx)
         {
             string? receiverRowId = receiverRef?.valueId;
             var client = ctx.client;
-            client.ReadReplayField(receiverRowId, schemaKey);
-            if (receiverRowId is not null)
-                client.NoteRowRead(receiverRowId, receiverRef!.node);
             var storedRecord = record as NeoObjectRecord;
             if (storedRecord != null && receiverRef != null &&
                 storedRecord.TryCachedSlot(entry, client, receiverRef.node, out int index, out bool isDefault)
@@ -7315,7 +7317,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// record and its row reference already resolved. False, having
         /// changed nothing, leaves the read to the general path.
         /// </summary>
-        /// <param name="row">The row <paramref name="rowRef"/> names, just read.</param>
+        /// <param name="row">The row <paramref name="rowRef"/> names, already tracked by the caller.</param>
         /// <param name="key">The site's constant key.</param>
         private static bool TryReadStoredField(
             NeoObjectRecord record,
@@ -7348,6 +7350,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (!target.plain || !site.storedKey && rowRef.CollectionMember(client) is DictionaryMember)
                 return false;
             MergedSchemaEntry entry = target.entry!;
+            client.ReadReplayField(rowRef.valueId, target.schemaKey);
             value = ReadResolvedField(record, rowRef, rowRef.ownership, entry, entry.member!, target.schemaKey, ctx);
             return Dispatched(value);
         }
@@ -11139,15 +11142,14 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 var ownership = ResolveOwnershipForValueId(ctx, reference.valueId, ref site.node);
                 var node = site.node;
-                var row = client.ReadReplayReference(reference.valueId, ref node, ownership)
+                var row = client.ReadTrackedReference(reference.valueId, ref node, ownership)
                     ?? throw new NSGetterRuntimeError($"Missing value reference: {reference.valueId}");
                 if (row is ArrayMemberValue { value: not null, valueType: null } array
                     && client.TryInferMemberForValueId(row.id, out JsonMember? declared) && declared is ListMember list)
                 {
-                    client.NoteRowRead(array, node);
                     return (array, list, ownership);
                 }
-                collection = RuntimeCollection(UnwrapCached(row, ctx, ownership, node: node), ctx);
+                collection = RuntimeCollection(UnwrapObserved(row, ctx, ownership, null, node), ctx);
                 return null;
             }
             if (pointer is KeyOfPointer { source: null, keyOf.key: ValuePointer literal } field
@@ -11158,7 +11160,7 @@ namespace NeoCompose.Runtime.NeoScript
                         ? EvalPointer(literal, scope, ctx) : null) is string key
                     && receiver is NeoObjectRecord { reference: { } parent } record
                     && ReferenceEquals(record.referenceIndex, ctx.rowReverseIndex)
-                    && ReferenceEquals(record.Source, ctx.client.ReadReplayReference(parent.valueId, ref parent.node, parent.ownership))
+                    && ReferenceEquals(record.Source, ctx.client.ReadTrackedReference(parent.valueId, ref parent.node, parent.ownership))
                     && record.Source.classId is string classId
                     && SurfaceRowMember(parent, classId, key, field.keyOf, ctx) is { member: ListMember list } entry
                     && entry.memberId == list.id && (assetIndex == null || list.id == assetIndex)
@@ -11168,12 +11170,10 @@ namespace NeoCompose.Runtime.NeoScript
                     && (assetIndex == null || owner == NeoValueOwnership.Asset))
                 {
                     ctx.client.ReadReplayField(parent.valueId, key);
-                    ctx.client.NoteRowRead(parent.valueId, parent.node);
                     ctx.client.ReadNestedConstructorResult(id);
                     NeoValueNode? node = null;
-                    if (client.ReadReplayReference(id, ref node, owner) is ArrayMemberValue { value: not null, valueType: null } stored)
+                    if (client.ReadTrackedReference(id, ref node, owner) is ArrayMemberValue { value: not null, valueType: null } stored)
                     {
-                        ctx.client.NoteRowRead(stored, node);
                         return (stored, list, owner);
                     }
                 }
@@ -13041,7 +13041,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (entry.scalar is { } scalar && ctx.client.CanReuseRow(node)
                     && ReferenceEquals(entry.row, NeoClient.StoredRow(node, resolvedOwnership)))
                     return scalar;
-                if (ctx.client.ReadOwnRow(resolvedOwnership, id, ref node) is { } currentRow)
+                if (ctx.client.ReadTrackedEntry(resolvedOwnership, id, ref node) is { } currentRow)
                 {
                     object? value = EntryValue(currentRow, ctx, resolvedOwnership, entryMember, node);
                     if (currentRow is NumberMemberValue or BoolMemberValue && currentRow.valueType == null
@@ -13056,6 +13056,7 @@ namespace NeoCompose.Runtime.NeoScript
                 // keeps the memo when the row is the node's own, as the
                 // memo mirrors the cache entry for that id.
                 NeoValueNode? retainedNode = node is not null && retainedRow.id == node.id ? node : null;
+                ctx.client.NoteRowRead(retainedRow, retainedNode);
                 return EntryValue(retainedRow, ctx, resolvedOwnership, entryMember, retainedNode);
             }
 
@@ -13879,11 +13880,12 @@ namespace NeoCompose.Runtime.NeoScript
             NeoValueOwnership ownership = preferredOwnership is NeoValueOwnership parent
                 ? ctx.client.ChildValueOwnership(member, parent, id)
                 : declaredOwnership ?? ResolveOwnershipForValueId(ctx, id, ref node);
-            if (ctx.client.ReadReplayReference(id, ref node, ownership) is not { } row)
+            if (ctx.client.ReadTrackedReference(id, ref node, ownership) is not { } row)
                 return id;
             return EntryValue(row, ctx, ownership, member, node);
         }
 
+        // The caller already tracked this row or its retained snapshot.
         // The ids of a single selection are never observable as a collection.
         // Read the target directly, keeping the same tracking and stale-id checks.
         private static object? EntryValue(MemberValue row, Context ctx, NeoValueOwnership ownership, JsonMember? member, NeoValueNode? node)
@@ -13891,11 +13893,8 @@ namespace NeoCompose.Runtime.NeoScript
             if (member is LookupMember { Selection: NeoMemberSelectionKind.Single } lookup
                 && row is ArrayMemberValue { valueType: null, value: { } ids }
                 && (ids.Length == 1 && ids[0] != null || ids.Length == 0 && lookup.Requirement == NeoMemberRequirementKind.Optional))
-            {
-                ctx.client.NoteRowRead(row, node);
                 return ReadLookupSelection(ids, lookup, ctx, node);
-            }
-            return EntryValue(UnwrapCached(row, ctx, ownership, member, node), member, ctx, node);
+            return EntryValue(UnwrapObserved(row, ctx, ownership, member, node), member, ctx, node);
         }
 
         /// <summary>A row's read value: a Lookup row reads as its selection.</summary>
@@ -13939,7 +13938,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (node?.id != singleId)
                 node = null;
             var singleOwnership = ResolveLookupSelectionOwnership(ctx, lookup, singleId, ref node);
-            MemberValue? next = ctx.client.ReadReplayReference(singleId, ref node, singleOwnership);
+            MemberValue? next = ctx.client.ReadTrackedReference(singleId, ref node, singleOwnership);
             if (lookupNode is not null
                 && node is { live: true }
                 && !ReferenceEquals(lookupNode.selectedNode, node))
@@ -13948,7 +13947,7 @@ namespace NeoCompose.Runtime.NeoScript
             }
             if (next is null)
                 throw DanglingReferenceError(lookup.id, singleId, ctx);
-            return UnwrapCached(next, ctx, singleOwnership, node: node);
+            return UnwrapObserved(next, ctx, singleOwnership, null, node);
         }
 
         private static NeoValueOwnership ResolveLookupSelectionOwnership(
@@ -13988,22 +13987,21 @@ namespace NeoCompose.Runtime.NeoScript
                         : rowRef?.ownership ?? ResolveOwnershipForValueId(ctx, id);
                 bool ownRow = rowRef is not null && SameId(rowRef.valueId, id);
                 NeoValueNode? node = ownRow ? rowRef!.node : null;
-                MemberValue? row = ctx.client.ReadReplayReference(id, ref node, ownership);
-                bool found = row is not null;
+                MemberValue? row = ctx.client.ReadTrackedReference(id, ref node, ownership);
                 // A repeat read keeps its node; rewriting it pays a write barrier.
                 if (ownRow && !ReferenceEquals(rowRef!.node, node))
                     rowRef.node = node;
                 // Older generated callers may wrap a row id without carrying
                 // its store. Retain that fallback only when the supplied view
                 // cannot resolve the row; a valid sparse view keeps its ownership.
-                if (!found && value is NeoGeneratedClassValue)
+                if (row != null)
+                    return UnwrapObserved(row, ctx, ownership, rowRef?.member, node);
+                if (value is NeoGeneratedClassValue)
                 {
                     ownership = ResolveOwnershipForValueId(ctx, id);
-                    ctx.client.TryGetReplayReference(id, out row, ownership);
-                }
-                if (row is not null)
-                {
-                    return UnwrapCached(row, ctx, ownership, rowRef?.member, found ? node : null);
+                    node = null;
+                    if (ctx.client.ReadTrackedReference(id, ref node, ownership) is { } fallback)
+                        return UnwrapObserved(fallback, ctx, ownership, rowRef?.member, node);
                 }
             }
             return value;
@@ -14176,6 +14174,11 @@ namespace NeoCompose.Runtime.NeoScript
             NeoValueNode? node = null)
         {
             ctx.client.NoteRowRead(row, node);
+            return UnwrapObserved(row, ctx, ownership, member, node);
+        }
+
+        private static object? UnwrapObserved(MemberValue row, Context ctx, NeoValueOwnership ownership, JsonMember? member, NeoValueNode? node)
+        {
             // Scalars have value semantics and no writable CLR aliases. Read the
             // current row directly instead of allocating cache keys and an index
             // entry just to retain a box. Structured values still need identity,
@@ -16610,8 +16613,8 @@ namespace NeoCompose.Runtime.NeoScript
             }
             if (entry is RowReference reference)
             {
-                var row = ctx.client.ReadReplayReference(reference.valueId, ref reference.node, reference.ownership);
-                value = row is null ? null : UnwrapCached(row, ctx, reference.ownership, reference.member, reference.node);
+                var row = ctx.client.ReadTrackedReference(reference.valueId, ref reference.node, reference.ownership);
+                value = row is null ? null : UnwrapObserved(row, ctx, reference.ownership, reference.member, reference.node);
                 return row != null;
             }
             value = entry;
@@ -16624,8 +16627,8 @@ namespace NeoCompose.Runtime.NeoScript
             if (memo.detached is { } detached)
                 return ReadDetachedCollectionAlias(detached, ctx);
             if (memo.row is { } rowRef)
-                return ctx.client.ReadReplayReference(rowRef.valueId, ref rowRef.node, rowRef.ownership) is { } rowValue
-                    ? UnwrapCached(rowValue, ctx, rowRef.ownership, rowRef.member, rowRef.node)
+                return ctx.client.ReadTrackedReference(rowRef.valueId, ref rowRef.node, rowRef.ownership) is { } rowValue
+                    ? UnwrapObserved(rowValue, ctx, rowRef.ownership, rowRef.member, rowRef.node)
                     : null;
             // Tuple slots are immutable and retain handle identity for captured
             // collections. Their contents were shared during capture above.

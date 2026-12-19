@@ -84,10 +84,16 @@ namespace NeoCompose.Runtime
             ReadsWithoutCapture && scriptWriteBatch?.Touches(id) != true && rowIndex.TryGetValue(id, out var slot)
                 ? PrivateDefault(owner, id, slot) : null;
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal MemberValue? ReadScriptRow(NeoValueOwnership owner, string id, ref NeoValueNode? node)
         {
-            if (node != null || !ReadsWithoutCapture)
-                return ReadValue(owner, id, ref node);
+            return node != null || !ReadsWithoutCapture
+                ? ReadValue(owner, id, ref node)
+                : ReadUnboundScriptRow(owner, id, ref node);
+        }
+
+        private MemberValue? ReadUnboundScriptRow(NeoValueOwnership owner, string id, ref NeoValueNode? node)
+        {
             if (scriptWriteBatch?.Touches(id) == true)
                 return PendingLeaf(id, owner) ?? ReadValue(owner, id, ref node);
             rowIndex.TryGetValue(id, out var slot);

@@ -85,6 +85,29 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void AssetSelectionRejectsAReceiverReplacedAtTheSameId()
+        {
+            using var fixture = Build();
+            var client = fixture.client;
+            fixture.WriteLeft(4);
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Save);
+            var scope = new NeoScriptScope(new NeoScriptScopeLayout(new[] { Parameter("other") }, Array.Empty<Instruction>()));
+            var field = KeyOf(new VariablePointer { type = PointerKind.Variable, variableId = "other" }, "Left");
+            field.memberId = "member-left";
+            scope["other"] = NSGetterEvaluator.EvaluatePointer(
+                new ReferencePointer { type = PointerKind.Reference, valueId = "value-watcher" }, scope, ctx);
+            Assert.AreEqual(4, NSGetterEvaluator.EvaluatePointer(field, scope, ctx));
+            Assert.IsTrue(NSGetterEvaluator.AssetSelection.TryReadInput(field, scope, ctx, out var before));
+            Assert.AreEqual(4, before);
+
+            var plan = new NeoWritePlan(client);
+            plan.Set(NeoValueOwnership.Save, ObjectValue("value-watcher", "class-watcher",
+                ("Left", "watcher-right"), ("Right", "watcher-left")));
+            plan.Commit();
+            Assert.IsFalse(NSGetterEvaluator.AssetSelection.TryReadInput(field, scope, ctx, out _));
+        }
+
+        [Test]
         public void GetterCannotReplayAClassFromAnotherContextAsADictionary()
         {
             using var fixture = Build();
@@ -2044,6 +2067,43 @@ namespace NeoCompose.Tests
                 required = false
             }), Is.True);
             Assert.That(fixture.client.IsSequenceType(IntType()), Is.False);
+        }
+
+        [Test]
+        public void ASequenceTracksAPendingScalarWithoutPublishingIt()
+        {
+            using var fixture = Build(ConfigureSequenceGetter);
+            var client = fixture.client;
+            using var watcher = new NeoMemberClassWritable(client, "member-watcher", "value-watcher", NeoValueOwnership.Save);
+            using var watch = client.WatchGetters("value-watcher", watcher);
+            var context = new NSGetterEvaluator.Context(client, null, null);
+            var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "value-watcher", "member-echo", NeoValueOwnership.Save);
+            client.EnterScriptWrites();
+            try
+            {
+                var batch = client.ScriptWriteBatch("watcher-left")!;
+                batch.HoldLeaf(NeoValueOwnership.Save, Number("watcher-left", 42), "value");
+                var outer = client.BeginGetterReadCapture();
+                var sequence = client.MemoizeSequenceReads(key, client.EndGetterReadCapture(outer))!;
+                client.ActiveSequenceOwners = new[] { sequence };
+                try
+                {
+                    var result = NSGetterEvaluator.ResolveValueIfId("watcher-left", context, NeoValueOwnership.Save);
+                    Assert.AreEqual(42, result);
+                    Assert.AreSame(batch, client.PendingScriptWrites);
+                    Assert.IsTrue(sequence.Entries[0].reads!.Contains("watcher-left"));
+                }
+                finally
+                {
+                    client.ActiveSequenceOwners = null;
+                }
+                batch.HoldLeaf(NeoValueOwnership.Save, Number("watcher-left", 43), "value");
+                Assert.IsFalse(sequence.Live);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
         }
 
         [Test]

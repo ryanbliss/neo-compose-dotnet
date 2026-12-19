@@ -646,15 +646,14 @@ namespace NeoCompose.Runtime
         /// A read of what a held script batch holds pending, reported to the
         /// active captures without committing it.
         /// </summary>
-        internal void NotePendingRead(string id)
+        internal void NotePendingRead(string id, NeoValueNode? node = null)
         {
             NoteSequenceRow(id);
             ConsumedValueReads?.Add(id);
             getterValueReadCapture?.Add(id);
             if (readFrame is not null)
                 NoteMutableRead(id);
-            if (getterReadCapture is { } reads)
-                RecordRowRead(reads, id);
+            CaptureRowRead(id, node);
         }
 
         // A value lookup and its dependency capture share one visibility
@@ -721,6 +720,44 @@ namespace NeoCompose.Runtime
                 CommitTouched(batch, id);
             }
             NoteSequenceRow(id);
+            CaptureRowRead(id, node);
+        }
+
+        /// <summary>Resolves a script value and records its row as a getter input.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal MemberValue? ReadTrackedReference(string id, ref NeoValueNode? node, NeoValueOwnership ownership)
+        {
+            var row = ReadReplayReference(id, ref node, ownership);
+            if (row != null)
+                NoteResolvedRow(id, row, node);
+            return row;
+        }
+
+        /// <summary>Reads and tracks the current entry, leaving a missing entry to its retained snapshot.</summary>
+        internal MemberValue? ReadTrackedEntry(NeoValueOwnership ownership, string id, ref NeoValueNode? node)
+        {
+            var row = ReadOwnRow(ownership, id, ref node);
+            if (row != null)
+                NoteResolvedRow(id, row, node);
+            return row;
+        }
+
+        // ReadReplayReference and ReadOwnRow already settle pending writes and
+        // report sequence reads. A candidate or constructor can supply a row
+        // directly, so keep full observation there.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void NoteResolvedRow(string id, MemberValue row, NeoValueNode? node)
+        {
+            if (readScopes != 0 && (candidateReadPlan != null || candidateReplay != null
+                || replayDefaultGraph != null || isReplayingVirtualInstance))
+                NoteRowRead(row, node);
+            else if (getterReadCapture != null)
+                // Use the same string as NotePendingRead, even before a node exists.
+                CaptureRowRead(id, node);
+        }
+
+        private void CaptureRowRead(string id, NeoValueNode? node)
+        {
             if (getterReadCapture is { } reads && (node == null || node.capturedIn != getterCaptureId))
             {
                 if (node != null)

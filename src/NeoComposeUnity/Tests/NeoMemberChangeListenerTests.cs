@@ -2256,6 +2256,74 @@ namespace NeoCompose.Tests
 
         [TestCase(false)]
         [TestCase(true)]
+        public void ANewPendingRowIsCapturedOnceBeforeItHasANode(bool entry)
+        {
+            using var client = BuildClient();
+            client.EnterScriptWrites();
+            var pending = new NumberMemberValue { id = "new-entry", value = 2 };
+            var batch = client.ScriptWriteBatch(pending.id)!;
+            try
+            {
+                batch.HoldLeaf(NeoValueOwnership.Save, pending, "value");
+                string id = new string(pending.id.ToCharArray());
+                NeoValueNode? node = null;
+                var outer = client.BeginGetterReadCapture();
+                var row = entry
+                    ? client.ReadTrackedEntry(NeoValueOwnership.Save, id, ref node)
+                    : client.ReadTrackedReference(id, ref node, NeoValueOwnership.Save);
+                var capture = client.EndGetterReadCapture(outer);
+                Assert.AreSame(pending, row);
+                Assert.IsNull(node);
+                Assert.AreEqual(1, capture.reads!.Count);
+                Assert.IsTrue(capture.reads.Contains(id));
+                client.RecycleGetterCapture(capture);
+            }
+            finally
+            {
+                batch.TakeLeaves();
+                client.ExitScriptWrites();
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ResolvingAStoredScalarTracksOneDependencyWithoutPublishing(bool pending)
+        {
+            using var client = BuildClient();
+            var context = new NSGetterEvaluator.Context(client, null, null);
+            WriteCount(client, 1);
+            long revision = client.WriteRevision;
+            client.EnterScriptWrites();
+            try
+            {
+                if (pending)
+                    WriteCount(client, 2);
+                var inputs = new HashSet<string>();
+                using (client.CaptureValueReads(inputs))
+                {
+                    var outer = client.BeginGetterReadCapture();
+                    object? Read() => NSGetterEvaluator.ResolveValueIfId("count", context, NeoValueOwnership.Save);
+                    var first = Read();
+                    client.NoteRowRead("save");
+                    var second = Read();
+                    var capture = client.EndGetterReadCapture(outer);
+                    Assert.AreEqual(pending ? 2 : 1, first);
+                    Assert.AreEqual(first, second);
+                    Assert.That(inputs, Does.Contain("count"));
+                    Assert.AreEqual(2, capture.reads!.Count);
+                    Assert.IsTrue(capture.reads.Contains("count"));
+                    client.RecycleGetterCapture(capture);
+                }
+                Assert.AreEqual(revision, client.WriteRevision);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
         public void StoredReceiverRecordsOneDependencyAcrossFieldReads(bool cached)
         {
             using var client = BuildClient();
