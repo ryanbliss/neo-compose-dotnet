@@ -32,13 +32,14 @@ namespace NeoCompose.Runtime
                 result = null;
                 return false;
             }
-            Vector2Int[] offsets = NeoCellPatternOffsets.Read(receiver, ctx);
+            var snapshot = NeoCellPatternOffsets.Snapshot(receiver, ctx);
+            Vector2Int[] offsets = snapshot.Values;
             switch (memberId)
             {
                 case ContainsId:
                     {
                         Vector2Int offset = Vector(args[0], "Contains offset");
-                        result = Array.IndexOf(offsets, offset) >= 0;
+                        result = snapshot.Contains(offset);
                         return true;
                     }
                 case CellsId:

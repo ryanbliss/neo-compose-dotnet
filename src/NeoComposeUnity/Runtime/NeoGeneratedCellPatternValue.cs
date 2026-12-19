@@ -38,9 +38,10 @@ namespace NeoCompose.Runtime
         {
         }
 
-        internal Vector2Int[] Offsets => NeoCellPatternOffsets.Read(this, ref rowNode);
+        internal NeoCellPatternOffsets OffsetSnapshot => NeoCellPatternOffsets.Snapshot(this, ref rowNode);
+        internal Vector2Int[] Offsets => OffsetSnapshot.Values;
 
-        protected bool PatternContains(Vector2Int offset) => System.Array.IndexOf(Offsets, offset) >= 0;
+        protected bool PatternContains(Vector2Int offset) => OffsetSnapshot.Contains(offset);
 
         protected IReadOnlyList<Vector2Int> PatternCells(Vector2Int origin)
         {

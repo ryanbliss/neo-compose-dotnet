@@ -5134,6 +5134,70 @@
             "id": "neo-tile-grid-record-relations-v1-member-ff953f886996cd9b7f725ce578fe90cc",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
         },
+        "system_00218f13-b3ad-5c51-b7f9-977c55754685": {
+            "argumentTypes": [
+                {
+                    "interfaceId": "system_d1413390-a2a6-4137-a8f8-e931da847345",
+                    "name": "offsets",
+                    "required": true,
+                    "type": 22,
+                    "typeArguments": {
+                        "system_b0cbeea1-21c9-4164-b6de-20f4f3fbbfa2": {
+                            "required": true,
+                            "type": 15
+                        }
+                    }
+                },
+                {
+                    "defaultValue": {
+                        "value": null
+                    },
+                    "name": "offset",
+                    "required": false,
+                    "type": 15
+                }
+            ],
+            "createdAt": 1797676150019,
+            "dispatch": 0,
+            "genericParams": [
+                {
+                    "constraints": [
+                        {
+                            "classId": "system_f671535d-0eb6-4139-9caf-5c5276febd31",
+                            "required": true,
+                            "type": 7
+                        }
+                    ],
+                    "defaultType": {
+                        "classId": "system_f671535d-0eb6-4139-9caf-5c5276febd31",
+                        "required": true,
+                        "type": 7
+                    },
+                    "name": "T"
+                }
+            ],
+            "kind": 13,
+            "name": "GetObjectsAtOffsets",
+            "returnTypeInfo": {
+                "interfaceId": "system_d1413390-a2a6-4137-a8f8-e931da847345",
+                "required": true,
+                "type": 22,
+                "typeArguments": {
+                    "system_b0cbeea1-21c9-4164-b6de-20f4f3fbbfa2": {
+                        "index": 0,
+                        "ownerMemberId": "system_00218f13-b3ad-5c51-b7f9-977c55754685",
+                        "required": true,
+                        "type": 21
+                    }
+                }
+            },
+            "system": {
+                "kind": "worldAuthoring"
+            },
+            "id": "system_00218f13-b3ad-5c51-b7f9-977c55754685",
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1797676150019
+        },
         "system_02a01003-41ff-531c-a63c-1e905ca88d7d": {
             "access": 2,
             "createdAt": 1789524576383,
@@ -8720,7 +8784,7 @@
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8"
         },
         "system_3c81983c-0cd5-4a25-8331-63816909c9c3": {
-            "createdAt": 1797572197606,
+            "createdAt": 1797574994447,
             "defaultValue": {
                 "value": {
                     "x": 0,
@@ -8735,7 +8799,7 @@
             },
             "id": "system_3c81983c-0cd5-4a25-8331-63816909c9c3",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
-            "updatedAt": 1797572197606
+            "updatedAt": 1797574994447
         },
         "system_3c9d3213-1ded-5ade-9e86-a8a698fadbaa": {
             "argumentTypes": [],
@@ -16792,7 +16856,7 @@
             "updatedAt": 1796331560280
         },
         "system_8eb4619f-344b-4d9f-b082-1344bd93852b": {
-            "createdAt": 1797582887033,
+            "createdAt": 1797588203260,
             "defaultValue": {
                 "value": 0
             },
@@ -16806,7 +16870,7 @@
             },
             "id": "system_8eb4619f-344b-4d9f-b082-1344bd93852b",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
-            "updatedAt": 1797582887033
+            "updatedAt": 1797588203260
         },
         "system_8ece74e4-e17e-4e56-9ef6-8dc2bc9f59f0": {
             "createdAt": 1781855034923,
@@ -20158,6 +20222,71 @@
             "id": "system_bb5d2cf1-a0dd-4eba-a62e-0e1bf0177071",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
             "updatedAt": 1793197462771
+        },
+        "system_bd1f4e99-0191-5725-a4f8-e794ee705e4a": {
+            "argumentTypes": [
+                {
+                    "interfaceId": "system_d1413390-a2a6-4137-a8f8-e931da847345",
+                    "name": "offsets",
+                    "required": true,
+                    "type": 22,
+                    "typeArguments": {
+                        "system_b0cbeea1-21c9-4164-b6de-20f4f3fbbfa2": {
+                            "required": true,
+                            "type": 15
+                        }
+                    }
+                },
+                {
+                    "defaultValue": {
+                        "value": null
+                    },
+                    "name": "offset",
+                    "required": false,
+                    "type": 15
+                }
+            ],
+            "createdAt": 1797676150019,
+            "dispatch": 0,
+            "genericParams": [
+                {
+                    "constraints": [
+                        {
+                            "classId": "system_f671535d-0eb6-4139-9caf-5c5276febd31",
+                            "required": true,
+                            "type": 7
+                        }
+                    ],
+                    "defaultType": {
+                        "classId": "system_f671535d-0eb6-4139-9caf-5c5276febd31",
+                        "required": true,
+                        "type": 7
+                    },
+                    "name": "T"
+                }
+            ],
+            "kind": 13,
+            "modifier": 1,
+            "name": "GetObjectsAtOffsets",
+            "returnTypeInfo": {
+                "interfaceId": "system_d1413390-a2a6-4137-a8f8-e931da847345",
+                "required": true,
+                "type": 22,
+                "typeArguments": {
+                    "system_b0cbeea1-21c9-4164-b6de-20f4f3fbbfa2": {
+                        "index": 0,
+                        "ownerMemberId": "system_bd1f4e99-0191-5725-a4f8-e794ee705e4a",
+                        "required": true,
+                        "type": 21
+                    }
+                }
+            },
+            "system": {
+                "kind": "worldAuthoring"
+            },
+            "id": "system_bd1f4e99-0191-5725-a4f8-e794ee705e4a",
+            "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
+            "updatedAt": 1797676150019
         },
         "system_bdc32dd7-0c38-5d7e-afe5-00a8b84e3e0b": {
             "classId": "system_98cebff1-0590-4c59-8ef0-618d2c14f905",
@@ -36394,7 +36523,7 @@
             },
             "id": "system_49f62a6e-7238-4bee-b5fd-66458a138903",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
-            "updatedAt": 1797582887033
+            "updatedAt": 1797588203260
         },
         "system_57342999-9cf1-4e01-b6d1-18d26ad554f5": {
             "createdAt": 1778021394905,
@@ -37160,6 +37289,7 @@
                 "GetArea": "system_a92b0911-8e7e-48ef-a12e-f3c55c33f64b",
                 "GetGridCell": "system_223292cc-c600-57b6-a927-69bee647d82a",
                 "GetObjects": "system_bf87a1b7-b1ff-48dc-bbf0-286bd2739a9b",
+                "GetObjectsAtOffsets": "system_00218f13-b3ad-5c51-b7f9-977c55754685",
                 "GetTile": "system_2c92a799-5733-418c-af70-31d7fe22956f",
                 "GetTiles": "system_7aac6739-41ad-4d7f-88d0-15b5f0416e67",
                 "GridCell": "system_6a122ee8-492b-5667-86c9-5327d0809942",
@@ -37174,7 +37304,7 @@
             },
             "id": "system_d7fa161b-b269-4bf1-9ec9-3aebec67e6e0",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
-            "updatedAt": 1793197459680
+            "updatedAt": 1797676150019
         },
         "system_dae826cf-1e37-44d1-a734-207f59421b5c": {
             "createdAt": 1781759686435,
@@ -37219,7 +37349,7 @@
             },
             "id": "system_dae826cf-1e37-44d1-a734-207f59421b5c",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
-            "updatedAt": 1797572197606
+            "updatedAt": 1797574994447
         },
         "system_e2e88eba-5335-4a16-9dcf-2c0e1951e8bd": {
             "allowedStorage": 1,
@@ -37274,6 +37404,21 @@
         "system_f671535d-0eb6-4139-9caf-5c5276febd31": {
             "createdAt": 1781759686435,
             "extendsClassId": "system_61b30a92-90dc-4bf8-8503-ee4f6414effc",
+            "implementsInterfaces": [
+                {
+                    "arguments": {
+                        "system_b0cbeea1-21c9-4164-b6de-20f4f3fbbfa2": {
+                            "kind": 0,
+                            "type": {
+                                "classId": "system_61b30a92-90dc-4bf8-8503-ee4f6414effc",
+                                "required": true,
+                                "type": 7
+                            }
+                        }
+                    },
+                    "interfaceId": "system_d1413390-a2a6-4137-a8f8-e931da847345"
+                }
+            ],
             "modifier": 1,
             "name": "NeoObject",
             "schema": {
@@ -37286,6 +37431,7 @@
                 "GetEnumerator": "system_9fabbe50-6721-5531-a839-c44b2b0c4535",
                 "GetGridCell": "system_a7c3197e-e672-5f58-a82e-39db2d864a78",
                 "GetObjects": "system_f5ca386c-990c-54a1-8473-2d49d2cd887d",
+                "GetObjectsAtOffsets": "system_bd1f4e99-0191-5725-a4f8-e794ee705e4a",
                 "GetTile": "system_593e6208-e2ca-505e-9933-04b17102b6d2",
                 "GetTiles": "system_5a41d36a-bcd9-4867-9e46-d743f6e09582",
                 "GridCell": "system_412025cf-8d80-5ccc-b4d6-14474f8fbce4",
@@ -37299,24 +37445,9 @@
                 "kind": "worldAuthoring",
                 "worldKind": "object"
             },
-            "implementsInterfaces": [
-                {
-                    "interfaceId": "system_d1413390-a2a6-4137-a8f8-e931da847345",
-                    "arguments": {
-                        "system_b0cbeea1-21c9-4164-b6de-20f4f3fbbfa2": {
-                            "kind": 0,
-                            "type": {
-                                "type": 7,
-                                "required": true,
-                                "classId": "system_61b30a92-90dc-4bf8-8503-ee4f6414effc"
-                            }
-                        }
-                    }
-                }
-            ],
             "id": "system_f671535d-0eb6-4139-9caf-5c5276febd31",
             "projectId": "7cd65ee0-a3be-4162-b617-cba3ada4f8e8",
-            "updatedAt": 1793197462771
+            "updatedAt": 1797676150019
         },
         "system_fb9c4080-0148-530e-b9c0-8cd1c17ff8e7": {
             "constructorIds": [

@@ -4,6 +4,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
 using UnityEngine;
@@ -17,7 +18,7 @@ namespace NeoCompose.Runtime
     /// records the rows it read. A pending temporary keeps its read until its
     /// offsets slot changes.
     /// </summary>
-    internal static class NeoCellPatternOffsets
+    internal sealed class NeoCellPatternOffsets
     {
         internal const string ClassId = "system_fb9c4080-0148-530e-b9c0-8cd1c17ff8e7";
         internal const string ConstructorId = "system_f68684d6-6ea0-5d57-9f96-d544b17bf369";
@@ -25,36 +26,48 @@ namespace NeoCompose.Runtime
         private const string OffsetsMemberId = "system_02a01003-41ff-531c-a63c-1e905ca88d7d";
         private const string OffsetsKey = "_offsets";
 
-        private sealed class DetachedRead
-        {
-            internal readonly object?[] entries;
-            internal readonly Vector2Int[] offsets;
+        internal readonly Vector2Int[] Values;
+        private readonly object?[]? entries;
+        private bool probed;
+        private HashSet<Vector2Int>? membership;
 
-            internal DetachedRead(object?[] entries, Vector2Int[] offsets)
-            {
-                this.entries = entries;
-                this.offsets = offsets;
-            }
+        private NeoCellPatternOffsets(Vector2Int[] values, object?[]? entries = null)
+        {
+            Values = values;
+            this.entries = entries;
         }
 
-        internal static Vector2Int[] Read(object? value, NSGetterEvaluator.Context ctx)
+        internal bool Contains(Vector2Int offset)
+        {
+            // Keep single probes and the common four/eight-neighbor patterns cheap.
+            if (!probed || Values.Length <= 8)
+            {
+                probed = true;
+                return Array.IndexOf(Values, offset) >= 0;
+            }
+            return (membership ??= new HashSet<Vector2Int>(Values)).Contains(offset);
+        }
+
+        internal static Vector2Int[] Read(object? value, NSGetterEvaluator.Context ctx) => Snapshot(value, ctx).Values;
+
+        internal static NeoCellPatternOffsets Snapshot(object? value, NSGetterEvaluator.Context ctx)
         {
             if (value is NeoGeneratedCellPatternValue view)
-                return view.Offsets;
+                return view.OffsetSnapshot;
             if (value is NeoScriptObject { attachedId: null } detached && detached.plan.classId == ClassId)
                 return ReadDetached(detached);
             NSGetterEvaluator.RowReference? rowRef = NSGetterEvaluator.FindRowReference(value, ctx);
             string id = rowRef?.valueId ?? throw new NSGetterRuntimeError("Cell pattern value must be a NeoCellPattern instance.");
             NeoValueOwnership ownership = NSGetterEvaluator.RowOwnership(rowRef, value) ?? ctx.valueOwnership;
             NeoValueNode? node = rowRef!.node;
-            Vector2Int[] offsets = ReadRow(ctx.client, ownership, id, ref node);
+            var offsets = ReadRow(ctx.client, ownership, id, ref node);
             if (!ReferenceEquals(rowRef.node, node))
                 rowRef.node = node;
             return offsets;
         }
 
         /// <param name="rowNode">The view's row node, kept between reads.</param>
-        internal static Vector2Int[] Read(NeoGeneratedCellPatternValue view, ref NeoValueNode? rowNode)
+        internal static NeoCellPatternOffsets Snapshot(NeoGeneratedCellPatternValue view, ref NeoValueNode? rowNode)
         {
             // Reading the backing node would attach a pending temporary.
             if (view.PendingValue is NeoScriptObject pending)
@@ -69,13 +82,13 @@ namespace NeoCompose.Runtime
             return ReadRow(view.Client, node.ownership, id, ref rowNode);
         }
 
-        private static Vector2Int[] ReadDetached(NeoScriptObject detached)
+        private static NeoCellPatternOffsets ReadDetached(NeoScriptObject detached)
         {
             if (!detached.plan.slotByKey.TryGetValue(OffsetsKey, out int slot)
                 || NeoGeneratedTypesSupport.DetachedArray(detached, slot) is not object?[] entries)
                 throw new InvalidOperationException("NeoCellPattern offsets are missing.");
-            if (detached.nativeValue is DetachedRead read && ReferenceEquals(read.entries, entries))
-                return read.offsets;
+            if (detached.nativeValue is NeoCellPatternOffsets read && ReferenceEquals(read.entries, entries))
+                return read;
             var offsets = new Vector2Int[entries.Length];
             for (int index = 0; index < offsets.Length; index++)
             {
@@ -83,13 +96,14 @@ namespace NeoCompose.Runtime
                     ? NeoVectorValues.ToVector2Int(vector)
                     : throw new NSGetterRuntimeError("NeoCellPattern offsets must contain Vector2Int values.");
             }
+            var snapshot = new NeoCellPatternOffsets(offsets, entries);
             // The constructor is still filling the slot.
             if (!detached.constructing)
-                detached.nativeValue = new DetachedRead(entries, offsets);
-            return offsets;
+                detached.nativeValue = snapshot;
+            return snapshot;
         }
 
-        private static Vector2Int[] ReadRow(NeoClient client, NeoValueOwnership ownership, string id, ref NeoValueNode? node)
+        private static NeoCellPatternOffsets ReadRow(NeoClient client, NeoValueOwnership ownership, string id, ref NeoValueNode? node)
         {
             if (client.ReadValue(ownership, id, ref node) is not ObjectMemberValue { classId: ClassId } row)
                 throw new NSGetterRuntimeError("Cell pattern value must be a NeoCellPattern instance.");
@@ -101,10 +115,10 @@ namespace NeoCompose.Runtime
                 && client.HoldsCurrentReads(kept))
             {
                 client.ReplayGetterReads(kept);
-                return (Vector2Int[])kept.scalar!;
+                return (NeoCellPatternOffsets)kept.scalar!;
             }
             NeoClient.GetterCaptureFrame enclosing = client.BeginGetterReadCapture();
-            Vector2Int[] offsets;
+            NeoCellPatternOffsets offsets;
             NeoClient.GetterCaptureFrame capture;
             try
             {
@@ -119,7 +133,7 @@ namespace NeoCompose.Runtime
             return offsets;
         }
 
-        private static Vector2Int[] Walk(NeoClient client, ObjectMemberValue row, NeoValueOwnership ownership)
+        private static NeoCellPatternOffsets Walk(NeoClient client, ObjectMemberValue row, NeoValueOwnership ownership)
         {
             client.NoteRowRead(row.id);
             if (client.ResolveClassChildRow(row, OffsetsKey, ownership) is not ArrayMemberValue list)
@@ -136,7 +150,7 @@ namespace NeoCompose.Runtime
                 client.NoteRowRead(ids[index]);
                 offsets[index] = NeoVectorValues.ToVector2Int(vector.value);
             }
-            return offsets;
+            return new NeoCellPatternOffsets(offsets);
         }
     }
 }

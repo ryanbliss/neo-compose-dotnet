@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.99.0] - 2026-12-19
+
+- Placed objects and tiles can query objects directly from a sequence of relative cell offsets. Enumeration preserves order and repeated matches, and stops reading offsets when the caller stops.
+- Repeated membership checks on larger cell patterns share an index until the offsets change.
+
 ## [0.98.6] - 2026-12-19
 
 - Grid updates follow the rows each grid reads. Layers share composition links and track the transforms that affect their own placements. Grid queries can leave unrelated scalar writes in the script transaction.

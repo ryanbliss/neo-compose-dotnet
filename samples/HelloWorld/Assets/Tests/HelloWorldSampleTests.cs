@@ -600,6 +600,22 @@ namespace HelloWorld.Assets.Tests
         }
 
         [Test]
+        public async System.Threading.Tasks.Task GetObjectsAtOffsets_QueriesFromPlacedObjectsAndTiles()
+        {
+            var client = await LoadSampleClient(EnglishLocalizationOptions());
+            var content = client.Assets.Worlds.OldConsoleLanding.Content;
+            var spawn = content.GetObject<PlayerSpawnObject>(new Vector2Int(-7, 2))!;
+            var glyph = content.Background.GetTile<BootGlyphTile>(new Vector2Int(-7, -6))!;
+            var cells = new[] { Vector2Int.left, Vector2Int.zero, Vector2Int.zero };
+            var pattern = NeoCellPattern.Box(2);
+            var selected = cells.Where(pattern.Contains);
+
+            CollectionAssert.AreEqual(new[] { spawn.valueId, spawn.valueId },
+                glyph.GetObjectsAtOffsets<IReadOnlyPlayerSpawnObject>(selected, new Vector2Int(0, 8)).Select(obj => obj.valueId));
+            Assert.AreEqual(spawn.valueId, spawn.GetObjectsAtOffsets(new[] { Vector2Int.zero }).First().valueId);
+        }
+
+        [Test]
         public async System.Threading.Tasks.Task GetArea_AnswersTheGridThatOwnsEachPlacedValue()
         {
             var client = await LoadSampleClient(EnglishLocalizationOptions());
