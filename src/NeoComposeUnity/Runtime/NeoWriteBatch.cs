@@ -523,26 +523,33 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal void HoldLeaf(NeoValueOwnership ownership, MemberValue row, string? changedField, bool component = false)
         {
-            // A pending set removal is the plan's to observe.
-            if (planRead || leaves is { Count: MaxHeldLeaves } || plan.Client.SetRemovals is not null)
+            // Replacing a held row consumes no slot, even at capacity.
+            int index = !planRead && leaves is { Count: > 0 } && MayContain(row.id)
+                ? HeldIndex(ownership, row.id) : -1;
+            if (planRead || plan.Client.SetRemovals is not null || index < 0 && leaves is { Count: MaxHeldLeaves })
             {
                 Plan.SetLeaf(ownership, row, changedField);
                 return;
             }
             NSGetterEvaluator.InvalidateStoredEquality(plan.Client, ownership, row.id, row);
-            leaves ??= new List<HeldLeaf>();
-            if (!Touch(row.id))
+            if (index >= 0)
             {
-                for (int i = 0; i < leaves.Count; i++)
-                {
-                    if (leaves[i].Ownership == ownership && leaves[i].Row.id == row.id)
-                    {
-                        leaves[i] = new HeldLeaf(ownership, row, changedField, component && leaves[i].Component);
-                        return;
-                    }
-                }
+                // The row is already marked, but a getter could have read the previous edit.
+                plan.Client.InvalidateGetterMemoForRow(row.id);
+                leaves![index] = new HeldLeaf(ownership, row, changedField, component && leaves[index].Component);
+                return;
             }
-            leaves.Add(new HeldLeaf(ownership, row, changedField, component));
+            Touch(row.id);
+            (leaves ??= new List<HeldLeaf>()).Add(new HeldLeaf(ownership, row, changedField, component));
+        }
+
+        private int HeldIndex(NeoValueOwnership ownership, string id)
+        {
+            if (leaves != null)
+                for (int i = 0; i < leaves.Count; i++)
+                    if (leaves[i].Ownership == ownership && leaves[i].Row.id == id)
+                        return i;
+            return -1;
         }
 
         // Leaf replacements keep the id, type and containment edges. Only
@@ -551,11 +558,18 @@ namespace NeoCompose.Runtime
         {
             if (planRead)
                 return plan.StagesOnlyLeaves ? plan.Rows.GetValueOrDefault((ownership, id)) : null;
-            if (leaves != null)
-                foreach (var leaf in leaves)
-                    if (leaf.Ownership == ownership && leaf.Row.id == id)
-                        return leaf.Row;
-            return null;
+            int index = HeldIndex(ownership, id);
+            return index >= 0 ? leaves![index].Row : null;
+        }
+
+        // The first component edit ruled out geometry. No owner edge can
+        // have changed in a leaf-only batch at the same committed revision.
+        internal bool AdmittedComponent(NeoValueOwnership ownership, string id)
+        {
+            if (!OnlyLeaves || plan.BaseRevision != plan.Client.WriteRevision)
+                return false;
+            int index = HeldIndex(ownership, id);
+            return index >= 0 && leaves![index].Component;
         }
 
         internal bool SuppliesLeaf(MemberValue row)
@@ -1182,44 +1196,57 @@ namespace NeoCompose.Runtime
         /// <summary>Ordered dictionary mutations; materializes the wire map only at a read or commit.</summary>
         internal sealed class PendingDictionary : PendingCollection
         {
-            private readonly NeoScript.OrderedMap<string, string> keys = new(StringComparer.Ordinal);
-            private bool snapshotDirty;
+            // The writable copy starts dense. Assignment preserves key order
+            // until a new key can reuse a removed slot. Only those insertions
+            // need an explicit order, even when the source has many entries.
+            private bool removed;
+            private NeoScript.OrderedMap<string, string>? appended;
             private ObjectMemberValue DictionaryRow => (ObjectMemberValue)Row;
 
             internal PendingDictionary(ObjectMemberValue row, NeoValueOwnership ownership, object? target)
-                : base(row, ownership, target)
-            {
-                foreach (string key in row.value!.Keys)
-                    keys.Add(key, key);
-            }
+                : base(row, ownership, target) { }
+
             internal void Set(string key, string id, NeoTimestamp now)
             {
-                snapshotDirty |= keys.Add(key, key);
-                DictionaryRow.value![key] = id;
+                var entries = DictionaryRow.value!;
+                if (removed && !entries.ContainsKey(key))
+                    (appended ??= new(StringComparer.Ordinal)).Add(key, key);
+                entries[key] = id;
                 Changes(now);
             }
+
             internal void Remove(string key, NeoTimestamp now)
             {
-                snapshotDirty |= keys.Remove(key);
-                DictionaryRow.value!.Remove(key);
+                if (DictionaryRow.value!.Remove(key))
+                {
+                    removed = true;
+                    appended?.Remove(key);
+                }
                 Changes(now);
             }
+
             internal void Clear(NeoTimestamp now)
             {
-                keys.Clear();
                 DictionaryRow.value!.Clear();
-                snapshotDirty = false;
+                appended = null;
+                removed = false;
                 Changes(now);
             }
+
             internal void Snapshot()
             {
-                if (!snapshotDirty)
+                if (appended is not { Count: > 0 })
                     return;
-                var entries = new Dictionary<string, string>(keys.Count, StringComparer.Ordinal);
-                foreach (string key in keys.Values)
-                    entries.Add(key, DictionaryRow.value![key]);
+                var current = DictionaryRow.value!;
+                var entries = new Dictionary<string, string>(current.Count, StringComparer.Ordinal);
+                foreach (var pair in current)
+                    if (!appended.Contains(pair.Key))
+                        entries.Add(pair.Key, pair.Value);
+                foreach (string key in appended.Values)
+                    entries.Add(key, current[key]);
                 DictionaryRow.value = entries;
-                snapshotDirty = false;
+                appended = null;
+                removed = false;
             }
         }
 
@@ -1733,11 +1760,15 @@ namespace NeoCompose.Runtime
         private NeoWriteBatch? CommittableScriptWrites =>
             scriptWriteBatch is { IsStaging: false } batch && commitsUnderScriptBatch == 0 ? batch : null;
 
+        private NeoWriteBatch? ReadableLeaves(string id) =>
+            CommittableScriptWrites is { } batch && !batch.HasCollection(id)
+                && candidateReadPlan == null && candidateReplay == null && !isReplayingVirtualInstance
+                && SetRemovals == null && departedReads == DepartedReads.None && replayDefaultGraph == null
+                ? batch : null;
+
         private MemberValue? PendingLeaf(string id, NeoValueOwnership? ownership, NeoValueNode? node = null, bool observe = true)
         {
-            if (CommittableScriptWrites is not { } batch || batch.HasCollection(id)
-                || candidateReadPlan != null || candidateReplay != null || isReplayingVirtualInstance
-                || SetRemovals != null || departedReads != DepartedReads.None || replayDefaultGraph != null)
+            if (ReadableLeaves(id) is not { } batch)
                 return null;
             MemberValue? row;
             if (ownership is { } store)

@@ -261,6 +261,36 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void PendingDictionaryOnlyReordersInsertionsAfterRemoval()
+        {
+            var original = new Dictionary<string, string> { ["a"] = "1", ["b"] = "2" };
+            var row = new ObjectMemberValue { id = "dictionary", value = original };
+            var pending = new NeoWriteBatch.PendingDictionary(row, NeoValueOwnership.Session, null);
+            var now = NeoTimestamp.Now();
+            pending.Set("c", "3", now);
+            pending.Set("b", "4", now);
+            pending.Snapshot();
+            Assert.AreSame(original, row.value);
+            CollectionAssert.AreEqual(new[] { "a", "b", "c" }, row.value!.Keys);
+
+            pending.Remove("a", now);
+            pending.Set("d", "5", now);
+            pending.Set("a", "6", now);
+            pending.Remove("d", now);
+            pending.Set("d", "7", now);
+            pending.Set("b", "8", now);
+            pending.Snapshot();
+            CollectionAssert.AreEqual(new[] { "b", "c", "a", "d" }, row.value.Keys);
+            CollectionAssert.AreEqual(new[] { "8", "3", "6", "7" }, row.value.Values);
+            pending.Remove("b", now);
+            pending.Set("e", "9", now);
+            pending.Clear(now);
+            pending.Set("z", "0", now);
+            pending.Snapshot();
+            CollectionAssert.AreEqual(new[] { "z" }, row.value.Keys);
+        }
+
+        [Test]
         public void PendingDictionaryEntryNamesTheOwningKey()
         {
             using NeoClient client = BuildClient();

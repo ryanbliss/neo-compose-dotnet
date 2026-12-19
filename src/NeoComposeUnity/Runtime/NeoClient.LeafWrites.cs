@@ -139,8 +139,14 @@ namespace NeoCompose.Runtime
         /// <param name="node">The caller's node for <paramref name="next"/>'s id, if it holds one; on success, its live node.</param>
         internal bool CanWriteStructuredLeaf(NeoValueOwnership ownership, MemberValue next, ref NeoValueNode? node, bool unchanged = false)
         {
-            if (scriptWriteBatch?.Touches(next.id, node) == true && PendingLeaf(next.id, ownership, observe: false) == null)
-                ObserveScriptWrites(next.id, node);
+            if (scriptWriteBatch?.Touches(next.id, node) == true)
+            {
+                var batch = ReadableLeaves(next.id);
+                if (!unchanged && batch?.AdmittedComponent(ownership, next.id) == true)
+                    return CanWriteLeaf(ownership, next, null, ref node) && !gridInputs.ContainsKey(next.id);
+                if (batch?.Leaf(ownership, next.id) == null)
+                    ObserveScriptWrites(next.id, node);
+            }
             if (!CanWriteLeaf(ownership, next, null, ref node))
                 return false;
             // An existing component kept bit-for-bit cannot move a placement.

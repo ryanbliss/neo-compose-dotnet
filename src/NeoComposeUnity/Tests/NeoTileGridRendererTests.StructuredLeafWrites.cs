@@ -374,24 +374,61 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void ComponentEditsToTwoRowsPublishTogetherWithoutAPlan()
+        public void AGridThatStartsReadingAHeldComponentPreventsAnotherDirectEdit()
         {
             using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
-            var ids = new[] { "point-a", "point-b" };
-            foreach (var id in ids)
+            var cache = client.GetGridLookupCache("town-grid");
+            const string id = "new-input";
+            client.AddSaveValue(id, new Vector2MemberValue { id = id, value = new NeoVector2Value() });
+            var row = new Vector2MemberValue { id = id, value = new NeoVector2Value { x = 1 } };
+            var node = client.ValueNode(id);
+            client.EnterScriptWrites();
+            try
+            {
+                Assert.IsTrue(client.CanWriteStructuredLeaf(NeoValueOwnership.Save, row, ref node));
+                client.WriteStructuredLeaf(NeoValueOwnership.Save, row, node!);
+                client.AddGridInput(cache, id);
+                Assert.IsTrue(client.PendingScriptWrites!.Affects("town-grid"));
+                Assert.IsFalse(client.CanWriteStructuredLeaf(NeoValueOwnership.Save, row, ref node));
+            }
+            finally
+            {
+                client.RemoveGridInput(cache, id);
+                client.ExitScriptWrites();
+            }
+        }
+
+        [TestCase(2)]
+        [TestCase(8)]
+        public void RepeatedComponentEditsKeepOneSlotPerRowAndPublishTogether(int count)
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            var ids = new string[count];
+            for (int i = 0; i < count; i++)
+            {
+                string id = $"point-{i}";
+                ids[i] = id;
                 client.AddSaveValue(id, new Vector2MemberValue { id = id, value = new NeoVector2Value() });
+            }
             int plans = 0;
             client.OnWritableValuesPublished += (_, _) => plans++;
             long revision = client.WriteRevision;
             client.EnterScriptWrites();
             try
             {
-                foreach (var id in ids)
+                for (int edit = 1; edit <= 3; edit++)
                 {
-                    var row = new Vector2MemberValue { id = id, value = new NeoVector2Value { x = 3 } };
-                    NeoValueNode? node = null;
-                    Assert.IsTrue(client.CanWriteStructuredLeaf(NeoValueOwnership.Save, row, ref node));
-                    client.WriteStructuredLeaf(NeoValueOwnership.Save, row, node!);
+                    foreach (var id in ids)
+                    {
+                        NeoValueNode? node = null;
+                        var before = (Vector2MemberValue)client.ReadValue(NeoValueOwnership.Save, id, ref node)!;
+                        var row = new Vector2MemberValue { id = id, value = new NeoVector2Value { x = edit } };
+                        Assert.IsTrue(client.CanWriteStructuredLeaf(NeoValueOwnership.Save, row, ref node));
+                        client.WriteStructuredLeaf(NeoValueOwnership.Save, row, node!);
+                        Assert.AreEqual(edit - 1, before.value!.x);
+                        Assert.AreSame(row, client.ReadValue(NeoValueOwnership.Save, id, ref node));
+                    }
+                    Assert.AreEqual(count, client.PendingScriptWrites!.HeldLeaves!.Count);
                 }
                 Assert.AreEqual(revision, client.WriteRevision);
             }
