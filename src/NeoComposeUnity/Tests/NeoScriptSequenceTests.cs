@@ -438,6 +438,45 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void ScopedBreakUnwindsTheCursorAndLeavesTheGeneratorReusable()
+        {
+            context.allocationTracker.EnterExecution();
+            try
+            {
+                var growing = Run("Growing", 3d);
+                Assert.That(Run("Break", growing), Is.EqualTo(0d));
+                Assert.IsNull(context.allocationTracker.ActiveGeneratorRetention);
+                Assert.That(Run("Collect", growing), Is.EqualTo(new object[] { 0d, 1d, 2d, 2d }));
+            }
+            finally
+            {
+                context.allocationTracker.ExitExecution(client, context, default);
+            }
+        }
+
+        [Test]
+        public void ThrowingScopedLoopKeepsTheOuterGeneratorsRetention()
+        {
+            var tracker = context.allocationTracker;
+            tracker.EnterExecution();
+            var outer = new NeoScriptExecutor.GeneratorRetention();
+            tracker.ActiveGeneratorRetention = outer;
+            try
+            {
+                Assert.That(() => Run("Sum", Run("Powers", 9007199254740992d)),
+                    Throws.Exception.With.Message.Contains("safe int"));
+                Assert.AreSame(outer, tracker.ActiveGeneratorRetention);
+                Assert.That(Run("Sum", Run("Graph", 8d)), Is.EqualTo(8d));
+                Assert.AreSame(outer, tracker.ActiveGeneratorRetention);
+            }
+            finally
+            {
+                tracker.ActiveGeneratorRetention = null;
+                tracker.ExitExecution(client, context, default);
+            }
+        }
+
+        [Test]
         public void GrowingLocalGraphsSurviveSuspension()
         {
             Assert.That(Run("Collect", Run("Growing", 3d)), Is.EqualTo(new object[] { 0d, 1d, 2d, 2d }));

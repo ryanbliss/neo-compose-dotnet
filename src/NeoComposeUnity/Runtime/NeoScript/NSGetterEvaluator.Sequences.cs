@@ -139,10 +139,15 @@ namespace NeoCompose.Runtime.NeoScript
             return true;
         }
 
-        internal static void ConsumeImmediately(object? cursor, ForEachInstruction? loop = null, NeoScriptScope? scope = null, Context? ctx = null)
+        internal static void ConsumeImmediately(object? cursor, ForEachInstruction? loop = null,
+            NeoScriptScope? scope = null, Context? ctx = null, bool scoped = false)
         {
-            if (cursor is GeneratorCursor generator && (loop == null || ReadOnlyScan(loop.instructions, scope, ctx)))
-                generator.Immediate = true;
+            if (cursor is not GeneratorCursor generator)
+                return;
+            generator.Immediate = loop == null || ReadOnlyScan(loop.instructions, scope, ctx);
+            // The cursor belongs to this foreach. A non-suspending loop
+            // closes it before the caller can reclaim any temporary rows.
+            generator.Scoped = scoped && ctx?.allocationTracker.ActiveExecutionCount > 0;
         }
 
         internal static void TrackSequenceGetter(NeoClient client, object? value, FunctionWithReturnType getter,
@@ -398,6 +403,7 @@ namespace NeoCompose.Runtime.NeoScript
             }
 
             internal bool Immediate;
+            internal bool Scoped;
             // Keep large streams lazy with bounded speculation, even for nested loops.
             private const int ReplayLimit = 4096;
             private List<object?>? recording;
@@ -482,7 +488,8 @@ namespace NeoCompose.Runtime.NeoScript
                     else
                         foreach (var binding in capture.Bindings)
                             scope.SetLocal(binding.Key, binding.Value);
-                    scope.RetainBindings(execution.Retention);
+                    if (!Scoped)
+                        scope.RetainBindings(execution.Retention);
                 }
                 bool yielded = Operate(ctx, false);
                 value = yielded ? execution!.Current : null;
@@ -503,8 +510,11 @@ namespace NeoCompose.Runtime.NeoScript
                 int frame = ctx.EnterThis(captured.Receiver);
                 bool tracking = false, writing = false, tracing = false;
                 var previousRetention = ctx.allocationTracker.ActiveGeneratorRetention;
-                execution!.Retention.ParentActive = previousRetention;
-                ctx.allocationTracker.ActiveGeneratorRetention = execution.Retention;
+                if (!Scoped)
+                {
+                    execution!.Retention.ParentActive = previousRetention;
+                    ctx.allocationTracker.ActiveGeneratorRetention = execution.Retention;
+                }
                 try
                 {
                     ctx.BindRoot(captured.DynamicRoot ? NeoScriptValueMarshaller.ResolveRoot(ctx.client, ctx) : captured.Root);
@@ -528,15 +538,19 @@ namespace NeoCompose.Runtime.NeoScript
                         execution!.Close(ctx);
                     else if (execution!.Run(ctx).IsYielded)
                     {
-                        execution.MarkRetained(ctx);
+                        if (!Scoped)
+                            execution.MarkRetained(ctx);
                         return true;
                     }
                     return false;
                 }
                 finally
                 {
-                    ctx.allocationTracker.ActiveGeneratorRetention = previousRetention;
-                    execution!.Retention.ParentActive = null;
+                    if (!Scoped)
+                    {
+                        ctx.allocationTracker.ActiveGeneratorRetention = previousRetention;
+                        execution!.Retention.ParentActive = null;
+                    }
                     scope!.ClearGeneratorFrame();
                     if (tracing)
                         ctx.trace.Pop();

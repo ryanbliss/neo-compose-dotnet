@@ -1207,6 +1207,14 @@ namespace NeoCompose.Runtime
                                     return ResumeInstructionsAfter(client, instructions, returnTypeInfo, scope, ctx, i + 1, options, setter, consumeTerminal: true);
                                 continue;
                             }
+                        case InstructionCode.CollectionCall:
+                            ExecuteCollectionCall(client, (CollectionCallInstruction)instruction, scope, actionCtx, ExpressionResumeState.Immediate, i);
+                            continue;
+                        case InstructionCode.Switch:
+                            result = ExecuteSwitch(client, (SwitchInstruction)instruction, returnTypeInfo, scope, ctx, options);
+                            if (result.IsPaused)
+                                return ResumeInstructionsAfter(client, instructions, returnTypeInfo, scope, ctx, i + 1, options, result, consumeTerminal: false);
+                            break;
                         case InstructionCode.ForEach:
                             result = ExecuteForEach(client, (ForEachInstruction)instruction, returnTypeInfo, scope, ctx, options, actionCtx);
                             returnedFromLoop = result.Returned;
@@ -1858,7 +1866,8 @@ namespace NeoCompose.Runtime
                     if (state.Instruction.collectionTypeInfo is InterfaceTypeInfo or ClassTypeInfo)
                     {
                         state.Cursor = NSGetterEvaluator.AcquireSequenceCursor(collection, state.Instruction.binding.typeInfo, ctx);
-                        NSGetterEvaluator.ConsumeImmediately(state.Cursor, state.Instruction, scope, ctx);
+                        NSGetterEvaluator.ConsumeImmediately(state.Cursor, state.Instruction, scope, ctx,
+                            scoped: collection is NSGetterEvaluator.ScriptSequence && options?.AllowDeferredFunctionCalls != true);
                         state.CursorAcquired = true;
                     }
                     else
@@ -3212,11 +3221,17 @@ namespace NeoCompose.Runtime
             {
                 return;
             }
+            StoreLocal(instruction.target, variablePointer, scope, ctx, local, number);
+        }
+
+        private static void StoreLocal(WriteTarget target, VariablePointer variablePointer, NeoScriptScope scope,
+            NSGetterEvaluator.Context ctx, object? local, double number)
+        {
             if (scope.TryGetReadOnlyError(variablePointer.variableId, out string? readOnlyError))
             {
                 throw new NSGetterRuntimeError(readOnlyError!);
             }
-            CoerceLocalNumeric(ref local, ref number, instruction.target.typeInfo, ctx);
+            CoerceLocalNumeric(ref local, ref number, target.typeInfo, ctx);
             scope.Assign(variablePointer, local, number);
         }
 
@@ -4198,23 +4213,66 @@ namespace NeoCompose.Runtime
             return instructions;
         }
 
+        // A synchronous builtin assigns directly into its caller. Only a
+        // receiver, a tuple projection or a materializing root needs a frame.
+        internal static NeoOutReference? PrepareImmediateOut(OutPointer pointer, NeoScriptScope caller,
+            NSGetterEvaluator.Context ctx, out WriteTarget? local)
+        {
+            local = null;
+            if (pointer.target is not { pointer: VariablePointer variable } target
+                || pointer.tuplePath != null || caller.MaterializesRoot || NeoClient.TracksLocalTaint
+                || pointer.bindings is { Length: > 0 } bindings
+                    && (bindings.Length != 1 || bindings[0].id != variable.variableId))
+                return EvaluateOut(pointer, caller, ctx);
+            ValidateOut(target);
+            if (pointer.bindings is { Length: 1 } declaration)
+                BindOut(declaration[0], caller, caller, ctx, ctx);
+            local = target;
+            return null;
+        }
+
+        internal static void AssignImmediateOut(WriteTarget? target, NeoOutReference? reference, object? value,
+            NeoScriptScope caller, NSGetterEvaluator.Context ctx)
+        {
+            if (target == null)
+            {
+                reference!.Write(value);
+                return;
+            }
+            var variable = (VariablePointer)target.pointer;
+            if (NSGetterEvaluator.HasActiveSort(ctx))
+                NSGetterEvaluator.AssertNotSorting(Eval(variable, caller, ctx), ctx);
+            StoreLocal(target, variable, caller, ctx, value, 0);
+        }
+
+        private static void ValidateOut(WriteTarget target)
+        {
+            if (IsReadOnly(target) || target.writability == WritabilityKind.Setter)
+                throw new NSGetterRuntimeError("An out argument must name a writable variable.");
+        }
+
+        private static void BindOut(Variable binding, NeoScriptScope source, NeoScriptScope destination,
+            NSGetterEvaluator.Context ctx, NSGetterEvaluator.Context frame)
+        {
+            object? value = NSGetterEvaluator.EvaluateValue(binding.pointer, source, ctx, out double number);
+            CoerceLocalNumeric(ref value, ref number, binding.typeInfo, frame);
+            destination.SetEvaluationValue(binding, value, number);
+        }
+
         /// <summary>Captures an out target once and routes writes through ordinary assignment.</summary>
         internal static NeoOutReference EvaluateOut(OutPointer pointer, NeoScriptScope caller, NSGetterEvaluator.Context ctx)
         {
             if (pointer.target is null)
                 return NeoOutReference.Discard();
-            if (IsReadOnly(pointer.target) || pointer.target.writability == WritabilityKind.Setter)
-                throw new NSGetterRuntimeError("An out argument must name a writable variable.");
+            ValidateOut(pointer.target);
             NeoScriptScope captured = caller.CreateBlock();
             NSGetterEvaluator.Context frame = ctx.CaptureOutFrame();
             foreach (Variable binding in pointer.bindings ?? Array.Empty<Variable>())
             {
-                object? value = NSGetterEvaluator.EvaluateValue(binding.pointer, captured, ctx, out double number);
-                CoerceLocalNumeric(ref value, ref number, binding.typeInfo, frame);
                 // An out declaration belongs to the caller; only receiver captures are private.
                 NeoScriptScope bindingScope = pointer.target.pointer is VariablePointer local && local.variableId == binding.id
                     ? caller : captured;
-                bindingScope.SetEvaluationValue(binding, value, number);
+                BindOut(binding, captured, bindingScope, ctx, frame);
             }
             // This private binding cannot collide with a caller's local or a captured receiver.
             NeoScriptScope writeScope = captured.CreateBlock();
@@ -4481,7 +4539,6 @@ namespace NeoCompose.Runtime
                 && pointer.args[0] is VariablePointer v && scope.TryReadOwnValue(v, out var item)
                 && NSGetterEvaluator.MatchesCallReceiver(item, ctx, null) && !client.HoldsScriptAliases)
             {
-                client.CommitScriptWritesForGrid();
                 return NSGetterEvaluator.Box(new NeoLayerQuery(client, receiver, false, false, ctx).ContainsId(((INeoValueReference)item!).valueId, true));
             }
             if (target is { nativeFunction: { intrinsic: true, signature: { argumentTypes.Length: 0, Dispatch: not NeoFunctionDispatchKind.Asynchronous } } native }
@@ -4702,19 +4759,41 @@ namespace NeoCompose.Runtime
             // not apply the operator a second time.
             object? value = CoerceSetterValue(rhs, typeInfo, ctx);
 
-            var nestedCtx = ctx
-                .WithSetterPushed(effectiveMemberId, isStatic ? null : receiver);
-            nestedCtx.staticConstruction = (callGetter.receiver.staticConstruction ?? callGetter.staticConstruction) is not { } construction ? null
+            var staticType = (callGetter.receiver.staticConstruction ?? callGetter.staticConstruction) is not { } construction ? null
                 : NSGetterEvaluator.RuntimeTypeOf(NSGetterEvaluator.CloseContextType(construction, ctx));
-            nestedCtx.interfaceConstruction = null;
-            if (nestedCtx.staticConstruction is not null)
-                client.EnsureStaticConstruction(nestedCtx.staticConstruction);
-            if (extensionTypeArguments is not null)
-                nestedCtx.BindFunctionTypeArguments(extensionTypeArguments);
+            if (staticType is not null)
+                client.EnsureStaticConstruction(staticType);
             var nestedOptions = options is null || ctx.constructorBody
                 ? NeoScriptExecutionOptions.ForUnityProperty(client, effectiveMemberId)
                 : options.ForProperty(effectiveMemberId);
-            return ExecuteSetter(client, setter, value, nestedCtx, nestedOptions);
+            return ExecuteNestedSetter(ctx, nestedOptions, effectiveMemberId, setter, isStatic ? null : receiver, value,
+                staticType, null, extensionTypeArguments);
+        }
+
+        // Only a continuation needs to keep its own context after the caller
+        // resumes. Synchronous setters use the same frames as functions.
+        internal static NeoScriptExecutionResult ExecuteNestedSetter(
+            NSGetterEvaluator.Context ctx, NeoScriptExecutionOptions options, string memberId,
+            FunctionWithReturnType setter, object? receiver, object? value,
+            TypeBinding? staticType, TypeBinding? interfaceType, TypeInfo[]? typeArguments = null)
+        {
+            bool separate = options.AllowDeferredFunctionCalls || ctx.initializerClosureOwner != null;
+            int frame = separate ? -1 : ctx.EnterSetter(memberId, receiver);
+            try
+            {
+                var nested = separate ? ctx.WithSetterPushed(memberId, receiver) : ctx;
+                nested.staticConstruction = staticType;
+                nested.interfaceConstruction = interfaceType;
+                if (typeArguments != null)
+                    nested.BindFunctionTypeArguments(typeArguments);
+                PrepareFunctionContext(nested, options, frame);
+                return ExecuteSetter(ctx.client, setter, value, nested, options);
+            }
+            finally
+            {
+                if (!separate)
+                    ctx.ExitFunction(frame);
+            }
         }
 
         /// <summary>

@@ -391,6 +391,56 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void ThrowingImmediateSetterRestoresItsCaller()
+        {
+            var setter = Function(new ThrowInstruction { type = InstructionKind.Throw, pointer = StringLiteral("setter failed") });
+            using var client = BuildClient(out NSPropertyMember property, baseSetter: setter);
+            var caller = new object();
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Save);
+            ctx.PushSetter("outer", caller);
+            var prior = ctx.setterCallStack;
+            var type = TypeBinding.Closed(new TypeHead(MemberKind.Class, true, classId: "outer"));
+            ctx.staticConstruction = type;
+            var error = Assert.Catch(() => NeoScriptExecutor.ExecuteNestedSetter(ctx,
+                NeoScriptExecutionOptions.ForImmediate(client), property.id, setter, new object(), 1d, null, null));
+            StringAssert.Contains("setter failed", error!.Message);
+            Assert.AreSame(caller, ctx.thisValue);
+            Assert.AreSame(prior, ctx.setterCallStack);
+            Assert.AreEqual(type, ctx.staticConstruction);
+        }
+
+        [TestCase(MemberKind.Float, false)]
+        [TestCase(MemberKind.Decimal, false)]
+        [TestCase(MemberKind.Float, true)]
+        [TestCase(MemberKind.Decimal, true)]
+        public void ImmediateOutAssignsTheDeclaredNumericKind(MemberKind kind, bool declare)
+        {
+            using var client = BuildClient(out _);
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Save);
+            var scope = new NeoScriptScope(1);
+            var type = new PrimitiveTypeInfo { type = kind, required = true };
+            var variable = new VariablePointer { type = PointerKind.Variable, variableId = "result" };
+            var pointer = new OutPointer
+            {
+                target = new WriteTarget { pointer = variable, typeInfo = type, writability = WritabilityKind.Local },
+                bindings = declare ? new[] { new Variable { id = "result", typeInfo = type, pointer = NumberLiteral(0) } } : null
+            };
+            if (!declare)
+                scope.SetLocal("result", 0d);
+            var reference = NeoScriptExecutor.PrepareImmediateOut(pointer, scope, ctx, out var local);
+            Assert.AreSame(pointer.target, local);
+            Assert.IsNull(reference);
+            // The first integer a float cannot represent exactly. Decimal
+            // bindings keep its canonical decimal text.
+            NeoScriptExecutor.AssignImmediateOut(local, reference, 16777217d, scope, ctx);
+            var result = NSGetterEvaluator.EvaluatePointer(variable, scope, ctx);
+            if (kind == MemberKind.Decimal)
+                Assert.AreEqual("16777217", result);
+            else
+                Assert.AreEqual(16777216d, result);
+        }
+
+        [Test]
         public void ActionAssignment_InvokesPropertySetter()
         {
             var client = BuildClient(out NSPropertyMember property);
