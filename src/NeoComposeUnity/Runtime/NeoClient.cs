@@ -1763,6 +1763,11 @@ namespace NeoCompose.Runtime
                 pendingAnimationRenderUpdates.Add(update);
         }
 
+        // Only a capture that accepts reads through native wrappers sets this.
+        // Recording every held field during constructor replay would make the
+        // result depend on the SDK's own bookkeeping reads.
+        internal HashSet<string>? HeldMemberReads;
+
         private HashSet<string>? currentCapturedValueReads;
         private HashSet<string>? capturedValueReads
         {

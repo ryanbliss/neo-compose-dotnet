@@ -109,7 +109,7 @@ namespace NeoCompose.Runtime
         {
             ObserveScriptWrites();
             if (boundValue is { } row)
-                client.NoteValueRead(row.id);
+                client.HeldMemberReads?.Add(row.id);
             return boundValue;
         }
 

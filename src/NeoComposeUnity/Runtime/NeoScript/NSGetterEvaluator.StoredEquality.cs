@@ -67,12 +67,15 @@ namespace NeoCompose.Runtime.NeoScript
                 private readonly NeoClient.ValueReadCapture values;
                 private readonly NeoClient.GetterCaptureFrame previous;
                 internal readonly HashSet<string> Reads;
+                private readonly HashSet<string>? previousHeld;
 
                 internal Capture(NeoClient client)
                 {
                     this.client = client;
                     Reads = client.RentIdSet();
                     values = client.CaptureValueReads(Reads);
+                    previousHeld = client.HeldMemberReads;
+                    client.HeldMemberReads = Reads;
                     previous = client.BeginGetterReadCapture(readsOnly: true);
                 }
 
@@ -83,6 +86,7 @@ namespace NeoCompose.Runtime.NeoScript
                         for (int i = 0; i < rows.Count; i++)
                             Reads.Add(rows.items[i]);
                     client.RecycleGetterCapture(frame);
+                    client.HeldMemberReads = previousHeld;
                     values.Dispose();
                 }
             }
