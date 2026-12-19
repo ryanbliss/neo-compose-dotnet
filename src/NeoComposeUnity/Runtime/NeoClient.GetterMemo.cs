@@ -119,7 +119,9 @@ namespace NeoCompose.Runtime
             // it read none (P98 §2.4). Such an answer serves only readers that
             // see departed rows the same way until the drain drops them. Then
             // an answer read in a lifecycle hook leaves the memo, telling its
-            // watchers, and one read outside hooks stays.
+            // watchers, and one read outside hooks stays. A tagged getter
+            // forwards its rows to other getters. An effect can still verify
+            // an equal live answer against the None view.
             internal DepartedReads? departedView;
             internal SequenceGeneration? sequenceGeneration;
             internal List<object?>? sequenceValues;
@@ -322,7 +324,7 @@ namespace NeoCompose.Runtime
             getterConstructedRows = null;
             getterGridReadCapture = null;
             getterReadCapture = RentReadList();
-            captureEdges = edges && departedNodes.Count == 0;
+            captureEdges = edges;
             getterDepCapture = null;
             if (!readsOnly && CapturesValueReads)
                 getterValueReadCapture = RentReadList();
@@ -1267,6 +1269,16 @@ namespace NeoCompose.Runtime
             object? scalar = null, NeoScript.NSGetterEvaluator.RowReference? row = null, NeoScript.NSGetterEvaluator.MemoizedCollection? list = null)
         {
             getterMemo.TryGetValue(key, out GetterMemoEntry? entry);
+            // A replaced input no longer represents the reads of this evaluation.
+            // Recover those rows before deciding which lifecycle view they need.
+            // Even a constructed result can stay cached when its inputs
+            // still answer the same. A reader needs one edge even for a
+            // getter with only direct reads, instead of copying every row.
+            bool node = capture.edges && !valueless && key.kind == DependentKind.Getter
+                && TryGetMember(key.memberId, out NSPropertyMember? _)
+                && (capture.deps == null || AllCurrent(capture.deps));
+            if (!node)
+                capture = Flatten(capture);
             // P98 §2.4: the memo is keyed by row id, so an answer read from a
             // departed row is tagged with how it saw them, and must not
             // displace an answer every reader shares.
@@ -1300,27 +1312,15 @@ namespace NeoCompose.Runtime
                 DropDependent(entry);
                 entry = null;
             }
-            // Even a constructed result can stay cached when the getters
-            // it used still answer the same. Index only its own reads.
-            bool node = false;
-            GetterValueSnapshot nodeValue = default;
-            if (capture.edges)
+            if (node && departedView != null)
             {
-                if (!valueless && key.kind == DependentKind.Getter && TryGetMember(key.memberId, out NSPropertyMember? _)
-                    && (capture.deps is null || AllCurrent(capture.deps)))
-                {
-                    nodeValue = SnapshotGetterValue(key.memberId, scalar, row, list);
-                    // Collections and constructed results have evaluation
-                    // identity even when all their inputs are direct rows.
-                    // A reader needs one edge, not a copy of those rows.
-                    node = true;
-                }
-                if (!node)
-                {
-                    capture = Flatten(capture);
-                    ForwardReads(capture);
-                }
+                // The enclosing getter must inherit the same view.
+                capture = Flatten(capture);
+                node = false;
             }
+            if (capture.edges && !node)
+                ForwardReads(capture);
+            GetterValueSnapshot nodeValue = node ? SnapshotGetterValue(key.memberId, scalar, row, list) : default;
             GetterMemoEntry dependent = IndexDependent(key, entry, capture);
             dependent.evaluationId = capture.id;
             if (!ReferenceEquals(dependent, entry))

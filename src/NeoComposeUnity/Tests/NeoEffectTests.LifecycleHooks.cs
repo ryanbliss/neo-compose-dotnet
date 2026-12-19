@@ -212,21 +212,117 @@ namespace NeoCompose.Tests
         }
 
         [Test]
-        public void AnAnswerFromDepartedRowsNeverReachesTheReplacement()
+        public void UnrelatedRemovalKeepsNestedGetterDependenciesDuringUnload()
+        {
+            using Fixture fixture = BuildHooked(plants: 1,
+                onUnload: new Instruction[] { RecordCall(KeyOf(RootSave("Watcher"), "Outer")) },
+                configure: data =>
+                {
+                    data.members["member-outer"] = Getter("member-outer", "Outer", KeyOf(This(), "Seen"));
+                    data.classes["class-watcher"].schema["Outer"] = "member-outer";
+                });
+            var client = fixture.client;
+            client.StartScriptRuntime();
+            fixture.recorded.Clear();
+            RemovePlant(fixture, "plant-0", "plant-derived");
+
+            CollectionAssert.AreEqual(new[] { ("plant-0", 0) }, fixture.recorded);
+            var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "value-watcher", "member-outer", NeoValueOwnership.Save);
+            var outer = client.FindMemoizedGetter(key);
+            Assert.That(outer!.deps, Has.Count.EqualTo(1));
+            Assert.That(outer.deps![0].entry.key.memberId, Is.EqualTo("member-seen"));
+            Assert.IsFalse(outer.reads?.Contains("value-signal") == true);
+
+            client.SetWritableValues(NeoValueOwnership.Save, new MemberValue[] { Number("value-signal", 3) });
+            Assert.IsNull(client.FindMemoizedGetter(key));
+        }
+
+        [Test]
+        public void AnEffectKeepsItsGetterEdgeAcrossAnUnrelatedRemoval()
+        {
+            using Fixture fixture = BuildHooked(plants: 2, configure: data =>
+                AddTotals(data, Add(KeyOf(This(), "Total"), RootSave("Target"))));
+            var client = fixture.client;
+            client.StartScriptRuntime();
+            client.RunTransaction(() =>
+            {
+                RemovePlant(fixture, "plant-1", "plant-derived", "plant-0");
+                fixture.WriteNumber("value-target", "member-target", 2);
+            });
+            Assert.AreEqual(2, fixture.RunsOf("plant-0"));
+
+            // The effect ran while plant-1 was held for unload. A flat copy of
+            // Total's inputs would run it again when those inputs cancel out.
+            client.RunTransaction(() =>
+            {
+                fixture.WriteNumber("plant-0-count", "member-count", 1);
+                fixture.WriteNumber("value-native-only", "member-native-only", -1);
+            });
+            Assert.AreEqual(2, fixture.RunsOf("plant-0"));
+            fixture.WriteNumber("plant-0-count", "member-count", 2);
+            Assert.AreEqual(3, fixture.RunsOf("plant-0"));
+        }
+
+        [Test]
+        public void EqualLiveInputDuringUnloadKeepsOnlyTheEffectsAnswer()
+        {
+            using Fixture fixture = BuildHooked(plants: 2, configure: data =>
+                AddTotals(data, KeyOf(RootSave("Watcher"), "Seen")));
+            var client = fixture.client;
+            client.StartScriptRuntime();
+            const NeoValueOwnership save = NeoValueOwnership.Save;
+            var inner = new NeoClient.GetterMemoKey(save, "value-watcher", "member-seen", save);
+            var outer = new NeoClient.GetterMemoKey(save, "value-watcher", "member-native-seen", save);
+            var original = client.FindMemoizedGetter(inner)!;
+            var frame = client.BeginGetterReadCapture();
+            client.ReplayGetterReads(original);
+            var shared = client.MemoizeGetter(outer, 1, null, client.EndGetterReadCapture(frame))!;
+            var answer = original.scalar;
+            client.RunTransaction(() =>
+            {
+                RemovePlant(fixture, "plant-1", "plant-derived", "plant-0");
+                client.InvalidateGetterMemoForRow("value-signal");
+                Assert.IsTrue(shared.suspect);
+
+                // The same number now depends on the absence of a removed row.
+                // Hooks can still see the old row, but effects only see live rows.
+                var previous = client.BeginGetterReadCapture();
+                client.NoteRowRead("plant-1-count");
+                var replacement = client.MemoizeGetter(inner, answer, null, client.EndGetterReadCapture(previous))!;
+                Assert.That(replacement.departedView, Is.EqualTo(NeoClient.DepartedReads.None));
+                Assert.IsNull(client.FindMemoizedGetter(outer));
+            });
+            Assert.AreEqual(1, fixture.RunsOf("plant-0"));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AnAnswerFromDepartedRowsNeverReachesTheReplacement(bool nested)
         {
             // class Plant { int Tally => this.Count + 100;
             //   void OnUnload() { Record(this.Tally + 2000); } }
             // class DerivedPlant : Plant { override void OnLoad() { Record(this.Tally + 3000); } }
+            Pointer ReadTally() => nested ? KeyOf(RootSave("Watcher"), "Projected") : KeyOf(This(), "Tally");
             using Fixture fixture = BuildHooked(
                 plants: 1,
-                onUnload: new Instruction[] { RecordCall(Add(KeyOf(This(), "Tally"), Literal(2000))) },
+                onUnload: new Instruction[] { RecordCall(Add(ReadTally(), Literal(2000))) },
                 configure: data =>
                 {
+                    if (nested)
+                    {
+                        data.members["member-projected"] = Getter("member-projected", "Projected",
+                            KeyOf(new KeyOfPointer
+                            {
+                                type = PointerKind.KeyOf,
+                                keyOf = new KeyOf { pointer = RootSave("Plants"), key = Literal(1) },
+                            }, "Tally"));
+                        data.classes["class-watcher"].schema["Projected"] = "member-projected";
+                    }
                     data.members["member-tally"] = Getter("member-tally", "Tally", Add(KeyOf(This(), "Count"), Literal(100)));
                     data.classes["class-plant"].schema["Tally"] = "member-tally";
                     data.members["member-on-load-derived"] = ScriptFunction(
                         "member-on-load-derived", "OnLoad", null, "member-on-load",
-                        RecordCall(Add(KeyOf(This(), "Tally"), Literal(3000))));
+                        RecordCall(Add(ReadTally(), Literal(3000))));
                     data.classes["class-derived-plant"].schema["OnLoad"] = "member-on-load-derived";
                 });
             fixture.client.StartScriptRuntime();

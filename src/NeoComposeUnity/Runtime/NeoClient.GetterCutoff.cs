@@ -485,7 +485,11 @@ namespace NeoCompose.Runtime
                             continue;
                         }
                         GetterMemoEntry? current = CurrentDependency(edge.entry);
-                        if (current is null || !edge.Matches(SnapshotGetterValue(current)))
+                        // Only effects always see live rows. They can keep an equal
+                        // live result even while a hook can still read the old row.
+                        if (current is null || (current.departedView is { } view
+                            && (entry.key.kind != DependentKind.Effect || view != DepartedReads.None))
+                            || !edge.Matches(SnapshotGetterValue(current)))
                         {
                             ForgetSuspect(entry);
                             return false;

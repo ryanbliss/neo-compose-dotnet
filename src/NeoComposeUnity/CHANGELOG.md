@@ -4,6 +4,7 @@
 
 ## [0.100.2] - 2026-12-19
 
+- Getters and effects keep sharing dependencies while unrelated rows await unload. Results that read removed rows remain scoped to their lifecycle callback.
 - Repeated class and interface tests reuse the result for the current class during tracked reads. Replacing a row at the same ID still changes the answer.
 - Repeated collection edits use the field’s storage even when its owner lives in another store. Sparse booleans and copied scalar fields can share a script publication.
 - Getter lookups can share a receiver cache even when their hashes collide. Rechecking a getter dependency reuses an idle execution context. Dictionary iteration builds the runtime type of a key-value pair only when requested.
