@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.98.4] - 2026-12-18
+
+- A script that keeps an inner list from an unordered list's entry, such as `var v = x[0].D["a"];`, can replace or clear the outer list and still use `v`. Assigning it elsewhere no longer fails with `Cannot set IntMember … from String`.
+
 ## [0.98.3] - 2026-12-18
 
 - Read-only NeoScript loops and list materialization can reuse a completed enumerable getter scan while its row and grid dependencies stay current. Partial scans never populate the cache. Filtered iterators that can pause across writes stay live, as do ordinary generator functions. The SDK caches up to 4,096 scalar or stored-row results per scan.
