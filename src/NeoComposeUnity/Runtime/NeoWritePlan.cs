@@ -32,7 +32,6 @@ namespace NeoCompose.Runtime
         /// leaf write skips the plan, so these re-flatten the layer from the
         /// leaf path instead (<see cref="NeoTileGridLookupCache.InvalidateLeaf"/>).
         /// </summary>
-        internal readonly HashSet<string> LeafDependencyIds = new();
         /// <summary>The object-carried links that flatten into this layer, enabled or not.</summary>
         internal readonly HashSet<string> CarriedLinkIds = new();
     }
@@ -1383,6 +1382,7 @@ namespace NeoCompose.Runtime
             if (unlink)
             {
                 saveData.values[row.id] = row;
+                ForgetMembership(row.id);
                 saveContainerByRow.Remove(row.id);
                 saveEntriesByContainer[previous.containerId!].Remove(row.id);
                 NoteEffectRowChange(NeoValueOwnership.Save, row.id, row);
@@ -1638,9 +1638,7 @@ namespace NeoCompose.Runtime
                     foreach (var item in changed)
                         if (!plan.Rows.ContainsKey(item) || plan.IsSilent(item))
                             RefreshSharedEvaluationRow(item.ownership, item.valueId, plan);
-                OnWritableValuesPublished?.Invoke(changed, plan);
-                plan.NotifyCommitted();
-                OnWritableValuesChanged?.Invoke(changed);
+                PublishPlan(changed, plan);
                 if (plan.ListenerEntries is not null)
                     foreach (var change in plan.ListenerEntries)
                         if (change.Key.ownership == PersistedOwnership)

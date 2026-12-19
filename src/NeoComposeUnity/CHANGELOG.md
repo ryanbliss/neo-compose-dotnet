@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.98.6] - 2026-12-19
+
+- Grid updates follow the rows each grid reads. Layers share composition links and track the transforms that affect their own placements. Grid queries can leave unrelated scalar writes in the script transaction.
+- Placement queries reuse the indexed owner across loaded grids. Scalar writes no longer search an object's ancestors for a grid.
+- Getters share one read buffer until a nested getter needs a separate dependency. Repeated unordered list reads reuse the committed membership while edits preserve active iterators.
+- Stored lists can answer direct counts and numeric index reads without allocating a script array. Sampling uses bounded entry caches. Passing a stored collection to a matching typed function or extension no longer validates every entry again.
+- Temporary sets and dictionaries defer insertion-order bookkeeping until iteration or slot reuse.
+
 ## [0.98.5] - 2026-12-18
 
 - Empty scalar sets and dictionaries on temporary NeoScript objects can stay local until the object needs storage. Aliases follow the same collection when it becomes stored. Lookup caches no longer keep these temporary objects alive.

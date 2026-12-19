@@ -17,9 +17,22 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal readonly NSGetterEvaluator.BoundEquality Equality;
         internal readonly NeoHashTable<object?, object?> Table;
-        // The table owns equality. This identity map preserves insertion order
-        // without additional calls to the scripted comparer.
-        private readonly OrderedMap<object, KeyValuePair<object, object?>> entries = new(NeoReferenceEqualityComparer.Instance);
+        // A cursor needs stable identities across removals. Plain lookups
+        // and writes use only the comparer table until a slot can be reused.
+        private OrderedMap<object, KeyValuePair<object, object?>>? order;
+        private OrderedMap<object, KeyValuePair<object, object?>> Entries
+        {
+            get
+            {
+                if (order == null)
+                {
+                    order = new(NeoReferenceEqualityComparer.Instance);
+                    foreach (var pair in Table.LiveEntries())
+                        order.Add(pair.Key!, new KeyValuePair<object, object?>(pair.Key!, pair.Value));
+                }
+                return order;
+            }
+        }
         // Built only if enumeration encounters a removed identity. The TS
         // dictionary projects overwrites and removals onto exact key texts.
         private Dictionary<string, object?>? cursorValuesByText;
@@ -56,7 +69,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal void CopyEntriesTo(RuntimeDictionary target)
         {
-            foreach (var entry in entries.Values)
+            foreach (var entry in Entries.Values)
                 target.AddKey(entry.Key, entry.Value);
         }
 
@@ -87,18 +100,11 @@ namespace NeoCompose.Runtime.NeoScript
         {
             Equality = equality;
             Table = table;
-            if (source is not null)
+            if (source?.order != null)
             {
-                // A cached-hash copy may compact slots; retain the source's order.
-                foreach (var entry in source.entries.Values)
-                    entries.Add(entry.Key, entry);
-            }
-            else
-            {
-                var keys = table.Keys();
-                var values = table.Values();
-                for (int i = 0; i < keys.Count; i++)
-                    entries.Add(keys[i]!, new KeyValuePair<object, object?>(keys[i]!, values[i]));
+                order = new(NeoReferenceEqualityComparer.Instance);
+                foreach (var entry in source.order.Values)
+                    order.Add(entry.Key, entry);
             }
         }
         public object? this[string key]
@@ -108,7 +114,7 @@ namespace NeoCompose.Runtime.NeoScript
         }
         /// <summary>A stored key's text: an enum key's option id, or the key itself.</summary>
         internal static string StoredKeyText(object? key) => key is object?[] options ? (string)options[0]! : (string)key!;
-        internal long Insertions => entries.Insertions;
+        internal long Insertions => Entries.Insertions;
         public int Count => Table.Count;
         public bool IsReadOnly => false;
         public ICollection<string> Keys
@@ -116,7 +122,7 @@ namespace NeoCompose.Runtime.NeoScript
             get
             {
                 var keys = new List<string>(Count);
-                foreach (var entry in entries.Values)
+                foreach (var entry in Entries.Values)
                     keys.Add(Slot(entry.Key));
                 return keys;
             }
@@ -126,16 +132,18 @@ namespace NeoCompose.Runtime.NeoScript
             get
             {
                 var values = new List<object?>(Count);
-                foreach (var entry in entries.Values)
+                foreach (var entry in Entries.Values)
                     values.Add(entry.Value);
                 return values;
             }
         }
         private bool Insert(object? key, object? value, NeoInsertBehavior behavior)
         {
+            if (order == null && Table.HasFreeSlots)
+                _ = Entries;
             if (!Table.Add(Probe(key), value, behavior, out object? storedKey))
                 return false;
-            entries.Set(storedKey!, new KeyValuePair<object, object?>(storedKey!, value));
+            order?.Set(storedKey!, new KeyValuePair<object, object?>(storedKey!, value));
             origin?.Changed();
             if (cursorValuesByText is not null)
                 cursorValuesByText[StoredKeyText(storedKey)] = value;
@@ -150,11 +158,9 @@ namespace NeoCompose.Runtime.NeoScript
         internal bool TryRemoveKey(object? key, out object? value)
         {
             value = null;
-            if (!Table.Remove(Probe(key), out object? removed))
+            if (!Table.Remove(Probe(key), out object? removed, out value))
                 return false;
-            if (entries.TryGetValue(removed!, out var entry))
-                value = entry.Value;
-            entries.Remove(removed!);
+            order?.Remove(removed!);
             origin?.Changed();
             if (slots is not null && slots.TryGetValue(removed!, out var slot))
             {
@@ -174,7 +180,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// </summary>
         internal object[] StoredKeys()
         {
-            KeyValuePair<object, object?>[] snapshot = entries.Snapshot();
+            KeyValuePair<object, object?>[] snapshot = Entries.Snapshot();
             var keys = new object[snapshot.Length];
             for (int i = 0; i < keys.Length; i++)
                 keys[i] = snapshot[i].Key;
@@ -188,7 +194,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// </summary>
         internal bool TryGetStoredValue(object storedKey, out object? value)
         {
-            if (entries.TryGetValue(storedKey, out KeyValuePair<object, object?> entry))
+            if (Entries.TryGetValue(storedKey, out KeyValuePair<object, object?> entry))
             {
                 value = entry.Value;
                 return true;
@@ -202,8 +208,8 @@ namespace NeoCompose.Runtime.NeoScript
             // index until Clear so subsequent snapshots can reuse it.
             if (cursorValuesByText is null)
             {
-                cursorValuesByText = new Dictionary<string, object?>(entries.Count, StringComparer.Ordinal);
-                foreach (var pair in entries.Values)
+                cursorValuesByText = new Dictionary<string, object?>(Entries.Count, StringComparer.Ordinal);
+                foreach (var pair in Entries.Values)
                     cursorValuesByText[StoredKeyText(pair.Key)] = pair.Value;
             }
             return cursorValuesByText.TryGetValue(StoredKeyText(storedKey), out value);
@@ -230,7 +236,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (Count != 0)
                 origin?.Changed();
             Table.Clear();
-            entries.Clear();
+            order?.Clear();
             cursorValuesByText = null;
             slots?.Clear();
             runtimeKeys?.Clear();
@@ -245,7 +251,7 @@ namespace NeoCompose.Runtime.NeoScript
         }
         public IEnumerator<KeyValuePair<string, object?>> GetEnumerator()
         {
-            foreach (var entry in entries.Values)
+            foreach (var entry in Entries.Values)
                 yield return new KeyValuePair<string, object?>(Slot(entry.Key), entry.Value);
         }
         object? IDictionary.this[object key]

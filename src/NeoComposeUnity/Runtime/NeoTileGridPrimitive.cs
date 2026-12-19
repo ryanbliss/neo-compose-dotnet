@@ -2213,22 +2213,13 @@ namespace NeoCompose.Runtime
         {
             var build = new NeoTileLayerBuild();
             var graph = PlacementGraph;
-            build.DependencyIds.UnionWith(graph.Dependencies);
-            foreach (var node in graph.Ordered)
-            {
-                if (node.CarriesTiles)
-                {
-                    if (node.EnabledRowId is string enabledId)
-                        build.LeafDependencyIds.Add(enabledId);
-                    continue;
-                }
-                if (node.PositionRowId is string positionId)
-                    build.DependencyIds.Remove(positionId);
-            }
+            graph.IncludeUnboundStructure(build.DependencyIds);
             foreach (var node in graph.Ordered)
             {
                 if (node.Link is not { IsTileLink: true } link || link.LayerId != layerId)
                     continue;
+                build.DependencyIds.Add(link.ListValueId);
+                node.IncludeTransform(build.DependencyIds, enabled: true);
                 if (!node.Enabled)
                     continue;
                 if (node.RootObjectId is not null)
@@ -2378,12 +2369,17 @@ namespace NeoCompose.Runtime
         {
             var records = new List<NeoObjectPlacementRecord>();
             var graph = PlacementGraph;
-            dependencyIds?.UnionWith(graph.Dependencies);
-            dependencyIds?.ExceptWith(graph.EnabledDependencies);
+            if (dependencyIds != null)
+                graph.IncludeUnboundStructure(dependencyIds);
             foreach (var node in graph.Ordered)
             {
+                // An empty link still supplies the origin for the first insertion.
+                if (dependencyIds != null && node.Link is { IsTileLink: false } link && link.LayerId == layerId)
+                    node.IncludeTransform(dependencyIds);
                 if (node.PlacementLayerId != layerId)
                     continue;
+                if (dependencyIds != null && node.PositionRowId is { } position)
+                    dependencyIds.Add(position);
                 var row = node.Row;
                 string? assetValueId = ReadDirectReference(row, "assetValueId");
                 records.Add(new NeoObjectPlacementRecord(row.id, node.Cell,

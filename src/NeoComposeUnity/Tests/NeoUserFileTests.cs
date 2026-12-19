@@ -91,6 +91,19 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public async Task AttachedSaveReusesUnchangedMembership()
+        {
+            var store = await LoadStoreAsync(new NeoInMemoryLocalSaveStore());
+            using var client = await LoadSaveAsync(store);
+            Assert.IsNotNull(client.AttachedUserClient);
+            client.AddSaveValue("bag", new ArrayMemberValue { id = "bag", value = System.Array.Empty<string>() });
+            client.AddSaveValue("item", new NumberMemberValue { id = "item", containerId = "bag", value = 1 });
+            var ids = client.GetUnorderedListEntryIds("bag");
+            CollectionAssert.AreEqual(new[] { "item" }, ids);
+            Assert.AreSame(ids, client.GetUnorderedListEntryIds("bag"));
+        }
+
+        [Test]
         public async Task Load_WithoutCloud_LoadsDefaultsAndBecomesCurrent()
         {
             var store = await LoadStoreAsync(new NeoInMemoryLocalSaveStore());

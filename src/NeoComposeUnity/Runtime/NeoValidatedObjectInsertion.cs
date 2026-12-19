@@ -27,8 +27,8 @@ namespace NeoCompose.Runtime
             if (plan.ObjectInsertion is not { } insertion || plan.Bindings.Count != 0
                 || !gridLookupCaches.TryGetValue(insertion.gridId, out var cache)
                 || cache.Primitive.CachedPlacementGraph is not { } graph
-                || !graph.RootObjectLinks.TryGetValue(insertion.listId, out var linkNode)
-                || linkNode.Link is not { } link || link.LayerId != insertion.layerId
+                || !graph.LinksByList.TryGetValue(insertion.listId, out var linkNode) || linkNode.Parent != null
+                || linkNode.Link is not { IsTileLink: false } link || link.LayerId != insertion.layerId
                 || plan.Resolve(insertion.instanceId) is not ObjectMemberValue { classId: not null } root
                 || root.IsRemoved || root.containerId != insertion.listId)
                 return false;
@@ -126,7 +126,7 @@ namespace NeoCompose.Runtime
             Vector2Int origin = grids is not null ? WorldPlacementOrigin(root.id).origin
                 : NeoReadOnlyTileGridPrimitive.RoundedPlacementCell(
                     linkNode.Offset.x + position.value.x, linkNode.Offset.y + position.value.y);
-            tileDependencies.UnionWith(dependencies);
+            tileDependencies.Add(root.id);
             var footprint = primitive.ReadObjectFootprint(root, origin, dependencies);
             if (ResolveValueRow(insertion.gridId) is not ObjectMemberValue { classId: not null } grid)
                 return false;
@@ -173,13 +173,10 @@ namespace NeoCompose.Runtime
             parent.Children.Insert(rank, node);
             graph.InvalidateOrder();
             root.inlineFields!.Grid = this;
-            graph.Dependencies.Add(id);
+            graph.Track(id);
             graph.TrackTransform(node);
             var added = new NeoObjectPlacementRecord(id, node.Cell, Array.Empty<Vector2Int>(), rank, root.classId!, null, NeoValueOwnership.Save, parent.Row.id);
             index.Insert(rank, added);
-            primitive.Client.RememberPlacedObject(id);
-            // This is a fresh row. Publish both subscriptions together.
-            additions.Add(id, (index, tileLayers.Count != 0));
             primitive.Client.ScriptGridQueries.Advance();
         }
 
@@ -191,8 +188,10 @@ namespace NeoCompose.Runtime
                 graph.TrackTransform(node);
             }
             if (TryGetIndexedObject(root.id, out var layerId, out _))
-                TrackObjectInput(objectLayers[layerId!], id);
-            TrackTileInput(id);
+                Track(objectLayers[layerId!].DependencyIds, id);
+            if (primitive.CachedPlacementGraph?.Nodes.GetValueOrDefault(root.id)?.CarriesTiles != false)
+                foreach (var tiles in tileLayers.Values)
+                    Track(tiles.DependencyIds, id);
         }
 
         // Layer indexes can survive a graph rebuild. Subscribe them when
@@ -202,18 +201,10 @@ namespace NeoCompose.Runtime
             if (!children)
             {
                 if (TryGetIndexedObject(root.id, out var layerId, out _))
-                    TrackObjectInput(objectLayers[layerId!], id);
+                    Track(objectLayers[layerId!].DependencyIds, id);
                 return;
             }
-            TrackStructure(id);
-        }
-
-        private void TrackStructure(string id)
-        {
-            primitive.CachedPlacementGraph?.Dependencies.Add(id);
-            foreach (var layer in objectLayers.Values)
-                TrackObjectInput(layer, id);
-            TrackTileInput(id);
+            primitive.TrackStructure(id);
         }
 
         internal bool PrepareObjectInsertion(NeoWritePlan plan, string layerId, string listId, bool singleAdd,
@@ -240,16 +231,12 @@ namespace NeoCompose.Runtime
             plan.AfterCommit(() =>
             {
                 index.Insert(insertedAt, added);
-                primitive.Client.RememberPlacedObject(added.InstanceId);
                 foreach (var id in dependencies)
-                    TrackObjectInput(index, id);
-                // Future changes may add carried tile links to this object.
-                TrackTileInputs(tileDependencies);
-                // An empty link may later gain entries. A full index build
-                // subscribes each layer to the graph's structural inputs.
-                if (carried is not null)
-                    foreach (string id in carried.Dependencies)
-                        TrackStructure(id);
+                    if (!primitive.StructuralInput(id))
+                        Track(index.DependencyIds, id);
+                // The graph watches discovery once, even with several layers.
+                foreach (var id in tileDependencies)
+                    primitive.TrackStructure(id);
                 var change = new NeoTileGridChangedArgs(primitive.GridValueId,
                     objectLayers: new[] { new NeoObjectLayerChangedArgs(layerId, Array.Empty<NeoObjectInstanceId>(),
                         new NeoObjectInstanceId[] { added.InstanceId }, added.Footprint, NeoTileGridChangeSourceKind.Direct, null) },

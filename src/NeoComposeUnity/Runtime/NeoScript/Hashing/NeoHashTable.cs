@@ -84,6 +84,16 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
         }
 
         internal int Count => count - freeCount;
+        internal bool HasFreeSlots => freeCount != 0;
+
+        // Until a deleted slot is reused, slot order is insertion order.
+        // Expose both halves together without probing the comparer again.
+        internal IEnumerable<KeyValuePair<TKey, TValue>> LiveEntries()
+        {
+            for (int i = 0; i < count; i++)
+                if (nexts[i] >= -1)
+                    yield return new KeyValuePair<TKey, TValue>(keyAt[i], valueAt[i]);
+        }
 
         /// <summary>
         /// <c>new HashSet&lt;T&gt;(collection, comparer)</c> for a collection
@@ -280,8 +290,11 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
         /// <summary><c>Remove</c>: frees the key's slot, which the next insert reuses first.</summary>
         internal bool Remove(TKey key) => Remove(key, out _);
 
-        internal bool Remove(TKey key, out TKey removed)
+        internal bool Remove(TKey key, out TKey removed) => Remove(key, out removed, out _);
+
+        internal bool Remove(TKey key, out TKey removed, out TValue value)
         {
+            value = default!;
             removed = default!;
             CheckKey(key);
             if (buckets is null)
@@ -300,6 +313,7 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
                         nexts[last] = nexts[i];
                     nexts[i] = StartOfFreeList - freeList;
                     removed = keyAt[i];
+                    value = valueAt[i];
                     keyAt[i] = default!;
                     valueAt[i] = default!;
                     freeList = i;

@@ -236,7 +236,9 @@ namespace NeoCompose.Runtime
 
         public int GetCount()
         {
-            if (!tile && link is null)
+            if (link != null)
+                return LinkEntries().Count;
+            if (!tile)
             {
                 NoteMembership();
                 return Grid!.LookupCache.ObjectCount(LayerId);
@@ -341,15 +343,20 @@ namespace NeoCompose.Runtime
             return null;
         }
 
+        private IReadOnlyList<string> LinkEntries()
+        {
+            var list = link!.BackingNode.Get<NeoMemberList>(tile ? "Tiles" : "Objects");
+            client.NoteRowRead(link.valueId!);
+            if (list.value is { } listRow)
+                client.NoteRowRead(listRow.id);
+            return list.ResolveEntryValueIds();
+        }
+
         private IEnumerable<string> All()
         {
             if (link is not null)
             {
-                var list = link.BackingNode.Get<NeoMemberList>(tile ? "Tiles" : "Objects");
-                client.NoteRowRead(link.valueId!);
-                if (list.value is { } listRow)
-                    client.NoteRowRead(listRow.id);
-                foreach (string id in list.ResolveEntryValueIds())
+                foreach (string id in LinkEntries())
                     yield return id;
             }
             else if (tile)

@@ -53,9 +53,9 @@ namespace NeoCompose.Runtime
                     || previous is not ObjectMemberValue { classId: not null }
                     || !HasWorldKind(previous.classId, "object"))
                     continue;
-                foreach (var cache in gridLookupCaches)
-                    if (cache.Value.TryGetIndexedObject(write.Key.id, out _, out _))
-                        (grids ??= new()).Add(cache.Key);
+                for (var reader = ReadersOf(write.Key.id); reader != null; reader = reader.Next)
+                    if (reader.Grid.TryGetIndexedObject(write.Key.id, out _, out _))
+                        (grids ??= new()).Add(reader.Grid.Primitive.GridValueId);
             }
             if (grids is not { Count: 1 }
                 || plan.PlacementGridId is string grid && !grids.Contains(grid))
@@ -184,19 +184,15 @@ namespace NeoCompose.Runtime
         // Later writes to a detached object must not rebuild the grid it left.
         internal void ForgetPlacementDependency(string rowId)
         {
-            if (primitive.CachedPlacementGraph is { } graph)
-            {
-                if (graph.Dependencies.Remove(rowId) && graph.EnabledDependencies.Count != 0)
-                    graph.EnabledDependencies.Remove(rowId);
-            }
-            additions.Remove(rowId);
-            if (LoadedInputs.Remove(rowId))
-            {
-                foreach (var index in objectLayers.Values)
-                    index.DependencyIds.Remove(rowId);
-                foreach (var index in tileLayers.Values)
-                    index.DependencyIds.Remove(rowId);
-            }
+            primitive.ForgetInput(rowId);
+            if (!primitive.Client.GridDependsOn(rowId, this))
+                return;
+            foreach (var index in objectLayers.Values)
+                if (index.DependencyIds.Remove(rowId))
+                    primitive.Client.RemoveGridInput(this, rowId);
+            foreach (var index in tileLayers.Values)
+                if (index.DependencyIds.Remove(rowId))
+                    primitive.Client.RemoveGridInput(this, rowId);
         }
 
         private static int FindInstance(List<NeoObjectPlacementRecord> records, string id)

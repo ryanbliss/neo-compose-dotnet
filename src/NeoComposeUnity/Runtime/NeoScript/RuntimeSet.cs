@@ -15,10 +15,23 @@ namespace NeoCompose.Runtime.NeoScript
         internal NeoGeneratedTypesSupport.DetachedCollectionOrigin? origin;
 
         private static readonly object NullKey = new();
-        private readonly OrderedMap<object, object?> entries;
+        private OrderedMap<object, object?>? order;
+        private OrderedMap<object, object?> Entries
+        {
+            get
+            {
+                if (order == null)
+                {
+                    order = new(NeoReferenceEqualityComparer.Instance);
+                    foreach (var pair in Table!.LiveEntries())
+                        order.Add(pair.Key ?? NullKey, pair.Key);
+                }
+                return order;
+            }
+        }
         internal readonly NeoHashTable<object?, object?>? Table;
         internal readonly NSGetterEvaluator.BoundEquality? Equality;
-        private readonly Dictionary<object, Action<object?>> validations = new();
+        private Dictionary<object, Action<object?>>? validations;
         internal readonly bool Reference;
         internal readonly bool EnumEntries;
         internal readonly bool DecimalEntries;
@@ -30,7 +43,7 @@ namespace NeoCompose.Runtime.NeoScript
             Reference = reference;
             EnumEntries = enumEntries;
             DecimalEntries = decimalEntries;
-            entries = new OrderedMap<object, object?>(comparer);
+            order = new OrderedMap<object, object?>(comparer);
         }
 
         internal RuntimeSet(NeoHashTable<object?, object?> table, NSGetterEvaluator.BoundEquality equality, IEnumerable<object?>? order = null)
@@ -38,19 +51,19 @@ namespace NeoCompose.Runtime.NeoScript
             Source = Array.Empty<object?>();
             Table = table;
             Equality = equality;
-            // The hash table owns equality; this identity map only remembers
-            // insertion order without making additional authored calls.
-            entries = new OrderedMap<object, object?>(NeoReferenceEqualityComparer.Instance);
-            foreach (object? key in order ?? table.Keys())
-                entries.Add(key ?? NullKey, key);
+            if (order is null or RuntimeSet { order: null })
+                return;
+            this.order = new(NeoReferenceEqualityComparer.Instance);
+            foreach (object? key in order)
+                this.order.Add(key ?? NullKey, key);
         }
 
-        internal int Count => Table?.Count ?? entries.Count;
-        internal bool Contains(object? key) => Table?.Contains(key) ?? entries.Contains(key ?? NullKey);
+        internal int Count => Table?.Count ?? Entries.Count;
+        internal bool Contains(object? key) => Table?.Contains(key) ?? Entries.Contains(key ?? NullKey);
         internal bool TryGetValue(object? key, out object? value)
         {
             if (Table is null)
-                return entries.TryGetValue(key ?? NullKey, out value);
+                return Entries.TryGetValue(key ?? NullKey, out value);
             int slot = Table.IndexOf(key);
             value = slot < 0 ? null : Table.KeyAt(slot);
             return slot >= 0;
@@ -60,28 +73,28 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (Table is not null)
             {
-                foreach (var validate in validations.Values)
-                    validate(value);
+                ValidateEntry(value);
+                if (order == null && Table.HasFreeSlots)
+                    _ = Entries;
                 if (Table.Add(key, value, NeoInsertBehavior.None))
                 {
-                    entries.Add(key ?? NullKey, key);
+                    order?.Add(key ?? NullKey, key);
                     origin?.Changed();
                 }
                 return;
             }
             key ??= NullKey;
-            if (entries.Contains(key))
+            if (Entries.Contains(key))
                 return;
-            foreach (var validate in validations.Values)
-                validate(value);
-            entries.Add(Reference ? key : NSGetterEvaluator.SnapshotSetKey(key), value);
+            ValidateEntry(value);
+            Entries.Add(Reference ? key : NSGetterEvaluator.SnapshotSetKey(key), value);
             if (Reference && value is not null)
                 NSGetterEvaluator.TrackRuntimeSetReference(value, this);
         }
         internal void RetargetReference(object oldKey, object newKey, object originalEntry)
         {
-            if (entries.TryGetValue(oldKey, out object? entry) && ReferenceEquals(entry, originalEntry))
-                entries.Retarget(oldKey, newKey);
+            if (Entries.TryGetValue(oldKey, out object? entry) && ReferenceEquals(entry, originalEntry))
+                Entries.Retarget(oldKey, newKey);
         }
         internal void Remove(object? key)
         {
@@ -89,32 +102,39 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 if (Table.Remove(key, out object? stored))
                 {
-                    entries.Remove(stored ?? NullKey);
+                    order?.Remove(stored ?? NullKey);
                     origin?.Changed();
                 }
             }
             else
-                entries.Remove(key ?? NullKey);
+                Entries.Remove(key ?? NullKey);
         }
         internal void Clear()
         {
             if (Count != 0)
                 origin?.Changed();
             Table?.Clear();
-            entries.Clear();
+            order?.Clear();
+        }
+        private void ValidateEntry(object? value)
+        {
+            if (validations != null)
+                foreach (var validate in validations.Values)
+                    validate(value);
         }
         internal void Validate(object type, Action<object?> validate)
         {
-            if (validations.ContainsKey(type))
+            if (validations?.ContainsKey(type) == true)
                 return;
-            foreach (object? entry in this)
-                validate(entry);
-            validations.Add(type, validate);
+            if (Count != 0)
+                foreach (object? entry in this)
+                    validate(entry);
+            (validations ??= new()).Add(type, validate);
         }
-        internal long Insertions => entries.Insertions;
-        internal LinkedListNode<object?>[] SnapshotNodes() => entries.SnapshotNodes();
-        internal object?[] Snapshot() => entries.Snapshot();
-        public IEnumerator<object?> GetEnumerator() => entries.Values.GetEnumerator();
+        internal long Insertions => Entries.Insertions;
+        internal LinkedListNode<object?>[] SnapshotNodes() => Entries.SnapshotNodes();
+        internal object?[] Snapshot() => Entries.Snapshot();
+        public IEnumerator<object?> GetEnumerator() => Entries.Values.GetEnumerator();
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
