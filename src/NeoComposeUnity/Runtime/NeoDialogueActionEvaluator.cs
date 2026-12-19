@@ -8259,7 +8259,7 @@ namespace NeoCompose.Runtime
                         {
                             var pending = batch.List(ownership, rowId, ctx, this);
                             JsonMember releaseMember = entryMember ?? EntryMember(batch, pending, entryTypeInfo);
-                            foreach (string clearedId in pending.Clear(NeoTimestamp.Now()))
+                            foreach (string clearedId in pending.Clear(NeoTimestamp.Now(), isSet ? batch.Plan : null))
                                 batch.Release(ownership, clearedId, releaseMember, rowId);
                         }
                         if (isSet)
@@ -8394,14 +8394,7 @@ namespace NeoCompose.Runtime
                 NSGetterEvaluator.Context ctx)
             {
                 JsonMember member = entryMember ?? MemberFromTypeInfo(entryTypeInfo);
-                TypeBinding type = NeoTypeBindings.FromTypeInfo(NeoNSFunctionRuntime.TypeInfoFromBindingMember(
-                    ctx.client, member, CollectionRowEnv(ctx.client, list.Row, list.CollectionMember ?? Declaration), new HashSet<string>()));
-                if (NSGetterEvaluator.SetDecidesByEquality(list.Row, type, ctx))
-                    return list.FindEqualityEntry(value, member, type, batch.Plan, ctx);
-                if (member is not ClassMember)
-                    return list.FindSetEntry(NSGetterEvaluator.StoredSetProbeKey(member, value, ctx, list.Row), member, batch.Plan);
-                referenceId ??= value is null ? null : FindValueId(value, ctx);
-                return referenceId is not null && list.Contains(referenceId) ? referenceId : null;
+                return list.FindSetEntry(value, member, batch.Plan, ctx, referenceId, Declaration);
             }
         }
 

@@ -3326,12 +3326,7 @@ namespace NeoCompose.Tests
             }
         }
 
-        [TestCase("value")]
-        [TestCase("reference")]
-        [TestCase("parameter")]
-        [TestCase("lookup-reference")]
-        [TestCase("lookup-value")]
-        public void Invoke_LocalSetOperationsScaleLinearly(string mode)
+        private System.Func<int, (NeoClient client, System.Action run)> SetOperations(string mode)
         {
             bool reference = mode.Contains("reference");
             bool bounded = mode.StartsWith("lookup-");
@@ -3458,10 +3453,31 @@ namespace NeoCompose.Tests
                 void Run() => Assert.AreEqual(0, Convert.ToInt32(node.Invoke("receiver-value", args)));
                 return (client, Run);
             }
+            return Prepare;
+        }
+
+        [Test]
+        public void PendingLookupRecognizesTheNextSelectionAfterContains()
+        {
+            // The first Contains builds the index. The next Add selects a
+            // different existing row without probing the set first.
+            var lookup = SetOperations("lookup-value")(2);
+            using var client = lookup.client;
+            lookup.run();
+        }
+
+        [TestCase("value")]
+        [TestCase("reference")]
+        [TestCase("parameter")]
+        [TestCase("lookup-reference")]
+        [TestCase("lookup-value")]
+        public void Invoke_LocalSetOperationsScaleLinearly(string mode)
+        {
+            var prepare = SetOperations(mode);
             const int n = 4000;
-            var smallCase = Prepare(n);
+            var smallCase = prepare(n);
             using var smallClient = smallCase.client;
-            var largeCase = Prepare(n * 2);
+            var largeCase = prepare(n * 2);
             using var largeClient = largeCase.client;
             for (int i = 0; i < 2; i++)
             {

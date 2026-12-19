@@ -10428,16 +10428,9 @@ namespace NeoCompose.Runtime.NeoScript
             JsonMember entryMember = set.EntryMember
                 ?? throw new NSGetterRuntimeError($"Set '{set.Row.id}' has no resolved entry member.");
             NeoWritePlan plan = ctx.client.PendingScriptWrites!.Plan;
-            if (set.CollectionMember is SetMember)
-            {
-                TypeBinding type = NeoTypeBindings.FromTypeInfo(NeoNSFunctionRuntime.TypeInfoFromBindingMember(
-                    ctx.client, entryMember, NeoScriptExecutor.CollectionRowEnv(ctx.client, set.Row), new HashSet<string>()));
-                if (SetDecidesByEquality(set.Row, type, ctx))
-                    return set.FindEqualityEntry(value, entryMember, type, plan, ctx) is not null;
-            }
-            if (entryMember is ClassMember)
-                return ReferenceKeyOf(value, ctx) is string referenceId && set.Contains(referenceId);
-            return set.FindSetEntry(StoredSetProbeKey(entryMember, value, ctx, set.Row), entryMember, plan) is not null;
+            return set.CollectionMember is SetMember
+                ? set.FindSetEntry(value, entryMember, plan, ctx, null, set.CollectionMember) is not null
+                : set.FindStoredEntry(value, entryMember, plan, ctx) is not null;
         }
 
         private static object? EvalIndexOf(

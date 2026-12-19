@@ -762,6 +762,36 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void StoredKeyIndexSurvivesAddsAndClearsBeforeTheNextProbe()
+        {
+            using var script = new Script(BuildProjectData());
+            var target = new WriteTarget
+            {
+                pointer = Ref(LuckyValueId),
+                typeInfo = SetOf(new PrimitiveTypeInfo { type = MemberKind.Int, required = true }),
+                writability = WritabilityKind.Save,
+            };
+            script.Mutate(target, CollectionMutationKind.Add, Int(5));
+            var index = NSGetterEvaluator.CachedStoredEquality(script.client, NeoValueOwnership.Save, LuckyValueId);
+            Assert.IsNotNull(index);
+            script.Mutate(target, CollectionMutationKind.Add, Int(7));
+            Assert.AreSame(index, NSGetterEvaluator.CachedStoredEquality(script.client, NeoValueOwnership.Save, LuckyValueId));
+            script.client.EnterScriptWrites();
+            try
+            {
+                script.Mutate(target, CollectionMutationKind.Clear);
+                script.Mutate(target, CollectionMutationKind.Add, Int(7));
+                Assert.AreEqual(false, script.Eval(Contains(target.pointer, Int(5), reference: false)));
+                Assert.AreEqual(true, script.Eval(Contains(target.pointer, Int(7), reference: false)));
+            }
+            finally
+            {
+                script.client.ExitScriptWrites();
+            }
+            CollectionAssert.AreEqual(new double?[] { 7 }, script.Numbers(LuckyValueId));
+        }
+
+        [Test]
         public void StoredSet_AddOfAPresentKeyIsANoOpAndRemoveContainsMatchByKey()
         {
             using var script = new Script(BuildProjectData());

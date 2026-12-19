@@ -1247,6 +1247,7 @@ namespace NeoCompose.Runtime
             private HashSet<string>? members;
             // A value Set's entry ids by P108 key, built on the first lookup.
             private NeoSetEntryIndex? setEntries;
+            private bool useStoredKeys;
             private Member? setEntryMember;
             private NeoWritePlan? setPlan;
             private NSGetterEvaluator.StoredEqualityIndex? equalityIndex;
@@ -1254,21 +1255,52 @@ namespace NeoCompose.Runtime
             private object? equalityCandidate;
             private int equalityCandidateHash;
 
-            internal string? FindEqualityEntry(object? candidate, Member member, TypeBinding type, NeoWritePlan plan, NSGetterEvaluator.Context ctx)
+            // Pending Contains, Add and Remove share a single choice of key.
+            // Primitive values have the same equality as their stored keys.
+            // Reuse the client index across transactions instead of serializing
+            // every existing element on the first probe of each batch.
+            internal string? FindSetEntry(object? candidate, Member member, NeoWritePlan plan,
+                NSGetterEvaluator.Context ctx, string? referenceId, Member? declaration)
+            {
+                if (useStoredKeys)
+                    return FindStoredEntry(candidate, member, plan, ctx, referenceId);
+                if (equalityIndex is not { Valid: true })
+                    equalityIndex = NSGetterEvaluator.CachedStoredEquality(ctx.client, Ownership, Row.id);
+                if (equalityIndex == null)
+                {
+                    TypeBinding type;
+                    if (member is BoolMember or IntMember or StringMember { Format: NeoStringFormatKind.Plain })
+                        type = TypeBinding.Closed(new TypeHead(member.kind, member.Requirement == NeoMemberRequirementKind.Required));
+                    else
+                    {
+                        type = NeoTypeBindings.FromTypeInfo(NeoNSFunctionRuntime.TypeInfoFromBindingMember(
+                            ctx.client, member, NeoScriptExecutor.CollectionRowEnv(ctx.client, Row, CollectionMember ?? declaration),
+                            new HashSet<string>()));
+                        if (!NSGetterEvaluator.SetDecidesByEquality(Row, type, ctx))
+                        {
+                            useStoredKeys = true;
+                            return FindStoredEntry(candidate, member, plan, ctx, referenceId);
+                        }
+                    }
+                    equalityIndex = BuildSetIndex(member, type, plan, ctx);
+                }
+                equalityPlan = plan;
+                string? found = equalityIndex.Find(candidate);
+                equalityCandidate = candidate;
+                equalityCandidateHash = equalityIndex.ProbeHash;
+                return found;
+            }
+
+            private NSGetterEvaluator.StoredEqualityIndex BuildSetIndex(Member member, TypeBinding type,
+                NeoWritePlan plan, NSGetterEvaluator.Context ctx)
             {
                 IEnumerable<string> Entries()
                 {
                     for (int i = 0; i < Count; i++)
                         yield return this[i];
                 }
-                if (equalityIndex is null || !equalityIndex.Valid)
-                    equalityIndex = NSGetterEvaluator.GetStoredEqualityIndex(Row, type, Ownership, ctx, Entries(),
-                        id => plan.TryGet(Ownership, id, out MemberValue? row) ? NSGetterEvaluator.UnwrapRow(row!, ctx, Ownership, member) : null);
-                equalityPlan = plan;
-                string? found = equalityIndex.Find(candidate);
-                equalityCandidate = candidate;
-                equalityCandidateHash = equalityIndex.ProbeHash;
-                return found;
+                return NSGetterEvaluator.GetStoredEqualityIndex(Row, type, Ownership, ctx, Entries(),
+                    id => plan.TryGet(Ownership, id, out MemberValue? row) ? NSGetterEvaluator.UnwrapRow(row!, ctx, Ownership, member) : null);
             }
 
             internal PendingList(ArrayMemberValue row, NeoValueOwnership ownership, object? target) : base(row, ownership, target)
@@ -1375,11 +1407,22 @@ namespace NeoCompose.Runtime
             /// The id of the value Set entry whose P108 key is <paramref name="key"/>,
             /// through a map built once and kept with the list's changes.
             /// </summary>
-            internal string? FindSetEntry(string key, Member entryMember, NeoWritePlan plan)
+            // A lookup selects existing ids, so its writes have no preceding
+            // equality probe. Index the selected rows by their own keys.
+            internal string? FindStoredEntry(object? candidate, Member member, NeoWritePlan plan,
+                NSGetterEvaluator.Context ctx, string? referenceId = null)
             {
+                if (member is ClassMember)
+                {
+                    // Membership alone must never attach a temporary.
+                    if (referenceId == null && candidate != null)
+                        referenceId = NSGetterEvaluator.ReferenceKeyOf(candidate, ctx) as string;
+                    return referenceId is not null && Contains(referenceId) ? referenceId : null;
+                }
+                string key = NSGetterEvaluator.StoredSetProbeKey(member, candidate, ctx, Row);
                 if (setEntries is null)
                 {
-                    setEntryMember = entryMember;
+                    setEntryMember = member;
                     setPlan = plan;
                     setEntries = new NeoSetEntryIndex(Count);
                     for (int index = 0; index < Count; index++)
@@ -1483,8 +1526,13 @@ namespace NeoCompose.Runtime
             }
 
             /// <summary>Empties the list, returning the ids it held.</summary>
-            internal string[] Clear(NeoTimestamp now)
+            internal string[] Clear(NeoTimestamp now, NeoWritePlan? setPlan = null)
             {
+                if (setPlan != null && equalityIndex is not { Valid: true })
+                {
+                    equalityIndex = NSGetterEvaluator.CachedStoredEquality(setPlan.Client, Ownership, Row.id);
+                    equalityPlan = setPlan;
+                }
                 var cleared = ordered is null ? new string[Count] : ordered.Snapshot();
                 if (ordered is null)
                     Array.Copy(ids, cleared, Count);
