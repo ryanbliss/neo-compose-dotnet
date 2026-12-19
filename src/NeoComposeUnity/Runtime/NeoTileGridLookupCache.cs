@@ -1178,7 +1178,7 @@ namespace NeoCompose.Runtime
         internal string? IndexedGridOf(string id, out (double x, double y) offset)
         {
             offset = default;
-            if (gridChangesPending != 0 || !ReadsUnobserved || PlacementGrid(id) is not { } cache
+            if (!CanReadPrivatePlacement || PlacementGrid(id) is not { } cache
                 || cache.Primitive.CachedPlacementGraph is not { } graph
                 || !graph.Nodes.TryGetValue(id, out var node))
                 return null;
@@ -1187,7 +1187,7 @@ namespace NeoCompose.Runtime
         }
 
         internal NeoReadOnlyTileGridPrimitive.GridPlacementGraph? UnobservedPlacementGraph(string gridValueId) =>
-            !ReadsUnobserved ? null :
+            !CanReadPrivatePlacement ? null :
             gridLookupCaches.TryGetValue(gridValueId, out var cache) ? cache.Primitive.CachedPlacementGraph : null;
 
         internal NeoTileGridLookupCache GetGridLookupCache(string gridValueId)

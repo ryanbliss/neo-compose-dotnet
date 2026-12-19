@@ -62,7 +62,7 @@ namespace NeoCompose.Runtime
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal MemberValue? ReadReplayReference(string id, ref NeoValueNode? node, NeoValueOwnership ownership)
         {
-            if (readScopes == 0 && node is { live: true } && !isReplayingVirtualInstance)
+            if (node is { live: true } && !RequiresObservation(id, node) && !isReplayingVirtualInstance)
                 return CommittedRow(ownership, id, node);
             return ReadObservedReference(id, ref node, ownership);
         }

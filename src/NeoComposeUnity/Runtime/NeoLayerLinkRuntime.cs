@@ -49,7 +49,7 @@ namespace NeoCompose.Runtime
             local.client == ctx.client && local.owner is null && local.constructorArgs is null
             && local.IsPrivateTo(ctx.allocationTracker)
             && local.plan.directPlacement && !NeedsAttachment(local) && ctx.client.Random.FindInstance(local, null) is null
-            && ctx.client.PendingScriptWrites is null && !ctx.client.IsCapturingGetterReads
+            && ctx.client.CanReadPrivatePlacement
             && !ctx.client.IsReplayingVirtualInstance && !ctx.client.IsPreparingVariant;
 
         private static bool NeedsAttachment(NeoScriptObject local)

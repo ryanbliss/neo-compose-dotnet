@@ -189,6 +189,10 @@ namespace NeoCompose.Tests
                 Assert.IsFalse(batch.Marked(node!));
 
                 batch.Stage(b => b.List(NeoValueOwnership.Session, id, context, null));
+                batch.Plan.Set(NeoValueOwnership.Session, new NumberMemberValue { id = "other", value = 2 });
+                client.CommitScriptRows();
+                Assert.AreSame(batch, client.PendingScriptWrites);
+                Assert.IsTrue(batch.Marked(node!));
                 _ = client.ReadValue(id, ref node);
                 Assert.IsNull(client.PendingScriptWrites);
             }

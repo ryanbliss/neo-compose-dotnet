@@ -55,7 +55,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// value id, and reading it commits nothing.
         /// </summary>
         internal static bool IsPlainLocalSet(RuntimeSet set, Context ctx) =>
-            !ctx.client.HasPendingScriptWrites
+            !ctx.client.HoldsScriptAliases
             && !IsDetachedCollectionAlias(set)
             && ctx.CollectionRowReference(set) is null;
 
@@ -70,7 +70,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (value is NeoObjectRecord or NeoScriptObject)
             {
                 NeoClient holder = ctx.client;
-                if (holder.HasPendingScriptWrites)
+                if (holder.HoldsScriptAliases)
                 {
                     holder.CommitRemovedScriptAlias(value, ctx);
                     holder.CommitScriptAttachment(value);
@@ -103,7 +103,7 @@ namespace NeoCompose.Runtime.NeoScript
                 array = value as object?[];
             }
             NeoClient client = ctx.client;
-            if (client.HasPendingScriptWrites)
+            if (client.HoldsScriptAliases)
             {
                 client.CommitRemovedScriptAlias(value, ctx);
                 client.CommitScriptAttachment(value);
@@ -559,20 +559,19 @@ namespace NeoCompose.Runtime.NeoScript
 
         /// <summary>
         /// The option ids of an enum set that can be compared without reading
-        /// entries: a plain local set, or a stored selection with no write held.
+        /// entries: a plain local set, or a stored selection with no pending edit.
         /// </summary>
         private static RuntimeSet? OptionIdSet(object? value, Context ctx)
         {
             if (value is RuntimeSet { EnumEntries: true, Equality: null, Reference: false, DecimalEntries: false } local)
                 return IsPlainLocalSet(local, ctx) ? local : null;
-            if (ctx.client.HasPendingScriptWrites)
-                return null;
-            return LookupIndex(value, ctx, reference: false) is { EnumEntries: true } stored ? stored : null;
+            return LookupIndex(value, ctx, reference: false, requireCurrent: true) is { EnumEntries: true } stored ? stored : null;
         }
 
-        private static RuntimeSet? LookupIndex(object? collection, Context ctx, bool reference)
+        private static RuntimeSet? LookupIndex(object? collection, Context ctx, bool reference, bool requireCurrent = false)
         {
-            if (collection is not object?[] array || FindRowReference(collection, ctx) is not { } row)
+            if (collection is not object?[] array || FindRowReference(collection, ctx) is not { } row
+                || requireCurrent && ctx.client.PendingScriptWrites?.Touches(row.valueId, row.node) == true)
                 return null;
             Member? member = row.CollectionMember(ctx.client);
             bool enumeration = member is EnumMember { Selection: NeoMemberSelectionKind.Multi } or DialogueLookupMember { Selection: NeoMemberSelectionKind.Multi };

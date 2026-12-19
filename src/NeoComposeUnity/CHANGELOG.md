@@ -5,6 +5,8 @@
 ## [0.99.1] - 2026-12-19
 
 - Scripts can read pending scalar edits and stage layer transfers until an observer needs the result. Unrelated grid reads leave the transaction open.
+- Completed sequence getters stay reusable across unrelated pending edits. A generator on a local object no longer stores the object just to look for a cache key.
+- Fresh script variants install their private defaults without publishing a world change. The first numeric or boolean override on a placed object can share the script’s pending writes.
 - Nested getters track their immediate dependencies. Sequences and effects can still recover the exact rows and cells they read.
 - Unordered lists apply membership edits to stable snapshots. Placement queries share ownership and layer indexes.
 - Local dictionaries and sets enumerate directly from their hash tables while preserving insertion order and mutation checks.

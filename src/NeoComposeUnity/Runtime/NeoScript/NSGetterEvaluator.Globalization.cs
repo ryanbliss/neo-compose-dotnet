@@ -182,7 +182,7 @@ namespace NeoCompose.Runtime.NeoScript
             else
                 throw new NeoScriptPreExecutionValidationError($"Globalization member '{pointer.owner}.{pointer.member}' is not writable.");
             ctx.client.NoteGlobalizationValue(receiver);
-            if (!ctx.client.DefersGlobalizationWrites)
+            if (!ctx.client.InScriptWrites)
                 PublishGlobalizationWrites(receiver, ctx.client);
         }
 

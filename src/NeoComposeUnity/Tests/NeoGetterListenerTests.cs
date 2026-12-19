@@ -1345,6 +1345,33 @@ namespace NeoCompose.Tests
             CollectionAssert.AreEqual(new[] { ("member-heard", 3) }, fixture.heard);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void YieldGetterDoesNotStoreItsReceiverToFindAMemoKey(bool shared)
+        {
+            using var fixture = Build(data =>
+            {
+                ConfigureSequenceGetter(data);
+                var body = ((NSPropertyMember)data.members["member-echo"]).getter!;
+                body.instructions = new Instruction[]
+                {
+                    new YieldReturnInstruction { type = InstructionKind.YieldReturn, yields = true, pointer = Literal(7) }
+                };
+            });
+            var client = fixture.client;
+            var ctx = client.CreateGetterContext(NeoValueOwnership.Save);
+            var layout = NeoGeneratedTypesSupport.ResolveDetachedClassPlan(client, "class-watcher")!;
+            var local = new NeoScriptObject(client, layout, ctx.allocationTracker);
+            if (shared)
+                local.ShareGetterResult();
+            var sequence = (NSGetterEvaluator.ScriptSequence)NSGetterEvaluator.DispatchNSGetterById("member-echo", local, ctx)!;
+            Assert.IsNull(local.attachedId);
+            var cursor = sequence.GetEnumerator(ctx);
+            Assert.IsTrue(cursor.MoveNext(ctx));
+            cursor.Dispose(ctx);
+            Assert.IsNull(local.attachedId);
+        }
+
         [Test]
         public void OnlyCompletedGetterScansReplayAndUnrelatedWritesLeaveThemWarm()
         {
@@ -1374,8 +1401,23 @@ namespace NeoCompose.Tests
             partial.Dispose(ctx);
             Scan(retained, 0, false);
             Scan(retained, 0, true);
-            fixture.WriteLeft(9);
-            Scan(Read(), 0, true);
+            fixture.client.EnterScriptWrites();
+            try
+            {
+                fixture.WriteLeft(9);
+                var pending = fixture.client.PendingScriptWrites;
+                Assert.IsNotNull(pending);
+                Scan(Read(), 0, true);
+                Assert.AreSame(pending, fixture.client.PendingScriptWrites);
+                fixture.Write("value-other", "member-other", 1);
+                Scan(Read(), 1, false);
+                Scan(Read(), 1, true);
+            }
+            finally
+            {
+                fixture.client.ExitScriptWrites();
+            }
+            Scan(Read(), 1, true);
             var active = Read().GetEnumerator(ctx);
             Assert.That(active.MoveNext(ctx), Is.True);
             fixture.Write("value-other", "member-other", 3);

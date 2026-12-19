@@ -2295,9 +2295,14 @@ namespace NeoCompose.Tests
                 client.CommitScriptRows();
                 Assert.That(((NumberMemberValue)client.ReadValue("count", ref node)!).value, Is.EqualTo(2));
                 Assert.IsFalse(batch.Marked(node!));
+                if (!usePlan)
+                    Assert.IsNull(client.PendingScriptWrites);
 
                 long revision = client.WriteRevision;
                 WriteCount(client, 3);
+                if (!usePlan)
+                    Assert.AreSame(batch, client.PendingScriptWrites);
+                Assert.IsTrue(client.PendingScriptWrites!.Marked(node!));
                 Assert.That(((NumberMemberValue)client.ReadValue("count", ref node)!).value, Is.EqualTo(3));
                 Assert.That(client.WriteRevision, Is.EqualTo(revision));
             }
@@ -2330,6 +2335,41 @@ namespace NeoCompose.Tests
             {
                 client.ExitScriptWrites();
             }
+        }
+
+        [Test]
+        public void RetainedNumberSnapshotTracksReadsAndSeesAReplacement()
+        {
+            using var client = BuildClient();
+            WriteCount(client, 1);
+            var list = new ArrayMemberValue { id = "numbers", value = new[] { "count" } };
+            client.SetWritableValue(NeoValueOwnership.Save, list);
+            var context = new NSGetterEvaluator.Context(client, null, null);
+            var entries = NSGetterEvaluator.UnwrapRow(list, context, NeoValueOwnership.Save, client.ValueNode(list.id));
+            var snapshot = new NSGetterEvaluator.CollectionSnapshot();
+            snapshot.Take(entries, context);
+            Assert.AreEqual(1d, snapshot.Resolve(0, context));
+            snapshot.Clear(keep: true);
+            snapshot.Take(entries, context);
+            var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "save", "first", NeoValueOwnership.Save);
+            var outer = client.BeginGetterReadCapture();
+            var first = snapshot.Resolve(0, context);
+            client.MemoizeGetter(key, first, null, client.EndGetterReadCapture(outer));
+            Assert.AreEqual(1d, client.FindMemoizedGetter(key)?.ReadScalar());
+
+            client.EnterScriptWrites();
+            try
+            {
+                WriteCount(client, 2);
+                Assert.IsNull(client.FindMemoizedGetter(key));
+                Assert.AreEqual(2d, snapshot.Resolve(0, context));
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+            Assert.AreEqual(2d, snapshot.Resolve(0, context));
+            snapshot.Clear();
         }
 
         [Test]

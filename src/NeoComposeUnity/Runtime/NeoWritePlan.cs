@@ -56,6 +56,7 @@ namespace NeoCompose.Runtime
         internal int DetachedMoveVersion = -1;
         internal int FreshPlacementVersion = -1;
         internal ObjectMemberValue? NewVariant;
+        internal NeoClient.ConstructionSnapshot? VariantRecipe;
 
         internal bool RetiredOutsideGrid;
         internal bool ReclaimingEntries;
@@ -309,6 +310,7 @@ namespace NeoCompose.Runtime
             RemovedObjectEntries?.Clear();
             singleRemoval?.Clear();
             NewVariant = null;
+            VariantRecipe = null;
             DetachedRow = null;
             DetachedList = null;
             DetachedSource = null;
@@ -1340,16 +1342,14 @@ namespace NeoCompose.Runtime
         internal bool TryPinScalar(NeoValueNode node, string parent, MemberValue next)
         {
             const NeoValueOwnership scope = NeoValueOwnership.Save;
-            if (worldDepth == 0 || !ReadsUnobserved || hasListenerSources || !CommitsLeavesDirectly
-                || node.virtualOwnership != NeoValueOwnership.Save || node.session != null || node.user != null
-                || node.virtualRow is not { typeSource: null, genericBindings: null, containerId: null, comparer: null } previous
-                || node.Asset(data) != null || !TryCommittedPlacement(node.id, out var field) || field.parentValueId != parent
-                || field.ownership != NeoValueOwnership.Save || !WithinObject(field)
-                || !saveData.values.TryGetValue(field.rootId, out var root) || !HasWorldKind(root.classId, "object")
-                || !TryGetValueOwnership(parent, out var parentOwnership) || parentOwnership != scope
-                || node.save != null || field.parentOwnership != scope || next.containerId != null
-                || PlacementGraphReads(node.id) || virtualFootprintByRoot.ContainsKey(node.id))
+            if (!CanPinScalar(node, parent, next))
                 return false;
+            if (CanHoldScriptWrites)
+            {
+                CheckRowWrite(scope, next);
+                HoldScriptWrites().HoldLeaf(scope, next, null);
+                return true;
+            }
             // The only underlying row is a virtual default. No authored or
             // stored row supplies a map stamp, membership or outgoing links.
             StoreWritableValue(scope, next, node, fresh: true);
@@ -1358,6 +1358,23 @@ namespace NeoCompose.Runtime
             InvalidateGetterMemoForRow(node.id);
             NotifyWritableValueChanged(scope, node.id, membershipChanged: false, node: node);
             return true;
+        }
+
+        private bool CanPinScalar(NeoValueNode node, string? parent, MemberValue next)
+        {
+            const NeoValueOwnership scope = NeoValueOwnership.Save;
+            return worldDepth != 0 && ReadsWithoutCapture && !hasListenerSources && CommitsLeavesDirectly
+                && node.virtualOwnership == scope && node.session == null && node.user == null && node.save == null
+                && node.virtualRow is { typeSource: null, genericBindings: null, containerId: null, comparer: null } previous
+                && next is NumberMemberValue or BoolMemberValue && previous.GetType() == next.GetType()
+                && !HasLeafMetadata(next) && next.valueType == null && next.typeSource == null
+                && next.genericBindings == null && next.comparer == null && next.mapKey == null
+                && next.classId == previous.classId && node.Asset(data) == null
+                && TryCommittedPlacement(node.id, out var field) && (parent == null || field.parentValueId == parent)
+                && field.ownership == scope && field.parentOwnership == scope && WithinObject(field)
+                && saveData.values.TryGetValue(field.rootId, out var root) && HasWorldKind(root.classId, "object")
+                && TryGetValueOwnership(field.parentValueId, out var parentOwnership) && parentOwnership == scope
+                && next.containerId == null && !PlacementGraphReads(node.id) && !virtualFootprintByRoot.ContainsKey(node.id);
         }
 
         private bool TryWorldEdit(NeoWritePlan plan)
@@ -1489,8 +1506,8 @@ namespace NeoCompose.Runtime
                 commitsUnderScriptBatch++;
             try
             {
-                if (!TryWorldEdit(plan) && !TryCommitLeaves(plan))
-                    CommitPreparedPlan(plan);
+                if (TryWorldEdit(plan) || TryCommitLeaves(plan) || TryCommitPreparedPlan(plan))
+                    return;
             }
             catch
             {
@@ -1503,9 +1520,54 @@ namespace NeoCompose.Runtime
                 if (held)
                     commitsUnderScriptBatch--;
             }
+
+            // Validation found work outside the private root. The speculative
+            // candidate has been disposed. Settle earlier edits and prepare a
+            // fresh plan against the resulting store, with the same root id.
+            CommitScriptWrites();
+            CommitVariantRoot(plan.NewVariant!, reusable: true, recipe: null);
         }
 
-        private void CommitPreparedPlan(NeoWritePlan plan)
+        // Check before letting earlier writes stay pending and again at
+        // installation. A publication observer must see both writes in order.
+        private bool CanInstallScriptAllocation => preparedVariant == null && CanHoldScriptWrites
+            && CommitsLeavesDirectly && OnWritableValuesPublished == null && OnWritableValuesChanged == null;
+
+        // A script allocation has a fresh private id. Its first expansion
+        // has already been validated. No earlier row, grid or listener can
+        // observe those ids until the script hands the object to an owner.
+        // Only that publication changes the revision of existing readers.
+        private bool InstallScriptAllocation(NeoWritePlan plan, CandidateReplay? candidate)
+        {
+            if (plan.NewVariant is not { } root || !CanInstallScriptAllocation
+                || candidate == null || plan.Rows.Count != 1
+                || plan.Bindings.Count != 0 || plan.ConstructionBindings != null || plan.ListenerEntries != null
+                || plan.ListenerMoves != null || plan.LocalSelections != null || plan.RequiredSaveFormatRevision != null
+                || candidate.HiddenVirtualIds.Count != 0 || candidate.AffectedRoots.Count != 1
+                || candidate.ConstructionDefaults.Count != 0 || candidate.ListenerDefaults.Count != 0
+                || !candidate.Expansions.ContainsKey(root.id) || !plan.IsSilent((NeoValueOwnership.Session, root.id)))
+                return false;
+            try
+            {
+                StoreWritableValue(NeoValueOwnership.Session, root, fresh: true);
+                plan.MarkInstalled();
+                foreach (var expansion in candidate.Expansions.Values)
+                {
+                    InstallVirtualExpansion(expansion, includeNested: false);
+                    RecycleExpansion(expansion);
+                }
+                plan.NotifyCommitted();
+                plan.NotifyCompleted();
+                return true;
+            }
+            finally
+            {
+                plan.ReleaseParentCandidates();
+            }
+        }
+
+        // False only for a snapshot restore that requires ordinary publication.
+        private bool TryCommitPreparedPlan(NeoWritePlan plan)
         {
 #if NEO_COMPOSE_PROFILING
             using var marker = CommitWriteMarker.Auto();
@@ -1541,7 +1603,7 @@ namespace NeoCompose.Runtime
             if (candidateReplay is not null)
             {
                 candidateReplay.Apply(plan);
-                return;
+                return true;
             }
             if (!ReferenceEquals(plan.Client, this))
                 throw new ArgumentException("Write plan belongs to another client.", nameof(plan));
@@ -1557,6 +1619,13 @@ namespace NeoCompose.Runtime
             using CandidateReplay? preparedExpansions = ValidatePreparedWrite(plan, out bool isolatedPlacement, out var preparedListeners);
             if (plan.BaseRevision < foreignWriteRevision)
                 throw new InvalidOperationException("The data graph changed during candidate validation.");
+            if (preparedListeners == null && InstallScriptAllocation(plan, preparedExpansions))
+                return true;
+            if (plan.VariantRecipe != null)
+            {
+                plan.ReleaseParentCandidates();
+                return false;
+            }
             // An isolated placement either creates private rows or changes
             // their store. Neither case replaces an existing destination row.
             if (!isolatedPlacement)
@@ -1778,6 +1847,7 @@ namespace NeoCompose.Runtime
                         FlushUserChanges();
                 }
             }
+            return true;
         }
     }
 }

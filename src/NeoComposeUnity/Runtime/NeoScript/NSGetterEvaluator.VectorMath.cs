@@ -447,7 +447,7 @@ namespace NeoCompose.Runtime.NeoScript
             internal bool Evaluate(NeoScriptScope scope, Context ctx, out VectorComponents result)
             {
                 result = default;
-                if (!ReferenceEquals(schema, ctx.client.SchemaResolution) || !ctx.client.ReadsUnobserved || ctx.client.HoldsScriptAliases ||
+                if (!ReferenceEquals(schema, ctx.client.SchemaResolution) || !ctx.client.ReadsWithoutCapture || ctx.client.HoldsScriptAliases ||
                     ctx.expressionHandlers is not NeoScriptExecutor.ImmediateHandlers)
                     return false;
                 Span<double> stack = stackalloc double[operations.Length];
@@ -468,7 +468,7 @@ namespace NeoCompose.Runtime.NeoScript
                         if (lastPosition == null || lastPosition != op.slot!.variableId)
                         {
                             if (scope.ReadObject(op.slot!) is not NeoScriptObject { privatePlacement.Position: { } pos } local ||
-                                local.privateRevision != ctx.client.NodeRevision || local.tracker != ctx.allocationTracker ||
+                                !local.HasCurrentPlacement(ctx.client) || local.tracker != ctx.allocationTracker ||
                                 local.trackerGeneration != local.tracker.Generation)
                                 return false;
                             lastPosition = op.slot!.variableId;
@@ -568,12 +568,13 @@ namespace NeoCompose.Runtime.NeoScript
                     receiver.pointer: VariablePointer variable, interfaceMember: null,
                     getterMemberSite: { getters: { member: NSPropertyMember { getter: { } getter } } accessor } site
                 } || getter.compilerRevision != FunctionWithReturnType.CurrentCompilerRevision
-                || !ReferenceEquals(site.schemaResolution, ctx.client.SchemaResolution) || !ctx.client.ReadsUnobserved
+                || !ReferenceEquals(site.schemaResolution, ctx.client.SchemaResolution) || !ctx.client.ReadsWithoutCapture
                 || ctx.client.HoldsScriptAliases || ctx.expressionHandlers is not (null or NeoScriptExecutor.ImmediateHandlers)
                 || !scope.TryReadOwnValue(variable, out var receiver)
                 || receiver is not NeoObjectRecord { reference: { } row } record
                 || !ReferenceEquals(record.referenceIndex, ctx.rowReverseIndex)
-                || row.classId == null || row.classId != accessor.classId)
+                || row.classId == null || row.classId != accessor.classId
+                || ctx.client.PendingScriptWrites?.Touches(row.valueId, row.node) == true)
                 return false;
             if (getter.ReturnExpression is CallFunctionPointer
                 {
@@ -645,7 +646,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return count == 2 && TryReadCellOperand(pointer, scope, ctx, out components);
             object? value;
             if (!scope.TryReadOwnValue(local, out value)
-                && (ctx.client.HasPendingScriptWrites || !scope.TryReadSlotValue(local, out value)))
+                && !scope.TryReadSlotValue(local, out value))
             {
                 return false;
             }

@@ -2022,6 +2022,8 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal MemberValue? ReadOwnRow(NeoValueOwnership ownership, string id, ref NeoValueNode? node)
         {
+            if (node is { live: true } && ownership != NeoValueOwnership.Asset && !RequiresObservation(id, node))
+                return StoredRow(node, ownership);
             if (candidateReplay is not null || candidateReadPlan is not null)
             {
                 return (ownership == NeoValueOwnership.Asset || HasWritableValue(ownership, id))
@@ -5935,11 +5937,46 @@ namespace NeoCompose.Runtime
             List<(string valueId, Member member)>? found = null)
         {
             if (virtualValueIdsByRoot.TryGetValue(rootId, out var ids))
-                foreach (string id in ids)
-                    if (plan.TryGetWritable(sourceOwnership, id, out _)
-                        && TryInferMemberForValueId(id, out Member? member)
-                        && ChildOwnership(member, targetOwnership) == targetOwnership)
-                        (found ??= new()).Add((id, member!));
+            {
+                // For a disjoint expansion only pins and overrides staged by
+                // this plan can move. A different overlay or a read capture
+                // must still see the full set of defaults.
+                if (sourceOwnership == NeoValueOwnership.Session && ReadsWithoutCapture
+                    && (scriptWriteBatch == null || ReferenceEquals(scriptWriteBatch, plan.HeldBy))
+                    && footprintPins.TryGetValue(rootId, out var pins)
+                    && pins.Count + plan.Rows.Count < ids.Count)
+                {
+                    var candidates = RentIdList();
+                    try
+                    {
+                        candidates.AddRange(pins);
+                        foreach (var pair in plan.Rows)
+                            if (pair.Key.ownership == sourceOwnership && pair.Value != null
+                                && ids.Contains(pair.Key.id) && !pins.Contains(pair.Key.id))
+                                candidates.Add(pair.Key.id);
+                        foreach (string id in candidates)
+                            Consider(id);
+                    }
+                    finally
+                    {
+                        ReturnIdList(candidates);
+                    }
+                }
+                else
+                {
+                    foreach (string id in ids)
+                        Consider(id);
+                }
+            }
+
+            void Consider(string id)
+            {
+                if (plan.TryGetWritable(sourceOwnership, id, out _)
+                    && TryInferMemberForValueId(id, out Member? member)
+                    && ChildOwnership(member, targetOwnership) == targetOwnership)
+                    (found ??= new()).Add((id, member!));
+            }
+
             if (nestedReplayRootsByOwner.TryGetValue(rootId, out var nested))
                 foreach (string id in nested)
                     found = WrittenVirtualOverlays(plan, sourceOwnership, targetOwnership, id, found);

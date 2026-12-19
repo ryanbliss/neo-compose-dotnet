@@ -98,8 +98,26 @@ namespace NeoCompose.Runtime
         // A held execution must prepare its leaf and wiring writes together.
         // Keep the direct leaf fast path for writes outside that batch.
         private NeoWriteBatch? HeldLeafBatch(
-            NeoValueOwnership ownership, MemberValue next, Member member, ref NeoValueNode? node) =>
-            scriptWriteDepth != 0 && CanWriteLeaf(ownership, next, member, ref node) ? ScriptWriteBatch(next.id) : null;
+            NeoValueOwnership ownership, MemberValue next, Member member, ref NeoValueNode? node)
+        {
+            if (!CanHoldScriptWrites)
+                return null;
+            // A pending first pin is already visible to the assignment, but
+            // its store has no row yet for CanWriteLeaf to replace.
+            if (node is { live: true, save: null } && ownership == NeoValueOwnership.Save && node.id == next.id
+                && next is NumberMemberValue or BoolMemberValue && scriptWriteBatch?.Marked(node) == true
+                && PendingLeaf(next.id, ownership, node, observe: false) != null && CanPinScalar(node, null, next))
+            {
+                CheckRowWrite(ownership, next);
+                return scriptWriteBatch;
+            }
+            if (!CanWriteLeaf(ownership, next, member, ref node))
+                return null;
+            if (StoredRow(node, ownership) != null && !PlacementMayReadLeaf(next)
+                && !virtualFootprintByRoot.ContainsKey(next.id))
+                return HoldScriptWrites();
+            return ScriptWriteBatch(next.id);
+        }
 
         private bool TryWriteLeafOutsideBatch(
             NeoValueOwnership ownership, MemberValue next, Member member, string? changedField, NeoValueNode? node)
@@ -273,7 +291,7 @@ namespace NeoCompose.Runtime
                 return false;
             foreach (var pair in plan.Rows)
             {
-                if (!ReplacesStoredLeaf(pair.Key.ownership, pair.Value))
+                if (!CanPublishLeaf(pair.Key.ownership, pair.Value, plan.HeldBy != null))
                     return false;
             }
             List<NeoWriteBatch.HeldLeaf> leaves = commitLeavesScratch;
@@ -298,7 +316,7 @@ namespace NeoCompose.Runtime
             INeoPlanCallback? committed = null)
         {
             // The plan resolves the row it replaces, which notes the read.
-            NoteValueRead(next.id);
+            NoteValueRead(next.id, scriptWriteBatch != null ? ExistingValueNode(next.id) : null);
             // A virtual root's replacement releases its footprint through the plan.
             if (ownership == NeoValueOwnership.Asset || baseRevision < foreignWriteRevision || !CommitsLeavesDirectly
                 || virtualFootprintByRoot.ContainsKey(next.id) || nestedReplayRootsByOwner.ContainsKey(next.id)
@@ -396,7 +414,7 @@ namespace NeoCompose.Runtime
                 return false;
             for (int i = 0; i < leaves.Count; i++)
             {
-                if (!ReplacesStoredLeaf(leaves[i].Ownership, leaves[i].Row))
+                if (!CanPublishLeaf(leaves[i].Ownership, leaves[i].Row, held: true))
                     return false;
             }
             batch.TakeLeaves();
@@ -410,12 +428,24 @@ namespace NeoCompose.Runtime
                 commitsUnderScriptBatch--;
                 batch.ReturnLeaves(leaves);
             }
+            // A native read can settle the last leaf before script exit.
+            // Only release a successfully drained batch, after callbacks had
+            // the chance to stage more writes or start their own batch.
+            if (batch.CanParkLeaves)
+            {
+                if (ReferenceEquals(scriptWriteBatch, batch))
+                {
+                    batch.pendingIds = null;
+                    scriptWriteBatch = null;
+                }
+                spareLeaves ??= batch;
+            }
             return true;
         }
 
         /// <summary>
         /// Stores and publishes leaves <see cref="ReplacesStoredLeaf"/>
-        /// admitted, in the order <see cref="CommitPreparedPlan"/> commits a
+        /// admitted, in the order <see cref="TryCommitPreparedPlan"/> commits a
         /// plan's rows. It empties <paramref name="leaves"/> before any
         /// notification that can commit again, so a commit a listener makes
         /// finds <see cref="commitLeavesScratch"/> empty.
@@ -533,8 +563,15 @@ namespace NeoCompose.Runtime
         /// validation or grid index reads. A first write over an authored or
         /// saved row joins the store's indexes through the plan.
         /// </summary>
-        private bool ReplacesStoredLeaf(NeoValueOwnership ownership, MemberValue? next) =>
-            ReplacesStoredLeaf(ownership, next, out _);
+        private bool CanPublishLeaf(NeoValueOwnership ownership, MemberValue? next, bool held)
+        {
+            if (ReplacesStoredLeaf(ownership, next, out _))
+                return true;
+            // A pending first override still needs the same sparse placement
+            // and default at publication. Otherwise use plan validation.
+            return held && ownership == NeoValueOwnership.Save && next is NumberMemberValue or BoolMemberValue
+                && ExistingValueNode(next.id) is { live: true } node && CanPinScalar(node, null, next);
+        }
 
         /// <param name="previous">The stored row <paramref name="next"/> replaces.</param>
         /// <param name="member">The member <paramref name="next"/> is a value of, which makes an option id array a leaf.</param>
@@ -594,9 +631,7 @@ namespace NeoCompose.Runtime
             if (ownership == NeoValueOwnership.Asset || !IsLeafRow(next, member))
                 return false;
             CheckRowWrite(ownership, next);
-            if (candidateReplay is not null || candidateReadPlan is not null
-                || nestedConstructorCapture is not null || replayAllocationScope is not null
-                || isReplayingVirtualInstance)
+            if (!CanStageWrites)
                 return false;
             if (HasLeafMetadata(next))
                 return false;

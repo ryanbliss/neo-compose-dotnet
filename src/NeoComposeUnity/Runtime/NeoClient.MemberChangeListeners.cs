@@ -771,12 +771,8 @@ namespace NeoCompose.Runtime
 
             string rootId = ListenerBindingRoot(ownerId, ownership);
             NeoWritePlan? pendingPlan = candidateReadPlan;
-            if (pendingPlan is null && scriptWriteDepth != 0 && candidateReplay is null
-                && replayAllocationScope is null && nestedConstructorCapture is null && !isReplayingVirtualInstance)
-            {
-                scriptWriteBatch ??= new NeoWriteBatch(new NeoWritePlan(this), held: true);
-                pendingPlan = scriptWriteBatch.Plan;
-            }
+            if (pendingPlan is null && CanHoldScriptWrites)
+                pendingPlan = HoldScriptWrites().Plan;
             if (pendingPlan is not null)
                 PrepareListenerMove(pendingPlan, ownership, ownerId);
             bool inheritedComplete = true;

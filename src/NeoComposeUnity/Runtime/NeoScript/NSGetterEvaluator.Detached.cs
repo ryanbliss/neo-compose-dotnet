@@ -278,7 +278,7 @@ namespace NeoCompose.Runtime.NeoScript
             Context ctx,
             out object? result)
         {
-            if (value.sharedGetterResult && ctx.client.IsCapturingGetterReads)
+            if (value.sharedGetterResult && ctx.client.TracksRowReads)
                 value.NoteSharedRead();
             if (site.getterOverride is { } getterOverride)
             {
@@ -322,7 +322,7 @@ namespace NeoCompose.Runtime.NeoScript
             JsonMember stored = value.plan.slots[index].member;
             if (!ReferenceEquals(stored, accessor) && !SameId(stored.id, accessor.id))
                 return false;
-            if (value.sharedGetterResult && ctx.client.IsCapturingGetterReads)
+            if (value.sharedGetterResult && ctx.client.TracksRowReads)
                 value.NoteSharedRead();
             if (!TryReadDetachedSlot(value, index, ctx, out result))
                 return false;
@@ -345,7 +345,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             // Another getter reading a shared result's fields hears a later
             // write to them.
-            if (value.sharedGetterResult && ctx.client.IsCapturingGetterReads)
+            if (value.sharedGetterResult && ctx.client.TracksRowReads)
                 value.NoteSharedRead();
             if (DetachedGetterOverride(value.plan, key, ctx) is { } getterOverride)
             {
@@ -392,7 +392,7 @@ namespace NeoCompose.Runtime.NeoScript
             result = null;
             if (value.attachedId is not null || !value.plan.slotByKey.TryGetValue(key, out int index))
                 return false;
-            if (value.sharedGetterResult && value.client.IsCapturingGetterReads)
+            if (value.sharedGetterResult && value.client.TracksRowReads)
                 value.NoteSharedRead();
             DetachedSlot slot = value.plan.slots[index];
             if (slot.kind == DetachedSlotKind.HashCollection)

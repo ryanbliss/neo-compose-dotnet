@@ -161,41 +161,20 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         private static object? DispatchSequenceGetter(string memberId, object? receiver, FunctionWithReturnType getter,
-            RowReference? receiverRef, Context ctx, TypeInfo[]? typeArguments, bool receiverGeneric,
-            TypeBinding? staticConstruction = null, TypeBinding? interfaceConstruction = null)
+            RowReference receiverRef, Context ctx, TypeInfo[]? typeArguments, IReadOnlyList<string> stack)
         {
             NeoClient client = ctx.client;
-            receiverRef ??= FindRowReference(receiver, ctx);
-            bool tracked = staticConstruction is null && interfaceConstruction is null && !receiverGeneric && receiverRef is not null
-                && (client.WatchesGetters(receiverRef.valueId) || client.CanReplaySequence && CanReplayGenerator(getter));
-            int frame = ctx.EnterGetter(memberId, receiver);
-            ctx.staticConstruction = staticConstruction;
-            ctx.interfaceConstruction = interfaceConstruction;
-            if (typeArguments is not null)
-                ctx.BindFunctionTypeArguments(typeArguments);
-            if (!tracked)
-            {
-                try
-                {
-                    return Evaluate(getter, ctx, Array.Empty<object?>(), frame);
-                }
-                finally
-                {
-                    ctx.ExitFunction(frame);
-                }
-            }
             var enclosing = client.BeginGetterReadCapture(edges: false);
             object? result = null;
             try
             {
-                result = Evaluate(getter, ctx, Array.Empty<object?>(), frame);
+                result = EvaluateGetterFrame(memberId, receiver, ctx, getter, typeArguments, null, null, stack: stack);
                 return result;
             }
             finally
             {
-                ctx.ExitFunction(frame);
                 var capture = client.EndGetterReadCapture(enclosing);
-                TrackSequenceGetter(client, result, getter, GetterMemoKeyOf(receiverRef!, memberId, ctx), capture);
+                TrackSequenceGetter(client, result, getter, GetterMemoKeyOf(receiverRef, memberId, ctx), capture);
             }
         }
 
@@ -291,6 +270,8 @@ namespace NeoCompose.Runtime.NeoScript
                 RequireSequenceClient(Owner, ctx);
                 if (state != CursorState.Yielded && !(ExternalPosition && state == CursorState.NotStarted))
                     throw new NSGetterRuntimeError("Current requires a cursor positioned on a yielded value.");
+                if (!ExternalPosition)
+                    return current;
                 var previous = ctx.client.ActiveSequenceOwners;
                 Dependencies?.Enter(ctx.client);
                 try
@@ -353,7 +334,7 @@ namespace NeoCompose.Runtime.NeoScript
             bool receiverOnly = scope.Parent == null && scope.LocalBindingCount == 3
                 && scope.ContainsLocal("__root__") && scope.ContainsLocal("__context__")
                 && scope.TryGetValue("__this__", out var self) && ReferenceEquals(self, ctx.thisValue)
-                && self is NeoObjectRecord { HasLocalFields: false } && !ctx.client.HasPendingScriptWrites
+                && self is NeoObjectRecord { HasLocalFields: false } && !ctx.client.HoldsScriptAliases
                 && FindRowReference(self, ctx) is { ownership: not NeoValueOwnership.Session };
             var capture = new GeneratorCapture(body, receiverOnly ? null : scope.Materialize(), ctx.thisValue, ctx.rootValue,
                 ctx.functionTypeArguments is { } arguments ? (TypeInfo[])arguments.Clone() : null,
@@ -369,8 +350,8 @@ namespace NeoCompose.Runtime.NeoScript
         {
             internal NeoClient.SequenceGeneration? Generation;
             internal NeoClient.GetterMemoEntry? Entry;
-            internal bool Eligible(Context ctx) => Entry != null && Generation is { Live: true, volatileSource: false }
-                && ReferenceEquals(Generation.replayBody, Body.instructions) && ctx.client.CanReplaySequence
+            internal bool PrepareReplay(Context ctx) => Entry != null && Generation is { Live: true, volatileSource: false }
+                && ReferenceEquals(Generation.replayBody, Body.instructions) && ctx.client.PrepareSequenceReplay(Entry)
                 && Entry.key.readOwnership == ctx.valueOwnership;
 
             internal readonly FunctionWithReturnType Body;
@@ -426,7 +407,7 @@ namespace NeoCompose.Runtime.NeoScript
             protected override bool Advance(Context ctx, out object? value)
             {
                 var entry = capture!.Entry;
-                bool eligible = capture.Eligible(ctx);
+                bool eligible = capture.PrepareReplay(ctx);
                 if (scope == null && replay == null && eligible)
                 {
                     if (entry!.sequenceValues == null)
@@ -468,7 +449,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (!eligible)
                     recording = null;
                 bool yielded = AdvanceBody(ctx, out value);
-                if (recording != null && capture.Eligible(ctx))
+                if (recording != null && capture.PrepareReplay(ctx))
                 {
                     if (!yielded)
                         entry!.sequenceValues ??= recording;
@@ -530,11 +511,17 @@ namespace NeoCompose.Runtime.NeoScript
                     ctx.BindFunctionTypeArguments(captured.TypeArguments);
                     scope!.BindGeneratorFrame(ctx.rootValue, ctx.contextValue);
                     NeoScriptExecutor.PrepareFunctionContext(ctx, NeoScriptExecutionOptions.ForImmediate(ctx.client), frame);
-                    ctx.allocationTracker.EnterExecution();
-                    tracking = true;
-                    ctx.client.EnterScriptWrites();
-                    writing = true;
-                    ctx.client.ActiveScriptContext = ctx;
+                    // A nested scan already belongs to the caller's transaction
+                    // and allocation lifetime. An escaped cursor owns each resume.
+                    if (!ReferenceEquals(previousContext, ctx) || ctx.allocationTracker.ActiveExecutionCount == 0
+                        || !ctx.client.InScriptWrites)
+                    {
+                        ctx.allocationTracker.EnterExecution();
+                        tracking = true;
+                        ctx.client.EnterScriptWrites();
+                        writing = true;
+                        ctx.client.ActiveScriptContext = ctx;
+                    }
                     ctx.trace.Push(captured.Body);
                     tracing = true;
                     if (closing)

@@ -220,7 +220,7 @@ namespace NeoCompose.Runtime
                 {
                     if (registeredMemberId != null)
                         return ReadStoredField(stored, key, out value);
-                    if (client.ReadsUnobserved && stored.inlineFields is { pendingSnapshot: { } snapshot } packed
+                    if (client.CanReadPrivatePlacement && stored.inlineFields is { pendingSnapshot: { } snapshot } packed
                         && ReferenceEquals(packed.pendingView, this))
                     {
                         foreach (var field in snapshot.Fields)
@@ -502,7 +502,7 @@ namespace NeoCompose.Runtime
         // Observers always use the member node so they capture dependencies.
         private bool CurrentPlacement(ObjectMemberValue row, NeoGeneratedWorldObjectValue world)
         {
-            if (!client.ReadsUnobserved || isDisposed || pendingChild)
+            if (isDisposed || pendingChild || !client.CanReadPrivatePlacement)
                 return false;
             if (client.NodeRevision == world.initialRevision)
                 return true;
@@ -542,7 +542,8 @@ namespace NeoCompose.Runtime
                     value = packed.pendingView;
                 return value != null;
             }
-            if (row.StoredFieldId(key, expand: false) is not string id || !client.saveValues.TryGetValue(id, out var field))
+            if (row.StoredFieldId(key, expand: false) is not string id || client.PendingScriptWrites?.Touches(id) == true
+                || !client.saveValues.TryGetValue(id, out var field))
                 return false;
             switch (field)
             {

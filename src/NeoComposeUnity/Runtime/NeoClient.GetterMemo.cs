@@ -237,6 +237,7 @@ namespace NeoCompose.Runtime
         private GridReadBuffer? getterGridReadCapture;
         private HashSet<string>? getterConstructedRows;
         internal bool IsCapturingGetterReads => getterReadCapture is not null;
+        internal bool TracksRowReads => IsCapturingGetterReads || ActiveSequenceOwners != null;
         // Appended as read, duplicates and all: only an entry that can hit
         // replays them, so only it pays to make them distinct.
         private IdBuffer? currentGetterValueReadCapture;
@@ -562,7 +563,7 @@ namespace NeoCompose.Runtime
                 // before installing the result's mutation listener, or
                 // they would invalidate the getter that produced it.
                 if (scriptWriteBatch != null)
-                    ObserveScriptWrites(next.valueId);
+                    ObserveScriptWrites(next.valueId, node);
                 node.sharedGetterResult = true;
                 ReadOwnResult(in capture, next.valueId);
                 if (TryGetValue(NeoValueOwnership.Session, next.valueId, out MemberValue? value))
@@ -692,14 +693,18 @@ namespace NeoCompose.Runtime
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void NoteRowRead(MemberValue row, NeoValueNode? node)
         {
-            if (readScopes != 0)
-                ObserveRow(row.id, ReferenceEquals(node?.id, row.id) ? node : null, row);
+            if (readScopes == 0)
+                return;
+            if (node?.id != row.id)
+                node = null;
+            if (RequiresObservation(row.id, node))
+                ObserveRow(row.id, node, row);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void NoteRowRead(string id, NeoValueNode? node = null)
         {
-            if (readScopes != 0)
+            if (RequiresObservation(id, node))
                 ObserveRow(id, node, null);
         }
 
@@ -873,13 +878,13 @@ namespace NeoCompose.Runtime
         /// <summary>
         /// Whether an entry a caller kept (a node's or row reference's slot)
         /// still answers without asking the memo: one that read a grid must
-        /// ask while a grid change or a held script batch is pending, and one
+        /// ask while a grid input is pending, and one
         /// that kept no value ids while a dependency capture listens.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool HoldsCurrentReads(GetterMemoEntry entry) =>
             !entry.suspect
-            && (!entry.readsGrid || (gridChangesPending == 0 && scriptWriteBatch is null))
+            && (!entry.readsGrid || (gridChangesPending == 0 && !HasPendingGridWrites))
             && (entry.valueReads is not null || entry.valueless || !CapturesValueReads)
             && SharesDepartedView(entry);
 
@@ -898,7 +903,7 @@ namespace NeoCompose.Runtime
             // forgets what read them is not yet published.
             if (gridChangesPending != 0)
                 return null;
-            if (scriptWriteBatch is null)
+            if (!HasPendingGridWrites)
                 return entry;
             // The batch forgets the getters that read what it touches, but a
             // grid query reads through indexes it can't name.
@@ -1632,7 +1637,9 @@ namespace NeoCompose.Runtime
             if (NeoScript.NSGetterEvaluator.HasStoredEqualityIndexes(this))
                 foreach (var (ownership, valueId) in changed)
                     NeoScript.NSGetterEvaluator.InvalidateStoredEquality(this, ownership, valueId);
-            if (!HasReadDependents && !Random.HasStoredInstances)
+            // A plan-less script batch holds only leaves already handled
+            // by Touch. No row in it can invalidate another getter here.
+            if ((!HasReadDependents || heldByScript && plan == null) && !Random.HasStoredInstances)
                 return;
             foreach (var (ownership, valueId) in changed)
             {

@@ -2404,8 +2404,6 @@ namespace NeoCompose.Runtime.NeoScript
                 internal bool heldTypeResolved;
                 internal CollectionTypeInfo? heldType;
                 internal EntrySlot[]? entryNodes;
-                internal NeoClient? valuesClient;
-                internal object? valuesSchema;
                 internal string? key;
                 internal NeoValueNode? keyedNode;
             }
@@ -2450,63 +2448,29 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 internal string id;
                 internal NeoValueNode node;
-                // A number or bool the entry read as, while valuesClient's
-                // node revision is at - 1 and its partition epoch is epoch.
-                internal object? value;
-                internal long at;
-                internal int epoch;
             }
 
-            private struct GetterSlot
-            {
-                internal string memberId;
-                internal NeoValueOwnership readOwnership;
-                internal NeoClient.GetterMemoEntry entry;
-            }
+            // A call site normally reuses one id instance. A different
+            // instance or a collision can only miss this hint. The client
+            // owns every entry and compares ids by value.
+            private NeoClient.GetterMemoEntry?[]? getterSlots;
+            private const int GetterSlots = 8;
 
-            // The client's memo entries for getters read on this row, so a
-            // repeated read skips hashing the memo key's two ids. A slot holds
-            // while the client keeps its entry.
-            private GetterSlot[]? getterSlots;
-            private int getterSlotCount;
-            private const int MaxGetterSlots = 8;
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            private static int GetterIndex(string id) =>
+                System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(id) & (GetterSlots - 1);
 
             internal NeoClient.GetterMemoEntry? MemoizedGetter(string memberId, NeoValueOwnership readOwnership)
             {
-                for (int i = 0; i < getterSlotCount; i++)
-                {
-                    ref GetterSlot slot = ref getterSlots![i];
-                    // A site passes the same id instance every time.
-                    if (slot.readOwnership == readOwnership
-                        && (ReferenceEquals(slot.memberId, memberId) || slot.memberId == memberId))
-                        return slot.entry.forgotten ? null : slot.entry;
-                }
-                return null;
+                var entry = getterSlots?[GetterIndex(memberId)];
+                return entry is { forgotten: false } && entry.key.readOwnership == readOwnership
+                    && SameId(entry.key.memberId, memberId) ? entry : null;
             }
 
-            internal void RememberGetter(string memberId, NeoValueOwnership readOwnership, NeoClient.GetterMemoEntry entry)
+            internal void RememberGetter(string memberId, NeoClient.GetterMemoEntry entry)
             {
-                for (int i = 0; i < getterSlotCount; i++)
-                {
-                    ref GetterSlot slot = ref getterSlots![i];
-                    if (slot.readOwnership == readOwnership && string.Equals(slot.memberId, memberId))
-                    {
-                        slot.entry = entry;
-                        return;
-                    }
-                }
-                // Bounded: further getters take the memo's own lookup.
-                if (getterSlotCount == MaxGetterSlots)
-                    return;
-                getterSlots ??= new GetterSlot[2];
-                if (getterSlotCount == getterSlots.Length)
-                    Array.Resize(ref getterSlots, getterSlotCount * 2);
-                getterSlots[getterSlotCount++] = new GetterSlot
-                {
-                    memberId = memberId,
-                    readOwnership = readOwnership,
-                    entry = entry,
-                };
+                getterSlots ??= new NeoClient.GetterMemoEntry?[GetterSlots];
+                getterSlots[GetterIndex(memberId)] = entry;
             }
 
             // Probing one position in a large list must not allocate a slot
@@ -2537,64 +2501,6 @@ namespace NeoCompose.Runtime.NeoScript
                     return;
                 slot.id = entryId;
                 slot.node = node;
-                slot.at = 0;
-            }
-
-
-            /// <summary>
-            /// The number or bool the entry at <paramref name="index"/> last
-            /// read as, or null. It holds while the position stores that exact
-            /// id string and no node of the client changed since, so the
-            /// entry's read would find the same row.
-            /// </summary>
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            internal object? EntryValue(int index, string id, NeoClient client)
-            {
-                index &= EntrySlots - 1;
-                if (collection?.entryNodes is not { } slots || index >= slots.Length)
-                    return null;
-                ref EntrySlot slot = ref slots[index];
-                if (slot.at != client.NodeRevision + 1
-                    || !ReferenceEquals(slot.id, id)
-                    || !ReferenceEquals(collection.valuesClient, client)
-                    || slot.epoch != client.ValuePartitionEpoch
-                    || !ReferenceEquals(collection.valuesSchema, client.SchemaResolution)
-                    || !client.ReadsUnobserved)
-                {
-                    return null;
-                }
-                return slot.value;
-            }
-
-            /// <summary>
-            /// Keeps what the entry at <paramref name="index"/> read as, after
-            /// <see cref="RememberEntryNode"/>, when the read at
-            /// <paramref name="revision"/> found a number or bool and wrote
-            /// and recorded nothing.
-            /// </summary>
-            internal void RememberEntryValue(int index, string id, object? value, long revision, NeoClient client)
-            {
-                index &= EntrySlots - 1;
-                if (value is not (double or bool)
-                    || collection?.entryNodes is not { } slots
-                    || index >= slots.Length
-                    || !ReferenceEquals(slots[index].id, id)
-                    || client.NodeRevision != revision
-                    || !client.ReadsUnobserved)
-                {
-                    return;
-                }
-                if (!ReferenceEquals(collection.valuesClient, client) || !ReferenceEquals(collection.valuesSchema, client.SchemaResolution))
-                {
-                    for (int i = 0; i < slots.Length; i++)
-                        slots[i].at = 0;
-                    collection.valuesClient = client;
-                    collection.valuesSchema = client.SchemaResolution;
-                }
-                ref EntrySlot slot = ref slots[index];
-                slot.value = value;
-                slot.at = revision + 1;
-                slot.epoch = client.ValuePartitionEpoch;
             }
 
             // A dictionary row's last read entry node, so a repeated key
@@ -3402,11 +3308,11 @@ namespace NeoCompose.Runtime.NeoScript
             if (scope.TryReadOwnValue(vrp, out object? own) && IsSettled(own, ctx))
                 return own;
             // A number has no held write to settle: the read below boxes it the same way.
-            if (scope.TryReadOwnNumber(vrp, out double ownNumber) && !ctx.client.HasPendingScriptWrites)
+            if (scope.TryReadOwnNumber(vrp, out double ownNumber))
                 return Box(ownNumber);
             // A list already known to alias no row is all the read below
             // yields for it when no held write could commit.
-            if (!ctx.client.HasPendingScriptWrites && scope.ReadRememberedList(vrp, ctx.rowReverseIndex) is { } rememberedList)
+            if (!ctx.client.HoldsScriptAliases && scope.ReadRememberedList(vrp, ctx.rowReverseIndex) is { } rememberedList)
                 return rememberedList;
             RowReference? listRef = null;
             var v = scope.ReadVariable(vrp, ctx.rowReverseIndex, out bool found, out bool remembered, ref listRef);
@@ -3748,9 +3654,9 @@ namespace NeoCompose.Runtime.NeoScript
             if (accessor is NSPropertyMember property)
             {
                 if (innerThis is NeoObjectRecord { reference: { } row } record && property.getter is { } getter &&
-                    getter.instructions is { Length: 2 } && getter.HasValidatedBody && ctx.client.ReadsUnobserved &&
+                    getter.instructions is { Length: 2 } && getter.HasValidatedBody && ctx.client.CanReuseRow(row.node) &&
                     ReferenceEquals(record.referenceIndex, ctx.rowReverseIndex)
-                    && !ctx.client.HoldsScriptAliases && !ctx.client.HasPendingScriptWrites &&
+                    && !ctx.client.HoldsScriptAliases &&
                     TryBoundLayer(getter, row, ctx, out var layer))
                     return layer;
                 return DispatchNSGetterById(accessor.id, innerThis, ctx, property.getter, bareResult: bareResult, consumer: consumer);
@@ -3885,7 +3791,7 @@ namespace NeoCompose.Runtime.NeoScript
                 answer = null;
                 var client = ctx.client;
                 if (current != source || schema != client.SchemaResolution || nested?.ReturnExpression != expression || ctx.functionDepth >= NeoNSFunctionRuntime.MaxCallableDepth - 1
-                    || !client.ReadsUnobserved || !client.CanMemoizeGetters || client.HoldsScriptAliases ||
+                    || !client.ReadsWithoutCapture || !client.CanMemoizeGetters || client.HoldsScriptAliases ||
                     receiver is not NeoObjectRecord { reference: { } row } record || !ReferenceEquals(record.referenceIndex, ctx.rowReverseIndex)
                     || !ReferenceEquals(record.Source, client.ReadReplayReference(row.valueId, ref row.node, row.ownership)))
                     return false;
@@ -3905,7 +3811,7 @@ namespace NeoCompose.Runtime.NeoScript
                     {
                         memo = client.FindMemoizedGetter(GetterMemoKeyOf(row, id, ctx), out _);
                         if (memo != null)
-                            row.RememberGetter(id, ctx.valueOwnership, memo);
+                            row.RememberGetter(id, memo);
                     }
                     if (memo == null || memo.forgotten || !client.HoldsCurrentReads(memo))
                         return false;
@@ -3958,7 +3864,7 @@ namespace NeoCompose.Runtime.NeoScript
             // Only inside an execution, whose exit clears the table, so the
             // getter's own execution would be a nested one, and with no held
             // write that a read could settle.
-            bool cacheable = tracker.ActiveExecutionCount != 0 && ctx.client.PendingScriptWrites is null;
+            bool cacheable = tracker.ActiveExecutionCount != 0 && !ctx.client.HoldsScriptAliases;
             int slot = cgp.pureResultSlot;
             if (cacheable && slot > 0 && tracker.pureGetterResults is { } results)
             {
@@ -3994,7 +3900,7 @@ namespace NeoCompose.Runtime.NeoScript
                 && local.stamp == stamp
                 && local.attachedId is null
                 && !local.sharedGetterResult
-                && ctx.client.PendingScriptWrites is null
+                && !ctx.client.HoldsScriptAliases
                 && (ArithmeticValue.IsBare(value) || value is null or string or bool or double or float or int or long))
             {
                 if (slot == 0)
@@ -6028,7 +5934,7 @@ namespace NeoCompose.Runtime.NeoScript
         private static bool TryReadOwnLocal(Pointer pointer, NeoScriptScope scope, Context ctx, out object? value)
         {
             if (pointer is VariablePointer variable
-                && ctx.client.PendingScriptWrites is null
+                && !ctx.client.HoldsScriptAliases
                 && scope.TryReadOwnValue(variable, out value))
             {
                 return true;
@@ -6186,7 +6092,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (keyOf.pointer is KeyOfPointer { keyOf: { key: ValuePointer { primitiveResolved: true, primitive: "Position" }, pointer: VariablePointer source } } &&
                 keyOf.key is ValuePointer { primitiveResolved: true, primitive: string axis } &&
                 scope.ReadObject(source) is NeoScriptObject { privatePlacement.Position: { } position } fresh &&
-                fresh.privateRevision == ctx.client.NodeRevision && ctx.client.ReadsUnobserved &&
+                fresh.HasCurrentPlacement(ctx.client) &&
                 fresh.tracker == ctx.allocationTracker && fresh.trackerGeneration == fresh.tracker.Generation &&
                 axis is "x" or "y" or "z")
                 return Box((double)(float)(axis == "x" ? position.x : axis == "y" ? position.y : position.z));
@@ -6232,7 +6138,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (receiver is NeoObjectRecord { reference: { } row } obj
                 && keyOf.key is ValuePointer { primitiveResolved: true } literal
                 && keyOf.resolvedMembers != null && ReferenceEquals(obj.referenceIndex, ctx.rowReverseIndex)
-                && ctx.client.ReadsUnobserved && SameId(obj.valueId, row.valueId) && obj.valueOwnership == row.ownership
+                && ctx.client.ReadsWithoutCapture && SameId(obj.valueId, row.valueId) && obj.valueOwnership == row.ownership
                 && ReferenceEquals(obj.Source, ctx.client.ReadReplayReference(row.valueId, ref row.node, row.ownership))
                 && ReferenceEquals(obj, UnwrapMemo.Find(row.node, obj.Source, ctx, row.ownership, row.member?.id)?.Value)
                 && TryReadStoredField(obj, row, obj.Source, keyOf, literal.primitive, ctx, out var stored))
@@ -6468,7 +6374,7 @@ namespace NeoCompose.Runtime.NeoScript
                     && receiver is NeoObjectRecord { reference: { classId: null, member: DictionaryMember } heldReference } heldRecord
                     && ReferenceEquals(heldRecord.referenceIndex, ctx.rowReverseIndex)
                     && string.IsNullOrEmpty(receiverRow.classId)
-                    && !ctx.client.HasPendingScriptWrites
+                    && !ctx.client.HoldsScriptAliases
                         ? heldReference
                         : null;
                 // A deconstructed value already has the stored key. An explicit
@@ -6565,17 +6471,9 @@ namespace NeoCompose.Runtime.NeoScript
             RowReference? listRef = FindRowReference(list, ctx);
             if (listRef is null)
                 return HoldsValues(list) ? entry : ResolveValueIfId(entry, ctx, null, CollectionEntryMember(null, list, ctx));
-            string id = (string)entry;
-            NeoClient client = ctx.client;
-            if (listRef.EntryValue(index, id, client) is { } known)
-                return known;
-            // The row keeps each entry's node by position, as a snapshot's
-            // does, so a repeat read looks no id up.
-            long revision = client.NodeRevision;
             NeoValueNode? node = listRef.EntryNode(index, entry);
             object? value = ResolveValueIfId(entry, ctx, listRef.ownership, CollectionEntryMember(listRef, list, ctx), ref node);
             listRef.RememberEntryNode(index, list.Length, entry, node);
-            listRef.RememberEntryValue(index, id, value, revision, client);
             return value;
         }
 
@@ -6597,7 +6495,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         private static LocalList? UnreadLocalListOf(VariablePointer variable, NeoScriptScope scope, Context ctx)
         {
-            if (ctx.client.HasPendingScriptWrites || scope.MaterializesRoot)
+            if (ctx.client.HoldsScriptAliases || scope.MaterializesRoot)
                 return null;
             if (scope.ReadLocalList(variable) is not { Read: false } list)
                 return null;
@@ -7577,11 +7475,19 @@ namespace NeoCompose.Runtime.NeoScript
             NeoClient client = ctx.client;
             if (staticConstruction is not null)
                 client.EnsureStaticConstruction(staticConstruction);
-            if (client.IsSequenceType(getter.typeInfo))
-                return DispatchSequenceGetter(memberId, receiver, getter, receiverRef, ctx, typeArguments, receiverGeneric, staticConstruction, interfaceConstruction);
-            bool memoize = staticConstruction is null && interfaceConstruction is null && !receiverGeneric && client.CanMemoizeGetters
+            // Asking whether a getter can be memoized must never give a
+            // temporary a storage identity. This applies to lazy bodies too.
+            bool sequence = client.IsSequenceType(getter.typeInfo);
+            bool memoize = staticConstruction is null && interfaceConstruction is null && !receiverGeneric
                 && receiver is not NeoScriptObject { attachedId: null }
+                && (sequence || client.CanMemoizeGetters)
                 && (receiverRef ??= FindRowReference(receiver, ctx)) is not null;
+            if (memoize && sequence)
+            {
+                if (client.WatchesGetters(receiverRef!.valueId) || client.CanReplaySequence && CanReplayGenerator(getter))
+                    return DispatchSequenceGetter(memberId, receiver, getter, receiverRef, ctx, typeArguments, pushed);
+                memoize = false;
+            }
             // The memo's locals and exception regions stay off the frame of
             // a read that cannot use it.
             // A static construction ran code since the push; its stack is
@@ -7642,7 +7548,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (hit is not null && !client.HoldsCurrentReads(hit))
                 hit = null;
             if (hit is null && (hit = client.FindMemoizedGetter(GetterMemoKeyOf(receiverRef, memberId, ctx), out holdsValuelessReads)) is not null)
-                receiverRef.RememberGetter(memberId, ctx.valueOwnership, hit);
+                receiverRef.RememberGetter(memberId, hit);
             if (hit is not null)
             {
                 if (hit.list is not null)
@@ -7725,7 +7631,7 @@ namespace NeoCompose.Runtime.NeoScript
             else
                 client.MemoizeGetterReads(memoKey, capture);
             if (memoized is not null)
-                receiverRef!.RememberGetter(memberId, ctx.valueOwnership, memoized);
+                receiverRef!.RememberGetter(memberId, memoized);
             return result;
         }
 
@@ -8030,18 +7936,12 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (scope.TryReadOwnValue(variable, out object? own))
             {
-                // A boxed number, like a callback's entry parameter, is all
-                // EvalVariable yields when no held write waits on the read.
-                // It is never settled, so it is tested first.
                 if (own is double held)
                 {
-                    if (!ctx.client.HasPendingScriptWrites)
-                    {
-                        number = held;
-                        return ctx.bareNumber;
-                    }
+                    number = held;
+                    return ctx.bareNumber;
                 }
-                else if (IsSettled(own, ctx))
+                if (IsSettled(own, ctx))
                 {
                     number = 0;
                     return RuntimeCollection(own, ctx);
@@ -8061,7 +7961,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool IsSettled(object? value, Context ctx) =>
-            value is null or NeoObjectRecord
+            value is null or double or NeoObjectRecord
             || (value is string or bool or RuntimeTuple or NeoScriptObject { attachedId: null } || IsVectorPayload(value))
                 && !ctx.client.HoldsScriptReleases;
 
@@ -9340,6 +9240,11 @@ namespace NeoCompose.Runtime.NeoScript
                         reference.rowValueId,
                         scope,
                         ctx);
+                if (NeoVariantSupport.TryInitializeRow(ctx.client, record, lookupRow, lookupRowValueId) is { } created)
+                {
+                    ctx.allocationTracker.RegisterSessionRoot(ctx.client, created.id);
+                    return UnwrapCached(created, ctx, NeoValueOwnership.Session, NeoVariantSupport.VariantMember(record, created));
+                }
                 NeoMemberClassWritable node = NeoVariantSupport.InitializeNode(
                     ctx.client,
                     reference.classId,
@@ -12770,14 +12675,12 @@ namespace NeoCompose.Runtime.NeoScript
             private struct RowEntry
             {
                 internal MemberValue? row;
+                // Only the retained row can supply this scalar. A pending
+                // replacement never overwrites the snapshot's fallback.
+                internal object? scalar;
                 // The row's value node, so a resolve looks no id up.
                 internal NeoValueNode? node;
                 internal NeoValueOwnership ownership;
-                // A number or bool a resolve read, while the client's node
-                // revision is resolvedAt - 1 and its partition epoch resolvedEpoch.
-                internal object? resolved;
-                internal long resolvedAt;
-                internal int resolvedEpoch;
             }
 
             /// <summary>The entries in use; -1 when no snapshot is taken.</summary>
@@ -12879,7 +12782,7 @@ namespace NeoCompose.Runtime.NeoScript
                 // reference the first one did.
                 NeoValueOwnership? collectionOwnership = collectionMember is LookupMember
                     ? null
-                    : ctx.client.HasPendingScriptWrites || collection is NeoScriptObject
+                    : ctx.client.HoldsScriptAliases || collection is NeoScriptObject
                         ? FindRowOwnershipByReference(collection, ctx)
                         : RowOwnership(collectionRef, collection);
                 int count = 0;
@@ -12906,19 +12809,17 @@ namespace NeoCompose.Runtime.NeoScript
                     NeoValueNode? cachedNode = collectionRef?.EntryNode(index, id);
                     NeoValueNode? node = cachedNode;
                     NeoValueOwnership ownership = collectionOwnership ?? ResolveOwnershipForValueId(ctx, id, ref node);
+                    entry.scalar = null;
                     entry.row = ctx.client.ReadValue(ownership, id, ref node);
                     entry.node = node;
                     // A cached node the read kept is already remembered.
                     if (node is null || !ReferenceEquals(node, cachedNode))
                         collectionRef?.RememberEntryNode(index, count, id, node);
                     entry.ownership = ownership;
-                    entry.resolvedAt = 0;
                 }
                 Count = count;
-                // A stored list read whole from committed rows, with nothing
-                // written meanwhile, is what a later Take reads while no node
-                // changes. Each entry's ownership is the list's, so the
-                // context's default never decided one.
+                // A snapshot taken with pending rows can outlive a rejected
+                // batch. Check its actual entries before using it again.
                 NeoClient client = ctx.client;
                 bool keepable = collection is object?[]
                     && collectionRef?.node is { live: true }
@@ -12926,8 +12827,8 @@ namespace NeoCompose.Runtime.NeoScript
                     && slotTarget is null
                     && count <= MaxKeptEntries
                     && client.NodeRevision == takenAt
-                    && client.ReadsUnobserved;
-                takenAtRevision = keepable ? takenAt + 1 : 0;
+                    && client.CanReuseRow(collectionRef.node);
+                takenAtRevision = !keepable ? 0 : client.HasPendingScriptWrites ? -1 : takenAt + 1;
                 if (keepable)
                 {
                     keptRef = collectionRef;
@@ -12961,9 +12862,8 @@ namespace NeoCompose.Runtime.NeoScript
             private object?[]? keptList;
 
             /// <summary>
-            /// Takes the kept run's entries again when no node changed since
-            /// that run's Take, so every row it read reads the same, and the
-            /// list holds the same ids through the same reference. A local
+            /// Reuse the snapshot while its ids and rows match. Between
+            /// commits with no pending writes the ids alone suffice. A local
             /// list of no ids takes again while its array is the one taken,
             /// with its version current and the same entries.
             /// </summary>
@@ -12993,7 +12893,6 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 NeoClient client = ctx.client;
                 if (list.Length != keptCount
-                    || takenAtRevision != client.NodeRevision + 1
                     || !ReferenceEquals(collectionRef, keptRef)
                     || !ReferenceEquals(client, keptClient)
                     || collectionRef!.node is not { live: true } node
@@ -13001,15 +12900,26 @@ namespace NeoCompose.Runtime.NeoScript
                     || keptVersion is not { Invalid: false } kept
                     || keptEpoch != client.ValuePartitionEpoch
                     || !ReferenceEquals(keptSchema, client.SchemaResolution)
-                    || !client.ReadsUnobserved)
+                    || !client.CanReuseRow(node))
                 {
                     return false;
                 }
+                bool changed = takenAtRevision != client.NodeRevision + 1;
+                NeoWriteBatch? batch = client.PendingScriptWrites;
+                bool checkRows = !keptValues && (changed || batch != null);
                 for (int index = 0; index < list.Length; index++)
                 {
                     if (!ReferenceEquals(list[index], raws[index]))
                         return false;
+                    if (checkRows && raws[index] is string id)
+                    {
+                        ref RowEntry entry = ref rows![index];
+                        if (entry.node is not { live: true } current || batch?.Marked(current) == true
+                            || changed && !ReferenceEquals(entry.row, client.ReadValue(entry.ownership, id, ref entry.node)))
+                            return false;
+                    }
                 }
+                takenAtRevision = client.NodeRevision + 1;
                 version = kept;
                 values = keptValues;
                 enumEntries = keptEnumEntries;
@@ -13050,41 +12960,19 @@ namespace NeoCompose.Runtime.NeoScript
                 if (slotTarget is not null)
                     return SlotReferenceOf(id, slotLookup!, slotTarget);
                 ref RowEntry entry = ref rows![index];
-                // With no node changed since this entry's last read, and no
-                // read observed or overlaid, the read finds the same row,
-                // and a number or bool row reads as the same box.
-                NeoClient client = ctx.client;
-                if (entry.resolvedAt == client.NodeRevision + 1
-                    && entry.resolvedEpoch == client.ValuePartitionEpoch
-                    && client.ReadsUnobserved)
-                {
-                    return entry.resolved;
-                }
-                return ResolveRow(ref entry, id, ctx);
-            }
-
-            private object? ResolveRow(ref RowEntry entry, string id, Context ctx)
-            {
-                NeoClient client = ctx.client;
-                long revision = client.NodeRevision;
-                object? value = ReadRow(ref entry, id, ctx);
-                if (value is double or bool
-                    && client.NodeRevision == revision
-                    && client.ReadsUnobserved)
-                {
-                    entry.resolved = value;
-                    entry.resolvedAt = revision + 1;
-                    entry.resolvedEpoch = client.ValuePartitionEpoch;
-                }
-                return value;
-            }
-
-            private object? ReadRow(ref RowEntry entry, string id, Context ctx)
-            {
                 NeoValueOwnership resolvedOwnership = entry.ownership;
                 ref NeoValueNode? node = ref entry.node;
+                if (entry.scalar is { } scalar && ctx.client.CanReuseRow(node)
+                    && ReferenceEquals(entry.row, NeoClient.StoredRow(node, resolvedOwnership)))
+                    return scalar;
                 if (ctx.client.ReadOwnRow(resolvedOwnership, id, ref node) is { } currentRow)
-                    return EntryValue(currentRow, ctx, resolvedOwnership, entryMember, node);
+                {
+                    object? value = EntryValue(currentRow, ctx, resolvedOwnership, entryMember, node);
+                    if (currentRow is NumberMemberValue or BoolMemberValue && currentRow.valueType == null
+                        && ReferenceEquals(currentRow, entry.row))
+                        entry.scalar = value;
+                    return value;
+                }
                 MemberValue? retainedRow = entry.row;
                 if (retainedRow is null)
                     return id;
@@ -13649,7 +13537,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (site != null && value is NeoObjectRecord { reference: { classId: string id } row } record
                 && ReferenceEquals(record.referenceIndex, ctx.rowReverseIndex) && record.Source.classId == id && record.Source.genericBindings == null
-                && ctx.client.ReadsUnobserved && !ctx.client.HoldsScriptAliases)
+                && ctx.client.CanReuseRow(row.node) && !ctx.client.HoldsScriptAliases)
             {
                 var schema = ctx.client.SchemaResolution;
                 var cached = site.checkedClass;
@@ -16744,7 +16632,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal static RowReference? FindRowReference(object? value, Context ctx, bool observe = true)
         {
-            if (observe && value is not null && ctx.client.HasPendingScriptWrites)
+            if (observe && value is not null && ctx.client.HoldsScriptAliases)
             {
                 ctx.client.CommitRemovedScriptAlias(value, ctx);
                 ctx.client.CommitScriptAttachment(value);

@@ -54,7 +54,7 @@ namespace NeoCompose.Runtime
 
         internal bool TryMoveRecent(NeoScriptObject temp, (double x, double y, double z) v)
         {
-            if (worldDepth == 0 || !ReadsUnobserved || HasPendingScriptWrites || NodeRevision != temp.privateRevision ||
+            if (worldDepth == 0 || !temp.HasCurrentPlacement(this) ||
                 hasListenerSources || OnSaveValueChanged != null || temp.privatePlacement is not { Position: not null } stored ||
                 !Finite(v.x) || !Finite(v.y) || !Finite(v.z) || temp.attachedId == null ||
                 !stored.Grid!.MoveRecent(temp.attachedId, (v.x, v.y)))
@@ -73,7 +73,7 @@ namespace NeoCompose.Runtime
 
         internal bool PlaceInline(NeoTileGridLookupCache cache, string layer, NeoMemberListWritable list, ArrayMemberValue links, NeoScriptObject local, Vector2Int cell, NSGetterEvaluator.Context ctx)
         {
-            if (worldDepth == 0 || !CommitsLeavesDirectly || OnSaveValueChanged != null || !ReadsUnobserved ||
+            if (worldDepth == 0 || !CommitsLeavesDirectly || OnSaveValueChanged != null || !CanReadPrivatePlacement ||
                 hasListenerSources || containerNotificationSuspensions != 0 || !cache.CanCoalesce ||
                 list.EntryMember.extendsMemberId != null || list.EntryMember.storageKey != null || !CanDeferMembershipChange(list) ||
                 !cache.Primitive.PlacementGraph.LinksByList.TryGetValue(links.id, out var parent) || parent.Parent != null || parent.Link is not { IsTileLink: false } ||
@@ -379,10 +379,13 @@ namespace NeoCompose.Runtime
             return ResolveGridPath(id, geometry: false, observe: false).gridId;
         }
 
+        internal bool CanReadPrivatePlacement => ReadsUnobserved
+            ? gridChangesPending == 0
+            : ReadsWithoutCapture && CanUsePlacementGraph;
+
         private bool CanUsePlacementGraph => gridChangesPending == 0 && CanMemoizeGetters
             && departedReads == DepartedReads.None && replayDefaultGraph == null
-            && (scriptWriteBatch == null || !scriptWriteBatch.ChangesOwnership
-                && !scriptWriteBatch.GridDependent && !scriptWriteBatch.GridNeedsRows());
+            && (scriptWriteBatch == null || !scriptWriteBatch.ChangesOwnership && !scriptWriteBatch.AffectsGrid);
 
         // The placement graph covers world nodes. Fields, inventory entries
         // and cold links can also have an area. Keep their resolved path in

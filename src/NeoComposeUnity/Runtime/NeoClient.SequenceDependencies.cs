@@ -114,7 +114,18 @@ namespace NeoCompose.Runtime
         private bool TracksCommittedSequences => CanMemoizeGetters && gridChangesPending == 0
             && (departedReads == DepartedReads.None || departedNodes.Count == 0);
 
-        internal bool CanReplaySequence => TracksCommittedSequences && !CapturesValueReads && scriptWriteBatch is null;
+        internal bool CanReplaySequence => TracksCommittedSequences && !CapturesValueReads;
+
+        internal bool PrepareSequenceReplay(GetterMemoEntry entry)
+        {
+            if (!CanReplaySequence)
+                return false;
+            // Row edits retire the generation at Touch. Index reads also
+            // need to see deferred placements before reusing a yield.
+            if (entry.readsGrid && HasPendingGridWrites)
+                CommitScriptWritesForGrid();
+            return !entry.forgotten && !entry.suspect && SharesDepartedView(entry);
+        }
 
         internal GetterMemoEntry? SequenceEntry(GetterMemoKey key) =>
             getterMemo.TryGetValue(key, out var entry) && !entry.forgotten && entry.sequenceGeneration is { Live: true }

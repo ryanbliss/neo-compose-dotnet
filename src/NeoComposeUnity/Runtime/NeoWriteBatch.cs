@@ -22,7 +22,10 @@ namespace NeoCompose.Runtime
     internal sealed class NeoWriteBatch
     {
         private readonly bool held;
-        private readonly long stamp;
+        // Partial publication replaces the row stamp. A collection stays
+        // pending across those publications and takes precedence on its node.
+        private long stamp;
+        private readonly long collectionStamp;
         // By store: a Session copy of a released Save entry keeps its ids.
         private readonly Dictionary<(NeoValueOwnership ownership, string id), PendingCollection> collections = new();
         private List<(NeoValueOwnership ownership, string id, Member? member, string parentId, bool tombstone)>? releases;
@@ -33,6 +36,48 @@ namespace NeoCompose.Runtime
         // The rows the plan stages since it last handed them off. A read of
         // one of these or of a pending collection must commit first.
         private HashSet<string>? staged;
+        // Cold ids have no node to stamp. A world update stages hundreds
+        // of rows, enough to saturate one word. Split them across 32 words.
+        // Only the active batch uses the client's scratch space. Collisions
+        // and discarded edits cost an exact check, never a false hit.
+        internal const int Words = 32;
+        internal ulong[]? pendingIds;
+
+        private static int Bucket(string id, out ulong mask)
+        {
+            // Generated ids vary at the tail. A common suffix costs more
+            // exact lookups, without changing which rows the batch sees.
+            uint sampled = id.Length < 4 ? (uint)id.Length
+                : (uint)(id[0] + (id[^3] << 6) + (id[^2] << 12) + (id[^1] << 18));
+            uint hash = unchecked(sampled * 2654435761u);
+            mask = (1UL << (int)(hash >> 26)) | (1UL << (int)(hash >> 20));
+            return (int)(hash >> 15) & (Words - 1);
+        }
+
+        private void Include(string id, int start)
+        {
+            if (pendingIds != null)
+            {
+                int index = Bucket(id, out ulong mask);
+                pendingIds[start + index] |= mask;
+            }
+        }
+
+        private bool MayContain(string id)
+        {
+            if (pendingIds == null)
+                return true;
+            int index = Bucket(id, out ulong mask);
+            return ((pendingIds[index] | pendingIds[Words + index]) & mask) == mask;
+        }
+
+        private void ResetRowMarks()
+        {
+            stamp = plan.Client.NextBatchStamp();
+            if (pendingIds != null)
+                Array.Clear(pendingIds, 0, Words);
+        }
+
         private int staging;
         // Values inserted during this held batch are not row aliases until the
         // whole owning graph commits. Reusing one must publish that graph first.
@@ -399,6 +444,7 @@ namespace NeoCompose.Runtime
             {
                 staged = new HashSet<string>(StringComparer.Ordinal);
                 stamp = plan.Client.NextBatchStamp();
+                collectionStamp = plan.Client.NextBatchStamp();
                 plan.HeldBy = this;
             }
         }
@@ -411,6 +457,7 @@ namespace NeoCompose.Runtime
         {
             get
             {
+                reusableLeaves = false;
                 planRead = true;
                 if (leaves is { Count: > 0 })
                     StageHeldLeaves();
@@ -424,10 +471,23 @@ namespace NeoCompose.Runtime
         // it (HoldLeaf). A short run can read its own rows without creating
         // the plan's indexes or publishing a change.
         private bool planRead;
+
+        // Only a batch that never exposed a plan may serve another call.
+        // TakeLeaves already cleared its ids and rotated its row stamp.
+        private bool reusableLeaves = true;
+
         private bool touchesGridRow;
         private List<HeldLeaf>? leaves;
         // A longer run stages into the plan, which finds a row by its id.
         private const int MaxHeldLeaves = 8;
+
+        internal bool CanParkLeaves => reusableLeaves && OnlyLeaves && leaves is { Count: 0 };
+
+        internal void ResumeLeaves()
+        {
+            plan.Rebase();
+            GridDependent = false;
+        }
 
         internal readonly struct HeldLeaf
         {
@@ -509,6 +569,8 @@ namespace NeoCompose.Runtime
             return false;
         }
 
+        internal bool AffectsGrid => GridDependent || HasPlacement || GridNeedsRows();
+
         internal bool HasPlacement => plan.PlacementGridId != null || plan.ObjectInsertion != null;
 
         internal bool ChangesOwnership => HasCollections || HasReleases || HasAttachments || planRead && !plan.StagesOnlyLeaves;
@@ -535,6 +597,7 @@ namespace NeoCompose.Runtime
         {
             leaves = null;
             staged!.Clear();
+            ResetRowMarks();
             touchesGridRow = false;
         }
 
@@ -625,50 +688,52 @@ namespace NeoCompose.Runtime
         {
             if (staged!.Add(id))
             {
-                MarkPending(id);
+                Include(id, 0);
+                MarkPending(id, collection: false);
                 touchesGridRow |= plan.Client.HasGridInput(id);
             }
             plan.Client.InvalidateGetterMemoForRow(id);
         }
 
-        private void MarkPending(string id)
+        private void MarkPending(string id, bool collection)
         {
-            if (ReferenceEquals(plan.Client.PendingScriptWrites, this) && plan.Client.ExistingValueNode(id) is { } node)
-                node.pendingBatch = stamp;
+            if (ReferenceEquals(plan.Client.PendingScriptWrites, this) && plan.Client.ExistingValueNode(id) is { } node
+                && node.pendingBatch != collectionStamp)
+                node.pendingBatch = collection ? collectionStamp : stamp;
         }
 
         internal void BindNode(NeoValueNode node)
         {
             if (Touches(node.id))
-                node.pendingBatch = stamp;
+                node.pendingBatch = HasCollection(node.id) ? collectionStamp : stamp;
         }
 
-        internal bool Marked(NeoValueNode node) => held && node.pendingBatch == stamp;
+        internal bool Marked(NeoValueNode node) => held && (node.pendingBatch == stamp || node.pendingBatch == collectionStamp);
 
-        // A partial commit or rollback can leave an old mark. Confirm a
-        // match against the batch, just as for ids without a live node.
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal bool Touches(string id, NeoValueNode? node)
         {
             if (node is not { live: true })
                 return Touches(id);
             System.Diagnostics.Debug.Assert(node.id == id);
-            return Marked(node) && CheckMark(node);
+            return Marked(node);
         }
 
-        private bool CheckMark(NeoValueNode node)
+        internal bool Touches(string id) => MayContain(id) && ContainsPending(id);
+
+        private bool ContainsPending(string id) => staged?.Contains(id) == true || HasCollection(id);
+
+        private bool MayContainCollection(string id)
         {
-            if (Touches(node.id))
+            if (pendingIds == null)
                 return true;
-            node.pendingBatch = 0;
-            return false;
+            int index = Bucket(id, out ulong mask);
+            return (pendingIds[Words + index] & mask) == mask;
         }
-
-        internal bool Touches(string id) => staged?.Contains(id) == true || HasCollection(id);
 
         /// <summary>Whether a writable store holds a pending collection at <paramref name="id"/>.</summary>
         internal bool HasCollection(string id) =>
-            collections.Count != 0
+            collections.Count != 0 && MayContainCollection(id)
             && (collections.ContainsKey((NeoValueOwnership.Save, id))
                 || collections.ContainsKey((NeoValueOwnership.Session, id))
                 || collections.ContainsKey((NeoValueOwnership.User, id)));
@@ -709,15 +774,16 @@ namespace NeoCompose.Runtime
         private void Add(NeoValueOwnership ownership, string id, PendingCollection collection)
         {
             collections.Add((ownership, id), collection);
+            Include(id, Words);
             bool previousGrid = GridDependent;
             if (staging != 0)
                 (collectionRollbacks ??= new()).Add(() =>
                 {
-                    collections.Remove((ownership, id));
+                    Discard(ownership, id);
                     GridDependent = previousGrid;
                 });
             if (held)
-                MarkPending(id);
+                MarkPending(id, collection: true);
             GridDependent = GridDependent || Plan.Client.HasGridInput(id);
         }
 
@@ -775,7 +841,13 @@ namespace NeoCompose.Runtime
         /// Drops pending collection <paramref name="id"/>, whose row a write
         /// replaces or removes: preparing the batch must not restage it.
         /// </summary>
-        internal void Discard(NeoValueOwnership ownership, string id) => collections.Remove((ownership, id));
+        internal void Discard(NeoValueOwnership ownership, string id)
+        {
+            if (!collections.Remove((ownership, id)) || !held || !ReferenceEquals(plan.Client.PendingScriptWrites, this))
+                return;
+            if (plan.Client.ExistingValueNode(id) is { } node && !HasCollection(id))
+                node.pendingBatch = staged!.Contains(id) ? stamp : 0;
+        }
 
         /// <summary>
         /// Runs <paramref name="callback"/> once the mutation commits. A held
@@ -805,6 +877,7 @@ namespace NeoCompose.Runtime
             planRead = false;
             touchesGridRow = false;
             staged = new HashSet<string>(StringComparer.Ordinal);
+            ResetRowMarks();
             return taken;
         }
 
@@ -1473,11 +1546,11 @@ namespace NeoCompose.Runtime
         internal NeoWriteBatch? PendingScriptWrites => scriptWriteBatch;
 
         private HashSet<object>? scriptGlobalizationValues;
-        internal bool DefersGlobalizationWrites => scriptWriteDepth != 0;
+        internal bool InScriptWrites => scriptWriteDepth != 0;
 
         internal void NoteGlobalizationValue(object? value)
         {
-            if (DefersGlobalizationWrites && value is System.Globalization.CultureInfo or System.Globalization.NumberFormatInfo)
+            if (InScriptWrites && value is System.Globalization.CultureInfo or System.Globalization.NumberFormatInfo)
                 (scriptGlobalizationValues ??= new HashSet<object>(NeoReferenceEqualityComparer.Instance)).Add(value);
         }
 
@@ -1544,18 +1617,34 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal NeoWriteBatch? ScriptWriteBatch(string rowId, bool unordered = false)
         {
-            if (scriptWriteDepth == 0
-                || candidateReadPlan is not null
-                || candidateReplay is not null
-                || replayAllocationScope is not null
-                || nestedConstructorCapture is not null
-                || isReplayingVirtualInstance
-                || !unordered && (TryVirtualValue(rowId, out _)
-                    || TryFootprintRoot(rowId, out _)))
+            if (!CanHoldScriptWrites || !unordered && (TryVirtualValue(rowId, out _) || TryFootprintRoot(rowId, out _)))
                 return null;
+            return HoldScriptWrites();
+        }
+
+        private bool CanHoldScriptWrites => InScriptWrites && CanStageWrites;
+
+        private bool CanStageWrites => candidateReadPlan is null
+            && candidateReplay is null && replayAllocationScope is null && nestedConstructorCapture is null
+            && !isReplayingVirtualInstance;
+
+        private ulong[]? pendingIdScratch;
+        private NeoWriteBatch? spareLeaves;
+
+        private NeoWriteBatch HoldScriptWrites()
+        {
             if (scriptWriteBatch is null)
             {
-                scriptWriteBatch = new NeoWriteBatch(new NeoWritePlan(this), held: true);
+                pendingIdScratch ??= new ulong[2 * NeoWriteBatch.Words];
+                Array.Clear(pendingIdScratch, 0, pendingIdScratch.Length);
+                var batch = spareLeaves;
+                spareLeaves = null;
+                if (batch == null)
+                    batch = new NeoWriteBatch(new NeoWritePlan(this), held: true);
+                else
+                    batch.ResumeLeaves();
+                batch.pendingIds = pendingIdScratch;
+                scriptWriteBatch = batch;
             }
             return scriptWriteBatch;
         }
@@ -1596,6 +1685,8 @@ namespace NeoCompose.Runtime
         {
             if (CommittableScriptWrites is not { } batch)
                 return;
+            // A callback may start a new batch before this one finishes.
+            batch.pendingIds = null;
             scriptWriteBatch = null;
             // A batch containing only held leaves needs no plan, including
             // when it reaches the end of the script without an earlier read.
@@ -1721,13 +1812,10 @@ namespace NeoCompose.Runtime
         /// <summary>Whether the held batch releases a row or holds a pending attachment, either of which a read of the value commits.</summary>
         internal bool HoldsScriptAliases => scriptWriteBatch is { } batch && (batch.HasReleases || batch.HasAttachments);
 
-        /// <summary>A C# view's read of row <paramref name="id"/>, which must see the held batch's mutations.</summary>
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        internal void ObserveHostRead(string? id)
-        {
-            if (id is not null && scriptWriteBatch != null)
-                ObserveScriptWrites(id);
-        }
+        /// <summary>
+        /// Whether a committed grid observation has to settle held changes.
+        /// </summary>
+        private bool HasPendingGridWrites => CommittableScriptWrites is { AffectsGrid: true };
 
         /// <summary>
         /// Commits what a grid query must see: the batch's rows, and its
