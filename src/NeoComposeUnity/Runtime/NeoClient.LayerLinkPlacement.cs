@@ -375,13 +375,13 @@ namespace NeoCompose.Runtime
                 lastGrid is { } cached && cached.Primitive.CachedPlacementGraph is { } graph &&
                 graph.Nodes.TryGetValue(valueId, out var target) && target.Parent?.Parent == null)
             {
+                // Match the parent walk below. Moving or detaching changes the placement
+                // row itself. Its container list also changes on every sibling edit.
                 for (var n = target; n != null; n = n.Parent)
                 {
                     NoteRowRead(n.Row.id);
                     if (n.PositionRowId != null)
                         NoteRowRead(n.PositionRowId);
-                    if (n.Row.containerId != null)
-                        NoteRowRead(n.Row.containerId);
                 }
                 NoteRowRead(cached.Primitive.GridValueId);
                 return (cached.Primitive.GridValueId, target.Offset);

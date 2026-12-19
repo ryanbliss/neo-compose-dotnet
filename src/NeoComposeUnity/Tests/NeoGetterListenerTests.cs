@@ -322,6 +322,48 @@ namespace NeoCompose.Tests
                 (value, _) => handler(value), () => ComputeProperty(key).value);
         }
 
+        [Test]
+        public void ConstructedResultSurvivesAnEqualInputButNeverAReplacement()
+        {
+            using Fixture fixture = Build();
+            NeoClient client = fixture.client;
+            NeoClient.GetterMemoKey Key(string member) =>
+                new(NeoValueOwnership.Save, "value-watcher", member, NeoValueOwnership.Save);
+            var input = Key("member-value");
+            var constructed = Key("member-sum");
+            var reader = Key("member-echo");
+
+            void StoreInput(int value)
+            {
+                var frame = client.BeginGetterReadCapture();
+                client.NoteRowRead("input");
+                client.MemoizeGetter(input, value, null, client.EndGetterReadCapture(frame));
+            }
+
+            // A scalar getter feeds a constructed result, then another getter reads it.
+            var outer = client.BeginGetterReadCapture();
+            var inner = client.BeginGetterReadCapture();
+            StoreInput(1);
+            var result = new object();
+            client.MemoizeGetter(constructed, result, null, client.EndGetterReadCapture(inner));
+            client.MemoizeGetter(reader, 10, null, client.EndGetterReadCapture(outer));
+
+            client.InvalidateGetterMemoForRow("input");
+            StoreInput(1);
+            Assert.AreEqual(10, client.FindMemoizedGetter(reader)?.ReadScalar());
+            Assert.AreSame(result, client.FindMemoizedGetter(constructed)?.ReadScalar());
+
+            // Reuse the memo slot with the same dependencies before the reader checks it.
+            client.ForgetMemoizedGetter(constructed);
+            inner = client.BeginGetterReadCapture();
+            client.ReplayGetterReads(client.FindMemoizedGetter(input)!);
+            client.MemoizeGetter(constructed, new object(), null, client.EndGetterReadCapture(inner));
+            Assert.IsNull(client.FindMemoizedGetter(reader));
+            client.InvalidateGetterMemoForRow("input");
+            StoreInput(2);
+            Assert.IsNull(client.FindMemoizedGetter(constructed));
+        }
+
         // Getter cutoff: a getter that returns the same stored list row is
         // "equal" by row id, but its entries moved. A listener that re-reads
         // the list must still observe the new entries.

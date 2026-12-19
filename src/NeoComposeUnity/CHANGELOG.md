@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.98.1] - 2026-12-18
+
+- Adding or removing a sibling no longer invalidates an object's cached grid cell. Moving or detaching the object still does.
+- Getters that build objects or collections can keep their results when their input getters recompute to equal values. Replacing the result still invalidates readers.
+- Script execution skips temporary-object searches through stored field IDs. Placing an object with empty attachment links checks its footprint without revalidating unrelated placements.
+
 ## [0.98.0] - 2026-12-18
 
 - World objects read a placement’s position and child values without opening the entire object. A child that needs its own row during initialization keeps that identity when its parent opens.
