@@ -255,6 +255,7 @@ namespace NeoCompose.Runtime
             DetachedObjects?.Clear();
             RemovedObjectEntries?.Clear();
             singleRemoval?.Clear();
+            NewVariant = null;
             DetachedRow = null;
             DetachedList = null;
             DetachedSource = null;
@@ -1258,7 +1259,7 @@ namespace NeoCompose.Runtime
                     StageConstructorDependencies(plan, root);
         }
 
-        // A numeric override can live in a nested component. Only follow
+        // A leaf override can live in a nested component. Only follow
         // declared ownership through plain records in this same expansion.
         // Tiles anywhere on this path require full placement validation.
         private bool WithinObject(VirtualClassPlacement field)
@@ -1316,8 +1317,11 @@ namespace NeoCompose.Runtime
                 return false;
             NeoTileGridLookupCache.SingleRemoval removal = default;
             bool detach = plan.DetachedObjects is { Count: > 0 };
-            if (!detach && (!plan.StagesOnlyLeaves || row is not NumberMemberValue || row.containerId != null
+            // A lookup stores selected ids, never owned entries. Require the
+            // committed slot to agree before treating an array as a leaf.
+            if (!detach && (!plan.StagesOnlyLeaves || row.containerId != null
                 || !TryCommittedPlacement(row.id, out var field)
+                || (row is not NumberMemberValue && !(row is ArrayMemberValue && field.member is LookupMember))
                 || field.ownership != NeoValueOwnership.Save || !WithinObject(field)
                 || !saveData.values.TryGetValue(field.rootId, out var parent) || !HasWorldKind(parent.classId, "object")
                 || PlacementGraphReads(row.id)))
@@ -1340,7 +1344,8 @@ namespace NeoCompose.Runtime
                         if (!TryValidateCachedObjectRemoval(plan))
                             return false;
             }
-            else if (previous.containerId != null || previous.IsRemoved || previous.classId != row.classId || previous.comparer != null || row.comparer != null)
+            else if (previous.containerId != null || previous.IsRemoved || previous.classId != row.classId
+                || previous.sourceValueId != row.sourceValueId || previous.comparer != null || row.comparer != null)
                 return false;
             else if (!plan.HasExplicitPartition(entry.Key))
                 StampMapKeyForWrite(NeoValueOwnership.Save, row);
@@ -1839,7 +1844,7 @@ namespace NeoCompose.Runtime
             // hides that row.
             List<string>? removals = previous is null ? null : ReleasedRows(plan, ownership, previous, next, member);
             plan.HeldBy?.Discard(ownership, next.id);
-            if (removals is null && IsLeafRow(next, null))
+            if (removals is null && IsPlainLeaf(next, member))
                 plan.SetLeaf(ownership, next, changedField);
             else
                 plan.Set(ownership, next, changedField);

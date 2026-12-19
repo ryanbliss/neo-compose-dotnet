@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.98.3] - 2026-12-18
+
+- Interleaved spawns in a transaction can reuse construction data from variants whose external inputs are immutable assets. Each instance keeps separate rows and writable fields.
+- Immediate calls to parameterless interface methods can use the direct call path after resolving the current class implementation.
+- Unrelated reference writes on placed objects can skip grid validation. Variant initialization reuses write plans and replay buffers.
+
 ## [0.98.2] - 2026-12-18
 
 - Verified getters rebuild their transitive dependencies only when another reader needs them. Integer comparisons can keep a cached result while the input stays on the same side of each threshold.

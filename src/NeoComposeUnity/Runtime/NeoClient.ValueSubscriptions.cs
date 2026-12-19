@@ -335,7 +335,10 @@ namespace NeoCompose.Runtime
             try
             {
                 if (--worldDepth == 0)
+                {
+                    transactionVariants?.Clear();
                     FlushRetiredEntries();
+                }
             }
             finally
             {

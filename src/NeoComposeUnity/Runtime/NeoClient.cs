@@ -3117,7 +3117,7 @@ namespace NeoCompose.Runtime
             SchemaResolution = new object();
             lastVariant = null;
             immutableCopies.Clear();
-            variantSources.Clear();
+            transactionVariants?.Clear();
             Comparers = null;
             staticReadKeys.Clear();
             staticBindings.Clear();

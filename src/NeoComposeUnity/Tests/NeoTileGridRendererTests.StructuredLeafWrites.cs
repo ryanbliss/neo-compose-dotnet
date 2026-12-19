@@ -18,6 +18,40 @@ namespace NeoCompose.Tests
     public partial class NeoTileGridRendererTests
     {
         [Test]
+        public void ObjectReferenceReplacementIsALeafButChildrenAreNot()
+        {
+            var data = BuildClassBackedTileGridProjectData();
+            var source = new LookupMember
+            {
+                id = "source-member",
+                projectId = "project-a",
+                name = "Source",
+                kind = MemberKind.Lookup,
+                declaredTypeInfo = new ClassTypeInfo { classId = ObjectClassId, type = MemberKind.Class },
+            };
+            data.members[source.id] = source;
+            data.classes[ObjectClassId].schema["Source"] = source.id;
+            ((ObjectMemberValue)data.values["shop-1"]).value!["Source"] = "shop-source";
+            data.values["shop-source"] = new ArrayMemberValue { id = "shop-source", value = System.Array.Empty<string>() };
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            client.RunTransaction(() =>
+            {
+                var plan = new NeoWritePlan(client);
+                client.StageInPlaceReplacement(plan, NeoValueOwnership.Save,
+                    new ArrayMemberValue { id = "shop-source", value = new[] { "shop-1" } }, source);
+                Assert.IsTrue(plan.StagesOnlyLeaves);
+                plan.Commit();
+                CollectionAssert.AreEqual(new[] { "shop-1" }, ((ArrayMemberValue)client.ResolveValueRow("shop-source")!).value);
+
+                var children = new NeoWritePlan(client);
+                client.StageInPlaceReplacement(children, NeoValueOwnership.Save,
+                    new ArrayMemberValue { id = "shop-1-children", value = System.Array.Empty<string>() },
+                    data.members[data.classes[ObjectClassId].schema["Children"]]);
+                Assert.IsFalse(children.StagesOnlyLeaves);
+            });
+        }
+
+        [Test]
         public void PlacedObjectPositionFieldWriteKeepsThePlan()
         {
             Assert.IsFalse(CanWriteStructuredLeaf(BuildClassBackedTileGridProjectData(), "shop-1-position"));

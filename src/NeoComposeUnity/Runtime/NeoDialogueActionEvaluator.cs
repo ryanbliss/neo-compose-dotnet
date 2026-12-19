@@ -150,7 +150,7 @@ namespace NeoCompose.Runtime
             ctx.trace.Push(body);
             try
             {
-                var r = CallbackExpression(body) is Pointer expression ?
+                var r = body.ReturnExpression is Pointer expression ?
                     ReturnResult(Eval(expression, scope, ctx), body.typeInfo, ctx) :
                     ExecuteImmediateBlock(client, body.instructions, body.typeInfo, scope, ctx, options, ctx, out returnedFromLoop);
                 if (r.IsFailed)
@@ -4487,10 +4487,14 @@ namespace NeoCompose.Runtime
                 return client.ScriptGridQueries.Area(rowId, NSGetterEvaluator.NativeTypeArguments(native, pointer, ctx), ctx);
             if (target?.function is { } resolved)
             {
+                // A parameterless class implementation needs only the resolved
+                // receiver. Keep interface defaults and argument binding on the full path.
                 if (options is { AllowDeferredFunctionCalls: false, immediateHandlers: not null } && resolved.CanRunInline &&
                     ReferenceEquals(ctx.expressionHandlers, options.immediateHandlers) && pointer.receiver.staticConstruction == null &&
                     pointer.interfaceConstruction == null && pointer.staticConstruction == null &&
-                    pointer.interfaceMember == null && (receiver != null || resolved.IsStatic) && ctx.staticConstruction == null && ctx.interfaceConstruction == null &&
+                    (pointer.interfaceMember == null || resolved.ArgumentTypes.Length == 0
+                        && implementation is { StaticConstruction: null, InterfaceConstruction: null }) &&
+                    (receiver != null || resolved.IsStatic) && ctx.staticConstruction == null && ctx.interfaceConstruction == null &&
                     ReferenceEquals(client.ActiveScriptContext, ctx) && ctx.allocationTracker.ActiveExecutionCount != 0)
                     return NeoNSFunctionRuntime.RunInner(client, resolved, receiver, scope, ctx, options, pointer);
                 return InvokeFrame(client, pointer, scope, ctx, options, resumeKey, receiver, target, resolved, implementation);

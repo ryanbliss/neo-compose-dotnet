@@ -70,50 +70,71 @@ namespace NeoCompose.Runtime
         private readonly Dictionary<string, ConstructionSnapshot> constructionSnapshots = new(StringComparer.Ordinal);
         private HashSet<string>? variantClassIds;
 
-        // Consecutive initializations of the same unbound variant can share
-        // its recipe when the only external inputs were immutable assets.
-        // Restore only temporary rows. Each root still gets its own ids,
-        // projections, listener state and writable overlays.
+        // Only immutable asset inputs can supply the same construction for
+        // another instance. Keep the most recent recipe and, during a world
+        // transaction, a bounded set for interleaved spawns. Each restoration
+        // still assigns its own ids, listeners, projections and writable rows.
         private long hostInvocations;
-        private ConstructionSnapshot? lastVariant;
-        private int variantPartition;
-        private long variantLocale;
-        private readonly List<MemberValue> variantSources = new();
+        private VariantRecipe? lastVariant;
+        private Dictionary<string, VariantRecipe>? transactionVariants;
+
+        private sealed class VariantRecipe
+        {
+            internal readonly ConstructionSnapshot Snapshot;
+            internal readonly int Partition;
+            internal readonly long Locale;
+            internal readonly List<MemberValue> Sources = new();
+
+            internal VariantRecipe(NeoClient client, ConstructionSnapshot snapshot)
+            {
+                Snapshot = snapshot;
+                Partition = client.ValuePartitionEpoch;
+                Locale = client.Localization.Revision;
+            }
+        }
 
         private ConstructionSnapshot? RepeatedVariant(ObjectMemberValue root)
         {
-            if (lastVariant is not { } snapshot || ConstructorInputsDidChange(snapshot.Inputs, root)
-                || variantPartition != ValuePartitionEpoch || variantLocale != Localization.Revision)
+            if (root.instanceVariantId is not string id)
                 return null;
-            foreach (var source in variantSources)
+            var recipe = lastVariant;
+            if (recipe?.Snapshot.Inputs.instanceVariantId != id)
+                recipe = transactionVariants?.GetValueOrDefault(id);
+            if (recipe == null || ConstructorInputsDidChange(recipe.Snapshot.Inputs, root)
+                || recipe.Partition != ValuePartitionEpoch || recipe.Locale != Localization.Revision)
+                return null;
+            foreach (var source in recipe.Sources)
                 if (!ReferenceEquals(ResolveValueRow(source.id), source))
                     return null;
-            return snapshot;
+            return recipe.Snapshot;
         }
 
         private void RememberVariant(ConstructionSnapshot snapshot, HashSet<string> reads)
         {
             lastVariant = null;
-            variantSources.Clear();
+            if (snapshot.Inputs.instanceVariantId is not string id)
+                return;
+            transactionVariants?.Remove(id);
             if (snapshot.Rows.Count > 256 || reads.Count > 512)
                 return;
+            var recipe = new VariantRecipe(this, snapshot);
             foreach (string dependency in reads)
             {
-                string id = DependencyValueId(dependency);
-                if (IsScopeAllocation(id))
+                string source = DependencyValueId(dependency);
+                if (IsScopeAllocation(source))
                     continue;
-                var asset = data.values.GetValueOrDefault(id);
-                if (asset == null && TryVirtualValue(id, out var source) && source.owner == NeoValueOwnership.Asset)
-                    asset = source.row;
-                if (asset == null || sessionData.values.ContainsKey(id) || saveData.values.ContainsKey(id)
-                    || userSource.userData.values.ContainsKey(id))
+                var asset = data.values.GetValueOrDefault(source);
+                if (asset == null && TryVirtualValue(source, out var value) && value.owner == NeoValueOwnership.Asset)
+                    asset = value.row;
+                if (asset == null || sessionData.values.ContainsKey(source) || saveData.values.ContainsKey(source)
+                    || userSource.userData.values.ContainsKey(source))
                     return;
-                if (id == dependency || !reads.Contains(id))
-                    variantSources.Add(asset);
+                if (source == dependency || !reads.Contains(source))
+                    recipe.Sources.Add(asset);
             }
-            variantPartition = ValuePartitionEpoch;
-            variantLocale = Localization.Revision;
-            lastVariant = snapshot;
+            lastVariant = recipe;
+            if (worldDepth > 0 && (transactionVariants ??= new(StringComparer.Ordinal)).Count < 8)
+                transactionVariants[id] = recipe;
         }
 
         /// <summary>Every run of a sparse root's constructor, as opposed to a restored snapshot.</summary>

@@ -571,10 +571,7 @@ namespace NeoCompose.Runtime
             NeoValueOwnership ownership, MemberValue? next, [NotNullWhen(true)] out MemberValue? previous, Member? member = null)
         {
             previous = null;
-            if (next is null || !IsLeafRow(next, member) || next.IsRemoved || next.hasInstanceConstructorId
-                || next.constructorArgs is not null || next.instanceVariantId is not null
-                || next.instanceVariantRowValueId is not null || next.hasInstanceAppliedVariant
-                || next.copiedChangeListeners is not null)
+            if (next is null || !IsPlainLeaf(next, member))
                 return false;
             previous = StoredRow(ValueNode(next.id), ownership);
             if (previous is not { IsRemoved: false })
@@ -630,17 +627,12 @@ namespace NeoCompose.Runtime
         {
             if (ownership == NeoValueOwnership.Asset || !IsLeafRow(next, member))
                 return false;
-            ThrowIfUserWrite(ownership);
-            CheckDelegateRow(ownership, next);
-            ThrowIfDepartedWrite(next.id);
-            ThrowIfConstantWrite(next.id);
+            CheckLeafWrite(ownership, next);
             if (candidateReplay is not null || candidateReadPlan is not null
                 || nestedConstructorCapture is not null || replayAllocationScope is not null
                 || isReplayingVirtualInstance)
                 return false;
-            if (next.IsRemoved || next.hasInstanceConstructorId || next.constructorArgs is not null
-                || next.instanceVariantId is not null || next.instanceVariantRowValueId is not null
-                || next.hasInstanceAppliedVariant)
+            if (HasLeafMetadata(next))
                 return false;
             // The first write over a virtual (sparse) child materializes it
             // through the plan; from then on the store holds the row. The
@@ -698,6 +690,14 @@ namespace NeoCompose.Runtime
             // The stable leaf changed; its containing row did not. Readers
             // capture the leaf itself, so siblings keep their memoized results.
         }
+
+        private static bool IsPlainLeaf(MemberValue row, Member? member) =>
+            IsLeafRow(row, member) && !HasLeafMetadata(row);
+
+        private static bool HasLeafMetadata(MemberValue row) =>
+            row.IsRemoved || row.hasInstanceConstructorId || row.constructorArgs is not null
+            || row.instanceVariantId is not null || row.instanceVariantRowValueId is not null
+            || row.hasInstanceAppliedVariant || row.copiedChangeListeners is not null;
 
         private static bool IsLeafRow(MemberValue row, Member? member) => row switch
         {
