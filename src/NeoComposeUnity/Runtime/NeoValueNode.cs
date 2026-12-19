@@ -106,6 +106,9 @@ namespace NeoCompose.Runtime
         }
         /// <summary>The getter capture that last recorded a read of this row.</summary>
         internal long capturedIn;
+        // A batch stamps only the nodes it changes. No reference keeps a
+        // finished batch alive, and publication needs no walk to clear them.
+        internal long pendingBatch;
         /// <summary>The getter memo entry holding this NeoCellPattern row's offsets (<see cref="NeoCellPatternOffsets"/>).</summary>
         internal object? nativeRead
         {

@@ -2412,8 +2412,6 @@ namespace NeoCompose.Runtime.NeoScript
 
             /// <summary>The row's value node, kept so repeated reads skip the id lookup.</summary>
             internal NeoValueNode? node;
-            // The getter capture that last recorded a read of this row.
-            internal long capturedIn;
             private NeoClassNode? classNode;
             // The class id instance classNode was last matched to: row class
             // ids are separate strings from the schema's, so reads of the same
@@ -7188,7 +7186,7 @@ namespace NeoCompose.Runtime.NeoScript
             var client = ctx.client;
             client.ReadReplayField(receiverRowId, schemaKey);
             if (receiverRowId is not null)
-                client.NoteRowRead(receiverRowId, ref receiverRef!.capturedIn);
+                client.NoteRowRead(receiverRowId, receiverRef!.node);
             var storedRecord = record as NeoObjectRecord;
             if (storedRecord != null && receiverRef != null &&
                 storedRecord.TryCachedSlot(entry, client.VirtualClassChildrenEpoch, out int index, out bool isDefault)
@@ -11157,9 +11155,9 @@ namespace NeoCompose.Runtime.NeoScript
             collection = null;
             var client = ctx.client;
             if (assetIndex == null && pointer is ReferencePointer { source: null, withProvenance: not true } reference
-                && client.PendingScriptWrites?.Touches(reference.valueId) != true)
+                && ReferenceSite(reference, ctx) is { } site
+                && client.PendingScriptWrites?.Touches(reference.valueId, site.node) != true)
             {
-                var site = ReferenceSite(reference, ctx);
                 var ownership = ResolveOwnershipForValueId(ctx, reference.valueId, ref site.node);
                 var node = site.node;
                 var row = client.ReadReplayReference(reference.valueId, ref node, ownership)
@@ -11167,7 +11165,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (row is ArrayMemberValue { value: not null, valueType: null } array
                     && client.TryInferMemberForValueId(row.id, out JsonMember? declared) && declared is ListMember list)
                 {
-                    ObserveRow(array, ctx, node);
+                    client.NoteRowRead(array, node);
                     return (array, list, ownership);
                 }
                 collection = RuntimeCollection(UnwrapCached(row, ctx, ownership, node: node), ctx);
@@ -11191,12 +11189,12 @@ namespace NeoCompose.Runtime.NeoScript
                     && (assetIndex == null || owner == NeoValueOwnership.Asset))
                 {
                     ctx.client.ReadReplayField(parent.valueId, key);
-                    ctx.client.NoteRowRead(parent.valueId, ref parent.capturedIn);
+                    ctx.client.NoteRowRead(parent.valueId, parent.node);
                     ctx.client.ReadNestedConstructorResult(id);
                     NeoValueNode? node = null;
                     if (client.ReadReplayReference(id, ref node, owner) is ArrayMemberValue { value: not null, valueType: null } stored)
                     {
-                        ObserveRow(stored, ctx, node);
+                        ctx.client.NoteRowRead(stored, node);
                         return (stored, list, owner);
                     }
                 }
@@ -13922,7 +13920,7 @@ namespace NeoCompose.Runtime.NeoScript
                 && row is ArrayMemberValue { valueType: null, value: { } ids }
                 && (ids.Length == 1 && ids[0] != null || ids.Length == 0 && lookup.Requirement == NeoMemberRequirementKind.Optional))
             {
-                ObserveRow(row, ctx, node);
+                ctx.client.NoteRowRead(row, node);
                 return ReadLookupSelection(ids, lookup, ctx, node);
             }
             return EntryValue(UnwrapCached(row, ctx, ownership, member, node), member, ctx, node);
@@ -14202,7 +14200,7 @@ namespace NeoCompose.Runtime.NeoScript
             JsonMember? member = null,
             NeoValueNode? node = null)
         {
-            ObserveRow(row, ctx, node);
+            ctx.client.NoteRowRead(row, node);
             // Scalars have value semantics and no writable CLR aliases. Read the
             // current row directly instead of allocating cache keys and an index
             // entry just to retain a box. Structured values still need identity,
@@ -14232,17 +14230,6 @@ namespace NeoCompose.Runtime.NeoScript
             return UnwrapUncached(row, ctx, ownership, member, memberId, node);
         }
 
-        private static void ObserveRow(MemberValue row, Context ctx, NeoValueNode? node)
-        {
-            // Pending reads were recorded when the batch supplied the row.
-            if (ctx.client.PendingScriptWrites?.SuppliesLeaf(row) == true)
-                return;
-            if (node is not null && ReferenceEquals(node.id, row.id))
-                ctx.client.NoteRowRead(row.id, ref node.capturedIn);
-            else
-                ctx.client.NoteRowRead(row.id);
-        }
-
         // Its own method so a memo hit's frame stays small.
         private static object? UnwrapUncached(
             MemberValue row,
@@ -14262,6 +14249,9 @@ namespace NeoCompose.Runtime.NeoScript
                     && (!ReferenceEquals(record.Source, current)
                         || current.classId is not null && record.reference?.classId != current.classId))
                     RefreshCachedRowAfterWrite(row, ctx, ownership);
+                if (node is { live: true } && cached is NeoObjectRecord { reference: { } receiver } existing
+                    && ReferenceEquals(existing.referenceIndex, ctx.rowReverseIndex) && SameId(receiver.valueId, node.id))
+                    receiver.node = node;
                 UnwrapMemo.Remember(node, row, ctx, ownership, memberId, cached);
                 return cached;
             }
@@ -14309,6 +14299,8 @@ namespace NeoCompose.Runtime.NeoScript
                     ownership,
                     effectiveClassId,
                     member);
+                if (node is { live: true } && SameId(node.id, row.id))
+                    reference.node = node;
                 // Public UnwrapRow can supply a different row with the same id.
                 // Only reads through a live store node can lend the declaration.
                 if (node is { live: true } && member is ListMember or DictionaryMember)
@@ -15156,7 +15148,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (value is not (object?[] or NeoObjectRecord { HasLocalFields: false })
                 || FindRowReference(value, ctx) is not { } row
-                || ctx.client.PendingScriptWrites?.Touches(row.valueId) == true
+                || ctx.client.PendingScriptWrites?.Touches(row.valueId, row.node) == true
                 || !row.IsCurrentCollection(ctx.client)
                 || !ctx.rowUnwrapCache.TryGetValue(RowCacheRowKey(row.ownership, row.valueId), out var views))
                 return false;

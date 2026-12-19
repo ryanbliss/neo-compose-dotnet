@@ -561,7 +561,7 @@ namespace NeoCompose.Runtime
                 // Initial writes belong to construction. Publish those
                 // before installing the result's mutation listener, or
                 // they would invalidate the getter that produced it.
-                if (scriptWriteBatch?.Touches(next.valueId) == true)
+                if (scriptWriteBatch != null)
                     ObserveScriptWrites(next.valueId);
                 node.sharedGetterResult = true;
                 ReadOwnResult(in capture, next.valueId);
@@ -621,20 +621,22 @@ namespace NeoCompose.Runtime
         // Every row read lands here, mostly with no capture open, so the
         // check inlines into the reader.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal void NoteValueRead(string id)
+        internal void NoteValueRead(string id, NeoValueNode? node = null)
         {
             if (readScopes == 0)
                 return;
             SetRemovals?.Observe(id);
             NoteSequenceRow(id);
-            if (capturedValueReads is not null || getterValueReadCapture is not null || scriptWriteBatch?.Touches(id) == true)
-                RecordValueRead(id);
+            if (CommittableScriptWrites is { } batch && batch.Touches(id, node))
+                CommitTouched(batch, id);
+            CaptureValueRead(id);
         }
 
-        private void RecordValueRead(string id)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void CaptureValueRead(string id)
         {
-            if (scriptWriteBatch?.Touches(id) == true)
-                ObserveScriptWrites(id);
+            if (capturedValueReads is null && getterValueReadCapture is null)
+                return;
             ConsumedValueReads?.Add(id);
             getterValueReadCapture?.Add(id);
             if (readFrame is not null)
@@ -656,6 +658,70 @@ namespace NeoCompose.Runtime
                 RecordRowRead(reads, id);
         }
 
+        // A value lookup and its dependency capture share one visibility
+        // decision. Only a read of a changed row can publish the batch.
+        private MemberValue? ObserveValue(string id, ref NeoValueNode? node, NeoValueOwnership? ownership)
+        {
+            var pending = BindForRead(id, ref node, ownership);
+            if (pending == null && readScopes != 0)
+                CaptureCommittedRead(id);
+            return pending;
+        }
+
+        private MemberValue? BindForRead(string id, ref NeoValueNode? node, NeoValueOwnership? ownership)
+        {
+            SetRemovals?.Observe(id);
+            if (node is not { live: true })
+                node = ValueNode(id);
+            if (CommittableScriptWrites is { } batch && batch.Touches(id, node))
+            {
+                if (PendingLeaf(id, ownership, node) is { } pending)
+                    return pending;
+                CommitTouched(batch, id);
+                node = ValueNode(id);
+            }
+            return null;
+        }
+
+        private void CaptureCommittedRead(string id)
+        {
+            NoteSequenceRow(id);
+            CaptureValueRead(id);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void NoteRowRead(MemberValue row, NeoValueNode? node)
+        {
+            if (readScopes != 0)
+                ObserveRow(row.id, ReferenceEquals(node?.id, row.id) ? node : null, row);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void NoteRowRead(string id, NeoValueNode? node = null)
+        {
+            if (readScopes != 0)
+                ObserveRow(id, node, null);
+        }
+
+        private void ObserveRow(string id, NeoValueNode? node, MemberValue? row)
+        {
+            SetRemovals?.Observe(id);
+            if (CommittableScriptWrites is { } batch && batch.Touches(id, node))
+            {
+                // The value lookup already recorded a pending leaf.
+                if (row != null && batch.SuppliesLeaf(row))
+                    return;
+                CommitTouched(batch, id);
+            }
+            NoteSequenceRow(id);
+            if (getterReadCapture is { } reads && (node == null || node.capturedIn != getterCaptureId))
+            {
+                if (node != null)
+                    node.capturedIn = getterCaptureId;
+                RecordRowRead(reads, id);
+            }
+        }
+
         internal void NoteValueReads(IEnumerable<string> ids)
         {
             if (ActiveSequenceOwners is not null)
@@ -666,39 +732,6 @@ namespace NeoCompose.Runtime
             if (readFrame is not null)
                 foreach (string id in ids)
                     NoteMutableRead(id);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal void NoteRowRead(string rowId)
-        {
-            if (readScopes == 0)
-                return;
-            SetRemovals?.Observe(rowId);
-            NoteSequenceRow(rowId);
-            if (scriptWriteBatch?.Touches(rowId) == true)
-                ObserveScriptWrites(rowId);
-            if (getterReadCapture is { } reads)
-                RecordRowRead(reads, rowId);
-        }
-
-        /// <summary>
-        /// Notes a read of a row through a holder that stamps the capture it
-        /// last entered, so rereads under one capture record nothing.
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal void NoteRowRead(string rowId, ref long capturedIn)
-        {
-            if (readScopes == 0)
-                return;
-            SetRemovals?.Observe(rowId);
-            NoteSequenceRow(rowId);
-            if (scriptWriteBatch?.Touches(rowId) == true)
-                ObserveScriptWrites(rowId);
-            if (getterReadCapture is { } reads && capturedIn != getterCaptureId)
-            {
-                capturedIn = getterCaptureId;
-                RecordRowRead(reads, rowId);
-            }
         }
 
         private static void RecordRowRead(IdBuffer reads, string rowId)

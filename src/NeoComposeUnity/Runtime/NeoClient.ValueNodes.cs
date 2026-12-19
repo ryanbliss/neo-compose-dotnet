@@ -76,6 +76,7 @@ namespace NeoCompose.Runtime
             if (!stored)
                 node.SeedAsset(asset, data.valuesEpoch);
             writableValueSubscriptions.TryGetValue(id, out node.subscribers);
+            scriptWriteBatch?.BindNode(node);
             slot.node = node;
             rowIndex[id] = slot;
             return node;

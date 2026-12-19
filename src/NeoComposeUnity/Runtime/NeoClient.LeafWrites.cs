@@ -49,8 +49,8 @@ namespace NeoCompose.Runtime
                 }
                 return TryWriteLeafOutsideBatch(ownership, next, member, changedField, node);
             }
-            if (scriptWriteBatch?.Touches(next.id) == true)
-                ObserveScriptWrites(next.id);
+            if (scriptWriteBatch != null)
+                ObserveScriptWrites(next.id, node);
             if (!CanWriteLeaf(ownership, next, member, ref node))
                 return false;
 #if NEO_COMPOSE_PROFILING
@@ -104,8 +104,8 @@ namespace NeoCompose.Runtime
         private bool TryWriteLeafOutsideBatch(
             NeoValueOwnership ownership, MemberValue next, Member member, string? changedField, NeoValueNode? node)
         {
-            if (scriptWriteBatch?.Touches(next.id) == true)
-                ObserveScriptWrites(next.id);
+            if (scriptWriteBatch != null)
+                ObserveScriptWrites(next.id, node);
             if (!CanWriteLeaf(ownership, next, member, ref node))
                 return false;
             WriteLeafNow(ownership, next, changedField, node!);
@@ -124,8 +124,8 @@ namespace NeoCompose.Runtime
         /// <param name="node">The caller's node for <paramref name="next"/>'s id, if it holds one; on success, its live node.</param>
         internal bool CanWriteStructuredLeaf(NeoValueOwnership ownership, MemberValue next, ref NeoValueNode? node, bool unchanged = false)
         {
-            if (scriptWriteBatch?.Touches(next.id) == true && PendingLeaf(next.id, ownership, observe: false) == null)
-                ObserveScriptWrites(next.id);
+            if (scriptWriteBatch?.Touches(next.id, node) == true && PendingLeaf(next.id, ownership, observe: false) == null)
+                ObserveScriptWrites(next.id, node);
             if (!CanWriteLeaf(ownership, next, null, ref node))
                 return false;
             // An existing component kept bit-for-bit cannot move a placement.

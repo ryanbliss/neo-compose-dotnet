@@ -1826,13 +1826,16 @@ namespace NeoCompose.Runtime
                 return value is not null;
             }
 
-            if (scriptWriteBatch != null && PendingLeaf(id) is { } pending)
-            {
-                value = pending as TValue;
-                return value is not null;
-            }
             if (candidateReadPlan is null)
-                return TryGetCommittedValue(id, out value);
+            {
+                NeoValueNode? node = null;
+                if (ObserveValue(id, ref node, null) is { } pending)
+                {
+                    value = pending as TValue;
+                    return value is not null;
+                }
+                return TryGetCommittedValue(id, node, out value);
+            }
             NoteValueRead(id);
             value = candidateReadPlan.Resolve(id) as TValue;
             return value is not null;
@@ -1845,27 +1848,48 @@ namespace NeoCompose.Runtime
         /// comes back rather than through an out parameter, which would cost
         /// a GC write barrier on every read.
         /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal MemberValue? ReadValue(string id, ref NeoValueNode? node)
         {
-            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
-                return staged;
+            if (RequiresObservation(id, node))
+                return ReadObservedValue(id, ref node);
+            if (node is not { live: true })
+                node = ValueNode(id);
+            return node?.session ?? node?.save ?? node?.user ?? node?.Asset(data) ?? node?.virtualRow;
+        }
+
+        // Every replay, pending removal and dependency capture owns a scope.
+        // A batch alone has nothing to observe on a live, untouched row.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        private bool RequiresObservation(string id, NeoValueNode? node)
+        {
+            System.Diagnostics.Debug.Assert(node is not { live: true } || node.id == id);
+            return readScopes != 0 && (readScopes != 1 || scriptWriteBatch is not { } batch
+                || node is not { live: true } || batch.Marked(node));
+        }
+
+        private MemberValue? ReadObservedValue(string id, ref NeoValueNode? node)
+        {
             if (candidateReplay is not null || candidateReadPlan is not null)
             {
                 TryGetValue(id, out MemberValue? overlaid);
                 return overlaid;
             }
-            if (scriptWriteBatch != null && PendingLeaf(id) is { } pending)
+            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
+                return staged;
+            if (ObserveValue(id, ref node, null) is { } pending)
                 return pending;
-            NoteValueRead(id);
-            if (node is not { live: true })
-                node = ValueNode(id);
             return node?.session ?? node?.save ?? node?.user ?? node?.Asset(data) ?? CommittedVirtualRow(id, node);
         }
 
         internal bool TryGetCommittedValue<TValue>(string id, [NotNullWhen(true)] out TValue? value) where TValue : MemberValue
         {
             NoteValueRead(id);
-            NeoValueNode? node = ValueNode(id);
+            return TryGetCommittedValue(id, ValueNode(id), out value);
+        }
+
+        private bool TryGetCommittedValue<TValue>(string id, NeoValueNode? node, [NotNullWhen(true)] out TValue? value) where TValue : MemberValue
+        {
             if (node?.session is TValue session)
             {
                 value = session;
@@ -1950,13 +1974,12 @@ namespace NeoCompose.Runtime
                 return value is not null;
             }
 
-            if (scriptWriteBatch != null && PendingLeaf(id, ownership) is { } pending)
-            {
-                value = pending;
-                return true;
-            }
             if (candidateReadPlan is null)
-                return TryGetCommittedValue(ownership, id, out value);
+            {
+                NeoValueNode? node = null;
+                value = ObserveValue(id, ref node, ownership) ?? CommittedRow(ownership, id, node);
+                return value is not null;
+            }
             NoteValueRead(id);
             value = candidateReadPlan.Resolve(ownership, id);
             return value is not null;
@@ -1969,22 +1992,26 @@ namespace NeoCompose.Runtime
         /// back rather than through an out parameter, which would cost a GC
         /// write barrier on every read.
         /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal MemberValue? ReadValue(NeoValueOwnership ownership, string id, ref NeoValueNode? node)
         {
-            // Only a replay stages default rows: skip the call otherwise.
-            if (replayDefaultGraph is not null && TryGetReplayDefaultRow(id, out MemberValue? staged))
-                return staged;
+            if (RequiresObservation(id, node))
+                return ReadObservedValue(ownership, id, ref node);
+            if (node is not { live: true })
+                node = ValueNode(id);
+            return CommittedRow(ownership, id, node);
+        }
+
+        private MemberValue? ReadObservedValue(NeoValueOwnership ownership, string id, ref NeoValueNode? node)
+        {
             if (candidateReplay is not null || candidateReadPlan is not null)
             {
                 TryGetValue(ownership, id, out MemberValue? overlaid);
                 return overlaid;
             }
-            if (scriptWriteBatch != null && PendingLeaf(id, ownership) is { } pending)
-                return pending;
-            NoteValueRead(id);
-            if (node is not { live: true })
-                node = ValueNode(id);
-            return CommittedRow(ownership, id, node);
+            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
+                return staged;
+            return ObserveValue(id, ref node, ownership) ?? CommittedRow(ownership, id, node);
         }
 
         /// <summary>
@@ -2002,13 +2029,15 @@ namespace NeoCompose.Runtime
                         ? overlaid
                         : null;
             }
-            if (node is not { live: true })
-                node = ValueNode(id);
+            // Resolve visibility before selecting the entry. A retained
+            // snapshot is only a fallback when its store no longer has it.
+            if (BindForRead(id, ref node, ownership) is { } pending)
+                return pending;
             MemberValue? row = ownership == NeoValueOwnership.Asset
                 ? CommittedRow(ownership, id, node)
                 : StoredRow(node, ownership);
-            if (row is not null || ownership == NeoValueOwnership.Asset)
-                NoteValueRead(id);
+            if (readScopes != 0 && (row is not null || ownership == NeoValueOwnership.Asset))
+                CaptureCommittedRead(id);
             return row;
         }
 
@@ -3605,7 +3634,7 @@ namespace NeoCompose.Runtime
 
         private MemberValue? ReadCommittedOverlay(NeoValueOwnership ownership, string id, ref NeoValueNode? node)
         {
-            NoteValueRead(id);
+            NoteValueRead(id, node);
             // A physical row wins over every lower layer, including a tombstone
             // that masks them. A member keeps the answer until its next change.
             if (node is not { live: true })
@@ -7779,7 +7808,7 @@ namespace NeoCompose.Runtime
                 TryGetWritableValue(ownership, id, out MemberValue? overlaid);
                 return overlaid;
             }
-            NoteValueRead(id);
+            NoteValueRead(id, node);
             if (ownership == NeoValueOwnership.Asset)
                 return null;
             if (node is not { live: true })
@@ -9018,45 +9047,8 @@ namespace NeoCompose.Runtime
         /// can distinguish "explicitly removed" from "absent".</summary>
         internal MemberValue? ResolveValueRow(string valueId)
         {
-            if (TryGetReplayDefaultRow(valueId, out MemberValue? staged))
-                return staged;
-
-            if (candidateReplay?.Allocations.TryGetValue(valueId, out MemberValue? allocated) == true)
-                return allocated;
-
-            if (scriptWriteBatch != null && PendingLeaf(valueId) is { } pending)
-                return pending;
-            NoteValueRead(valueId);
-            if (candidateReadPlan is not null)
-                return candidateReadPlan.Resolve(valueId);
-            NeoValueNode? node = ValueNode(valueId);
-            return node?.session
-                ?? node?.save
-                ?? node?.user
-                ?? node?.Asset(data)
-                ?? CommittedVirtualRow(valueId, node);
-        }
-
-        /// <summary>
-        /// <see cref="ResolveValueRow(string)"/> through a node the caller
-        /// keeps. Overlays and replays take the id path.
-        /// </summary>
-        internal MemberValue? ResolveValueRow(string valueId, ref NeoValueNode? node)
-        {
-            if (TryGetReplayDefaultRow(valueId, out MemberValue? staged))
-                return staged;
-            if (candidateReplay is not null || candidateReadPlan is not null)
-                return ResolveValueRow(valueId);
-            if (scriptWriteBatch != null && PendingLeaf(valueId) is { } pending)
-                return pending;
-            NoteValueRead(valueId);
-            if (node is not { live: true })
-                node = ValueNode(valueId);
-            return node?.session
-                ?? node?.save
-                ?? node?.user
-                ?? node?.Asset(data)
-                ?? CommittedVirtualRow(valueId, node);
+            NeoValueNode? node = null;
+            return ReadValue(valueId, ref node);
         }
 
         /// <summary>Moves whenever any partition loads or unloads.</summary>

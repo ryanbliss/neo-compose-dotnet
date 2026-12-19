@@ -3,6 +3,7 @@
 #nullable enable
 
 using NeoCompose.Runtime;
+using NSGetterEvaluator = NeoCompose.Runtime.NeoScript.NSGetterEvaluator;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -2220,6 +2221,164 @@ namespace NeoCompose.Tests
         }
 
         private static PrimitiveTypeInfo IntType() => new() { type = MemberKind.Int, required = true };
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void PendingReadFollowsTheRowAcrossBatches(bool warm)
+        {
+            using var client = BuildClient();
+            string id = new string("count".ToCharArray());
+            NeoValueNode? node = warm ? client.ValueNode(id) : null;
+            var other = client.ValueNode("save");
+            client.EnterScriptWrites();
+            try
+            {
+                for (int value = 1; value <= 2; value++)
+                {
+                    long revision = client.WriteRevision;
+                    var batch = client.ScriptWriteBatch(id)!;
+                    batch.HoldLeaf(NeoValueOwnership.Save, new NumberMemberValue { id = "count", value = value }, "value");
+                    Assert.That(client.ReadValue("save", ref other), Is.InstanceOf<ObjectMemberValue>());
+                    var pending = client.ReadValue(NeoValueOwnership.Save, id, ref node);
+                    Assert.That(((NumberMemberValue)pending!).value, Is.EqualTo(value));
+                    Assert.That(client.ReadValue(id, ref node), Is.SameAs(pending));
+                    Assert.That(client.WriteRevision, Is.EqualTo(revision));
+                    client.CommitScriptWrites();
+                    Assert.That(client.WriteRevision, Is.EqualTo(revision + 1));
+                    Assert.That(client.ReadValue(id, ref node), Is.SameAs(pending));
+                }
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void StoredReceiverRecordsOneDependencyAcrossFieldReads(bool cached)
+        {
+            using var client = BuildClient();
+            var context = new NSGetterEvaluator.Context(client, null, null);
+            var node = client.ValueNode("save");
+            var row = client.ReadValue("save", ref node)!;
+            if (cached)
+                _ = NSGetterEvaluator.UnwrapRow(row, context, NeoValueOwnership.Save);
+            var record = NSGetterEvaluator.UnwrapRow(row, context, NeoValueOwnership.Save, node);
+            var receiver = NSGetterEvaluator.RecordNode(record, "save", context);
+            Assert.AreSame(node, receiver);
+
+            var outer = client.BeginGetterReadCapture();
+            client.NoteRowRead("save", receiver);
+            client.NoteRowRead("count");
+            client.NoteRowRead("save", receiver);
+            var capture = client.EndGetterReadCapture(outer);
+            Assert.AreEqual(2, capture.reads!.Count);
+            client.RecycleGetterCapture(capture);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void PartialPublicationClearsTheMarkUntilTheNextWrite(bool usePlan)
+        {
+            using var client = BuildClient();
+            WriteCount(client, 1);
+            var node = client.ValueNode("count");
+            client.EnterScriptWrites();
+            try
+            {
+                var batch = client.ScriptWriteBatch("count")!;
+                if (usePlan)
+                    _ = batch.Plan;
+                WriteCount(client, 2);
+                Assert.IsTrue(batch.Marked(node!));
+                client.CommitScriptRows();
+                Assert.That(((NumberMemberValue)client.ReadValue("count", ref node)!).value, Is.EqualTo(2));
+                Assert.IsFalse(batch.Marked(node!));
+
+                long revision = client.WriteRevision;
+                WriteCount(client, 3);
+                Assert.That(((NumberMemberValue)client.ReadValue("count", ref node)!).value, Is.EqualTo(3));
+                Assert.That(client.WriteRevision, Is.EqualTo(revision));
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
+        [Test]
+        public void WriteFromCommitCallbackUsesTheNewBatch()
+        {
+            using var client = BuildClient();
+            WriteCount(client, 1);
+            var node = client.ValueNode("count");
+            client.EnterScriptWrites();
+            try
+            {
+                var original = client.ScriptWriteBatch("count")!;
+                original.Plan.AfterCommit(() => WriteCount(client, 3));
+                WriteCount(client, 2);
+                client.CommitScriptWrites();
+                Assert.IsNotNull(client.PendingScriptWrites);
+                Assert.AreNotSame(original, client.PendingScriptWrites);
+                long revision = client.WriteRevision;
+                Assert.That(((NumberMemberValue)client.ReadValue("count", ref node)!).value, Is.EqualTo(3));
+                Assert.That(client.WriteRevision, Is.EqualTo(revision));
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
+        [Test]
+        public void CollectionEntryReadsThePendingValueWithoutPublishingIt()
+        {
+            using var client = BuildClient();
+            WriteCount(client, 1);
+            NeoValueNode? node = null;
+            var original = client.ReadOwnRow(NeoValueOwnership.Save, "count", ref node);
+            Assert.That(((NumberMemberValue)original!).value, Is.EqualTo(1));
+
+            long revision = client.WriteRevision;
+            client.EnterScriptWrites();
+            try
+            {
+                WriteCount(client, 100);
+                var entry = client.ReadOwnRow(NeoValueOwnership.Save, "count", ref node);
+                Assert.That(((NumberMemberValue)entry!).value, Is.EqualTo(100));
+                Assert.That(client.WriteRevision, Is.EqualTo(revision));
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+            Assert.That(client.WriteRevision, Is.EqualTo(revision + 1));
+        }
+
+        [Test]
+        public void NewlyStagedRowWithoutANodePublishesOnFirstRead()
+        {
+            using var client = BuildClient();
+            client.EnterScriptWrites();
+            try
+            {
+                const string id = "new-session-row";
+                var row = new NumberMemberValue { id = id, value = 42 };
+                NeoValueNode? node = client.ValueNode(id);
+                Assert.IsNull(node);
+                long revision = client.WriteRevision;
+                client.ScriptWriteBatch(id)!.Plan.Set(NeoValueOwnership.Session, row);
+                Assert.That(client.ReadValue(id, ref node), Is.SameAs(row));
+                Assert.That(client.WriteRevision, Is.EqualTo(revision + 1));
+                Assert.That(node!.session, Is.SameAs(row));
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
 
         [TestCase("held")]
         [TestCase("transferred")]
