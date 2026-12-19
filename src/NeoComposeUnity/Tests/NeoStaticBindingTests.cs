@@ -212,6 +212,23 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void HeldBindingStillExcludesItsSignalAfterSchemaReset()
+        {
+            using var client = BuildClient();
+            const NeoValueOwnership session = NeoValueOwnership.Session;
+            var binding = NeoGeneratedTypesSupport.StaticBinding(client, "static-count", session);
+            string? before = binding.ValueId;
+            string signal = client.StaticReadKey(binding.MemberId, session);
+            client.InvalidateSchemaResolutionCaches();
+            var reads = new HashSet<string>();
+            using (client.CaptureValueReads(reads))
+                Assert.AreEqual(before, binding.ValueId);
+            Assert.IsTrue(reads.Contains(signal));
+            client.ExcludeStaticHashInputs(reads);
+            Assert.IsFalse(reads.Contains(signal));
+        }
+
+        [Test]
         public void OptionalSessionList_MaterializesOnlyOnFirstMutation()
         {
             NeoClient client = BuildClient();

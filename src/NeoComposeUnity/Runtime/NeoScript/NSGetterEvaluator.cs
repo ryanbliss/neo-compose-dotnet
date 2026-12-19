@@ -10309,24 +10309,26 @@ namespace NeoCompose.Runtime.NeoScript
                 && HasOnlyIdentityClasses(classId, ctx));
 
         /// <summary>
-        /// Whether comparing <paramref name="type"/> can call an authored
-        /// Equals. A tuple asks its elements; collections compare by identity.
+        /// Whether a hash can dispatch to script, or a comparison needs more
+        /// than a stored key. A tuple asks its elements.
         /// </summary>
-        private static bool ReachesAuthoredEquality(TypeBinding type, Context ctx)
+        private static bool NeedsEqualityDispatch(TypeBinding type, Context ctx, bool hashOnly)
         {
             switch (type.Head!.Type)
             {
                 case MemberKind.Tuple:
                     for (int index = 0; index < type.Bindings!.Count; index++)
-                        if (ReachesAuthoredEquality(type.At(index), ctx))
+                        if (NeedsEqualityDispatch(type.At(index), ctx, hashOnly))
                             return true;
                     return false;
                 case MemberKind.List or MemberKind.Set or MemberKind.Dictionary or MemberKind.Lookup:
                     return false;
                 case MemberKind.Class:
                     return !HasOnlyIdentityClasses(type.Head.ClassId!, ctx);
+                case MemberKind.Object or MemberKind.Interface:
+                    return true;
                 default:
-                    return !RuntimeEquality.KeyEquivalentKind(type.Head.Type);
+                    return !hashOnly && !RuntimeEquality.KeyEquivalentKind(type.Head.Type);
             }
         }
 
@@ -10337,7 +10339,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// source.
         /// </summary>
         internal static bool SetDecidesByEquality(MemberValue row, TypeBinding type, Context ctx) =>
-            row.comparer is not null || ReachesAuthoredEquality(type, ctx);
+            row.comparer is not null || NeedsEqualityDispatch(type, ctx, hashOnly: false);
 
         /// <summary>
         /// A stored Set's entry keys, stamped with the evaluation that read

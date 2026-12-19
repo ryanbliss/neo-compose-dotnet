@@ -506,6 +506,7 @@ namespace NeoCompose.Tests
             var comparer = Comparer(args => { log.Add("E"); return Convert.ToDouble(args[0]) % 10 == Convert.ToDouble(args[1]) % 10; }, args =>
             {
                 log.Add("H");
+                client.NoteRowRead(client.StaticReadKey("counter", NeoValueOwnership.Session));
                 client.NoteRowRead("input-" + args[0]);
                 return 0d;
             });
@@ -541,6 +542,7 @@ namespace NeoCompose.Tests
             Assert.IsNull(index.Find(2d));
             index.Add("incremental", index.ProbeValue, index.ProbeHash);
             Assert.IsTrue(index.Valid);
+            Assert.IsFalse(client.Comparers!.EqualityReaders.ContainsKey(client.StaticReadKey("counter", NeoValueOwnership.Session)));
             NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Save, "input-2");
             Assert.IsFalse(index.Valid, "The new key's hash reads are indexed across stores.");
             index = NSGetterEvaluator.GetStoredEqualityIndex(row, Binding(MemberKind.Int), NeoValueOwnership.Session, ctx, row.value, _ => 1d);
@@ -647,9 +649,45 @@ namespace NeoCompose.Tests
             Assert.That(index.Valid, Is.False);
         }
 
+        private static ArrayMemberValue SetWithComparer(NSGetterEvaluator.NeoBuiltInComparer comparer) => new()
+        {
+            id = "keys",
+            value = new[] { "entry" },
+            comparer = new NeoCollectionComparer
+            {
+                kind = NeoCollectionComparerKind.BuiltIn,
+                comparer = comparer.StoredPayload(),
+                runtimeIdentity = comparer,
+            },
+        };
+
         [TestCase(false)]
         [TestCase(true)]
-        public void HashDelegateRetainsOnlyOrdinaryInputs(bool composite)
+        public void DefaultAndSetComparersFilterBindingSignalsForObjectHashes(bool set)
+        {
+            const NeoValueOwnership session = NeoValueOwnership.Session;
+            var element = Binding(MemberKind.Object);
+            var type = set
+                ? TypeBinding.Closed(new TypeHead(MemberKind.Set, true), new Dictionary<string, TypeBinding> { ["0"] = element })
+                : element;
+            var kind = set ? NeoBuiltInComparerKind.SetEquality : NeoBuiltInComparerKind.Default;
+            var row = SetWithComparer(new NSGetterEvaluator.NeoBuiltInComparer(kind, NeoComparerFamilyKind.Equality, element));
+            string signal = client.StaticReadKey("counter", session);
+            NSGetterEvaluator.GetStoredEqualityIndex(row, type, session, ctx, row.value, _ =>
+            {
+                client.NoteRowRead(signal);
+                client.NoteRowRead("ordinary");
+                return null;
+            });
+            Assert.IsFalse(client.Comparers!.EqualityReaders.ContainsKey(signal));
+            Assert.IsTrue(client.Comparers.EqualityReaders.ContainsKey("ordinary"));
+        }
+
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void HashDelegateRetainsOnlyOrdinaryInputs(bool composite, bool signalFirst)
         {
             const NeoValueOwnership session = NeoValueOwnership.Session;
             var tuple = new TupleTypeInfo
@@ -665,28 +703,23 @@ namespace NeoCompose.Tests
             var type = composite ? NeoTypeBindings.FromTypeInfo(tuple) : Binding(MemberKind.Int);
             object entry = composite ? new RuntimeTuple(new object?[] { 3d, "x" }, tuple) : 3d;
             string signal = client.StaticReadKey("counter", session);
-            string ordinary = new string(client.StaticReadKey("other", session).ToCharArray());
+            string collision = client.StaticReadKey("other", session);
+            string ordinary = new string(collision.ToCharArray());
+            var plan = new NeoWritePlan(client);
+            plan.Set(session, new NumberMemberValue { id = ordinary, value = 1 });
+            plan.Commit();
             int hashes = 0;
             var functions = Comparer(_ => true, _ =>
             {
                 hashes++;
                 client.NoteRowRead(signal);
-                client.NoteRowRead(ordinary);
+                client.NoteRowRead(signalFirst ? collision : ordinary);
+                client.NoteRowRead(signalFirst ? ordinary : collision);
                 return 0d;
             }, MemberKind.Object);
             var comparer = new NSGetterEvaluator.NeoBuiltInComparer(NeoBuiltInComparerKind.Create,
                 NeoComparerFamilyKind.Equality, type, functions.Delegates);
-            var row = new ArrayMemberValue
-            {
-                id = "tuples",
-                value = new[] { "pair" },
-                comparer = new NeoCollectionComparer
-                {
-                    kind = NeoCollectionComparerKind.BuiltIn,
-                    comparer = comparer.StoredPayload(),
-                    runtimeIdentity = comparer,
-                },
-            };
+            var row = SetWithComparer(comparer);
             var index = NSGetterEvaluator.GetStoredEqualityIndex(row, type, session, ctx, row.value, _ => entry);
             Assert.AreEqual(1, hashes);
             Assert.IsFalse(client.Comparers!.EqualityReaders.ContainsKey(signal));

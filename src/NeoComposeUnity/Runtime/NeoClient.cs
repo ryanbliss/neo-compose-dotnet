@@ -2444,10 +2444,9 @@ namespace NeoCompose.Runtime
         // A static binding's ownership is a property of the member, so the
         // dependency key is built once per member rather than per read.
         private readonly Dictionary<string, string> staticReadKeys = new(System.StringComparer.Ordinal);
-        // Only getters and effects receive binding signals. Identify the exact
-        // strings we issued so a hash reading a static can release its read set
-        // instead of retaining an inert subscription for each collection entry.
-        private readonly HashSet<string> staticSignals = new(NeoReferenceEqualityComparer.Instance);
+        // Only getters and effects receive binding signals. Match the capture's
+        // ordinal comparison to avoid retaining an inert subscription per entry.
+        private readonly HashSet<string> staticSignals = new(System.StringComparer.Ordinal);
         private readonly Dictionary<string, NeoStaticBinding> staticBindings = new(System.StringComparer.Ordinal);
 
         /// <summary>Whether <paramref name="id"/> names an authored row, which outlives every store.</summary>
@@ -2496,16 +2495,9 @@ namespace NeoCompose.Runtime
         internal bool TryResolveStaticBinding(
             Member member,
             NeoValueOwnership ownership,
-            [NotNullWhen(true)] out string? valueId) =>
-            TryResolveStaticBinding(member, ownership, StaticReadKey(member.id, ownership), out valueId);
-
-        /// <param name="readKey">The member's <see cref="StaticReadKey"/>.</param>
-        internal bool TryResolveStaticBinding(
-            Member member,
-            NeoValueOwnership ownership,
-            string readKey,
             [NotNullWhen(true)] out string? valueId)
         {
+            string readKey = StaticReadKey(member.id, ownership);
             NoteValueRead(readKey);
             // A rebind forgets every getter, so only an effect hears this key.
             if (instancesTracked)
@@ -5359,8 +5351,9 @@ namespace NeoCompose.Runtime
 
         private bool IsStaticHashInput(string id)
         {
+            // A signal and a real row can coalesce in either order in the capture.
             if (staticSignals.Contains(id))
-                return true;
+                return !HoldsRow(id);
             if (TryInferDirectMemberForValueId(id, out var member))
                 return IsStaticValue(member);
             var bindings = CurrentStaticBindings().staticByBoundValue;

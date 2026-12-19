@@ -61,13 +61,13 @@ namespace NeoCompose.Runtime.NeoScript
                 // composite keys. Set equality hashes the elements of the set.
                 hashesWithScript = equality.Comparer switch
                 {
-                    null => composite && ReachesAuthoredEquality(type, ctx),
+                    null => composite && NeedsEqualityDispatch(type, ctx, hashOnly: true),
                     NeoBuiltInComparer { Kind: NeoBuiltInComparerKind.ReferenceEquality } => false,
                     NeoBuiltInComparer { Kind: NeoBuiltInComparerKind.Default or NeoBuiltInComparerKind.SetEquality } builtIn =>
-                        ReachesAuthoredEquality(builtIn.Type!, ctx),
+                        NeedsEqualityDispatch(builtIn.Type!, ctx, hashOnly: true),
                     _ => true,
                 };
-                if (composite || hashesWithScript)
+                if (composite || hashesWithScript || comparerId is not null)
                     entryReads = new(StringComparer.Ordinal);
                 if (valueKeys)
                     VisibleKeys = new Dictionary<string, object?>(StringComparer.Ordinal);
