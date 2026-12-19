@@ -755,7 +755,7 @@ namespace NeoCompose.Runtime
                         ValidateObjectFootprint(obj);
                 if (TryValidateObjectRemoval(plan, grids))
                     return;
-                if (TryValidateObjectInsertion(plan, primitives))
+                if (plan.ObjectInsertion is not null && TryValidateObjectInsertion(plan, primitives))
                     return;
                 if (TryValidateDirectTileConversions(plan, scratch))
                     return;

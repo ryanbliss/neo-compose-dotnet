@@ -150,7 +150,7 @@ namespace NeoCompose.Runtime
             ctx.trace.Push(body);
             try
             {
-                var r = CallbackExpression(body) is Pointer expression ?
+                var r = body.ReturnExpression is Pointer expression ?
                     ReturnResult(Eval(expression, scope, ctx), body.typeInfo, ctx) :
                     ExecuteImmediateBlock(client, body.instructions, body.typeInfo, scope, ctx, options, ctx, out returnedFromLoop);
                 if (r.IsFailed)
@@ -1858,6 +1858,7 @@ namespace NeoCompose.Runtime
                     if (state.Instruction.collectionTypeInfo is InterfaceTypeInfo or ClassTypeInfo)
                     {
                         state.Cursor = NSGetterEvaluator.AcquireSequenceCursor(collection, state.Instruction.binding.typeInfo, ctx);
+                        NSGetterEvaluator.ConsumeImmediately(state.Cursor, state.Instruction, scope, ctx);
                         state.CursorAcquired = true;
                     }
                     else
@@ -4487,10 +4488,14 @@ namespace NeoCompose.Runtime
                 return client.ScriptGridQueries.Area(rowId, NSGetterEvaluator.NativeTypeArguments(native, pointer, ctx), ctx);
             if (target?.function is { } resolved)
             {
+                // A parameterless class implementation needs only the resolved
+                // receiver. Keep interface defaults and argument binding on the full path.
                 if (options is { AllowDeferredFunctionCalls: false, immediateHandlers: not null } && resolved.CanRunInline &&
                     ReferenceEquals(ctx.expressionHandlers, options.immediateHandlers) && pointer.receiver.staticConstruction == null &&
                     pointer.interfaceConstruction == null && pointer.staticConstruction == null &&
-                    pointer.interfaceMember == null && (receiver != null || resolved.IsStatic) && ctx.staticConstruction == null && ctx.interfaceConstruction == null &&
+                    (pointer.interfaceMember == null || resolved.ArgumentTypes.Length == 0
+                        && implementation is { StaticConstruction: null, InterfaceConstruction: null }) &&
+                    (receiver != null || resolved.IsStatic) && ctx.staticConstruction == null && ctx.interfaceConstruction == null &&
                     ReferenceEquals(client.ActiveScriptContext, ctx) && ctx.allocationTracker.ActiveExecutionCount != 0)
                     return NeoNSFunctionRuntime.RunInner(client, resolved, receiver, scope, ctx, options, pointer);
                 return InvokeFrame(client, pointer, scope, ctx, options, resumeKey, receiver, target, resolved, implementation);
@@ -6944,14 +6949,13 @@ namespace NeoCompose.Runtime
                     || SharesStringRoot(client, existingId))
                     return false;
                 client.RequireStoredValue(member, value, script: true);
+                // Only explicit overrides can skip a write. An inherited default
+                // still needs pinning even if the assigned value is equal.
+                if (stored != null && MemberValueFactory.MatchesLeaf(member, value, stored))
+                    return true;
                 MemberValue replaced = MemberValueFactory.Create(
                     member, value, existingId, existing.createdAt, NeoTimestamp.Now());
                 replaced.classId = replaced.valueType is null ? existing.classId : null;
-                // An explicit override the store already holds with this value
-                // is a no-op; an inherited default still pins on first write.
-                if (stored is not null
-                    && !stored.IsRemoved && NeoClient.SameLeafValue(stored, replaced))
-                    return true;
                 // An object's Position and a tile's Cell carry grid
                 // invariants; the placement API keeps the grid indexes current
                 // and falls through to the plain leaf write for every other
@@ -6966,11 +6970,11 @@ namespace NeoCompose.Runtime
                         || replaced is not (NumberMemberValue or BoolMemberValue)
                         || parentOwnership == NeoValueOwnership.Asset || client.IsSharedValue(existingId)
                         || childNode is not { live: true } || !ReferenceEquals(childNode.virtualRow, existing)
-                        || client.HasPendingScriptWrites)
+                        || client.PendingScriptWrites is { } held && (held.Touches(existingId) || held.Touches(parentRowId)))
                         return false;
-                    if (ownership == NeoValueOwnership.Save && parentOwnership == ownership
-                        && existing is NumberMemberValue && replaced is NumberMemberValue
-                        && targetEnv == null && client.TryPinNumber(childNode, parentRowId, replaced))
+                    if (!client.HasPendingScriptWrites && ownership == NeoValueOwnership.Save && parentOwnership == ownership
+                        && existing.GetType() == replaced.GetType()
+                        && targetEnv == null && client.TryPinScalar(childNode, parentRowId, replaced))
                         return true;
                     using var immediate = new NeoWritePlan.Immediate(client);
                     var plan = immediate.Plan;

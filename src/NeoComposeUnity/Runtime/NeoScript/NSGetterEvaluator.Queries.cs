@@ -112,6 +112,13 @@ namespace NeoCompose.Runtime.NeoScript
                     RequireSequenceClient(script.Owner, ctx);
                 else if (input.Source is object?[] list && RuntimeCollection(list, ctx) is object?[] items)
                     return items.Length;
+                if (!cheap && input.Source is GeneratorSequence generator && generator.capture.Eligible(ctx)
+                    && generator.capture.Entry is { sequenceValues: { } values } scanned)
+                {
+                    generator.Dependencies?.Enter(ctx.client);
+                    ctx.client.ReplayGetterReads(scanned);
+                    return values.Count;
+                }
                 if (input.Source is QuerySequence q)
                 {
                     using var depthScope = new QueryDepthScope(ctx, q);
@@ -1106,6 +1113,7 @@ namespace NeoCompose.Runtime.NeoScript
             }
             var entries = new List<object?>();
             var cursor = OpenQuerySource(source, ctx);
+            ConsumeImmediately(cursor);
             bool cleanup = true;
             try
             {

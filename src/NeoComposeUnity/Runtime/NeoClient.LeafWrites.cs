@@ -571,10 +571,7 @@ namespace NeoCompose.Runtime
             NeoValueOwnership ownership, MemberValue? next, [NotNullWhen(true)] out MemberValue? previous, Member? member = null)
         {
             previous = null;
-            if (next is null || !IsLeafRow(next, member) || next.IsRemoved || next.hasInstanceConstructorId
-                || next.constructorArgs is not null || next.instanceVariantId is not null
-                || next.instanceVariantRowValueId is not null || next.hasInstanceAppliedVariant
-                || next.copiedChangeListeners is not null)
+            if (next is null || !IsPlainLeaf(next, member))
                 return false;
             previous = StoredRow(ValueNode(next.id), ownership);
             if (previous is not { IsRemoved: false })
@@ -630,17 +627,12 @@ namespace NeoCompose.Runtime
         {
             if (ownership == NeoValueOwnership.Asset || !IsLeafRow(next, member))
                 return false;
-            ThrowIfUserWrite(ownership);
-            CheckDelegateRow(ownership, next);
-            ThrowIfDepartedWrite(next.id);
-            ThrowIfConstantWrite(next.id);
+            CheckLeafWrite(ownership, next);
             if (candidateReplay is not null || candidateReadPlan is not null
                 || nestedConstructorCapture is not null || replayAllocationScope is not null
                 || isReplayingVirtualInstance)
                 return false;
-            if (next.IsRemoved || next.hasInstanceConstructorId || next.constructorArgs is not null
-                || next.instanceVariantId is not null || next.instanceVariantRowValueId is not null
-                || next.hasInstanceAppliedVariant)
+            if (HasLeafMetadata(next))
                 return false;
             // The first write over a virtual (sparse) child materializes it
             // through the plan; from then on the store holds the row. The
@@ -699,37 +691,20 @@ namespace NeoCompose.Runtime
             // capture the leaf itself, so siblings keep their memoized results.
         }
 
+        private static bool IsPlainLeaf(MemberValue row, Member? member) =>
+            IsLeafRow(row, member) && !HasLeafMetadata(row);
+
+        private static bool HasLeafMetadata(MemberValue row) =>
+            row.IsRemoved || row.hasInstanceConstructorId || row.constructorArgs is not null
+            || row.instanceVariantId is not null || row.instanceVariantRowValueId is not null
+            || row.hasInstanceAppliedVariant || row.copiedChangeListeners is not null;
+
         private static bool IsLeafRow(MemberValue row, Member? member) => row switch
         {
             NumberMemberValue or StringMemberValue or BoolMemberValue
                 or Vector2MemberValue or Vector3MemberValue or ColorMemberValue
                 or FileMemberValue or SpriteMemberValue => true,
             ArrayMemberValue => member is EnumMember or LookupMember or DialogueLookupMember,
-            _ => false,
-        };
-
-        /// <summary>
-        /// Whether two leaf rows hold the same value, so a setter can skip
-        /// rewriting an override the store already holds.
-        /// </summary>
-        internal static bool SameLeafValue(MemberValue before, MemberValue after) => (before, after) switch
-        {
-            (NumberMemberValue a, NumberMemberValue b) => a.value == b.value,
-            (BoolMemberValue a, BoolMemberValue b) => a.value == b.value,
-            (StringMemberValue a, StringMemberValue b) => a.value == b.value && a.neoLocalizationMode == b.neoLocalizationMode,
-            (ArrayMemberValue a, ArrayMemberValue b) => a.value is null ? b.value is null
-                : b.value is not null && NeoCollections.SameItems(a.value, b.value),
-            (Vector3MemberValue a, Vector3MemberValue b) => a.value is null ? b.value is null
-                : b.value is not null && a.value.x == b.value.x && a.value.y == b.value.y && a.value.z == b.value.z,
-            (Vector2MemberValue a, Vector2MemberValue b) => a.value is null ? b.value is null
-                : b.value is not null && a.value.x == b.value.x && a.value.y == b.value.y,
-            (ColorMemberValue a, ColorMemberValue b) => a.value is null ? b.value is null
-                : b.value is not null && a.value.r == b.value.r && a.value.g == b.value.g
-                    && a.value.b == b.value.b && a.value.a == b.value.a,
-            (SpriteMemberValue a, SpriteMemberValue b) => a.value is null ? b.value is null
-                : b.value is not null && a.value.fileId == b.value.fileId && a.value.sliceIndex == b.value.sliceIndex,
-            (FileMemberValue a, FileMemberValue b) => a.value is null ? b.value is null
-                : b.value is not null && a.value.fileId == b.value.fileId,
             _ => false,
         };
     }

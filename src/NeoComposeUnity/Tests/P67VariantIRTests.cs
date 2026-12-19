@@ -177,6 +177,26 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void InterleavedSpawnsShareOnlyImmutableConstructionInputs()
+        {
+            using NeoClient client = LoadClient();
+            client.RunTransaction(() =>
+            {
+                var first = NeoVariantSupport.InitializeNode(client, WidgetClassId, client.variants["variant-up"]);
+                first.Get<NeoMemberStringWritable>("Label").Set("changed");
+                var other = NeoVariantSupport.InitializeNode(client, WidgetClassId, client.variants["variant-plain"]);
+                int before = client.VirtualConstructionCount;
+                var second = NeoVariantSupport.InitializeNode(client, WidgetClassId, client.variants["variant-up"]);
+
+                Assert.AreEqual(before, client.VirtualConstructionCount);
+                Assert.AreNotEqual(first.value!.id, second.value!.id);
+                Assert.AreEqual("changed", ReadLabel(client, first));
+                Assert.AreEqual("plain", ReadLabel(client, other));
+                Assert.AreEqual("up", ReadLabel(client, second));
+            });
+        }
+
+        [Test]
         public void FailedVariantConstructorLeavesNoCommittedPlacementEdges()
         {
             using var client = LoadClient();
@@ -284,6 +304,10 @@ namespace NeoCompose.Tests
                 Assert.IsTrue(client.HasPendingScriptWrites);
                 var node = NeoVariantSupport.InitializeNode(client, WidgetClassId, client.variants["variant-up"]);
                 Assert.AreEqual("new", node.Get<NeoMemberString>("Trace").value?.value);
+
+                client.ScriptWriteBatch("value-level")!.Plan.Set(NeoValueOwnership.Session, StringValue("value-level", "later"));
+                var next = NeoVariantSupport.InitializeNode(client, WidgetClassId, client.variants["variant-up"]);
+                Assert.AreEqual("later", next.Get<NeoMemberString>("Trace").value?.value);
             }
             finally
             {

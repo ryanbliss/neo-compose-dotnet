@@ -2919,6 +2919,8 @@ namespace NeoCompose.Runtime.NeoScript
                     return EvalOperation(op.operation, scope, ctx);
                 case CallGetterPointer cgp:
                     return EvalCallGetter(cgp, scope, ctx);
+                case IsCheckPointer icp:
+                    return Box(EvalTypeTest(icp, scope, ctx));
                 default:
                     return EvalOtherPointer(pointer, scope, ctx);
             }
@@ -2955,13 +2957,6 @@ namespace NeoCompose.Runtime.NeoScript
                     return EvalDictLiteral(dlp, scope, ctx);
                 case ForceUnwrapPointer fup:
                     return EvalForceUnwrap(fup, scope, ctx);
-                case IsCheckPointer icp:
-                    {
-                        var v = EvalPointer(icp.pointer, scope, ctx);
-                        if (icp.bindingId is not null)
-                            scope.SetLocal(icp.bindingId, IsCheckBinding(v, icp.checkType));
-                        return Box(RuntimeTypeCheck(v, icp.checkType, ctx, site: icp));
-                    }
                 case TypeParameterStaticPointer staticParameter:
                     return EvalTypeParameterStatic(staticParameter, scope, ctx);
                 case MemberTargetPointer target:
@@ -4437,7 +4432,10 @@ namespace NeoCompose.Runtime.NeoScript
                 if (TryComparerCall(memberId, receiver, args, ctx, staticConstruction, out object? comparerResult))
                     return comparerResult;
                 if (TryInvokeRandom(memberId, site?.receiver.kind ?? receiverKind, receiver, args, ctx, out object? result))
+                {
+                    ctx.client.ObserveVolatileSequence();
                     return result;
+                }
                 if (function == null && NeoWorldLayerRuntime.TryInvoke(memberId, receiver, args, typeArguments, ctx, out result, caller, site))
                     return result;
                 if (NeoLayerLinkRuntime.TryInvoke(memberId, receiver, args, ctx, out result, caller, site))
@@ -4447,6 +4445,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (function == null && ctx.client.ScriptGridQueries.TryInvoke(memberId, receiver, args, typeArguments, ctx, out result))
                     return result;
             }
+            ctx.client.ObserveVolatileSequence();
             args = ResolveHostArguments(args, ctx, ref ownsArguments);
             if (function is null)
             {
@@ -8654,6 +8653,14 @@ namespace NeoCompose.Runtime.NeoScript
             return ctx.client.OrderInput(start, GetterMemoKeyOf(row, getter.memberId, ctx));
         }
 
+        private static bool EvalTypeTest(IsCheckPointer test, NeoScriptScope scope, Context ctx)
+        {
+            object? value = EvalPointer(test.pointer, scope, ctx);
+            if (test.bindingId is not null)
+                scope.SetLocal(test.bindingId, IsCheckBinding(value, test.checkType));
+            return RuntimeTypeCheck(value, test.checkType, ctx, site: test);
+        }
+
         private static bool EvalCondition(
             Condition condition,
             NeoScriptScope scope,
@@ -8671,6 +8678,10 @@ namespace NeoCompose.Runtime.NeoScript
                 object? second = EvaluateComparand(condition.operand2, scope, ctx, out double secondNumber);
                 return CompareOperands(condition, op, first, firstNumber, second, secondNumber, ctx);
             }
+            if (condition.operand1 is IsCheckPointer { source: null } test
+                && condition.operand2 is ValuePointer { primitiveResolved: true, primitive: bool match }
+                && op is ComparisonOp.EqualTo or ComparisonOp.DoesNotEqual)
+                return (EvalTypeTest(test, scope, ctx) == match) == (op == ComparisonOp.EqualTo);
             int start = op is ComparisonOp.LessThan or ComparisonOp.GreaterThanOrEqualTo
                 or ComparisonOp.GreaterThan or ComparisonOp.LessThanOrEqualTo ? ctx.client.BeginOrderTest() : -1;
             object? left = EvaluateOperand(condition.operand1, scope, ctx, out double leftNumber);
@@ -13545,6 +13556,10 @@ namespace NeoCompose.Runtime.NeoScript
             internal readonly TypeInfo target;
             internal readonly bool result;
 
+            // Mixed layers revisit the same small set of classes at each test.
+            // Keep the single-class case allocation-free after the first check.
+            internal Dictionary<string, bool>? others;
+
             internal InstanceCheck(object schema, string source, TypeInfo target, bool result)
             {
                 this.schema = schema;
@@ -13561,14 +13576,25 @@ namespace NeoCompose.Runtime.NeoScript
                 && ctx.client.ReadsUnobserved && !ctx.client.HoldsScriptAliases)
             {
                 var schema = ctx.client.SchemaResolution;
-                if (site.checkedClass is { } cached && cached.schema == schema && cached.target == checkType && cached.source == id)
-                    return cached.result;
-                if (site.checkedClass == null && checkType is ClassTypeInfo { typeArguments: null } or InterfaceTypeInfo { typeArguments: null }
+                var cached = site.checkedClass;
+                if (cached != null && cached.schema == schema && cached.target == checkType)
+                {
+                    if (cached.source == id)
+                        return cached.result;
+                    if (cached.others != null && cached.others.TryGetValue(id, out bool known))
+                        return known;
+                }
+                else
+                    cached = null;
+                if (checkType is ClassTypeInfo { typeArguments: null } or InterfaceTypeInfo { typeArguments: null }
                     && row.ClassNode(ctx.client, id).Chain[0].genericParams is not { Count: > 0 }
                     && (checkType is not ClassTypeInfo cls || !NeoReferenceTypes.IsVariantClass(ctx.client, cls.classId)))
                 {
                     bool result = CheckType(value, checkType, ctx, seenCollections, site);
-                    site.checkedClass = new InstanceCheck(schema, id, checkType, result);
+                    if (cached == null)
+                        site.checkedClass = new InstanceCheck(schema, id, checkType, result);
+                    else
+                        (cached.others ??= new Dictionary<string, bool>(StringComparer.Ordinal))[id] = result;
                     return result;
                 }
             }

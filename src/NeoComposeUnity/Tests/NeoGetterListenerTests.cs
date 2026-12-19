@@ -1230,15 +1230,175 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void OnlyCompletedGetterScansReplayAndUnrelatedWritesLeaveThemWarm()
+        {
+            using Fixture fixture = Build(ConfigureSequenceGetter);
+            var watcher = new NeoMemberClassWritable(fixture.client, "member-watcher", "value-watcher", NeoValueOwnership.Save);
+            var property = watcher.Get<NeoMemberNSProperty>("Echo");
+            var ctx = fixture.client.CreateGetterContext(NeoValueOwnership.Save);
+            NSGetterEvaluator.ScriptSequence Read() => (NSGetterEvaluator.ScriptSequence)property.Compute("value-watcher").value!;
+            void Scan(NSGetterEvaluator.ScriptSequence sequence, int expected, bool replay)
+            {
+                int generation = ctx.allocationTracker.Generation;
+                var cursor = sequence.GetEnumerator(ctx);
+                for (int i = 0; i < 2; i++)
+                {
+                    Assert.That(cursor.MoveNext(ctx), Is.True);
+                    Assert.That(cursor.Current(ctx), Is.EqualTo(expected));
+                }
+                Assert.That(cursor.MoveNext(ctx), Is.False);
+                cursor.Dispose(ctx);
+                Assert.That(ctx.allocationTracker.Generation == generation, Is.EqualTo(replay),
+                    "Only a replay skips entering the generator body.");
+            }
+
+            var retained = Read();
+            var partial = retained.GetEnumerator(ctx);
+            Assert.That(partial.MoveNext(ctx), Is.True);
+            partial.Dispose(ctx);
+            Scan(retained, 0, false);
+            Scan(retained, 0, true);
+            fixture.WriteLeft(9);
+            Scan(Read(), 0, true);
+            var active = Read().GetEnumerator(ctx);
+            Assert.That(active.MoveNext(ctx), Is.True);
+            fixture.Write("value-other", "member-other", 3);
+            Assert.That(active.MoveNext(ctx), Is.True);
+            Assert.That(active.Current(ctx), Is.EqualTo(3));
+            Assert.That(active.MoveNext(ctx), Is.False);
+            active.Dispose(ctx);
+            Scan(Read(), 3, false);
+            Scan(Read(), 3, true);
+        }
+
+        [Test]
+        public void ConditionalYieldReplaysOnlyForReadOnlyConsumers()
+        {
+            using Fixture fixture = Build(data =>
+            {
+                ConfigureSequenceGetter(data);
+                var body = ((NSPropertyMember)data.members["member-echo"]).getter!;
+                var first = (YieldReturnInstruction)body.instructions[0];
+                body.instructions[0] = new IfInstruction
+                {
+                    type = InstructionKind.If,
+                    yields = true,
+                    branches = new[]
+                    {
+                        new ConditionalBranch
+                        {
+                            expression = new BooleanExpression
+                            {
+                                condition = new Condition { type = OperatorKind.EqualTo, operand1 = first.pointer, operand2 = Literal(0) }
+                            },
+                            instructions = new Instruction[] { first },
+                        }
+                    },
+                };
+            });
+            var watcher = new NeoMemberClassWritable(fixture.client, "member-watcher", "value-watcher", NeoValueOwnership.Save);
+            var property = watcher.Get<NeoMemberNSProperty>("Echo");
+            var ctx = fixture.client.CreateGetterContext(NeoValueOwnership.Save);
+            NSGetterEvaluator.ScriptCursor Open() =>
+                ((NSGetterEvaluator.ScriptSequence)property.Compute("value-watcher").value!).GetEnumerator(ctx);
+
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var scan = Open();
+                NSGetterEvaluator.ConsumeImmediately(scan);
+                int before = ctx.allocationTracker.Generation;
+                Assert.That(scan.MoveNext(ctx), Is.True);
+                Assert.That(scan.MoveNext(ctx), Is.True);
+                Assert.That(scan.MoveNext(ctx), Is.False);
+                Assert.That(ctx.allocationTracker.Generation == before, Is.EqualTo(pass == 1));
+                scan.Dispose(ctx);
+            }
+
+            var live = Open();
+            Assert.That(live.MoveNext(ctx), Is.True);
+            fixture.Write("value-other", "member-other", 5);
+            Assert.That(live.MoveNext(ctx), Is.True, "A changed condition must not skip the next unconditional yield.");
+            Assert.That(live.Current(ctx), Is.EqualTo(5));
+            live.Dispose(ctx);
+            var refreshed = Open();
+            NSGetterEvaluator.ConsumeImmediately(refreshed);
+            Assert.That(refreshed.MoveNext(ctx), Is.True);
+            Assert.That(refreshed.Current(ctx), Is.EqualTo(5));
+            Assert.That(refreshed.MoveNext(ctx), Is.False);
+            refreshed.Dispose(ctx);
+        }
+
+        [Test]
+        public void OversizedGetterKeepsStreamingPastTheReplayLimit()
+        {
+            using Fixture fixture = Build(ConfigureSequenceGetter);
+            var watcher = new NeoMemberClassWritable(fixture.client, "member-watcher", "value-watcher", NeoValueOwnership.Save);
+            var property = watcher.Get<NeoMemberNSProperty>("Echo");
+            var ctx = fixture.client.CreateGetterContext(NeoValueOwnership.Save);
+            var body = property.resolvedGetter!;
+            var instructions = new Instruction[4097];
+            Array.Fill(instructions, new YieldReturnInstruction { type = InstructionKind.YieldReturn, yields = true, pointer = Literal(1) });
+            body.instructions = instructions;
+
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var scan = ((NSGetterEvaluator.ScriptSequence)property.Compute("value-watcher").value!).GetEnumerator(ctx);
+                int before = ctx.allocationTracker.Generation;
+                int count = 0;
+                while (scan.MoveNext(ctx))
+                    count++;
+                scan.Dispose(ctx);
+                Assert.That(count, Is.EqualTo(instructions.Length));
+                Assert.That(ctx.allocationTracker.Generation, Is.GreaterThan(before));
+            }
+        }
+
+        [Test]
+        public void ReplacingGeneratorInstructionsDiscardsTheResultAndRechecksEligibility()
+        {
+            using Fixture fixture = Build(ConfigureSequenceGetter);
+            var watcher = new NeoMemberClassWritable(fixture.client, "member-watcher", "value-watcher", NeoValueOwnership.Save);
+            var property = watcher.Get<NeoMemberNSProperty>("Echo");
+            var ctx = fixture.client.CreateGetterContext(NeoValueOwnership.Save);
+            var body = property.resolvedGetter!;
+            NSGetterEvaluator.ScriptCursor Open() =>
+                ((NSGetterEvaluator.ScriptSequence)property.Compute("value-watcher").value!).GetEnumerator(ctx);
+            var old = Open();
+            while (old.MoveNext(ctx))
+                Assert.That(old.Current(ctx), Is.EqualTo(0));
+            old.Dispose(ctx);
+            body.instructions = new Instruction[]
+            {
+                new YieldReturnInstruction { type = InstructionKind.YieldReturn, yields = true, pointer = Literal(7) }
+            };
+            var edited = Open();
+            Assert.That(edited.MoveNext(ctx), Is.True);
+            Assert.That(edited.Current(ctx), Is.EqualTo(7));
+            Assert.That(edited.MoveNext(ctx), Is.False);
+            edited.Dispose(ctx);
+            body.instructions = new Instruction[]
+            {
+                new YieldReturnInstruction { type = InstructionKind.YieldReturn, yields = true, pointer = new CallFunctionPointer() }
+            };
+            Assert.That(NSGetterEvaluator.CanReplayGenerator(body), Is.False);
+        }
+
+        [Test]
         public void SequenceWatchTracksOnlyConsumedReadsAndRetiresOldCursors()
         {
             using Fixture fixture = Build(ConfigureSequenceGetter);
             var watcher = new NeoMemberClassWritable(fixture.client, "member-watcher", "value-watcher", NeoValueOwnership.Save);
             var property = watcher.Get<NeoMemberNSProperty>("Echo");
+            var context = fixture.client.CreateGetterContext(NeoValueOwnership.Save);
+            var warm = ((NSGetterEvaluator.ScriptSequence)property.Compute("value-watcher").value!).GetEnumerator(context);
+            Assert.That(warm.MoveNext(context), Is.True);
+            Assert.That(warm.MoveNext(context), Is.True);
+            Assert.That(warm.MoveNext(context), Is.False);
+            warm.Dispose(context);
+
             int changes = 0;
             watcher.OnChanged += _ => changes++;
             IDisposable watch = fixture.client.WatchGetters("value-watcher", watcher);
-            var context = fixture.client.CreateGetterContext(NeoValueOwnership.Save);
             var first = (NSGetterEvaluator.ScriptSequence)property.Compute("value-watcher").value!;
             var second = (NSGetterEvaluator.ScriptSequence)property.Compute("value-watcher").value!;
             Assert.That(second, Is.Not.SameAs(first));

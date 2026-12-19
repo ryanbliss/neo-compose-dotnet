@@ -493,7 +493,8 @@ namespace NeoCompose.Runtime
             // unchanged and that only one grid receives a placement.
             int version = plan.Version;
             isolatedPlacement = false;
-            if (plan.ObjectInsertion is not null && (plan.PromotedRows is not null || plan.FreshPlacementVersion == version))
+            if (plan.ObjectInsertion is { } insertion && plan.PlacementGridId == insertion.gridId
+                && IsIsolatedPlacement(plan, insertion.instanceId))
             {
                 using (ReadCandidate(plan))
                     isolatedPlacement = TryValidateObjectInsertion(plan, grids: null);
@@ -521,9 +522,11 @@ namespace NeoCompose.Runtime
             // Read parent links before hiding the previous virtual graph. A
             // containing replay exposes its completed defaults to nested roots.
             // Preparing ancestors first avoids false cycles caused by row-id order.
-            List<string> replayOrder;
-            using (ReadCandidate(plan))
-                replayOrder = OrderCandidateRoots(candidate.AffectedRoots);
+            if (candidate.AffectedRoots.Count <= 1)
+                candidate.ReplayOrder.AddRange(candidate.AffectedRoots);
+            else
+                using (ReadCandidate(plan))
+                    OrderCandidateRoots(candidate.AffectedRoots, candidate.ReplayOrder);
             candidateReplay = candidate;
             try
             {
@@ -533,7 +536,7 @@ namespace NeoCompose.Runtime
                     using (ExpandReplayMarker.Auto())
 #endif
                     {
-                        foreach (string id in replayOrder)
+                        foreach (string id in candidate.ReplayOrder)
                             PrepareCandidateRoot(id);
                     }
                     candidate.ChangedDefaults = CompareDefaults(candidate);
@@ -551,11 +554,8 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private List<string> OrderCandidateRoots(HashSet<string> roots)
+        private void OrderCandidateRoots(HashSet<string> roots, List<string> ordered)
         {
-            if (roots.Count < 2)
-                return new List<string>(roots);
-            var ordered = new List<string>(roots.Count);
             var path = new Stack<string>();
             HashSet<string> visited = RentIdSet();
             try
@@ -582,7 +582,6 @@ namespace NeoCompose.Runtime
             {
                 ReturnIdSet(visited);
             }
-            return ordered;
         }
 
         /// <summary>
@@ -638,7 +637,8 @@ namespace NeoCompose.Runtime
         // a save partition alone neither moves an object nor changes its value.
         private List<string> CompareDefaults(CandidateReplay candidate)
         {
-            var changes = new List<string>();
+            var changes = candidate.DefaultChanges;
+            changes.Clear();
             foreach (var pair in candidate.Values)
             {
                 string id = pair.Key;
@@ -854,6 +854,8 @@ namespace NeoCompose.Runtime
             internal readonly HashSet<string> RehomedRoots = new();
             internal readonly HashSet<string> ReplacedConstructionRoots = new();
             internal readonly HashSet<string> HiddenVirtualIds = new();
+            internal readonly List<string> ReplayOrder = new();
+            internal readonly List<string> DefaultChanges = new();
             internal List<string>? ChangedDefaults;
             private ReplaySessionRows? sessionRows;
             internal IReadOnlyDictionary<string, MemberValue> SessionRows =>
@@ -1063,10 +1065,12 @@ namespace NeoCompose.Runtime
                 var client = Plan.Client;
                 if (client.spareReplay != null || Allocations.EnsureCapacity(0) > 1024
                     || Nodes.EnsureCapacity(0) > 1024 || GeneratedValues.EnsureCapacity(0) > 1024
-                    || AffectedRoots.Count > 128 || HiddenVirtualIds.Count > 1024
+                    || AffectedRoots.Count > 128 || HiddenVirtualIds.Count > 1024 || DefaultChanges.Capacity > 1024
                     || ContainerMembers.Count > 128 || VirtualContainerMembers.Count > 128)
                     return;
                 rows = ExpansionRows.Empty;
+                ReplayOrder.Clear();
+                DefaultChanges.Clear();
                 ChangedDefaults = null;
                 Plan = null!;
                 sessionRows = null;

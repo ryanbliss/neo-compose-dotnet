@@ -42,8 +42,6 @@ namespace NeoCompose.Runtime
             NeoReadOnlyTileGridPrimitive primitive;
             if (grids is null)
             {
-                if (plan.PlacementGridId != insertion.gridId || !IsIsolatedPlacement(plan, root.id))
-                    return false;
                 primitive = NeoReadOnlyTileGridPrimitive.Resolve(this, insertion.gridId);
                 primitive.PlacementGraphRetention = NeoPlacementGraphRetention.Scoped;
             }

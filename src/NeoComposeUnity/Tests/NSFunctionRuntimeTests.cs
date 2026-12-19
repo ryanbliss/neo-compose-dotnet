@@ -1660,7 +1660,7 @@ namespace NeoCompose.Tests
             Assert.AreEqual(1, plans, "NeoScript leaf writes share the execution plan so a later listener admission failure can roll them back.");
             Assert.AreEqual(revision + 1, client.WriteRevision, "A leaf replacement is one revision.");
             Assert.IsTrue(client.TryGetWritableValue(NeoValueOwnership.Save, "asset-value", out MemberValue? written));
-            Assert.IsTrue(NeoClient.SameLeafValue(Row(2), written!));
+            Assert.IsTrue(MemberValueFactory.MatchesLeaf(asset, Asset(2), written!));
         }
 
         [Test]

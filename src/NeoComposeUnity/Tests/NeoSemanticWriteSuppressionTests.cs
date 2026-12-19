@@ -26,15 +26,13 @@ namespace NeoCompose.Tests
         public void LeafArraysCompareNullEntriesWithoutConflatingMissingAndEmptyRows()
         {
             var row = new ArrayMemberValue { value = new string[] { null!, "x" } };
-            var same = new ArrayMemberValue { value = new string[] { null!, "x" } };
+            var member = new EnumMember();
             var other = new ArrayMemberValue { value = new[] { "x", "x" } };
 
-            Assert.IsTrue(NeoClient.SameLeafValue(row, same));
-            Assert.IsFalse(NeoClient.SameLeafValue(row, other));
-            Assert.IsFalse(NeoClient.SameLeafValue(other, row));
-            Assert.IsFalse(NeoClient.SameLeafValue(
-                new ArrayMemberValue { value = null },
-                new ArrayMemberValue { value = Array.Empty<string>() }));
+            Assert.IsTrue(MemberValueFactory.MatchesLeaf(member, new string[] { null!, "x" }, row));
+            Assert.IsFalse(MemberValueFactory.MatchesLeaf(member, other.value, row));
+            Assert.IsFalse(MemberValueFactory.MatchesLeaf(member, row.value, other));
+            Assert.IsFalse(MemberValueFactory.MatchesLeaf(member, Array.Empty<string>(), new ArrayMemberValue { value = null }));
         }
 
         [Test]

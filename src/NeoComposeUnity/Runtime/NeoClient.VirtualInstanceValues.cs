@@ -1388,7 +1388,8 @@ namespace NeoCompose.Runtime
             };
             if (record is null)
                 StampConstructionProvenance(root, null, new Dictionary<string, JToken?>());
-            var plan = new NeoWritePlan(this);
+            using var immediate = new NeoWritePlan.Immediate(this);
+            var plan = immediate.Plan;
             plan.Set(NeoValueOwnership.Session, root, silent: true);
             plan.NewVariant = record != null && lookupRowValueId == null && root.genericBindings == null ? root : null;
             try
