@@ -56,6 +56,21 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void OnlyAnExistingPrefixCanRepeatBeforeOtherNestedLayers()
+        {
+            var graph = new NeoReadOnlyTileGridPrimitive.GridPlacementGraph();
+            graph.DirectLinks.Add(("direct", false), new());
+            graph.ObjectLayerIds.AddRange(new[] { "direct", "first", "second" });
+            var incoming = new NeoReadOnlyTileGridPrimitive.GridPlacementGraph();
+            incoming.ObjectLayerIds.Add("second");
+            Assert.IsFalse(graph.PreservesLayerOrder(incoming));
+            incoming.ObjectLayerIds.Insert(0, "first");
+            Assert.IsTrue(graph.PreservesLayerOrder(incoming));
+            incoming.ObjectLayerIds.Add("unknown");
+            Assert.IsFalse(graph.PreservesLayerOrder(incoming));
+        }
+
+        [Test]
         public void EmptyCarriedObjectLinkAcceptsItsFirstPlacementAndChecksCollisions()
         {
             var data = BuildNestedObjectPlacementData();
@@ -69,8 +84,11 @@ namespace NeoCompose.Tests
             var cache = grid.LookupCache;
             var carrier = ClonePlacementObject(client);
             var target = new Vector2Int(40, 50);
+            cache.ObjectRecords(ObjectsLayerClassId);
+            var originalGraph = cache.Primitive.PlacementGraph;
             var placement = WritableObjectLink(client, "objects-link").TrySpawn(target, carrier);
             Assert.IsTrue(placement.Ok, placement.Message);
+            Assert.AreSame(originalGraph, cache.Primitive.PlacementGraph);
             var children = ((ObjectMemberValue)client.ResolveValueRow(carrier.valueId!)!).StoredFieldId("Children");
             var socket = WritableObjectLink(client, cache.Primitive.ResolveListEntryIds(children!, null).Single());
             var part = ClonePlacementObject(client);

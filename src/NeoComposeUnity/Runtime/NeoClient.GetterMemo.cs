@@ -98,6 +98,7 @@ namespace NeoCompose.Runtime
             public bool forgotten;
             // The getter capture this entry's reads were last replayed into.
             public long replayedIn;
+            internal int orderSlot;
             public GetterMemoKey key;
             // A forgotten entry stays in the memo, retired, with its reads
             // and the index lists that hold it. Evaluating the getter again
@@ -137,6 +138,7 @@ namespace NeoCompose.Runtime
             // Verification updates links without replacing the result. Only a
             // fresh evaluation can invalidate a reader of an opaque result.
             internal long evaluationId;
+            internal bool replayStale;
             internal int depGeneration;
             internal bool suspect;
             internal bool verifying;
@@ -710,6 +712,8 @@ namespace NeoCompose.Runtime
 
         private void ReplayObservedGetterReads(GetterMemoEntry entry)
         {
+            if (entry.replayStale)
+                RefreshReplay(entry);
             if (ActiveSequenceOwners is not null)
             {
                 if ((entry.replayReads ?? entry.reads) is { } sequenceReads)
@@ -731,8 +735,18 @@ namespace NeoCompose.Runtime
                         NoteValueRead(id);
             }
             // A capture already holds the reads of an entry it replayed.
-            if (getterReadCapture is null || entry.replayedIn == getterCaptureId)
+            if (getterReadCapture is null)
                 return;
+            if (entry.replayedIn == getterCaptureId)
+            {
+                if (entry.orderSlot != 0)
+                {
+                    repeatedOrderSlot = entry.orderSlot;
+                    getterDepCapture![entry.orderSlot - 1].RepeatRead();
+                }
+                return;
+            }
+            entry.orderSlot = 0;
             entry.replayedIn = getterCaptureId;
             IdBuffer? replay = entry.replayReads ?? entry.reads;
             if (replay is not null)
@@ -1450,6 +1464,8 @@ namespace NeoCompose.Runtime
         private void AbandonMemoEntry(GetterMemoEntry entry)
         {
             entry.abandoned = true;
+            if (entry.forgotten)
+                entry.dependents = null;
             entry.depGeneration++;
             entry.deps = null;
             if (entry.replayReads is { } replay)

@@ -322,6 +322,92 @@ namespace NeoCompose.Tests
                 (value, _) => handler(value), () => ComputeProperty(key).value);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void IntegerThresholdOnlySkipsReadsThatStayOnTheSameSide(bool alsoReadValue)
+        {
+            var sum = new CallGetterPointer
+            {
+                type = PointerKind.CallGetter,
+                memberId = "member-sum",
+                receiver = CallReceiver.Instance(This()),
+            };
+            var shifted = Add(sum, Literal(1));
+            ((ArithmeticOperation)shifted.operation).arithmetic.numeric = ArithmeticNumeric.Int;
+            var test = new ConditionalPointer
+            {
+                type = PointerKind.Conditional,
+                condition = new OperationPointer
+                {
+                    type = PointerKind.Operation,
+                    operation = new BooleanOperation
+                    {
+                        type = OperationKind.Boolean,
+                        expression = new BooleanExpression
+                        {
+                            condition = new Condition { type = OperatorKind.LessThan, operand1 = shifted, operand2 = Literal(4) },
+                        },
+                    },
+                },
+                whenTrue = alsoReadValue ? sum : Literal(10),
+                whenFalse = Literal(20),
+            };
+            using Fixture fixture = Build(data => data.members["member-echo"] = Getter("member-echo", "Echo", test));
+            fixture.Subscribe("member-echo");
+            var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "value-watcher", "member-echo", NeoValueOwnership.Save);
+            long first = fixture.client.FindMemoizedGetter(key)!.evaluationId;
+            fixture.WriteLeft(2);
+            Assert.AreEqual(alsoReadValue ? 1 : 0, fixture.heard.Count);
+            Assert.AreEqual(!alsoReadValue, first == fixture.client.FindMemoizedGetter(key)!.evaluationId);
+            fixture.WriteLeft(3);
+            Assert.AreEqual(20, fixture.heard[fixture.heard.Count - 1].value);
+            fixture.WriteLeft(int.MaxValue);
+            Assert.AreEqual(alsoReadValue ? int.MaxValue : 10, fixture.heard[fixture.heard.Count - 1].value);
+        }
+
+        [Test]
+        public void EqualResultsRefreshTransitiveReadsWhenTheSourceMoves()
+        {
+            using Fixture fixture = Build();
+            NeoClient client = fixture.client;
+            NeoClient.GetterMemoKey Key(string member) =>
+                new(NeoValueOwnership.Save, "value-watcher", member, NeoValueOwnership.Save);
+            var input = Key("member-value");
+            var middle = Key("member-sum");
+            var reader = Key("member-echo");
+
+            void StoreInput(string row, int value)
+            {
+                var frame = client.BeginGetterReadCapture();
+                client.NoteRowRead(row);
+                client.MemoizeGetter(input, value, null, client.EndGetterReadCapture(frame));
+            }
+
+            var outer = client.BeginGetterReadCapture();
+            var inner = client.BeginGetterReadCapture();
+            StoreInput("a", 1);
+            client.MemoizeGetter(middle, 2, null, client.EndGetterReadCapture(inner));
+            client.MemoizeGetter(reader, 3, null, client.EndGetterReadCapture(outer));
+
+            client.InvalidateGetterMemoForRow("a");
+            StoreInput("b", 1);
+            var current = client.FindMemoizedGetter(reader);
+            Assert.AreEqual(3, current?.ReadScalar());
+            var frame = client.BeginGetterReadCapture(readsOnly: true);
+            client.ReplayGetterReads(current!);
+            var capture = client.EndGetterReadCapture(frame);
+            Assert.IsTrue(capture.reads!.Contains("b"));
+            Assert.IsFalse(capture.reads.Contains("a"));
+            client.RecycleGetterCapture(capture);
+
+            client.InvalidateGetterMemoForRow("b");
+            StoreInput("b", 1);
+            Assert.AreEqual(3, client.FindMemoizedGetter(reader)?.ReadScalar());
+            client.InvalidateGetterMemoForRow("b");
+            StoreInput("b", 2);
+            Assert.IsNull(client.FindMemoizedGetter(reader));
+        }
+
         [Test]
         public void ConstructedResultSurvivesAnEqualInputButNeverAReplacement()
         {

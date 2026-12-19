@@ -76,7 +76,7 @@ namespace NeoCompose.Runtime
         internal void ForgetPlacementGraph() => placementGraph = null;
 
         // The validated insertion path admits one new object without carried
-        // placements. Retain existing nodes; only its subtree needs inspecting.
+        // occupants. Its subtree can contain empty object links.
         internal void InsertPlacementGraphObject(string listId, string instanceId, int slot)
         {
             var graph = placementGraph;
@@ -95,7 +95,7 @@ namespace NeoCompose.Runtime
                 var added = CollectPlacementNode(graph, instanceId, parent,
                     visiting, 1,
                     parentLink.LayerId, parentLink.LinkValueId, ResolveCollectionOwnership(parentLink));
-                if (added is null || added.Children.Count != 0)
+                if (added is null)
                 {
                     ForgetPlacementGraph();
                     return;
@@ -307,9 +307,27 @@ namespace NeoCompose.Runtime
 
             internal readonly List<string> TileLayerIds = new();
             internal readonly List<string> ObjectLayerIds = new();
+
+            // Direct links are ordered first. Empty nested links can be
+            // inserted anywhere if they repeat a prefix of the remaining
+            // layer order. Otherwise their first occurrence could move.
+            internal bool PreservesLayerOrder(GridPlacementGraph added)
+            {
+                int next = 0;
+                foreach (string layer in added.ObjectLayerIds)
+                {
+                    if (DirectLinks.ContainsKey((layer, false)))
+                        continue;
+                    while (next < ObjectLayerIds.Count && DirectLinks.ContainsKey((ObjectLayerIds[next], false)))
+                        next++;
+                    if (next == ObjectLayerIds.Count || ObjectLayerIds[next++] != layer)
+                        return false;
+                }
+                return true;
+            }
         }
 
-        internal GridPlacementGraph BuildDetachedPlacementGraph(ObjectMemberValue root)
+        internal GridPlacementGraph BuildDetachedPlacementGraph(ObjectMemberValue root, int depth = 0)
         {
             var graph = new GridPlacementGraph();
             var visiting = new HashSet<string>(StringComparer.Ordinal);
@@ -324,7 +342,7 @@ namespace NeoCompose.Runtime
             else
             {
                 var parent = new PlacementNode(root) { RootObjectId = root.id, Enabled = true };
-                if (CollectPlacementNode(graph, root.id, parent, visiting, 0) is { } node)
+                if (CollectPlacementNode(graph, root.id, parent, visiting, depth) is { } node)
                     graph.Roots.Add(node);
             }
             return graph;
