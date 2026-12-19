@@ -2596,6 +2596,8 @@ namespace NeoCompose.Runtime.NeoScript
                     cache.membership = client.MembershipVersion(source);
             }
 
+            internal bool HasCollectionSource(MemberValue row) => ReferenceEquals(collection?.source, row);
+
             internal bool IsCurrentCollection(NeoClient client) =>
                 collection?.source is { } source
                 && ReferenceEquals(source, client.ReadValue(ownership, valueId, ref node))
@@ -10225,9 +10227,8 @@ namespace NeoCompose.Runtime.NeoScript
                 return Box(localSet.Contains(RuntimeSetKey(target, localSet, ctx)));
             if (pending is null && LookupContains(c, target, ctx, cnf.info.reference) is { } lookupContains)
                 return Box(lookupContains);
-            JsonMember? setEntryMember = pending is null ? StoredSetEntryMember(c, ctx) : null;
-            if (setEntryMember is not null)
-                return Box(SetHoldsKey(c, target, setEntryMember, ctx));
+            if (pending is null && TryStoredSetContains(c, target, null, ctx, out bool contains))
+                return Box(contains);
             // A null class entry still has a row id, so null compares values.
             if (cnf.info.reference && target is not null)
                 return Box(ReferenceIndexOf(c, target, ctx) >= 0);
@@ -10292,20 +10293,6 @@ namespace NeoCompose.Runtime.NeoScript
             }
         }
 
-        /// <summary>
-        /// The resolved entry member of <paramref name="collection"/> when it
-        /// is a stored Set, whose entries compare by P108 key.
-        /// </summary>
-        private static JsonMember? StoredSetEntryMember(object? collection, Context ctx) =>
-            FindRowReference(collection, ctx) is { } rowRef && rowRef.CollectionMember(ctx.client) is SetMember
-                ? rowRef.EntryMember(ctx.client)
-                : null;
-
-        /// <summary>
-        /// Whether stored Set <paramref name="set"/> holds an entry whose key
-        /// is <paramref name="value"/>'s: its value id for Class entries, so
-        /// those compare ids without reading a row.
-        /// </summary>
         internal static string StoredSetProbeKey(JsonMember member, object? value, Context ctx, MemberValue? collectionRow = null) =>
             member is TupleMember tupleMember && value is RuntimeTuple tuple
                 ? NeoSetEntryKey.OfRuntimeTuple(tupleMember, tuple, ctx, collectionRow)
@@ -10353,32 +10340,6 @@ namespace NeoCompose.Runtime.NeoScript
         internal static bool SetDecidesByEquality(MemberValue row, TypeBinding type, Context ctx) =>
             row.comparer is not null || ReachesAuthoredEquality(type, ctx);
 
-        private static bool SetHoldsKey(object? set, object? value, JsonMember entryMember, Context ctx)
-        {
-            if (FindRowReference(set, ctx) is { } reference
-                && ctx.client.ReadValue(reference.ownership, reference.valueId, ref reference.node) is ArrayMemberValue row
-                && (row.comparer is not null || MayHaveAuthoredEquality(entryMember, ctx)))
-            {
-                TypeBinding entryType = NeoTypeBindings.FromTypeInfo(NeoNSFunctionRuntime.TypeInfoFromBindingMember(
-                    ctx.client, entryMember, NeoScriptExecutor.CollectionRowEnv(ctx.client, row), new HashSet<string>()));
-                if (SetDecidesByEquality(row, entryType, ctx))
-                {
-                    return StoredSetEqualityIndex(row, entryType, reference, entryMember, ctx).Find(value) is not null;
-                }
-            }
-            if (value is null)
-                return false;
-            // An unstored tuple probe resolves its generic slots from the
-            // destination set, not the invoking function's environment.
-            MemberValue? collectionRow = null;
-            if (entryMember is TupleMember && FindRowReference(set, ctx) is { } setRef)
-                ctx.client.TryGetValue(setRef.ownership, setRef.valueId, out collectionRow);
-            string? key = entryMember is ClassMember
-                ? ReferenceKeyOf(value, ctx) as string
-                : StoredSetProbeKey(entryMember, value, ctx, collectionRow);
-            return key is not null && StoredSetKeysOf(set, entryMember, ctx).Contains(key);
-        }
-
         /// <summary>
         /// A stored Set's entry keys, stamped with the evaluation that read
         /// them: a getter capture, or an action's outermost execution.
@@ -10390,7 +10351,7 @@ namespace NeoCompose.Runtime.NeoScript
             internal readonly HashSet<string> keys = new(StringComparer.Ordinal);
         }
 
-        // By committed row: a write clones the row, so a Set whose membership
+        // By resolved row: a write clones the row, so a Set whose membership
         // changes has no keys here. Its unwrapped array can be patched in place.
         private static readonly ConditionalWeakTable<MemberValue, StoredSetKeys> storedSetKeys = new();
 
@@ -10399,7 +10360,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// evaluation, so repeated <c>Contains</c> reads each entry row once.
         /// A new evaluation reads them again, so its capture hears the reads.
         /// </summary>
-        private static HashSet<string> StoredSetKeysOf(object? set, JsonMember entryMember, Context ctx)
+        private static HashSet<string> StoredSetKeysOf(object? set, MemberValue? row, JsonMember entryMember, Context ctx)
         {
             NeoClient client = ctx.client;
             object? scope = null;
@@ -10418,9 +10379,7 @@ namespace NeoCompose.Runtime.NeoScript
                     scopeId = ctx.allocationTracker.Generation;
                 }
             }
-            if (scope is null
-                || FindRowReference(set, ctx) is not { } setRef
-                || !client.TryGetValue(setRef.ownership, setRef.valueId, out MemberValue? row))
+            if (scope is null || row == null)
             {
                 return ReadSetKeys(set, entryMember, ctx, new HashSet<string>(StringComparer.Ordinal));
             }
@@ -13378,7 +13337,7 @@ namespace NeoCompose.Runtime.NeoScript
                     throw new NSGetterRuntimeError($"Stored collection entry {Index} has no value id.");
                 NeoValueNode? node = collectionRef?.EntryNode(Index, id);
                 NeoValueOwnership ownership = entryOwnership ?? ResolveOwnershipForValueId(ctx, id, ref node);
-                MemberValue row = ctx.client.ReadReplayReference(id, ref node, ownership)
+                MemberValue row = ctx.client.ReadTrackedReference(id, ref node, ownership)
                     ?? throw new NSGetterRuntimeError($"Stored collection entry '{id}' has no row.");
                 collectionRef?.RememberEntryNode(Index, count, id, node);
                 return row;

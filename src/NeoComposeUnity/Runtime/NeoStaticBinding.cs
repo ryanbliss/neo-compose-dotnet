@@ -43,6 +43,13 @@ namespace NeoCompose.Runtime
         /// <summary>The row <paramref name="valueId"/>, the binding's target, names.</summary>
         internal MemberValue? ReadRow(string valueId)
         {
+            if (client.HeldMemberReads != null)
+            {
+                var external = client.HashStaticReads ??= client.RentIdSet();
+                external.Add(valueId);
+                if (readKey != null)
+                    external.Add(readKey);
+            }
             if (!ReferenceEquals(rowId, valueId))
             {
                 rowId = valueId;

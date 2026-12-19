@@ -335,10 +335,8 @@ namespace NeoCompose.Runtime.NeoScript
                 if (input.Source is object?[] list)
                 {
                     var collection = RuntimeCollection(list, ctx);
-                    if (equality is not null && TryStoredSetContains(collection, target, equality, ctx, out bool contains))
+                    if (TryStoredSetContains(collection, target, equality, ctx, out bool contains))
                         return contains;
-                    if (equality is null && StoredSetEntryMember(collection, ctx) is { } member)
-                        return SetHoldsKey(collection, target, member, ctx);
                 }
                 if (equality is not null)
                     return EqualityIndexOf(input, target, equality, false, ctx) >= 0;

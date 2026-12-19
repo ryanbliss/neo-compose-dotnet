@@ -4,6 +4,10 @@
 
 ## [0.100.2] - 2026-12-19
 
+- Reading a static counter in a custom hash function no longer makes every counter update rehash the collection.
+- Cached asset selectors reject a receiver replaced at the same ID.
+- Stored set membership reuses the primitive index maintained by writes. Tracked reads still observe the entries they depend on.
+- Script functions skip asset selection checks once their body is known to be ineligible.
 - Reading one reference on a temporary object resolves the selected ID without building a collection.
 - Script field and collection reads reuse the visibility check made when resolving each row. Pending and committed values share dependency tracking.
 - Getters and effects keep sharing dependencies while unrelated rows await unload. Results that read removed rows remain scoped to their lifecycle callback.

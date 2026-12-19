@@ -464,6 +464,8 @@ namespace NeoCompose.Runtime
                     (projected ??= (FunctionArgumentTypeInfo[])declared.Clone())[i] = read;
             }
             ArgumentTypes = projected ?? declared;
+            if (ArgumentTypes.Length == 1)
+                Selection = NSGetterEvaluator.AssetSelection.Unanalyzed;
             Deferred = deferred;
             IsStatic = member.Modifier == NeoMemberModifierKind.Static;
             IsExtension = NeoExtensionRuntime.Descriptor(member) is not null;
@@ -809,7 +811,8 @@ namespace NeoCompose.Runtime
                 if (selection != null && selection.TryEvaluate(action, scope, ctx, out var result))
                     return result;
                 var answer = NeoScriptExecutor.RunInnerBlock(client, action, scope, ctx, options, normalizer, out var returnedFromLoop);
-                if (selection == null && function.ArgumentTypes.Length == 1)
+                // Only the first execution resolves the fields that analysis needs.
+                if (selection == NSGetterEvaluator.AssetSelection.Unanalyzed)
                     function.Selection = NSGetterEvaluator.AssetSelection.Analyze(action);
                 function.Selection?.Remember(action, scope, ctx, answer, returnedFromLoop);
                 return answer;

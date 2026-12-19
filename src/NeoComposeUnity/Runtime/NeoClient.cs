@@ -1721,6 +1721,8 @@ namespace NeoCompose.Runtime
         // Recording every held field during constructor replay would make the
         // result depend on the SDK's own bookkeeping reads.
         internal HashSet<string>? HeldMemberReads;
+        // Nested hash evaluations share these external reads until the outermost exit.
+        internal HashSet<string>? HashStaticReads;
 
         private HashSet<string>? currentCapturedValueReads;
         private HashSet<string>? capturedValueReads

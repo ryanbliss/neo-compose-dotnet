@@ -761,6 +761,71 @@ namespace NeoCompose.Tests
             CollectionAssert.AreEqual(new object?[] { 3.0, 1.0, 3.0, 2.0 }, (object?[])script.scope["xs"]!);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void StoredSetContainsUsesTheWriteIndexOnlyOutsideCaptures(bool typed)
+        {
+            using var script = new Script(BuildProjectData());
+            var entry = new PrimitiveTypeInfo { type = MemberKind.Int, required = true };
+            var target = new WriteTarget
+            {
+                pointer = Ref(LuckyValueId),
+                typeInfo = SetOf(entry),
+                writability = WritabilityKind.Save,
+            };
+            script.Mutate(target, CollectionMutationKind.Add, Int(5));
+            var index = NSGetterEvaluator.CachedStoredEquality(script.client, NeoValueOwnership.Save, LuckyValueId)!;
+            Assert.IsTrue(script.client.TryGetMember("lucky-member", out var member));
+            script.scope["set"] = NSGetterEvaluator.ResolveValueIfId(LuckyValueId, script.ctx, NeoValueOwnership.Save, member);
+            var variable = new VariablePointer { type = PointerKind.Variable, variableId = "set" };
+            object? Probe(int value)
+            {
+                var contains = (FunctionPointer)Contains(variable, Int(value), reference: false);
+                if (typed)
+                    ((ContainsFunction)contains.function).info.equality = new EqualitySite { type = entry };
+                return script.Eval(contains);
+            }
+
+            Assert.AreEqual(true, Probe(3));
+            Assert.AreEqual(3, index.ProbeValue);
+            var enclosing = script.client.BeginGetterReadCapture();
+            Assert.AreEqual(false, Probe(9));
+            var capture = script.client.EndGetterReadCapture(enclosing);
+            Assert.AreEqual(3, index.ProbeValue);
+            Assert.IsTrue(capture.reads!.Contains(LuckyValueId));
+            Assert.IsTrue(capture.reads.Contains("lucky-7"));
+            var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, LuckyValueId, "has-nine", NeoValueOwnership.Save);
+            script.client.MemoizeGetter(key, false, null, capture);
+            Assert.IsNotNull(script.client.FindMemoizedGetter(key));
+
+            var edit = new NeoWritePlan(script.client);
+            edit.Set(NeoValueOwnership.Save, new NumberMemberValue { id = "lucky-7", value = 9 });
+            edit.Commit();
+            Assert.IsNull(script.client.FindMemoizedGetter(key));
+            Assert.AreEqual(true, Probe(9));
+        }
+
+        [Test]
+        public void StoredSetSnapshotDoesNotUseTheReplacementsIndex()
+        {
+            using var script = new Script(BuildProjectData());
+            Assert.IsTrue(script.client.TryGetMember("lucky-member", out var member));
+            var reader = new NSGetterEvaluator.Context(script.client, null, null);
+            script.scope["before"] = NSGetterEvaluator.ResolveValueIfId(LuckyValueId, reader, NeoValueOwnership.Save, member);
+            var target = new WriteTarget
+            {
+                pointer = Ref(LuckyValueId),
+                typeInfo = SetOf(new PrimitiveTypeInfo { type = MemberKind.Int, required = true }),
+                writability = WritabilityKind.Save,
+            };
+            script.Mutate(target, CollectionMutationKind.Add, Int(5));
+            var index = NSGetterEvaluator.CachedStoredEquality(script.client, NeoValueOwnership.Save, LuckyValueId)!;
+            var old = new VariablePointer { type = PointerKind.Variable, variableId = "before" };
+            var last = index.ProbeValue;
+            Assert.AreEqual(true, NSGetterEvaluator.EvaluatePointer(Contains(old, Int(7), reference: false), script.scope, reader));
+            Assert.AreSame(last, index.ProbeValue);
+        }
+
         [Test]
         public void StoredKeyIndexSurvivesAddsAndClearsBeforeTheNextProbe()
         {

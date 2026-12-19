@@ -90,7 +90,18 @@ namespace NeoCompose.Runtime.NeoScript
                             Reads.Add(rows.items[i]);
                     client.RecycleGetterCapture(frame);
                     client.HeldMemberReads = previousHeld;
+                    var statics = client.HashStaticReads;
+                    if (previousHeld == null)
+                        client.HashStaticReads = null;
                     values.Dispose();
+                    // Preserve ordinary getter and replay captures. P127 §9.5
+                    // excludes global statics from the bucket's own inputs.
+                    if (statics != null)
+                    {
+                        Reads.ExceptWith(statics);
+                        if (previousHeld == null)
+                            client.ReturnIdSet(statics);
+                    }
                 }
             }
 
@@ -534,20 +545,51 @@ namespace NeoCompose.Runtime.NeoScript
                 ? EnumOption(option) : key);
         }
 
-        private static bool TryStoredSetContains(object? collection, object? candidate, BoundEquality requested, Context ctx, out bool contains)
+        private static bool TryStoredSetContains(object? collection, object? candidate, BoundEquality? requested, Context ctx, out bool contains)
         {
             contains = false;
-            if (FindRowReference(collection, ctx) is not { } reference || reference.CollectionMember(ctx.client) is not SetMember
-                || ctx.client.ReadValue(reference.ownership, reference.valueId, ref reference.node) is not ArrayMemberValue row)
+            if (requested?.Comparer != null || FindRowReference(collection, ctx) is not { } reference
+                || reference.CollectionMember(ctx.client) is not SetMember)
                 return false;
-            if (requested.Comparer is not null)
-                return false;
-            if (!SetDecidesByEquality(row, requested.Default.Type, ctx))
+            var row = ctx.client.ReadTrackedReference(reference.valueId, ref reference.node, reference.ownership) as ArrayMemberValue;
+            var member = reference.EntryMember(ctx.client);
+            if (requested != null)
             {
-                contains = SetHoldsKey(collection, candidate, reference.EntryMember(ctx.client)!, ctx);
+                if (row == null)
+                    return false;
+                if (SetDecidesByEquality(row, requested.Default.Type, ctx))
+                {
+                    contains = StoredSetEqualityIndex(row, requested.Default.Type, reference, member, ctx).Find(candidate) != null;
+                    return true;
+                }
+            }
+            // A typed call can have a different static type from the stored entry.
+            if (member == null)
+                return false;
+            if (row != null && (row.comparer != null || MayHaveAuthoredEquality(member, ctx)))
+            {
+                var type = NeoTypeBindings.FromTypeInfo(NeoNSFunctionRuntime.TypeInfoFromBindingMember(
+                    ctx.client, member, NeoScriptExecutor.CollectionRowEnv(ctx.client, row), new HashSet<string>()));
+                if (SetDecidesByEquality(row, type, ctx))
+                {
+                    contains = StoredSetEqualityIndex(row, type, reference, member, ctx).Find(candidate) != null;
+                    return true;
+                }
+            }
+            if (candidate == null)
+                return true;
+            // A tracked probe must still observe each entry once per capture.
+            // Otherwise reuse the primitive index already maintained by writes.
+            if (row != null && ctx.client.ReadsWithoutCapture && reference.HasCollectionSource(row)
+                && CachedStoredEquality(ctx.client, reference.ownership, row.id) is { UsesPrimitiveEquality: true } index)
+            {
+                contains = index.Find(candidate) != null;
                 return true;
             }
-            contains = StoredSetEqualityIndex(row, requested.Default.Type, reference, reference.EntryMember(ctx.client), ctx).Find(candidate) is not null;
+            string? key = member is ClassMember
+                ? ReferenceKeyOf(candidate, ctx) as string
+                : StoredSetProbeKey(member, candidate, ctx, row);
+            contains = key != null && StoredSetKeysOf(collection, row, member, ctx).Contains(key);
             return true;
         }
 

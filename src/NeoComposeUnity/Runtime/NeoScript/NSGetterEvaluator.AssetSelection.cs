@@ -13,7 +13,7 @@ namespace NeoCompose.Runtime.NeoScript
         // scalar supplied by the caller. Keep one answer per script function.
         internal sealed class AssetSelection
         {
-            private static readonly AssetSelection None = new();
+            internal static readonly AssetSelection Unanalyzed = new();
             private Instruction[]? source;
             private KeyOfPointer? list;
             private Pointer? argument;
@@ -21,7 +21,7 @@ namespace NeoCompose.Runtime.NeoScript
             private object? table, key, answer;
             private int epoch;
 
-            internal static AssetSelection Analyze(FunctionWithReturnType action)
+            internal static AssetSelection? Analyze(FunctionWithReturnType action)
             {
                 var instructions = action.instructions;
                 if (instructions.Length == 2 && instructions[0] is ForEachInstruction early)
@@ -39,7 +39,7 @@ namespace NeoCompose.Runtime.NeoScript
                     { bindings: null, operatorValue: "=", target.pointer: VariablePointer lhs, pointer: VariablePointer rhs }
                     || rhs.variableId != loop.binding.id || lhs.variableId != init.variable.id
                     || instructions[2] is not ReturnInstruction { pointer: VariablePointer returned } || returned.variableId != lhs.variableId)
-                    return None;
+                    return null;
                 string item = loop.binding.id;
                 string best = lhs.variableId;
                 var plan = new AssetSelection { source = instructions, list = collection };
@@ -68,12 +68,12 @@ namespace NeoCompose.Runtime.NeoScript
                 while (first is OperationPointer { operation: BooleanOperation operation })
                     first = operation.expression.condition.operand1;
                 return NeoScriptIrWalker.AnyPointer(instructions, Inspect) || plan.argument == null || first != plan.argument
-                    ? None : plan;
+                    ? null : plan;
             }
 
             // Only a result returned inside the loop depends exclusively
             // on the matching row. The fallback is arbitrary script.
-            private static AssetSelection Lookup(Instruction[] instructions, ForEachInstruction loop)
+            private static AssetSelection? Lookup(Instruction[] instructions, ForEachInstruction loop)
             {
                 if (loop.collectionTypeInfo.type != MemberKind.List
                     || loop.collectionPointer is not KeyOfPointer collection || !Stored(collection)
@@ -85,9 +85,9 @@ namespace NeoCompose.Runtime.NeoScript
                     || test.branches[0].instructions.Length != 1
                     || test.branches[0].instructions[0] is not ReturnInstruction { pointer: KeyOfPointer output }
                     || !Column(field) || !Column(output))
-                    return None;
+                    return null;
                 var plan = new AssetSelection { source = instructions, list = collection, argument = arg };
-                return plan.AssetColumn(field) && plan.AssetColumn(output) ? plan : None;
+                return plan.AssetColumn(field) && plan.AssetColumn(output) ? plan : null;
 
                 bool Column(KeyOfPointer field) => field.keyOf.pointer is VariablePointer r && r.variableId == loop.binding.id
                     && Stored(field) && field.keyOf.resolvedMembers!.entry?.member is Json.EnumMember or Json.IntMember or Json.FloatMember;
