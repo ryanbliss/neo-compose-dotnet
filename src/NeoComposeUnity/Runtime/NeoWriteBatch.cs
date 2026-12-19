@@ -79,6 +79,7 @@ namespace NeoCompose.Runtime
         }
 
         private int staging;
+        private List<string>? stagedDuringMutation;
         // Values inserted during this held batch are not row aliases until the
         // whole owning graph commits. Reusing one must publish that graph first.
         private Dictionary<object, Attachment>? pendingAttachments;
@@ -476,7 +477,11 @@ namespace NeoCompose.Runtime
         // TakeLeaves already cleared its ids and rotated its row stamp.
         private bool reusableLeaves = true;
 
-        private bool touchesGridRow;
+        // Rows can publish separately. A placement needs the whole plan
+        // and its collections. Only the collection set survives TakeRows.
+        private NeoClient.GridSet rowGrids;
+        private NeoClient.GridSet collectionGrids;
+        private NeoClient.GridSet placements;
         private List<HeldLeaf>? leaves;
         // A longer run stages into the plan, which finds a row by its id.
         private const int MaxHeldLeaves = 8;
@@ -486,7 +491,7 @@ namespace NeoCompose.Runtime
         internal void ResumeLeaves()
         {
             plan.Rebase();
-            GridDependent = false;
+            collectionGrids = default;
         }
 
         internal readonly struct HeldLeaf
@@ -526,9 +531,7 @@ namespace NeoCompose.Runtime
             }
             NSGetterEvaluator.InvalidateStoredEquality(plan.Client, ownership, row.id, row);
             leaves ??= new List<HeldLeaf>();
-            bool restaged = staged!.Contains(row.id);
-            Touch(row.id);
-            if (restaged)
+            if (!Touch(row.id))
             {
                 for (int i = 0; i < leaves.Count; i++)
                 {
@@ -569,16 +572,21 @@ namespace NeoCompose.Runtime
             return false;
         }
 
-        internal bool AffectsGrid => GridDependent || HasPlacement || GridNeedsRows();
+        internal bool AffectsGrid => !rowGrids.Empty || !collectionGrids.Empty || HasPlacement;
+        internal bool HasPlacement => !placements.Empty;
 
-        internal bool HasPlacement => plan.PlacementGridId != null || plan.ObjectInsertion != null;
+        internal void Placed()
+        {
+            if ((plan.PlacementGridId ?? plan.ObjectInsertion?.gridId) is { } id)
+                placements = placements.With(id);
+        }
 
         internal bool ChangesOwnership => HasCollections || HasReleases || HasAttachments || planRead && !plan.StagesOnlyLeaves;
 
         internal void ObserveContainer(string? id)
         {
-            if (id != null && plan.Client.HasGridInput(id))
-                GridDependent = true;
+            if (id != null && ReferenceEquals(this, plan.Client.PendingScriptWrites))
+                collectionGrids = plan.Client.IncludeGridInputs(collectionGrids, id);
         }
 
         private void StageHeldLeaves()
@@ -598,7 +606,7 @@ namespace NeoCompose.Runtime
             leaves = null;
             staged!.Clear();
             ResetRowMarks();
-            touchesGridRow = false;
+            rowGrids = default;
         }
 
         /// <summary>Keeps a committed <see cref="TakeLeaves"/> list for the next leaves.</summary>
@@ -608,10 +616,6 @@ namespace NeoCompose.Runtime
             leaves ??= committed;
         }
 
-        // A layer that has not been built observes the rows it actually
-        // reads. A built layer only needs a barrier for its indexed inputs.
-        internal bool GridNeedsRows() => touchesGridRow;
-
         internal bool IsStaging => staging != 0;
 
         internal bool HasCollections => collections.Count != 0;
@@ -619,21 +623,31 @@ namespace NeoCompose.Runtime
         internal bool HasAttachments => pendingAttachments is { Count: > 0 };
 
         /// <summary>Whether the grid's built layer indexes read a pending collection.</summary>
-        internal bool GridDependent
+        internal bool NeedsCollections(string? gridId) =>
+            gridId == null ? !collectionGrids.Empty : collectionGrids.Contains(gridId);
+
+        internal void ObserveNewGridInput(string id, NeoTileGridLookupCache grid)
         {
-            get; private set;
+            if (!MayContain(id))
+                return;
+            string gridId = grid.Primitive.GridValueId;
+            if (HasCollection(id))
+                collectionGrids = collectionGrids.With(gridId);
+            if (staged!.Contains(id))
+                rowGrids = rowGrids.With(gridId);
         }
 
-        internal void ObserveNewGridInput(string id)
-        {
-            if (Touches(id))
-                GridDependent = true;
-        }
+        internal bool Affects(string gridId) =>
+            placements.Contains(gridId) || rowGrids.Contains(gridId) || collectionGrids.Contains(gridId);
 
         /// <summary>Runs one mutation. One that throws leaves the batch as it was.</summary>
         internal void Stage(Action<NeoWriteBatch> mutate)
         {
             NeoWritePlan.Checkpoint checkpoint = Plan.Open();
+            int touchedCount = stagedDuringMutation?.Count ?? 0;
+            var priorRows = rowGrids;
+            var priorCollections = collectionGrids;
+            var priorPlacements = placements;
             int attachmentCount = attachmentJournal?.Count ?? 0;
             int callbackCount = attachmentCallbacks?.Count ?? 0;
             int collectionCount = collectionRollbacks?.Count ?? 0;
@@ -647,6 +661,21 @@ namespace NeoCompose.Runtime
             catch
             {
                 Plan.Rollback(checkpoint);
+                if (stagedDuringMutation != null)
+                {
+                    // A retry must register these rows as new grid inputs.
+                    for (int i = touchedCount; i < stagedDuringMutation.Count; i++)
+                    {
+                        string id = stagedDuringMutation[i];
+                        staged!.Remove(id);
+                        if (plan.Client.ExistingValueNode(id) is { } node && node.pendingBatch == stamp)
+                            node.pendingBatch = 0;
+                    }
+                    stagedDuringMutation.RemoveRange(touchedCount, stagedDuringMutation.Count - touchedCount);
+                }
+                rowGrids = priorRows;
+                collectionGrids = priorCollections;
+                placements = priorPlacements;
                 if (releases is not null && releases.Count > releaseCount)
                     releases.RemoveRange(releaseCount, releases.Count - releaseCount);
                 if (collectionRollbacks is not null)
@@ -674,7 +703,10 @@ namespace NeoCompose.Runtime
             {
                 staging--;
                 if (staging == 0)
+                {
+                    stagedDuringMutation?.Clear();
                     collectionRollbacks?.Clear();
+                }
             }
             Plan.Close();
         }
@@ -684,15 +716,20 @@ namespace NeoCompose.Runtime
         /// and forgets the getters that read it: a memo hit reads nothing,
         /// so it can't commit the batch the way the reads it replaces would.
         /// </summary>
-        internal void Touch(string id)
+        internal bool Touch(string id)
         {
-            if (staged!.Add(id))
+            bool added = staged!.Add(id);
+            if (added)
             {
+                if (staging != 0)
+                    (stagedDuringMutation ??= new()).Add(id);
                 Include(id, 0);
                 MarkPending(id, collection: false);
-                touchesGridRow |= plan.Client.HasGridInput(id);
+                if (ReferenceEquals(this, plan.Client.PendingScriptWrites))
+                    rowGrids = plan.Client.IncludeGridInputs(rowGrids, id);
             }
             plan.Client.InvalidateGetterMemoForRow(id);
+            return added;
         }
 
         private void MarkPending(string id, bool collection)
@@ -775,16 +812,11 @@ namespace NeoCompose.Runtime
         {
             collections.Add((ownership, id), collection);
             Include(id, Words);
-            bool previousGrid = GridDependent;
             if (staging != 0)
-                (collectionRollbacks ??= new()).Add(() =>
-                {
-                    Discard(ownership, id);
-                    GridDependent = previousGrid;
-                });
+                (collectionRollbacks ??= new()).Add(() => Discard(ownership, id));
             if (held)
                 MarkPending(id, collection: true);
-            GridDependent = GridDependent || Plan.Client.HasGridInput(id);
+            ObserveContainer(id);
         }
 
         /// <summary>The ids of the pending collections.</summary>
@@ -874,8 +906,9 @@ namespace NeoCompose.Runtime
             if (taken.Rows.Count == 0 && taken.Bindings.Count == 0 && taken.ListenerEntries?.Count is not > 0)
                 return null;
             plan = new NeoWritePlan(taken.Client) { HeldBy = this };
+            placements = default;
             planRead = false;
-            touchesGridRow = false;
+            rowGrids = default;
             staged = new HashSet<string>(StringComparer.Ordinal);
             ResetRowMarks();
             return taken;
@@ -1247,6 +1280,7 @@ namespace NeoCompose.Runtime
             private HashSet<string>? members;
             // A value Set's entry ids by P108 key, built on the first lookup.
             private NeoSetEntryIndex? setEntries;
+            private bool useStoredKeys;
             private Member? setEntryMember;
             private NeoWritePlan? setPlan;
             private NSGetterEvaluator.StoredEqualityIndex? equalityIndex;
@@ -1254,21 +1288,52 @@ namespace NeoCompose.Runtime
             private object? equalityCandidate;
             private int equalityCandidateHash;
 
-            internal string? FindEqualityEntry(object? candidate, Member member, TypeBinding type, NeoWritePlan plan, NSGetterEvaluator.Context ctx)
+            // Pending Contains, Add and Remove share a single choice of key.
+            // Primitive values have the same equality as their stored keys.
+            // Reuse the client index across transactions instead of serializing
+            // every existing element on the first probe of each batch.
+            internal string? FindSetEntry(object? candidate, Member member, NeoWritePlan plan,
+                NSGetterEvaluator.Context ctx, string? referenceId, Member? declaration)
+            {
+                if (useStoredKeys)
+                    return FindStoredEntry(candidate, member, plan, ctx, referenceId);
+                if (equalityIndex is not { Valid: true })
+                    equalityIndex = NSGetterEvaluator.CachedStoredEquality(ctx.client, Ownership, Row.id);
+                if (equalityIndex == null)
+                {
+                    TypeBinding type;
+                    if (member is BoolMember or IntMember or StringMember { Format: NeoStringFormatKind.Plain })
+                        type = TypeBinding.Closed(new TypeHead(member.kind, member.Requirement == NeoMemberRequirementKind.Required));
+                    else
+                    {
+                        type = NeoTypeBindings.FromTypeInfo(NeoNSFunctionRuntime.TypeInfoFromBindingMember(
+                            ctx.client, member, NeoScriptExecutor.CollectionRowEnv(ctx.client, Row, CollectionMember ?? declaration),
+                            new HashSet<string>()));
+                        if (!NSGetterEvaluator.SetDecidesByEquality(Row, type, ctx))
+                        {
+                            useStoredKeys = true;
+                            return FindStoredEntry(candidate, member, plan, ctx, referenceId);
+                        }
+                    }
+                    equalityIndex = BuildSetIndex(member, type, plan, ctx);
+                }
+                equalityPlan = plan;
+                string? found = equalityIndex.Find(candidate);
+                equalityCandidate = candidate;
+                equalityCandidateHash = equalityIndex.ProbeHash;
+                return found;
+            }
+
+            private NSGetterEvaluator.StoredEqualityIndex BuildSetIndex(Member member, TypeBinding type,
+                NeoWritePlan plan, NSGetterEvaluator.Context ctx)
             {
                 IEnumerable<string> Entries()
                 {
                     for (int i = 0; i < Count; i++)
                         yield return this[i];
                 }
-                if (equalityIndex is null || !equalityIndex.Valid)
-                    equalityIndex = NSGetterEvaluator.GetStoredEqualityIndex(Row, type, Ownership, ctx, Entries(),
-                        id => plan.TryGet(Ownership, id, out MemberValue? row) ? NSGetterEvaluator.UnwrapRow(row!, ctx, Ownership, member) : null);
-                equalityPlan = plan;
-                string? found = equalityIndex.Find(candidate);
-                equalityCandidate = candidate;
-                equalityCandidateHash = equalityIndex.ProbeHash;
-                return found;
+                return NSGetterEvaluator.GetStoredEqualityIndex(Row, type, Ownership, ctx, Entries(),
+                    id => plan.TryGet(Ownership, id, out MemberValue? row) ? NSGetterEvaluator.UnwrapRow(row!, ctx, Ownership, member) : null);
             }
 
             internal PendingList(ArrayMemberValue row, NeoValueOwnership ownership, object? target) : base(row, ownership, target)
@@ -1375,11 +1440,22 @@ namespace NeoCompose.Runtime
             /// The id of the value Set entry whose P108 key is <paramref name="key"/>,
             /// through a map built once and kept with the list's changes.
             /// </summary>
-            internal string? FindSetEntry(string key, Member entryMember, NeoWritePlan plan)
+            // A lookup selects existing ids, so its writes have no preceding
+            // equality probe. Index the selected rows by their own keys.
+            internal string? FindStoredEntry(object? candidate, Member member, NeoWritePlan plan,
+                NSGetterEvaluator.Context ctx, string? referenceId = null)
             {
+                if (member is ClassMember)
+                {
+                    // Membership alone must never attach a temporary.
+                    if (referenceId == null && candidate != null)
+                        referenceId = NSGetterEvaluator.ReferenceKeyOf(candidate, ctx) as string;
+                    return referenceId is not null && Contains(referenceId) ? referenceId : null;
+                }
+                string key = NSGetterEvaluator.StoredSetProbeKey(member, candidate, ctx, Row);
                 if (setEntries is null)
                 {
-                    setEntryMember = entryMember;
+                    setEntryMember = member;
                     setPlan = plan;
                     setEntries = new NeoSetEntryIndex(Count);
                     for (int index = 0; index < Count; index++)
@@ -1483,8 +1559,13 @@ namespace NeoCompose.Runtime
             }
 
             /// <summary>Empties the list, returning the ids it held.</summary>
-            internal string[] Clear(NeoTimestamp now)
+            internal string[] Clear(NeoTimestamp now, NeoWritePlan? setPlan = null)
             {
+                if (setPlan != null && equalityIndex is not { Valid: true })
+                {
+                    equalityIndex = NSGetterEvaluator.CachedStoredEquality(setPlan.Client, Ownership, Row.id);
+                    equalityPlan = setPlan;
+                }
                 var cleared = ordered is null ? new string[Count] : ordered.Snapshot();
                 if (ordered is null)
                     Array.Copy(ids, cleared, Count);
@@ -1610,17 +1691,13 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// The batch a NeoScript mutation of collection <paramref name="rowId"/>
-        /// stages into, opened on first use; null when it must commit alone.
-        /// Replays and candidate reads see only what one plan stages, and a
-        /// virtual row's write replays its expansion, which reads may not lag.
+        /// A virtual default and its stored override use the same pending
+        /// collection. Changing its entries never changes constructor inputs
+        /// (see RequiresExpansion). Only a construction boundary needs replay.
         /// </summary>
-        internal NeoWriteBatch? ScriptWriteBatch(string rowId, bool unordered = false)
-        {
-            if (!CanHoldScriptWrites || !unordered && (TryVirtualValue(rowId, out _) || TryFootprintRoot(rowId, out _)))
-                return null;
-            return HoldScriptWrites();
-        }
+        internal NeoWriteBatch? ScriptWriteBatch(string rowId) =>
+            CanHoldScriptWrites && !virtualFootprintByRoot.ContainsKey(rowId) && !nestedReplayBoundaries.ContainsKey(rowId)
+                ? HoldScriptWrites() : null;
 
         private bool CanHoldScriptWrites => InScriptWrites && CanStageWrites;
 
@@ -1822,13 +1899,13 @@ namespace NeoCompose.Runtime
         /// collections only when a built layer index read one. A layer not
         /// yet built reads, and so commits, what it needs as it builds.
         /// </summary>
-        internal void CommitScriptWritesForGrid()
+        internal void CommitScriptWritesForGrid(string? gridId = null)
         {
-            if (CommittableScriptWrites is not { } batch)
+            if (CommittableScriptWrites is not { AffectsGrid: true } batch || gridId != null && !batch.Affects(gridId))
                 return;
-            if (batch.GridDependent || batch.HasPlacement)
+            if (batch.HasPlacement || batch.NeedsCollections(gridId))
                 CommitScriptWrites();
-            else if (batch.GridNeedsRows())
+            else
                 CommitScriptRows();
         }
 

@@ -545,6 +545,62 @@ namespace NeoCompose.Tests
                 configure?.Invoke(data);
             });
 
+        [Test]
+        public void OuterGetterWatchingAListResultTracksItsSelectedEntry()
+        {
+            var listType = new CollectionTypeInfo { type = MemberKind.List, entryTypeInfo = IntType(), required = true };
+            using var fixture = ScoresFixture(listType, data =>
+            {
+                var list = new CallGetterPointer
+                {
+                    type = PointerKind.CallGetter,
+                    memberId = "member-all-scores",
+                    receiver = CallReceiver.Instance(This()),
+                };
+                var read = KeyOf(list, "unused");
+                read.keyOf.key = Literal(0);
+                data.members["first-score"] = Getter("first-score", "FirstScore", read);
+                data.classes["class-watcher"].schema["FirstScore"] = "first-score";
+            });
+            using var node = new NeoMemberClassWritable(fixture.client, "member-watcher", "value-watcher", NeoValueOwnership.Save);
+            using var view = new GetterWatchView(fixture.client, node);
+            var heard = new List<int>();
+            using var watch = view.Watch("FirstScore", heard.Add);
+            Assert.IsTrue(fixture.client.TryGetMember("member-score", out JsonMember? score));
+            Assert.IsTrue(fixture.client.TryWriteLeaf(NeoValueOwnership.Save,
+                new NumberMemberValue { id = "score-0", value = 5, containerId = "value-scores" }, score!, "value"));
+            CollectionAssert.AreEqual(new[] { 5 }, heard);
+        }
+
+        [Test]
+        public void StoredFieldCaptureSeesTheCandidateWithoutReplacingTheCommittedGetter()
+        {
+            using var fixture = Build();
+            var client = fixture.client;
+            using var watcher = new NeoMemberClassWritable(client, "member-watcher", "value-watcher", NeoValueOwnership.Save);
+            var getter = watcher.Get<NeoMemberNSProperty>("Sum");
+            int Sum() => Convert.ToInt32(getter.Compute("value-watcher").value);
+            Assert.AreEqual(0, Sum());
+            var plan = new NeoWritePlan(client);
+            plan.Set(NeoValueOwnership.Save, Number("watcher-left", 42));
+            using (client.ReadCandidate(plan))
+            {
+                var outer = client.BeginGetterReadCapture();
+                int result = Sum();
+                var capture = client.EndGetterReadCapture(outer);
+                try
+                {
+                    Assert.AreEqual(42, result);
+                    Assert.IsTrue(capture.reads?.Contains("watcher-left"));
+                }
+                finally
+                {
+                    client.RecycleGetterCapture(capture);
+                }
+            }
+            Assert.AreEqual(0, Sum());
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void ClearingAnEmptyListPreservesItsGetterAndSeesPendingAdds(bool emptyDefault)

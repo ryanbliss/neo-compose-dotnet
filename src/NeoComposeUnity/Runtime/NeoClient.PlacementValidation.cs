@@ -642,6 +642,34 @@ namespace NeoCompose.Runtime
             return true;
         }
 
+        // Publication reports a change of store for every moved default.
+        // Placement validates the moved root and explicit edits in plan.Rows.
+        // RehomeVirtualExpansion retains the very same default rows and edges.
+        private void EnqueuePlacementDefaults(CandidateReplay replay, Queue<string> pending, ICollection<string>? copied)
+        {
+            if (replay.FreshVariant)
+            {
+                // A new instance has its own id namespace and no previous
+                // parents. Start at each world owner, which reads its complete
+                // geometry, instead of climbing back from every default field.
+                // An untyped object can still be a grid through its declaration.
+                foreach (var pair in replay.Expansions)
+                    if (pair.Value.WorldDefaults is { } seeds)
+                        foreach (string id in seeds)
+                            pending.Enqueue(id);
+                return;
+            }
+            foreach (string id in replay.ChangedDefaults ?? CompareDefaults(replay))
+            {
+                if (copied?.Contains(id) == true)
+                    continue;
+                if (replay.RehomedRoots.Count != 0 && rowIndex.TryGetValue(id, out var slot)
+                    && ReferenceEquals(slot.row, replay.Values[id]))
+                    continue;
+                pending.Enqueue(id);
+            }
+        }
+
         private void ValidateWritePlan(NeoWritePlan plan, WriteValidationScratch scratch)
         {
             if (plan.ObjectInsertion is null && TryValidateCachedObjectRemoval(plan))
@@ -669,9 +697,7 @@ namespace NeoCompose.Runtime
                 if (binding.Value.valueId is not null)
                     pending.Enqueue(binding.Value.valueId);
             if (candidateReplay is { } replay)
-                foreach (string id in replay.ChangedDefaults ?? CompareDefaults(replay))
-                    if (copied?.Contains(id) != true)
-                        pending.Enqueue(id);
+                EnqueuePlacementDefaults(replay, pending, copied);
             HashSet<string> visited = scratch.visited;
             HashSet<string> grids = scratch.grids;
             HashSet<string> tiles = scratch.tiles;

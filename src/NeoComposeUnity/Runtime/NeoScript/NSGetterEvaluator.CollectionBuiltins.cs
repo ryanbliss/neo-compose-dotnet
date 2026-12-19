@@ -19,19 +19,30 @@ namespace NeoCompose.Runtime.NeoScript
             object? collection = info.target.pointer is KeyOfPointer key
                 ? EvaluateKeyOf(key, owner, scope, ctx)
                 : EvalPointer(info.target.pointer, scope, ctx);
-            var args = new object?[info.args.Length];
-            for (int i = 0; i < args.Length; i++)
+            WriteTarget? localOut = null;
+            var args = NeoArgumentArrays.Rent(info.args.Length);
+            try
             {
-                args[i] = info.op == "TryAdd" && i == 1 || info.op == "Add" && i == 0
-                    ? EvaluateCollectionInsertionArgument(info.args[i], CollectionEntryTypeOf(info.target.typeInfo)!, scope, ctx)
-                    : EvalPointer(info.args[i], scope, ctx);
+                for (int i = 0; i < args.Length; i++)
+                {
+                    if (i == 1 && info.op is "TryGetValue" or "Remove" && info.args[i] is OutPointer output)
+                        args[i] = NeoScriptExecutor.PrepareImmediateOut(output, scope, ctx, out localOut);
+                    else if (info.op == "TryAdd" && i == 1 || info.op == "Add" && i == 0)
+                        args[i] = EvaluateCollectionInsertionArgument(info.args[i], CollectionEntryTypeOf(info.target.typeInfo)!, scope, ctx);
+                    else
+                        args[i] = EvalPointer(info.args[i], scope, ctx);
+                }
+                return CollectionBuiltin(info.op, collection, info.target.typeInfo, args, scope, ctx,
+                    info.destination ?? info.target, info.reference, owner, localOut);
             }
-            return CollectionBuiltin(info.op, collection, info.target.typeInfo, args, scope, ctx,
-                info.destination ?? info.target, info.reference, owner);
+            finally
+            {
+                NeoArgumentArrays.Return(args);
+            }
         }
 
         internal static object? CollectionBuiltin(string op, object? collection, TypeInfo type, object?[] args,
-            NeoScriptScope scope, Context ctx, WriteTarget? target = null, bool reference = false, object? owner = null)
+            NeoScriptScope scope, Context ctx, WriteTarget? target = null, bool reference = false, object? owner = null, WriteTarget? localOut = null)
         {
             collection = DeclaredRuntimeSet(collection, type, ctx);
             if (collection is null)
@@ -40,7 +51,7 @@ namespace NeoCompose.Runtime.NeoScript
                 ?? throw new NSGetterRuntimeError($"{op} requires a collection entry type."), ctx);
             target ??= new WriteTarget { typeInfo = type, writability = WritabilityKind.Runtime };
             if (type.type == MemberKind.Dictionary)
-                return DictionaryBuiltin(op, collection, entry, args, scope, ctx, target, owner);
+                return DictionaryBuiltin(op, collection, entry, args, scope, ctx, target, owner, localOut);
 
             bool Change(string mutation, object? value)
             {
@@ -58,7 +69,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (op == "TryGetValue")
             {
                 bool found = SetLookup(collection, CoerceNumericBinding(args[0], entry, op, ctx), entry, ctx, out object? held);
-                ((NeoOutReference)args[1]!).Write(found ? held : DefaultOf(entry, ctx.client));
+                NeoScriptExecutor.AssignImmediateOut(localOut, (NeoOutReference?)args[1], found ? held : DefaultOf(entry, ctx.client), scope, ctx);
                 return Box(found);
             }
             if (op == "CopyTo")
@@ -256,7 +267,7 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         private static object? DictionaryBuiltin(string op, object collection, TypeInfo entry, object?[] args,
-            NeoScriptScope scope, Context ctx, WriteTarget target, object? owner)
+            NeoScriptScope scope, Context ctx, WriteTarget target, object? owner, WriteTarget? localOut)
         {
             object? key = args[0];
             if (key is null)
@@ -321,7 +332,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return args.Length == 2 ? CoerceNumericBinding(args[1], entry, op, ctx) : DefaultOf(entry, ctx.client);
             }
             if (op == "TryGetValue" || op == "Remove" && args.Length == 2)
-                ((NeoOutReference)args[1]!).Write(found ? value : DefaultOf(entry, ctx.client));
+                NeoScriptExecutor.AssignImmediateOut(localOut, (NeoOutReference?)args[1], found ? value : DefaultOf(entry, ctx.client), scope, ctx);
             return Box(found);
         }
 

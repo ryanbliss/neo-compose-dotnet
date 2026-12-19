@@ -324,7 +324,6 @@ namespace NeoCompose.Runtime
         private void BeginWorldWrites()
         {
             HoldGetterChanges();
-            rowIndex.BeginSession();
             worldDepth++;
         }
 

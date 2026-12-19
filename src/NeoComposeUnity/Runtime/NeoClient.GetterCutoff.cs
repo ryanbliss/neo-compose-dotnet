@@ -308,12 +308,11 @@ namespace NeoCompose.Runtime
             ReleaseReplay(entry);
             entry.deps = deps;
             entry.replayStale = deps != null;
-            entry.dependsOnGrid = false;
             if (deps == null)
                 return;
             foreach (var edge in deps)
             {
-                entry.dependsOnGrid |= edge.entry.readsGrid;
+                entry.grids = entry.grids.Union(edge.entry.grids);
                 AddDependent(edge.entry, entry);
             }
         }
@@ -442,7 +441,7 @@ namespace NeoCompose.Runtime
             // verification back here: answer a miss, and the reader evaluates.
             if (entry.verifying)
                 return false;
-            bool gainedGrid = false;
+            GridSet grids = entry.gridReads?.IndexedGrids ?? default;
             List<DependencyEdge>? deps = entry.deps;
             if (deps is not null)
             {
@@ -454,7 +453,7 @@ namespace NeoCompose.Runtime
                         DependencyEdge edge = deps[i];
                         if (edge.StillCurrent)
                         {
-                            gainedGrid |= edge.entry.readsGrid;
+                            grids = grids.Union(edge.entry.grids);
                             continue;
                         }
                         // A fresh list or constructed object has no cheap equality
@@ -469,7 +468,7 @@ namespace NeoCompose.Runtime
                                 ForgetSuspect(entry);
                                 return false;
                             }
-                            gainedGrid |= source.readsGrid;
+                            grids = grids.Union(source.grids);
                             continue;
                         }
                         GetterMemoEntry? current = CurrentDependency(edge.entry);
@@ -481,7 +480,7 @@ namespace NeoCompose.Runtime
                         if (!ReferenceEquals(edge.entry, current))
                             AddDependent(current, entry);
                         edge.entry = current;
-                        gainedGrid |= current.readsGrid;
+                        grids = grids.Union(current.grids);
                     }
                 }
                 finally
@@ -498,7 +497,7 @@ namespace NeoCompose.Runtime
             entry.replayStale = true;
             // A pending grid change must block even direct readers as soon
             // as an input first starts querying a grid.
-            entry.dependsOnGrid |= gainedGrid;
+            entry.grids = grids;
             return true;
         }
 

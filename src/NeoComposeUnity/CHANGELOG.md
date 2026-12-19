@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.100.2] - 2026-12-19
+
+- Grid queries leave writes to unrelated grids pending. Scripts can batch edits to collections inherited from constructor defaults.
+- Moving an instance validates its placement without revisiting every unchanged default. Scripts can read and override sparse defaults without allocating a second row handle.
+- Repeated spawns can reuse variant definitions with private defaults. Grid imports and constructor checks share a class hierarchy index.
+- Stored sets reuse their equality index for primitive keys across transactions. Editing a virtual field leaves other parents’ field caches intact.
+- Synchronous loops reuse their caller’s temporary lifetime. Synchronous setters reuse the caller’s execution context. Nested collection getters share dependencies, and dictionary reads reuse the key index while keeping each result independently editable.
+
 ## [0.100.1] - 2026-12-19
 
 - Scripts can read pending scalar edits and stage layer transfers until an observer needs the result. Unrelated grid reads leave the transaction open.

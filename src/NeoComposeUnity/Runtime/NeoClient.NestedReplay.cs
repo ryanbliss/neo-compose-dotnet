@@ -74,7 +74,7 @@ namespace NeoCompose.Runtime
                 TryGetReplayReference(id, out MemberValue? row, ownership);
                 return row;
             }
-            return ReadValue(ownership, id, ref node);
+            return ReadScriptRow(ownership, id, ref node);
         }
 
         // Every stored-member read calls this; only a replay records.

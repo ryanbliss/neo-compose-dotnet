@@ -231,6 +231,62 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
             return table;
         }
 
+        // A memoized dictionary has stable keys but resolves its values
+        // in each caller's context. Never retain the caller or its comparer.
+        internal bool CanShareKeys => Kind == NeoHashTableKind.Dictionary && count != 0
+            && freeCount == 0 && links == null && buckets != null;
+
+        internal sealed class KeyIndex
+        {
+            private readonly int[] buckets;
+            private readonly int[] hashes;
+            private readonly int[] next;
+            private readonly TKey[] keys;
+            private readonly int count;
+
+            internal KeyIndex(NeoHashTable<TKey, TValue> source)
+            {
+                if (!source.CanShareKeys)
+                    throw new InvalidOperationException("Only a dense dictionary can share its key index.");
+                buckets = source.buckets!;
+                hashes = source.hashCodes;
+                next = source.nexts;
+                keys = source.keyAt;
+                count = source.count;
+                source.sharedKeys = true;
+            }
+
+            internal int Capacity => keys.Length;
+
+            internal NeoHashTable<TKey, TValue> Bind(IEqualityComparer<TKey> comparer, Func<TKey, string> text, TValue[] values)
+            {
+                if (values.Length != Capacity)
+                    throw new ArgumentException("Value storage must match the key index.", nameof(values));
+                return new NeoHashTable<TKey, TValue>(comparer, NeoHashTableKind.Dictionary, keyText: text)
+                {
+                    buckets = this.buckets,
+                    hashCodes = hashes,
+                    nexts = next,
+                    keyAt = keys,
+                    count = this.count,
+                    Insertions = this.count,
+                    valueAt = values,
+                    sharedKeys = true,
+                };
+            }
+        }
+
+        private bool sharedKeys;
+
+        private void OwnKeys()
+        {
+            buckets = (int[])buckets!.Clone();
+            hashCodes = (int[])hashCodes.Clone();
+            nexts = (int[])nexts.Clone();
+            keyAt = (TKey[])keyAt.Clone();
+            sharedKeys = false;
+        }
+
         /// <summary>Projects values without invoking the key comparer again.</summary>
         internal NeoHashTable<TKey, TResult> MapValues<TResult>(Func<TValue, TResult> project, NeoHashTableKind kind)
         {
@@ -318,6 +374,11 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
                 }
                 i = nexts[i];
             }
+            if (sharedKeys && count < nexts.Length)
+            {
+                OwnKeys();
+                table = buckets!;
+            }
             int index;
             if (freeCount > 0)
             {
@@ -378,6 +439,8 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
             {
                 if (hashCodes[i] == hashCode && Comparer.Equals(keyAt[i], key))
                 {
+                    if (sharedKeys)
+                        OwnKeys();
                     if (last < 0)
                         buckets[bucket] = nexts[i] + 1;
                     else
@@ -421,6 +484,12 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
             links = null;
             if (cleared == 0)
                 return;
+            if (sharedKeys)
+            {
+                Initialize(nexts.Length);
+                count = 0;
+                return;
+            }
             Array.Clear(buckets!, 0, buckets!.Length);
             count = 0;
             freeList = -1;
@@ -465,6 +534,7 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
 
         private void Initialize(int capacity)
         {
+            sharedKeys = false;
             int size = NeoHashPrimes.GetPrime(capacity);
             buckets = new int[size];
             hashCodes = new int[size];
@@ -476,6 +546,7 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
 
         private void Resize(int newSize)
         {
+            sharedKeys = false;
             Array.Resize(ref hashCodes, newSize);
             Array.Resize(ref nexts, newSize);
             if (links != null)

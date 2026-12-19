@@ -125,7 +125,6 @@ namespace NeoCompose.Runtime
             internal List<object?>? sequenceValues;
             internal HashSet<string>? sequenceRows;
             internal HashSet<GridRead>? sequenceGridReads;
-            internal HashSet<string>? sequenceGrids;
             // A getter with tracked dependencies can itself be a node. `reads` then holds
             // only the rows it read itself (its index set), and replayReads
             // every row, for enclosing captures that fold.
@@ -140,7 +139,7 @@ namespace NeoCompose.Runtime
             // fresh evaluation can invalidate a reader of an opaque result.
             internal long evaluationId;
             internal bool replayStale;
-            internal bool dependsOnGrid;
+            internal GridSet grids;
             internal long visitedInReplay;
             internal int depGeneration;
             internal bool suspect;
@@ -150,7 +149,7 @@ namespace NeoCompose.Runtime
             // An entry that read a grid answers only while no grid change is
             // pending: a write can move the grid's indexes before the change
             // that names the cells it moved.
-            public bool readsGrid => gridReads is not null || dependsOnGrid;
+            public bool readsGrid => !grids.Empty;
 
             internal void ForgetResult()
             {
@@ -227,12 +226,9 @@ namespace NeoCompose.Runtime
         // Open while a write has changed a grid's indexes but not yet
         // published the change that forgets the getters that read them.
         private int gridChangesPending;
-        private IdBuffer? currentGetterReadCapture;
-        private IdBuffer? getterReadCapture
-        {
-            get => currentGetterReadCapture;
-            set => SetReadScope(ref currentGetterReadCapture, value);
-        }
+        // Getter dependencies are collected at consumption (NoteRowRead), separate
+        // from value lookup. Looking up a row alone does not consume its fields.
+        private IdBuffer? getterReadCapture;
         // Opened by a capture's first grid read.
         private GridReadBuffer? getterGridReadCapture;
         private HashSet<string>? getterConstructedRows;
@@ -693,20 +689,24 @@ namespace NeoCompose.Runtime
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void NoteRowRead(MemberValue row, NeoValueNode? node)
         {
-            if (readScopes == 0)
+            if (readScopes == 0 && getterReadCapture == null)
                 return;
             if (node?.id != row.id)
                 node = null;
-            if (RequiresObservation(row.id, node))
+            if (RequiresObservation(row.id, node) || NeedsGetterRead(node))
                 ObserveRow(row.id, node, row);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void NoteRowRead(string id, NeoValueNode? node = null)
         {
-            if (RequiresObservation(id, node))
+            if (RequiresObservation(id, node) || NeedsGetterRead(node))
                 ObserveRow(id, node, null);
         }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private bool NeedsGetterRead(NeoValueNode? node) =>
+            getterReadCapture != null && (node == null || node.capturedIn != getterCaptureId);
 
         private void ObserveRow(string id, NeoValueNode? node, MemberValue? row)
         {
@@ -777,16 +777,19 @@ namespace NeoCompose.Runtime
 
         private void ReplayObservedGetterReads(GetterMemoEntry entry)
         {
-            if (entry.replayStale && ActiveSequenceOwners != null)
-                RefreshReplay(entry);
-            if (ActiveSequenceOwners is not null)
+            if (ActiveSequenceOwners is { } owners)
             {
-                if ((entry.replayReads ?? entry.reads) is { } sequenceReads)
-                    for (int i = 0; i < sequenceReads.Count; i++)
-                        NoteSequenceRow(sequenceReads.items[i]);
-                if ((entry.replayGridReads ?? entry.gridReads) is { } sequenceGrid)
-                    for (int i = 0; i < sequenceGrid.Count; i++)
-                        NoteSequenceGrid(sequenceGrid[i]);
+                if (entry.replayStale)
+                    RefreshReplay(entry);
+                // A memo replay cannot run user code between individual reads.
+                // Check the owning generation once for the whole dependency set.
+                for (int i = 0; i < owners.Count; i++)
+                {
+                    var group = owners[i];
+                    if (CanAppendSequence(group))
+                        foreach (var sink in group.Entries)
+                            AppendSequenceReads(sink, entry.replayReads ?? entry.reads, entry.replayGridReads ?? entry.gridReads);
+                }
             }
             if (getterReadCapture is null && capturedValueReads is null && getterValueReadCapture is null)
                 return;
@@ -884,7 +887,7 @@ namespace NeoCompose.Runtime
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool HoldsCurrentReads(GetterMemoEntry entry) =>
             !entry.suspect
-            && (!entry.readsGrid || (gridChangesPending == 0 && !HasPendingGridWrites))
+            && (!entry.readsGrid || (gridChangesPending == 0 && !PendingGridRead(entry)))
             && (entry.valueReads is not null || entry.valueless || !CapturesValueReads)
             && SharesDepartedView(entry);
 
@@ -897,13 +900,80 @@ namespace NeoCompose.Runtime
         private bool SharesDepartedView(GetterMemoEntry entry) =>
             entry.departedView is not { } view || view == departedReads;
 
+        // A getter can read thousands of cells and nested getters in one
+        // grid. A publication check only needs the distinct grid ids.
+        // Most sets contain just one id. Larger ones use the same immutable
+        // index as list snapshots, so a checkpoint never aliases a mutable set.
+        internal readonly struct GridSet
+        {
+            private readonly object? ids;
+
+            private GridSet(object ids) => this.ids = ids;
+
+            internal bool Empty => ids == null;
+
+            internal GridSet With(string id)
+            {
+                if (ids is Membership several)
+                    return new GridSet(several.Set(id, true));
+                if (ids is string single)
+                    return single == id ? this : new GridSet(Membership.Pair(single, id));
+                return new GridSet(id);
+            }
+
+            internal GridSet Union(GridSet input)
+            {
+                if (Empty)
+                    return input;
+                if (input.ids is string single)
+                    return With(single);
+                if (input.ids is not Membership several || ReferenceEquals(ids, input.ids))
+                    return this;
+                if (ids is string current)
+                    return input.With(current);
+                return ids is Membership own && own.Count < several.Count ? input.Include(own) : Include(several);
+            }
+
+            private GridSet Include(Membership page)
+            {
+                if (page.Split(out var left, out var right))
+                    return Include(left).Include(right);
+                var result = this;
+                foreach (string id in page.Page)
+                    result = result.With(id);
+                return result;
+            }
+
+            internal bool Contains(string id) => ids is Membership several ? several.Contains(id) : (string?)ids == id;
+
+            internal bool Pending(NeoWriteBatch batch)
+            {
+                if (ids is string single)
+                    return batch.Affects(single);
+                return ids is Membership several && Pending(several, batch);
+            }
+
+            private static bool Pending(Membership page, NeoWriteBatch batch)
+            {
+                if (page.Split(out var left, out var right))
+                    return Pending(left, batch) || Pending(right, batch);
+                foreach (string id in page.Page)
+                    if (batch.Affects(id))
+                        return true;
+                return false;
+            }
+        }
+
+        private bool PendingGridRead(GetterMemoEntry entry) =>
+            CommittableScriptWrites is { AffectsGrid: true } batch && entry.grids.Pending(batch);
+
         private GetterMemoEntry? CurrentGridReader(GetterMemoKey key, GetterMemoEntry entry)
         {
             // The grid's indexes already changed, but the change that
             // forgets what read them is not yet published.
             if (gridChangesPending != 0)
                 return null;
-            if (!HasPendingGridWrites)
+            if (!PendingGridRead(entry))
                 return entry;
             // The batch forgets the getters that read what it touches, but a
             // grid query reads through indexes it can't name.
@@ -987,6 +1057,7 @@ namespace NeoCompose.Runtime
             // capture this small scans its kept reads rather than hashing.
             private const int ScannedDistinctLimit = 32;
 
+            internal GridSet IndexedGrids;
             private GridRead[] items = new GridRead[8];
             private int count;
 
@@ -1062,6 +1133,7 @@ namespace NeoCompose.Runtime
             internal void Clear()
             {
                 Array.Clear(items, 0, count);
+                IndexedGrids = default;
                 count = 0;
             }
         }
@@ -1238,7 +1310,10 @@ namespace NeoCompose.Runtime
                     && (capture.deps is null || AllCurrent(capture.deps)))
                 {
                     nodeValue = SnapshotGetterValue(key.memberId, scalar, row, list);
-                    node = nodeValue.comparable || capture.deps is { Count: > 0 };
+                    // Collections and constructed results have evaluation
+                    // identity even when all their inputs are direct rows.
+                    // A reader needs one edge, not a copy of those rows.
+                    node = true;
                 }
                 if (!node)
                 {
@@ -1358,6 +1433,8 @@ namespace NeoCompose.Runtime
             }
             if (ReferenceEquals(entry, previous) && SameGridReads(entry.gridReads, capture.gridReads))
             {
+                if (entry.deps != null)
+                    entry.grids = entry.gridReads?.IndexedGrids ?? default;
                 // The grid lists still hold the entry too.
                 if (capture.gridReads is not null)
                     ReturnGridReads(capture.gridReads);
@@ -1365,6 +1442,7 @@ namespace NeoCompose.Runtime
             else
             {
                 DropGridReaders(entry);
+                entry.grids = default;
                 entry.gridReads = capture.gridReads;
                 if (entry.gridReads is not null)
                     IndexGridReads(entry);
@@ -1409,15 +1487,19 @@ namespace NeoCompose.Runtime
 
         private void IndexRowReader(string id, GetterMemoEntry entry)
         {
-            if (rowIndex.TryGetValue(id, out var slot) && slot.row != null && !slot.observed)
-            {
-                slot.observed = true;
-                rowIndex[id] = slot;
-            }
             if (!getterMemoEntriesByRow.TryGetValue(id, out List<GetterMemoEntry>? entries))
+            {
+                // Only the first subscription can change the retirement
+                // guard. A row installed later checks the reverse index.
+                if (rowIndex.TryGetValue(id, out var slot) && slot.row != null && !slot.observed)
+                {
+                    slot.observed = true;
+                    rowIndex[id] = slot;
+                }
                 getterMemoEntriesByRow[id] = entries = memoEntryListPool.Count != 0
                     ? memoEntryListPool.Pop()
                     : new List<GetterMemoEntry>();
+            }
             entries.Add(entry);
             entry.rowMemberships++;
             memoIndexEntries++;
@@ -1458,6 +1540,16 @@ namespace NeoCompose.Runtime
             memoEntryListPool.Push(entries);
         }
 
+        private void IndexDirectGrid(GetterMemoEntry entry, string grid, GridMemoReader reader)
+        {
+            var reads = entry.gridReads!;
+            if (reads.IndexedGrids.Contains(grid))
+                return;
+            reads.IndexedGrids = reads.IndexedGrids.With(grid);
+            entry.grids = reads.IndexedGrids;
+            IndexGridReader(getterMemoEntriesByGrid, grid, reader);
+        }
+
         private void IndexGridReads(GetterMemoEntry entry)
         {
             var reader = new GridMemoReader(entry);
@@ -1471,7 +1563,7 @@ namespace NeoCompose.Runtime
                 // A query records each cell under one grid.
                 if (!ReferenceEquals(grid, indexedGrid))
                 {
-                    IndexGridReader(getterMemoEntriesByGrid, grid, reader);
+                    IndexDirectGrid(entry, grid, reader);
                     indexedGrid = grid;
                     gridHash = grid.GetHashCode();
                 }

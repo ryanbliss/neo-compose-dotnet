@@ -477,8 +477,6 @@ namespace NeoCompose.Runtime
                 storedReplayConstructors = new();
             // By declaration identity: whether its declared value is shared.
             internal readonly Dictionary<string, bool> constantMembers = new(StringComparer.Ordinal);
-            // By class id: the class and every class that extends it.
-            internal Dictionary<string, List<string>>? classAndSubclasses;
             // By class id: whether an instance can own an Immutable member.
             internal readonly Dictionary<string, bool> mayOwnImmutable = new(StringComparer.Ordinal);
         }
@@ -8672,7 +8670,7 @@ namespace NeoCompose.Runtime
             {
                 case ClassMember classMember:
                     IEnumerable<string>? classIds = classMember.DeclaredClassId is { } declaredClassId
-                        ? ClassAndSubclasses(client, declaredClassId)
+                        ? client.ClassHierarchy.ClassAndSubclasses(declaredClassId)
                         : client.InterfaceImplementers.Implementers(classMember.DeclaredInterfaceId!);
                     if (classIds is null)
                         return true;
@@ -8740,35 +8738,6 @@ namespace NeoCompose.Runtime
                 }
             }
             return false;
-        }
-
-        /// <summary>
-        /// A class and every class that extends it, or null for a class the
-        /// schema does not define.
-        /// </summary>
-        private static IReadOnlyList<string>? ClassAndSubclasses(NeoClient client, string classId)
-        {
-            ConstructorSchemaCache cache = ConstructorSchemaCaches.GetOrCreateValue(client);
-            lock (cache.gate)
-            {
-                if (cache.classAndSubclasses is null)
-                {
-                    var families = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-                    foreach (string id in client.classes.Keys)
-                    {
-                        foreach (NeoSchemaClass ancestor in client.ResolveClassInheritanceChain(id))
-                        {
-                            if (!families.TryGetValue(ancestor.id, out List<string>? family))
-                                families[ancestor.id] = family = new List<string>();
-                            family.Add(id);
-                        }
-                    }
-                    cache.classAndSubclasses = families;
-                }
-                return cache.classAndSubclasses.TryGetValue(classId, out List<string>? found)
-                    ? found
-                    : null;
-            }
         }
 
         // Initializers compile against [__this__, __root__, ...constructor].

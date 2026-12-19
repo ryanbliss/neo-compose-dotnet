@@ -121,6 +121,145 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void HandingOffRowsRetiresEveryDestinationInThatPlan()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            client.EnterScriptWrites();
+            try
+            {
+                var batch = client.ScriptWriteBatch("inventory")!;
+                batch.Stage(_ => batch.Plan.Set(NeoValueOwnership.Save,
+                    new ArrayMemberValue { id = "inventory", value = System.Array.Empty<string>() }));
+                batch.Plan.PlacementGridId = "first";
+                batch.Placed();
+                batch.Plan.PlacementGridId = "second";
+                batch.Placed();
+                var rows = batch.TakeRows()!;
+                Assert.IsFalse(batch.HasPlacement);
+                rows.Commit();
+                client.CommitScriptWritesForGrid("first");
+                Assert.AreSame(batch, client.PendingScriptWrites);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
+        [Test]
+        public void CombiningGridDependenciesKeepsBothOriginalSetsUnchanged()
+        {
+            var left = new NeoClient.GridSet();
+            var right = new NeoClient.GridSet();
+            for (int i = 0; i < 70; i++)
+            {
+                left = left.With("grid" + i);
+                right = right.With("grid" + (i + 35));
+            }
+            var both = left.Union(right);
+            for (int i = 0; i < 105; i++)
+                Assert.IsTrue(both.Contains("grid" + i));
+            Assert.IsFalse(left.Contains("grid104"));
+            Assert.IsFalse(right.Contains("grid0"));
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            client.EnterScriptWrites();
+            try
+            {
+                var batch = client.ScriptWriteBatch("objects-link")!;
+                batch.Plan.PlacementGridId = "grid99";
+                batch.Placed();
+                Assert.IsFalse(left.Pending(batch));
+                Assert.IsTrue(both.Pending(batch));
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
+        [TestCase("first")]
+        [TestCase("second")]
+        public void StagedDestinationsRemainVisibleAfterAnotherPlacement(string queried)
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildClassBackedTileGridProjectData());
+            client.EnterScriptWrites();
+            try
+            {
+                // Neither grid has a registered input. Only the placement itself
+                // can make the query a barrier.
+                var batch = client.ScriptWriteBatch("objects-link")!;
+                batch.Plan.PlacementGridId = "first";
+                batch.Placed();
+                batch.Plan.PlacementGridId = "second";
+                batch.Placed();
+                client.CommitScriptWritesForGrid("unrelated");
+                Assert.AreSame(batch, client.PendingScriptWrites);
+                client.CommitScriptWritesForGrid(queried);
+                Assert.IsNull(client.PendingScriptWrites);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
+        [Test]
+        public void FailedStageRestoresGridInputsAndARetryMarksTheSameRow()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildNestedCarriedLinkProjectData());
+            var tiles = client.GetGridLookupCache("town-grid").TileRecords(BackgroundLayerClassId);
+            const string input = "shop-part-enabled";
+            Assert.IsTrue(client.HasGridInput(input));
+            client.EnterScriptWrites();
+            try
+            {
+                var batch = client.ScriptWriteBatch(input)!;
+                Assert.Throws<System.InvalidOperationException>(() => batch.Stage(edit =>
+                {
+                    edit.Touch(input);
+                    Assert.IsTrue(edit.Affects("town-grid"));
+                    throw new System.InvalidOperationException("reject");
+                }));
+                Assert.IsFalse(batch.Touches(input));
+                Assert.IsFalse(batch.AffectsGrid);
+                batch.Stage(edit => edit.Touch(input));
+                Assert.IsTrue(batch.Affects("town-grid"));
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
+        [Test]
+        public void QueryPublishesOnlyWhenItsGridUsesThePendingRow()
+        {
+            var data = BuildNestedCarriedLinkProjectData();
+            using var client = NeoTestSaveStack.ClientFromSchema(data);
+            var cache = client.GetGridLookupCache("town-grid");
+            var tiles = cache.TileRecords(BackgroundLayerClassId);
+            Assert.IsTrue(client.HasGridInput("shop-part-enabled"));
+            client.EnterScriptWrites();
+            try
+            {
+                Assert.IsTrue(client.TryWriteLeaf(NeoValueOwnership.Session,
+                    new BoolMemberValue { id = "shop-part-enabled", value = false },
+                    data.members["object-enabled-member"], "value"));
+                var batch = client.PendingScriptWrites;
+                Assert.IsNotNull(batch);
+                client.CommitScriptWritesForGrid("other-grid");
+                Assert.AreSame(batch, client.PendingScriptWrites);
+                Assert.AreSame(tiles, cache.TileRecords(BackgroundLayerClassId));
+                client.CommitScriptWritesForGrid("town-grid");
+                Assert.Less(cache.TileRecords(BackgroundLayerClassId).Count, tiles.Count);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
+        [Test]
         public void CarriedLinkObservesEnabledBeforeItsFirstTileQuery()
         {
             var data = BuildNestedCarriedLinkProjectData();

@@ -197,6 +197,19 @@ namespace NeoCompose.Tests
                 "class"));
         }
 
+        [Test]
+        public void ClassFamilyUsesOnlyItsOwnSubtreeAndRejectsCycles()
+        {
+            var graph = new NeoClassHierarchy(Data(
+                Classes(Class("base"), Class("child", "base"), Class("leaf", "child"),
+                    Class("other"), Class("a", "b"), Class("b", "a")), Relations()));
+            var family = graph.ClassAndSubclasses("child");
+            CollectionAssert.AreEqual(new[] { "child", "leaf" }, family!);
+            Assert.AreSame(family, graph.ClassAndSubclasses("child"));
+            Assert.IsNull(graph.ClassAndSubclasses("missing"));
+            Assert.Throws<System.InvalidOperationException>(() => graph.ClassAndSubclasses("a"));
+        }
+
         private static ProjectData Data(
             Dictionary<string, NeoSchemaClass> classes,
             Dictionary<string, InternalRecordRelation> relations)

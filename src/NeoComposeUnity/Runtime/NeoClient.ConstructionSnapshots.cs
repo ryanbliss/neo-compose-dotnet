@@ -118,6 +118,7 @@ namespace NeoCompose.Runtime
                 return;
             if (snapshot.Rows.Count > 256 || reads.Count > 512)
                 return;
+            string? definition = variants.GetValueOrDefault(id)?.valueId;
             var recipe = new VariantRecipe(this, snapshot);
             foreach (string dependency in reads)
             {
@@ -125,7 +126,12 @@ namespace NeoCompose.Runtime
                 if (IsScopeAllocation(source))
                     continue;
                 var asset = data.values.GetValueOrDefault(source);
-                if (asset == null && TryVirtualValue(source, out var value) && value.owner == NeoValueOwnership.Asset)
+                // A variant's own expanded overrides can have Session storage.
+                // Reuse only the definition's virtual rows. RepeatedVariant
+                // checks each row by identity, including any later shadow.
+                if (asset == null && TryVirtualValue(source, out var value)
+                    && (value.owner == NeoValueOwnership.Asset
+                        || TryFootprintRoot(source, out var root) && root == definition))
                     asset = value.row;
                 if (asset == null || sessionData.values.ContainsKey(source) || saveData.values.ContainsKey(source)
                     || userSource.userData.values.ContainsKey(source))

@@ -1565,6 +1565,13 @@ namespace NeoCompose.Runtime
         /// <summary>Whether <paramref name="typeInfo"/> names a receiver class's generic parameter.</summary>
         internal static bool ContainsGeneric(TypeInfo typeInfo)
         {
+            // A function's own type parameter binds per call, not per receiver.
+            if (typeInfo.type == MemberKind.Generic)
+                return !NeoFunctionTypeArguments.IsFunctionGeneric(typeInfo);
+            // Scalar and closed nominal types carry no nested type slots.
+            if (typeInfo is PrimitiveTypeInfo or ClassTypeInfo { typeArguments: null }
+                or InterfaceTypeInfo { typeArguments: null })
+                return false;
             TupleElementTypeInfo[]? tupleElements = typeInfo switch
             {
                 TupleTypeInfo tuple => tuple.elements,
@@ -1580,9 +1587,6 @@ namespace NeoCompose.Runtime
                 }
                 return false;
             }
-            // A function's own type parameter binds per call, not per receiver.
-            if (typeInfo.type == MemberKind.Generic)
-                return !NeoFunctionTypeArguments.IsFunctionGeneric(typeInfo);
             TypeInfo? delegateReturn = typeInfo switch
             {
                 DelegateTypeInfo delegateType => delegateType.returnTypeInfo,

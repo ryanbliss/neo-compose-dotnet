@@ -356,7 +356,6 @@ namespace NeoCompose.Runtime
 
         public NeoLayerQuery LayerOperations(NeoGeneratedClassValue receiver, bool tile, bool link)
         {
-            client.CommitScriptWritesForGrid();
             return new NeoLayerQuery(client, receiver, tile, link, null);
         }
 
@@ -452,7 +451,7 @@ namespace NeoCompose.Runtime
         {
             bool getTile = query == Query.Tile;
             bool getTiles = query == Query.Tiles;
-            client.CommitScriptWritesForGrid();
+            client.CommitPlacementReads(receiverId);
             PlacementBinding? binding = null;
             INeoTileGridContent content;
             Vector2Int receiverCell;
@@ -499,7 +498,7 @@ namespace NeoCompose.Runtime
                 {
                     return new NeoWorldQuerySequence(client,
                         new ClassTypeInfo { type = MemberKind.Class, required = true, classId = getTiles ? NeoTileClassId : NeoObjectClassId },
-                        Array.Empty<string>());
+                        null, Array.Empty<string>());
                 }
                 return null;
             }
@@ -516,7 +515,7 @@ namespace NeoCompose.Runtime
             {
                 var element = typeArguments is { Length: > 0 } ? typeArguments[0]
                     : new ClassTypeInfo { type = MemberKind.Class, required = true, classId = NeoTileClassId };
-                return new NeoWorldQuerySequence(client, element, ids);
+                return new NeoWorldQuerySequence(client, element, content.Primitive.GridValueId, ids);
             }
             string? filterClassId = FilterClassId(typeArguments);
             foreach (string id in ids)
@@ -579,7 +578,7 @@ namespace NeoCompose.Runtime
                 {
                     try
                     {
-                        Owner.CommitScriptWritesForGrid();
+                        Owner.CommitScriptWritesForGrid(query.content.Primitive.GridValueId);
                         if (placements is not null && NextObject(ctx, out value))
                             return true;
                         while (true)
@@ -598,7 +597,7 @@ namespace NeoCompose.Runtime
                                     break;
                                 offset = NeoGeneratedTypesSupport.ReadVector2IntValue(NSGetterEvaluator.ReadSequenceCurrent(offsets, ctx))
                                     ?? throw new NSGetterRuntimeError("Grid query offsets must be Vector2Int values.");
-                                Owner.CommitScriptWritesForGrid();
+                                Owner.CommitScriptWritesForGrid(query.content.Primitive.GridValueId);
                             }
                             cell = Cell(query.origin, offset);
                             layer = 0;

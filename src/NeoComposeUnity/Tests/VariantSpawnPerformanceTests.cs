@@ -67,6 +67,24 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void NewVariantStillValidatesWorldObjectsInsideOrdinaryFields()
+        {
+            var data = NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "variant-spawn-performance-export.json")));
+            // Crop.Data is a nested default, outside the crop's own geometry.
+            // Give it the tile contract without the required Cell.
+            data.classes.Values.Single(type => type.name == "Growth").system = JObject.FromObject(new
+            {
+                worldKind = "tile"
+            });
+            using var client = Client(data);
+            var sprout = client.variants.Values.Single(variant => variant.name == "Sprout");
+            int originals = client.sessionValues.Count;
+            var error = Assert.Throws<NeoPlacementValidationException>(() => NeoVariantSupport.TryInitializeRow(client, sprout, null, null));
+            Assert.AreEqual("tile-cell-invalid", error!.ErrorCode);
+            Assert.AreEqual(originals, client.sessionValues.Count);
+        }
+
+        [Test]
         public void FirstScriptVariantInstallsItsOwnSessionRow()
         {
             using var client = Client();
@@ -147,6 +165,66 @@ namespace NeoCompose.Tests
                 }
             });
             Assert.AreEqual(path == "reject" ? 0 : 2, ((NumberMemberValue)client.ResolveValueRow(id!)!).value);
+        }
+
+        [Test]
+        public void UnobservedSparseFieldNeedsNoNodeBeforeItsFirstOverride()
+        {
+            using var client = Client();
+            InvokeProbe(client, "Setup", 1);
+            var sprout = client.variants.Values.Single(variant => variant.name == "Sprout");
+            var crop = client.saveValues.Values.Single(row => row.instanceVariantId == sprout.id);
+            Assert.IsTrue(client.TryGetVirtualClassChildValueId(crop.id, "Shade", out var id));
+            const NeoValueOwnership owner = NeoValueOwnership.Save;
+            NeoValueNode? node = null;
+            Assert.IsNull(client.ExistingValueNode(id!));
+            Assert.AreEqual(0, ((NumberMemberValue)client.ReadScriptRow(owner, id!, ref node)!).value);
+            Assert.IsNull(node);
+            var context = new NSGetterEvaluator.Context(client, null, null);
+            var scope = new NeoScriptScope();
+            var field = new KeyOfPointer
+            {
+                type = PointerKind.KeyOf,
+                memberId = client.classes[sprout.classId].schema["Shade"],
+                keyOf = new KeyOf
+                {
+                    pointer = new ReferencePointer { type = PointerKind.Reference, valueId = crop.id },
+                    key = new ValuePointer
+                    {
+                        type = PointerKind.Value,
+                        value = new Value
+                        {
+                            typeInfo = new PrimitiveTypeInfo { type = MemberKind.String, required = true },
+                            value = new JValue("Shade"),
+                        },
+                    },
+                },
+            };
+            object? ReadShade() => NSGetterEvaluator.EvaluatePointer(field, scope, context);
+            Assert.AreEqual(0d, ReadShade());
+            Assert.AreEqual(0d, ReadShade());
+            Assert.IsNull(client.ExistingValueNode(id!));
+            var next = new NumberMemberValue { id = id!, value = 7 };
+            client.RunTransaction(() =>
+            {
+                client.EnterScriptWrites();
+                try
+                {
+                    Assert.IsTrue(client.TryPinScalar(null, crop.id, next));
+                    Assert.AreSame(next, client.ReadScriptRow(owner, id!, ref node));
+                    Assert.IsNull(node);
+                    Assert.AreEqual(7d, ReadShade());
+                    Assert.IsFalse(client.saveValues.ContainsKey(id!));
+                }
+                finally
+                {
+                    client.ExitScriptWrites();
+                }
+            });
+            Assert.AreSame(next, client.saveValues[id!]);
+            Assert.AreEqual(7d, ReadShade());
+            Assert.AreSame(next, client.ReadScriptRow(owner, id!, ref node));
+            Assert.IsNotNull(node);
         }
 
         [Test]
@@ -254,6 +332,28 @@ namespace NeoCompose.Tests
                 client.ExitScriptWrites();
             }
             Assert.AreEqual(3, pivot.value!.value!.y);
+        }
+
+        [Test]
+        public void ConstructorCollectionCanHoldEditsWithoutReplayingItsRoot()
+        {
+            using var client = Client();
+            var sprout = client.variants.Values.Single(variant => variant.name == "Sprout");
+            var crop = NeoVariantSupport.InitializeNode(client, sprout.classId, sprout);
+            var children = crop.Get<NeoMemberList>("Children");
+            string list = children.value!.id;
+            var before = client.VirtualConstructionCount;
+            client.EnterScriptWrites();
+            try
+            {
+                Assert.IsNull(client.ScriptWriteBatch(crop.value!.id));
+                Assert.IsNotNull(client.ScriptWriteBatch(list));
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+            Assert.AreEqual(before, client.VirtualConstructionCount);
         }
 
         [Test]
@@ -492,9 +592,9 @@ namespace NeoCompose.Tests
             PerformanceSampling.Report("VariantSpawn", name, $"crops={Crops}", samples, PerSample);
         }
 
-        private static NeoClient Client()
+        private static NeoClient Client(ProjectData? input = null)
         {
-            ProjectData data = NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "variant-spawn-performance-export.json")));
+            ProjectData data = input ?? NeoTestExport.Read(File.ReadAllText(Path.Combine(PackageRoot, "variant-spawn-performance-export.json")));
             NeoClient client = NeoTestSaveStack.ClientFromSchema(data, assumeCurrentSchema: false);
             client.RegisterGeneratedClassFactories(
                 client.classes.Keys.ToDictionary(id => id,
