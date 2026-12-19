@@ -14178,7 +14178,7 @@ namespace NeoCompose.Runtime.NeoScript
             // Private contexts miss publication. Keep a retained set array bound
             // to its original row, but rebuild the canonical view for a new row.
             if (ctx.rowUnwrapCache.TryGetValue(rowCacheKey, out var rowKeys) && rowKeys.TryGet(memberId, out var cached)
-                && !(cached is object?[] && ctx.TryRowReference(cached, out var set)
+                && !(member is null or SetMember && cached is object?[] && ctx.TryRowReference(cached, out var set)
                     && set.member is SetMember && !ReferenceEquals(set.CollectionSource, row)))
             {
                 // Private and retired graphs miss native commit notifications.

@@ -4,7 +4,7 @@
 
 ## [0.100.2] - 2026-12-19
 
-- Reading a static scalar directly in a custom hash function no longer makes every update to that scalar rehash the collection.
+- Updating a static counter used by a hash function no longer forces a collection-wide rehash.
 - Cached asset selectors reject a receiver replaced at the same ID.
 - Stored set membership reuses the primitive index maintained by writes. Tracked reads still observe the entries they depend on.
 - Reading one reference on a temporary object resolves the selected ID without building a collection.

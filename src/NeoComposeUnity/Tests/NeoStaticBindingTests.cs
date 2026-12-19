@@ -169,6 +169,47 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void HashInputsExcludeStaticValuesButKeepTheEnclosingCaptureAndCollection()
+        {
+            using var client = BuildClient();
+            client.LoadValuePartition("scores:rules-class");
+            const NeoValueOwnership session = NeoValueOwnership.Session;
+            var count = NeoGeneratedTypesSupport.StaticBinding(client, "static-count", session);
+            var score = NeoGeneratedTypesSupport.StaticBinding(client, "static-score", NeoValueOwnership.Save);
+            var names = NeoGeneratedTypesSupport.StaticBinding(client, "static-names", session);
+            score.SetValue(NeoGeneratedTypesSupport.Value(7));
+            names.GetOrCreateWritableNode<NeoMemberListWritable>(Array.Empty<string>());
+            string countId = count.ValueId!;
+            string scoreId = score.ValueId!;
+            string namesId = names.ValueId!;
+            Assert.AreEqual(NSGetterEvaluator.StaticSlotId("static-score"), scoreId);
+            var ctx = new NSGetterEvaluator.Context(client, null, null);
+            var type = TypeBinding.Closed(new TypeHead(MemberKind.Tuple, true),
+                new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) });
+            var previous = client.BeginGetterReadCapture();
+            var index = NSGetterEvaluator.GetStoredEqualityIndex(new ArrayMemberValue { id = "prices" }, type,
+                session, ctx, new[] { "price" }, _ =>
+                {
+                    // Replay the same ids without going through a static accessor.
+                    client.NoteRowRead(countId);
+                    client.NoteRowRead(scoreId);
+                    client.NoteRowRead(client.StaticReadKey("static-count", session));
+                    client.NoteRowRead(namesId);
+                    return null;
+                });
+            var capture = client.EndGetterReadCapture(previous);
+            Assert.IsTrue(capture.reads!.Contains(countId));
+            Assert.IsTrue(capture.reads.Contains(scoreId));
+            client.RecycleGetterCapture(capture);
+            NSGetterEvaluator.InvalidateStoredEquality(client, session, countId);
+            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Save, scoreId);
+            NSGetterEvaluator.InvalidateStoredEquality(client, session, client.StaticReadKey("static-count", session));
+            Assert.IsTrue(index.Valid);
+            NSGetterEvaluator.InvalidateStoredEquality(client, session, namesId);
+            Assert.IsFalse(index.Valid);
+        }
+
+        [Test]
         public void OptionalSessionList_MaterializesOnlyOnFirstMutation()
         {
             NeoClient client = BuildClient();

@@ -1721,8 +1721,6 @@ namespace NeoCompose.Runtime
         // Recording every held field during constructor replay would make the
         // result depend on the SDK's own bookkeeping reads.
         internal HashSet<string>? HeldMemberReads;
-        // Nested hash evaluations share these external reads until the outermost exit.
-        internal HashSet<string>? HashStaticReads;
 
         private HashSet<string>? currentCapturedValueReads;
         private HashSet<string>? capturedValueReads
@@ -1770,7 +1768,7 @@ namespace NeoCompose.Runtime
 
         internal bool TryGetValue<TValue>(string id, [NotNullWhen(true)] out TValue? value) where TValue : MemberValue
         {
-            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (replayDefaultGraph != null && TryGetReplayDefaultRow(id, out MemberValue? staged))
             {
                 value = staged as TValue;
                 return value is not null;
@@ -1836,7 +1834,7 @@ namespace NeoCompose.Runtime
                 TryGetValue(id, out MemberValue? overlaid);
                 return overlaid;
             }
-            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (replayDefaultGraph != null && TryGetReplayDefaultRow(id, out MemberValue? staged))
                 return staged;
             if (ObserveValue(id, ref node, null) is { } pending)
                 return pending;
@@ -1970,7 +1968,7 @@ namespace NeoCompose.Runtime
                 TryGetValue(ownership, id, out MemberValue? overlaid);
                 return overlaid;
             }
-            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (replayDefaultGraph != null && TryGetReplayDefaultRow(id, out MemberValue? staged))
                 return staged;
             return ObserveValue(id, ref node, ownership) ?? CommittedRow(ownership, id, node);
         }
@@ -3585,7 +3583,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal MemberValue? ReadOverlaidValue(NeoValueOwnership ownership, string id, ref NeoValueNode? node)
         {
-            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (replayDefaultGraph != null && TryGetReplayDefaultRow(id, out MemberValue? staged))
                 return staged;
             if (ReadsCandidate)
             {
@@ -5341,6 +5339,30 @@ namespace NeoCompose.Runtime
             }
             owner = null;
             return false;
+        }
+
+        // Hash buckets depend on stored key and comparer state. Classify the
+        // row after capture so a getter replay and a direct read agree. A
+        // runtime static can have a derived id absent from the authored index.
+        internal void ExcludeStaticHashInputs(HashSet<string> reads) =>
+            reads.RemoveWhere(staticHashInput ??= IsStaticHashInput);
+
+        private System.Predicate<string>? staticHashInput;
+
+        private bool IsStaticHashInput(string id)
+        {
+            if (id.StartsWith("static:", System.StringComparison.Ordinal))
+                return true;
+            if (TryInferDirectMemberForValueId(id, out var member))
+                return IsStaticValue(member);
+            var bindings = CurrentStaticBindings().staticByBoundValue;
+            foreach (var store in WritableStores)
+                if (bindings.TryGetValue((store, id), out string? bound) && TryGetMember(bound, out member))
+                    return IsStaticValue(member);
+            return false;
+
+            static bool IsStaticValue(Member declaration) => declaration.Modifier == NeoMemberModifierKind.Static
+                && (declaration.kind == MemberKind.String || NeoTypeRules.IsValueKind(declaration.kind));
         }
 
         /// <summary>The writable stores' static bindings, indexed as of <see cref="revision"/>.</summary>

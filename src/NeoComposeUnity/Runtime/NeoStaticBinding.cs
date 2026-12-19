@@ -43,15 +43,6 @@ namespace NeoCompose.Runtime
         /// <summary>The row <paramref name="valueId"/>, the binding's target, names.</summary>
         internal MemberValue? ReadRow(string valueId)
         {
-            // An external scalar has no owned children or key identity. Do not
-            // suppress arbitrary row reads made through a reference or a getter.
-            if (client.HeldMemberReads != null && member is IntMember or FloatMember or BoolMember or StringMember)
-            {
-                var external = client.HashStaticReads ??= client.RentIdSet();
-                external.Add(valueId);
-                if (readKey != null)
-                    external.Add(readKey);
-            }
             if (!ReferenceEquals(rowId, valueId))
             {
                 rowId = valueId;

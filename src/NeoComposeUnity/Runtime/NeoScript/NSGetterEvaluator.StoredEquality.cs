@@ -90,26 +90,7 @@ namespace NeoCompose.Runtime.NeoScript
                             Reads.Add(rows.items[i]);
                     client.RecycleGetterCapture(frame);
                     client.HeldMemberReads = previousHeld;
-                    var statics = client.HashStaticReads;
-                    if (previousHeld == null)
-                        client.HashStaticReads = null;
-                    // Finish propagation to the outer capture before applying
-                    // the bucket's narrower rule for direct static scalars.
-                    if (statics == null)
-                    {
-                        values.Dispose();
-                        return;
-                    }
-                    try
-                    {
-                        values.Dispose();
-                        Reads.ExceptWith(statics);
-                    }
-                    finally
-                    {
-                        if (previousHeld == null)
-                            client.ReturnIdSet(statics);
-                    }
+                    values.Dispose();
                 }
             }
 
@@ -131,11 +112,13 @@ namespace NeoCompose.Runtime.NeoScript
 
             private void RememberInputs(string id, HashSet<string> reads)
             {
-                if (composite)
-                    reads.UnionWith(client.EnumerateContainerMemberValueIds(Key.Ownership, id));
                 reads.Remove(Key.Id);
                 if (ownedEntries)
                     reads.Remove(id);
+                if (reads.Count != 0)
+                    client.ExcludeStaticHashInputs(reads);
+                if (composite)
+                    reads.UnionWith(client.EnumerateContainerMemberValueIds(Key.Ownership, id));
                 if (reads.Count == 0)
                 {
                     client.ReturnIdSet(reads);
