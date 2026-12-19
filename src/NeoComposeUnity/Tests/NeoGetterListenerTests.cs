@@ -366,6 +366,30 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void ChangedEffectReadsBalanceEqualIdsFromDifferentSources()
+        {
+            using Fixture fixture = Build();
+            var client = fixture.client;
+            var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "value-watcher", "probe",
+                NeoValueOwnership.Save, NeoClient.DependentKind.Effect);
+            NeoClient.GetterMemoEntry Capture(params string[] ids)
+            {
+                var prior = client.BeginGetterReadCapture(edges: false);
+                foreach (var id in ids)
+                    client.NoteRowRead(id);
+                return client.MemoizeGetter(key, null, null, client.EndGetterReadCapture(prior))!;
+            }
+
+            string second = new string("same".ToCharArray());
+            var entry = Capture("a", "same", second, "b");
+            Assert.AreEqual(4, entry.rowMemberships);
+            Assert.AreSame(entry, Capture("c", second, "d"));
+            Assert.AreEqual(3, entry.rowMemberships);
+            Assert.AreSame(entry, Capture("e", second, "same", "f"));
+            Assert.AreEqual(4, entry.rowMemberships);
+        }
+
+        [Test]
         public void ReadBetweenCaptureAndMemoizationKeepsIndependentReplayAndDirectReads()
         {
             using Fixture fixture = Build();
@@ -1428,6 +1452,96 @@ namespace NeoCompose.Tests
             Assert.IsNull(local.attachedId);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LookingUpOneNestedDictionaryKeepsItsEntriesPrivateAndTracksItsInputs(bool integerKeys)
+        {
+            var text = new PrimitiveTypeInfo { type = MemberKind.String, required = true };
+            CollectionTypeInfo DictionaryOf(TypeInfo entry) => new()
+            {
+                type = MemberKind.Dictionary,
+                required = true,
+                entryTypeInfo = entry,
+                keyTypeInfo = text,
+            };
+            var inner = DictionaryOf(IntType());
+            var outer = DictionaryOf(inner);
+            if (integerKeys)
+                outer.keyTypeInfo = IntType();
+            Pointer OuterKey(string key) => integerKeys ? Literal(key[0]) : Key(key);
+            Pointer Key(string key) => new ValuePointer
+            {
+                type = PointerKind.Value,
+                value = new Value { typeInfo = text, value = JToken.FromObject(key) },
+            };
+            DictLiteralPointer Nested(Pointer value) => new()
+            {
+                type = PointerKind.DictLiteral,
+                typeInfo = inner,
+                entries = new[] { new DictLiteralPair { key = Key("n"), value = value } },
+            };
+            using Fixture fixture = Build(data =>
+            {
+                var literal = new DictLiteralPointer
+                {
+                    type = PointerKind.DictLiteral,
+                    typeInfo = outer,
+                    entries = new[]
+                    {
+                        new DictLiteralPair { key = OuterKey("a"), value = Nested(KeyOf(This(), "Left")) },
+                        new DictLiteralPair { key = OuterKey("b"), value = Nested(Literal(7)) },
+                    },
+                };
+                data.members["member-echo"] = Getter("member-echo", "Echo", literal, returnType: outer);
+            });
+            var ctx = fixture.client.CreateGetterContext(NeoValueOwnership.Save);
+            var scope = new NeoScriptScope(0);
+            var getter = new CallGetterPointer
+            {
+                type = PointerKind.CallGetter,
+                memberId = "member-echo",
+                receiver = CallReceiver.Instance(new ReferencePointer { type = PointerKind.Reference, valueId = "value-watcher" }),
+            };
+            object? Read(string key, string op = "GetValueOrDefault") => NSGetterEvaluator.EvaluatePointer(new FunctionPointer
+            {
+                type = PointerKind.Function,
+                function = new CollectionBuiltinFunction
+                {
+                    type = FunctionKind.CollectionBuiltin,
+                    info = new FunctionCollectionBuiltinInfo
+                    {
+                        op = op,
+                        target = new WriteTarget { pointer = getter, typeInfo = outer },
+                        args = new[] { OuterKey(key) },
+                    },
+                },
+            }, scope, ctx);
+            fixture.WriteLeft(4);
+            Assert.That(Read("a", "ContainsKey"), Is.True);
+            Assert.That(Read("missing", "ContainsKey"), Is.False);
+            var result = (RuntimeDictionary)Read("a")!;
+            Assert.That(result["n"], Is.EqualTo(4));
+            result.Clear();
+            Assert.That(((RuntimeDictionary)Read("a")!)["n"], Is.EqualTo(4));
+            Assert.That(((RuntimeDictionary)Read("b")!)["n"], Is.EqualTo(7));
+
+            if (!integerKeys)
+            {
+                // A missing row makes a value read recompute the getter. Presence
+                // only consults the key and must leave the memo intact.
+                var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "value-watcher", "member-echo", NeoValueOwnership.Save);
+                var memo = fixture.client.FindMemoizedGetter(key, out _)!.list!;
+                memo.entries![0] = new NSGetterEvaluator.RowReference("missing-value", NeoValueOwnership.Save);
+                Assert.IsTrue((bool)Read("a", "ContainsKey")!);
+                Assert.AreSame(memo, fixture.client.FindMemoizedGetter(key, out _)!.list);
+                Assert.That(((RuntimeDictionary)Read("a")!)["n"], Is.EqualTo(4));
+                Assert.AreNotSame(memo, fixture.client.FindMemoizedGetter(key, out _)!.list);
+            }
+            fixture.WriteLeft(9);
+            Assert.That(((RuntimeDictionary)Read("a")!)["n"], Is.EqualTo(9));
+            Assert.That(result, Is.Empty);
+        }
+
         [Test]
         public void OnlyCompletedGetterScansReplayAndUnrelatedWritesLeaveThemWarm()
         {
@@ -1485,8 +1599,9 @@ namespace NeoCompose.Tests
             Scan(Read(), 3, true);
         }
 
-        [Test]
-        public void ConditionalYieldReplaysOnlyForReadOnlyConsumers()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ConditionalYieldReplaysForReadOnlyConsumersOrCompletedEmptyScans(bool empty)
         {
             using Fixture fixture = Build(data =>
             {
@@ -1509,12 +1624,33 @@ namespace NeoCompose.Tests
                         }
                     },
                 };
+                if (empty)
+                    body.instructions = new[] { body.instructions[0] };
             });
             var watcher = new NeoMemberClassWritable(fixture.client, "member-watcher", "value-watcher", NeoValueOwnership.Save);
             var property = watcher.Get<NeoMemberNSProperty>("Echo");
             var ctx = fixture.client.CreateGetterContext(NeoValueOwnership.Save);
             NSGetterEvaluator.ScriptCursor Open() =>
                 ((NSGetterEvaluator.ScriptSequence)property.Compute("value-watcher").value!).GetEnumerator(ctx);
+
+            if (empty)
+            {
+                fixture.Write("value-other", "member-other", 1);
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    var cursor = Open();
+                    int before = ctx.allocationTracker.Generation;
+                    Assert.That(cursor.MoveNext(ctx), Is.False);
+                    Assert.That(ctx.allocationTracker.Generation == before, Is.EqualTo(pass == 1));
+                    cursor.Dispose(ctx);
+                }
+                fixture.Write("value-other", "member-other", 0);
+                var changed = Open();
+                Assert.That(changed.MoveNext(ctx), Is.True);
+                Assert.That(changed.Current(ctx), Is.EqualTo(0));
+                changed.Dispose(ctx);
+                return;
+            }
 
             for (int pass = 0; pass < 2; pass++)
             {

@@ -418,7 +418,8 @@ namespace NeoCompose.Runtime.NeoScript
                 {
                     if (entry!.sequenceValues == null)
                         recording = new List<object?>();
-                    else if (Immediate || capture.Body.scopeLayout!.directYields)
+                    // An empty scan completes before control can return to a mutating caller.
+                    else if (entry.sequenceValues.Count == 0 || Immediate || capture.Body.scopeLayout!.directYields)
                     {
                         replay = entry.sequenceValues;
                         Owner.ReplayGetterReads(entry);
@@ -677,10 +678,21 @@ namespace NeoCompose.Runtime.NeoScript
             receiver = CallReceiver.Instance(new VariablePointer { type = PointerKind.Variable, variableId = "$sequence" }),
         };
 
+        // An authored GetEnumerator that only returns this.Items.GetEnumerator()
+        // reads the same tracked collection as a direct foreach. Check the dispatched
+        // body and field so an override with its own work still makes the scan volatile.
+        private static bool ForwardsCollectionCursor(string? classId, NeoResolvedNSFunction? function, NeoClient client) =>
+            function?.ArgumentTypes.Length == 0
+            && function.Action is { generator: null, instructions: { Length: 1 } body }
+            && body[0] is ReturnInstruction { pointer: SequenceConversionPointer { operation: "getEnumerator", pointer: KeyOfPointer field } }
+            && OwnStoredField(field, classId, client) is ListMember or DictionaryMember;
+
         private static object? InvokeSequenceMember(object? receiver, CallFunctionPointer call, Context ctx)
         {
             CallSiteTarget? target = ResolveCallTarget(call, receiver, ctx);
-            if (ctx.client.ActiveSequenceOwners != null && target?.memberId?.StartsWith("system_", StringComparison.Ordinal) != true)
+            if (ctx.client.ActiveSequenceOwners != null
+                && target?.memberId?.StartsWith("system_", StringComparison.Ordinal) != true
+                && target?.forwardsCollectionCursor != true)
                 ctx.client.ObserveVolatileSequence();
             if (target?.function is { } function)
                 return NeoNSFunctionRuntime.InvokeImmediate(ctx.client, function, receiver, Array.Empty<object?>(), ctx);

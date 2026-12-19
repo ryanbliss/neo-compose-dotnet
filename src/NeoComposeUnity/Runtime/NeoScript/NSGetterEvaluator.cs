@@ -2823,17 +2823,23 @@ namespace NeoCompose.Runtime.NeoScript
             return RuntimeCollection(value, ctx);
         }
 
-        // Only a direct getter can lend its result to the loop. Receivers,
-        // arguments and nested getters must still return ordinary collections.
+        // A consumer can borrow a direct getter result. Its receiver, arguments
+        // and nested getters still return ordinary caller-owned collections.
+        internal interface IGetterConsumer
+        {
+            object? Read(MemoizedCollection memo, Context ctx);
+        }
+
         internal static object? EvaluateLoopGetter(CallGetterPointer call, NeoScriptScope scope, Context ctx, CollectionSnapshot snapshot)
         {
-            var value = call.source is null
-                ? EvalCallGetter(call, scope, ctx, consumer: snapshot)
-                : EvalPointerAtSource(call, scope, ctx, snapshot);
+            var value = EvaluateConsumedGetter(call, scope, ctx, snapshot);
             return ReferenceEquals(value, snapshot.borrowedList) ? value : RuntimeCollection(value, ctx);
         }
 
-        private static object? EvalPointerAtSource(Pointer pointer, NeoScriptScope scope, Context ctx, CollectionSnapshot? consumer = null)
+        private static object? EvaluateConsumedGetter(CallGetterPointer call, NeoScriptScope scope, Context ctx, IGetterConsumer consumer) =>
+            call.source is null ? EvalCallGetter(call, scope, ctx, consumer: consumer) : EvalPointerAtSource(call, scope, ctx, consumer);
+
+        private static object? EvalPointerAtSource(Pointer pointer, NeoScriptScope scope, Context ctx, IGetterConsumer? consumer = null)
         {
             if (pointer is FunctionPointer { function: VectorConstructorFunction vector })
                 return EvalVectorAtSource(pointer, vector.info, scope, ctx);
@@ -3611,7 +3617,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         /// <summary>A getter call, dispatched on the receiver's runtime Class.</summary>
         /// <param name="bareResult">Whether the caller takes a number as <see cref="Context.returnedNumber"/>.</param>
-        private static object? EvalCallGetter(CallGetterPointer cgp, NeoScriptScope scope, Context ctx, bool bareResult = false, CollectionSnapshot? consumer = null)
+        private static object? EvalCallGetter(CallGetterPointer cgp, NeoScriptScope scope, Context ctx, bool bareResult = false, IGetterConsumer? consumer = null)
         {
             if (cgp.interfaceMember is not null)
                 return ReadInterfaceProperty(cgp, scope, ctx);
@@ -4002,6 +4008,8 @@ namespace NeoCompose.Runtime.NeoScript
 
         private static bool IsThis(Pointer? pointer) => pointer is VariablePointer { variableId: "__this__" };
 
+        // Pure getter classification is a candidate check. An actual getter
+        // dispatch during evaluation vetoes caching through impureGetterReads.
         private static bool IsOwnPrimitiveField(KeyOfPointer keyOf, NeoClient client) =>
             IsThis(keyOf.keyOf.pointer)
             && keyOf.keyOf.key is ValuePointer
@@ -4010,6 +4018,17 @@ namespace NeoCompose.Runtime.NeoScript
             && client.TryGetMember(memberId, out JsonMember? member)
             && member is BoolMember or Json.IntMember or FloatMember or StringMember or EnumMember
             && member.Modifier != NeoMemberModifierKind.Static;
+
+        // Unlike purity analysis, an immediate read has to prove up front
+        // that the receiver dispatches to the declared storage field.
+        private static JsonMember? OwnStoredField(KeyOfPointer field, string? classId, NeoClient client)
+        {
+            if (classId == null || !IsThis(field.keyOf.pointer) || field.keyOf.storedKey
+                || field.keyOf.key is not ValuePointer { value.value: Newtonsoft.Json.Linq.JValue { Value: string key } })
+                return null;
+            var entry = client.ResolveClassNode(classId).SurfaceMember(key);
+            return entry != null && entry.memberId == field.memberId ? entry.member : null;
+        }
 
         private static bool IsOwnPlainGetter(CallGetterPointer call, NeoClient client) =>
             call.interfaceMember is null
@@ -5656,13 +5675,15 @@ namespace NeoCompose.Runtime.NeoScript
             /// <summary>The signature <see cref="native"/> calls fill and validate against: its own, or the one it extends.</summary>
             internal readonly NeoClient.ResolvedNativeFunction? nativeFunction;
             internal readonly CallSiteTarget? next;
+            internal readonly bool forwardsCollectionCursor;
             internal readonly int count;
 
             internal CallSiteTarget(
                 NeoClient client,
                 string? receiverClassId,
                 string memberId,
-                CallSiteTarget? next)
+                CallSiteTarget? next,
+                bool acquireCursor = false)
             {
                 schemaResolution = client.SchemaResolution;
                 this.receiverClassId = receiverClassId;
@@ -5670,6 +5691,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (client.TryGetMember(memberId, out NSFunctionMember? _))
                 {
                     function = NeoNSFunctionRuntime.ResolveSignature(client, memberId);
+                    forwardsCollectionCursor = acquireCursor && ForwardsCollectionCursor(receiverClassId, function, client);
                 }
                 else
                 {
@@ -5733,22 +5755,23 @@ namespace NeoCompose.Runtime.NeoScript
             if (memberId is null)
                 return null;
             ValidateValueEqualitySignature(pointer, memberId, ctx);
+            bool acquireCursor = ReferenceEquals(pointer, AcquireCall);
             if (!cacheable || (targets?.count ?? 0) >= CallSiteTarget.MaxTargets)
             {
                 // Not a dispatch the site can answer from its chain, but its
-                // last answer still serves a repeat of the same member.
+                // last answer still serves the same member on the same class.
                 CallSiteTarget? last = pointer.uncachedTarget;
                 bool remembered = last is not null
                     && ReferenceEquals(last.schemaResolution, ctx.client.SchemaResolution);
-                if (remembered && SameId(last!.memberId, memberId))
+                if (remembered && SameId(last!.memberId, memberId) && SameId(last.receiverClassId, dispatchClassId))
                     return last;
-                var created = new CallSiteTarget(ctx.client, dispatchClassId, memberId, null);
+                var created = new CallSiteTarget(ctx.client, dispatchClassId, memberId, null, acquireCursor);
                 pointer.uncachedTarget = created;
                 if (!remembered)
                     ctx.client.RememberSchemaResolutionSite(pointer);
                 return created;
             }
-            var resolved = new CallSiteTarget(ctx.client, dispatchClassId, memberId, targets);
+            var resolved = new CallSiteTarget(ctx.client, dispatchClassId, memberId, targets, acquireCursor);
             pointer.resolvedTargets = resolved;
             if (targets is null)
                 ctx.client.RememberSchemaResolutionSite(pointer);
@@ -7476,7 +7499,7 @@ namespace NeoCompose.Runtime.NeoScript
             TypeBinding? staticConstruction = null, TypeBinding? interfaceConstruction = null,
             bool bareResult = false,
             bool pureRead = false,
-            CollectionSnapshot? consumer = null)
+            IGetterConsumer? consumer = null)
         {
             if (!pureRead)
                 ctx.allocationTracker.impureGetterReads++;
@@ -7562,7 +7585,7 @@ namespace NeoCompose.Runtime.NeoScript
             Context ctx,
             FunctionWithReturnType getter,
             RowReference receiverRef,
-            TypeInfo[]? typeArguments, CollectionSnapshot? consumer, IReadOnlyList<string> pushed)
+            TypeInfo[]? typeArguments, IGetterConsumer? consumer, IReadOnlyList<string> pushed)
         {
             NeoClient client = ctx.client;
             bool holdsValuelessReads = false;
@@ -7578,7 +7601,8 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 if (hit.list is not null)
                 {
-                    if (ResolveMemoizedCollection(hit.list, ctx, consumer) is { } hitList)
+                    object? resolved = consumer == null ? ResolveMemoizedCollection(hit.list, ctx) : consumer.Read(hit.list, ctx);
+                    if (resolved is { } hitList)
                     {
                         client.ReplayGetterReads(hit);
                         return hitList;
@@ -12672,8 +12696,10 @@ namespace NeoCompose.Runtime.NeoScript
         /// Foreach and sequence cursors use Begin to check for mutations on
         /// each advance and to read dictionaries and local sets live.
         /// </summary>
-        internal sealed class CollectionSnapshot
+        internal sealed class CollectionSnapshot : IGetterConsumer
         {
+            object? IGetterConsumer.Read(MemoizedCollection memo, Context ctx) => ResolveMemoizedCollection(memo, ctx, this);
+
             // Cursors can outlive their call, so lease the backing buffer
             // until the cursor finishes, even when it suspends mid-loop.
             [ThreadStatic] private static Stack<CollectionSnapshot>? spare;
@@ -15033,6 +15059,15 @@ namespace NeoCompose.Runtime.NeoScript
         internal static void EvictCachedRow(Context ctx, NeoValueOwnership ownership, string rowId) =>
             EvictCachedRow(ctx, RowCacheRowKey(ownership, rowId));
 
+        internal static bool HasScriptView(Context ctx, string rowId)
+        {
+            int hash = rowId.GetHashCode();
+            bool HasView(RowKey key) => ctx.rowUnwrapCache.ContainsKey(key) || ctx.BuiltRowAliases?.Contains(key) == true;
+            return HasView(new RowKey(NeoValueOwnership.Save, rowId, hash))
+                || HasView(new RowKey(NeoValueOwnership.Session, rowId, hash))
+                || HasView(new RowKey(NeoValueOwnership.User, rowId, hash));
+        }
+
         internal static void EvictAllStores(Context ctx, string rowId)
         {
             int hash = rowId.GetHashCode();
@@ -16535,6 +16570,23 @@ namespace NeoCompose.Runtime.NeoScript
             }
         }
 
+        private static bool ResolveMemoizedEntry(object? entry, Context ctx, out object? value)
+        {
+            if (entry is MemoizedCollection nested)
+            {
+                value = ResolveMemoizedCollection(nested, ctx);
+                return value != null;
+            }
+            if (entry is RowReference reference)
+            {
+                var row = ctx.client.ReadReplayReference(reference.valueId, ref reference.node, reference.ownership);
+                value = row is null ? null : UnwrapCached(row, ctx, reference.ownership, reference.member, reference.node);
+                return row != null;
+            }
+            value = entry;
+            return true;
+        }
+
         /// <summary>Resolve row and live slot aliases; derived containers remain caller-owned.</summary>
         internal static object? ResolveMemoizedCollection(MemoizedCollection memo, Context ctx, CollectionSnapshot? consumer = null)
         {
@@ -16558,20 +16610,8 @@ namespace NeoCompose.Runtime.NeoScript
             var entries = lend ? TemporaryLists.Rent(recipe.Length) : new object?[memo.index?.Capacity ?? recipe.Length];
             for (int i = 0; i < recipe.Length; i++)
             {
-                if (recipe[i] is MemoizedCollection nested)
-                {
-                    if (ResolveMemoizedCollection(nested, ctx) is not { } resolved)
-                        return null;
-                    entries[i] = resolved;
-                }
-                else if (recipe[i] is RowReference entryRef)
-                {
-                    if (ctx.client.ReadReplayReference(entryRef.valueId, ref entryRef.node, entryRef.ownership) is not { } row)
-                        return null;
-                    entries[i] = UnwrapCached(row, ctx, entryRef.ownership, entryRef.member, entryRef.node);
-                }
-                else
-                    entries[i] = recipe[i];
+                if (!ResolveMemoizedEntry(recipe[i], ctx, out entries[i]))
+                    return null;
             }
             if (memo.index is { } index)
             {

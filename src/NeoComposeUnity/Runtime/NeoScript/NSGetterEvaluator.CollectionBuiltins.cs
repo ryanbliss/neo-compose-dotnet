@@ -12,20 +12,93 @@ namespace NeoCompose.Runtime.NeoScript
 {
     public static partial class NSGetterEvaluator
     {
+        // A lookup only needs one slot of a derived dictionary. Bind that slot
+        // to this reader, leaving nested dictionaries in other slots untouched.
+        // Only value reads need the referenced row. ContainsKey uses the index alone.
+        private sealed class DictionaryLookup : IGetterConsumer
+        {
+            [ThreadStatic] private static DictionaryLookup? spare;
+            private FunctionCollectionBuiltinInfo info = null!;
+            private NeoScriptScope scope = null!;
+            internal object? Key;
+            internal bool Probed;
+            internal bool Found;
+            internal object? Value;
+
+            internal static DictionaryLookup Rent(FunctionCollectionBuiltinInfo info, NeoScriptScope scope)
+            {
+                var lookup = spare ?? new DictionaryLookup();
+                spare = null;
+                lookup.info = info;
+                lookup.scope = scope;
+                return lookup;
+            }
+
+            internal void Release()
+            {
+                info = null!;
+                scope = null!;
+                Key = null;
+                Value = null;
+                Probed = false;
+                Found = false;
+                spare = this;
+            }
+
+            public object? Read(MemoizedCollection memo, Context ctx)
+            {
+                if (memo.index == null && (memo.keys == null || memo.keyType?.Head?.Type != MemberKind.String))
+                    return ResolveMemoizedCollection(memo, ctx);
+                // The cached receiver is available. If its selected entry
+                // has expired, keep the evaluated key for the retry.
+                Key = EvalPointer(info.args[0], scope, ctx);
+                Probed = true;
+                if (Key is not string text)
+                    return ResolveMemoizedCollection(memo, ctx);
+                // Only default string equality can produce this index.
+                int slot = memo.index != null
+                    ? memo.index.IndexOf(text, NeoHashes.String(text), EqualityComparer<object?>.Default)
+                    : Array.IndexOf(memo.keys!, text);
+                Found = slot >= 0;
+                return !Found || info.op == "ContainsKey" || ResolveMemoizedEntry(memo.entries![slot], ctx, out Value) ? this : null;
+            }
+        }
+
+        private static bool CanProbeKey(Pointer key, Context ctx) =>
+            key is ValuePointer or VariablePointer
+            || key is KeyOfPointer field
+                && OwnStoredField(field, FindRowClassIdByReference(ctx.thisValue, ctx), ctx.client)
+                    is StringMember { Modifier: not NeoMemberModifierKind.Static };
+
         private static object? EvalCollectionBuiltin(FunctionCollectionBuiltinInfo info, NeoScriptScope scope, Context ctx)
         {
             // Capture the owner too. A sparse field may have no reverse row mapping yet.
             object? owner = info.target.pointer is KeyOfPointer field ? EvalPointer(field.keyOf.pointer, scope, ctx) : null;
-            object? collection = info.target.pointer is KeyOfPointer key
-                ? EvaluateKeyOf(key, owner, scope, ctx)
-                : EvalPointer(info.target.pointer, scope, ctx);
+            DictionaryLookup? lookup = null;
             WriteTarget? localOut = null;
             var args = NeoArgumentArrays.Rent(info.args.Length);
             try
             {
+                object? collection;
+                if (info.target.pointer is KeyOfPointer key)
+                    collection = EvaluateKeyOf(key, owner, scope, ctx);
+                else if (info.target.pointer is CallGetterPointer getter
+                    && info.target.typeInfo is CollectionTypeInfo { type: MemberKind.Dictionary, keyTypeInfo: null or { type: MemberKind.String } }
+                    && info.op is "GetValueOrDefault" or "ContainsKey" or "TryGetValue"
+                    && info.args is { Length: > 0 } && CanProbeKey(info.args[0], ctx))
+                {
+                    lookup = DictionaryLookup.Rent(info, scope);
+                    collection = EvaluateConsumedGetter(getter, scope, ctx, lookup);
+                    if (!ReferenceEquals(collection, lookup))
+                        collection = RuntimeCollection(collection, ctx);
+                }
+                else
+                    collection = EvalPointer(info.target.pointer, scope, ctx);
                 for (int i = 0; i < args.Length; i++)
                 {
-                    if (i == 1 && info.op is "TryGetValue" or "Remove" && info.args[i] is OutPointer output)
+                    if (i == 0 && lookup is { Probed: true })
+                        args[i] = lookup.Key;
+                    else if (i == 1 && info.op is "TryGetValue" or "Remove" && info.args[i] is OutPointer output)
                         args[i] = NeoScriptExecutor.PrepareImmediateOut(output, scope, ctx, out localOut);
                     else if (info.op == "TryAdd" && i == 1 || info.op == "Add" && i == 0)
                         args[i] = EvaluateCollectionInsertionArgument(info.args[i], CollectionEntryTypeOf(info.target.typeInfo)!, scope, ctx);
@@ -37,6 +110,7 @@ namespace NeoCompose.Runtime.NeoScript
             }
             finally
             {
+                lookup?.Release();
                 NeoArgumentArrays.Return(args);
             }
         }
@@ -278,8 +352,14 @@ namespace NeoCompose.Runtime.NeoScript
             object? inserted = adding ? CoerceNumericBinding(args[1], entry, "collection mutation entry", ctx) : null;
             bool found;
             object? value = null;
-            var reference = FindRowReference(collection, ctx);
-            if (reference is null && owner is null && target.pointer is not StaticMemberPointer && collection is RuntimeDictionary local)
+            var reference = collection is DictionaryLookup ? null : FindRowReference(collection, ctx);
+            if (collection is DictionaryLookup lookup)
+            {
+                found = lookup.Found;
+                if (found && op != "ContainsKey")
+                    value = RuntimeCollection(ReadNestedCollectionAlias(lookup.Value, ctx), ctx);
+            }
+            else if (reference is null && owner is null && target.pointer is not StaticMemberPointer && collection is RuntimeDictionary local)
             {
                 if (adding)
                 {

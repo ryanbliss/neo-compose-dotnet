@@ -258,6 +258,9 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
 
             internal int Capacity => keys.Length;
 
+            internal int IndexOf(TKey key, int hash, IEqualityComparer<TKey> comparer) =>
+                FindSlot(key, hash, comparer, buckets, hashes, next, keys);
+
             internal NeoHashTable<TKey, TValue> Bind(IEqualityComparer<TKey> comparer, Func<TKey, string> text, TValue[] values)
             {
                 if (values.Length != Capacity)
@@ -319,11 +322,16 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
             CheckKey(key);
             if (buckets is null)
                 return -1;
-            int hashCode = HashOf(key);
+            return FindSlot(key, HashOf(key), Comparer, buckets, hashCodes, nexts, keyAt);
+        }
+
+        private static int FindSlot(TKey key, int hashCode, IEqualityComparer<TKey> comparer,
+            int[] buckets, int[] hashCodes, int[] nexts, TKey[] keyAt)
+        {
             int i = buckets[(uint)hashCode % (uint)buckets.Length] - 1;
             while (i >= 0)
             {
-                if (hashCodes[i] == hashCode && Comparer.Equals(keyAt[i], key))
+                if (hashCodes[i] == hashCode && comparer.Equals(keyAt[i], key))
                     return i;
                 i = nexts[i];
             }
