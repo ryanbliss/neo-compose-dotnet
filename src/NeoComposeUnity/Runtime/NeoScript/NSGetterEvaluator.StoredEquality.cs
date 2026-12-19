@@ -38,16 +38,17 @@ namespace NeoCompose.Runtime.NeoScript
             private readonly NeoClient client;
             private readonly bool ownedEntries;
             private readonly bool composite;
+            private readonly bool hashesWithScript;
             private readonly string? comparerId;
             private ComparerSchemaCache? cache;
             private readonly Dictionary<string, HashSet<string>>? entryReads;
             private HashSet<string>? probeReads;
             private Dictionary<string, int>? inputCounts;
 
-            internal StoredEqualityIndex(BoundEquality equality, NeoClient client, MemberValue row, NeoValueOwnership ownership, bool valueKeys)
+            internal StoredEqualityIndex(BoundEquality equality, Context ctx, MemberValue row, NeoValueOwnership ownership, bool valueKeys)
             {
                 this.equality = equality;
-                this.client = client;
+                client = ctx.client;
                 localization = client.Localization;
                 localizationRevision = localization.Revision;
                 Key = (ownership, row.id);
@@ -57,7 +58,10 @@ namespace NeoCompose.Runtime.NeoScript
                 composite = !(type is { Kind: TypeBindingKind.Closed, Head: { Type: var kind } }
                     && (kind == MemberKind.String || (kind != MemberKind.Tuple && NeoTypeRules.IsValueKind(kind))));
                 if (composite || comparerId is not null)
+                {
                     entryReads = new(StringComparer.Ordinal);
+                    hashesWithScript = comparerId != null || ReachesAuthoredEquality(type, ctx);
+                }
                 if (valueKeys)
                     VisibleKeys = new Dictionary<string, object?>(StringComparer.Ordinal);
             }
@@ -115,7 +119,7 @@ namespace NeoCompose.Runtime.NeoScript
                 reads.Remove(Key.Id);
                 if (ownedEntries)
                     reads.Remove(id);
-                if (reads.Count != 0)
+                if (hashesWithScript && reads.Count != 0)
                     client.ExcludeStaticHashInputs(reads);
                 if (composite)
                     reads.UnionWith(client.EnumerateContainerMemberValueIds(Key.Ownership, id));
@@ -426,7 +430,7 @@ namespace NeoCompose.Runtime.NeoScript
             var key = (ownership, row.id);
             if (cache.StoredIndexes.TryGetValue(key, out var index) && index.Valid)
                 return index;
-            index = new StoredEqualityIndex(StoredEquality(row, type, ownership, ctx), ctx.client, row, ownership, valueKeys);
+            index = new StoredEqualityIndex(StoredEquality(row, type, ownership, ctx), ctx, row, ownership, valueKeys);
             // Publish only after every entry hashes successfully.
             index.Build(ids, resolve);
             DropStoredIndex(cache, key);

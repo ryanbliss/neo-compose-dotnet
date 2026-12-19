@@ -1446,6 +1446,43 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void AStaticReadWhileHashingAnAddedEntryDoesNotDropItsBucket()
+        {
+            var data = BuildProjectData();
+            data.members["counter"] = new IntMember
+            {
+                id = "counter",
+                name = "Counter",
+                kind = MemberKind.Int,
+                Storage = NeoMemberStorage.Session,
+                Modifier = NeoMemberModifierKind.Static,
+                Requirement = NeoMemberRequirementKind.Required,
+                valueId = "counter-row",
+            };
+            data.classes["save-root-class"].schema["Counter"] = "counter";
+            data.values["counter-row"] = new NumberMemberValue { id = "counter-row", value = 0 };
+            var pointer = new StaticMemberPointer { type = PointerKind.StaticMember, memberId = "counter" };
+            int hashes = 0;
+            Action? read = null;
+            using var script = ModuloSetScript(data, () =>
+            {
+                hashes++;
+                read?.Invoke();
+            });
+            using var node = new NeoMemberListWritable(script.client, "lucky-member", LuckyValueId, NeoValueOwnership.Save);
+            var host = new NeoSet<int>(script.client, node,
+                (_, child) => Convert.ToInt32(((NumberMemberValue)child.value!).value), value => NeoValueWritePayload.FromValue(value));
+            Assert.IsTrue(host.Contains(3));
+            read = () => script.Eval(pointer);
+            Assert.IsTrue(host.Add(5));
+            var counter = NeoGeneratedTypesSupport.StaticBinding(script.client, "counter", NeoValueOwnership.Session);
+            counter.SetValue(NeoGeneratedTypesSupport.Value(1));
+            hashes = 0;
+            Assert.IsTrue(host.Contains(15));
+            Assert.AreEqual(1, hashes);
+        }
+
+        [Test]
         public void RemoveWhereAllowsAWriteToTheSurvivingRow()
         {
             using var script = ModuloSetScript(BuildProjectData());

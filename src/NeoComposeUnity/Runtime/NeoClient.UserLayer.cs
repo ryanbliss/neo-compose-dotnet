@@ -60,6 +60,7 @@ namespace NeoCompose.Runtime
                 throw new InvalidOperationException("A save client attaches to a user client of its own project data.");
             userClient.EnsureNotDisposed();
             userSource = userClient;
+            StaticBindingRevision++;
             membershipSnapshots.Clear();
             userClient.attachedSaveClients.Add(this);
             // Nothing read the empty layer through a node yet, except during

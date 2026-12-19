@@ -184,8 +184,8 @@ namespace NeoCompose.Tests
             string namesId = names.ValueId!;
             Assert.AreEqual(NSGetterEvaluator.StaticSlotId("static-score"), scoreId);
             var ctx = new NSGetterEvaluator.Context(client, null, null);
-            var type = TypeBinding.Closed(new TypeHead(MemberKind.Tuple, true),
-                new Dictionary<string, TypeBinding> { ["0"] = TypeBinding.Closed(new TypeHead(MemberKind.Int, true)) });
+            var type = TypeBinding.Closed(new TypeHead(MemberKind.Object, true));
+            long revision = client.StaticBindingRevision;
             var previous = client.BeginGetterReadCapture();
             var index = NSGetterEvaluator.GetStoredEqualityIndex(new ArrayMemberValue { id = "prices" }, type,
                 session, ctx, new[] { "price" }, _ =>
@@ -193,7 +193,6 @@ namespace NeoCompose.Tests
                     // Replay the same ids without going through a static accessor.
                     client.NoteRowRead(countId);
                     client.NoteRowRead(scoreId);
-                    client.NoteRowRead(client.StaticReadKey("static-count", session));
                     client.NoteRowRead(namesId);
                     return null;
                 });
@@ -201,10 +200,12 @@ namespace NeoCompose.Tests
             Assert.IsTrue(capture.reads!.Contains(countId));
             Assert.IsTrue(capture.reads.Contains(scoreId));
             client.RecycleGetterCapture(capture);
-            NSGetterEvaluator.InvalidateStoredEquality(client, session, countId);
-            NSGetterEvaluator.InvalidateStoredEquality(client, NeoValueOwnership.Save, scoreId);
-            NSGetterEvaluator.InvalidateStoredEquality(client, session, client.StaticReadKey("static-count", session));
+            count.SetValue(NeoGeneratedTypesSupport.Value(1));
+            score.SetValue(NeoGeneratedTypesSupport.Value(8));
+            Assert.AreEqual(revision, client.StaticBindingRevision);
             Assert.IsTrue(index.Valid);
+            score.Clear();
+            Assert.Greater(client.StaticBindingRevision, revision);
             NSGetterEvaluator.InvalidateStoredEquality(client, session, namesId);
             Assert.IsFalse(index.Valid);
         }

@@ -1736,7 +1736,11 @@ namespace NeoCompose.Runtime
                 }
                 foreach (var pair in plan.Bindings)
                 {
+                    var source = pair.Key.ownership == NeoValueOwnership.User ? userSource : this;
                     var bindings = GetWritableStore(pair.Key.ownership).staticBindings;
+                    if (bindings.TryGetValue(pair.Key.memberId, out var previous) != pair.Value.present
+                        || pair.Value.present && previous != pair.Value.valueId)
+                        source.StaticBindingRevision++;
                     if (pair.Value.present)
                         bindings[pair.Key.memberId] = pair.Value.valueId;
                     else

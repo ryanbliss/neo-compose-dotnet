@@ -1768,7 +1768,7 @@ namespace NeoCompose.Runtime
 
         internal bool TryGetValue<TValue>(string id, [NotNullWhen(true)] out TValue? value) where TValue : MemberValue
         {
-            if (replayDefaultGraph != null && TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
             {
                 value = staged as TValue;
                 return value is not null;
@@ -1834,7 +1834,7 @@ namespace NeoCompose.Runtime
                 TryGetValue(id, out MemberValue? overlaid);
                 return overlaid;
             }
-            if (replayDefaultGraph != null && TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
                 return staged;
             if (ObserveValue(id, ref node, null) is { } pending)
                 return pending;
@@ -1968,7 +1968,7 @@ namespace NeoCompose.Runtime
                 TryGetValue(ownership, id, out MemberValue? overlaid);
                 return overlaid;
             }
-            if (replayDefaultGraph != null && TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
                 return staged;
             return ObserveValue(id, ref node, ownership) ?? CommittedRow(ownership, id, node);
         }
@@ -3130,7 +3130,7 @@ namespace NeoCompose.Runtime
             Comparers = null;
             staticReadKeys.Clear();
             staticBindings.Clear();
-            staticBindingIndex.revision = (-1, -1);
+            StaticBindingRevision++;
             foreach (NeoClassNode node in classNodes.Values)
                 node.live = false;
             classNodes.Clear();
@@ -3583,7 +3583,7 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal MemberValue? ReadOverlaidValue(NeoValueOwnership ownership, string id, ref NeoValueNode? node)
         {
-            if (replayDefaultGraph != null && TryGetReplayDefaultRow(id, out MemberValue? staged))
+            if (TryGetReplayDefaultRow(id, out MemberValue? staged))
                 return staged;
             if (ReadsCandidate)
             {
@@ -5351,8 +5351,6 @@ namespace NeoCompose.Runtime
 
         private bool IsStaticHashInput(string id)
         {
-            if (id.StartsWith("static:", System.StringComparison.Ordinal))
-                return true;
             if (TryInferDirectMemberForValueId(id, out var member))
                 return IsStaticValue(member);
             var bindings = CurrentStaticBindings().staticByBoundValue;
@@ -5375,10 +5373,16 @@ namespace NeoCompose.Runtime
         }
 
         private readonly StaticBindingIndex staticBindingIndex = new();
+        // Binding identity only changes on rebind, not when a static's payload
+        // changes. Save clients also read their attached user's bindings.
+        internal long StaticBindingRevision
+        {
+            get; private set;
+        }
 
         private StaticBindingIndex CurrentStaticBindings()
         {
-            var revision = (WriteRevision, userSource.WriteRevision);
+            var revision = (StaticBindingRevision, userSource.StaticBindingRevision);
             if (staticBindingIndex.revision == revision)
                 return staticBindingIndex;
             staticBindingIndex.revision = revision;
