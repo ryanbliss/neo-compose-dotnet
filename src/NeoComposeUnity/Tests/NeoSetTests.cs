@@ -1243,6 +1243,12 @@ namespace NeoCompose.Tests
             var probe = (Money)script.client.ResolveRegisteredGeneratedClassValue("probe", NeoValueOwnership.Save)!;
             Assert.That(host.Contains(probe), Is.False);
             var first = host.First();
+            int original = first.Amount;
+            var replayInputs = new HashSet<string>();
+            using (script.client.CaptureValueReads(replayInputs))
+                Assert.AreEqual(original, first.Amount);
+            Assert.IsFalse(replayInputs.Contains(first.valueId + "-amount"),
+                "Reading a held field outside the comparer must not add a constructor dependency.");
             first.Amount = 7;
             Assert.IsTrue(host.TryGetValue(probe, out var stored));
             Assert.AreEqual(first.valueId, stored!.valueId);

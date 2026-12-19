@@ -1469,14 +1469,14 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// Drops what evaluation parks outside this client for its next
-        /// run: the pooled write target, the remembered collections and the
+        /// run: the pooled write target, the enum option arrays and the
         /// IR sites. Each reaches this client, and shared IR and static
         /// slots outlive it.
         /// </summary>
         private void ForgetParkedEvaluation()
         {
             NeoScriptExecutor.DropPooledWriteTarget();
-            NeoScript.NSGetterEvaluator.ForgetRecentCollections();
+            NeoScript.NSGetterEvaluator.ForgetEnumOptions();
             ForgetSchemaResolutionSites();
         }
 
@@ -1762,6 +1762,11 @@ namespace NeoCompose.Runtime
             else
                 pendingAnimationRenderUpdates.Add(update);
         }
+
+        // Only a capture that accepts reads through native wrappers sets this.
+        // Recording every held field during constructor replay would make the
+        // result depend on the SDK's own bookkeeping reads.
+        internal HashSet<string>? HeldMemberReads;
 
         private HashSet<string>? currentCapturedValueReads;
         private HashSet<string>? capturedValueReads
@@ -3115,9 +3120,9 @@ namespace NeoCompose.Runtime
             ScriptCallableDispatch.Clear();
             ForgetSchemaResolutionSites();
             SchemaResolution = new object();
-            lastVariant = null;
+            variantRecipes.Clear();
+            nextRecipe = 0;
             immutableCopies.Clear();
-            transactionVariants?.Clear();
             Comparers = null;
             staticReadKeys.Clear();
             staticBindings.Clear();

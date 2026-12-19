@@ -36,13 +36,6 @@ namespace NeoCompose.Runtime
         // its id. A row read asks many times, with ids that needn't share an instance.
         private ulong touchedBits;
         private ulong collectionBits;
-        // Where the pending collections are members: a Class row's field by
-        // its key, any other parent by the row alone, unless one's parent is
-        // unknown. A read off anything else skips looking for them.
-        private Dictionary<(NeoValueOwnership ownership, string parent, string key), string>? fields;
-        private HashSet<string>? fieldKeys;
-        private HashSet<(NeoValueOwnership ownership, string id)>? parents;
-        private bool anyParent;
         private int staging;
         // Values inserted during this held batch are not row aliases until the
         // whole owning graph commits. Reusing one must publish that graph first.
@@ -517,18 +510,6 @@ namespace NeoCompose.Runtime
         internal bool HasReleases => releases is { Count: > 0 };
         internal bool HasAttachments => pendingAttachments is { Count: > 0 };
 
-        /// <summary>
-        /// Bumped whenever a read may newly reach a pending collection.
-        /// Unique across batches, so a read site that proved it can't
-        /// remembers the shape it proved it under.
-        /// </summary>
-        internal int Shape
-        {
-            get; private set;
-        }
-
-        private static int nextShape;
-
         /// <summary>Whether the grid's built layer indexes read a pending collection.</summary>
         internal bool GridDependent
         {
@@ -648,76 +629,22 @@ namespace NeoCompose.Runtime
         internal PendingCollection? Collection(NeoValueOwnership ownership, string id) =>
             collections.TryGetValue((ownership, id), out PendingCollection? collection) ? collection : null;
 
-        /// <summary>
-        /// The pending collection Class row <paramref name="parent"/> holds at
-        /// <paramref name="key"/>, when the batch knows it is there.
-        /// </summary>
-        internal string? PendingField(NeoValueOwnership ownership, string parent, string key) =>
-            fields is not null && fields.TryGetValue((ownership, parent, key), out string? id) ? id : null;
-
-        /// <summary>Whether a pending collection is some Class row's field <paramref name="key"/>.</summary>
-        internal bool IsFieldKey(string key) => fieldKeys?.Contains(key) == true;
-
-        /// <summary>Whether a pending collection's membership isn't a known Class field.</summary>
-        internal bool HasUnkeyedMembers => anyParent || parents is not null;
-
-        /// <summary>Whether a pending collection may be a member of row <paramref name="id"/> that <see cref="PendingField"/> doesn't know.</summary>
-        internal bool MayParent(NeoValueOwnership ownership, string id) => anyParent || parents?.Contains((ownership, id)) == true;
-
-        // Records where a new pending collection is a member, which a read may now reach.
         private void Add(NeoValueOwnership ownership, string id, PendingCollection collection)
         {
             collections.Add((ownership, id), collection);
             ulong previousCollections = collectionBits, previousTouched = touchedBits;
-            int previousShape = Shape;
-            bool previousGrid = GridDependent, previousAnyParent = anyParent;
-            (NeoValueOwnership ownership, string parent, string key)? addedField = null;
-            string? previousField = null;
-            bool addedFieldKey = false;
-            (NeoValueOwnership ownership, string id)? addedParent = null;
+            bool previousGrid = GridDependent;
             if (staging != 0)
                 (collectionRollbacks ??= new()).Add(() =>
                 {
                     collections.Remove((ownership, id));
                     collectionBits = previousCollections;
                     touchedBits = previousTouched;
-                    Shape = previousShape;
                     GridDependent = previousGrid;
-                    anyParent = previousAnyParent;
-                    if (addedField is { } field)
-                    {
-                        if (previousField is null)
-                            fields!.Remove(field);
-                        else
-                            fields![field] = previousField;
-                        if (addedFieldKey)
-                            fieldKeys!.Remove(field.key);
-                    }
-                    if (addedParent is { } parent)
-                        parents!.Remove(parent);
                 });
             collectionBits |= Bit(id);
             touchedBits |= Bit(id);
-            Shape = ++nextShape;
             GridDependent = GridDependent || Plan.Client.GridDependsOn(id);
-            if (!Plan.Client.TryFindOwnedParent(ownership, id, out string? parent))
-            {
-                anyParent = true;
-                return;
-            }
-            // A Class row has a few fields; a Dictionary's entries can be many.
-            if (Plan.TryGet(ownership, parent, out ObjectMemberValue? row) && row!.classId is not null && row.value is not null)
-                foreach (var field in row.value)
-                    if (field.Value == id)
-                    {
-                        addedField = (ownership, parent, field.Key);
-                        (fields ??= new()).TryGetValue(addedField.Value, out previousField);
-                        fields[addedField.Value] = id;
-                        addedFieldKey = (fieldKeys ??= new HashSet<string>(StringComparer.Ordinal)).Add(field.Key);
-                        return;
-                    }
-            if ((parents ??= new()).Add((ownership, parent)))
-                addedParent = (ownership, parent);
         }
 
         /// <summary>The ids of the pending collections.</summary>
@@ -768,9 +695,6 @@ namespace NeoCompose.Runtime
             // Its target mutates the store it left.
             collection.Target = null;
             collections[(to, id)] = collection;
-            // Where it is a member moved too; rare enough to stop knowing.
-            anyParent = true;
-            Shape = ++nextShape;
         }
 
         /// <summary>
@@ -808,6 +732,19 @@ namespace NeoCompose.Runtime
             staged = new HashSet<string>(StringComparer.Ordinal);
             touchedBits = collectionBits;
             return taken;
+        }
+
+        // Opening a pending collection invalidates its readers. Only skip
+        // that work for an existing writable row. Clearing an inherited
+        // default must still pin it, and staged mutations own the latest count.
+        internal bool CanSkipClear<T>(NeoValueOwnership ownership, string id) where T : MemberValue
+        {
+            if (plan.Client.SetRemovals is not null || Collection(ownership, id) is { Changed: true }
+                || !Plan.TryGetWritable(ownership, id, out T? row)
+                || row is not (ArrayMemberValue { value.Length: 0 } or ObjectMemberValue { value.Count: 0 }))
+                return false;
+            plan.Client.CheckRowWrite(ownership, row);
+            return true;
         }
 
         internal PendingList List(NeoValueOwnership ownership, string id, NSGetterEvaluator.Context ctx, object? target)

@@ -396,13 +396,18 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal void MarkWritten(int index)
         {
+            MarkInitialized(index);
+            if (sharedGetterResult)
+                NoteSharedChange();
+        }
+
+        internal void MarkInitialized(int index)
+        {
             stamp++;
             if (slots!.wideStates is not null)
                 slots!.wideStates[index] = WrittenSlot;
             else
                 slots!.writtenSlots |= 1UL << index;
-            if (sharedGetterResult)
-                NoteSharedChange();
         }
 
         /// <summary>Takes <paramref name="source"/>'s slot states, for a copy of its slots.</summary>

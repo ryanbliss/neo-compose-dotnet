@@ -31,20 +31,204 @@ namespace NeoCompose.Runtime.NeoScript
             internal object? ProbeValue;
             internal MemberValue? PendingRow;
             internal readonly HashSet<string> PendingEntries = new(StringComparer.Ordinal);
-            // Whether a write below the entries can stale this index.
-            internal readonly bool ReachesDescendants;
-            internal StoredEqualityIndex(BoundEquality equality, NeoLocalization localization, bool reachesDescendants, bool valueKeys = false)
+            internal readonly (NeoValueOwnership Ownership, string Id) Key;
+            private readonly NeoClient client;
+            private readonly bool ownedEntries;
+            private readonly bool composite;
+            private readonly string? comparerId;
+            private ComparerSchemaCache? cache;
+            private readonly Dictionary<string, HashSet<string>>? entryReads;
+            private HashSet<string>? probeReads;
+            private Dictionary<string, int>? inputCounts;
+
+            internal StoredEqualityIndex(BoundEquality equality, NeoClient client, MemberValue row, NeoValueOwnership ownership, bool valueKeys)
             {
                 this.equality = equality;
-                this.localization = localization;
+                this.client = client;
+                localization = client.Localization;
                 localizationRevision = localization.Revision;
-                ReachesDescendants = reachesDescendants;
+                Key = (ownership, row.id);
+                ownedEntries = valueKeys || row is ArrayMemberValue;
+                comparerId = row.comparer?.valueId;
+                var type = equality.Default.Type;
+                composite = !(type is { Kind: TypeBindingKind.Closed, Head: { Type: var kind } }
+                    && (kind == MemberKind.String || (kind != MemberKind.Tuple && NeoTypeRules.IsValueKind(kind))));
+                if (composite || comparerId is not null)
+                    entryReads = new(StringComparer.Ordinal);
                 if (valueKeys)
                     VisibleKeys = new Dictionary<string, object?>(StringComparer.Ordinal);
             }
+
+            // Use the evaluator's existing read capture, including reads
+            // outside the key's store. No traversal of a sparse payload.
+            private readonly struct Capture : IDisposable
+            {
+                private readonly NeoClient client;
+                private readonly NeoClient.ValueReadCapture values;
+                private readonly NeoClient.GetterCaptureFrame previous;
+                internal readonly HashSet<string> Reads;
+                private readonly HashSet<string>? previousHeld;
+
+                internal Capture(NeoClient client)
+                {
+                    this.client = client;
+                    Reads = client.RentIdSet();
+                    values = client.CaptureValueReads(Reads);
+                    previousHeld = client.HeldMemberReads;
+                    client.HeldMemberReads = Reads;
+                    previous = client.BeginGetterReadCapture(readsOnly: true);
+                }
+
+                public void Dispose()
+                {
+                    var frame = client.EndGetterReadCapture(previous);
+                    if (frame.reads is { } rows)
+                        for (int i = 0; i < rows.Count; i++)
+                            Reads.Add(rows.items[i]);
+                    client.RecycleGetterCapture(frame);
+                    client.HeldMemberReads = previousHeld;
+                    values.Dispose();
+                }
+            }
+
+            internal void Build(IEnumerable<string> ids, Func<string, object?> resolve)
+            {
+                foreach (string id in ids)
+                {
+                    if (entryReads is null)
+                        Add(id, resolve(id));
+                    else
+                    {
+                        var capture = new Capture(client);
+                        using (capture)
+                            Add(id, resolve(id));
+                        RememberInputs(id, capture.Reads);
+                    }
+                }
+            }
+
+            private void RememberInputs(string id, HashSet<string> reads)
+            {
+                if (composite)
+                    reads.UnionWith(client.EnumerateContainerMemberValueIds(Key.Ownership, id));
+                reads.Remove(Key.Id);
+                if (ownedEntries)
+                    reads.Remove(id);
+                if (reads.Count == 0)
+                {
+                    client.ReturnIdSet(reads);
+                    return;
+                }
+                entryReads!.Add(id, reads);
+                if (cache is not null)
+                    foreach (string input in reads)
+                        Watch(input);
+            }
+
+            internal void Publish(ComparerSchemaCache target)
+            {
+                cache = target;
+                if (comparerId is not null)
+                {
+                    Watch(comparerId);
+                    foreach (string input in client.EnumerateContainerMemberValueIds(Key.Ownership, comparerId))
+                        Watch(input);
+                }
+                if (ownedEntries)
+                    foreach (string id in hashes.Keys)
+                        Watch(id);
+                if (entryReads is not null)
+                    foreach (var reads in entryReads.Values)
+                        foreach (string input in reads)
+                            Watch(input);
+            }
+
+            private void Watch(string id)
+            {
+                // Several entries can depend on the same row. Removing one
+                // only releases its own edges.
+                if (entryReads is not null)
+                {
+                    inputCounts ??= new(StringComparer.Ordinal);
+                    if (inputCounts.TryGetValue(id, out int count))
+                    {
+                        inputCounts[id] = count + 1;
+                        return;
+                    }
+                    inputCounts.Add(id, 1);
+                }
+                Subscribe(id);
+            }
+
+            internal void Subscribe(string id)
+            {
+                var readers = cache!.EqualityReaders;
+                if (!readers.TryGetValue(id, out var indexes))
+                    readers.Add(id, indexes = new());
+                indexes.Add(this);
+            }
+
+            private void Unsubscribe(string id)
+            {
+                if (cache!.EqualityReaders.TryGetValue(id, out var indexes)
+                    && indexes.Remove(this) && indexes.Count == 0)
+                    cache.EqualityReaders.Remove(id);
+            }
+
+            internal void Unpublish()
+            {
+                Valid = false;
+                if (inputCounts is not null)
+                {
+                    foreach (string id in inputCounts.Keys)
+                        Unsubscribe(id);
+                }
+                else if (ownedEntries)
+                    foreach (string id in hashes.Keys)
+                        Unsubscribe(id);
+                cache = null;
+            }
+
+            private void Unwatch(string id)
+            {
+                if (inputCounts is not null)
+                {
+                    if (--inputCounts[id] != 0)
+                        return;
+                    inputCounts.Remove(id);
+                }
+                Unsubscribe(id);
+            }
+
+            private void ForgetEntry(string id)
+            {
+                if (cache is null)
+                    return;
+                if (ownedEntries)
+                    Unwatch(id);
+                if (entryReads is not null && entryReads.Remove(id, out var reads))
+                {
+                    foreach (string input in reads)
+                        Unwatch(input);
+                    client.ReturnIdSet(reads);
+                }
+            }
+
+            private int Hash(object? value) => value is null ? 0 : equality.GetHashCode(value);
+
             internal string? Find(object? candidate, HashSet<string>? matches = null)
             {
-                int hash = candidate is null ? 0 : equality.GetHashCode(candidate);
+                int hash;
+                HashSet<string>? reads = null;
+                if (entryReads is null)
+                    hash = Hash(candidate);
+                else
+                {
+                    var capture = new Capture(client);
+                    using (capture)
+                        hash = Hash(candidate);
+                    reads = capture.Reads;
+                }
                 try
                 {
                     if (!buckets.TryGetValue(hash, out var entries))
@@ -66,11 +250,14 @@ namespace NeoCompose.Runtime.NeoScript
                     // Authored equality can perform a nested lookup on this index.
                     ProbeValue = candidate;
                     ProbeHash = hash;
+                    if (probeReads is not null)
+                        client.ReturnIdSet(probeReads);
+                    probeReads = reads;
                 }
             }
             internal void Add(string id, object? value, int? knownHash = null)
             {
-                int hash = knownHash ?? (value is null ? 0 : equality.GetHashCode(value));
+                int hash = knownHash ?? Hash(value);
                 if (!buckets.TryGetValue(hash, out var entries))
                     buckets.Add(hash, entries = new());
                 if (VisibleKeys is not null)
@@ -92,11 +279,22 @@ namespace NeoCompose.Runtime.NeoScript
                 }
                 entries.Add((id, value));
                 hashes.Add(id, hash);
+                if (cache is not null)
+                {
+                    if (ownedEntries)
+                        Watch(id);
+                    if (entryReads is not null)
+                    {
+                        RememberInputs(id, probeReads ?? client.RentIdSet());
+                        probeReads = null;
+                    }
+                }
             }
             internal void Remove(string id)
             {
                 if (!hashes.Remove(id, out int hash))
                     return;
+                ForgetEntry(id);
                 var entries = buckets[hash];
                 if (VisibleKeys is not null && VisibleKeys.Remove(id) && VisibleKeys.Count != hashes.Count)
                     Valid = false;
@@ -111,7 +309,10 @@ namespace NeoCompose.Runtime.NeoScript
                 var affected = new HashSet<int>();
                 foreach (string id in ids)
                     if (hashes.Remove(id, out int hash))
+                    {
+                        ForgetEntry(id);
                         affected.Add(hash);
+                    }
                 foreach (int hash in affected)
                 {
                     var entries = buckets[hash];
@@ -123,6 +324,8 @@ namespace NeoCompose.Runtime.NeoScript
 
             internal void Clear()
             {
+                foreach (string id in hashes.Keys)
+                    ForgetEntry(id);
                 buckets.Clear();
                 hashes.Clear();
                 VisibleKeys?.Clear();
@@ -218,39 +421,19 @@ namespace NeoCompose.Runtime.NeoScript
             var key = (ownership, row.id);
             if (cache.StoredIndexes.TryGetValue(key, out var index) && index.Valid)
                 return index;
-            index = new StoredEqualityIndex(StoredEquality(row, type, ownership, ctx), ctx.client.Localization,
-                valueKeys || ReachesDescendants(row, type), valueKeys);
+            index = new StoredEqualityIndex(StoredEquality(row, type, ownership, ctx), ctx.client, row, ownership, valueKeys);
             // Publish only after every entry hashes successfully.
-            foreach (string id in ids)
-                index.Add(id, resolve(id));
+            index.Build(ids, resolve);
             DropStoredIndex(cache, key);
             cache.StoredIndexes.Add(key, index);
-            if (index.ReachesDescendants)
-                cache.DescendantStoredIndexes++;
+            index.Publish(cache);
             return index;
-        }
-
-        // Without an authored comparer row, string and enum keys live in the dictionary,
-        // and a set of strings or plain values lives in its row and entries.
-        // Any other index can read rows further down.
-        private static bool ReachesDescendants(MemberValue row, TypeBinding type)
-        {
-            if (row.comparer is { kind: NeoCollectionComparerKind.Value })
-                return true;
-            if (row is ObjectMemberValue)
-                return type.Head!.Type is not (MemberKind.String or MemberKind.Enum);
-            bool leafEntries = type is { Kind: TypeBindingKind.Closed, Head: { Type: var kind } }
-                && (kind == MemberKind.String || (kind != MemberKind.Tuple && NeoTypeRules.IsValueKind(kind)));
-            return !leafEntries;
         }
 
         private static void DropStoredIndex(ComparerSchemaCache cache, (NeoValueOwnership, string) key)
         {
-            if (!cache.StoredIndexes.Remove(key, out var index))
-                return;
-            index.Valid = false;
-            if (index.ReachesDescendants)
-                cache.DescendantStoredIndexes--;
+            if (cache.StoredIndexes.Remove(key, out var index))
+                index.Unpublish();
         }
 
         internal static StoredEqualityIndex? CachedStoredEquality(NeoClient client, NeoValueOwnership ownership, string rowId) =>
@@ -272,7 +455,7 @@ namespace NeoCompose.Runtime.NeoScript
             foreach (var index in cache.StoredIndexes.Values)
                 index.Valid = false;
             cache.StoredIndexes.Clear();
-            cache.DescendantStoredIndexes = 0;
+            cache.EqualityReaders.Clear();
         }
 
         internal static bool HasStoredEqualityIndexes(NeoClient client) =>
@@ -282,35 +465,31 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (client.Comparers is not { } cache || cache.StoredIndexes.Count == 0)
                 return;
-            // Unless an index reaches below its entries, only the written row
-            // and its parent can hold one this write stales. Two steps can't
-            // cycle, so only the full walk tracks the rows it visited.
-            int steps = cache.DescendantStoredIndexes == 0 ? 2 : int.MaxValue;
-            var visited = steps == 2 ? null : new HashSet<(NeoValueOwnership, string)>();
-            string current = rowId;
-            string? child = null;
-            do
+            var key = (ownership, rowId);
+            if (cache.StoredIndexes.TryGetValue(key, out var index))
             {
-                if (visited?.Add((ownership, current)) == false)
-                    break;
-                bool valueOnly = child is not null && cache.StoredIndexes.ContainsKey((ownership, current))
-                    && client.TryGetValue(ownership, current, out ObjectMemberValue? dictionary)
-                    && dictionary.comparer?.valueId != child
-                    && dictionary.value?.ContainsKey(child) != true;
-                if (!valueOnly && cache.StoredIndexes.TryGetValue((ownership, current), out var index))
-                {
-                    bool ownMutation = child is null && index.PendingRow is { } expected
-                        && (stagedRow is not null ? ReferenceEquals(expected, stagedRow)
-                            : client.TryGetValue(ownership, current, out MemberValue? actual) && ReferenceEquals(expected, actual));
-                    bool newEntry = stagedRow is null && child is not null && index.PendingEntries.Contains(child);
-                    if (!ownMutation && !newEntry)
-                        DropStoredIndex(cache, (ownership, current));
-                }
-                child = current;
+                bool ownMutation = index.PendingRow is { } expected
+                    && (stagedRow is not null ? ReferenceEquals(expected, stagedRow)
+                        : client.TryGetValue(ownership, rowId, out MemberValue? actual) && ReferenceEquals(expected, actual));
+                if (!ownMutation)
+                    DropStoredIndex(cache, key);
             }
-            while (--steps > 0 && cache.StoredIndexes.Count != 0
-                && client.TryFindOwnedParent(ownership, current, out current!, out ownership));
+            if (!cache.EqualityReaders.Remove(rowId, out var readers))
+                return;
+            // Detach the bucket before unpublishing its readers. Nested keys
+            // can be inputs to several indexes at once.
+            foreach (var reader in readers)
+            {
+                if (stagedRow is null && reader.PendingEntries.Contains(rowId))
+                    reader.Subscribe(rowId);
+                else
+                    DropStoredIndex(cache, reader.Key);
+            }
         }
+
+        internal static bool ObservesEquality(NeoClient client, NeoValueOwnership ownership, string id) =>
+            client.Comparers is { } cache && (cache.StoredIndexes.ContainsKey((ownership, id))
+                || cache.EqualityReaders.ContainsKey(id));
 
         internal static object? StoredDictionaryRuntimeKey(ObjectMemberValue row, NeoValueOwnership ownership, string slot, Context ctx)
         {
@@ -328,7 +507,7 @@ namespace NeoCompose.Runtime.NeoScript
             object? KeyValue(string item) => keyMember is not null
                 ? ResolveValueIfId(item, ctx, preferredOwnership: ownership, member: keyMember)
                 : dictionary.KeyKind == NeoDictionaryKeyKind.Enum ? EnumOption(item) : item;
-            var type = keyMember is null ? DictionaryKeyType(dictionary, ctx.client) : DictionaryKeyBinding(keyMember, ctx.client);
+            var type = keyMember is null ? DictionaryKeyType(dictionary, ctx.client) : CollectionKeyBinding(keyMember, ctx.client);
             return GetStoredEqualityIndex(row, type, ownership, ctx,
                 row.value?.Keys ?? (IEnumerable<string>)Array.Empty<string>(), KeyValue, keyMember is not null);
         }

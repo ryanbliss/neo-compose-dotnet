@@ -93,8 +93,8 @@ namespace NeoCompose.Runtime
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             get
             {
-                if (client.HasPendingScriptWrites || client.SetRemovals is not null)
-                    return ReadPendingValue();
+                if (!client.ReadsUnobserved)
+                    return ReadObservedValue();
                 return boundValue;
             }
             protected set
@@ -103,11 +103,13 @@ namespace NeoCompose.Runtime
                 boundValue = value;
             }
         }
-        // Keep held-write reconciliation out of the ordinary value-read path.
+        // A native comparer can read a held field without going through row resolution.
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private MemberValue? ReadPendingValue()
+        private MemberValue? ReadObservedValue()
         {
             ObserveScriptWrites();
+            if (boundValue is { } row)
+                client.HeldMemberReads?.Add(row.id);
             return boundValue;
         }
 

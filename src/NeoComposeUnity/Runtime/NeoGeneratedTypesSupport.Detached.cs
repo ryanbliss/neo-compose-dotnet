@@ -18,6 +18,7 @@ namespace NeoCompose.Runtime
             Leaf,
             Class,
             List,
+            HashCollection,
         }
 
         internal static readonly object UnreadDefault = new();
@@ -31,6 +32,7 @@ namespace NeoCompose.Runtime
             internal string memberId = null!;
             internal Member member = null!;
             internal DetachedSlotKind kind;
+            internal TypeBinding? equalityType;
             internal InitializerBody? initializer;
             internal bool hasLiteralDefault;
             /// <summary>
@@ -127,6 +129,9 @@ namespace NeoCompose.Runtime
                     continue;
                 if (client.ChildOwnership(member, NeoValueOwnership.Session) != NeoValueOwnership.Session)
                     return null;
+                // Stored listeners must be installed before the first mutation.
+                if (member.ChainDefault is { changeListeners: not null } or { changeListenerEndpoints: not null })
+                    return null;
                 InitializerBody? initializer = InitializerOf(member);
                 var slot = new DetachedSlot
                 {
@@ -169,10 +174,10 @@ namespace NeoCompose.Runtime
             if (unslotted)
             {
                 foreach (var slot in slots)
-                    if (slot.kind == DetachedSlotKind.List && !slot.hasLiteralDefault
+                    if (slot.kind is DetachedSlotKind.List or DetachedSlotKind.HashCollection && !slot.hasLiteralDefault
                         && slot.member.Requirement == NeoMemberRequirementKind.Required)
                         return null;
-                slots.RemoveAll(slot => slot.kind == DetachedSlotKind.List);
+                slots.RemoveAll(slot => slot.kind is DetachedSlotKind.List or DetachedSlotKind.HashCollection);
             }
             var slotByKey = new Dictionary<string, int>(slots.Count, StringComparer.Ordinal);
             for (int index = 0; index < slots.Count; index++)
@@ -673,9 +678,28 @@ namespace NeoCompose.Runtime
                 return false;
             switch (slot.member)
             {
-                // An authored default graph is rows; a null default reads as null.
+                // A blank instance needs only its class plan. Authored rows
+                // and constructor arguments retain their stored identities.
                 case ClassMember classMember:
-                    return !slot.hasLiteralDefault || classMember.defaultValue!.value is null;
+                    return !slot.hasLiteralDefault || classMember.defaultValue!.value is null
+                        || classMember.defaultValue is ObjectMemberValueBase { value.Count: 0, classId: { } id, genericBindings: null }
+                            && classMember.TryGetDeclaredClassId(out string declared) && declared == id;
+                case DictionaryMember dictionary:
+                    if (!slot.hasLiteralDefault || dictionary.defaultValue is not { value.Count: 0, comparer: null }
+                        || !client.TryGetMember(dictionary.entryMemberId, out slot.entryMember)
+                        || !IsLocalScalar(slot.entryMember)
+                        || dictionary.keyMemberId is { } keyId
+                            && (!client.TryGetMember(keyId, out Member? key) || !IsLocalScalar(key)))
+                        return false;
+                    slot.equalityType = NSGetterEvaluator.DictionaryKeyType(dictionary, client);
+                    return true;
+                case SetMember set:
+                    if (!slot.hasLiteralDefault || set.defaultValue is not { value.Length: 0, comparer: null }
+                        || !client.TryGetMember(set.entryMemberId, out slot.entryMember)
+                        || !IsLocalScalar(slot.entryMember))
+                        return false;
+                    slot.equalityType = NSGetterEvaluator.CollectionKeyBinding(slot.entryMember, client);
+                    return true;
                 case ListMember listMember:
                     // A slot's default is an empty list, not entries or null.
                     if (slot.hasLiteralDefault && listMember.defaultValue!.value is not { Length: 0 })
@@ -683,7 +707,7 @@ namespace NeoCompose.Runtime
                     // A list entry's lookup read resolves through the
                     // list's row, which a slot's entries don't have.
                     if (!client.TryGetMember(listMember.entryMemberId, out Member? entryMember)
-                        || entryMember is ListMember or LookupMember
+                        || entryMember is ListMember or DictionaryMember or LookupMember
                         || !TryClassifyDetachedMember(client, entryMember, out slot.entryKind))
                     {
                         return false;
@@ -694,6 +718,11 @@ namespace NeoCompose.Runtime
                     return true;
             }
         }
+
+        // A mutable entry can escape through a second alias and needs the
+        // storage owner's identity. Scalar entries have value semantics.
+        private static bool IsLocalScalar(Member? member) =>
+            member is BoolMember or IntMember or FloatMember or StringMember;
 
         private static bool TryClassifyDetachedMember(
             NeoClient client,
@@ -724,7 +753,9 @@ namespace NeoCompose.Runtime
                         && classMember.Payload == NeoMemberPayloadKind.Full:
                     kind = DetachedSlotKind.Class;
                     return true;
-                // A Set dedupes by entry key on add, which only a row checks.
+                case SetMember or DictionaryMember:
+                    kind = DetachedSlotKind.HashCollection;
+                    return true;
                 case ListMember listMember
                     when listMember is not SetMember && !client.IsUnorderedList(listMember):
                     kind = DetachedSlotKind.List;
@@ -967,7 +998,7 @@ namespace NeoCompose.Runtime
         /// <summary>Whether <paramref name="value"/> is a list another detached slot handed out.</summary>
         internal static bool HoldsOtherDetachedSlot(NeoScriptObject target, int index, object? value) =>
             value is object?[] entries
-            && TryGetDetachedArrayOrigin(entries, out DetachedArrayOrigin? origin)
+            && TryGetDetachedCollectionOrigin(entries, out DetachedCollectionOrigin? origin)
             && !(ReferenceEquals(origin!.owner, target) && origin.index == index);
 
         /// <summary>
@@ -1081,7 +1112,7 @@ namespace NeoCompose.Runtime
         /// value must be able to join it; <paramref name="value"/> becomes the
         /// entry the slot stores.
         /// </summary>
-        internal static bool TryPrepareDetachedListEntry(DetachedArrayOrigin origin, object?[] entries, ref object? value)
+        internal static bool TryPrepareDetachedListEntry(DetachedCollectionOrigin origin, object?[] entries, ref object? value)
         {
             NeoScriptObject target = origin.owner;
             DetachedSlot slot = target.plan.slots[origin.index];
@@ -1109,7 +1140,7 @@ namespace NeoCompose.Runtime
         /// Stores a prepared entry at <paramref name="entry"/>: the entry it
         /// replaces leaves the slot's graph and the new one joins it.
         /// </summary>
-        internal static void ReplaceDetachedListEntry(DetachedArrayOrigin origin, object?[] entries, int entry, object? value)
+        internal static void ReplaceDetachedListEntry(DetachedCollectionOrigin origin, object?[] entries, int entry, object? value)
         {
             NeoScriptObject target = origin.owner;
             if (target.plan.slots[origin.index].entryKind != DetachedSlotKind.Class)
@@ -1159,26 +1190,43 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>
-        /// Where a slot's array came from (a List slot's entries, an enum's
-        /// options), so a variable holding it reads the slot's current value
-        /// as a variable holding a row's array reads the row's.
+        /// Links a local collection to its field so aliases follow the owner
+        /// when it moves into storage.
         /// </summary>
-        internal sealed class DetachedArrayOrigin
+        internal sealed class DetachedCollectionOrigin
         {
             internal readonly NeoScriptObject owner;
             internal readonly int index;
 
-            internal DetachedArrayOrigin(NeoScriptObject owner, int index)
+            internal void Changed()
+            {
+                if (owner.attachedId is null)
+                    owner.MarkWritten(index);
+            }
+
+            internal DetachedCollectionOrigin(NeoScriptObject owner, int index)
             {
                 this.owner = owner;
                 this.index = index;
             }
         }
 
-        private static readonly ConditionalWeakTable<object?[], DetachedArrayOrigin> DetachedArrayOrigins = new();
+        private static readonly ConditionalWeakTable<object?[], DetachedCollectionOrigin> DetachedCollectionOrigins = new();
 
-        internal static bool TryGetDetachedArrayOrigin(object?[] entries, out DetachedArrayOrigin? origin) =>
-            DetachedArrayOrigins.TryGetValue(entries, out origin);
+        internal static DetachedCollectionOrigin? HashCollectionOrigin(object? value) => value switch
+        {
+            RuntimeSet set => set.origin,
+            RuntimeDictionary map => map.origin,
+            _ => null,
+        };
+
+        internal static bool TryGetDetachedCollectionOrigin(object entries, out DetachedCollectionOrigin? origin)
+        {
+            if (entries is object?[] array)
+                return DetachedCollectionOrigins.TryGetValue(array, out origin);
+            origin = HashCollectionOrigin(entries);
+            return origin is not null;
+        }
 
         /// <summary>Stores a slot's array; its origin is recorded once a read hands it out.</summary>
         internal static object?[] SetDetachedArray(NeoScriptObject target, int index, object?[] entries)
@@ -1202,9 +1250,13 @@ namespace NeoCompose.Runtime
         /// </summary>
         internal static object? ExposeDetachedValue(NeoScriptObject target, int index, object? value)
         {
-            if (value is object?[] entries && target.MarkArrayExposed(index))
+            if (value is RuntimeDictionary map)
+                map.origin ??= new DetachedCollectionOrigin(target, index);
+            else if (value is RuntimeSet set)
+                set.origin ??= new DetachedCollectionOrigin(target, index);
+            else if (value is object?[] entries && target.MarkArrayExposed(index))
             {
-                DetachedArrayOrigins.AddOrUpdate(entries, new DetachedArrayOrigin(target, index));
+                DetachedCollectionOrigins.AddOrUpdate(entries, new DetachedCollectionOrigin(target, index));
                 // A List slot holds its own copy, first handed out here, so
                 // no variable can have remembered it as a plain list.
                 if (target.plan.slots[index].kind != DetachedSlotKind.List)
@@ -1324,6 +1376,8 @@ namespace NeoCompose.Runtime
         {
             switch (value)
             {
+                case RuntimeSet or RuntimeDictionary:
+                    return NSGetterEvaluator.CopyScalarCollection(value);
                 case NeoScriptObject child:
                     NeoScriptObject childCopy = CopyDetached(child, owner.tracker);
                     childCopy.owner = owner;
@@ -1480,6 +1534,10 @@ namespace NeoCompose.Runtime
             {
                 previous.owner = null;
             }
+            else if (value is RuntimeSet set)
+                set.origin = null;
+            else if (value is RuntimeDictionary map)
+                map.origin = null;
             else if (value is object?[] entries)
             {
                 ReleaseDetachedEntries(entries);

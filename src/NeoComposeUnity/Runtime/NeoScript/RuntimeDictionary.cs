@@ -13,6 +13,7 @@ namespace NeoCompose.Runtime.NeoScript
     internal sealed class RuntimeDictionary : IDictionary<string, object?>, IDictionary
     {
         internal NSGetterEvaluator.SequenceTag sequenceTag;
+        internal NeoGeneratedTypesSupport.DetachedCollectionOrigin? origin;
 
         internal readonly NSGetterEvaluator.BoundEquality Equality;
         internal readonly NeoHashTable<object?, object?> Table;
@@ -135,6 +136,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (!Table.Add(Probe(key), value, behavior, out object? storedKey))
                 return false;
             entries.Set(storedKey!, new KeyValuePair<object, object?>(storedKey!, value));
+            origin?.Changed();
             if (cursorValuesByText is not null)
                 cursorValuesByText[StoredKeyText(storedKey)] = value;
             return true;
@@ -153,6 +155,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (entries.TryGetValue(removed!, out var entry))
                 value = entry.Value;
             entries.Remove(removed!);
+            origin?.Changed();
             if (slots is not null && slots.TryGetValue(removed!, out var slot))
             {
                 slots.Remove(removed!);
@@ -224,6 +227,8 @@ namespace NeoCompose.Runtime.NeoScript
         }
         public void Clear()
         {
+            if (Count != 0)
+                origin?.Changed();
             Table.Clear();
             entries.Clear();
             cursorValuesByText = null;

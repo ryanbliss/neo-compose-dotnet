@@ -3,6 +3,7 @@
 
 #nullable enable
 
+using System.Runtime.CompilerServices;
 using System;
 using System.Collections.Generic;
 using NeoCompose.Runtime.Json;
@@ -14,7 +15,7 @@ namespace NeoCompose.Runtime.NeoScript
 {
     public static partial class NSGetterEvaluator
     {
-        private static readonly NeoWeakTable<object?[], RuntimeSet> runtimeSets = new();
+        private static readonly ConditionalWeakTable<object?[], RuntimeSet> runtimeSets = new();
 
         internal sealed class RuntimeListIdentity
         {
@@ -34,42 +35,13 @@ namespace NeoCompose.Runtime.NeoScript
             }
         }
 
-        private static readonly NeoWeakTable<object?[], RuntimeListIdentity> runtimeLists = new();
+        private static readonly ConditionalWeakTable<object?[], RuntimeListIdentity> runtimeLists = new();
 
         internal static bool IsDetachedCollectionAlias(object? value) =>
-            value is not null && detachedCollectionAliases.Find(value) is not null;
+            value is not null && (NeoGeneratedTypesSupport.HashCollectionOrigin(value) is not null
+                || detachedCollectionAliases.Find(value) is not null);
 
-        /// <summary>
-        /// Drops the weak tables' remembered answers and the spare snapshot
-        /// when a client goes away, so none keeps its collections or its
-        /// schema alive.
-        /// </summary>
-        internal static void ForgetRecentCollections()
-        {
-            runtimeSets.Forget();
-            runtimeLists.Forget();
-            detachedCollectionAliases.Forget();
-            enumValues.Forget();
-            Array.Clear(optionsById, 0, optionsById.Length);
-            orderedResults.Forget();
-            CollectionVersions.Forget();
-            enumShapes.Forget();
-        }
-
-        /// <summary>Drops the weak tables' remembered answers for one evicted value.</summary>
-        internal static void ForgetRecentCollection(object value, NeoClient client)
-        {
-            if (value is object?[] array)
-            {
-                runtimeSets.Forget(array);
-                runtimeLists.Forget(array);
-            }
-            detachedCollectionAliases.Forget(value);
-            enumValues.Forget(value);
-            orderedResults.Forget(value);
-            CollectionVersions.Forget(value);
-            client.SequenceCollectionTypes?.Forget(value);
-        }
+        internal static void ForgetEnumOptions() => Array.Clear(optionsById, 0, optionsById.Length);
 
         // Every expression's value passes through here, and most are not
         // collections: a primitive leaves on the inlined test.
@@ -84,7 +56,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// </summary>
         internal static bool IsPlainLocalSet(RuntimeSet set, Context ctx) =>
             !ctx.client.HasPendingScriptWrites
-            && detachedCollectionAliases.Find(set) is null
+            && !IsDetachedCollectionAlias(set)
             && ctx.CollectionRowReference(set) is null;
 
         private static object? RuntimeCollectionOf(object value, Context ctx)
@@ -123,6 +95,8 @@ namespace NeoCompose.Runtime.NeoScript
         /// </summary>
         private static object? ResolveRuntimeCollection(object value, object?[]? array, Context ctx)
         {
+            if (NeoGeneratedTypesSupport.HashCollectionOrigin(value) is { } slot)
+                return ReadDetachedCollectionAlias(slot, ctx);
             if (detachedCollectionAliases.Find(value) is { } original)
             {
                 value = original;
@@ -205,7 +179,7 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, object> assignedCollections = new();
-        private static readonly NeoWeakTable<object, object> detachedCollectionAliases = new();
+        private static readonly ConditionalWeakTable<object, object> detachedCollectionAliases = new();
 
         internal static bool IsUnboundMutableCollection(object? value, Context ctx) =>
             value is RuntimeSet or RuntimeDictionary or Dictionary<string, object?> && FindRowReference(value, ctx) is null;
@@ -628,7 +602,7 @@ namespace NeoCompose.Runtime.NeoScript
                 ForgetOrdering(paired);
         }
 
-        // Most collections were never ordered, and a remembered miss skips the table's lock.
+        // Most collections were never ordered. Avoid a write lock on a miss.
         private static void ForgetOrdering(object value)
         {
             if (orderedResults.Find(value) is not null)
@@ -1018,7 +992,7 @@ namespace NeoCompose.Runtime.NeoScript
             internal object?[][] Keys = null!;
             internal List<(string? type, bool descending)> Levels = null!;
         }
-        private static readonly NeoWeakTable<object, OrderedResult> orderedResults = new();
+        private static readonly ConditionalWeakTable<object, OrderedResult> orderedResults = new();
 
         private static object?[] OrderCollection(object? collection, FunctionCollectionQueryInfo info, ref PreparedCollectionCallback callback, NeoScriptScope scope, Context ctx)
         {

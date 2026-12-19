@@ -432,7 +432,7 @@ namespace NeoCompose.Tests
             }
             var first = Read();
             Assert.AreSame(first[0], Read()[0]);
-            Assert.IsTrue(NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(first, out var origin));
+            Assert.IsTrue(NeoGeneratedTypesSupport.TryGetDetachedCollectionOrigin(first, out var origin));
             TestReport owner = ReadReport(client, origin!.owner);
             TestLine added = NeoGeneratedTypesSupport.ReadRequiredNSPropertyClass(client,
                 Evaluate(client, LineType, Line()), true, TestLine.Create, TestLine.CreateWritable, TestLine.CreateDetached);
@@ -1229,6 +1229,32 @@ namespace NeoCompose.Tests
                 Is.EqualTo(new object?[] { "option-a" }));
             Assert.IsNull(((NeoScriptObject)scope["pick"]!).attachedId);
             Assert.AreEqual(before, client.sessionValues.Count, "Nothing needed a row.");
+        }
+
+        [Test]
+        public void ProbingPendingCollectionsKeepsAnUnrelatedReceiverDetached()
+        {
+            using NeoClient client = BuildClient();
+            var ctx = new NSGetterEvaluator.Context(client, null, null);
+            var scope = new NeoScriptScope();
+            var report = (NeoScriptObject)NSGetterEvaluator.EvaluatePointer(Report(Literal(5, MemberKind.Int)), scope, ctx)!;
+            scope["report"] = report;
+            client.SetWritableValue(NeoValueOwnership.Session, new ArrayMemberValue { id = "other", value = Array.Empty<string>() });
+            client.EnterScriptWrites();
+            try
+            {
+                var batch = client.ScriptWriteBatch("other")!;
+                batch.Stage(write => write.List(NeoValueOwnership.Session, "other", ctx, null));
+                var pending = NSGetterEvaluator.EvalPendingCollection(Key(Variable("report"), "Lines"),
+                    NSGetterEvaluator.PendingRead.Count, scope, ctx, out var lines);
+                Assert.IsNull(pending);
+                Assert.AreEqual(1, ((object?[])lines!).Length);
+                Assert.IsNull(report.attachedId);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
         }
 
         [TestCase(CollectionMutationKind.Add, 2)]

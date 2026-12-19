@@ -1131,7 +1131,7 @@ namespace NeoCompose.Runtime.NeoScript
                 (collectionRows ??= new CollectionRowCache()).Find(collection, rowReverseIndex);
 
             /// <summary>The detached slot a list aliases, or null.</summary>
-            internal NeoGeneratedTypesSupport.DetachedArrayOrigin? ArrayDetachedOrigin(object?[] array) =>
+            internal NeoGeneratedTypesSupport.DetachedCollectionOrigin? ArrayDetachedOrigin(object?[] array) =>
                 (collectionRows ??= new CollectionRowCache()).Detached(array, rowReverseIndex);
 
             /// <summary>
@@ -1887,7 +1887,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 internal object? collection;
                 internal RowReference? row;
-                internal NeoGeneratedTypesSupport.DetachedArrayOrigin? detached;
+                internal NeoGeneratedTypesSupport.DetachedCollectionOrigin? detached;
                 internal int epoch;
                 internal bool detachedKnown;
             }
@@ -1913,14 +1913,14 @@ namespace NeoCompose.Runtime.NeoScript
                 entry.epoch = CollectionAliasEpoch;
             }
 
-            internal NeoGeneratedTypesSupport.DetachedArrayOrigin? Detached(
+            internal NeoGeneratedTypesSupport.DetachedCollectionOrigin? Detached(
                 object?[] array,
                 RowReferences index)
             {
                 ref Entry entry = ref Slot(array, index);
                 if (!entry.detachedKnown)
                 {
-                    NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(array, out entry.detached);
+                    NeoGeneratedTypesSupport.TryGetDetachedCollectionOrigin(array, out entry.detached);
                     entry.detachedKnown = true;
                 }
                 return entry.detached;
@@ -2875,7 +2875,17 @@ namespace NeoCompose.Runtime.NeoScript
             return RuntimeCollection(value, ctx);
         }
 
-        private static object? EvalPointerAtSource(Pointer pointer, NeoScriptScope scope, Context ctx)
+        // Only a direct getter can lend its result to the loop. Receivers,
+        // arguments and nested getters must still return ordinary collections.
+        internal static object? EvaluateLoopGetter(CallGetterPointer call, NeoScriptScope scope, Context ctx, CollectionSnapshot snapshot)
+        {
+            var value = call.source is null
+                ? EvalCallGetter(call, scope, ctx, consumer: snapshot)
+                : EvalPointerAtSource(call, scope, ctx, snapshot);
+            return ReferenceEquals(value, snapshot.borrowedList) ? value : RuntimeCollection(value, ctx);
+        }
+
+        private static object? EvalPointerAtSource(Pointer pointer, NeoScriptScope scope, Context ctx, CollectionSnapshot? consumer = null)
         {
             if (pointer is FunctionPointer { function: VectorConstructorFunction vector })
                 return EvalVectorAtSource(pointer, vector.info, scope, ctx);
@@ -2883,7 +2893,9 @@ namespace NeoCompose.Runtime.NeoScript
             ctx.trace.Position(pointer.source);
             try
             {
-                return EvalPointerCore(pointer, scope, ctx);
+                return consumer is null
+                    ? EvalPointerCore(pointer, scope, ctx)
+                    : EvalCallGetter((CallGetterPointer)pointer, scope, ctx, consumer: consumer);
             }
             catch (Exception error) when (ctx.trace.Attach(error))
             {
@@ -3405,7 +3417,7 @@ namespace NeoCompose.Runtime.NeoScript
                     return UnwrapCached(listRow, ctx, listRef.ownership, listRef.member, listRef.node);
                 }
                 if (ctx.ArrayDetachedOrigin(entries) is { } detachedArray)
-                    return ReadDetachedArrayAlias(detachedArray, ctx) ?? v;
+                    return ReadDetachedCollectionAlias(detachedArray, ctx) ?? v;
                 if (listRef is null)
                     scope.RememberListAlias(vrp, entries, ctx.rowReverseIndex, epoch, null);
             }
@@ -3645,7 +3657,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         /// <summary>A getter call, dispatched on the receiver's runtime Class.</summary>
         /// <param name="bareResult">Whether the caller takes a number as <see cref="Context.returnedNumber"/>.</param>
-        private static object? EvalCallGetter(CallGetterPointer cgp, NeoScriptScope scope, Context ctx, bool bareResult = false)
+        private static object? EvalCallGetter(CallGetterPointer cgp, NeoScriptScope scope, Context ctx, bool bareResult = false, CollectionSnapshot? consumer = null)
         {
             if (cgp.interfaceMember is not null)
                 return ReadInterfaceProperty(cgp, scope, ctx);
@@ -3714,7 +3726,7 @@ namespace NeoCompose.Runtime.NeoScript
                     && !ctx.client.HoldsScriptAliases && !ctx.client.HasPendingScriptWrites &&
                     TryBoundLayer(getter, row, ctx, out var layer))
                     return layer;
-                return DispatchNSGetterById(accessor.id, innerThis, ctx, property.getter, bareResult: bareResult);
+                return DispatchNSGetterById(accessor.id, innerThis, ctx, property.getter, bareResult: bareResult, consumer: consumer);
             }
             return ReadPlacedGetter(cgp, accessor, innerThis, ctx);
         }
@@ -6159,9 +6171,7 @@ namespace NeoCompose.Runtime.NeoScript
                 if (!IsSettled(receiver, ctx))
                     receiver = EvalPointer(keyOf.pointer, scope, ctx);
             }
-            else if (ctx.client.PendingScriptWrites is { HasCollections: true } batch
-                && keyOf.pendingUnreachedShape != batch.Shape
-                && MayReachPending(keyOf, batch, scope, ctx))
+            else if (ctx.client.PendingScriptWrites is { HasCollections: true })
             {
                 if (EvalPendingCollection(keyOf.pointer, PendingRead.Entry, scope, ctx, out receiver) is { } pending)
                     return ReadPendingEntry(pending, keyOf.key, scope, ctx);
@@ -6456,10 +6466,6 @@ namespace NeoCompose.Runtime.NeoScript
                     : record.TryGetValue(k, out at);
                 if (found)
                 {
-                    // A local dictionary holds the original array even after its
-                    // list grows. A pending read can bypass EvalPointer's refresh.
-                    if (AsList(at) is { } array && runtimeLists.Find(array) is { } local && local.reference is null)
-                        return local.Snapshot();
                     // A primitive is its own value: only a value id
                     // resolves through the record's row.
                     if (at is not string entryId)
@@ -6663,9 +6669,11 @@ namespace NeoCompose.Runtime.NeoScript
                 if (ctx.CollectionRowReference(array) is { member: ListMember or LookupMember } row
                     && ctx.client.ReadValue(row.ownership, row.valueId, ref row.node) is ArrayMemberValue { value: not null } current)
                     return UnwrapCached(current, ctx, row.ownership, row.member, row.node);
-                return ctx.ArrayDetachedOrigin(array) is { } origin
-                    ? ReadDetachedArrayAlias(origin, ctx)
-                    : array;
+                // A detached field owns the live slot even when capturing
+                // the list also registered its original array as a local.
+                if (ctx.ArrayDetachedOrigin(array) is { } origin)
+                    return ReadDetachedCollectionAlias(origin, ctx);
+                return runtimeLists.Find(array) is { reference: null } local ? local.Snapshot() : array;
             }
             if (value is IDictionary<string, object?> and not NeoScriptObject
                 && FindRowReference(value, ctx) is { member: DictionaryMember } dictionary
@@ -6719,61 +6727,6 @@ namespace NeoCompose.Runtime.NeoScript
             out object? entry) =>
             FindPending(pointer, PendingRead.Target, scope, ctx, evaluate: false, out entry, out receiver, out owner);
 
-        /// <summary>
-        /// Whether <paramref name="pointer"/> may name a pending collection
-        /// or an entry of one, decided from its shape: a read that can't
-        /// takes the ordinary path, which costs what it costs with no batch.
-        /// </summary>
-        private static bool MayReachPending(KeyOf site, NeoWriteBatch batch, NeoScriptScope scope, Context ctx)
-        {
-            // Constant keys off a root reference reach the same rows each
-            // time, so the site remembers the batch shape that proved it can't.
-            bool constant = true;
-            KeyOf keyOf = site;
-            while (true)
-            {
-                // An index reaches an entry, pending only as its list is,
-                // unless an entry is itself a pending collection.
-                Pointer key = keyOf.key;
-                if (key is ValuePointer { primitiveIsNumber: true })
-                {
-                    if (batch.HasUnkeyedMembers)
-                        return true;
-                }
-                else if (key is ValuePointer)
-                {
-                    if (batch.HasUnkeyedMembers || EvalPointer(key, scope, ctx) is not string field || batch.IsFieldKey(field))
-                        return true;
-                }
-                else if (key is VariablePointer variable && scope.TryReadNumber(variable, out _))
-                {
-                    if (batch.HasUnkeyedMembers)
-                        return true;
-                    constant = false;
-                }
-                else
-                    return true;
-                switch (keyOf.pointer)
-                {
-                    case KeyOfPointer receiver:
-                        keyOf = receiver.keyOf;
-                        continue;
-                    case ReferencePointer reference:
-                        if (batch.HasCollection(reference.valueId))
-                            return true;
-                        // So does every receiver along it.
-                        for (KeyOf? proven = constant ? site : null; proven is not null; proven = (proven.pointer as KeyOfPointer)?.keyOf)
-                            proven.pendingUnreachedShape = batch.Shape;
-                        return false;
-                    case VariablePointer:
-                    case StaticMemberPointer:
-                        return true;
-                    default:
-                        return false;
-                }
-            }
-        }
-
         /// <summary>The pending collection at root reference <paramref name="valueId"/>.</summary>
         internal static NeoWriteBatch.PendingCollection? PendingReference(NeoWriteBatch batch, string valueId, Context ctx) =>
             batch.HasCollection(valueId) ? batch.Collection(ResolveOwnershipForValueId(ctx, valueId), valueId) : null;
@@ -6819,7 +6772,7 @@ namespace NeoCompose.Runtime.NeoScript
                 batch = live;
                 if (keyOf.keyOf.key is ValuePointer
                     && EvalPointer(keyOf.keyOf.key, scope, ctx) is string key
-                    && StoredMemberId(batch, receiver, key, ctx, out NeoValueOwnership memberOwnership) is string memberId
+                    && StoredMemberId(receiver, key, ctx, out NeoValueOwnership memberOwnership) is string memberId
                     && Answers(batch, memberOwnership, memberId, read) is { } member)
                 {
                     value = null;
@@ -6863,7 +6816,7 @@ namespace NeoCompose.Runtime.NeoScript
                     value = null;
                     return inserted;
                 }
-                RowReference? alias = raw is object?[] entries ? ctx.CollectionRowReference(entries) : FindRowReference(raw, ctx);
+                RowReference? alias = PendingCollectionAlias(raw, ctx);
                 if (alias is not null && Answers(batch, alias.ownership, alias.valueId, read) is { } pending)
                 {
                     value = null;
@@ -6886,11 +6839,8 @@ namespace NeoCompose.Runtime.NeoScript
                     value = null;
                     return inserted;
                 }
-                // A Class record is never a collection.
                 RowReference? aliasReference = !found ? null
-                    : raw is object?[] entries ? remembered ? alias : ctx.CollectionRowReference(entries)
-                    : raw is NeoObjectRecord { reference: { classId: not null } } ? null
-                    : FindRowReference(raw, ctx);
+                    : remembered && raw is object?[]? alias : PendingCollectionAlias(raw, ctx);
                 if (aliasReference is not null && Answers(batch, aliasReference.ownership, aliasReference.valueId, read) is { } aliased)
                 {
                     value = null;
@@ -6907,15 +6857,31 @@ namespace NeoCompose.Runtime.NeoScript
             return null;
         }
 
+        // Probing a held write must not attach an unrelated local object
+        // just to discover that it has no collection row.
+        private static RowReference? PendingCollectionAlias(object? value, Context ctx) =>
+            value switch
+            {
+                NeoScriptObject or NeoObjectRecord { reference.classId: not null } => null,
+                object?[] entries => ctx.CollectionRowReference(entries),
+                _ => FindRowReference(value, ctx),
+            };
+
         /// <summary>
         /// The row id <paramref name="receiver"/>'s row stores at
         /// <paramref name="key"/>, found without reading that row; null when
         /// no pending collection can be a member of <paramref name="receiver"/>.
         /// </summary>
         private static string? StoredMemberId(
-            NeoWriteBatch batch, object? receiver, string key, Context ctx, out NeoValueOwnership ownership)
+            object? receiver, string key, Context ctx, out NeoValueOwnership ownership)
         {
-            // A member lives in its receiver's store.
+            // A member lives in its receiver's store. A detached receiver
+            // has no stored fields until it is attached.
+            if (receiver is NeoScriptObject { attachedId: null })
+            {
+                ownership = default;
+                return null;
+            }
             RowReference? reference = FindRowReference(receiver, ctx);
             string? receiverId = reference?.valueId ?? (receiver as INeoValueReference)?.valueId;
             if (string.IsNullOrEmpty(receiverId))
@@ -6924,14 +6890,17 @@ namespace NeoCompose.Runtime.NeoScript
                 return null;
             }
             ownership = reference?.ownership ?? ResolveOwnershipForValueId(ctx, receiverId!);
-            if (batch.PendingField(ownership, receiverId!, key) is { } pending)
-                return pending;
-            return batch.MayParent(ownership, receiverId!)
-                && ctx.client.TryGetOverlaidValue(ownership, receiverId!, out MemberValue? receiverRow)
-                && receiverRow is ObjectMemberValue { value: { } fields }
-                && fields.TryGetValue(key, out string? memberId)
-                    ? memberId
-                    : null;
+            // The receiver already indexes the field by key. Look up its
+            // pending row by id, just like a variable or a static binding.
+            if (ctx.client.TryGetOverlaidValue(ownership, receiverId!, out MemberValue? receiverRow)
+                && receiverRow is ObjectMemberValue row)
+            {
+                if (row.StoredFieldId(key, expand: false) is string id)
+                    return id;
+                if (row.classId is not null && ctx.client.TryGetVirtualClassChildValueId(receiverId!, key, out string? child))
+                    return child;
+            }
+            return null;
         }
 
         /// <summary>The pending collection at <paramref name="id"/> when it answers <paramref name="read"/>.</summary>
@@ -7539,7 +7508,8 @@ namespace NeoCompose.Runtime.NeoScript
             bool receiverGeneric = false,
             TypeBinding? staticConstruction = null, TypeBinding? interfaceConstruction = null,
             bool bareResult = false,
-            bool pureRead = false)
+            bool pureRead = false,
+            CollectionSnapshot? consumer = null)
         {
             if (!pureRead)
                 ctx.allocationTracker.impureGetterReads++;
@@ -7575,7 +7545,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (!memoize)
                 return EvaluateGetterFrame(memberId, receiver, ctx, getter, typeArguments, staticConstruction, interfaceConstruction, bareResult,
                     staticConstruction is null ? pushed : null);
-            return DispatchMemoizedGetter(memberId, receiver, ctx, getter, receiverRef!, typeArguments);
+            return DispatchMemoizedGetter(memberId, receiver, ctx, getter, receiverRef!, typeArguments, consumer);
         }
 
         /// <summary>A getter body's evaluation in a frame of its own, outside the memo.</summary>
@@ -7617,7 +7587,7 @@ namespace NeoCompose.Runtime.NeoScript
             Context ctx,
             FunctionWithReturnType getter,
             RowReference receiverRef,
-            TypeInfo[]? typeArguments)
+            TypeInfo[]? typeArguments, CollectionSnapshot? consumer)
         {
             NeoClient client = ctx.client;
             bool holdsValuelessReads = false;
@@ -7633,7 +7603,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 if (hit.list is not null)
                 {
-                    if (ResolveMemoizedCollection(hit.list, ctx, lendingMemberId: memberId) is { } hitList)
+                    if (ResolveMemoizedCollection(hit.list, ctx, consumer) is { } hitList)
                     {
                         client.ReplayGetterReads(hit);
                         return hitList;
@@ -12604,7 +12574,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         // Stored aliases share the stamp on their node, even when its
         // CLR array changes. Only locals need a separate identity table.
-        private static readonly NeoWeakTable<object, CollectionVersion> CollectionVersions = new();
+        private static readonly ConditionalWeakTable<object, CollectionVersion> CollectionVersions = new();
 
         internal sealed class CollectionVersion
         {
@@ -12748,10 +12718,28 @@ namespace NeoCompose.Runtime.NeoScript
 
             internal object? Raw(int index) => useLive ? live.Raw : raws[index];
 
+            internal object?[]? borrowedList;
+
             // Reusable list snapshots retain row reads and allow the caller to
             // recycle temporary arrays. Dictionary and set removals need a live cursor.
             internal void Begin(object? collection, Context ctx, bool privateSnapshot = false)
             {
+                if (borrowedList is { } entries)
+                {
+                    borrowedList = null;
+                    if (entries.Length == 0)
+                    {
+                        Clear();
+                        Count = 0;
+                        version = Unshared;
+                    }
+                    else
+                    {
+                        Take(entries, ctx, privateSnapshot: true);
+                        TemporaryLists.Return(entries);
+                    }
+                    return;
+                }
                 // A list, the usual receiver, skips the interface test.
                 if (collection is not object?[] && collection is RuntimeSet or IDictionary<string, object?>)
                 {
@@ -13040,6 +13028,7 @@ namespace NeoCompose.Runtime.NeoScript
             /// </param>
             internal void Clear(bool keep = false)
             {
+                borrowedList = null;
                 if (keep && (takenAtRevision != 0 || keptList is not null) && !useLive && Count >= 0)
                 {
                     keptCount = Count;
@@ -13052,6 +13041,7 @@ namespace NeoCompose.Runtime.NeoScript
                 // A kept run's entries are still held when its count is the only one left.
                 int held = Math.Max(Count, keptCount);
                 keptCount = -1;
+                takenAtRevision = 0;
                 keptRef = null;
                 keptClient = null;
                 keptSchema = null;
@@ -14358,14 +14348,8 @@ namespace NeoCompose.Runtime.NeoScript
             string rowId, NeoValueOwnership ownership, Context ctx)
         {
             RowKey rowKey = RowCacheRowKey(ownership, rowId);
-            if (!ctx.rowUnwrapCache.TryGetValue(rowKey, out RowViews keys))
+            if (!ctx.rowUnwrapCache.Remove(rowKey))
                 return;
-            for (int i = 0; i < keys.Count; i++)
-            {
-                if (keys[i].value is { } evicted)
-                    ForgetRecentCollection(evicted, ctx.client);
-            }
-            ctx.rowUnwrapCache.Remove(rowKey);
             UnwrapMemo.Forget(ctx, rowId);
             // Existing aliases keep their reverse provenance and resolve the
             // current membership the next time a variable is evaluated.
@@ -14428,11 +14412,6 @@ namespace NeoCompose.Runtime.NeoScript
                     if (cached is object?[] array && runtimeLists.Find(array) is null
                         && ctx.TryRowReference(array, out var evicted))
                         ctx.BuiltRowAliases?.Settle(array, evicted);
-                    // As in InvalidateCachedCollection: a weak table's recent
-                    // slot must not keep the evicted view alive, or every later
-                    // write to this row patches it again as a live alias.
-                    if (cached is not null)
-                        ForgetRecentCollection(cached, ctx.client);
                     // Keep reverse provenance for existing locals/arguments even
                     // when a fixed-size CLR shape (notably object[]) cannot be
                     // patched in place. A future row read materializes a fresh
@@ -16398,7 +16377,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             internal object?[]? entries;
             internal JsonMember? entryMember;
-            internal NeoGeneratedTypesSupport.DetachedArrayOrigin? detached;
+            internal NeoGeneratedTypesSupport.DetachedCollectionOrigin? detached;
             internal RowReference? row;
             internal string[]? keys;
             internal TypeBinding? keyType;
@@ -16418,7 +16397,7 @@ namespace NeoCompose.Runtime.NeoScript
 
             MemoizedCollection? Capture(object source)
             {
-                if (source is object?[] array && NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(array, out var origin))
+                if (source is object?[] or RuntimeDictionary or RuntimeSet && NeoGeneratedTypesSupport.TryGetDetachedCollectionOrigin(source, out var origin))
                 {
                     origin!.owner.ShareGetterResult();
                     ctx.client.ReadOwnResult(in capture, origin.owner);
@@ -16512,10 +16491,10 @@ namespace NeoCompose.Runtime.NeoScript
         }
 
         /// <summary>Resolve row and live slot aliases; derived containers remain caller-owned.</summary>
-        internal static object? ResolveMemoizedCollection(MemoizedCollection memo, Context ctx, string? lendingMemberId = null)
+        internal static object? ResolveMemoizedCollection(MemoizedCollection memo, Context ctx, CollectionSnapshot? consumer = null)
         {
             if (memo.detached is { } detached)
-                return ReadDetachedArrayAlias(detached, ctx);
+                return ReadDetachedCollectionAlias(detached, ctx);
             if (memo.row is { } rowRef)
                 return ctx.client.ReadReplayReference(rowRef.valueId, ref rowRef.node, rowRef.ownership) is { } rowValue
                     ? UnwrapCached(rowValue, ctx, rowRef.ownership, rowRef.member, rowRef.node)
@@ -16525,7 +16504,11 @@ namespace NeoCompose.Runtime.NeoScript
             if (memo.tuple is { } tuple)
                 return tuple;
             object?[] recipe = memo.entries!;
-            bool lend = lendingMemberId is not null && memo.entryMember is null
+            // An empty derived result has neither entries to resolve nor a
+            // stored identity to observe. The memo hit still replays its reads.
+            if (consumer is not null && recipe.Length == 0)
+                return consumer.borrowedList = Array.Empty<object?>();
+            bool lend = consumer is not null && memo.entryMember is null
                 && memo.keys is null && !memo.isSet;
             var entries = lend ? TemporaryLists.Rent(recipe.Length) : new object?[recipe.Length];
             for (int i = 0; i < recipe.Length; i++)
@@ -16565,18 +16548,9 @@ namespace NeoCompose.Runtime.NeoScript
             if (memo.isSet)
                 return MakeRuntimeSet(entries, memo.referenceEntries, memo.enumEntries, ctx, cache: false, decimalEntries: memo.decimalEntries);
             if (lend)
-                TemporaryLists.Lend(entries, lendingMemberId!);
+                consumer!.borrowedList = entries;
             return KeepDerived(entries, lend ? null : memo.entryMember, HoldsValues(recipe));
         }
-
-        /// <summary>
-        /// Takes back the array a memoized <paramref name="memberId"/> hit
-        /// just lent, when <paramref name="collection"/> is that array. The
-        /// hit returns straight to its caller, so a getter call consumed only
-        /// for its entries is the array's one holder.
-        /// </summary>
-        internal static void RecycleMemoizedList(object? collection, string memberId) =>
-            TemporaryLists.ReturnLent(collection, memberId);
 
         /// <summary>
         /// List arrays only the interpreter holds, pooled per small length and
@@ -16591,10 +16565,6 @@ namespace NeoCompose.Runtime.NeoScript
 
             [ThreadStatic]
             private static object?[]?[]? free;
-            [ThreadStatic]
-            private static object?[]? lent;
-            [ThreadStatic]
-            private static string? lentMemberId;
             [ThreadStatic]
             private static object?[]? exclusive;
 
@@ -16618,22 +16588,6 @@ namespace NeoCompose.Runtime.NeoScript
                 runtimeLists.Remove(entries);
                 Array.Clear(entries, 0, entries.Length);
                 (free ??= new object?[MaxPooledLength + 1][])[entries.Length] = entries;
-            }
-
-            internal static void Lend(object?[] entries, string memberId)
-            {
-                lent = entries;
-                lentMemberId = memberId;
-            }
-
-            internal static void ReturnLent(object? collection, string memberId)
-            {
-                if (!ReferenceEquals(collection, lent) || lentMemberId != memberId)
-                    return;
-                object?[] entries = lent!;
-                lent = null;
-                lentMemberId = null;
-                Return(entries);
             }
 
             internal static void MarkExclusive(object?[] entries) => exclusive = entries;

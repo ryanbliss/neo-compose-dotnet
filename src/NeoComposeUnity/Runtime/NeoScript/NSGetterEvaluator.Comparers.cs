@@ -426,13 +426,13 @@ namespace NeoCompose.Runtime.NeoScript
         internal static TypeBinding DictionaryKeyType(DictionaryMember member, NeoClient client, MemberValue? row = null)
         {
             if (client.TryResolveDictionaryKeyMember(member, row) is { } key)
-                return DictionaryKeyBinding(key, client);
+                return CollectionKeyBinding(key, client);
             return member.KeyKind == NeoDictionaryKeyKind.Enum
                 ? TypeBinding.Closed(new TypeHead(MemberKind.Enum, true, enumId: member.keyEnumId))
                 : TypeBinding.Closed(new TypeHead(MemberKind.String, true));
         }
 
-        private static TypeBinding DictionaryKeyBinding(Member key, NeoClient client) =>
+        internal static TypeBinding CollectionKeyBinding(Member key, NeoClient client) =>
             NeoTypeBindings.FromTypeInfo(NeoNSFunctionRuntime.TypeInfoFromBindingMember(client, key,
                 key.ownerEnvironment ?? NeoGenericResolution.EmptyEnv, new HashSet<string>(),
                 NeoNSFunctionRuntime.BindingTypeProjection.Stored));

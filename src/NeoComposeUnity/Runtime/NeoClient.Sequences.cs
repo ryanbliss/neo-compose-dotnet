@@ -16,7 +16,7 @@ namespace NeoCompose.Runtime
         internal NeoScript.NSGetterEvaluator.Context? ActiveScriptContext;
         // P127 §4.8. A collection widened to a sequence: its own closed type, set once.
         internal readonly object SequenceTypeOwner = new();
-        internal NeoWeakTable<object, TypeInfo>? SequenceCollectionTypes;
+        internal ConditionalWeakTable<object, TypeInfo>? SequenceCollectionTypes;
         private void ValidateStoredSequenceMembers()
         {
             var children = new Dictionary<string, List<string>>(StringComparer.Ordinal);

@@ -197,6 +197,27 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void ImmutableVariantInputsSurviveTransactionsButNotSchemaChanges()
+        {
+            using NeoClient client = LoadClient();
+            void Spawn(string id) => client.RunTransaction(() =>
+            {
+                var node = NeoVariantSupport.InitializeNode(client, WidgetClassId, client.variants[id]);
+                Assert.AreEqual(id == "variant-up" ? "up" : "plain", ReadLabel(client, node));
+                node.Get<NeoMemberStringWritable>("Label").Set("changed");
+            });
+
+            Spawn("variant-up");
+            Spawn("variant-plain");
+            int before = client.VirtualConstructionCount;
+            Spawn("variant-up");
+            Assert.AreEqual(before, client.VirtualConstructionCount);
+            client.InvalidateSchemaResolutionCaches();
+            Spawn("variant-up");
+            Assert.AreEqual(before + 1, client.VirtualConstructionCount);
+        }
+
+        [Test]
         public void FailedVariantConstructorLeavesNoCommittedPlacementEdges()
         {
             using var client = LoadClient();
