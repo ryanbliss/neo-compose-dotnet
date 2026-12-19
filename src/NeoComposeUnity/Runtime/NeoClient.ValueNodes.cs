@@ -27,7 +27,7 @@ namespace NeoCompose.Runtime
         /// <see cref="NodeRevision"/> stays.
         /// </summary>
         internal bool ReadsUnobserved =>
-            readScopes == 0
+            getterReadCapture == null && readScopes == 0
             // Removed rows can wait for a lifecycle callback for the entire
             // transaction. Only a callback reading that history sees an overlay.
             && (departedReads == DepartedReads.None || departedNodes.Count == 0);
@@ -37,16 +37,17 @@ namespace NeoCompose.Runtime
         // CanReadPrivatePlacement, since links depend on other rows. Local
         // slots only need HoldsScriptAliases when they can change owners.
         internal bool ReadsWithoutCapture =>
-            readScopes == (scriptWriteBatch == null ? 0 : 1)
+            getterReadCapture == null && readScopes == (scriptWriteBatch == null ? 0 : 1)
             && (departedReads == DepartedReads.None || departedNodes.Count == 0);
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal bool CanReuseRow(NeoValueNode? node) =>
-            node is { live: true } && !RequiresObservation(node.id, node)
+            node is { live: true } && getterReadCapture == null && !RequiresObservation(node.id, node)
             && (departedReads == DepartedReads.None || departedNodes.Count == 0);
 
-        // Change the read mode at scope boundaries. The interpreter can
-        // then test one counter instead of probing each observer per operand.
+        // Only scopes that affect value resolution. Getter dependencies are
+        // recorded separately by NoteRowRead, even when this counter is zero.
+        // Code that skips both must use CanReuseRow or ReadsWithoutCapture.
         private int readScopes;
 
         private void SetReadScope<T>(ref T? field, T? next) where T : class
@@ -65,6 +66,35 @@ namespace NeoCompose.Runtime
             if (slot.node is { } node)
                 return departedReads == DepartedReads.Prefer && !node.live ? ReadDepartedNode(id) : node;
             return departedNodes.Count == 0 ? CreateValueNode(id, slot) : DepartedValueNode(id, slot);
+        }
+
+        // Match CommittedRow: only the requested store or an asset can shadow
+        // this virtual row. A first write also needs exclusive ownership.
+        private MemberValue? SparseDefault(NeoValueOwnership owner, string id, in RowSlot slot) =>
+            slot.node == null && slot.row != null && slot.owner == owner
+            && owner is NeoValueOwnership.Save or NeoValueOwnership.Session
+            && !GetWritableStore(owner).values.ContainsKey(id) && !data.values.ContainsKey(id) ? slot.row : null;
+
+        private MemberValue? PrivateDefault(NeoValueOwnership owner, string id, in RowSlot slot) =>
+            SparseDefault(owner, id, slot) is { } row
+            && !(owner == NeoValueOwnership.Save ? sessionData : saveData).values.ContainsKey(id)
+            && !userSource.userData.values.ContainsKey(id) && !authoredOwnership.ContainsKey(id) ? row : null;
+
+        internal MemberValue? ReadPrivateDefault(NeoValueOwnership owner, string id) =>
+            ReadsWithoutCapture && scriptWriteBatch?.Touches(id) != true && rowIndex.TryGetValue(id, out var slot)
+                ? PrivateDefault(owner, id, slot) : null;
+
+        internal MemberValue? ReadScriptRow(NeoValueOwnership owner, string id, ref NeoValueNode? node)
+        {
+            if (node != null || !ReadsWithoutCapture)
+                return ReadValue(owner, id, ref node);
+            if (scriptWriteBatch?.Touches(id) == true)
+                return PendingLeaf(id, owner) ?? ReadValue(owner, id, ref node);
+            rowIndex.TryGetValue(id, out var slot);
+            if (SparseDefault(owner, id, slot) is { } row)
+                return row;
+            node = slot.node ?? CreateValueNode(id, slot);
+            return CommittedRow(owner, id, node);
         }
 
         private NeoValueNode? CreateValueNode(string id, RowSlot slot)
@@ -252,12 +282,13 @@ namespace NeoCompose.Runtime
         {
             NodeRevision++;
             List<NeoValueNode>? empty = null;
-            var keep = new RowTable();
+            var keep = new Dictionary<string, RowSlot>(System.StringComparer.Ordinal);
             foreach (var entry in rowIndex.Values)
             {
                 if (entry.node is not { } node)
                     continue;
                 keep[node.id] = new RowSlot { node = node };
+                node.childrenStamp = 0;
                 if (node.virtualRow is null)
                     continue;
                 node.virtualRow = null;

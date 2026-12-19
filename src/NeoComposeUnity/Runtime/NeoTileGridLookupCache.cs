@@ -1058,6 +1058,13 @@ namespace NeoCompose.Runtime
 
         private readonly Dictionary<string, GridInput> gridInputs = new(StringComparer.Ordinal);
         internal bool HasGridInput(string id) => gridInputs.ContainsKey(id);
+        internal GridSet IncludeGridInputs(GridSet grids, string id)
+        {
+            for (var input = ReadersOf(id); input != null; input = input.Next)
+                grids = grids.With(input.Grid.Primitive.GridValueId);
+            return grids;
+        }
+
         private GridInput? ReadersOf(string id) => gridInputs.GetValueOrDefault(id);
 
         internal void AddGridInput(NeoTileGridLookupCache grid, string id, bool graph = false)
@@ -1069,7 +1076,7 @@ namespace NeoCompose.Runtime
             if (reader == null)
             {
                 gridInputs[id] = reader = new GridInput(grid, head);
-                scriptWriteBatch?.ObserveNewGridInput(id);
+                scriptWriteBatch?.ObserveNewGridInput(id, grid);
             }
             if (graph)
                 reader.Graph = true;

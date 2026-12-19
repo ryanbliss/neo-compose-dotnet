@@ -6161,7 +6161,7 @@ namespace NeoCompose.Runtime.NeoScript
             if (receiver is NeoObjectRecord { reference: { } row } obj
                 && keyOf.key is ValuePointer { primitiveResolved: true } literal
                 && keyOf.resolvedMembers != null && ReferenceEquals(obj.referenceIndex, ctx.rowReverseIndex)
-                && ctx.client.ReadsWithoutCapture && SameId(obj.valueId, row.valueId) && obj.valueOwnership == row.ownership
+                && SameId(obj.valueId, row.valueId) && obj.valueOwnership == row.ownership
                 && ReferenceEquals(obj.Source, ctx.client.ReadReplayReference(row.valueId, ref row.node, row.ownership))
                 && ReferenceEquals(obj, UnwrapMemo.Find(row.node, obj.Source, ctx, row.ownership, row.member?.id)?.Value)
                 && TryReadStoredField(obj, row, obj.Source, keyOf, literal.primitive, ctx, out var stored))
@@ -7112,7 +7112,7 @@ namespace NeoCompose.Runtime.NeoScript
                 client.NoteRowRead(receiverRowId, receiverRef!.node);
             var storedRecord = record as NeoObjectRecord;
             if (storedRecord != null && receiverRef != null &&
-                storedRecord.TryCachedSlot(entry, client.VirtualClassChildrenEpoch, out int index, out bool isDefault)
+                storedRecord.TryCachedSlot(entry, client, receiverRef.node, out int index, out bool isDefault)
                 && (!isDefault || receiverRef.member is not ClassMember { Payload: NeoMemberPayloadKind.Partial }
                     && SameId(storedRecord.valueId, receiverRowId) && !storedRecord.ContainsKey(schemaKey)))
             {
@@ -7161,10 +7161,10 @@ namespace NeoCompose.Runtime.NeoScript
                     && SameId(storedRecord.valueId, receiverRowId)
                         ? storedRecord
                         : null;
-                int virtualEpoch = ctx.client.VirtualClassChildrenEpoch;
                 if (client.TryGetVirtualClassChildValueId(receiverRowId!, schemaKey, out string? virtualChildId)
                     && !string.IsNullOrEmpty(virtualChildId))
                 {
+                    long virtualEpoch = ownRecord == null ? -1 : client.VirtualChildrenStamp(receiverRef?.node);
                     NeoValueNode? childNode = ownRecord?.ChildNode(entry!, virtualChildId);
                     object? child = ResolveValueIfId(virtualChildId, ctx, receiverOwnership, member, ref childNode);
                     if (virtualEpoch >= 0)
@@ -7417,7 +7417,7 @@ namespace NeoCompose.Runtime.NeoScript
         /// <param name="receiver">The row's evaluated object, when the caller has it; its reference keeps the class node.</param>
         internal static bool TryResolveSurfaceMember(
             KeyOf site,
-            object? receiver,
+            RowReference? receiver,
             string classId,
             string key,
             Context ctx,
@@ -7425,7 +7425,7 @@ namespace NeoCompose.Runtime.NeoScript
             out MergedSchemaEntry? entry)
         {
             member = null;
-            entry = SurfaceRowMember(FindRowReference(receiver, ctx), classId, key, site, ctx);
+            entry = SurfaceRowMember(receiver, classId, key, site, ctx);
             if (entry is null)
                 return false;
             // The class node resolved the entry's authored member; only a
@@ -7443,7 +7443,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (receiver is not NeoObjectRecord record)
                 return null;
-            return record.TryCachedSlot(entry, -1, out int index, out bool isDefault) && !isDefault
+            return record.TryCachedSlot(entry, null, null, out int index, out bool isDefault) && !isDefault
                 ? record.StoredNode(index)
                 : null;
         }
@@ -15160,17 +15160,15 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 internal MergedSchemaEntry entry;
                 internal string id;
-                internal NeoValueNode node;
+                internal NeoValueNode? node;
                 // The virtual-children epoch an absent member's child id was
                 // resolved at; -1 for an id the member stores.
-                internal int virtualEpoch;
+                internal long virtualEpoch;
             }
 
-            // The value nodes of child ids read through schema members, so a
-            // repeated member read skips the id lookup. A slot holds while
-            // the member still stores that exact id string and its node lives,
-            // or, for an absent member's virtual child, while the client's
-            // virtual children haven't moved.
+            // A virtual field can remember its id from the parent link even
+            // before it has a node. ResolveValueId still checks the current
+            // overlay on every read. Explicit fields need a live node.
             [ThreadStatic] private static Stack<ChildSlot[]>? spareChildren;
             private ChildSlot[]? children;
 
@@ -15190,7 +15188,7 @@ namespace NeoCompose.Runtime.NeoScript
             /// Explicit links survive until the record changes. An omitted
             /// field also depends on the expansion that supplied its default.
             /// </summary>
-            internal bool TryCachedSlot(MergedSchemaEntry entry, int epoch, out int index, out bool isDefault)
+            internal bool TryCachedSlot(MergedSchemaEntry entry, NeoClient? client, NeoValueNode? parent, out int index, out bool isDefault)
             {
                 for (int i = 0; i < childCount; i++)
                 {
@@ -15199,7 +15197,7 @@ namespace NeoCompose.Runtime.NeoScript
                         continue;
                     isDefault = child.virtualEpoch >= 0;
                     index = i;
-                    return !isDefault || child.virtualEpoch == epoch && child.node.live;
+                    return !isDefault || client != null && child.node is not { live: false } && child.virtualEpoch == client.VirtualChildrenStamp(parent);
                 }
                 index = -1;
                 isDefault = false;
@@ -15208,7 +15206,7 @@ namespace NeoCompose.Runtime.NeoScript
 
             internal string StoredId(int slot) => children![slot].id;
 
-            internal NeoValueNode StoredNode(int slot) => children![slot].node;
+            internal NeoValueNode? StoredNode(int slot) => children![slot].node;
 
             /// <summary><see cref="RememberChildNode"/> for the slot <see cref="TryCachedSlot"/> found.</summary>
             internal void RememberStoredNode(int slot, NeoValueNode? node)
@@ -15328,9 +15326,9 @@ namespace NeoCompose.Runtime.NeoScript
             }
 
             /// <param name="virtualEpoch">For an absent member's virtual child, the epoch it was resolved at.</param>
-            internal void RememberChildNode(MergedSchemaEntry entry, object? id, NeoValueNode? node, int virtualEpoch = -1)
+            internal void RememberChildNode(MergedSchemaEntry entry, object? id, NeoValueNode? node, long virtualEpoch = -1)
             {
-                if (id is not string childId || node is not { live: true })
+                if (id is not string childId || node is { live: false } || node == null && virtualEpoch < 0)
                     return;
                 for (int i = 0; i < childCount; i++)
                 {

@@ -4933,8 +4933,14 @@ namespace NeoCompose.Runtime
                 receiver = NSGetterEvaluator.ForwardDetached(detached, ctx);
             else
                 receiver = NSGetterEvaluator.AttachDetachedCollection(receiver, ctx);
-            NeoValueOwnership ownership = TargetOwnership(client, target, scope, ctx, receiver);
-            return ResolveKeyOfTarget(client, keyOfPointer.keyOf, target.typeInfo, ownership, receiver, scope, ctx, rent);
+            // A literal key cannot change the receiver. Let the target's single
+            // row/member lookup also determine runtime ownership. A computed
+            // key still evaluates after its ownership check.
+            var keyOf = keyOfPointer.keyOf;
+            bool infer = receiver != null && keyOf.key is ValuePointer { primitiveResolved: true, primitive: string }
+                && target.writability is null or WritabilityKind.Local or WritabilityKind.Session or WritabilityKind.Runtime;
+            NeoValueOwnership? declared = infer ? null : TargetOwnership(client, target, scope, ctx, receiver);
+            return ResolveKeyOfTarget(client, keyOf, target, declared, receiver, scope, ctx, rent);
         }
 
         private static NeoResolvedCollectionTarget ResolveCollectionTarget(
@@ -5062,21 +5068,26 @@ namespace NeoCompose.Runtime
         private static NeoResolvedWriteTarget ResolveKeyOfTarget(
             NeoClient client,
             KeyOf keyOf,
-            TypeInfo targetType,
-            NeoValueOwnership ownership,
+            WriteTarget target,
+            NeoValueOwnership? declared,
             object? receiver,
             NeoScriptScope scope,
             NSGetterEvaluator.Context ctx,
             bool rent)
         {
+            TypeInfo targetType = target.typeInfo;
             object? key = Eval(keyOf.key, scope, ctx);
-            string? receiverRowId = FindValueId(receiver, ctx);
+            var heldBy = NSGetterEvaluator.FindRowOwnershipByReference(receiver, ctx, out var receiverRef);
+            string? receiverRowId = receiver is INeoValueReference { valueId: { Length: > 0 } id } ? id
+                : receiverRef?.valueId is { Length: > 0 } storedId ? storedId : FindValueId(receiver, ctx);
             if (receiverRowId == null)
             {
                 throw new NSGetterRuntimeError("Assignment receiver is not backed by a Neo value row.");
             }
-            NeoValueOwnership receiverOwnership = NSGetterEvaluator.FindRowOwnershipByReference(receiver, ctx, out var receiverRef)
-                ?? (client.TryGetValueOwnership(receiverRowId, out var resolvedOwnership) ? resolvedOwnership : ownership);
+            NeoValueOwnership receiverOwnership = heldBy
+                ?? (client.TryGetValueOwnership(receiverRowId, out var resolvedOwnership) ? resolvedOwnership
+                    : declared ?? throw new NSGetterRuntimeError("Cannot write runtime-owned target because its value ownership could not be resolved."));
+            NeoValueOwnership ownership = declared ?? receiverOwnership;
             // The receiver's reference keeps its row's node, so the read
             // skips the id lookup.
             NeoValueNode? receiverNode = null;
@@ -5085,20 +5096,24 @@ namespace NeoCompose.Runtime
                 && receiverRef.valueId == receiverRowId
                 && receiverRef.ownership == receiverOwnership)
             {
-                row = client.ReadValue(receiverOwnership, receiverRowId, ref receiverRef.node);
+                row = client.ReadScriptRow(receiverOwnership, receiverRowId, ref receiverRef.node);
                 receiverNode = receiverRef.node;
             }
             else
             {
-                row = client.ReadValue(receiverOwnership, receiverRowId, ref receiverNode);
+                row = client.ReadScriptRow(receiverOwnership, receiverRowId, ref receiverNode);
             }
             if (row is null)
             {
                 throw new NSGetterRuntimeError($"Missing receiver row '{receiverRowId}'.");
             }
 
-            if (row is not ObjectMemberValue { classId: not null })
-                EnsureWritableRow(client, receiverRowId, ownership);
+            if (row is not ObjectMemberValue { classId.Length: > 0 })
+            {
+                if (declared == null)
+                    RequireWritableOwnership(ownership, target.writability);
+                EnsureWritableRow(client, receiverRowId, ownership, receiverNode);
+            }
 
             // P42 §1.2 / §3. A structured leaf is one value row, so a field
             // assignment is a read-modify-write of that row rather than a new
@@ -5119,7 +5134,9 @@ namespace NeoCompose.Runtime
                     ToStringKey(key, "Structured leaf field name"),
                     targetType,
                     ownership,
-                    rent);
+                    rent,
+                    rent && ownership == receiverOwnership ? row : null,
+                    rent ? receiverNode : null);
             }
             if (row is ArrayMemberValue)
             {
@@ -5133,14 +5150,12 @@ namespace NeoCompose.Runtime
             {
                 if (string.IsNullOrEmpty(objectRow.classId))
                 {
-                    EnsureWritableRow(client, receiverRowId, ownership);
                     return new NeoDictionaryEntryWriteTarget(receiverRowId, key, targetType,
                         receiverRef?.EntryMember(client), ownership, receiverRef?.CollectionMember(client) as DictionaryMember);
                 }
                 string keyString = ToStringKey(key, "Dictionary/class assignment key");
-                if (!string.IsNullOrEmpty(objectRow.classId)
-                    && NSGetterEvaluator.TryResolveSurfaceMember(
-                        keyOf, receiver, objectRow.classId!, keyString, ctx, out JsonMember? memberMember, out MergedSchemaEntry? entry))
+                if (NSGetterEvaluator.TryResolveSurfaceMember(
+                        keyOf, receiverRef, objectRow.classId!, keyString, ctx, out JsonMember? memberMember, out MergedSchemaEntry? entry))
                 {
                     // Collection entries close through the assignment receiver,
                     // which can differ from the calling function's this value.
@@ -5156,7 +5171,12 @@ namespace NeoCompose.Runtime
                     NeoValueOwnership fieldOwnership = client.ChildValueOwnership(memberMember, receiverOwnership, childValueId);
                     // Compiled casts from object carry Save even when the held
                     // class lives in Session. The resolved member owns the write.
-                    if (ownership == client.ChildOwnership(memberMember, receiverOwnership)
+                    if (declared == null)
+                    {
+                        RequireWritableOwnership(fieldOwnership, target.writability);
+                        ownership = fieldOwnership;
+                    }
+                    else if (ownership == client.ChildOwnership(memberMember, receiverOwnership)
                         || ownership == NeoValueOwnership.Save && keyOf.pointer is CastPointer cast
                             && cast.sourceType.type == MemberKind.Object && cast.targetType.type == MemberKind.Class)
                         ownership = fieldOwnership;
@@ -5185,7 +5205,9 @@ namespace NeoCompose.Runtime
                         childNode,
                         targetEnv);
                 }
-                EnsureWritableRow(client, receiverRowId, ownership);
+                if (declared == null)
+                    RequireWritableOwnership(ownership, target.writability);
+                EnsureWritableRow(client, receiverRowId, ownership, receiverNode);
                 return new NeoDictionaryEntryWriteTarget(receiverRowId, keyString, targetType,
                     client.TryResolveCollectionEntryMember(receiverRef?.member, row), ownership);
             }
@@ -5238,12 +5260,16 @@ namespace NeoCompose.Runtime
                 throw new NSGetterRuntimeError(
                     "Cannot write runtime-owned target because its value ownership could not be resolved.");
             }
-            if (ownership == NeoValueOwnership.Asset)
-            {
-                throw new NSGetterRuntimeError(
-                    "Cannot write runtime-owned target because its value is Asset-owned.");
-            }
+            RequireWritableOwnership(ownership, WritabilityKind.Runtime);
             return ownership;
+        }
+
+        private static void RequireWritableOwnership(NeoValueOwnership ownership, string? writability)
+        {
+            if (ownership == NeoValueOwnership.Asset)
+                throw new NSGetterRuntimeError(writability == null
+                    ? "Cannot mutate read-only dialogue action target."
+                    : "Cannot write runtime-owned target because its value is Asset-owned.");
         }
 
         private static bool TryInferTargetOwnership(
@@ -5340,12 +5366,12 @@ namespace NeoCompose.Runtime
             return client.TryGetVirtualClassChildValueId(ownerId, key, out var child) ? child : null;
         }
 
-        private static string EnsureWritableRow(NeoClient client, string rowId, NeoValueOwnership ownership)
+        private static string EnsureWritableRow(NeoClient client, string rowId, NeoValueOwnership ownership, NeoValueNode? node = null)
         {
             // Resolve targets without publishing a shadow. The write plan
             // clones the row only when preparing the mutation.
             if (ownership == NeoValueOwnership.Asset
-                || !client.TryGetValueOwnership(rowId, out NeoValueOwnership currentOwnership)
+                || !client.TryGetValueOwnership(rowId, ref node, out NeoValueOwnership currentOwnership)
                 || currentOwnership != ownership)
             {
                 throw new NSGetterRuntimeError(
@@ -6366,9 +6392,9 @@ namespace NeoCompose.Runtime
         /// the client's held batch, or into a batch of its own that commits
         /// now unless <paramref name="preparedPlan"/> belongs to the caller.
         /// </summary>
-        private static void WriteCollection(NeoClient client, string rowId, NeoWritePlan? preparedPlan, Action<NeoWriteBatch> mutate, bool unordered = false)
+        private static void WriteCollection(NeoClient client, string rowId, NeoWritePlan? preparedPlan, Action<NeoWriteBatch> mutate)
         {
-            NeoWriteBatch? held = preparedPlan is null ? client.ScriptWriteBatch(rowId, unordered) : null;
+            NeoWriteBatch? held = preparedPlan is null ? client.ScriptWriteBatch(rowId) : null;
             NeoWriteBatch batch = held ?? new NeoWriteBatch(preparedPlan ?? new NeoWritePlan(client), held: false);
             batch.Stage(mutate);
             if (held is not null)
@@ -7058,7 +7084,7 @@ namespace NeoCompose.Runtime
                         || existing is not (NumberMemberValue or BoolMemberValue)
                         || replaced is not (NumberMemberValue or BoolMemberValue)
                         || parentOwnership == NeoValueOwnership.Asset || client.IsSharedValue(existingId)
-                        || childNode is not { live: true } || !ReferenceEquals(childNode.virtualRow, existing)
+                        || childNode != null && (!childNode.live || !ReferenceEquals(childNode.virtualRow, existing))
                         || client.PendingScriptWrites is { } held && (held.Touches(existingId, childNode) || held.Touches(parentRowId, parentNode)))
                         return false;
                     if (ownership == NeoValueOwnership.Save && parentOwnership == ownership
@@ -7095,6 +7121,11 @@ namespace NeoCompose.Runtime
             // A non-Asset parent must be one its own store holds.
             private bool TryGetParent(NeoClient client, [NotNullWhen(true)] out ObjectMemberValue? parent, bool allowVirtual = false)
             {
+                if (allowVirtual && parentNode == null && client.ReadPrivateDefault(parentOwnership, parentRowId) is ObjectMemberValue record)
+                {
+                    parent = record;
+                    return true;
+                }
                 parent = (parentOwnership == NeoValueOwnership.Asset
                     ? client.ReadValue(parentOwnership, parentRowId, ref parentNode)
                     : client.ReadWritableValue(parentOwnership, parentRowId, ref parentNode)) as ObjectMemberValue;
@@ -7149,6 +7180,12 @@ namespace NeoCompose.Runtime
                 // A node is only ever handed on for its own id.
                 if (childNode is not null && childNode.id != childId)
                     childNode = null;
+                if (childNode == null && client.ReadPrivateDefault(ownership, childId) is { } sparse)
+                {
+                    storedChild = null;
+                    child = sparse;
+                    return true;
+                }
                 storedChild = ownership == NeoValueOwnership.Asset ? null : client.ReadOwnRow(ownership, childId, ref childNode);
                 child = storedChild ?? client.ReadValue(ownership, childId, ref childNode);
                 return child is not null;
@@ -7449,12 +7486,19 @@ namespace NeoCompose.Runtime
             private TypeInfo fieldType = null!;
             private NeoValueOwnership ownership;
 
+            // Immediate assignment has already read and checked this row.
+            // A retained target must resolve it again when the alias is used.
+            private MemberValue? resolved;
+            private NeoValueNode? resolvedNode;
+
             internal static NeoStructuredLeafFieldWriteTarget Create(
                 string rowId,
                 string field,
                 TypeInfo fieldType,
                 NeoValueOwnership ownership,
-                bool rent)
+                bool rent,
+                MemberValue? resolved = null,
+                NeoValueNode? node = null)
             {
                 var target = rent ? spare : null;
                 if (target != null)
@@ -7464,6 +7508,8 @@ namespace NeoCompose.Runtime
                 target.field = field;
                 target.fieldType = fieldType;
                 target.ownership = ownership;
+                target.resolved = resolved;
+                target.resolvedNode = node;
                 return target;
             }
 
@@ -7471,6 +7517,8 @@ namespace NeoCompose.Runtime
             {
                 rowId = field = null!;
                 fieldType = null!;
+                resolved = null;
+                resolvedNode = null;
                 spare = this;
             }
 
@@ -7529,11 +7577,15 @@ namespace NeoCompose.Runtime
             // plan below instead.
             private bool TryWriteLeaf(NeoClient client, object? value, NSGetterEvaluator.Context ctx)
             {
-                EnsureWritableRow(client, rowId, ownership);
-                NeoValueNode? node = null;
-                if (client.ReadValue(ownership, rowId, ref node) is not { } current
-                    || !IsStructuredLeafRow(current))
-                    return false;
+                var node = resolvedNode;
+                var current = resolved;
+                if (current == null)
+                {
+                    EnsureWritableRow(client, rowId, ownership, node);
+                    current = client.ReadValue(ownership, rowId, ref node);
+                    if (current == null || !IsStructuredLeafRow(current))
+                        return false;
+                }
                 // Only an explicit stored component can be unchanged. The first
                 // assignment over an inherited default must still pin the row.
                 if (current is Vector2MemberValue or Vector3MemberValue
@@ -8153,7 +8205,7 @@ namespace NeoCompose.Runtime
                                     && client.TryGetValue(ownership, entryId, out MemberValue? entry)
                                     && NSGetterEvaluator.CollectionValueEqual(ReadEntryValue(entry, list.EntryMember, ctx, ownership), args[0], list.EntryMember is DecimalMember, ctx)))
                             {
-                                WriteCollection(client, rowId, preparedPlan, batch => list.PrepareRemoveUnorderedEntry(batch.Plan, entryId), unordered: true);
+                                WriteCollection(client, rowId, preparedPlan, batch => list.PrepareRemoveUnorderedEntry(batch.Plan, entryId));
                                 NSGetterEvaluator.InvalidateStoredEnumeration(rowId, ctx);
                                 break;
                             }
@@ -8164,7 +8216,7 @@ namespace NeoCompose.Runtime
                         var ids = list.ResolveEntryValueIds();
                         if (index < 0 || index >= ids.Count)
                             throw NeoCollectionErrors.ListIndexRange();
-                        WriteCollection(client, rowId, preparedPlan, batch => list.PrepareRemoveUnorderedEntry(batch.Plan, ids[index]), unordered: true);
+                        WriteCollection(client, rowId, preparedPlan, batch => list.PrepareRemoveUnorderedEntry(batch.Plan, ids[index]));
                         break;
                     case CollectionMutationKind.Clear:
                         var removedIds = list.ResolveEntryValueIds();
@@ -8172,7 +8224,7 @@ namespace NeoCompose.Runtime
                         {
                             foreach (string removedId in removedIds)
                                 list.PrepareRemoveUnorderedEntry(batch.Plan, removedId);
-                        }, unordered: true);
+                        });
                         break;
                     default:
                         throw new NSGetterRuntimeError($"Unsupported unordered list mutation '{mutation}'.");

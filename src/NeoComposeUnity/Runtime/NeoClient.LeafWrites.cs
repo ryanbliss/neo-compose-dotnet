@@ -113,9 +113,6 @@ namespace NeoCompose.Runtime
             }
             if (!CanWriteLeaf(ownership, next, member, ref node))
                 return null;
-            if (StoredRow(node, ownership) != null && !PlacementMayReadLeaf(next)
-                && !virtualFootprintByRoot.ContainsKey(next.id))
-                return HoldScriptWrites();
             return ScriptWriteBatch(next.id);
         }
 
@@ -189,11 +186,11 @@ namespace NeoCompose.Runtime
                         return true;
                     if (parent is not ObjectMemberValue row)
                         continue;
-                    if (string.IsNullOrEmpty(row.classId) || HasWorldKind(row.classId, "tile")
-                        || HasWorldKind(row.classId, "placementTile"))
+                    var kinds = WorldKinds(row.classId);
+                    if (string.IsNullOrEmpty(row.classId) || HasWorldKind(kinds, "tile") || HasWorldKind(kinds, "placementTile"))
                         return true;
-                    if ((HasWorldKind(row.classId, "object") || HasWorldKind(row.classId, "objectLayerLink")
-                        || HasWorldKind(row.classId, "tileLayerLink")) && (row.inlineFields != null
+                    if ((HasWorldKind(kinds, "object") || HasWorldKind(kinds, "objectLayerLink")
+                        || HasWorldKind(kinds, "tileLayerLink")) && (row.inlineFields != null
                         ? StoresGeometryChild(row, leaf.id) : ClassChildValueId(row, PositionKey) == leaf.id))
                         return true;
                 }
@@ -570,7 +567,7 @@ namespace NeoCompose.Runtime
             // A pending first override still needs the same sparse placement
             // and default at publication. Otherwise use plan validation.
             return held && ownership == NeoValueOwnership.Save && next is NumberMemberValue or BoolMemberValue
-                && ExistingValueNode(next.id) is { live: true } node && CanPinScalar(node, null, next);
+                && CanPinScalar(ExistingValueNode(next.id), null, next);
         }
 
         /// <param name="previous">The stored row <paramref name="next"/> replaces.</param>
@@ -579,9 +576,9 @@ namespace NeoCompose.Runtime
             NeoValueOwnership ownership, MemberValue? next, [NotNullWhen(true)] out MemberValue? previous, Member? member = null)
         {
             previous = null;
-            if (next is null || !IsPlainLeaf(next, member))
+            if (ownership == NeoValueOwnership.Asset || next is null || !IsPlainLeaf(next, member))
                 return false;
-            previous = StoredRow(ValueNode(next.id), ownership);
+            previous = GetWritableStore(ownership).values.GetValueOrDefault(next.id);
             if (previous is not { IsRemoved: false })
                 return false;
             // The plan stamps an unset map key from the row it replaces.

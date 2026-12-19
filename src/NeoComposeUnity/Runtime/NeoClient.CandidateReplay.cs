@@ -539,7 +539,10 @@ namespace NeoCompose.Runtime
                         foreach (string id in candidate.ReplayOrder)
                             PrepareCandidateRoot(id);
                     }
-                    candidate.ChangedDefaults = CompareDefaults(candidate);
+                    // Every fresh default is new. Private installation has no
+                    // readers, and ordinary publication reports every id.
+                    if (!candidate.FreshVariant)
+                        candidate.ChangedDefaults = CompareDefaults(candidate);
                     ValidateWritePlan(plan);
                     PrepareListenerMoves(plan);
                     PrepareCopiedListeners(plan);
@@ -663,11 +666,19 @@ namespace NeoCompose.Runtime
 #endif
             if (retired is not null)
                 DisposeWrappersTouchingRows(retired);
-            foreach (string id in candidate.ChangedDefaults!)
+            if (candidate.FreshVariant)
             {
-                changed.Add((candidate.Ownership[id], id));
-                if (candidate.HiddenVirtualIds.Contains(id) && VirtualOwner(id, out var old))
-                    changed.Add((old, id));
+                foreach (var pair in candidate.Values)
+                    changed.Add((candidate.Ownership[pair.Key], pair.Key));
+            }
+            else
+            {
+                foreach (string id in candidate.ChangedDefaults ?? CompareDefaults(candidate))
+                {
+                    changed.Add((candidate.Ownership[id], id));
+                    if (candidate.HiddenVirtualIds.Contains(id) && VirtualOwner(id, out var old))
+                        changed.Add((old, id));
+                }
             }
             foreach (string id in candidate.HiddenVirtualIds)
             {
@@ -856,6 +867,8 @@ namespace NeoCompose.Runtime
             internal readonly HashSet<string> HiddenVirtualIds = new();
             internal readonly List<string> ReplayOrder = new();
             internal readonly List<string> DefaultChanges = new();
+            internal bool FreshVariant => Plan.NewVariant is { } root && Plan.Rows.Count == 1
+                && HiddenVirtualIds.Count == 0 && AffectedRoots.Count == 1 && Expansions.ContainsKey(root.id);
             internal List<string>? ChangedDefaults;
             private ReplaySessionRows? sessionRows;
             internal IReadOnlyDictionary<string, MemberValue> SessionRows =>
@@ -931,8 +944,15 @@ namespace NeoCompose.Runtime
                     rows.Include(expansion);
                 }
                 Expansions[expansion.Root.id] = expansion;
+                // Collect placement seeds while indexing the actual expansion.
+                // Constructors may produce different children for the same variant.
+                bool newVariant = FreshVariant;
+                expansion.WorldDefaults?.Clear();
                 foreach (var pair in expansion.Values)
                 {
+                    if (newVariant && pair.Value is ObjectMemberValue obj
+                        && (string.IsNullOrEmpty(obj.classId) || Plan.Client.WorldKinds(obj.classId).Length != 0))
+                        (expansion.WorldDefaults ??= new()).Add(pair.Key);
                     if (pair.Value.containerId is string container)
                     {
                         if (!VirtualContainerMembers.TryGetValue(container, out var members))

@@ -703,17 +703,33 @@ namespace NeoCompose.Runtime
             }
         }
 
-        private int virtualClassChildrenEpoch;
+        private static long nextChildrenStamp;
 
-        /// <summary>
-        /// Moves whenever any parent's virtual children change, so a reader
-        /// can keep a resolved child id until then; -1 while a replay reads
-        /// proposed state or a hook can read departed fields, when nothing may be kept.
-        /// </summary>
-        internal int VirtualClassChildrenEpoch =>
-            candidateReplay is null && !isReplayingVirtualInstance
-                && (departedReads == DepartedReads.None || departedNodes.Count == 0)
-                ? virtualClassChildrenEpoch : -1;
+        // A new generation belongs only to this parent. A dropped node
+        // cannot validate a slot remembered against an earlier node at its id.
+        internal long VirtualChildrenStamp(NeoValueNode? parent)
+        {
+            if (parent is not { live: true } || candidateReplay != null || isReplayingVirtualInstance
+                || replayDefaultGraph != null || departedReads != DepartedReads.None && departedNodes.Count != 0)
+                return -1;
+            if (parent.childrenStamp == 0)
+                parent.childrenStamp = System.Threading.Interlocked.Increment(ref nextChildrenStamp);
+            return parent.childrenStamp;
+        }
+
+        private void ForgetChildLinks(string id)
+        {
+            if (ExistingValueNode(id) is { } parent)
+                parent.childrenStamp = 0;
+            ForgetAttachedChildLinks(id);
+        }
+
+        private void ForgetAttachedChildLinks(string id)
+        {
+            foreach (var save in attachedSaveClients)
+                if (save.ExistingValueNode(id) is { } reader)
+                    reader.childrenStamp = 0;
+        }
 
         internal bool TryGetVirtualClassChildValueId(
             string parentValueId,
@@ -983,8 +999,10 @@ namespace NeoCompose.Runtime
             foreach (var parents in virtualClassParentIdsByRoot.Values)
                 foreach (var parent in parents)
                     InvalidateListenerOwner(parent.Value, parent.Key);
+            if (attachedSaveClients.Count != 0)
+                foreach (string id in virtualClassChildren.Keys)
+                    ForgetAttachedChildLinks(id);
             virtualClassChildren.Clear();
-            virtualClassChildrenEpoch++;
             virtualPlacementsVersion++;
             virtualLookupBindingsByMember.Clear();
             membershipSnapshots.Clear();
@@ -1011,6 +1029,10 @@ namespace NeoCompose.Runtime
             foreach (var step in BuildParentByValueIdSteps(allRows, parentByValueId))
                 yield return step;
             var roots = OrderedReplayRoots(allRows, parentByValueId, filterByOwner: true);
+            // Estimate the initial population from mounted rows. Replaying
+            // their defaults grows this same index, including during play.
+            if (roots.Count != 0 && !IsUserClient)
+                rowIndex.EnsureCapacity(allRows.Length);
             var pendingRoots = new Dictionary<string, ObjectMemberValue>(StringComparer.Ordinal);
             var readyRoots = new Queue<ObjectMemberValue>(roots.Count);
             foreach (var item in roots)
@@ -2993,6 +3015,7 @@ namespace NeoCompose.Runtime
             internal HashSet<string>? SavedValues;
             internal ConstructionSnapshot? Construction;
             internal readonly List<PreparedVirtualExpansion> Nested = new();
+            internal List<string>? WorldDefaults;
             internal NestedReplayBoundary? Boundary;
             internal bool HasIndependentRoot;
             internal bool IdentitySensitive;
@@ -3017,6 +3040,7 @@ namespace NeoCompose.Runtime
                 ListenerDefaults.Clear();
                 Placements.Clear();
                 Nested.Clear();
+                WorldDefaults?.Clear();
                 SavedValues = null;
                 Construction = null;
                 Boundary = null;
@@ -3144,7 +3168,6 @@ namespace NeoCompose.Runtime
         {
             string rootId = expansion.Root.id;
             HashSet<string>? childIds = null;
-            bool linksChanged = false;
             foreach (var pair in expansion.ClassChildren)
             {
                 NeoValueOwnership parentOwnership = expansion.ClassParentOwnership[pair.Key];
@@ -3152,12 +3175,10 @@ namespace NeoCompose.Runtime
                 if (retainLinks && virtualClassChildren.TryGetValue(pair.Key, out var held)
                     && SameChildren(held, pair.Value))
                     continue;
-                linksChanged = true;
+                ForgetChildLinks(pair.Key);
                 virtualClassChildren[pair.Key] = pair.Value;
                 InvalidateListenerOwner(parentOwnership, pair.Key);
             }
-            if (linksChanged || !retainLinks)
-                virtualClassChildrenEpoch++;
             foreach (var pair in expansion.Placements)
             {
                 // Partitioning has finished. The prepared placement is final.
@@ -4077,7 +4098,7 @@ namespace NeoCompose.Runtime
                         continue;
                     InvalidateListenerOwner(parent.Value, parent.Key);
                     virtualClassChildren.Remove(parent.Key);
-                    virtualClassChildrenEpoch++;
+                    ForgetChildLinks(parent.Key);
                 }
                 if (retainLinks && replacement!.ClassChildren.Count != 0)
                     parentIds.Clear();

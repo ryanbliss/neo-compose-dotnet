@@ -13,12 +13,17 @@ namespace NeoCompose.Runtime
     internal sealed class NeoWorldQuerySequence : NSGetterEvaluator.ScriptSequence
     {
         private readonly IEnumerable<string> source;
+        private readonly string? gridId;
 
-        internal NeoWorldQuerySequence(NeoClient client, TypeInfo element, IEnumerable<string> source)
-            : base(client, element) => this.source = source;
+        internal NeoWorldQuerySequence(NeoClient client, TypeInfo element, string? gridId, IEnumerable<string> source)
+            : base(client, element)
+        {
+            this.gridId = gridId;
+            this.source = source;
+        }
 
         protected override NSGetterEvaluator.ScriptCursor CreateCursor(NSGetterEvaluator.Context ctx) =>
-            new Cursor(Owner, ElementType, source.GetEnumerator());
+            new Cursor(Owner, ElementType, gridId, source.GetEnumerator());
 
         internal static bool TryRead(NeoClient client, string id, TypeInfo element, NSGetterEvaluator.Context ctx, out object? value)
         {
@@ -43,13 +48,19 @@ namespace NeoCompose.Runtime
         private sealed class Cursor : NSGetterEvaluator.ScriptCursor
         {
             private IEnumerator<string>? source;
+            private readonly string? gridId;
 
-            internal Cursor(NeoClient client, TypeInfo element, IEnumerator<string> source)
-                : base(client, element) => this.source = source;
+            internal Cursor(NeoClient client, TypeInfo element, string? gridId, IEnumerator<string> source)
+                : base(client, element)
+            {
+                this.gridId = gridId;
+                this.source = source;
+            }
 
             protected override bool Advance(NSGetterEvaluator.Context ctx, out object? value)
             {
-                Owner.CommitScriptWritesForGrid();
+                if (gridId != null)
+                    Owner.CommitScriptWritesForGrid(gridId);
                 using var liveRows = Owner.ReadLiveRows();
                 while (source!.MoveNext())
                 {

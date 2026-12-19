@@ -95,7 +95,7 @@ namespace NeoCompose.Runtime
             group.replayBody ??= replayBody;
             if (getterMemo.TryGetValue(key, out var existing) && !existing.forgotten && ReferenceEquals(existing.sequenceGeneration, group))
             {
-                AppendCapture(existing, capture);
+                AppendSequenceReads(existing, capture.reads, capture.gridReads);
                 RecycleGetterCapture(capture);
             }
             else
@@ -122,7 +122,7 @@ namespace NeoCompose.Runtime
                 return false;
             // Row edits retire the generation at Touch. Index reads also
             // need to see deferred placements before reusing a yield.
-            if (entry.readsGrid && HasPendingGridWrites)
+            if (entry.readsGrid && PendingGridRead(entry))
                 CommitScriptWritesForGrid();
             return !entry.forgotten && !entry.suspect && SharesDepartedView(entry);
         }
@@ -140,12 +140,12 @@ namespace NeoCompose.Runtime
                     owners[i].volatileSource = true;
         }
 
-        private void AppendCapture(GetterMemoEntry entry, GetterCaptureFrame capture)
+        private void AppendSequenceReads(GetterMemoEntry entry, IdBuffer? reads, GridReadBuffer? grid)
         {
-            if (capture.reads is { } reads)
+            if (reads != null)
                 for (int i = 0; i < reads.Count; i++)
                     AppendSequenceRow(entry, reads.items[i]);
-            if (capture.gridReads is { } grid)
+            if (grid != null)
                 for (int i = 0; i < grid.Count; i++)
                     AppendSequenceGrid(entry, grid[i]);
         }
@@ -214,12 +214,10 @@ namespace NeoCompose.Runtime
             if (entry.sequenceGridReads is null)
             {
                 entry.sequenceGridReads = new(GridReadIdentity.Instance);
-                entry.sequenceGrids = new(StringComparer.Ordinal);
                 if (entry.gridReads is { } previous)
                     for (int i = 0; i < previous.Count; i++)
                     {
                         entry.sequenceGridReads.Add(previous[i]);
-                        entry.sequenceGrids.Add(previous[i].content.Primitive.GridValueId);
                     }
             }
             if (!entry.sequenceGridReads.Add(read))
@@ -227,8 +225,8 @@ namespace NeoCompose.Runtime
             (entry.gridReads ??= new GridReadBuffer()).Add(read);
             string grid = read.content.Primitive.GridValueId;
             var reader = new GridMemoReader(entry);
-            if (entry.sequenceGrids!.Add(grid))
-                IndexGridReader(getterMemoEntriesByGrid, grid, reader);
+            // Sequence entries flatten their inputs into direct reads.
+            IndexDirectGrid(entry, grid, reader);
             if (read.layerId is string layerId)
                 IndexGridReader(getterMemoEntriesByLayer, (grid, layerId), reader);
             else if (read.cell is UnityEngine.Vector2Int cell)
@@ -256,7 +254,6 @@ namespace NeoCompose.Runtime
                 entry.sequenceValues = null;
                 entry.sequenceRows = null;
                 entry.sequenceGridReads = null;
-                entry.sequenceGrids = null;
                 if (ForgetMemoEntry(entry))
                     notify ??= entry;
             }

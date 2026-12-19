@@ -226,57 +226,7 @@ namespace NeoCompose.Runtime
             internal string? PlacementRoot => address?.rootId;
         }
 
-        private RowTable rowIndex = new();
-
-        private sealed class RowTable
-        {
-            private Dictionary<string, RowSlot>? initial;
-            private Dictionary<string, RowSlot> active = new();
-            internal void BeginSession()
-            {
-                if (initial == null && active.Count >= 2048)
-                {
-                    initial = active;
-                    active = new();
-                }
-            }
-            internal int Count => active.Count + (initial?.Count ?? 0);
-            internal RowSlot this[string id]
-            {
-                get => active.TryGetValue(id, out var value) ? value : initial![id];
-                set
-                {
-                    int previous = active.Count;
-                    active[id] = value;
-                    if (previous != active.Count)
-                        initial?.Remove(id);
-                }
-            }
-            internal void Add(string id, RowSlot slot) => active.Add(id, slot);
-            internal bool TryGetValue(string id, out RowSlot slot) => active.TryGetValue(id, out slot) || initial != null && initial.TryGetValue(id, out slot);
-            internal RowSlot GetValueOrDefault(string id) => TryGetValue(id, out var slot) ? slot : default;
-            internal bool Remove(string id, out RowSlot slot) => active.Remove(id, out slot) || initial != null && initial.Remove(id, out slot);
-            internal void Remove(string id) => Remove(id, out _);
-            internal IEnumerable<RowSlot> Values
-            {
-                get
-                {
-                    if (initial != null)
-                        foreach (var slot in initial.Values)
-                            yield return slot;
-                    foreach (var slot in active.Values)
-                        yield return slot;
-                }
-            }
-            public IEnumerator<KeyValuePair<string, RowSlot>> GetEnumerator()
-            {
-                if (initial != null)
-                    foreach (var pair in initial)
-                        yield return pair;
-                foreach (var pair in active)
-                    yield return pair;
-            }
-        }
+        private Dictionary<string, RowSlot> rowIndex = new(System.StringComparer.Ordinal);
 
         private bool TryVirtualValue(string id, out (MemberValue row, NeoValueOwnership owner) value)
         {
@@ -1860,7 +1810,7 @@ namespace NeoCompose.Runtime
             return node?.session ?? node?.save ?? node?.user ?? node?.Asset(data) ?? node?.virtualRow;
         }
 
-        // Every replay, pending removal and dependency capture owns a scope.
+        // Every replay, pending removal and value capture owns a scope.
         // A batch alone has nothing to observe on a live, untouched row.
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         private bool RequiresObservation(string id, NeoValueNode? node)
@@ -7991,6 +7941,16 @@ namespace NeoCompose.Runtime
             public string this[int index] => items != null ? items[index]
                 : index < left!.Count ? left[index] : right![index - left.Count];
 
+            // Small indexes fit in one page. Grid dependency checks walk
+            // the immutable pages directly without allocating an enumerator.
+            internal System.ReadOnlySpan<string> Page => items;
+            internal bool Split(out Membership first, out Membership second)
+            {
+                first = left!;
+                second = right!;
+                return left != null;
+            }
+
             public IEnumerator<string> GetEnumerator()
             {
                 Stack<Membership>? stack = null;
@@ -8074,6 +8034,17 @@ namespace NeoCompose.Runtime
                     client.ReturnIdList(visible);
                     client.ReturnIdList(result);
                 }
+            }
+
+            internal static Membership Pair(string a, string b) =>
+                new(string.CompareOrdinal(a, b) < 0 ? new[] { a, b } : new[] { b, a });
+
+            internal bool Contains(string id)
+            {
+                var page = this;
+                while (page.items == null)
+                    page = string.CompareOrdinal(id, page.left!.maximum) <= 0 ? page.left : page.right!;
+                return System.Array.BinarySearch(page.items, id, System.StringComparer.Ordinal) >= 0;
             }
 
             internal static readonly Membership Empty = new(System.Array.Empty<string>());

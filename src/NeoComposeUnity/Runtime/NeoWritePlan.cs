@@ -1339,7 +1339,7 @@ namespace NeoCompose.Runtime
 
         // A first numeric or boolean override of a plain field cannot displace an
         // ownership graph. Its only new state is the pin in the save.
-        internal bool TryPinScalar(NeoValueNode node, string parent, MemberValue next)
+        internal bool TryPinScalar(NeoValueNode? node, string parent, MemberValue next)
         {
             const NeoValueOwnership scope = NeoValueOwnership.Save;
             if (!CanPinScalar(node, parent, next))
@@ -1355,26 +1355,31 @@ namespace NeoCompose.Runtime
             StoreWritableValue(scope, next, node, fresh: true);
             PersistedData.updatedAt = next.updatedAt;
             foreignWriteRevision = ++WriteRevision;
-            InvalidateGetterMemoForRow(node.id);
-            NotifyWritableValueChanged(scope, node.id, membershipChanged: false, node: node);
+            InvalidateGetterMemoForRow(next.id);
+            NotifyWritableValueChanged(scope, next.id, membershipChanged: false, node: node);
             return true;
         }
 
-        private bool CanPinScalar(NeoValueNode node, string? parent, MemberValue next)
+        private bool CanPinScalar(NeoValueNode? node, string? parent, MemberValue next)
         {
             const NeoValueOwnership scope = NeoValueOwnership.Save;
-            return worldDepth != 0 && ReadsWithoutCapture && !hasListenerSources && CommitsLeavesDirectly
-                && node.virtualOwnership == scope && node.session == null && node.user == null && node.save == null
-                && node.virtualRow is { typeSource: null, genericBindings: null, containerId: null, comparer: null } previous
+            if (worldDepth == 0 || !ReadsWithoutCapture || hasListenerSources || !CommitsLeavesDirectly)
+                return false;
+            MemberValue? inherited = node == null
+                ? PrivateDefault(scope, next.id, rowIndex.GetValueOrDefault(next.id))
+                : node.live && node.id == next.id && node.virtualOwnership == scope && node.session == null
+                    && node.user == null && node.save == null && node.Asset(data) == null ? node.virtualRow : null;
+            return inherited is { typeSource: null, genericBindings: null, containerId: null, comparer: null } previous
                 && next is NumberMemberValue or BoolMemberValue && previous.GetType() == next.GetType()
                 && !HasLeafMetadata(next) && next.valueType == null && next.typeSource == null
                 && next.genericBindings == null && next.comparer == null && next.mapKey == null
-                && next.classId == previous.classId && node.Asset(data) == null
-                && TryCommittedPlacement(node.id, out var field) && (parent == null || field.parentValueId == parent)
+                && next.classId == previous.classId
+                && TryCommittedPlacement(next.id, out var field) && (parent == null || field.parentValueId == parent)
                 && field.ownership == scope && field.parentOwnership == scope && WithinObject(field)
                 && saveData.values.TryGetValue(field.rootId, out var root) && HasWorldKind(root.classId, "object")
-                && TryGetValueOwnership(field.parentValueId, out var parentOwnership) && parentOwnership == scope
-                && next.containerId == null && !PlacementGraphReads(node.id) && !virtualFootprintByRoot.ContainsKey(node.id);
+                && (field.parentValueId != field.rootId && ReadPrivateDefault(scope, field.parentValueId) != null
+                    || TryGetValueOwnership(field.parentValueId, out var parentOwnership) && parentOwnership == scope)
+                && next.containerId == null && !PlacementGraphReads(next.id) && !virtualFootprintByRoot.ContainsKey(next.id);
         }
 
         private bool TryWorldEdit(NeoWritePlan plan)
@@ -1540,12 +1545,11 @@ namespace NeoCompose.Runtime
         private bool InstallScriptAllocation(NeoWritePlan plan, CandidateReplay? candidate)
         {
             if (plan.NewVariant is not { } root || !CanInstallScriptAllocation
-                || candidate == null || plan.Rows.Count != 1
+                || candidate is not { FreshVariant: true }
                 || plan.Bindings.Count != 0 || plan.ConstructionBindings != null || plan.ListenerEntries != null
                 || plan.ListenerMoves != null || plan.LocalSelections != null || plan.RequiredSaveFormatRevision != null
-                || candidate.HiddenVirtualIds.Count != 0 || candidate.AffectedRoots.Count != 1
                 || candidate.ConstructionDefaults.Count != 0 || candidate.ListenerDefaults.Count != 0
-                || !candidate.Expansions.ContainsKey(root.id) || !plan.IsSilent((NeoValueOwnership.Session, root.id)))
+                || !plan.IsSilent((NeoValueOwnership.Session, root.id)))
                 return false;
             try
             {

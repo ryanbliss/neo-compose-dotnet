@@ -124,8 +124,7 @@ namespace NeoCompose.Runtime
                     if (!outcome.Ok)
                         throw new RejectedPlacement(outcome);
                 });
-                // Publish both ends of a transfer together when the grid
-                // is next observed or the outer execution finishes.
+                batch.Placed();
             }
             catch (RejectedPlacement rejected)
             {
