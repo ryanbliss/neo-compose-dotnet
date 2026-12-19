@@ -647,8 +647,9 @@ namespace NeoCompose.Tests
             Assert.That(index.Valid, Is.False);
         }
 
-        [Test]
-        public void TupleHashDelegateDoesNotSubscribeToStaticBindingSignals()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void HashDelegateRetainsOnlyOrdinaryInputs(bool composite)
         {
             const NeoValueOwnership session = NeoValueOwnership.Session;
             var tuple = new TupleTypeInfo
@@ -661,14 +662,16 @@ namespace NeoCompose.Tests
                     new TupleElementTypeInfo { typeInfo = Type(MemberKind.String) },
                 },
             };
-            var type = NeoTypeBindings.FromTypeInfo(tuple);
+            var type = composite ? NeoTypeBindings.FromTypeInfo(tuple) : Binding(MemberKind.Int);
+            object entry = composite ? new RuntimeTuple(new object?[] { 3d, "x" }, tuple) : 3d;
             string signal = client.StaticReadKey("counter", session);
+            string ordinary = new string(client.StaticReadKey("other", session).ToCharArray());
             int hashes = 0;
             var functions = Comparer(_ => true, _ =>
             {
                 hashes++;
                 client.NoteRowRead(signal);
-                client.NoteRowRead("static:ordinary-input");
+                client.NoteRowRead(ordinary);
                 return 0d;
             }, MemberKind.Object);
             var comparer = new NSGetterEvaluator.NeoBuiltInComparer(NeoBuiltInComparerKind.Create,
@@ -684,11 +687,10 @@ namespace NeoCompose.Tests
                     runtimeIdentity = comparer,
                 },
             };
-            var index = NSGetterEvaluator.GetStoredEqualityIndex(row, type, session, ctx, row.value,
-                _ => new RuntimeTuple(new object?[] { 3d, "x" }, tuple));
+            var index = NSGetterEvaluator.GetStoredEqualityIndex(row, type, session, ctx, row.value, _ => entry);
             Assert.AreEqual(1, hashes);
             Assert.IsFalse(client.Comparers!.EqualityReaders.ContainsKey(signal));
-            NSGetterEvaluator.InvalidateStoredEquality(client, session, "static:ordinary-input");
+            NSGetterEvaluator.InvalidateStoredEquality(client, session, ordinary);
             Assert.IsFalse(index.Valid);
         }
 

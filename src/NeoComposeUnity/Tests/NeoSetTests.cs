@@ -1475,6 +1475,8 @@ namespace NeoCompose.Tests
             Assert.IsTrue(host.Contains(3));
             read = () => script.Eval(pointer);
             Assert.IsTrue(host.Add(5));
+            // Binding signals never fire on this index. Retaining one would
+            // keep a read set alive for every entry that hashed the counter.
             string signal = script.client.StaticReadKey("counter", NeoValueOwnership.Session);
             Assert.IsFalse(script.client.Comparers!.EqualityReaders.ContainsKey(signal));
             var counter = NeoGeneratedTypesSupport.StaticBinding(script.client, "counter", NeoValueOwnership.Session);

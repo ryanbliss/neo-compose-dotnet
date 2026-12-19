@@ -57,11 +57,18 @@ namespace NeoCompose.Runtime.NeoScript
                 var type = equality.Default.Type;
                 composite = !(type is { Kind: TypeBindingKind.Closed, Head: { Type: var kind } }
                     && (kind == MemberKind.String || (kind != MemberKind.Tuple && NeoTypeRules.IsValueKind(kind))));
-                if (composite || comparerId is not null)
+                // A Create delegate can read the same inputs for scalar and
+                // composite keys. Set equality hashes the elements of the set.
+                hashesWithScript = equality.Comparer switch
                 {
+                    null => composite && ReachesAuthoredEquality(type, ctx),
+                    NeoBuiltInComparer { Kind: NeoBuiltInComparerKind.ReferenceEquality } => false,
+                    NeoBuiltInComparer { Kind: NeoBuiltInComparerKind.Default or NeoBuiltInComparerKind.SetEquality } builtIn =>
+                        ReachesAuthoredEquality(builtIn.Type!, ctx),
+                    _ => true,
+                };
+                if (composite || hashesWithScript)
                     entryReads = new(StringComparer.Ordinal);
-                    hashesWithScript = SetDecidesByEquality(row, type, ctx);
-                }
                 if (valueKeys)
                     VisibleKeys = new Dictionary<string, object?>(StringComparer.Ordinal);
             }

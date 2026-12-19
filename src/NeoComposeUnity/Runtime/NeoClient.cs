@@ -2444,6 +2444,10 @@ namespace NeoCompose.Runtime
         // A static binding's ownership is a property of the member, so the
         // dependency key is built once per member rather than per read.
         private readonly Dictionary<string, string> staticReadKeys = new(System.StringComparer.Ordinal);
+        // Only getters and effects receive binding signals. Identify the exact
+        // strings we issued so a hash reading a static can release its read set
+        // instead of retaining an inert subscription for each collection entry.
+        private readonly HashSet<string> staticSignals = new(NeoReferenceEqualityComparer.Instance);
         private readonly Dictionary<string, NeoStaticBinding> staticBindings = new(System.StringComparer.Ordinal);
 
         /// <summary>Whether <paramref name="id"/> names an authored row, which outlives every store.</summary>
@@ -2457,16 +2461,12 @@ namespace NeoCompose.Runtime
             return binding;
         }
 
-        // A binding signal is only for getters and effects. Recognize the
-        // exact strings we issued so ordinary ids can have any prefix.
-        private HashSet<string>? staticSignals;
-
         internal string StaticReadKey(string memberId, NeoValueOwnership ownership)
         {
             if (!staticReadKeys.TryGetValue(memberId, out string? key))
             {
                 staticReadKeys[memberId] = key = $"static:{ownership}:{memberId}";
-                (staticSignals ??= new(NeoReferenceEqualityComparer.Instance)).Add(key);
+                staticSignals.Add(key);
             }
             return key;
         }
@@ -3136,7 +3136,7 @@ namespace NeoCompose.Runtime
             immutableCopies.Clear();
             Comparers = null;
             staticReadKeys.Clear();
-            staticSignals?.Clear();
+            staticSignals.Clear();
             staticBindings.Clear();
             StaticBindingRevision++;
             foreach (NeoClassNode node in classNodes.Values)
@@ -5359,7 +5359,7 @@ namespace NeoCompose.Runtime
 
         private bool IsStaticHashInput(string id)
         {
-            if (staticSignals?.Contains(id) == true)
+            if (staticSignals.Contains(id))
                 return true;
             if (TryInferDirectMemberForValueId(id, out var member))
                 return IsStaticValue(member);
