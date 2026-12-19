@@ -840,6 +840,39 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void DuplicateAddObservesTheSetWithoutStartingAWrite()
+        {
+            using var script = new Script(BuildProjectData());
+            var target = new WriteTarget
+            {
+                pointer = Ref(LuckyValueId),
+                typeInfo = SetOf(new PrimitiveTypeInfo { type = MemberKind.Int, required = true }),
+                writability = WritabilityKind.Save,
+            };
+            script.Mutate(target, CollectionMutationKind.Add, Int(5));
+            var client = script.client;
+            var index = NSGetterEvaluator.CachedStoredEquality(client, NeoValueOwnership.Save, LuckyValueId);
+            Assert.IsNotNull(index);
+            client.EnterScriptWrites();
+            var previous = client.BeginGetterReadCapture(readsOnly: true, edges: true);
+            bool observed;
+            try
+            {
+                script.Mutate(target, CollectionMutationKind.Add, Int(7));
+                Assert.AreEqual(7, index!.ProbeValue);
+                Assert.IsNull(client.PendingScriptWrites);
+            }
+            finally
+            {
+                var capture = client.EndGetterReadCapture(previous);
+                client.ExitScriptWrites();
+                observed = capture.reads?.Contains(LuckyValueId) == true;
+                client.RecycleGetterCapture(capture);
+            }
+            Assert.IsTrue(observed);
+        }
+
+        [Test]
         public void StoredKeyIndexSurvivesAddsAndClearsBeforeTheNextProbe()
         {
             using var script = new Script(BuildProjectData());

@@ -441,7 +441,7 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
                 return false;
             int hashCode = HashOf(key);
             uint bucket = (uint)hashCode % (uint)buckets.Length;
-            int last = -1;
+            int previousInBucket = -1;
             int i = buckets[bucket] - 1;
             while (i >= 0)
             {
@@ -449,10 +449,10 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
                 {
                     if (sharedKeys)
                         OwnKeys();
-                    if (last < 0)
+                    if (previousInBucket < 0)
                         buckets[bucket] = nexts[i] + 1;
                     else
-                        nexts[last] = nexts[i];
+                        nexts[previousInBucket] = nexts[i];
                     if (links != null)
                     {
                         // Keep this slot's successor for an active cursor.
@@ -477,7 +477,7 @@ namespace NeoCompose.Runtime.NeoScript.Hashing
                     freeCount++;
                     return true;
                 }
-                last = i;
+                previousInBucket = i;
                 i = nexts[i];
             }
             return false;

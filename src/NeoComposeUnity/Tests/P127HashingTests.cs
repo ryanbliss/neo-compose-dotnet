@@ -67,6 +67,23 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void RemovingTheReusedTailPreservesTheNextInsertion()
+        {
+            var table = new NeoHashTable<int, int>(EqualityComparer<int>.Default, NeoHashTableKind.Dictionary);
+            for (int i = 0; i < 3; i++)
+                table.Add(i, i, NeoInsertBehavior.Throw);
+            Assert.IsTrue(table.Remove(0));
+            table.Add(3, 3, NeoInsertBehavior.Throw);
+            Assert.IsTrue(table.Remove(3));
+            table.Add(4, 4, NeoInsertBehavior.Throw);
+            var keys = new List<int>();
+            foreach (int slot in table.Slots())
+                keys.Add(table.KeyAt(slot));
+            Assert.AreEqual(table.Count, keys.Count);
+            CollectionAssert.AreEqual(new[] { 1, 2, 4 }, keys);
+        }
+
+        [Test]
         public void OrphanValueFoldsFnv1aOverUtf16CodeUnits()
         {
             // FNV-1a("a") = 0xE40C292C and FNV-1a("foobar") = 0xBF9CF968, the reference test vectors.
