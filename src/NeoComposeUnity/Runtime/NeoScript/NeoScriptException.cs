@@ -53,6 +53,7 @@ namespace NeoCompose.Runtime.NeoScript
         {
             Payload.Value = original.Payload.Value;
             Payload.InnerError = original.Payload.InnerError;
+            NamedByText = original.NamedByText;
             context = original.context;
             error = original.error;
             if (original.Data.Contains("neoScriptFrames"))

@@ -8,6 +8,7 @@ using System.IO;
 using System;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
+using NeoCompose.Runtime.NeoScript;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 
@@ -620,9 +621,29 @@ namespace NeoCompose.Tests
             dialogue.Start();
 
             Assert.IsFalse(showed);
-            Assert.IsNotNull(error);
-            StringAssert.Contains("references missing text variable", error!.Message);
+            Assert.IsInstanceOf<NSGetterRuntimeError>(error);
+            StringAssert.Contains(
+                "Text 'Missing {{neo-var:missing}}.' on text node 'text-variable-missing' references text variable 'missing', but declares no text variables.",
+                error!.Message);
             Assert.AreEqual(NeoDialogueState.Disposed, dialogue.State);
+        }
+
+        [Test]
+        public void TextNodeVariables_NullValueReadsAsEmptyText()
+        {
+            var client = CreateClient(data =>
+                data.localization!.textVariables![ItemNameVariableText]["item-name"].getter =
+                    Getter(new PrimitiveTypeInfo { type = MemberKind.String, required = false }, JValue.CreateNull()));
+            var root = new TestDialogues(
+                client,
+                valueResolver: valueId => ResolveClientValue(client, valueId));
+            var dialogue = root.Create("dialogue-text-variable-primary");
+            NeoDialogueTextNode? shown = null;
+            dialogue.OnShow += node => shown = node;
+
+            dialogue.Start();
+
+            Assert.AreEqual("Hello .", shown!.Text);
         }
 
         [Test]
@@ -3336,11 +3357,11 @@ namespace NeoCompose.Tests
         private const string ItemNameOptionText = "Take {{neo-var:item-name}}";
 
         /// <summary>Variables by text id. Fixture texts with no locale value use their template as their id.</summary>
-        private static Dictionary<string, Dictionary<string, TextVariable>> FixtureTextVariables()
+        private static Dictionary<string, TextVariableTable> FixtureTextVariables()
         {
-            return new Dictionary<string, Dictionary<string, TextVariable>>
+            return new Dictionary<string, TextVariableTable>
             {
-                [ScoreVariablesText] = new Dictionary<string, TextVariable>
+                [ScoreVariablesText] = new TextVariableTable
                 {
                     ["score"] = Variable(
                         "score",
@@ -3358,9 +3379,9 @@ namespace NeoCompose.Tests
             };
         }
 
-        private static Dictionary<string, TextVariable> ItemNameVariables()
+        private static TextVariableTable ItemNameVariables()
         {
-            return new Dictionary<string, TextVariable>
+            return new TextVariableTable
             {
                 ["item-name"] = Variable(
                     "item-name",

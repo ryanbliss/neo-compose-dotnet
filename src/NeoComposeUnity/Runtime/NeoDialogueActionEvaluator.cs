@@ -5833,7 +5833,7 @@ namespace NeoCompose.Runtime
             entryMember is TupleMember
                 ? NSGetterEvaluator.ResolveValueIfId(entry.id, ctx, ownership, entryMember)
                 : entry is StringMemberValue text && entryMember is StringMember stringMember
-                    ? NSGetterEvaluator.ResolveStringValue(text, stringMember, ctx)
+                    ? NSGetterEvaluator.ResolveStringValue(text, stringMember, ctx, ownership ?? ctx.valueOwnership)
                     : ReadRowValue(entry);
 
         private static object? ReadRowValue(MemberValue row)

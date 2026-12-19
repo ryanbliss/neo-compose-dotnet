@@ -124,7 +124,7 @@ namespace NeoCompose.Runtime
                 BindDialogueRecord(group, DescribeDialogueRecord("Dialogue group", group.id, group.name));
             if (data.localization?.textVariables is { } textVariables)
             {
-                foreach (KeyValuePair<string, Dictionary<string, TextVariable>> text in textVariables)
+                foreach (KeyValuePair<string, TextVariableTable> text in textVariables)
                     BindDialogueRecord(text.Value, DescribeDialogueRecord("Localized text", text.Key, null));
             }
             foreach ((string rowId, LookupMember lookup) in genericStaticLookupRows ?? (IEnumerable<(string, LookupMember)>)System.Array.Empty<(string, LookupMember)>())

@@ -498,7 +498,9 @@ namespace NeoCompose.Runtime
                 BoolMember b => new NeoMemberBool(client, b, overrideValueId),
                 IntMember i => new NeoMemberInt(client, i, overrideValueId),
                 FloatMember f => new NeoMemberFloat(client, f, overrideValueId),
-                StringMember s => new NeoMemberString(client, s, overrideValueId),
+                StringMember s => s.textVariables is null
+                    ? new NeoMemberString(client, s, overrideValueId)
+                    : new NeoMemberTemplatedString(client, s, overrideValueId),
                 DictionaryMember d => new NeoMemberDictionary(client, d, overrideValueId),
                 TupleMember tuple => new NeoMemberTuple(client, tuple, overrideValueId),
                 ListMember l => new NeoMemberList(client, l, overrideValueId),
@@ -578,7 +580,9 @@ namespace NeoCompose.Runtime
                 BoolMember b => new NeoMemberBoolWritable(client, b, overrideValueId, ownership),
                 IntMember i => new NeoMemberIntWritable(client, i, overrideValueId, ownership),
                 FloatMember f => new NeoMemberFloatWritable(client, f, overrideValueId, ownership),
-                StringMember s => new NeoMemberStringWritable(client, s, overrideValueId, ownership),
+                StringMember s => s.textVariables is null
+                    ? new NeoMemberStringWritable(client, s, overrideValueId, ownership)
+                    : new NeoMemberTemplatedStringWritable(client, s, overrideValueId, ownership),
                 DictionaryMember d => new NeoMemberDictionaryWritable(client, d, overrideValueId, ownership),
                 TupleMember tuple => new NeoMemberTupleWritable(client, tuple, overrideValueId, ownership),
                 ListMember l => new NeoMemberListWritable(client, l, overrideValueId, ownership),

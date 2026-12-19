@@ -5,12 +5,10 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using NeoCompose.Runtime;
 using NeoCompose.Runtime.Json;
 using NeoCompose.Runtime.NeoScript;
 using NUnit.Framework;
-using Unity.Profiling;
 
 namespace NeoCompose.Tests
 {
@@ -22,9 +20,6 @@ namespace NeoCompose.Tests
     /// </summary>
     public partial class NeoDialogueTriggerTests
     {
-        private const int BenchSamples = 9;
-        private const double BenchSampleMs = 20;
-
         [Test]
         [Explicit("Text read measurement; run serially by name.")]
         public void Performance_TextReads()
@@ -39,14 +34,27 @@ namespace NeoCompose.Tests
             },
             data =>
             {
-                // Each benchmark variable returns this.Name.
+                // Each dialogue benchmark variable returns this.Name.
                 data.localization!.textVariables!["text-one"] = BenchVariables("a");
                 data.localization.textVariables["text-three"] = BenchVariables("a", "b", "c");
             });
             var plainMember = new StringMember { id = "plain", Format = NeoStringFormatKind.Plain };
             var localizedMember = new StringMember { id = "localized", Format = NeoStringFormatKind.Localized };
+            // Its variables each return this.Name.
+            var templatedMember = new StringMember
+            {
+                id = "templated",
+                Format = NeoStringFormatKind.Localized,
+                textVariables = BenchVariables("a", "b", "c"),
+            };
             var plainRow = new StringMemberValue { id = "plain-row", value = "Hello there." };
             var localizedRow = new StringMemberValue { id = "localized-row", value = "text-plain" };
+            var oneRow = new StringMemberValue { id = "one-row", value = "text-one" };
+            var threeRow = new StringMemberValue { id = "three-row", value = "text-three" };
+            // The instance that owns the member strings with variables.
+            var instance = new Dictionary<string, object?> { ["Name"] = "Compass" };
+            var reader = new NSGetterEvaluator.Context(client, thisValue: null, rootValue: null, valueOwnership: NeoValueOwnership.Asset);
+            var owner = NeoTextOwner.OfThis(instance, NeoValueOwnership.Asset, reader);
             var context = new NeoDialogueContext(
                 "dialogue-bench",
                 null,
@@ -64,6 +72,31 @@ namespace NeoCompose.Tests
             {
                 ("plain-member", "Hello there.", () => NeoMemberString.ResolveText(client, plainMember, plainRow)),
                 ("localized-member", "Hello there.", () => NeoMemberString.ResolveText(client, localizedMember, localizedRow)),
+                ("templated-member-no-tokens", "Hello there.", () => NeoMemberString.ResolveText(client, templatedMember, localizedRow, owner)),
+                ("localized-member-1-variable", "Hello Compass.", () => NeoMemberString.ResolveText(client, templatedMember, oneRow, owner)),
+                ("localized-member-3-variables", "Compass, Compass and Compass.", () =>
+                    NeoMemberString.ResolveText(client, templatedMember, threeRow, owner)),
+                ("member-getter-1-replace", "Hello Compass.", () =>
+                {
+                    string template = client.Localization.ResolveTextTemplate("text-one-getter");
+                    var ctx = client.RentDirectFunctionContext(NeoValueOwnership.Asset);
+                    ctx.BindThis(instance);
+                    string result = template.Replace("{A}", GetterText(name, ctx));
+                    client.ReturnDirectFunctionContext(ctx, result);
+                    return result;
+                }),
+                ("member-getter-3-replace", "Compass, Compass and Compass.", () =>
+                {
+                    string template = client.Localization.ResolveTextTemplate("text-three-getter");
+                    var ctx = client.RentDirectFunctionContext(NeoValueOwnership.Asset);
+                    ctx.BindThis(instance);
+                    string result = template
+                        .Replace("{A}", GetterText(name, ctx))
+                        .Replace("{B}", GetterText(name, ctx))
+                        .Replace("{C}", GetterText(name, ctx));
+                    client.ReturnDirectFunctionContext(ctx, result);
+                    return result;
+                }),
                 ("dialogue-context", "", () =>
                 {
                     NeoDialogueConditionEvaluator.BuildContext(client, context);
@@ -89,33 +122,7 @@ namespace NeoCompose.Tests
                 }),
             };
 
-            using ProfilerRecorder allocated = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
-            foreach (var probe in probes)
-            {
-                for (int warm = 0; warm < 5; warm++)
-                    Assert.AreEqual(probe.Expected, probe.Read(), probe.Name);
-                var timer = Stopwatch.StartNew();
-                for (int call = 0; call < 100; call++)
-                    probe.Read();
-                int calls = Math.Max(100, (int)(BenchSampleMs * 100 / Math.Max(timer.Elapsed.TotalMilliseconds, 0.0001)));
-                var nanos = new double[BenchSamples];
-                var bytes = new long[BenchSamples];
-                for (int sample = 0; sample < BenchSamples; sample++)
-                {
-                    long before = allocated.CurrentValue;
-                    timer.Restart();
-                    for (int call = 0; call < calls; call++)
-                        probe.Read();
-                    timer.Stop();
-                    nanos[sample] = timer.Elapsed.TotalMilliseconds * 1_000_000 / calls;
-                    bytes[sample] = (allocated.CurrentValue - before) / calls;
-                }
-                Array.Sort(nanos);
-                Array.Sort(bytes);
-                TestContext.WriteLine(
-                    $"TextBench {probe.Name} medianNs={nanos[BenchSamples / 2]:F1} minNs={nanos[0]:F1} maxNs={nanos[BenchSamples - 1]:F1} " +
-                    $"bytes={bytes[BenchSamples / 2]} calls={calls}");
-            }
+            TextBench.Run(probes);
         }
 
         private static string GetterText(FunctionWithReturnType getter, NSGetterEvaluator.Context ctx)
@@ -123,9 +130,9 @@ namespace NeoCompose.Tests
             return (string)NSGetterEvaluator.Evaluate(getter, ctx, Array.Empty<object?>(), handlerFrame: -1)!;
         }
 
-        private static Dictionary<string, TextVariable> BenchVariables(params string[] ids)
+        private static TextVariableTable BenchVariables(params string[] ids)
         {
-            var variables = new Dictionary<string, TextVariable>();
+            var variables = new TextVariableTable();
             foreach (string id in ids)
                 variables[id] = Variable(id, KeyOfPointer(ThisPointer(), "Name"), StringTypeInfo());
             return variables;
@@ -134,7 +141,7 @@ namespace NeoCompose.Tests
         private static string DialogueText(NeoClient client, string textId, NeoDialogueContext context)
         {
             string template = client.Localization.ResolveTextTemplate(textId);
-            return NeoDialogueTextInterpolator.Interpolate(client, template, textId, context, null, "node", "node-bench");
+            return NeoTextInterpolator.InterpolateDialogue(client, template, textId, context, null, "node", "node-bench");
         }
     }
 }

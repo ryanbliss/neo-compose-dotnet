@@ -40,6 +40,12 @@ namespace NeoCompose.Runtime
             /// every object can share; <see cref="UnreadDefault"/> until then.
             /// </summary>
             internal object? sharedDefault = UnreadDefault;
+            /// <summary>
+            /// A String default that names a text, as the row every object
+            /// reads it through: its text follows the locale, so no read
+            /// shares it. Null for any other slot.
+            /// </summary>
+            internal StringMemberValue? localizedDefault;
             /// <summary>List entry member and kind; null for other slots.</summary>
             internal Member? entryMember;
             internal DetachedSlotKind entryKind;
@@ -166,6 +172,12 @@ namespace NeoCompose.Runtime
                 // own; only leaf initializers evaluate into a slot.
                 if (initializer is not null && slot.kind != DetachedSlotKind.Leaf)
                     return null;
+                if (slot.hasLiteralDefault
+                    && member is StringMember { defaultValue: StringMemberValueBase text }
+                    && text.neoLocalizationMode != NeoStringLocalizationMode.Literal)
+                {
+                    slot.localizedDefault = (StringMemberValue)MemberValueFactory.CreateFromDefault(member, string.Empty, default, default)!;
+                }
                 slots.Add(slot);
             }
             // A list alias must never follow a field replacement when another

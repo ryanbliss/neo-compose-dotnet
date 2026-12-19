@@ -405,8 +405,7 @@ namespace NeoCompose.Runtime.NeoScript
                 return true;
             }
             if (value.State(index) == NeoScriptObject.WrittenSlot
-                || !slot.hasLiteralDefault
-                || !IsLocalizedDefault(slot.member))
+                || slot.localizedDefault is null)
                 return TryReadDetachedSlot(value, index, null, out result);
             // A localized default resolves its text on every read, as its
             // row's NeoMemberString.Text does, so a view held across a
@@ -528,10 +527,6 @@ namespace NeoCompose.Runtime.NeoScript
             _ => throw new InvalidOperationException(),
         };
 
-        private static bool IsLocalizedDefault(JsonMember member) =>
-            member is StringMember { defaultValue: StringMemberValueBase text }
-            && text.neoLocalizationMode != NeoStringLocalizationMode.Literal;
-
         /// <summary>
         /// A leaf member's literal default, read the way its default row reads.
         /// A number, bool, literal string or null is read once per slot.
@@ -540,14 +535,22 @@ namespace NeoCompose.Runtime.NeoScript
         {
             if (!ReferenceEquals(slot.sharedDefault, NeoGeneratedTypesSupport.UnreadDefault))
                 return slot.sharedDefault;
-            object? value = CreateDefaultLeaf(owner, slot.member, ctx);
-            if (value is null or double or bool
-                || value is string && !IsLocalizedDefault(slot.member))
+            // Every object reads the slot's one default row instead of building its own.
+            if (slot.localizedDefault is { } localized)
+            {
+                var member = (StringMember)slot.member;
+                return member.textVariables == null
+                    ? NeoMemberString.ResolveText(ctx.client, member, localized)
+                    : NeoMemberString.ResolveText(ctx.client, member, localized, NeoTextOwner.OfThis(owner, ctx.valueOwnership, ctx));
+            }
+            object? value = CreateDefaultLeaf(owner, slot.member);
+            if (value is null or double or bool or string)
                 slot.sharedDefault = value;
             return value;
         }
 
-        private static object? CreateDefaultLeaf(NeoScriptObject owner, JsonMember member, Context ctx)
+        // A localized string default never reaches here: its slot keeps its row.
+        private static object? CreateDefaultLeaf(NeoScriptObject owner, JsonMember member)
         {
             MemberValue? row = MemberValueFactory.CreateFromDefault(
                 member,
@@ -558,10 +561,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 NumberMemberValue number => number.BoxedValue,
                 BoolMemberValue boolean => Box(boolean.value),
-                StringMemberValue text => member is StringMember stringMember
-                    && text.neoLocalizationMode != NeoStringLocalizationMode.Literal
-                        ? ResolveStringValue(text, stringMember, ctx)
-                        : text.value,
+                StringMemberValue text => text.value,
                 ArrayMemberValue options => options.value is null ? null : ToObjectArray(options.value),
                 Vector2MemberValue vector => OwnedLeaf(owner, vector.value),
                 Vector3MemberValue vector => OwnedLeaf(owner, vector.value),
