@@ -45,6 +45,21 @@ namespace NeoCompose.Runtime.NeoScript
                 spare = this;
             }
 
+            // Only a stored string can bypass ordinary argument evaluation.
+            // Never run an accessor before a possible retry.
+            private static string? ReadFieldKey(KeyOfPointer field, NeoScriptScope scope, Context ctx)
+            {
+                try
+                {
+                    return TryReadOwnLocal(field.keyOf.pointer, scope, ctx, out var receiver)
+                        && TryReadCurrentField(receiver, field.keyOf, ctx, out var value) ? value as string : null;
+                }
+                catch (Exception error) when (field.source != null && ctx.trace.Attach(error, field.source))
+                {
+                    throw;
+                }
+            }
+
             public object? Read(MemoizedCollection memo, Context ctx)
             {
                 if (memo.index == null && (memo.keys == null || memo.keyType?.Head?.Type != MemberKind.String))
@@ -53,17 +68,7 @@ namespace NeoCompose.Runtime.NeoScript
                 string? text;
                 if (info.args[0] is KeyOfPointer field)
                 {
-                    // Only a stored string can bypass ordinary argument evaluation.
-                    // In particular, never run an accessor before a possible retry.
-                    try
-                    {
-                        text = TryReadOwnLocal(field.keyOf.pointer, scope, ctx, out var receiver)
-                            && TryReadCurrentField(receiver, field.keyOf, ctx, out var value) ? value as string : null;
-                    }
-                    catch (Exception error) when (ctx.trace.Attach(error, field.source))
-                    {
-                        throw;
-                    }
+                    text = ReadFieldKey(field, scope, ctx);
                     Key = text;
                     Probed = text != null;
                 }

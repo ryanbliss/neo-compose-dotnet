@@ -2476,9 +2476,8 @@ namespace NeoCompose.Runtime.NeoScript
                 internal NeoValueNode node;
             }
 
-            // A call site normally reuses one id instance. A different
-            // instance or a collision can only miss this hint. The client
-            // owns every entry and compares ids by value.
+            // Keep the hot getters on this receiver even when their id hashes collide.
+            // Null ends a probe chain. A forgotten entry can be reused but cannot end it.
             private NeoClient.GetterMemoEntry?[]? getterSlots;
             private const int GetterSlots = 8;
 
@@ -2488,15 +2487,36 @@ namespace NeoCompose.Runtime.NeoScript
 
             internal NeoClient.GetterMemoEntry? MemoizedGetter(string memberId, NeoValueOwnership readOwnership)
             {
-                var entry = getterSlots?[GetterIndex(memberId)];
-                return entry is { forgotten: false } && entry.key.readOwnership == readOwnership
-                    && SameId(entry.key.memberId, memberId) ? entry : null;
+                if (getterSlots is not { } slots)
+                    return null;
+                int start = GetterIndex(memberId);
+                for (int i = 0; i < GetterSlots; i++)
+                {
+                    var entry = slots[(start + i) & (GetterSlots - 1)];
+                    if (entry == null)
+                        break;
+                    if (!entry.forgotten && entry.key.readOwnership == readOwnership && SameId(entry.key.memberId, memberId))
+                        return entry;
+                }
+                return null;
             }
 
             internal void RememberGetter(string memberId, NeoClient.GetterMemoEntry entry)
             {
-                getterSlots ??= new NeoClient.GetterMemoEntry?[GetterSlots];
-                getterSlots[GetterIndex(memberId)] = entry;
+                var slots = getterSlots ??= new NeoClient.GetterMemoEntry?[GetterSlots];
+                int start = GetterIndex(memberId);
+                for (int i = 0; i < GetterSlots; i++)
+                {
+                    int index = (start + i) & (GetterSlots - 1);
+                    if (ReferenceEquals(slots[index], entry))
+                        return;
+                    if (slots[index] is not { forgotten: false })
+                    {
+                        slots[index] = entry;
+                        return;
+                    }
+                }
+                slots[start] = entry;
             }
 
             // Probing one position in a large list must not allocate a slot

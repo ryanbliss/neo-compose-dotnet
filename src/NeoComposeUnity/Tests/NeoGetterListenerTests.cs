@@ -34,6 +34,39 @@ namespace NeoCompose.Tests
     public partial class NeoGetterListenerTests
     {
         [Test]
+        public void GetterHintsSurviveAHashCollisionAndRetirementOfTheFirstEntry()
+        {
+            var receiver = new NSGetterEvaluator.RowReference("watcher", NeoValueOwnership.Save);
+            // The same member id always selects the same starting slot.
+            const string member = "member-echo";
+            NeoClient.GetterMemoEntry Remember(NeoValueOwnership store)
+            {
+                var entry = new NeoClient.GetterMemoEntry
+                {
+                    key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "watcher", member, store),
+                };
+                receiver.RememberGetter(member, entry);
+                return entry;
+            }
+            var save = Remember(NeoValueOwnership.Save);
+            var session = Remember(NeoValueOwnership.Session);
+            Assert.AreSame(save, receiver.MemoizedGetter(member, NeoValueOwnership.Save));
+            Assert.AreSame(session, receiver.MemoizedGetter(member, NeoValueOwnership.Session));
+            save.forgotten = true;
+            Assert.IsNull(receiver.MemoizedGetter(member, NeoValueOwnership.Save));
+            Assert.AreSame(session, receiver.MemoizedGetter(member, NeoValueOwnership.Session));
+            Assert.AreSame(Remember(NeoValueOwnership.Save), receiver.MemoizedGetter(member, NeoValueOwnership.Save));
+        }
+
+        private sealed class ThrowOnKeyRead : IEqualityComparer<string>
+        {
+            public bool Equals(string? a, string? b) => a == b;
+
+            public int GetHashCode(string id) =>
+                id == "key-row" ? throw new InvalidOperationException("key read") : id.GetHashCode();
+        }
+
+        [Test]
         public void GetterCannotReplayAClassFromAnotherContextAsADictionary()
         {
             using var fixture = Build();
@@ -1536,7 +1569,10 @@ namespace NeoCompose.Tests
                 },
             }, scope, ctx);
             fixture.WriteLeft(4);
-            Assert.That(Read("a", "ContainsKey"), Is.True);
+            // Warm under a read capture so the diagnostic probe below can
+            // replay the same memo when its own capture is active.
+            using (fixture.client.CaptureValueReads(new HashSet<string>()))
+                Assert.That(Read("a", "ContainsKey"), Is.True);
             Assert.That(Read("missing", "ContainsKey"), Is.False);
             var result = (RuntimeDictionary)Read("a")!;
             Assert.That(result["n"], Is.EqualTo(4));
@@ -1558,6 +1594,23 @@ namespace NeoCompose.Tests
                 // override of the declaration named by the key expression.
                 Assert.AreEqual("a", NSGetterEvaluator.EvaluatePointer(field, scope, ctx));
                 Assert.IsTrue((bool)Read("a", "ContainsKey", field)!);
+                // A failure while observing the key belongs to the argument,
+                // even when the dictionary result is already memoized.
+                field.source = new NeoScriptSourcePosition { line = 17, column = 8 };
+                ctx.trace.Push(new FunctionWithReturnType { instructions = Array.Empty<Instruction>() });
+                try
+                {
+                    using var capture = fixture.client.CaptureValueReads(new HashSet<string>(new ThrowOnKeyRead()));
+                    var error = Assert.Throws<InvalidOperationException>(() => Read("a", "ContainsKey", field))!;
+                    Assert.AreEqual("key read", error.Message);
+                    var frames = (IReadOnlyList<NeoScriptStackFrame>)error.Data["neoScriptFrames"]!;
+                    Assert.AreEqual(17, frames[0].Line);
+                    Assert.AreEqual(8, frames[0].Column);
+                }
+                finally
+                {
+                    ctx.trace.Pop();
+                }
                 Assert.AreSame(memo, fixture.client.FindMemoizedGetter(key, out _)!.list);
                 Assert.IsTrue((bool)Read("a", "ContainsKey")!);
                 Assert.AreSame(memo, fixture.client.FindMemoizedGetter(key, out _)!.list);
