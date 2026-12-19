@@ -133,6 +133,8 @@ namespace NeoCompose.Runtime
             };
 
         private readonly ProjectData data;
+        private readonly Dictionary<(string kind, string source), List<InternalRecordRelation>> declarations = new();
+        private readonly NeoClassHierarchy hierarchy;
         // Ordered layer lists and membership checks share the same schema
         // lifetime. A new project graph resolves its own imports and overrides.
         private readonly Dictionary<(string kind, string source), ResolvedTargets> cache = new();
@@ -165,20 +167,31 @@ namespace NeoCompose.Runtime
                     : Relations.Count != 0 && (membership ??= new HashSet<string>(Ids, StringComparer.Ordinal)).Contains(target);
         }
 
-        public NeoInternalRecordRelationGraph(ProjectData data)
+        public NeoInternalRecordRelationGraph(ProjectData data) : this(data, new NeoClassHierarchy(data))
+        {
+        }
+
+        internal NeoInternalRecordRelationGraph(ProjectData data, NeoClassHierarchy hierarchy)
         {
             this.data = data ?? throw new ArgumentNullException(nameof(data));
-            // NeoClient validates the export after constructing the graph. Leave
-            // malformed collections and records to its schema diagnostics.
+            this.hierarchy = hierarchy;
             if (data.internalRecordRelations is null)
                 return;
             foreach (var relation in data.internalRecordRelations.Values)
             {
-                if (relation?.sourceRecordId is not null
-                    && relation.relationKind == InternalRecordRelationKinds.WorldSmartTileNeighborTile
-                    && !neighborTargets.TryAdd(relation.sourceRecordId, relation))
-                    throw new InvalidOperationException(
-                        $"Exact internal record relation '{relation.relationKind}' has multiple targets for {relation.sourceRecordKind} '{relation.sourceRecordId}'.");
+                if (relation?.sourceRecordId is not string source)
+                    continue;
+                if (relation.relationKind == InternalRecordRelationKinds.WorldSmartTileNeighborTile)
+                {
+                    if (!neighborTargets.TryAdd(source, relation))
+                        throw new InvalidOperationException(
+                            $"Exact internal record relation '{relation.relationKind}' has multiple targets for {relation.sourceRecordKind} '{source}'.");
+                    continue;
+                }
+                var key = (relation.relationKind, source);
+                if (!declarations.TryGetValue(key, out var group))
+                    declarations[key] = group = new List<InternalRecordRelation>();
+                group.Add(relation);
             }
         }
 
@@ -199,7 +212,6 @@ namespace NeoCompose.Runtime
             return cache[key] = ResolveTargets(relationKind, sourceClassId);
         }
 
-        // Only a cache miss needs the ancestry map captured by the sort.
         private ResolvedTargets ResolveTargets(string relationKind, string sourceClassId)
         {
             if (!Contracts.TryGetValue(relationKind, out Contract? contract))
@@ -213,74 +225,38 @@ namespace NeoCompose.Runtime
                     $"Internal record relation source class '{sourceClassId}' does not exist.");
             }
 
-            var ancestry = ResolveAncestry(sourceClassId);
-            var sourceDepth = new Dictionary<string, int>(StringComparer.Ordinal);
-            for (int i = 0; i < ancestry.Count; i++)
-                sourceDepth[ancestry[i]] = i;
-
-            var declarations = new List<InternalRecordRelation>();
-            foreach (InternalRecordRelation relation in data.internalRecordRelations.Values)
+            bool single = contract.Merge == MergeKind.NearestSingle;
+            var byTarget = new Dictionary<string, TargetSelection>(StringComparer.Ordinal);
+            int depth = -1;
+            for (string? source = sourceClassId; source != null;
+                source = data.classes.GetValueOrDefault(source)?.extendsClassId)
             {
-                if (!string.Equals(relation.relationKind, relationKind, StringComparison.Ordinal))
-                {
+                if (++depth > data.classes.Count)
+                    throw new InvalidOperationException($"Class inheritance contains a cycle at '{source}'.");
+                if (!declarations.TryGetValue((relationKind, source), out var group))
                     continue;
-                }
-                if (!sourceDepth.ContainsKey(relation.sourceRecordId))
-                    continue;
-                declarations.Add(relation);
-            }
-
-            IReadOnlyList<NeoResolvedInternalRecordRelation> result;
-            if (contract.Merge == MergeKind.NearestSingle)
-            {
-                declarations.Sort((left, right) =>
+                if (single)
                 {
-                    int depth = sourceDepth[left.sourceRecordId]
-                        .CompareTo(sourceDepth[right.sourceRecordId]);
-                    return depth != 0
-                        ? depth
-                        : string.CompareOrdinal(left.id, right.id);
-                });
-                if (declarations.Count > 1)
-                {
-                    int nearestDepth = sourceDepth[declarations[0].sourceRecordId];
-                    string nearestTargetId = declarations[0].targetRecordId;
-                    for (int i = 1; i < declarations.Count; i++)
+                    var nearest = group[0];
+                    foreach (var declaration in group)
                     {
-                        InternalRecordRelation declaration = declarations[i];
-                        if (sourceDepth[declaration.sourceRecordId] != nearestDepth)
-                            break;
-                        if (!string.Equals(
-                            declaration.targetRecordId,
-                            nearestTargetId,
-                            StringComparison.Ordinal))
-                        {
+                        if (declaration.targetRecordId != nearest.targetRecordId)
                             throw new InvalidOperationException(
-                                $"Internal record relation kind '{relationKind}' has ambiguous nearest declarations for source class '{sourceClassId}' at ancestry depth {nearestDepth}: targets '{nearestTargetId}' and '{declaration.targetRecordId}'.");
-                        }
+                                $"Internal record relation kind '{relationKind}' has ambiguous nearest declarations for source class '{sourceClassId}' at ancestry depth {depth}: targets '{nearest.targetRecordId}' and '{declaration.targetRecordId}'.");
+                        if (string.CompareOrdinal(declaration.id, nearest.id) < 0)
+                            nearest = declaration;
                     }
+                    return new ResolvedTargets(new[] { new NeoResolvedInternalRecordRelation(nearest, nearest.targetRecordId, depth) });
                 }
-                result = declarations.Count == 0
-                    ? Array.Empty<NeoResolvedInternalRecordRelation>()
-                    : new[]
-                    {
-                        new NeoResolvedInternalRecordRelation(
-                            declarations[0],
-                            declarations[0].targetRecordId,
-                            sourceDepth[declarations[0].sourceRecordId]),
-                    };
-            }
-            else
-            {
-                var byTarget = new Dictionary<string, TargetSelection>(StringComparer.Ordinal);
-                foreach (InternalRecordRelation declaration in declarations)
+                foreach (var declaration in group)
                 {
-                    int depth = sourceDepth[declaration.sourceRecordId];
-                    IReadOnlyList<string> targets = contract.ExpandTargets
-                        ? ResolveConcreteDescendants(declaration.targetRecordId)
+                    var targets = contract.ExpandTargets
+                        ? hierarchy.ClassAndSubclasses(declaration.targetRecordId) ?? Array.Empty<string>()
                         : new[] { declaration.targetRecordId };
                     foreach (string targetId in targets)
                     {
+                        if (contract.ExpandTargets && data.classes[targetId].IsAbstract)
+                            continue;
                         if (!byTarget.TryGetValue(targetId, out TargetSelection? selection))
                         {
                             byTarget[targetId] = new TargetSelection(declaration, depth);
@@ -298,49 +274,49 @@ namespace NeoCompose.Runtime
                         }
                     }
                 }
-
-                var effective = new List<NeoResolvedInternalRecordRelation>();
-                foreach (var pair in byTarget)
-                {
-                    var relation = new NeoResolvedInternalRecordRelation(
-                        pair.Value.Selected,
-                        pair.Key,
-                        pair.Value.SelectedDepth);
-                    var ids = new List<string>();
-                    foreach (var declaration in pair.Value.Declarations)
-                    {
-                        ids.Add(declaration.id);
-                    }
-                    ids.Sort(StringComparer.Ordinal);
-                    relation.RelationIds = ids;
-                    effective.Add(relation);
-                }
-                if (contract.Merge == MergeKind.OrderedUnion)
-                {
-                    effective.Sort((left, right) =>
-                    {
-                        int order = string.CompareOrdinal(
-                            left.OrderKey ?? "",
-                            right.OrderKey ?? "");
-                        if (order != 0)
-                            return order;
-                        int depth = left.SourceAncestryDepth.CompareTo(
-                            right.SourceAncestryDepth);
-                        if (depth != 0)
-                            return depth;
-                        return string.CompareOrdinal(
-                            left.RelationIds[0],
-                            right.RelationIds[0]);
-                    });
-                }
-                else
-                {
-                    effective.Sort((left, right) =>
-                        string.CompareOrdinal(left.TargetRecordId, right.TargetRecordId));
-                }
-                result = effective;
             }
-            return new ResolvedTargets(result);
+            if (byTarget.Count == 0)
+                return new ResolvedTargets(Array.Empty<NeoResolvedInternalRecordRelation>());
+            var effective = new List<NeoResolvedInternalRecordRelation>();
+            foreach (var pair in byTarget)
+            {
+                var relation = new NeoResolvedInternalRecordRelation(
+                    pair.Value.Selected,
+                    pair.Key,
+                    pair.Value.SelectedDepth);
+                var ids = new List<string>();
+                foreach (var declaration in pair.Value.Declarations)
+                {
+                    ids.Add(declaration.id);
+                }
+                ids.Sort(StringComparer.Ordinal);
+                relation.RelationIds = ids;
+                effective.Add(relation);
+            }
+            if (contract.Merge == MergeKind.OrderedUnion)
+            {
+                effective.Sort((left, right) =>
+                {
+                    int order = string.CompareOrdinal(
+                        left.OrderKey ?? "",
+                        right.OrderKey ?? "");
+                    if (order != 0)
+                        return order;
+                    int depth = left.SourceAncestryDepth.CompareTo(
+                        right.SourceAncestryDepth);
+                    if (depth != 0)
+                        return depth;
+                    return string.CompareOrdinal(
+                        left.RelationIds[0],
+                        right.RelationIds[0]);
+                });
+            }
+            else
+            {
+                effective.Sort((left, right) =>
+                    string.CompareOrdinal(left.TargetRecordId, right.TargetRecordId));
+            }
+            return new ResolvedTargets(effective);
         }
 
         /// <summary>
@@ -370,55 +346,5 @@ namespace NeoCompose.Runtime
         }
 
         internal bool HasNeighborTarget(string sourceId) => neighborTargets.ContainsKey(sourceId);
-
-        private IReadOnlyList<string> ResolveAncestry(string classId)
-        {
-            var result = new List<string>();
-            var visited = new HashSet<string>(StringComparer.Ordinal);
-            string? cursor = classId;
-            while (cursor is not null)
-            {
-                if (!visited.Add(cursor))
-                {
-                    throw new InvalidOperationException(
-                        $"Class inheritance contains a cycle at '{cursor}'.");
-                }
-                result.Add(cursor);
-                cursor = data.classes.TryGetValue(cursor, out NeoSchemaClass? schemaClass)
-                    ? schemaClass.extendsClassId
-                    : null;
-            }
-            return result;
-        }
-
-        private IReadOnlyList<string> ResolveConcreteDescendants(string classId)
-        {
-            var result = new List<string>();
-            foreach (NeoSchemaClass candidate in data.classes.Values)
-            {
-                if (candidate.IsAbstract)
-                    continue;
-                if (ContainsClass(ResolveAncestry(candidate.id), classId))
-                {
-                    result.Add(candidate.id);
-                }
-            }
-            result.Sort(StringComparer.Ordinal);
-            return result;
-        }
-
-        private static bool ContainsClass(
-            IReadOnlyList<string> classIds,
-            string classId)
-        {
-            for (int i = 0; i < classIds.Count; i++)
-            {
-                if (string.Equals(classIds[i], classId, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
     }
 }

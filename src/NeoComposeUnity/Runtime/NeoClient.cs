@@ -841,6 +841,7 @@ namespace NeoCompose.Runtime
         }
 
         protected ProjectData data;
+        internal NeoClassHierarchy ClassHierarchy { get; private set; } = null!;
         internal NeoInternalRecordRelationGraph InternalRecordRelations { get; private set; } = null!;
         private IReadOnlyDictionary<string, NeoGeneratedTypesSupport.ReadOnlyClassFactory>?
             generatedReadOnlyClassFactories;
@@ -1034,7 +1035,8 @@ namespace NeoCompose.Runtime
                 NormalizeClassSchemas();
                 data.clientSchemaPrepared = true;
             }
-            InternalRecordRelations = new NeoInternalRecordRelationGraph(data);
+            ClassHierarchy = authoredIndexes.hierarchy ??= new NeoClassHierarchy(data);
+            InternalRecordRelations = new NeoInternalRecordRelationGraph(data, ClassHierarchy);
             // User data holds no world partitions (§4.2).
             if (!IsUserClient)
                 AdoptStampedMainValueRows();
