@@ -65,6 +65,8 @@ namespace NeoCompose.Runtime
             internal readonly string Getter;
             internal readonly HashSet<GetterMemoEntry> Entries = new();
             internal bool Live = true;
+            internal Instruction[]? replayBody;
+            internal bool volatileSource;
             internal SequenceGeneration(string row, string getter)
             {
                 Row = row;
@@ -72,10 +74,10 @@ namespace NeoCompose.Runtime
             }
         }
 
-        internal SequenceGeneration? MemoizeSequenceReads(GetterMemoKey key, GetterCaptureFrame capture)
+        internal SequenceGeneration? MemoizeSequenceReads(GetterMemoKey key, GetterCaptureFrame capture, Instruction[]? replayBody = null)
         {
             string canonical = TryGetMember(key.memberId, out Member? member) ? CanonicalListenerMemberId(member) : key.memberId;
-            if (!WatchesGetters(key.rowId) || !CanMemoizeGetters || departedNodes.Count != 0 || gridChangesPending != 0)
+            if ((replayBody == null && !WatchesGetters(key.rowId)) || !TracksCommittedSequences)
             {
                 RetireSequenceGetter(key.rowId, canonical);
                 RecycleGetterCapture(capture);
@@ -85,6 +87,12 @@ namespace NeoCompose.Runtime
                 sequenceGenerations[key.rowId] = groups = new(StringComparer.Ordinal);
             if (!groups.TryGetValue(canonical, out var group))
                 groups[canonical] = group = new SequenceGeneration(key.rowId, canonical);
+            if (group.replayBody != null && replayBody != null && !ReferenceEquals(group.replayBody, replayBody))
+            {
+                RetireSequenceGeneration(group);
+                return MemoizeSequenceReads(key, capture, replayBody);
+            }
+            group.replayBody ??= replayBody;
             if (getterMemo.TryGetValue(key, out var existing) && !existing.forgotten && ReferenceEquals(existing.sequenceGeneration, group))
             {
                 AppendCapture(existing, capture);
@@ -101,6 +109,26 @@ namespace NeoCompose.Runtime
             return group;
         }
 
+        // Removed rows can wait for a lifecycle hook until the end of the
+        // transaction. Ordinary readers still see the current grid and rows.
+        private bool TracksCommittedSequences => CanMemoizeGetters && gridChangesPending == 0
+            && (departedReads == DepartedReads.None || departedNodes.Count == 0);
+
+        internal bool CanReplaySequence => TracksCommittedSequences && !CapturesValueReads && scriptWriteBatch is null;
+
+        internal GetterMemoEntry? SequenceEntry(GetterMemoKey key) =>
+            getterMemo.TryGetValue(key, out var entry) && !entry.forgotten && entry.sequenceGeneration is { Live: true }
+                ? entry : null;
+
+        // A custom enumerator can perform arbitrary work, even when reached
+        // through another generator. Keep tracking its reads for listeners.
+        internal void ObserveVolatileSequence()
+        {
+            if (ActiveSequenceOwners is { } owners)
+                for (int i = 0; i < owners.Count; i++)
+                    owners[i].volatileSource = true;
+        }
+
         private void AppendCapture(GetterMemoEntry entry, GetterCaptureFrame capture)
         {
             if (capture.reads is { } reads)
@@ -115,7 +143,7 @@ namespace NeoCompose.Runtime
         {
             if (!group.Live)
                 return false;
-            if (WatchesGetters(group.Row) && CanMemoizeGetters && departedNodes.Count == 0 && gridChangesPending == 0)
+            if ((group.replayBody != null || WatchesGetters(group.Row)) && TracksCommittedSequences)
                 return true;
             RetireSequenceGeneration(group);
             return false;
@@ -203,6 +231,7 @@ namespace NeoCompose.Runtime
             if (!group.Live)
                 return;
             group.Live = false;
+            group.replayBody = null;
             if (sequenceGenerations.TryGetValue(group.Row, out var groups))
             {
                 groups.Remove(group.Getter);
@@ -213,6 +242,7 @@ namespace NeoCompose.Runtime
             foreach (GetterMemoEntry entry in group.Entries)
             {
                 entry.sequenceGeneration = null;
+                entry.sequenceValues = null;
                 entry.sequenceRows = null;
                 entry.sequenceGridReads = null;
                 entry.sequenceGrids = null;

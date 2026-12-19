@@ -1278,9 +1278,9 @@ namespace NeoCompose.Runtime
             return true;
         }
 
-        // A first numeric override of a plain field cannot displace an
+        // A first numeric or boolean override of a plain field cannot displace an
         // ownership graph. Its only new state is the pin in the save.
-        internal bool TryPinNumber(NeoValueNode node, string parent, MemberValue next)
+        internal bool TryPinScalar(NeoValueNode node, string parent, MemberValue next)
         {
             const NeoValueOwnership scope = NeoValueOwnership.Save;
             if (worldDepth == 0 || !ReadsUnobserved || hasListenerSources || !CommitsLeavesDirectly

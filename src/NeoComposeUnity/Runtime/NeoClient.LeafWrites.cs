@@ -707,30 +707,5 @@ namespace NeoCompose.Runtime
             ArrayMemberValue => member is EnumMember or LookupMember or DialogueLookupMember,
             _ => false,
         };
-
-        /// <summary>
-        /// Whether two leaf rows hold the same value, so a setter can skip
-        /// rewriting an override the store already holds.
-        /// </summary>
-        internal static bool SameLeafValue(MemberValue before, MemberValue after) => (before, after) switch
-        {
-            (NumberMemberValue a, NumberMemberValue b) => a.value == b.value,
-            (BoolMemberValue a, BoolMemberValue b) => a.value == b.value,
-            (StringMemberValue a, StringMemberValue b) => a.value == b.value && a.neoLocalizationMode == b.neoLocalizationMode,
-            (ArrayMemberValue a, ArrayMemberValue b) => a.value is null ? b.value is null
-                : b.value is not null && NeoCollections.SameItems(a.value, b.value),
-            (Vector3MemberValue a, Vector3MemberValue b) => a.value is null ? b.value is null
-                : b.value is not null && a.value.x == b.value.x && a.value.y == b.value.y && a.value.z == b.value.z,
-            (Vector2MemberValue a, Vector2MemberValue b) => a.value is null ? b.value is null
-                : b.value is not null && a.value.x == b.value.x && a.value.y == b.value.y,
-            (ColorMemberValue a, ColorMemberValue b) => a.value is null ? b.value is null
-                : b.value is not null && a.value.r == b.value.r && a.value.g == b.value.g
-                    && a.value.b == b.value.b && a.value.a == b.value.a,
-            (SpriteMemberValue a, SpriteMemberValue b) => a.value is null ? b.value is null
-                : b.value is not null && a.value.fileId == b.value.fileId && a.value.sliceIndex == b.value.sliceIndex,
-            (FileMemberValue a, FileMemberValue b) => a.value is null ? b.value is null
-                : b.value is not null && a.value.fileId == b.value.fileId,
-            _ => false,
-        };
     }
 }

@@ -26,6 +26,9 @@ namespace NeoCompose.Runtime.NeoScript
     internal sealed class NeoScriptScopeLayout : ISchemaResolutionSite
     {
         internal NeoScriptExecutor.GeneratorExecution? spareGenerator;
+        internal Instruction[]? replayInstructions;
+        internal bool replayableGenerator;
+        internal bool directYields;
         // Scopes whose dynamic bindings grew past this are dropped rather than retained.
         private const int MaxPooledBindings = 128;
 
@@ -126,6 +129,15 @@ namespace NeoCompose.Runtime.NeoScript
         internal NeoScriptScopeLayout(FunctionWithReturnType body)
             : this(body.parameters, body.instructions)
         {
+            if (body.generator != null)
+            {
+                // Every resume binds both caller values, including when
+                // the compiler omitted an unused parameter.
+                Add(RootParameterId);
+                Add(ContextParameterId);
+                rootSlot = Slots[RootParameterId];
+                contextSlot = Slots[ContextParameterId];
+            }
         }
 
         internal NeoScriptScopeLayout(Variable[]? parameters, Instruction[] instructions)
@@ -553,7 +565,12 @@ namespace NeoCompose.Runtime.NeoScript
                         break;
                     case IfInstruction conditional:
                         foreach (var branch in conditional.branches)
+                        {
+                            for (var expression = branch.expression; expression != null; expression = expression.connective?.to)
+                                if (expression.condition?.operand1 is IsCheckPointer { bindingId: string id })
+                                    Add(id);
                             AddDeclarations(branch.instructions);
+                        }
                         if (conditional.elseInstructions is not null)
                             AddDeclarations(conditional.elseInstructions);
                         break;
@@ -1259,12 +1276,15 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal void SetLocal(string bindingId, object? value)
         {
+            if (layout is not null && layout.Slots.TryGetValue(bindingId, out int slot))
+            {
+                SetSlotValue(slot, value);
+                return;
+            }
             if (retention is not null && bindingId != "__root__" && bindingId != "__context__")
                 retention.Track(value);
             if (externalBindings is not null)
                 externalBindings[bindingId] = value;
-            else if (layout is not null && layout.Slots.TryGetValue(bindingId, out int slot))
-                SetSlotValue(slot, value);
             else
             {
                 bindings![bindingId] = new EvaluationValue(value);
@@ -1840,42 +1860,44 @@ namespace NeoCompose.Runtime.NeoScript
             ClearReadOnlyMarks();
         }
 
+        internal void BindGeneratorFrame(object? root, object? context)
+        {
+            SetParameter(layout!.rootSlot, root);
+            SetParameter(layout.contextSlot, context);
+        }
+
+        internal void ClearGeneratorFrame()
+        {
+            ClearSlot(layout!.rootSlot);
+            ClearSlot(layout.contextSlot);
+        }
+
+        private bool ClearSlot(int slot)
+        {
+            if (slotKinds[slot] == EmptySlot)
+                return false;
+            slotKinds[slot] = EmptySlot;
+            slotValues[slot].value = null;
+            slotValues[slot].aliasIndex = null;
+            slotValues[slot].rowAlias = null;
+            occupiedCount--;
+            return true;
+        }
+
         internal bool Remove(string bindingId)
         {
             if (externalBindings is not null)
                 return externalBindings.Remove(bindingId);
-            if (layout is not null && layout.Slots.TryGetValue(bindingId, out int slot) && slotKinds[slot] != EmptySlot)
-            {
-                slotKinds[slot] = EmptySlot;
-                slotValues[slot].value = null;
-                slotValues[slot].aliasIndex = null;
-                slotValues[slot].rowAlias = null;
-                occupiedCount--;
-                return true;
-            }
-            return bindings!.Remove(bindingId);
+            return layout is not null && layout.Slots.TryGetValue(bindingId, out int slot) && ClearSlot(slot)
+                || bindings!.Remove(bindingId);
         }
 
-        /// <summary>
-        /// <see cref="Remove(string)"/> through the slot the binding cached
-        /// for this scope's layout, which is the one hashing its id finds.
-        /// </summary>
         internal bool Remove(LoopBinding loopBinding)
         {
             var binding = loopBinding.runtimeBinding;
             if (binding is null || externalBindings is not null || !ReferenceEquals(binding.Layout, layout))
                 return Remove(loopBinding.id);
-            int slot = binding.Slot;
-            if (slotKinds[slot] != EmptySlot)
-            {
-                slotKinds[slot] = EmptySlot;
-                slotValues[slot].value = null;
-                slotValues[slot].aliasIndex = null;
-                slotValues[slot].rowAlias = null;
-                occupiedCount--;
-                return true;
-            }
-            return bindings!.Count != 0 && bindings.Remove(loopBinding.id);
+            return ClearSlot(binding.Slot) || bindings!.Count != 0 && bindings.Remove(loopBinding.id);
         }
 
         /// <summary><see cref="TryGetValue(string, out object)"/> through the binding's cached slot.</summary>

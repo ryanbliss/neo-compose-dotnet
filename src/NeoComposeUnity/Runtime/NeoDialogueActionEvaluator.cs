@@ -1858,6 +1858,7 @@ namespace NeoCompose.Runtime
                     if (state.Instruction.collectionTypeInfo is InterfaceTypeInfo or ClassTypeInfo)
                     {
                         state.Cursor = NSGetterEvaluator.AcquireSequenceCursor(collection, state.Instruction.binding.typeInfo, ctx);
+                        NSGetterEvaluator.ConsumeImmediately(state.Cursor, state.Instruction, scope, ctx);
                         state.CursorAcquired = true;
                     }
                     else
@@ -6948,14 +6949,13 @@ namespace NeoCompose.Runtime
                     || SharesStringRoot(client, existingId))
                     return false;
                 client.RequireStoredValue(member, value, script: true);
+                // Only explicit overrides can skip a write. An inherited default
+                // still needs pinning even if the assigned value is equal.
+                if (stored != null && MemberValueFactory.MatchesLeaf(member, value, stored))
+                    return true;
                 MemberValue replaced = MemberValueFactory.Create(
                     member, value, existingId, existing.createdAt, NeoTimestamp.Now());
                 replaced.classId = replaced.valueType is null ? existing.classId : null;
-                // An explicit override the store already holds with this value
-                // is a no-op; an inherited default still pins on first write.
-                if (stored is not null
-                    && !stored.IsRemoved && NeoClient.SameLeafValue(stored, replaced))
-                    return true;
                 // An object's Position and a tile's Cell carry grid
                 // invariants; the placement API keeps the grid indexes current
                 // and falls through to the plain leaf write for every other
@@ -6970,11 +6970,11 @@ namespace NeoCompose.Runtime
                         || replaced is not (NumberMemberValue or BoolMemberValue)
                         || parentOwnership == NeoValueOwnership.Asset || client.IsSharedValue(existingId)
                         || childNode is not { live: true } || !ReferenceEquals(childNode.virtualRow, existing)
-                        || client.HasPendingScriptWrites)
+                        || client.PendingScriptWrites is { } held && (held.Touches(existingId) || held.Touches(parentRowId)))
                         return false;
-                    if (ownership == NeoValueOwnership.Save && parentOwnership == ownership
-                        && existing is NumberMemberValue && replaced is NumberMemberValue
-                        && targetEnv == null && client.TryPinNumber(childNode, parentRowId, replaced))
+                    if (!client.HasPendingScriptWrites && ownership == NeoValueOwnership.Save && parentOwnership == ownership
+                        && existing.GetType() == replaced.GetType()
+                        && targetEnv == null && client.TryPinScalar(childNode, parentRowId, replaced))
                         return true;
                     using var immediate = new NeoWritePlan.Immediate(client);
                     var plan = immediate.Plan;

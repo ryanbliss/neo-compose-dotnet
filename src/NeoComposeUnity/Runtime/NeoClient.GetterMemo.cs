@@ -122,6 +122,7 @@ namespace NeoCompose.Runtime
             // watchers, and one read outside hooks stays.
             internal DepartedReads? departedView;
             internal SequenceGeneration? sequenceGeneration;
+            internal List<object?>? sequenceValues;
             internal HashSet<string>? sequenceRows;
             internal HashSet<GridRead>? sequenceGridReads;
             internal HashSet<string>? sequenceGrids;
@@ -1808,7 +1809,11 @@ namespace NeoCompose.Runtime
         internal IDisposable WatchGetters(string rowId, NeoMemberClass node, IReadOnlyList<string>? readKeys = null, bool allFields = false)
         {
             if (!getterWatchersByRow.TryGetValue(rowId, out var nodes))
+            {
+                // The first subscriber should only hear about reads made after it subscribed.
+                RetireUnwatchedSequenceRow(rowId);
                 getterWatchersByRow[rowId] = nodes = new List<GetterWatch>(1);
+            }
             GetterWatch? watch = null;
             foreach (var candidate in nodes)
                 if (ReferenceEquals(candidate.Node, node))

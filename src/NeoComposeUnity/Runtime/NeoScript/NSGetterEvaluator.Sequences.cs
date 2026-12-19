@@ -26,13 +26,12 @@ namespace NeoCompose.Runtime.NeoScript
     {
         internal sealed class SequenceOwners
         {
-            private readonly HashSet<NeoClient.SequenceGeneration> owners = new();
-            private readonly HashSet<NeoClient.SequenceGeneration> distinct = new();
-            private readonly List<NeoClient.SequenceGeneration> merged = new();
+            private readonly List<NeoClient.SequenceGeneration> owners = new(1);
+            private List<NeoClient.SequenceGeneration>? merged;
 
             internal void Attach(NeoClient.SequenceGeneration group)
             {
-                if (group.Live)
+                if (group.Live && !owners.Contains(group))
                     owners.Add(group);
             }
 
@@ -47,21 +46,24 @@ namespace NeoCompose.Runtime.NeoScript
             internal IReadOnlyList<NeoClient.SequenceGeneration>? Enter(NeoClient client)
             {
                 var previous = client.ActiveSequenceOwners;
-                distinct.Clear();
+                if (previous == null)
+                {
+                    client.ActiveSequenceOwners = owners;
+                    return null;
+                }
+                // A nested cursor normally has just its own getter and its
+                // immediate caller. Merge the two without hashing per step.
+                if (ReferenceEquals(previous, owners) || ReferenceEquals(previous, merged))
+                    return previous;
+                merged ??= new List<NeoClient.SequenceGeneration>(previous.Count + owners.Count);
                 merged.Clear();
-                if (previous is not null)
-                    for (int i = 0; i < previous.Count; i++)
-                        if (previous[i].Live && distinct.Add(previous[i]))
-                            merged.Add(previous[i]);
-                bool added = false;
+                for (int i = 0; i < previous.Count; i++)
+                    if (previous[i].Live)
+                        merged.Add(previous[i]);
                 foreach (var owner in owners)
-                    if (owner.Live && distinct.Add(owner))
-                    {
-                        added = true;
+                    if (owner.Live && !merged.Contains(owner))
                         merged.Add(owner);
-                    }
-                if (added)
-                    client.ActiveSequenceOwners = merged;
+                client.ActiveSequenceOwners = merged;
                 return previous;
             }
         }
@@ -76,19 +78,102 @@ namespace NeoCompose.Runtime.NeoScript
                 (cursor.Dependencies ??= new()).Attach(owner);
         }
 
+        // Only read-only generator getters can replay. A function returning
+        // the same sequence type may have effects on every enumeration.
+        internal static bool CanReplayGenerator(FunctionWithReturnType getter)
+        {
+            if (getter.generator?.kind != "enumerable")
+                return false;
+            var layout = getter.scopeLayout ??= new NeoScriptScopeLayout(getter);
+            if (!ReferenceEquals(layout.replayInstructions, getter.instructions))
+            {
+                layout.replayInstructions = getter.instructions;
+                layout.replayableGenerator = ReadOnlyScan(getter.instructions, null, null);
+                layout.directYields = layout.replayableGenerator && Array.TrueForAll(getter.instructions, op => op is YieldReturnInstruction);
+            }
+            return layout.replayableGenerator;
+        }
+
+        // A caller that can mutate between yields needs a real continuation.
+        // Appending to an unread local list cannot affect the source.
+        private static bool ReadOnlyScan(Instruction[] instructions, NeoScriptScope? consumer, Context? ctx)
+        {
+            try
+            {
+                return ReadOnlyLoop(instructions, consumer, ctx) && !NeoScriptIrWalker.AnyPointer(instructions,
+                    pointer => pointer is VariablePointer { variableId: "__context__" }
+                        || pointer is not (VariablePointer or ValuePointer or KeyOfPointer or IsCheckPointer
+                            or OperationPointer or CallGetterPointer or ForceUnwrapPointer or CoalescePointer));
+            }
+            catch (NotSupportedException)
+            {
+                return false;
+            }
+        }
+
+        private static bool ReadOnlyLoop(Instruction[] instructions, NeoScriptScope? consumer, Context? ctx)
+        {
+            foreach (var instruction in instructions)
+                switch (instruction)
+                {
+                    case ForEachInstruction loop when consumer == null && ReadOnlyLoop(loop.instructions, null, null):
+                    case YieldReturnInstruction or YieldBreakInstruction or BreakInstruction when consumer == null:
+                    case ContinueInstruction:
+                        break;
+                    case CollectionCallInstruction { mutation: CollectionMutationKind.Add, target: { pointer: VariablePointer local, typeInfo.type: MemberKind.List } }
+                        when consumer != null && (consumer.ReadLocalList(local) is { Read: false }
+                            || consumer.TryReadOwnValue(local, out var held) && held is object?[] { Length: 0 } empty
+                                && !NeoGeneratedTypesSupport.TryGetDetachedArrayOrigin(empty, out _)
+                                && FindRowReference(empty, ctx!, observe: false) == null):
+                        break;
+                    case IfInstruction conditional:
+                        foreach (var branch in conditional.branches)
+                            if (!ReadOnlyLoop(branch.instructions, consumer, ctx))
+                                return false;
+                        if (conditional.elseInstructions != null && !ReadOnlyLoop(conditional.elseInstructions, consumer, ctx))
+                            return false;
+                        break;
+                    default:
+                        return false;
+                }
+            return true;
+        }
+
+        internal static void ConsumeImmediately(object? cursor, ForEachInstruction? loop = null, NeoScriptScope? scope = null, Context? ctx = null)
+        {
+            if (cursor is GeneratorCursor generator && (loop == null || ReadOnlyScan(loop.instructions, scope, ctx)))
+                generator.Immediate = true;
+        }
+
+        internal static void TrackSequenceGetter(NeoClient client, object? value, FunctionWithReturnType getter,
+            NeoClient.GetterMemoKey key, NeoClient.GetterCaptureFrame reads)
+        {
+            bool replayable = value is GeneratorSequence && CanReplayGenerator(getter);
+            var owner = client.MemoizeSequenceReads(key, reads, replayable ? getter.instructions : null);
+            if (owner != null && replayable && value is GeneratorSequence generator)
+            {
+                generator.capture.Generation = owner;
+                generator.capture.Entry = client.SequenceEntry(key);
+                if (generator.capture.Entry?.sequenceValues != null && !client.WatchesGetters(key.rowId))
+                    return;
+            }
+            AttachSequenceOwner(value, owner);
+        }
+
         private static object? DispatchSequenceGetter(string memberId, object? receiver, FunctionWithReturnType getter,
             RowReference? receiverRef, Context ctx, TypeInfo[]? typeArguments, bool receiverGeneric,
             TypeBinding? staticConstruction = null, TypeBinding? interfaceConstruction = null)
         {
             NeoClient client = ctx.client;
             receiverRef ??= FindRowReference(receiver, ctx);
-            bool watched = staticConstruction is null && interfaceConstruction is null && !receiverGeneric && receiverRef is not null && client.WatchesGetters(receiverRef.valueId);
+            bool tracked = staticConstruction is null && interfaceConstruction is null && !receiverGeneric && receiverRef is not null
+                && (client.WatchesGetters(receiverRef.valueId) || client.CanReplaySequence && CanReplayGenerator(getter));
             int frame = ctx.EnterGetter(memberId, receiver);
             ctx.staticConstruction = staticConstruction;
             ctx.interfaceConstruction = interfaceConstruction;
             if (typeArguments is not null)
                 ctx.BindFunctionTypeArguments(typeArguments);
-            if (!watched)
+            if (!tracked)
             {
                 try
                 {
@@ -110,8 +195,7 @@ namespace NeoCompose.Runtime.NeoScript
             {
                 ctx.ExitFunction(frame);
                 var capture = client.EndGetterReadCapture(enclosing);
-                var owner = client.MemoizeSequenceReads(GetterMemoKeyOf(receiverRef!, memberId, ctx), capture);
-                AttachSequenceOwner(result, owner);
+                TrackSequenceGetter(client, result, getter, GetterMemoKeyOf(receiverRef!, memberId, ctx), capture);
             }
         }
 
@@ -264,10 +348,18 @@ namespace NeoCompose.Runtime.NeoScript
 
         internal static object CreateGenerator(FunctionWithReturnType body, NeoScriptScope scope, Context ctx)
         {
-            var capture = new GeneratorCapture(body, scope.Materialize(), ctx.thisValue, ctx.rootValue,
+            // The generator already holds its receiver and rebinds the other
+            // two frame parameters on resume. Capture only additional locals.
+            bool receiverOnly = scope.Parent == null && scope.LocalBindingCount == 3
+                && scope.ContainsLocal("__root__") && scope.ContainsLocal("__context__")
+                && scope.TryGetValue("__this__", out var self) && ReferenceEquals(self, ctx.thisValue)
+                && self is NeoObjectRecord { HasLocalFields: false } && !ctx.client.HasPendingScriptWrites
+                && FindRowReference(self, ctx) is { ownership: not NeoValueOwnership.Session };
+            var capture = new GeneratorCapture(body, receiverOnly ? null : scope.Materialize(), ctx.thisValue, ctx.rootValue,
                 ctx.functionTypeArguments is { } arguments ? (TypeInfo[])arguments.Clone() : null,
                 CloseContextType(body.generator!.elementType, ctx));
-            ctx.allocationTracker.MarkCaptured(capture.Bindings, ctx);
+            if (capture.Bindings != null)
+                ctx.allocationTracker.MarkCaptured(capture.Bindings, ctx);
             return body.generator.kind == "enumerable"
                 ? new GeneratorSequence(ctx.client, capture)
                 : new GeneratorCursor(ctx.client, capture);
@@ -275,21 +367,27 @@ namespace NeoCompose.Runtime.NeoScript
 
         private sealed class GeneratorCapture
         {
+            internal NeoClient.SequenceGeneration? Generation;
+            internal NeoClient.GetterMemoEntry? Entry;
+            internal bool Eligible(Context ctx) => Entry != null && Generation is { Live: true, volatileSource: false }
+                && ReferenceEquals(Generation.replayBody, Body.instructions) && ctx.client.CanReplaySequence
+                && Entry.key.readOwnership == ctx.valueOwnership;
+
             internal readonly FunctionWithReturnType Body;
-            internal readonly Dictionary<string, object?> Bindings;
+            internal readonly Dictionary<string, object?>? Bindings;
             internal readonly object? Receiver;
             internal readonly object? Root;
             internal readonly bool DynamicRoot;
             internal readonly TypeInfo[]? TypeArguments;
             internal readonly TypeInfo ElementType;
-            internal GeneratorCapture(FunctionWithReturnType body, Dictionary<string, object?> bindings,
+            internal GeneratorCapture(FunctionWithReturnType body, Dictionary<string, object?>? bindings,
                 object? receiver, object? root, TypeInfo[]? typeArguments, TypeInfo elementType)
             {
                 Body = body;
                 Bindings = bindings;
                 // Dialogue context is obtained from the caller on each operation.
-                Bindings.Remove("__context__");
-                Bindings.Remove("__root__");
+                Bindings?.Remove("__context__");
+                Bindings?.Remove("__root__");
                 Receiver = receiver;
                 DynamicRoot = NeoScriptValueMarshaller.IsContextRoot(root);
                 Root = DynamicRoot ? null : root;
@@ -300,7 +398,7 @@ namespace NeoCompose.Runtime.NeoScript
 
         private sealed class GeneratorSequence : ScriptSequence
         {
-            private readonly GeneratorCapture capture;
+            internal readonly GeneratorCapture capture;
             internal GeneratorSequence(NeoClient owner, GeneratorCapture capture) : base(owner, capture.ElementType)
             {
                 this.capture = capture;
@@ -318,14 +416,91 @@ namespace NeoCompose.Runtime.NeoScript
                 this.capture = capture;
             }
 
+            internal bool Immediate;
+            // Keep large streams lazy with bounded speculation, even for nested loops.
+            private const int ReplayLimit = 4096;
+            private List<object?>? recording;
+            private List<object?>? replay;
+            private int position;
+
             protected override bool Advance(Context ctx, out object? value)
+            {
+                var entry = capture!.Entry;
+                bool eligible = capture.Eligible(ctx);
+                if (scope == null && replay == null && eligible)
+                {
+                    if (entry!.sequenceValues == null)
+                        recording = new List<object?>();
+                    else if (Immediate || capture.Body.scopeLayout!.directYields)
+                    {
+                        replay = entry.sequenceValues;
+                        Owner.ReplayGetterReads(entry);
+                    }
+                }
+                if (replay != null)
+                {
+                    if (eligible)
+                    {
+                        if (position == replay.Count)
+                        {
+                            value = null;
+                            return false;
+                        }
+                        value = replay[position];
+                        if (value is not RowReference row)
+                        {
+                            position++;
+                            return true;
+                        }
+                        if (Owner.ReadReplayReference(row.valueId, ref row.node, row.ownership) is { IsRemoved: false } stored)
+                        {
+                            value = UnwrapMemoizedRow(stored, ctx, row);
+                            position++;
+                            return true;
+                        }
+                    }
+                    // Only consecutive, unconditional yields can resume by
+                    // instruction index. A conditional may have changed truth.
+                    replay = null;
+                    if (position != 0 && !capture.Body.scopeLayout!.directYields)
+                        throw new NSGetterRuntimeError("The source changed during a read-only enumeration.");
+                }
+                if (!eligible)
+                    recording = null;
+                bool yielded = AdvanceBody(ctx, out value);
+                if (recording != null && capture.Eligible(ctx))
+                {
+                    if (!yielded)
+                        entry!.sequenceValues ??= recording;
+                    else if (recording.Count == ReplayLimit)
+                    {
+                        capture.Generation!.volatileSource = true;
+                        recording = null;
+                    }
+                    else if (value is null or bool or int or double or float or long or string)
+                        recording.Add(value);
+                    else if (value is NeoObjectRecord { HasLocalFields: false } && FindRowReference(value, ctx) is { } reference)
+                        recording.Add(reference);
+                    else
+                        recording = null;
+                }
+                else
+                    recording = null;
+                return yielded;
+            }
+
+            private bool AdvanceBody(Context ctx, out object? value)
             {
                 if (scope is null)
                 {
                     execution = NeoScriptExecutor.GeneratorExecution.Rent(capture!.Body, ElementType);
+                    execution.ResumeAt(position, Immediate);
                     scope = execution.Scope;
-                    foreach (var binding in capture.Bindings)
-                        scope.SetLocal(binding.Key, binding.Value);
+                    if (capture.Bindings == null)
+                        scope.SetLocal("__this__", capture.Receiver);
+                    else
+                        foreach (var binding in capture.Bindings)
+                            scope.SetLocal(binding.Key, binding.Value);
                     scope.RetainBindings(execution.Retention);
                 }
                 bool yielded = Operate(ctx, false);
@@ -352,9 +527,8 @@ namespace NeoCompose.Runtime.NeoScript
                 try
                 {
                     ctx.BindRoot(captured.DynamicRoot ? NeoScriptValueMarshaller.ResolveRoot(ctx.client, ctx) : captured.Root);
-                    scope!["__root__"] = ctx.rootValue;
                     ctx.BindFunctionTypeArguments(captured.TypeArguments);
-                    scope["__context__"] = ctx.contextValue;
+                    scope!.BindGeneratorFrame(ctx.rootValue, ctx.contextValue);
                     NeoScriptExecutor.PrepareFunctionContext(ctx, NeoScriptExecutionOptions.ForImmediate(ctx.client), frame);
                     ctx.allocationTracker.EnterExecution();
                     tracking = true;
@@ -376,8 +550,7 @@ namespace NeoCompose.Runtime.NeoScript
                 {
                     ctx.allocationTracker.ActiveGeneratorRetention = previousRetention;
                     execution!.Retention.ParentActive = null;
-                    scope!.Remove("__context__");
-                    scope.Remove("__root__");
+                    scope!.ClearGeneratorFrame();
                     if (tracing)
                         ctx.trace.Pop();
                     try
@@ -404,6 +577,8 @@ namespace NeoCompose.Runtime.NeoScript
 
             protected override void Release()
             {
+                recording = null;
+                replay = null;
                 execution?.Abandon();
                 execution = null;
                 scope = null;
@@ -504,6 +679,8 @@ namespace NeoCompose.Runtime.NeoScript
         private static object? InvokeSequenceMember(object? receiver, CallFunctionPointer call, Context ctx)
         {
             CallSiteTarget? target = ResolveCallTarget(call, receiver, ctx);
+            if (ctx.client.ActiveSequenceOwners != null && target?.memberId?.StartsWith("system_", StringComparison.Ordinal) != true)
+                ctx.client.ObserveVolatileSequence();
             if (target?.function is { } function)
                 return NeoNSFunctionRuntime.InvokeImmediate(ctx.client, function, receiver, Array.Empty<object?>(), ctx);
             if (target?.native is not null)
@@ -514,7 +691,11 @@ namespace NeoCompose.Runtime.NeoScript
         internal static object? AcquireSequenceCursor(object? value, TypeInfo elementType, Context ctx)
         {
             if (value is ScriptSequence sequence)
+            {
+                if (ctx.client.ActiveSequenceOwners != null && sequence is not GeneratorSequence { capture.Generation.Live: true })
+                    ctx.client.ObserveVolatileSequence();
                 return sequence.GetEnumerator(ctx);
+            }
             if (value is ScriptCursor)
                 throw new NSGetterRuntimeError("An IEnumerator is not an IEnumerable. Advance it directly or collect it into a List.");
             if (FindRowClassIdByReference(value, ctx) is not null)
@@ -937,6 +1118,8 @@ namespace NeoCompose.Runtime.NeoScript
             object? cursor = conversion.operation == "collectEnumerator" ? source : AcquireSequenceCursor(source, conversion.elementType, ctx);
             if (conversion.operation == "getEnumerator")
                 return cursor;
+            if (conversion.operation != "collectEnumerator")
+                ConsumeImmediately(cursor);
             var values = new List<object?>();
             bool cleanup = true;
             try

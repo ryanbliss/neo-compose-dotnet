@@ -206,7 +206,7 @@ namespace NeoCompose.Runtime
             // cell it read changes. Ad-hoc receivers are never memoized.
             bool sequence = client.IsSequenceType(getter.typeInfo);
             bool memoize = thisValue is null && thisRow is not null
-                && (sequence ? client.WatchesGetters(thisRow.id) : client.CanMemoizeGetters);
+                && (sequence ? client.WatchesGetters(thisRow.id) || client.CanReplaySequence && NSGetterEvaluator.CanReplayGenerator(getter) : client.CanMemoizeGetters);
             bool holdsValuelessReads = false;
             if (memoize && !sequence)
             {
@@ -328,7 +328,7 @@ namespace NeoCompose.Runtime
                 NeoClient.GetterMemoKey memoKey = MemoKey(thisRow!);
                 memoEntry = null;
                 if (sequence)
-                    NSGetterEvaluator.AttachSequenceOwner(value, client.MemoizeSequenceReads(memoKey, capture));
+                    NSGetterEvaluator.TrackSequenceGetter(client, value, getter, memoKey, capture);
                 else if (!client.CanMemoizeGetters)
                     client.RecycleGetterCapture(capture);
                 // A failed read keeps only what it read, so a watch hears the

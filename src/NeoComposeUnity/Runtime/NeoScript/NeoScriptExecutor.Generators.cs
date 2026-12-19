@@ -209,6 +209,14 @@ namespace NeoCompose.Runtime
                 return execution;
             }
 
+            private bool immediate;
+
+            internal void ResumeAt(int index, bool consumeImmediately)
+            {
+                root.Index = index;
+                immediate = consumeImmediately;
+            }
+
             internal NeoScriptScope Scope => root.Scope;
 
             internal NeoScriptExecutionResult Run(NSGetterEvaluator.Context ctx)
@@ -324,6 +332,8 @@ namespace NeoCompose.Runtime
                         else
                             child.Loop = new ForEachExecutionState(loop, parent.Scope, options);
                         child.Cursor = NSGetterEvaluator.AcquireSequenceCursor(Eval(loop.collectionPointer, parent.Scope, ctx), loop.binding.typeInfo, ctx);
+                        if (immediate && NSGetterEvaluator.CanReplayGenerator(body))
+                            NSGetterEvaluator.ConsumeImmediately(child.Cursor);
                         child.CursorAcquired = true;
                         break;
                 }
