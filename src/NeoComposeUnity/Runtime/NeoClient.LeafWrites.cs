@@ -339,7 +339,7 @@ namespace NeoCompose.Runtime
             // A leaf row owns nothing its replacement would release.
             foreach (var _ in EnumerateOwnedChildLinks(previous, member))
                 return false;
-            CheckLeafWrite(ownership, next);
+            CheckRowWrite(ownership, next);
             if (next.genericBindings is null && next.typeSource is null)
             {
                 next.genericBindings = previous.genericBindings;
@@ -350,7 +350,7 @@ namespace NeoCompose.Runtime
         }
 
         /// <summary>The refusals a plan's staging raises for a write of <paramref name="next"/>.</summary>
-        private void CheckLeafWrite(NeoValueOwnership ownership, MemberValue next)
+        internal void CheckRowWrite(NeoValueOwnership ownership, MemberValue next)
         {
             ThrowIfUserWrite(ownership);
             CheckDelegateRow(ownership, next);
@@ -413,7 +413,7 @@ namespace NeoCompose.Runtime
         /// <param name="committed">Runs where the plan's commit callbacks run.</param>
         internal void CommitOptionArrayLeaf(NeoValueOwnership ownership, ArrayMemberValue next, INeoPlanCallback committed)
         {
-            CheckLeafWrite(ownership, next);
+            CheckRowWrite(ownership, next);
             CommitLeafNow(ownership, next, replacement: false, committed);
         }
 
@@ -627,7 +627,7 @@ namespace NeoCompose.Runtime
         {
             if (ownership == NeoValueOwnership.Asset || !IsLeafRow(next, member))
                 return false;
-            CheckLeafWrite(ownership, next);
+            CheckRowWrite(ownership, next);
             if (candidateReplay is not null || candidateReadPlan is not null
                 || nestedConstructorCapture is not null || replayAllocationScope is not null
                 || isReplayingVirtualInstance)

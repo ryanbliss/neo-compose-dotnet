@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.98.4] - 2026-12-18
+
+- Clearing an empty collection already stored in writable data leaves dependent getters cached. A first clear still records an override of an inherited default, and clears respect pending additions.
+- Looking for pending collection writes no longer turns unrelated temporary objects into stored rows. A list held in a dictionary follows its original field when that field grows.
+- A foreach loop can consume an empty collection from a cached getter without constructing a mutable copy. Other callers still receive independent collections.
+- Interleaved spawns can reuse immutable variant construction inputs across transactions. Each client keeps up to eight recipes and checks their source rows before reuse.
+
 ## [0.98.3] - 2026-12-18
 
 - Read-only NeoScript loops and list materialization can reuse a completed enumerable getter scan while its row and grid dependencies stay current. Partial scans never populate the cache. Filtered iterators that can pause across writes stay live, as do ordinary generator functions. The SDK caches up to 4,096 scalar or stored-row results per scan.

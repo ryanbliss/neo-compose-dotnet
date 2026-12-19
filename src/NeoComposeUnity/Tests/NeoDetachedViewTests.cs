@@ -1231,6 +1231,32 @@ namespace NeoCompose.Tests
             Assert.AreEqual(before, client.sessionValues.Count, "Nothing needed a row.");
         }
 
+        [Test]
+        public void ProbingPendingCollectionsKeepsAnUnrelatedReceiverDetached()
+        {
+            using NeoClient client = BuildClient();
+            var ctx = new NSGetterEvaluator.Context(client, null, null);
+            var scope = new NeoScriptScope();
+            var report = (NeoScriptObject)NSGetterEvaluator.EvaluatePointer(Report(Literal(5, MemberKind.Int)), scope, ctx)!;
+            scope["report"] = report;
+            client.SetWritableValue(NeoValueOwnership.Session, new ArrayMemberValue { id = "other", value = Array.Empty<string>() });
+            client.EnterScriptWrites();
+            try
+            {
+                var batch = client.ScriptWriteBatch("other")!;
+                batch.Stage(write => write.List(NeoValueOwnership.Session, "other", ctx, null));
+                var pending = NSGetterEvaluator.EvalPendingCollection(Key(Variable("report"), "Lines"),
+                    NSGetterEvaluator.PendingRead.Count, scope, ctx, out var lines);
+                Assert.IsNull(pending);
+                Assert.AreEqual(1, ((object?[])lines!).Length);
+                Assert.IsNull(report.attachedId);
+            }
+            finally
+            {
+                client.ExitScriptWrites();
+            }
+        }
+
         [TestCase(CollectionMutationKind.Add, 2)]
         [TestCase(CollectionMutationKind.Insert, 2)]
         [TestCase(CollectionMutationKind.Clear, 0)]

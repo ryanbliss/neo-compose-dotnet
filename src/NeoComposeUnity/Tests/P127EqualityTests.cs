@@ -186,8 +186,16 @@ namespace NeoCompose.Tests
                 var memo = NSGetterEvaluator.MemoizableCollection(set, ctx, capture);
                 Assert.IsNotNull(memo);
                 RuntimeSet Read() => (RuntimeSet)NSGetterEvaluator.ResolveMemoizedCollection(memo!, ctx)!;
+                var loop = new NSGetterEvaluator.CollectionSnapshot();
                 var first = Read();
                 first.Add(1d, 1d);
+                loop.Begin(first, ctx);
+                int index = 0;
+                Assert.IsTrue(loop.MoveNext(ref index));
+                loop.Clear(keep: true);
+                loop.Begin(NSGetterEvaluator.ResolveMemoizedCollection(memo!, ctx, loop), ctx);
+                index = 0;
+                Assert.IsFalse(loop.MoveNext(ref index));
                 Assert.IsTrue(first.Contains(1d));
                 var second = Read();
                 Assert.AreEqual(0, second.Count);

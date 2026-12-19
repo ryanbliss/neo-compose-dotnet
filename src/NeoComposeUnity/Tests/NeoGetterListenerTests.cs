@@ -450,15 +450,8 @@ namespace NeoCompose.Tests
             Assert.IsNull(client.FindMemoizedGetter(constructed));
         }
 
-        // Getter cutoff: a getter that returns the same stored list row is
-        // "equal" by row id, but its entries moved. A listener that re-reads
-        // the list must still observe the new entries.
-        [TestCase("script")]
-        [TestCase("view")]
-        public void ListGetterListenerObservesEntryWritesToTheSameListRow(string path)
-        {
-            var listType = new CollectionTypeInfo { type = MemberKind.List, entryTypeInfo = IntType(), required = true };
-            using Fixture fixture = Build(data =>
+        private static Fixture ScoresFixture(CollectionTypeInfo listType, Action<ProjectData>? configure = null) =>
+            Build(data =>
             {
                 data.members["member-score"] = IntMember("member-score", "Score");
                 data.members["member-scores"] = new ListMember
@@ -484,7 +477,65 @@ namespace NeoCompose.Tests
                     required = true,
                     entryTypeInfo = IntType(),
                 };
+                configure?.Invoke(data);
             });
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ClearingAnEmptyListPreservesItsGetterAndSeesPendingAdds(bool emptyDefault)
+        {
+            var listType = new CollectionTypeInfo { type = MemberKind.List, entryTypeInfo = IntType(), required = true };
+            CollectionCallInstruction Change(string mutation, params Pointer[] args) => new()
+            {
+                type = InstructionKind.CollectionCall,
+                target = new WriteTarget
+                {
+                    pointer = KeyOf(KeyOf(This(), "Watcher"), "Scores"),
+                    typeInfo = listType,
+                    writability = WritabilityKind.Save,
+                },
+                mutation = mutation,
+                args = args,
+            };
+            using Fixture fixture = ScoresFixture(listType, data =>
+            {
+                if (emptyDefault)
+                    ((ArrayMemberValue)data.values["value-scores"]).value = Array.Empty<string>();
+                data.members["clear"] = ScriptFunction("clear", "ClearScores", Change(CollectionMutationKind.Clear));
+                data.members["add-clear"] = ScriptFunction("add-clear", "AddThenClear",
+                    Change(CollectionMutationKind.Add, Literal(3)), Change(CollectionMutationKind.Clear));
+                data.classes["class-save-root"].schema["ClearScores"] = "clear";
+                data.classes["class-save-root"].schema["AddThenClear"] = "add-clear";
+            });
+            NeoClient client = fixture.client;
+            using var watcher = new NeoMemberClassWritable(client, "member-watcher", "value-watcher", NeoValueOwnership.Save);
+            var getter = watcher.Get<NeoMemberNSProperty>("AllScores");
+            var key = new NeoClient.GetterMemoKey(NeoValueOwnership.Save, "value-watcher", "member-all-scores", NeoValueOwnership.Save);
+            Assert.IsFalse(client.TryGetWritableValue(NeoValueOwnership.Save, "value-scores", out _));
+            fixture.Run("clear");
+            Assert.IsTrue(client.TryGetWritableValue(NeoValueOwnership.Save, "value-scores", out ArrayMemberValue? pinned));
+            Assert.IsEmpty(pinned!.value!);
+            getter.Compute("value-watcher");
+            var memo = client.FindMemoizedGetter(key);
+            Assert.IsNotNull(memo);
+            var revision = client.WriteRevision;
+            fixture.Run("clear");
+            Assert.AreEqual(revision, client.WriteRevision);
+            Assert.AreSame(memo, client.FindMemoizedGetter(key));
+            fixture.Run("add-clear");
+            Assert.IsTrue(client.TryGetValue(NeoValueOwnership.Save, "value-scores", out ArrayMemberValue? scores));
+            Assert.IsEmpty(scores!.value!);
+        }
+
+        // Getter cutoff: a getter that returns the same stored list row is
+        // "equal" by row id, but its entries moved. A listener that re-reads
+        // the list must still observe the new entries.
+        [TestCase("script")]
+        [TestCase("view")]
+        public void ListGetterListenerObservesEntryWritesToTheSameListRow(string path)
+        {
+            var listType = new CollectionTypeInfo { type = MemberKind.List, entryTypeInfo = IntType(), required = true };
+            using Fixture fixture = ScoresFixture(listType);
             var heard = new List<string>();
             IDisposable? watch = null;
             NeoMemberClassWritable? node = null;

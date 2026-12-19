@@ -3115,9 +3115,9 @@ namespace NeoCompose.Runtime
             ScriptCallableDispatch.Clear();
             ForgetSchemaResolutionSites();
             SchemaResolution = new object();
-            lastVariant = null;
+            variantRecipes.Clear();
+            nextRecipe = 0;
             immutableCopies.Clear();
-            transactionVariants?.Clear();
             Comparers = null;
             staticReadKeys.Clear();
             staticBindings.Clear();

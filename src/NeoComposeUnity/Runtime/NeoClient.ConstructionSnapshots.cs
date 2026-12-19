@@ -70,13 +70,12 @@ namespace NeoCompose.Runtime
         private readonly Dictionary<string, ConstructionSnapshot> constructionSnapshots = new(StringComparer.Ordinal);
         private HashSet<string>? variantClassIds;
 
-        // Only immutable asset inputs can supply the same construction for
-        // another instance. Keep the most recent recipe and, during a world
-        // transaction, a bounded set for interleaved spawns. Each restoration
-        // still assigns its own ids, listeners, projections and writable rows.
+        // Keep a bounded set of immutable construction inputs per client.
+        // Each restore still builds independent rows and listeners.
         private long hostInvocations;
-        private VariantRecipe? lastVariant;
-        private Dictionary<string, VariantRecipe>? transactionVariants;
+        private const int RecipeLimit = 8;
+        private readonly List<VariantRecipe> variantRecipes = new();
+        private int nextRecipe;
 
         private sealed class VariantRecipe
         {
@@ -97,24 +96,26 @@ namespace NeoCompose.Runtime
         {
             if (root.instanceVariantId is not string id)
                 return null;
-            var recipe = lastVariant;
-            if (recipe?.Snapshot.Inputs.instanceVariantId != id)
-                recipe = transactionVariants?.GetValueOrDefault(id);
-            if (recipe == null || ConstructorInputsDidChange(recipe.Snapshot.Inputs, root)
-                || recipe.Partition != ValuePartitionEpoch || recipe.Locale != Localization.Revision)
-                return null;
-            foreach (var source in recipe.Sources)
-                if (!ReferenceEquals(ResolveValueRow(source.id), source))
-                    return null;
-            return recipe.Snapshot;
+            for (int i = 0; i < variantRecipes.Count; i++)
+            {
+                VariantRecipe recipe = variantRecipes[i];
+                if (recipe.Snapshot.Inputs.instanceVariantId != id)
+                    continue;
+                if (ConstructorInputsDidChange(recipe.Snapshot.Inputs, root)
+                    || recipe.Partition != ValuePartitionEpoch || recipe.Locale != Localization.Revision)
+                    break;
+                foreach (var source in recipe.Sources)
+                    if (!ReferenceEquals(ResolveValueRow(source.id), source))
+                        return null;
+                return recipe.Snapshot;
+            }
+            return null;
         }
 
         private void RememberVariant(ConstructionSnapshot snapshot, HashSet<string> reads)
         {
-            lastVariant = null;
             if (snapshot.Inputs.instanceVariantId is not string id)
                 return;
-            transactionVariants?.Remove(id);
             if (snapshot.Rows.Count > 256 || reads.Count > 512)
                 return;
             var recipe = new VariantRecipe(this, snapshot);
@@ -132,9 +133,19 @@ namespace NeoCompose.Runtime
                 if (source == dependency || !reads.Contains(source))
                     recipe.Sources.Add(asset);
             }
-            lastVariant = recipe;
-            if (worldDepth > 0 && (transactionVariants ??= new(StringComparer.Ordinal)).Count < 8)
-                transactionVariants[id] = recipe;
+            for (int i = 0; i < variantRecipes.Count; i++)
+                if (variantRecipes[i].Snapshot.Inputs.instanceVariantId == id)
+                {
+                    variantRecipes[i] = recipe;
+                    return;
+                }
+            if (variantRecipes.Count < RecipeLimit)
+                variantRecipes.Add(recipe);
+            else
+            {
+                variantRecipes[nextRecipe] = recipe;
+                nextRecipe = (nextRecipe + 1) % RecipeLimit;
+            }
         }
 
         /// <summary>Every run of a sparse root's constructor, as opposed to a restored snapshot.</summary>

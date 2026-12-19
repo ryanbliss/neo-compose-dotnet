@@ -810,6 +810,19 @@ namespace NeoCompose.Runtime
             return taken;
         }
 
+        // Opening a pending collection invalidates its readers. Only skip
+        // that work for an existing writable row. Clearing an inherited
+        // default must still pin it, and staged mutations own the latest count.
+        internal bool CanSkipClear<T>(NeoValueOwnership ownership, string id) where T : MemberValue
+        {
+            if (plan.Client.SetRemovals is not null || Collection(ownership, id) is { Changed: true }
+                || !Plan.TryGetWritable(ownership, id, out T? row)
+                || row is not (ArrayMemberValue { value.Length: 0 } or ObjectMemberValue { value.Count: 0 }))
+                return false;
+            plan.Client.CheckRowWrite(ownership, row);
+            return true;
+        }
+
         internal PendingList List(NeoValueOwnership ownership, string id, NSGetterEvaluator.Context ctx, object? target)
         {
             if (!collections.TryGetValue((ownership, id), out PendingCollection? collection))

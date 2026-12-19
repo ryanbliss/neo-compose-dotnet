@@ -1839,10 +1839,10 @@ namespace NeoCompose.Runtime
                     object? collection;
                     try
                     {
-                        collection = Eval(
-                            state.Instruction.collectionPointer,
-                            scope,
-                            expressionContext);
+                        collection = state.Instruction.collectionPointer is CallGetterPointer getter
+                            && state.Instruction.collectionTypeInfo is not (InterfaceTypeInfo or ClassTypeInfo)
+                            ? NSGetterEvaluator.EvaluateLoopGetter(getter, scope, expressionContext, state.Snapshot)
+                            : Eval(state.Instruction.collectionPointer, scope, expressionContext);
                     }
                     catch (NeoFunctionCallSuspended suspended)
                     {
@@ -1872,8 +1872,6 @@ namespace NeoCompose.Runtime
                         };
                         state.Snapshot.Begin(collection, ctx, privateSnapshot);
                     }
-                    if (!state.CursorAcquired && state.Instruction.collectionPointer is CallGetterPointer getterCall)
-                        NSGetterEvaluator.RecycleMemoizedList(collection, getterCall.memberId);
                 }
 
                 if (state.CursorAcquired ? !NSGetterEvaluator.AdvanceSequenceCursor(state.Cursor, ctx) : !state.Snapshot.MoveNext(ref state.Index))
@@ -8160,6 +8158,21 @@ namespace NeoCompose.Runtime
                 WriteCollection(client, rowId, preparedPlan, batch =>
                 {
                     EnsureWritableRow(client, rowId, ownership);
+                    if (mutation == CollectionMutationKind.Clear)
+                    {
+                        if (!batch.CanSkipClear<ArrayMemberValue>(ownership, rowId))
+                        {
+                            var pending = batch.List(ownership, rowId, ctx, this);
+                            JsonMember releaseMember = entryMember ?? EntryMember(batch, pending, entryTypeInfo);
+                            foreach (string clearedId in pending.Clear(NeoTimestamp.Now()))
+                                batch.Release(ownership, clearedId, releaseMember, rowId);
+                        }
+                        if (isSet)
+                            NSGetterEvaluator.StoredSetRemoval(rowId, ctx, null);
+                        else
+                            NSGetterEvaluator.InvalidateStoredEnumeration(rowId, ctx);
+                        return;
+                    }
                     NeoWriteBatch.PendingList list = batch.List(ownership, rowId, ctx, this);
                     NeoTimestamp now = NeoTimestamp.Now();
                     switch (mutation)
@@ -8266,17 +8279,6 @@ namespace NeoCompose.Runtime
                                 return;
                             }
                             return;
-                        case CollectionMutationKind.Clear:
-                            {
-                                JsonMember releaseMember = entryMember ?? EntryMember(batch, list, entryTypeInfo);
-                                foreach (string clearedId in list.Clear(now))
-                                    batch.Release(ownership, clearedId, releaseMember, rowId);
-                                if (isSet)
-                                    NSGetterEvaluator.StoredSetRemoval(rowId, ctx, null);
-                                else
-                                    NSGetterEvaluator.InvalidateStoredEnumeration(rowId, ctx);
-                                return;
-                            }
                         default:
                             throw new NSGetterRuntimeError($"Unsupported list mutation '{mutation}'.");
                     }
@@ -8350,6 +8352,13 @@ namespace NeoCompose.Runtime
                 WriteCollection(client, rowId, preparedPlan, batch =>
                 {
                     EnsureWritableRow(client, rowId, ownership);
+                    if (mutation == CollectionMutationKind.Clear)
+                    {
+                        if (!batch.CanSkipClear<ArrayMemberValue>(ownership, rowId))
+                            batch.List(ownership, rowId, ctx, this).Clear(NeoTimestamp.Now());
+                        NSGetterEvaluator.StoredSetRemoval(rowId, ctx, null);
+                        return;
+                    }
                     NeoWriteBatch.PendingList list = batch.List(ownership, rowId, ctx, this);
                     NeoTimestamp now = NeoTimestamp.Now();
                     switch (mutation)
@@ -8370,10 +8379,6 @@ namespace NeoCompose.Runtime
                                     NSGetterEvaluator.StoredSetRemoval(rowId, ctx, selectionId);
                                 return;
                             }
-                        case CollectionMutationKind.Clear:
-                            list.Clear(now);
-                            NSGetterEvaluator.StoredSetRemoval(rowId, ctx, null);
-                            return;
                         default:
                             throw new NSGetterRuntimeError($"Unsupported lookup set mutation '{mutation}'.");
                     }
@@ -8427,7 +8432,8 @@ namespace NeoCompose.Runtime
                             break;
                         }
                     default:
-                        // Clear writes even an empty set, as the plan does.
+                        if (current.value is { Length: 0 })
+                            return false; // The plan decides whether an inherited default needs a pin.
                         nextIds = Array.Empty<string>();
                         break;
                 }
@@ -8768,6 +8774,11 @@ namespace NeoCompose.Runtime
                 WriteCollection(client, rowId, preparedPlan, batch =>
                 {
                     EnsureWritableRow(client, rowId, ownership);
+                    if (batch.CanSkipClear<ObjectMemberValue>(ownership, rowId))
+                    {
+                        NSGetterEvaluator.StoredDictionaryChanged(rowId, ctx);
+                        return;
+                    }
                     NeoWriteBatch.PendingDictionary dictionary = batch.Dictionary(ownership, rowId, ctx, this);
                     // A target can supply its entry member without resolving the
                     // pending collection. Releasing a key needs the owner too.
