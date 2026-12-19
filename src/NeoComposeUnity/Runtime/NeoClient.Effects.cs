@@ -509,9 +509,8 @@ namespace NeoCompose.Runtime
 
         /// <summary>
         /// Indexes a capped effect on every row and cell its last run read.
-        /// The node links that queued it are spent and relink only when it
-        /// runs, so without this a change through a node would not queue it
-        /// again.
+        /// A capped effect missed its rerun, so its old nodes might no
+        /// longer be present when another input changes.
         /// </summary>
         private void ListenToEveryRead(EffectState state)
         {
@@ -520,7 +519,7 @@ namespace NeoCompose.Runtime
             IdBuffer reads = RentReadList();
             reads.AddRange(full);
             GridReadBuffer? gridReads = null;
-            if (entry.gridReads is { } grid)
+            if ((entry.replayGridReads ?? entry.gridReads) is { } grid)
             {
                 gridReads = RentGridReads();
                 gridReads.AddRange(grid);
@@ -539,7 +538,11 @@ namespace NeoCompose.Runtime
                 // A queued effect runs anyway, and relinks when it does.
                 if (effectsByKey.TryGetValue(entry.key, out EffectState? state) && state.queued)
                     continue;
-                VerifySuspect(entry);
+                // Only the final permitted run can reach ListenToEveryRead.
+                // Keep its verified reads before any dependency is abandoned.
+                if (VerifySuspect(entry) && state is not null && state.drain == effectDrain
+                    && state.runs == EffectRunsPerDrain)
+                    RefreshReplay(entry);
             }
             pendingEffectSuspects.Clear();
         }

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.98.2] - 2026-12-18
+
+- Verified getters rebuild their transitive dependencies only when another reader needs them. Integer comparisons can keep a cached result while the input stays on the same side of each threshold.
+- Default sets with stable identity keys can be cached while each caller still receives an independent set.
+- Grid writes skip placement validation for unrelated fields. Inserting an object with empty links to existing layers keeps the grid index available for subsequent queries.
+
 ## [0.98.1] - 2026-12-18
 
 - Adding or removing a sibling no longer invalidates an object's cached grid cell. Moving or detaching the object still does.

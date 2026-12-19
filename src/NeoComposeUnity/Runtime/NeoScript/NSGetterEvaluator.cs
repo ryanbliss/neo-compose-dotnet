@@ -8636,6 +8636,24 @@ namespace NeoCompose.Runtime.NeoScript
             return EvaluateOperand(pointer, scope, ctx, out number);
         }
 
+        // Only narrow the dependency for a direct getter or a plain
+        // integer sum. Checked arithmetic must still throw on overflow.
+        private static NeoClient.DependencyEdge? ComparisonInput(Context ctx, NeoScriptScope scope, int start, Pointer left)
+        {
+            if (left is OperationPointer
+                {
+                    operation: ArithmeticOperation
+                    { arithmetic: { code: ArithmeticCode.IntAdd, pointers: { Length: 2 } inputs } }
+                }
+                && inputs[1] is VariablePointer or ValuePointer)
+                left = inputs[0];
+            if (left is not CallGetterPointer { receiver.pointer: VariablePointer receiver, interfaceMember: null } getter
+                || !scope.TryGetValue(receiver.variableId, out object? value)
+                || value is null || !ctx.TryRowReference(value, out var row))
+                return null;
+            return ctx.client.OrderInput(start, GetterMemoKeyOf(row, getter.memberId, ctx));
+        }
+
         private static bool EvalCondition(
             Condition condition,
             NeoScriptScope scope,
@@ -8653,11 +8671,16 @@ namespace NeoCompose.Runtime.NeoScript
                 object? second = EvaluateComparand(condition.operand2, scope, ctx, out double secondNumber);
                 return CompareOperands(condition, op, first, firstNumber, second, secondNumber, ctx);
             }
+            int start = op is ComparisonOp.LessThan or ComparisonOp.GreaterThanOrEqualTo
+                or ComparisonOp.GreaterThan or ComparisonOp.LessThanOrEqualTo ? ctx.client.BeginOrderTest() : -1;
             object? left = EvaluateOperand(condition.operand1, scope, ctx, out double leftNumber);
             if (left is bool flag && condition.operand2 is ValuePointer { primitiveResolved: true, primitive: bool expected }
                 && op is ComparisonOp.EqualTo or ComparisonOp.DoesNotEqual)
                 return (flag == expected) == (op == ComparisonOp.EqualTo);
+            var input = start >= 0 ? ComparisonInput(ctx, scope, start, condition.operand1) : null;
             object? right = EvaluateOperand(condition.operand2, scope, ctx, out double rightNumber);
+            if (input is not null && ArithmeticValue.IsNumeric(left) && ArithmeticValue.IsNumeric(right))
+                input.ObserveOrder(ArithmeticValue.NumberOf(left, leftNumber), ArithmeticValue.NumberOf(right, rightNumber), op);
             if (!ArithmeticValue.IsBare(left) || !ArithmeticValue.IsBare(right))
             {
                 // Text is the usual operand that is not a number.
@@ -16352,8 +16375,8 @@ namespace NeoCompose.Runtime.NeoScript
             internal NeoGeneratedTypesSupport.DetachedArrayOrigin? detached;
             internal RowReference? row;
             internal string[]? keys;
-            internal TypeBinding? dictionaryKeyType;
-            internal object? dictionaryComparer;
+            internal TypeBinding? keyType;
+            internal object? comparer;
             internal RuntimeTuple? tuple;
             internal bool isSet;
             internal bool referenceEntries;
@@ -16385,19 +16408,24 @@ namespace NeoCompose.Runtime.NeoScript
                 // Caching its fields as dictionary entries would lose its identity.
                 if (source is NeoObjectRecord)
                     return null;
-                // The legacy set recipe cannot preserve a bound comparer or its
-                // cached hashes. Keep typed sets on ordinary getter evaluation.
-                if (source is RuntimeSet { Equality: not null })
-                    return null;
                 var memo = new MemoizedCollection { entryMember = DerivedEntryMember(source) };
+                if (source is RuntimeSet { Equality: { } equality } setSource)
+                {
+                    // Rebuild a caller-owned set only when hashing its entries
+                    // cannot call user code or observe mutable fields.
+                    if (!equality.UsesDefault || (setSource.Count != 0 && !equality.Default.RawIdentity))
+                        return null;
+                    memo.keyType = equality.Default.Type;
+                    memo.comparer = equality.Comparer;
+                }
                 if (source is RuntimeDictionary typedDictionary)
                 {
                     // Rebuilding string/enum keys with their default equality is safe;
                     // an authored comparer must not acquire extra calls on cache hits.
                     if (typedDictionary.HasValueKeys || !typedDictionary.Equality.UsesDefault)
                         return null;
-                    memo.dictionaryKeyType = typedDictionary.Equality.Default.Type;
-                    memo.dictionaryComparer = typedDictionary.Equality.Comparer;
+                    memo.keyType = typedDictionary.Equality.Default.Type;
+                    memo.comparer = typedDictionary.Equality.Comparer;
                 }
                 object?[] values;
                 if (source is IDictionary<string, object?> dictionary)
@@ -16493,12 +16521,20 @@ namespace NeoCompose.Runtime.NeoScript
             }
             if (memo.keys is { } keys)
             {
-                IDictionary<string, object?> result = memo.dictionaryKeyType is { } keyType
-                    ? new RuntimeDictionary(new BoundEquality(keyType, memo.dictionaryComparer, ctx), keys.Length)
+                IDictionary<string, object?> result = memo.keyType is { } keyType
+                    ? new RuntimeDictionary(new BoundEquality(keyType, memo.comparer, ctx), keys.Length)
                     : new Dictionary<string, object?>(keys.Length, StringComparer.Ordinal);
                 for (int i = 0; i < keys.Length; i++)
                     result.Add(keys[i], entries[i]);
                 return KeepDerived(result, memo.entryMember, HoldsValues(recipe));
+            }
+            if (memo.isSet && memo.keyType is { } elementType)
+            {
+                var equality = new BoundEquality(elementType, memo.comparer, ctx);
+                var table = new NeoHashTable<object?, object?>(equality, NeoHashTableKind.Set, entries.Length);
+                foreach (object? entry in entries)
+                    table.Add(entry, entry, NeoInsertBehavior.None);
+                return KeepDerived(new RuntimeSet(table, equality), memo.entryMember, HoldsValues(recipe));
             }
             if (memo.isSet)
                 return MakeRuntimeSet(entries, memo.referenceEntries, memo.enumEntries, ctx, cache: false, decimalEntries: memo.decimalEntries);

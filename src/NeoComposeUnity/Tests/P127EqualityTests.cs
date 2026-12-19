@@ -144,6 +144,62 @@ namespace NeoCompose.Tests
         }
 
         [Test]
+        public void MemoizedIdentitySetPreservesOrderAndMembershipAfterAnotherReaderClearsItsCopy()
+        {
+            const string id = "identity-item";
+            client.ProjectDataForRuntime.classes[id] = new NeoSchemaClass { id = id, name = "Item", schema = new() };
+            client.InvalidateSchemaResolutionCaches();
+            using var first = NeoGeneratedTypesSupport.CreateWritableClassValue(client, id, new Dictionary<string, string>(), Array.Empty<MemberValue>());
+            using var second = NeoGeneratedTypesSupport.CreateWritableClassValue(client, id, new Dictionary<string, string>(), Array.Empty<MemberValue>());
+            object? a = NSGetterEvaluator.UnwrapRow(first.value!, ctx, first.ownership, first.member);
+            object? b = NSGetterEvaluator.UnwrapRow(second.value!, ctx, second.ownership, second.member);
+            var binding = NeoTypeBindings.FromTypeInfo(new ClassTypeInfo { type = MemberKind.Class, classId = id, required = true });
+            var equality = new NSGetterEvaluator.BoundEquality(binding, null, ctx);
+            var set = new RuntimeSet(new NeoHashTable<object?, object?>(equality, NeoHashTableKind.Set, 2), equality);
+            set.Add(b, b);
+            set.Add(a, a);
+            var capture = client.EndGetterReadCapture(client.BeginGetterReadCapture());
+            try
+            {
+                var memo = NSGetterEvaluator.MemoizableCollection(set, ctx, capture);
+                Assert.IsNotNull(memo);
+                RuntimeSet Read() => (RuntimeSet)NSGetterEvaluator.ResolveMemoizedCollection(memo!, ctx)!;
+                Read().Clear();
+                var next = Read();
+                Assert.IsTrue(next.Contains(a));
+                Assert.IsTrue(next.Contains(b));
+                Assert.That(next.Snapshot(), Is.EqualTo(new[] { b, a }));
+            }
+            finally
+            {
+                client.RecycleGetterCapture(capture);
+            }
+        }
+
+        [Test]
+        public void MemoizedDefaultSetsAreIndependentOnEveryRead()
+        {
+            var set = (RuntimeSet)Query("ToSet", Array.Empty<object?>(), MemberKind.Int)!;
+            var capture = client.EndGetterReadCapture(client.BeginGetterReadCapture());
+            try
+            {
+                var memo = NSGetterEvaluator.MemoizableCollection(set, ctx, capture);
+                Assert.IsNotNull(memo);
+                RuntimeSet Read() => (RuntimeSet)NSGetterEvaluator.ResolveMemoizedCollection(memo!, ctx)!;
+                var first = Read();
+                first.Add(1d, 1d);
+                Assert.IsTrue(first.Contains(1d));
+                var second = Read();
+                Assert.AreEqual(0, second.Count);
+                Assert.IsNotNull(second.Equality);
+            }
+            finally
+            {
+                client.RecycleGetterCapture(capture);
+            }
+        }
+
+        [Test]
         public void DefaultFloatAndDecimalEqualityUseValueSemantics()
         {
             var floats = NSGetterEvaluator.SelectEquality(Binding(MemberKind.Float), ctx);

@@ -1662,14 +1662,54 @@ namespace NeoCompose.Tests
             Assert.That(changes, Is.EqualTo(1), "The ownerless cursor cannot attach grid dependencies.");
         }
 
-        private static void RegisterGridGetterContent(NeoClient client)
+        [Test]
+        public void VerifiedGetterStartsRespectingPendingGridChangesWhenAnInputFirstReadsTheGrid()
+        {
+            using var client = NeoTestSaveStack.ClientFromSchema(BuildGridGetterProjectData());
+            var grid = RegisterGridGetterContent(client);
+            NeoClient.GetterMemoKey Key(string member) =>
+                new(NeoValueOwnership.Save, "shop-1", member, NeoValueOwnership.Save);
+            var input = Key("object-here-getter");
+            var reader = Key("object-floor-getter");
+
+            void Evaluate(bool readGrid)
+            {
+                var frame = client.BeginGetterReadCapture();
+                client.NoteRowRead("source");
+                if (readGrid)
+                    client.NoteGridLayerRead(grid, ObjectsLayerClassId, tile: false);
+                client.MemoizeGetter(input, 1, null, client.EndGetterReadCapture(frame));
+            }
+
+            var outer = client.BeginGetterReadCapture();
+            Evaluate(false);
+            client.MemoizeGetter(reader, 2, null, client.EndGetterReadCapture(outer));
+            client.InvalidateGetterMemoForRow("source");
+            Evaluate(true);
+            var held = client.FindMemoizedGetter(reader);
+            Assert.IsNotNull(held);
+            client.BeginGridChange();
+            try
+            {
+                Assert.IsFalse(client.HoldsCurrentReads(held!));
+                Assert.IsNull(client.FindMemoizedGetter(reader));
+            }
+            finally
+            {
+                client.EndGridChange();
+            }
+        }
+
+        private static INeoTileGridContent RegisterGridGetterContent(NeoClient client)
         {
             var primitive = NeoReadOnlyTileGridPrimitive.Resolve(client, "town-grid",
                 BuildClassBackedReadOnlyFactories(), BuildClassBackedWritableFactories());
-            client.ScriptGridQueries.RegisterContent(new TestTileGridContent(primitive,
+            var content = new TestTileGridContent(primitive,
                 new[] { primitive.BindReadOnlyTileLayer<TestAuthoredTileLayer>(BackgroundLayerClassId, new[] { TileClassId }) },
-                new[] { primitive.BindReadOnlyObjectLayer<TestAuthoredObjectLayer>(ObjectsLayerClassId, new[] { ObjectClassId }) }));
+                new[] { primitive.BindReadOnlyObjectLayer<TestAuthoredObjectLayer>(ObjectsLayerClassId, new[] { ObjectClassId }) });
+            client.ScriptGridQueries.RegisterContent(content);
             client.ScriptGridQueries.Bind("shop-1", "town-grid", ObjectsLayerClassId, "shop-1");
+            return content;
         }
 
         /// <summary>A generated object view over <see cref="BuildGridGetterProjectData"/>'s computed members.</summary>

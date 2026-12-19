@@ -194,6 +194,29 @@ namespace NeoCompose.Runtime
 
         // ── Dependency nodes ────────────────────────────────────────────
 
+        private int repeatedOrderSlot;
+
+        internal int BeginOrderTest()
+        {
+            repeatedOrderSlot = 0;
+            return getterOwnReadCapture is null || InEffectCapture() ? -1 : getterDepCapture?.Count ?? 0;
+        }
+
+        // Replay records one edge per input. Only weaken an exact read
+        // when the comparison consumed that specific receiver and getter.
+        internal DependencyEdge? OrderInput(int start, GetterMemoKey key)
+        {
+            if (getterDepCapture is not { } deps)
+                return null;
+            int slot = deps.Count == start + 1 ? deps.Count : deps.Count == start ? repeatedOrderSlot : 0;
+            if (slot == 0 || slot > deps.Count || !deps[slot - 1].entry.key.Equals(key))
+                return null;
+            var edge = deps[slot - 1];
+            edge.entry.replayedIn = getterCaptureId;
+            edge.entry.orderSlot = slot;
+            return edge;
+        }
+
         internal sealed class DependencyEdge
         {
             internal GetterMemoEntry entry;
@@ -207,6 +230,66 @@ namespace NeoCompose.Runtime
                 this.entry = entry;
                 this.value = value;
                 evaluationId = entry.evaluationId;
+            }
+
+            private OrderRange? range;
+
+            internal void RepeatRead() => (range ??= new OrderRange()).exactReads++;
+
+            internal void ObserveOrder(double left, double right, ComparisonOp comparison) =>
+                (range ??= new OrderRange()).Observe(value.scalar, left, right, comparison);
+
+            internal bool Matches(in GetterValueSnapshot now) =>
+                value.SameAs(now) || (now.comparable && range is { exactReads: 0 } && range.Contains(now.scalar));
+
+            internal bool StillCurrent => SameEvaluation && !entry.forgotten && !entry.abandoned && !entry.suspect;
+        }
+
+        // Repeated comparisons intersect their accepted intervals. An
+        // ordinary read, including one in the other operand, keeps the
+        // dependency exact. Non-numeric edges never need this storage.
+        private sealed class OrderRange
+        {
+            internal int exactReads = 1;
+            private int offset;
+            private long lower = int.MinValue;
+            private long upper = (long)int.MaxValue + 1;
+
+            private static bool Integer(object? value, out int result)
+            {
+                double n = value switch
+                {
+                    int i => i,
+                    double d => d,
+                    _ => double.NaN
+                };
+                result = unchecked((int)n);
+                return result == n;
+            }
+
+            internal void Observe(object? scalar, double left, double right, ComparisonOp comparison)
+            {
+                if (!Integer(scalar, out int input) || left != unchecked((int)left) || right != unchecked((int)right))
+                    return;
+                // A plain addition shifts the interval modulo 2^32.
+                int shift = unchecked((int)left - input);
+                if ((lower != int.MinValue || upper != (long)int.MaxValue + 1) && offset != shift)
+                    return;
+                offset = shift;
+                long split = (long)right + (comparison is ComparisonOp.GreaterThan or ComparisonOp.LessThanOrEqualTo ? 1 : 0);
+                if (left < split)
+                    upper = Math.Min(upper, split);
+                else
+                    lower = Math.Max(lower, split);
+                exactReads--;
+            }
+
+            internal bool Contains(object? value)
+            {
+                if (!Integer(value, out int after))
+                    return false;
+                int shifted = unchecked(after + offset);
+                return lower <= shifted && shifted < upper;
             }
         }
 
@@ -229,6 +312,7 @@ namespace NeoCompose.Runtime
         private void LinkDependencies(GetterMemoEntry entry, bool node, IdBuffer? replayReads, List<DependencyEdge>? deps)
         {
             entry.depGeneration++;
+            entry.replayStale = false;
             entry.node = node;
             entry.suspect = false;
             if (entry.replayReads is { } old && !ReferenceEquals(old, replayReads))
@@ -282,12 +366,13 @@ namespace NeoCompose.Runtime
             return true;
         }
 
-        // A forgotten node makes every live dependent suspect. The links are
-        // spent: a dependent links again when it is verified or recomputed.
+        // Verification keeps the links to surviving nodes. A reader that
+        // runs again retires its old links by changing its generation.
         private void PropagateSuspicion(GetterMemoEntry entry)
         {
             var links = entry.dependents!;
-            entry.dependents = null;
+            if (entry.abandoned)
+                entry.dependents = null;
             for (int i = 0; i < links.Count; i++)
             {
                 var (dependent, generation) = links[i];
@@ -373,6 +458,7 @@ namespace NeoCompose.Runtime
             // verification back here: answer a miss, and the reader evaluates.
             if (entry.verifying)
                 return false;
+            bool gainedGrid = false;
             List<DependencyEdge>? deps = entry.deps;
             if (deps is not null)
             {
@@ -382,6 +468,11 @@ namespace NeoCompose.Runtime
                     for (int i = 0; i < deps.Count; i++)
                     {
                         DependencyEdge edge = deps[i];
+                        if (edge.StillCurrent)
+                        {
+                            gainedGrid |= edge.entry.readsGrid;
+                            continue;
+                        }
                         // A fresh list or constructed object has no cheap equality
                         // check. Keep the reader only if the original evaluation
                         // survived, including verification of its own inputs.
@@ -394,15 +485,19 @@ namespace NeoCompose.Runtime
                                 ForgetSuspect(entry);
                                 return false;
                             }
+                            gainedGrid |= source.readsGrid;
                             continue;
                         }
                         GetterMemoEntry? current = CurrentDependency(edge.entry);
-                        if (current is null || !SnapshotGetterValue(current).SameAs(edge.value))
+                        if (current is null || !edge.Matches(SnapshotGetterValue(current)))
                         {
                             ForgetSuspect(entry);
                             return false;
                         }
+                        if (!ReferenceEquals(edge.entry, current))
+                            AddDependent(current, entry);
                         edge.entry = current;
+                        gainedGrid |= current.readsGrid;
                     }
                 }
                 finally
@@ -412,26 +507,33 @@ namespace NeoCompose.Runtime
                 if (entry.forgotten || entry.abandoned || !entry.suspect)
                     return !entry.forgotten && !entry.abandoned;
             }
-            // Still a node: relink, and rebuild the full reads from the
-            // current dependencies for enclosing captures that fold. Its own
-            // grid reads already hold every cell it read then, so the replay
-            // adds the cells its dependencies read now. The value ids it
-            // kept may name rows a dependency no longer reads: a dependency
-            // capture evaluates it again.
             entry.suspect = false;
-            entry.depGeneration++;
             entry.valueReads = null;
+            // A direct reader needs the verified value alone. Delay folding
+            // the transitive rows and cells until another capture needs them.
+            entry.replayStale = true;
+            // A pending grid change must block even direct readers as soon
+            // as an input first starts querying a grid.
+            if (gainedGrid && !entry.readsGrid && entry.key.kind == DependentKind.Getter)
+                RefreshReplay(entry);
+            return true;
+        }
+
+        private void RefreshReplay(GetterMemoEntry entry)
+        {
+            entry.replayStale = false;
+            var deps = entry.deps;
             IdBuffer replay = RentReadList();
             if (entry.reads is { } own)
                 replay.AddRange(own);
-            DropReplayGridReads(entry);
             GridReadBuffer? replayGrid = null;
             if (deps is not null)
             {
                 for (int i = 0; i < deps.Count; i++)
                 {
                     GetterMemoEntry dep = deps[i].entry;
-                    AddDependent(dep, entry);
+                    if (dep.replayStale)
+                        RefreshReplay(dep);
                     if ((dep.replayReads ?? dep.reads) is { } depReads)
                         replay.AddRange(depReads);
                     if ((dep.replayGridReads ?? dep.gridReads) is { } depGrid)
@@ -447,12 +549,12 @@ namespace NeoCompose.Runtime
                 }
             }
             KeepDistinct(replay);
+            replayGrid?.KeepDistinct(distinctGridReads);
             if (entry.replayReads is { } old)
                 ReturnReadList(old);
             entry.replayReads = replay;
-            replayGrid?.KeepDistinct(distinctGridReads);
+            DropReplayGridReads(entry);
             entry.replayGridReads = replayGrid;
-            return true;
         }
 
         private void DropReplayGridReads(GetterMemoEntry entry)

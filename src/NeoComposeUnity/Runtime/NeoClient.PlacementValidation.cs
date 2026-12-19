@@ -831,6 +831,12 @@ namespace NeoCompose.Runtime
         private bool IsPlacementEdge(NeoWritePlan plan, WriteValidationScratch scratch, string parentId, string childId)
         {
             var (next, previous) = scratch.Parent(plan, parentId);
+            // Only the Children list contributes placements to a grid.
+            // Other descendants (such as counters) still validate their own
+            // writes, but cannot move anything in this grid.
+            if (ReferenceEquals(next, previous) && next is ObjectMemberValue grid
+                && HasWorldKind(grid.classId, "tileGrid") && grid.StoredFieldId("Children") is { } children)
+                return childId == children;
             if (HasWorldKind(next?.classId ?? previous?.classId, "object"))
                 return GeometryChild(next as ObjectMemberValue)
                     || !ReferenceEquals(next, previous) && GeometryChild(previous as ObjectMemberValue);
